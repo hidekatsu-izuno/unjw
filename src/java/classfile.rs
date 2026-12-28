@@ -1549,6 +1549,23 @@ impl ClassFile {
         self.pool.unlinked_class(index)
     }
 
+    pub(crate) fn references_entity_parts(&self) -> bool {
+        self.pool.entries.iter().any(|entry| match entry {
+            Constant::AsciiText(s) => {
+                s.contains("ws/rs/core/EntityPart")
+                    || s.contains("ws.rs.core.EntityPart")
+                    || s.contains("ws/rs/FormParam")
+                    || s.eq_ignore_ascii_case("multipart/form-data")
+                    || s.starts_with("MULTIPART_FORM_DATA")
+            }
+            Constant::Utf16Text(s) => ["EntityPart", "FormParam"].iter().any(|name| {
+                s.windows(name.len())
+                    .any(|w| w.iter().copied().eq(name.encode_utf16()))
+            }),
+            _ => false,
+        })
+    }
+
     // One pass over the pool, including descriptors and annotation types.
     // A service lookup does not imply executable constraints or vice versa.
     pub(crate) fn validation_references(&self) -> (bool, bool) {

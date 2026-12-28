@@ -49,9 +49,16 @@ reject install --locked --offline
 "$cli" install --offline
 cmp original unjw.config.json
 test ! -d build
-grep -q 'processor-1.jar' unjw.processors.lock
-grep -q 'scoped-1.jar' unjw.test.lock
-if grep -Eq '(scoped|processor)-1.jar' unjw.lock; then exit 1; fi
+test "$(echo *.lock)" = unjw.lock
+python3 - <<'PY'
+import json
+lock = json.load(open("unjw.lock"))
+def jars(graph):
+    return {entry["path"].split("/")[-1] for entry in graph["classpath"]}
+assert "processor-1.jar" in jars(lock["processors"])
+assert "scoped-1.jar" in jars(lock["tests"])
+assert not {"scoped-1.jar", "processor-1.jar"} & jars(lock)
+PY
 "$cli" install --offline --locked
 cd ..
 "$cli" --config app/unjw.config.json install --offline org.demo:managed
@@ -62,10 +69,11 @@ grep -q 'extra-1.jar' unjw.lock
 grep -q 'managed-1.jar' unjw.lock
 "$cli" install --offline org.demo:core:2
 "$cli" install --offline --dev org.demo:check:1
-grep -q 'check-1.jar' unjw.test.lock
-if grep -q 'check-1.jar' unjw.lock; then exit 1; fi
 python3 - <<'PY'
 import json
+lock = json.load(open("unjw.lock"))
+assert 'check-1.jar' in str(lock["tests"]["classpath"])
+assert 'check-1.jar' not in str(lock["classpath"])
 d = json.load(open("unjw.config.json"))["dependencies"]
 assert list(d) == ["org.demo:scoped", "org.demo:core", "org.demo:managed", "org.demo:lib"]
 assert d["org.demo:core"] == dict(version="2", scope="runtime", exclusions=["org.demo:ignored"])
@@ -91,9 +99,15 @@ artifact processor 1
 "$cli" uninstall --offline --dev org.demo:check
 "$cli" uninstall --offline org.demo:lib
 "$cli" install --offline --locked
-if grep -Eq '(lib-1.10|extra-1|check-1).jar' unjw.lock unjw.test.lock; then exit 1; fi
+if grep -Eq '(lib-1.10|extra-1|check-1).jar' unjw.lock; then exit 1; fi
 test -f repo/org/demo/lib/1.10/lib-1.10.jar
 test -f repo/org/demo/extra/1/extra-1.jar
 "$cli" install --offline 'org.demo:lib:[1,2)'
 grep -q 'lib-1.10.jar' unjw.lock
+# Removing the final dependency of each optional graph drops its section.
+"$cli" uninstall --offline --dev org.demo:processor
+"$cli" uninstall --offline org.demo:scoped
+if grep -Eq '"(processors|tests)":' unjw.lock; then exit 1; fi
+"$cli" install --offline --locked
+test "$(echo *.lock)" = unjw.lock
 echo 'PASS Maven install, update, uninstall, dependency scopes and rollback'

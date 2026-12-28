@@ -63,23 +63,22 @@ sha256sum -c orig
 artifact api 1.10
 "$cli" update --config=unjw.config.json --offline demo:api
 grep -q 'api-1.10.jar' unjw.lock
-grep -q 'test-1.9.jar' unjw.test.lock
+grep -q 'test-1.9.jar' unjw.lock
 grep -q 'ranged-1.9.jar' unjw.lock
 grep -q '1-20261201.010001-1' unjw.lock
 "$cli" outdated --dev --offline >report
 grep -q '^demo:test' report
 if grep -q '^demo:managed' report; then exit 1; fi
 "$cli" update --dev --offline
-grep -q 'test-1.10.jar' unjw.test.lock
+grep -q 'test-1.10.jar' unjw.lock
 grep -q 'managed-1.9.jar' unjw.lock
 "$cli" update --offline
-for file in unjw.lock unjw.test.lock; do
-    grep -q 'ranged-1.10.jar' "$file"
-    grep -q 'managed-1.10.jar' "$file"
-    grep -q '1-20261201.010002-2.jar' "$file"
-done
 python3 - <<'PY'
 import json
+lock=json.load(open("unjw.lock"))
+for graph in (lock,lock["tests"]):
+    for jar in ("ranged-1.10.jar","managed-1.10.jar","1-20261201.010002-2.jar"):
+        assert jar in str(graph["classpath"]), graph
 d=json.load(open("unjw.config.json"))
 deps=d["dependencies"]
 assert list(deps)==["demo:api","demo:managed","demo:ranged","demo:snap"]

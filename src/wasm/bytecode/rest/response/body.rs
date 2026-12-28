@@ -161,6 +161,52 @@ pub(super) fn emit<R: Read + Seek>(
         custom(id, desc, l, c)?;
         locals.extend([PAYLOAD; 5]);
     }
+    if l.classes.may_use_rest_multipart() {
+        use crate::wasm::bytecode::rest::client::provider::{SETTINGS, multipart};
+        let list = l.classes.load_builtin(builtin("java/util/List"));
+        c.extend([LocalGet(KIND), Call(l.class_mirror(list).1), RefEq, If(E)]);
+        if desc.contains("GenericType;") {
+            c.extend([
+                LocalGet(1),
+                virt(
+                    "jakarta/ws/rs/core/GenericType",
+                    "getType",
+                    "()Ljava/lang/reflect/Type;",
+                    l,
+                )?,
+            ]);
+            multipart::is_parts_type(l, c)?;
+            c.extend([I32Eqz, If(E)]);
+            throw(builtin(ERROR), l, c);
+            c.push(End);
+        }
+        c.push(Block(E));
+        errors::open_catch(c);
+        consume(id, l, c)?;
+        c.extend([
+            LocalGet(OUTPUT),
+            LocalGet(0),
+            virt(RSP, "getMediaType", "()Ljakarta/ws/rs/core/MediaType;", l)?,
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "decodeParts",
+                multipart::DECODE,
+                l,
+            )?),
+            LocalSet(OUTPUT),
+        ]);
+        io_end(l, c);
+        c.extend([
+            LocalGet(0),
+            cast(id),
+            LocalGet(OUTPUT),
+            set(id, ENTITY),
+            LocalGet(OUTPUT),
+            Return,
+            End,
+        ]);
+    }
     let input = l.classes.load_builtin(Builtin::InputStream);
     let bytes = l.classes.load("[B")?;
     let (string, init) = constructor(id, Builtin::String, "([BLjava/lang/String;)V", l)?;

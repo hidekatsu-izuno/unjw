@@ -731,6 +731,34 @@ pub(super) fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
             active(&mut caller, token).map_or(0, |exchange| exchange.output(action, value))
         },
     )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::ServletRestEventOpen.name(),
+        |mut caller: Caller<'_, Host>, token: i64| -> wasmtime::Result<Option<Rooted<wasmtime::ExternRef>>> {
+            let Some(exchange) = active(&mut caller, token) else { return Ok(None) };
+            if exchange.is_committed() || exchange.closed || !exchange.body.is_empty()
+                || !exchange.sends_body() || !matches!(exchange.delivery, Delivery::Pending(_))
+                || exchange.has_response_trailers() {
+                return Ok(None);
+            }
+            let Delivery::Pending(reply) = std::mem::replace(&mut exchange.delivery, Delivery::Closed) else {
+                unreachable!()
+            };
+            let (sink, body) = wasmtime_wasi::runtime::in_tokio(async {
+                crate::runtime_cli::servlet_host::standalone::events::servlet()
+            });
+            exchange.headers.remove(header::CONTENT_LENGTH);
+            exchange.headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/event-stream"));
+            exchange.headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+            exchange.committed = true;
+            exchange.closed = true;
+            if reply.send(Ok(exchange.response_with_body(body, false))).is_err() {
+                exchange.delivery = Delivery::Disconnected;
+                return Ok(None);
+            }
+            wasmtime::ExternRef::new(&mut caller, std::sync::Mutex::new(sink)).map(Some)
+        },
+    )?;
     linker.func_wrap(abi::MODULE, Import::ServletWriteBytes.name(), write_bytes)?;
     linker.func_wrap(abi::MODULE, Import::ServletWriteBuffer.name(), write_buffer)?;
     Ok(())

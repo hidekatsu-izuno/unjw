@@ -48,6 +48,7 @@ fn iterate<R: Read + Seek>(slot: u32, l: &mut Linker<R>, c: &mut Vec<W<'static>>
 }
 
 pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
+    id: u32,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
@@ -150,6 +151,49 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         End,
     ]);
     unwrap_entity(BODY, l, c)?;
+    if l.classes.may_use_rest_multipart() {
+        use super::client::provider::{SETTINGS, multipart};
+        use crate::wasm::bytecode::instant::static_call;
+        multipart::is_list(BODY, l, c);
+        c.extend([
+            If(E),
+            LocalGet(0),
+            call(REST, "getMediaType", "()Ljakarta/ws/rs/core/MediaType;", l)?,
+            LocalTee(VALUE),
+            RefIsNull,
+            I32Eqz,
+            If(E),
+            LocalGet(BODY),
+            LocalGet(VALUE),
+            LocalGet(0),
+            call(
+                REST,
+                "getHeaders",
+                "()Ljakarta/ws/rs/core/MultivaluedMap;",
+                l,
+            )?,
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "encodeParts",
+                multipart::ENCODE,
+                l,
+            )?),
+            LocalSet(BODY),
+            LocalGet(1),
+            LocalGet(0),
+            Call(word("Content-Type", l)),
+            call(
+                REST,
+                "getHeaderString",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                l,
+            )?,
+            call(RES, "setContentType", "(Ljava/lang/String;)V", l)?,
+            End,
+            End,
+        ]);
+    }
     let output = call(
         RES,
         "getOutputStream",

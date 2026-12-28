@@ -31,7 +31,9 @@ enum Source {
     Path(Capture),
     Query(String),
     Header(String),
+    Form(String),
     Entity,
+    Context,
 }
 
 impl Argument {
@@ -58,8 +60,76 @@ impl Routes {
         let parsed = pattern([path, "", ""], release).ok()?;
         let mut arguments = Vec::new();
         let mut entity = false;
-        for group in values[1..].chunks_exact(5) {
+        let mut form = false;
+        // Old modules start immediately with a non-null type name.
+        // A null marker selects the extended plan with @FormParam.
+        let (records, width) = if matches!(values.get(1), Some(None)) {
+            (&values[2..], 6)
+        } else {
+            (&values[1..], 5)
+        };
+        if !records.len().is_multiple_of(width) {
+            return None;
+        }
+        for group in records.chunks_exact(width) {
             let ty = group[0].as_deref()?;
+            if let Some(context) = ty.strip_prefix("@Context ") {
+                if group[1..].iter().any(Option::is_some) {
+                    return None;
+                }
+                let kind = match context {
+                    "jakarta.ws.rs.sse.Sse" | "javax.ws.rs.sse.Sse" => 13,
+                    "jakarta.ws.rs.sse.SseEventSink" | "javax.ws.rs.sse.SseEventSink"
+                        if !arguments.iter().any(|arg: &Argument| arg.kind == 14) =>
+                    {
+                        14
+                    }
+                    _ => return None,
+                };
+                arguments.push(Argument {
+                    kind,
+                    source: Source::Context,
+                    default: None,
+                });
+                continue;
+            }
+            if let Some(Some(name)) = group.get(5) {
+                if entity || group[1..4].iter().any(Option::is_some) {
+                    return None;
+                }
+                let kind = match ty {
+                    "java.lang.String" => 10,
+                    "java.io.InputStream" => 11,
+                    "jakarta.ws.rs.core.EntityPart" | "javax.ws.rs.core.EntityPart" => 12,
+                    _ => return None,
+                };
+                form = true;
+                arguments.push(Argument {
+                    kind,
+                    source: Source::Form(name.clone()),
+                    default: group[4].clone(),
+                });
+                continue;
+            }
+            // A multipart List is a single entity, never a repeated
+            // query/header parameter. Leave its bytes in the exchange
+            // until the guest has validated its media type.
+            if matches!(
+                ty,
+                "java.util.List<jakarta.ws.rs.core.EntityPart>"
+                    | "java.util.List<javax.ws.rs.core.EntityPart>"
+            ) {
+                if entity || form || group[1..].iter().any(Option::is_some) {
+                    return None;
+                }
+                entity = true;
+                arguments.push(Argument {
+                    kind: 9,
+                    source: Source::Entity,
+                    default: None,
+                });
+                continue;
+            }
             // The high byte selects the collection. The low byte retains
             // the scalar conversion used for each element.
             let (shape, ty) = match ty.split_once('<') {
@@ -90,7 +160,7 @@ impl Routes {
                 (Some(k), None, None) => Source::Path(*parsed.variables.get(k)?),
                 (None, Some(k), None) => Source::Query(k.clone()),
                 (None, None, Some(k)) => Source::Header(k.clone()),
-                (None, None, None) if !entity && shape == 0 && kind <= 1 => {
+                (None, None, None) if !entity && !form && shape == 0 && kind <= 1 => {
                     entity = true;
                     Source::Entity
                 }
@@ -273,6 +343,41 @@ impl Route {
                                 .map(str::to_owned),
                         );
                     }
+                    Source::Entity if arg.kind == 9 => Some(
+                        exchange
+                            .headers
+                            .get(hyper::header::CONTENT_TYPE)
+                            .and_then(|v| v.to_str().ok())
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ),
+                    Source::Form(key) => {
+                        let media = exchange
+                            .headers
+                            .get(hyper::header::CONTENT_TYPE)
+                            .and_then(|v| v.to_str().ok())
+                            .unwrap_or_default();
+                        if arg.kind == 10
+                            && media
+                                .split(';')
+                                .next()
+                                .unwrap_or_default()
+                                .trim()
+                                .eq_ignore_ascii_case("application/x-www-form-urlencoded")
+                        {
+                            let text = String::from_utf8_lossy(&exchange.body);
+                            let value = text.split('&').find_map(|pair| {
+                                let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+                                (decode_query(k).as_ref() == Some(key))
+                                    .then(|| decode_query(v))
+                                    .flatten()
+                            });
+                            return (0, BoundValue::Scalar(value.or_else(|| arg.default.clone())));
+                        }
+                        let mut fields = vec![media.to_owned(), key.clone()];
+                        fields.extend(arg.default.clone());
+                        return (arg.kind, BoundValue::Multiple(fields.into_iter()));
+                    }
                     Source::Entity if arg.kind == 0 => {
                         use crate::runtime_cli::archive::{TextEncoding, http::charset_parameter};
                         let encoding = exchange
@@ -284,7 +389,7 @@ impl Route {
                             .unwrap_or(TextEncoding::Utf8);
                         Some(encoding.decode(&exchange.body).into_owned())
                     }
-                    Source::Entity => None,
+                    Source::Context | Source::Entity => None,
                 };
                 arg.bind(value)
             })
@@ -342,6 +447,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let mut guard = host_ref::<Pending, _>(&caller, &pending, "invalid REST exchange")?
                     .lock_unpoisoned();
                 let e = guard.as_mut().context("closed REST exchange")?;
+                if index == -1 {
+                    let body = std::mem::take(&mut e.body);
+                    drop(guard);
+                    return Ok((1, Some(bytes_array(&mut caller, &bytes, &body)?)));
+                }
                 let (kind, value) = e
                     .arguments
                     .get_mut(index as usize)

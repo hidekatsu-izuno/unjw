@@ -1,5 +1,6 @@
 //! Class and module names from the compilation task's binary libraries.
 pub mod services;
+pub mod processing;
 
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
@@ -176,7 +177,7 @@ pub(super) struct BinaryType {
 
 pub(super) struct BinaryAnnotation {
     pub meta: Vec<RuntimeAnnotation>,
-    pub defaulted_elements: HashSet<String>,
+    pub defaults: std::collections::BTreeMap<String, crate::java::classfile::AnnotationValue>,
 }
 
 pub(super) struct BinaryMethod {
@@ -213,6 +214,7 @@ pub struct ClassPath {
     namespaces: HashMap<String, Namespace>,
     application_fallback: Namespace,
     types: Vec<BinaryType>,
+    processing: Option<HashMap<String, processing::Metadata>>,
     requested_sources: std::sync::Mutex<std::collections::BTreeSet<usize>>,
 }
 
@@ -229,7 +231,7 @@ impl ClassPath {
                 platform_class_signature(release, class.name, class.parent, &class.interfaces);
             let annotation = (class.access & ANNOTATION != 0).then(|| BinaryAnnotation {
                 meta: class.annotations,
-                defaulted_elements: class.annotation_defaults.into_keys().collect(),
+                defaults: class.annotation_defaults,
             });
             let (package, binary) = class.name.rsplit_once('/').unwrap_or(("", class.name));
             let (name, owner) = match binary.rsplit_once('$') {
@@ -455,7 +457,7 @@ impl ClassPath {
                     continue;
                 };
                 let class = class.to_owned();
-                pending.push(Self::read_class(
+                pending.push(self.read_class(
                     &class,
                     &archive.read_entry(unit, entry)?,
                     module,
@@ -526,7 +528,7 @@ impl ClassPath {
                 let class = path
                     .strip_suffix(".class")
                     .filter(|&name| name != "module-info")?;
-                Some(Self::read_class(class, bytes, module, target, preview))
+                Some(self.read_class(class, bytes, module, target, preview))
             })
             .collect::<Result<Vec<_>>>()?;
         for (name, ty) in pending {
@@ -536,6 +538,7 @@ impl ClassPath {
     }
 
     fn read_class(
+        &mut self,
         name: &str,
         bytes: &[u8],
         module: &str,
@@ -545,6 +548,10 @@ impl ClassPath {
         let file = ClassFile::read(bytes, target, preview)
             .with_context(|| format!("reading class-path type {name}"))?;
         ensure!(file.name == name, "{name}.class declares {}", file.name);
+        if let Some(meta) = &mut self.processing {
+            meta.entry(file.name.replace('/', "."))
+                .or_insert(processing::Metadata::read(&file)?);
+        }
         Self::summarize(file, module)
     }
 
@@ -633,15 +640,15 @@ impl ClassPath {
 
     fn summarize(file: ClassFile, module: &str) -> Result<(Option<String>, BinaryType)> {
         let annotation = if file.access & ANNOTATION != 0 {
-            let mut defaulted_elements = HashSet::new();
+            let mut defaults = std::collections::BTreeMap::new();
             for method in &file.methods {
-                if file.annotation_default(method)?.is_some() {
-                    defaulted_elements.insert(method.name.clone());
+                if let Some(value) = file.annotation_default(method)? {
+                    defaults.insert(method.name.clone(), value);
                 }
             }
             Some(BinaryAnnotation {
                 meta: file.runtime_annotations(|_| true)?,
-                defaulted_elements,
+                defaults,
             })
         } else {
             None

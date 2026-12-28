@@ -25,7 +25,9 @@ pub(super) fn emit<R: Read + Seek>(
         _ => (2, 1, 3),
     };
     let temp = result + 1;
-    nonnull(id, l, c);
+    if sig != LS {
+        nonnull(id, l, c);
+    }
     if sig == SOURCE {
         c.extend([
             W::LocalGet(id),
@@ -39,8 +41,20 @@ pub(super) fn emit<R: Read + Seek>(
     }
     let lookup = manager::helper("lookup", LOOKUP, l)?;
     field(class, 0, 0, c);
+    if sig == LS {
+        // LSResourceResolver allows a missing system ID. Only public
+        // entries can match in that case, even with prefer="system".
+        c.extend([
+            W::I32Const(8),
+            W::I32Const(3),
+            W::LocalGet(id),
+            W::RefIsNull,
+            W::Select,
+        ]);
+    } else {
+        c.push(W::I32Const(if sig == SOURCE { 4 } else { 3 }));
+    }
     c.extend([
-        W::I32Const(if sig == SOURCE { 4 } else { 3 }),
         W::LocalGet(id),
         W::LocalGet(aux),
         W::I32Const(0),

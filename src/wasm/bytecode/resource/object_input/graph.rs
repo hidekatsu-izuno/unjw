@@ -430,26 +430,32 @@ fn read<R: Read + Seek>(stream: u32, wire: u32, linker: &mut Linker<R>) -> Resul
         W::Call(linker.object_graph(Helper::Allocate)),
         W::LocalSet(value),
     ]);
-    // MarshalledObject.readObject captures the enclosing stream filter.
+    // Both wrappers defer reading their nested object until a getter runs.
     // The nested stream opened later by get() must run the same checks.
     if linker.classes.target_release() >= 9 {
         use crate::wasm::bytecode::language::management::rmi::marshalled;
-        let wrapper = linker.classes.load_builtin(marshalled::OWNER);
-        code.extend([
-            W::LocalGet(value),
-            W::RefTestNonNull(HeapType::Concrete(wrapper)),
-            W::If(BlockType::Empty),
-            W::LocalGet(value),
-            cast(wrapper),
-        ]);
-        field(stream, FILTER, 0, &mut code);
-        code.extend([
-            W::StructSet {
-                struct_type_index: wrapper,
-                field_index: marshalled::FILTER,
-            },
-            W::End,
-        ]);
+        use crate::wasm::bytecode::crypto;
+        for (owner, slot) in [
+            (marshalled::OWNER, marshalled::FILTER),
+            (Builtin::Crypto(crypto::Class::SignedObject), crypto::SIGNED_OBJECT_FILTER),
+        ] {
+            let wrapper = linker.classes.load_builtin(owner);
+            code.extend([
+                W::LocalGet(value),
+                W::RefTestNonNull(HeapType::Concrete(wrapper)),
+                W::If(BlockType::Empty),
+                W::LocalGet(value),
+                cast(wrapper),
+            ]);
+            field(stream, FILTER, 0, &mut code);
+            code.extend([
+                W::StructSet {
+                    struct_type_index: wrapper,
+                    field_index: slot,
+                },
+                W::End,
+            ]);
+        }
     }
     handles::save(
         stream,

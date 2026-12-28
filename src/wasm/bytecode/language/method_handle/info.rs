@@ -335,7 +335,17 @@ fn reveal<R: Read + Seek>(
         W::End,
         W::End,
         W::End,
+    ]);
+    member::static_pair(handle, 2, code);
+    code.push(W::If(BlockType::Result(PAYLOAD)));
+    field(handle, TARGET, 2, code);
+    code.extend([
+        cast(pair),
+        W::I32Const(1),
+        W::ArrayGet(pair),
+        W::Else,
         W::LocalGet(6),
+        W::End,
         W::LocalTee(7),
         W::LocalSet(1),
         W::Block(BlockType::Empty),

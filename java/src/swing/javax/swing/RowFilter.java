@@ -529,14 +529,13 @@ public abstract class RowFilter<M,I> {
             Object v = value.getValue(index);
 
             if (v instanceof Number) {
-                boolean compared = true;
                 int compareResult;
                 Class<?> vClass = v.getClass();
                 if (number.getClass() == vClass && isComparable) {
                     compareResult = ((Comparable)number).compareTo(v);
                 }
                 else {
-                    compareResult = longCompare((Number)v);
+                    compareResult = compareNumbers(number, (Number)v);
                 }
                 switch(type) {
                 case BEFORE:
@@ -554,16 +553,35 @@ public abstract class RowFilter<M,I> {
             return false;
         }
 
-        private int longCompare(Number o) {
-            long diff = number.longValue() - o.longValue();
+        private static int compareNumbers(Number a, Number b) {
+            if (isIntegral(a) && isIntegral(b)) {
+                return Long.compare(a.longValue(), b.longValue());
+            }
+            // A finite BigInteger or BigDecimal can overflow doubleValue().
+            // Only floating-point infinities and NaN need special ordering.
+            boolean specialA = isSpecial(a);
+            boolean specialB = isSpecial(b);
+            if (specialA || specialB) {
+                return Double.compare(specialA ? a.doubleValue() : 0,
+                                      specialB ? b.doubleValue() : 0);
+            }
+            return decimal(a).compareTo(decimal(b));
+        }
 
-            if (diff < 0) {
-                return -1;
-            }
-            else if (diff > 0) {
-                return 1;
-            }
-            return 0;
+        private static boolean isIntegral(Number n) {
+            return n instanceof Byte || n instanceof Short
+                    || n instanceof Integer || n instanceof Long;
+        }
+
+        private static boolean isSpecial(Number n) {
+            return (n instanceof Float || n instanceof Double) && !Double.isFinite(n.doubleValue());
+        }
+
+        private static BigDecimal decimal(Number n) {
+            if (n instanceof BigDecimal) return (BigDecimal)n;
+            if (n instanceof BigInteger) return new BigDecimal((BigInteger)n);
+            if (n instanceof Float || n instanceof Double) return BigDecimal.valueOf(n.doubleValue());
+            return BigDecimal.valueOf(n.longValue());
         }
     }
 

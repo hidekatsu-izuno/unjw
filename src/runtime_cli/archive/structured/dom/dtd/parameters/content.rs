@@ -35,6 +35,7 @@ impl Subset<'_> {
             let system = quoted(&mut declaration)?.to_owned();
             if declaration.is_empty() {
                 Some(Parameter::External(Request {
+                    name: name.to_owned(),
                     base: self.base.clone(),
                     public,
                     system,
@@ -251,8 +252,8 @@ impl Stream {
             out.push_str(&format!("<?unjw-sax +{name}?>"));
         }
 
-        // Xerces can deliver the final run of text after endEntity. When
-        // several replacements end together, keep that run after all ends.
+        // Only the non-lexical stream coalesces text across entity boundaries.
+        // A lexical endEntity must follow all replacement characters.
         let mut pending = 0;
         while let Some(frame) = self.frames.last_mut() {
             let rest = &frame.text[frame.offset..];
@@ -294,14 +295,14 @@ impl Stream {
                 return None;
             }
             out.push_str(rest);
-            if !rest.is_empty() {
+            if lexical.is_none() && !rest.is_empty() {
                 pending = if pending == 0 { rest.len() } else { 0 };
             }
             let name = table.active.pop()?;
             if lexical.is_some() {
                 frame.cursor.advance(rest.as_bytes());
                 locations.entities.push_back(frame.cursor.at);
-                out.insert_str(out.len() - pending, &format!("<?unjw-sax -{name}?>"));
+                out.push_str(&format!("<?unjw-sax -{name}?>"));
             } else if pending == 0 {
                 out.push_str(lexical::SEPARATOR);
             }

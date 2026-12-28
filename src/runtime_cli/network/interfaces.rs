@@ -234,6 +234,37 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
             broadcast,
         });
     }
+    // Linux provides a link-layer entry even for interfaces without IP
+    // addresses. Append those after the address pass to retain the order
+    // of configured interfaces and the IPv4-only filter.
+    #[cfg(target_os = "linux")]
+    for entry in list.iter() {
+        // SAFETY: both pointers belong to the guarded getifaddrs list.
+        let Some(link) = (unsafe { entry.ifa_addr.as_ref() }) else { continue };
+        if i32::from(link.sa_family) != libc::AF_PACKET || entry.ifa_name.is_null() {
+            continue;
+        }
+        // SAFETY: the non-null name is valid until freeifaddrs.
+        let raw = unsafe { CStr::from_ptr(entry.ifa_name) };
+        let name = raw.to_string_lossy();
+        if interfaces.iter().any(|iface| iface.name == name) {
+            continue;
+        }
+        if ipv4_only && list.iter().any(|other| {
+            !other.ifa_name.is_null()
+                && matches!(read_address(other.ifa_addr), Some(SocketAddr::V6(_)))
+                // SAFETY: the name is owned by the same live list.
+                && unsafe { CStr::from_ptr(other.ifa_name) } == raw
+        }) {
+            continue;
+        }
+        interfaces.push(Interface {
+            name: name.into_owned(),
+            display_name: None,
+            index: index_of(raw),
+            addresses: Vec::new(),
+        });
+    }
     // The Unix JDK exposes addresses of virtual aliases on their parent
     // as well as through the individual alias.
     let aliases: Vec<_> = interfaces

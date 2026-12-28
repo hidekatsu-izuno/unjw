@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Only the generated code and resources should cross the javac boundary.
+# Use OpenJDK to prepare the processor fixture and check the resulting JAR.
+# All unjw steps must work without external Java tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 unjw="$PWD/target/debug/unjw"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
+mkdir empty
+embedded() {
+    PATH="$work/empty" JAVA_HOME="$work/empty" "$unjw" "$@"
+}
 mkdir -p src/main/java processor repo/demo/tool/1
 cat >Tool.java <<'JAVA'
 package demo;
@@ -62,8 +67,23 @@ cat >unjw.config.json <<'JSON'
   "build":{"repositories":["repo"],"targets":["jar","wasm"]}
 }
 JSON
-"$unjw" build --offline
-test -s unjw.processors.lock
+embedded build --offline
+test "$(echo *.lock)" = unjw.lock
+grep -q '"processors":' unjw.lock
+# A missing processor graph cannot be silently added in locked mode.
+cp unjw.lock original
+python3 - <<'PY'
+import json
+lock = json.load(open("original"))
+del lock["processors"]
+json.dump(lock, open("unjw.lock", "w"))
+PY
+cp unjw.lock incomplete
+if embedded build --offline --locked >out 2>err; then exit 1; fi
+cmp incomplete unjw.lock
+cp original unjw.lock
+embedded build --offline --locked
+cmp original unjw.lock
 test ! -d build/lib
 jar tf build/app.jar >entries
 grep '^Generated.class$' entries
@@ -71,7 +91,7 @@ grep '^generated.txt$' entries
 if grep -E 'demo/Tool|tool-only|Generated.java' entries; then exit 1; fi
 java -jar build/app.jar >expected
 grep -qx ok77 expected
-"$unjw" run --allow-dir "" build/app.wasm >actual
+embedded run --allow-dir "" build/app.wasm >actual
 diff -u expected actual
 sed -i '/not-needed-at-build-time/d;s/\]},$/\]}/' unjw.config.json
 mkdir -p src/test/java
@@ -85,6 +105,6 @@ public class MainTest {
     }
 }
 JAVA
-"$unjw" test --offline --launcher MainTest --allow-dir "" >actual
+embedded test --offline --launcher MainTest --allow-dir "" >actual
 diff -u expected actual
 echo 'PASS annotation processing and runtime isolation'

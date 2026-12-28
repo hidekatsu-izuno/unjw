@@ -122,9 +122,7 @@ fn execute(
     launcher_args: Vec<OsString>,
 ) -> Result<ExitCode> {
     let config_abs = env::current_dir()?.join(file);
-    let root = config_abs
-        .parent()
-        .context("missing project directory")?;
+    let root = config_abs.parent().context("missing project directory")?;
     let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let mut cfg = Config::parse(&fs::read(file)?).map_err(anyhow::Error::msg)?;
     cfg.jar
@@ -138,7 +136,8 @@ fn execute(
     let mut run_args = Vec::new();
     for (arg, value) in test_options(&config_test) {
         if arg == "--launcher" || arg.starts_with("--launcher=") {
-            let launcher = arg.strip_prefix("--launcher=")
+            let launcher = arg
+                .strip_prefix("--launcher=")
                 .or_else(|| value.and_then(OsStr::to_str))
                 .filter(|s| !s.is_empty())
                 .context("test: --launcher requires a Java class name")?;
@@ -183,40 +182,43 @@ fn execute(
         super::test_dependencies(cfg.dependencies.clone(), cfg.dev_dependencies.clone());
     let (application, tools, processors) =
         super::build_dependencies(cfg.dependencies, cfg.dev_dependencies)?;
+    let mut lock = resolver::ProjectLock::read(&root, locked)?;
     let processor_path = if tools.0.is_empty() {
         None
     } else {
-        let libs = resolver::resolve(
+        let libs = lock.resolve(
             &root,
             cfg.build.repositories.clone(),
             tools,
             &cfg.management,
-            "unjw.processors.lock",
+            resolver::Graph::Processors,
             locked,
             offline,
+            None,
         )?;
         ensure!(!libs.runtime.is_empty(), "empty annotation processor path");
         Some(env::join_paths(libs.runtime)?)
     };
-    let main_deps = resolver::resolve(
+    let main_deps = lock.resolve(
         &root,
         cfg.build.repositories.clone(),
         application,
         &cfg.management,
-        "unjw.lock",
+        resolver::Graph::Application,
         locked,
         offline,
+        None,
     )?;
-    let test_lock_exists = root.join("unjw.test.lock").try_exists()?;
-    let test_deps = if has_test_deps || test_lock_exists {
-        resolver::resolve(
+    let test_deps = if has_test_deps {
+        lock.resolve(
             &root,
             cfg.build.repositories,
             test_dep_spec,
             &cfg.management,
-            "unjw.test.lock",
+            resolver::Graph::Tests,
             locked,
             offline,
+            None,
         )?
     } else {
         resolver::Paths {
@@ -225,6 +227,7 @@ fn execute(
         }
     };
 
+    lock.save(&root)?;
     let out = root.join(cfg.build.output_dir.unwrap_or_else(|| "build".into()));
     fs::create_dir_all(&out)?;
     let work = tempfile::tempdir_in(&out)?;
@@ -280,7 +283,6 @@ fn execute(
         &cfg.jar,
         &main_classes,
         &root.join("src/main/resources"),
-        true,
     )?;
     fs::rename(staged_main, &main_jar)?;
 
@@ -353,7 +355,6 @@ fn execute(
         &cfg.jar,
         &test_classes,
         &root.join("src/test/resources"),
-        true,
     )?;
     fs::rename(staged_test, &test_jar)?;
 
@@ -387,9 +388,7 @@ fn execute(
     let no_aot_cache = test_options(&run_args).any(|(name, _)| name == "--no-aot-cache");
     let cli_aot_dir = find_option_value(&run_args, "--aot-cache-dir");
     let cfg_aot_dir = builder::aot_directory(&cfg.aot)?;
-    let effective_aot_dir = cli_aot_dir
-        .clone()
-        .or_else(|| cfg_aot_dir.clone());
+    let effective_aot_dir = cli_aot_dir.clone().or_else(|| cfg_aot_dir.clone());
     if !no_aot_cache {
         match crate::runtime_cli::project::precompile_to_stderr(
             &test_wasm,
@@ -425,8 +424,8 @@ fn execute(
         }
     }
     let test_jar_abs = fs::canonicalize(&test_jar).unwrap_or_else(|_| test_jar.clone());
-    let has_assertion_switch = test_options(&run_args)
-        .any(|(name, _)| crate::runtime_cli::is_assertion_switch(name));
+    let has_assertion_switch =
+        test_options(&run_args).any(|(name, _)| crate::runtime_cli::is_assertion_switch(name));
     if !has_assertion_switch {
         final_args.push(OsString::from("-ea"));
     }
@@ -568,7 +567,10 @@ fn find_option_value(args: &[OsString], flag: &str) -> Option<PathBuf> {
 fn has_system_property(args: &[OsString], key: &str) -> bool {
     let prefix = format!("-D{key}");
     test_options(args).any(|(name, _)| {
-        name == prefix || name.strip_prefix(&prefix).is_some_and(|rest| rest.starts_with('='))
+        name == prefix
+            || name
+                .strip_prefix(&prefix)
+                .is_some_and(|rest| rest.starts_with('='))
     })
 }
 

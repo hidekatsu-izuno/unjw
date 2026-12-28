@@ -4,6 +4,8 @@ use crate::runtime_cli::archive::object::RootedGcExt as _;
 mod file_manager;
 mod documentation;
 mod implicit;
+#[cfg(feature = "compiler")]
+mod processing;
 mod modules;
 
 use std::io::Cursor;
@@ -640,16 +642,56 @@ impl<'a> Arguments<'a> {
     }
 }
 
+// Only the CLI's built-in tools use the host working directory. Never pass
+// these handles to guest code, including build-time annotation processors.
+#[cfg(feature = "compiler")]
+fn tool_runtime() -> anyhow::Result<Runtime> {
+    let cwd = std::env::current_dir()?;
+    let root = cwd.ancestors().last().unwrap();
+    let mut wasi = wasmtime_wasi::WasiCtxBuilder::new();
+    crate::runtime_cli::preopen_directories(&mut wasi, &[(root.to_owned(), "/".into())])?;
+    let mounts = crate::runtime_cli::unix_filesystem::mounts(&mut wasi.build_p1())?;
+    let mut runtime = Runtime::new(&[], &[], mounts, None);
+    runtime.properties.insert("user.dir".into(), cwd.to_string_lossy().into_owned());
+    Ok(runtime)
+}
+
+#[cfg(feature = "compiler")]
+pub(crate) fn compile_sources(args: &[String]) -> anyhow::Result<()> {
+    run(&tool_runtime()?, JavaVersion::Java25, args)
+        .map_err(|e| anyhow::anyhow!("{}", e.message))
+}
+
+#[cfg(feature = "compiler")]
+pub(crate) fn source_model(args: &[String]) -> anyhow::Result<String> {
+    processing::model(&tool_runtime()?, args, true)
+}
+
+#[cfg(feature = "compiler")]
+pub(crate) fn document_sources(args: &[String]) -> anyhow::Result<()> {
+    documentation::generate(&tool_runtime()?, JavaVersion::Java25, args, Vec::new())
+        .map_err(anyhow::Error::msg)
+}
+
 fn run(
     runtime: &Runtime,
     release: JavaVersion,
     args: &[String],
 ) -> std::result::Result<(), Failure> {
+    // Parse generated units in the same Wasm instance without loading or
+    // running processors inside the compiler. The ordinary WASI grants apply.
+    #[cfg(feature = "compiler")]
+    if args.first().is_some_and(|s| s == "-XDunjw-round")
+        && runtime.properties.contains_key("unjw.processor.host")
+    {
+        return processing::round(runtime, &args[1..])
+            .map_err(|error| Failure::compilation(format!("{error:#}")));
+    }
     let arguments = Arguments::parse(release, args, true)?;
     let release = i32::from(release.release());
     check_destination(runtime, release, arguments.destination)?;
     let read = |path: &str| read_bytes(runtime, &path.encode_utf16().collect::<Vec<_>>(), release);
-    let mut class_path = load_class_path(runtime, release, &arguments, &[], &[], &[])
+    let mut class_path = load_class_path(runtime, release, &arguments, &[], &[], &[], false)
         .map_err(|error| Failure::compilation(format!("{error:#}")))?;
     let (paths, source_modules, roots) = modules::command_sources(
         runtime, release, &arguments.module_sources, &arguments.selected_modules,
@@ -731,6 +773,7 @@ fn compile_task(
         locations.class_path,
         locations.module_path,
         locations.patch_paths,
+        false,
     )?;
     let batch = implicit::compile(runtime, &arguments, &mut class_path, files,
         locations.source_modules, locations.roots, destination)?;
@@ -770,8 +813,12 @@ fn load_class_path(
     fallback: &[String],
     module_locations: &[String],
     patch_paths: &[String],
+    processing: bool,
 ) -> anyhow::Result<ClassPath> {
     let mut class_path = ClassPath::with_platform(arguments.platform);
+    if processing {
+        class_path.retain_processor_metadata();
+    }
     let paths: Vec<_> = match arguments.class_path {
         Some(class_path) => class_path
             .split(':')

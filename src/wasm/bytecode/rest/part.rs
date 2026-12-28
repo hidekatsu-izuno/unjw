@@ -1,4 +1,5 @@
 //! REST multipart builders retain caller streams until a consumer requests the body.
+pub(super) mod providers;
 use super::*;
 use crate::wasm::bytecode::{
     collections::constructor,
@@ -246,7 +247,12 @@ pub(super) fn emit<R: Read + Seek>(
                     )?),
                 ]);
             } else {
-                raw_type(2, desc, l, c)?;
+                if desc.contains("GenericType;") && providers::enabled(false, l) {
+                    nonnull_with(2, INVALID, l, c);
+                    c.push(LocalGet(2));
+                } else {
+                    raw_type(2, desc, l, c)?;
+                }
             }
             c.extend([
                 set(id, TYPE),
@@ -370,6 +376,10 @@ fn build<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     // the final media type, including charset changes after content().
     field(id, TYPE, 0, c);
     c.extend([LocalTee(3), RefIsNull, I32Eqz, If(E)]);
+    let writer = providers::enabled(false, l);
+    if writer {
+        providers::write(id, l, c)?;
+    }
     let (input, init) = constructor(id, Builtin::ByteArrayInputStream, "([B)V", l)?;
     let string = l.classes.load_builtin(Builtin::String);
     let bytes = l.classes.load("[B")?;
@@ -397,9 +407,11 @@ fn build<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         If(E),
     ]);
     throw(STATE, l, c);
+    c.extend([End, End]);
+    if writer {
+        c.push(End);
+    }
     c.extend([
-        End,
-        End,
         StructNewDefault(input),
         LocalTee(3),
         LocalGet(1),
@@ -424,7 +436,7 @@ fn build<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         LocalGet(4),
         StructNew(l.builtin_instance(builtin(VALUE))),
     ]);
-    Ok(vec![PAYLOAD; 4])
+    Ok(vec![PAYLOAD; if writer { 9 } else { 4 }])
 }
 
 fn read<R: Read + Seek>(
@@ -449,8 +461,13 @@ fn read<R: Read + Seek>(
     c.push(Block(E));
     errors::open_catch(c);
     raw_type(1, desc, l, c)?;
+    c.push(LocalSet(3));
+    let reader = providers::enabled(true, l);
+    if reader {
+        providers::read(id, desc, l, c)?;
+    }
     c.extend([
-        LocalTee(3),
+        LocalGet(3),
         Call(l.class_mirror(string).1),
         RefEq,
         LocalGet(3),
@@ -472,16 +489,24 @@ fn read<R: Read + Seek>(
         LocalGet(4),
     ]);
     charset(3, l, c)?;
-    c.extend([Call(init), LocalGet(1), LocalSet(4), End, Br(2)]);
+    c.extend([Call(init), LocalGet(1), LocalSet(4), End]);
+    if reader {
+        c.push(End);
+    }
+    c.push(Br(2));
     finish_read(input, 3, 1, l, c)?;
     c.push(LocalGet(4));
-    Ok(vec![
+    let mut locals = vec![
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
         ValType::Ref(wasm_encoder::RefType::EXTERNREF),
         ValType::I32,
-    ])
+    ];
+    if reader {
+        locals.extend([PAYLOAD; 4]);
+    }
+    Ok(locals)
 }
 
 // On Java 8, output + 1 and output + 2 hold the host buffer and byte count.

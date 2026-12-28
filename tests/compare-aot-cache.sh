@@ -35,6 +35,9 @@ test "${#after[@]}" -eq 1
 test "$entry" = "$(stat -c '%i %s %y' "${files[0]}")"
 test -z "$(ls -A "$XDG_CACHE_HOME/unjw/aot")"
 
+"$cli" aot "$work/app.wasm" >"$work/fallback"
+grep -Fxq "AOT cache ${files[0]}" "$work/fallback"
+
 printf '{"run":["--aot-cache-dir","%s"]}\n' "$work/off" >"$work/unjw.config.json"
 compare --config "$work/unjw.config.json" "$work/app.wasm"
 test -f "$work/off/${files[0]##*/}"
@@ -44,6 +47,7 @@ cached="$work/off/${files[0]##*/}"
 test "$(stat -c %a "$cached")" = 400
 "$cli" aot --aot-cache-dir "$work/off" "$work/app.wasm" >"$work/reused"
 grep -q '^AOT reused ' "$work/reused"
+grep -Fxq "AOT cache $cached" "$work/reused"
 chmod 600 "$cached"
 before=$(stat -c '%i %s %y %a' "$cached")
 compare --config "$work/unjw.config.json" "$work/app.wasm"

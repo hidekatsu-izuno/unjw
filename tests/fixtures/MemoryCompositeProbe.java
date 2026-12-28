@@ -52,7 +52,8 @@ public class MemoryCompositeProbe {
         }
         try {
             MemoryUsage.from(usage(SimpleType.LONG, null));
-        } catch (NullPointerException ex) {
+        } catch (NullPointerException | IllegalArgumentException ex) {
+            // JDK-8366663. MemoryUsageNullProbe checks the exact exception on unjw.
             System.out.println("null number");
         }
         for (String name : new String[]{"MEMORY_THRESHOLD_EXCEEDED", "MEMORY_COLLECTION_THRESHOLD_EXCEEDED"}) {

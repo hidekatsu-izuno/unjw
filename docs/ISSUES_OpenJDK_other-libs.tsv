@@ -1,0 +1,618 @@
+報告番号	優先度	コンポーネント	分類	判定	根拠・確認事項	件名
+JDK-8382493	P5	core-svc	-	対象外	試験・デモ・文書に関する報告。	Test compiler/compilercontrol/TestCompilerDirectivesCompatibilityCommandOn.java timed out then passed
+JDK-8377934	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	containers/docker/TestJcmd.java skipped GID xxx already exists
+JDK-8367843	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	list002/list002.java failed with nsk.share.TestFailure: Line is not found in method sources
+JDK-8367749	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	com/sun/jdi/sde/MangleTest.java failed with java.io.IOException: handshake failed - connection prematurally closed
+JDK-8361590	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	vmTestbase/nsk/monitoring/stress/thread/cmon001/TestDescription.java timed out
+JDK-8361589	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	vmTestbase/nsk/monitoring/MemoryPoolMBean/isUsageThresholdExceeded/isexceeded002/TestDescription.java failed with isUsageThresholdExceeded() returned true, while threshold = ... and used peak = ...
+JDK-8358931	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	com/sun/jdi/ExclusiveBind.java failed with ERROR: transport error 202: bind failed: Address already in use
+JDK-8344388	P4	core-svc	-	対象外	試験・デモ・文書に関する報告。	serviceability/dcmd/framework/HelpTest.java failed with Agent error, Agent timed out
+JDK-8400126	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	FATAL ERROR in native method: JDWP Can't deallocate jvmti memory, jvmtiError=JVMTI_ERROR_INVALID_ENVIRONMENT(116)
+JDK-8399578	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/VMOutOfMemoryException/VMOutOfMemoryException001/VMOutOfMemoryException001.java fails with -XX:+UseShenandoahGC
+JDK-8393729	P3	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	CLONE - com/sun/jdi/FieldWatchpoints.java timeout intermittently
+JDK-8392581	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	jdi/ClassType/invokeMethod/invokemethod012 failed with debuggee method is not invoked yet and IncompatibleThreadStateException
+JDK-8392457	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test sun/tools/jhsdb/JStackStressTest.java failed: Windbg Error: WaitForEvent failed
+JDK-8392359	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/InterruptHangTest.java failed: Too many interrupts sent
+JDK-8391941	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/stress/serial/heapwalking001/TestDescription.java failed: ERROR: Unexpected size of referenceType.instances(java.lang.Thread): 27, expected: 27
+JDK-8391523	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/ClassType/invokeMethod/invokemethod008/TestDescription.java timed out
+JDK-8390351	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JPDA "thread interrupt" APIs are not consistently specified
+JDK-8390328	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	The debug agent returns the wrong error code for invoke commands when the thread is not suspended at an event
+JDK-8389294	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Clarify JDI and JDWP specs with respect to keeping value object alive
+JDK-8389221	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Fix JDI spec for ObjectReference.uniqueID()
+JDK-8387628	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	startListening/startlis001 test fails when reverse lookup doesn't match "localhost"
+JDK-8386909	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Data race on com.sun.tools.jdi.VirtualMachineImpl.shutdown
+JDK-8381702	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/ForceEarlyReturnTest.java failed: com.sun.jdi.InvalidTypeException
+JDK-8374305	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Unexpected IllegalThreadStateException when disabling an EventRequest
+JDK-8374179	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/SimulResumerTest.java timed out
+JDK-8373641	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Misc addInstanceFilter tests are failing with missing entry in running thread table
+JDK-8373135	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/ThreadReference/status/status007/status007.java failed unexpected status THREAD_STATUS_MONITOR
+JDK-8367615	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI tests are timing out and passing
+JDK-8366212	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/stress/serial/forceEarlyReturn001/TestDescription.java timed out
+JDK-8365881	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI MonitorWaitedRequest/MonitorWaitedRequest001 test failed with ERROR: Unexpected event MonitorWaited
+JDK-8365831	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/TwoThreadsTest.java failed: Thread has been resumed
+JDK-8353233	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/EATests.java#id0 failed: EAForceEarlyReturnNotInlined: expected test method frame at depth 2 to be deoptimized
+JDK-8352759	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	TestScaffold resumes threads too early when using multiple event listeners
+JDK-8352651	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/stress/serial/mixed001/TestDescription.java failed: Unexpected exception: com.sun.jdi.ObjectCollectedException
+JDK-8351901	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	The JDWP spec and implementation need to be cleaned up w.r.t. the setting of class and instance final fields
+JDK-8350368	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	debug agent clearStep() not always called in a thread safe manner
+JDK-8348864	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	serviceability/sa/ClhsdbJstackXcompStress.java fails on Windows aarch64
+JDK-8348609	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI tests that use the ProcessAttachingConnector can fail when there is extra output before debug agent starts up
+JDK-8347137	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Tests that trigger OOME can fail due to triggering an inadvertent OOME on an IO poller thread
+JDK-8346750	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/PopAsynchronousTest.java failed: com.sun.jdi.InvalidStackFrameException: Thread has been resumed
+JDK-8346586	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/ThreadReference/frameCount/framecount001/TestDescription.java failed
+JDK-8346385	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/ObjectReference/referringObjects/referringObjects003/referringObjects003.java failed
+JDK-8346382	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/ClassPrepareRequest/addClassExclusionFilter test did not receive a breakpoint event
+JDK-8345082	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/ProcessAttachTest.java failed to attach
+JDK-8344863	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	launchnosuspend001 failed with cannot launch debugee VM: Address already in use (Bind failed)
+JDK-8344452	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test com/sun/jdi/EATests.java#id0 failed with Unexpected exception in test case EAPopInlinedMethodWithScalarReplacedObjectsReallocFailure
+JDK-8343976	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI test fail with "ERROR: suspendCounts don't match for..." for various spontaneously spawned threads
+JDK-8343109	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test visibfield003 intermittent fails java.io.EOFException
+JDK-8342087	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test hotspot/test/serviceability/sa/sadebugd/SADebugDTest.java failed with time out
+JDK-8341774	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/MethodEntryExitEvents.java timed out
+JDK-8341663	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/ForceEarlyReturnTest.java did not get expected exception: class com.sun.jdi.NativeMethodException
+JDK-8340406	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/JdwpAllowTest.java fails with JDWP Can't enable vthread start events, jvmtiError=JVMTI_ERROR_WRONG_PHASE(112)
+JDK-8339697	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Debug agent cannot handle two StepRequests on the same thread
+JDK-8338713	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/ThreadReference/isSuspended/issuspended002/TestDescription.java fails with JTREG_TEST_THREAD_FACTORY=Virtual
+JDK-8338135	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI EventRequestManager/threadDeathRequests/thrdeathreq001 failed with VMDisconnectedException: connection is closed
+JDK-8337990	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDWP single stepping sometimes misses first bytecode of catch clause
+JDK-8337844	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/InvokeHangTest.java still fails with "Debuggee appears to be hung"
+JDK-8336851	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Debugging leads to ClassLoader leaks
+JDK-8335481	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/ThreadStartRequest/addThreadFilter/addthreadfilter002/TestDescription.java times out
+JDK-8331251	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test test/jdk/com/sun/jdi/JdwpListenTest.java failed with failed to launch debuggee
+JDK-8329780	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	jdi/VirtualMachineManager/connectedVirtualMachines/convm002 failed with debugger: ERROR: connectedVM.size() != 1 : 2
+JDK-8325219	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/stress/MonitorEvents/MonitorEvents001/TestDescription.java fails with ERROR: Unexpected exception: com.sun.jdi.VMDisconnectedException: connection is closed
+JDK-8325094	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDWP: Some header files seem to rely on transitive includes
+JDK-8324346	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/ThreadMemoryLeakTest.java is flaky
+JDK-8322990	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdi/VirtualMachine/mirrorOf_string/mirrorof_string001/TestDescription.java failed with ERROR: 's2=s_ref.value' throws ObjectCollectedException
+JDK-8322977	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	The specs for JDWP and JDI ThreadReference.ThreadGroup need clarification for terminated threads
+JDK-8322250	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	jdwp/ThreadReference/ThreadGroup/threadgroup001 failed with "Unexpected threadGroupID returned for a thread: 0 (expected: 2)"
+JDK-8320250	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	jdi/EventSet/suspendPolicy/suspendpolicy009 failed with "debugger: ERROR: eventSet.suspendPolicy() != policyExpected"
+JDK-8320084	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	jdi/EventSet/resume/resume008 failed with "ERROR: suspendCounts don't match for : resume008-thread2"
+JDK-8318564	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Debug agent "onthrow" and "onuncaught" arguments rely on unspecified JDWP and JDI behavior.
+JDK-8312743	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vmTestbase/nsk/jdb/options/connect/connect002/connect002.java failed: connection refused
+JDK-8310859	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/JdwpAttachTest.java failed with "LingeredApp failed to start or failed to crash."
+JDK-8308466	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/BadHandshakeTest.java times out or has connection issues
+JDK-8308234	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	nsk/jdb tests do not automatically fail when the debuggee exits with an error code
+JDK-8307402	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Adapt test/jdk/com/sun/jdi/ThreadMemoryLeakTest.java to Generational ZGC
+JDK-8302785	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Confusing error message when JDWP agent loaded from another location
+JDK-8300707	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	jdb "list" and "repeat" tests fails with virtual thread wrapper
+JDK-8292217	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Debug agent is improperly co-locating MethodEntry events during single step of an instruction that triggers class lookup
+JDK-8291514	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/stress/serial/mixed002/TestDescription.java fails with "Unexpected size of referenceType.instances(java.lang.ThreadGroup): 3, expected: 4"
+JDK-8283421	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	A number of JDWP commands can fail with THREAD_NOT_SUSPENDED, but the spec makes no mention of this possible error
+JDK-8283284	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Review JDWP spec wherever it mentions INVALID_THREAD
+JDK-8282851	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Debug Agent might miss some loaded classes during startup
+JDK-8281271	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	eventFilter_dumpHandlerFilters misses deallocation after signature calls
+JDK-8278470	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	[LOOM] JTREG wrapper causes some tests to fail due to unexpected exception handler
+JDK-8267349	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	nsk/jdi/VirtualMachine/redefineClasses should specify constructors explicitly while check class modifiers change
+JDK-8255376	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDWP exit error JVMTI_ERROR_NONE(0) if redefining class under debugging
+JDK-8251217	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	some com/sun/jdi/ tests fail with "Error: Error while cleaning up threads after test"
+JDK-8243471	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Incorrect stepping after redefine
+JDK-8231767	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/EventSet/suspendPolicy/suspendpolicy011 fails with JDITestRuntimeException : ** EXCEPTION while waiting for event **
+JDK-8231597	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	NPE is thrown when JDB tries to stop in low memory notifications code
+JDK-8226587	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	vmTestbase/nsk/jdi/VirtualMachine/dispose/dispose002/TestDescription.java failed with thread2 is alive
+JDK-8218463	P3	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/jdi/InvokeHangTest.java fail "java.lang.Exception: InvokeHangTest: failed; bkpts = 64"
+JDK-8213954	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	setting a jdb breakpoint that is immediately hit produces confusing output
+JDK-8212664	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	StringReferenceImpl may cache value before the constructor is finished
+JDK-8211676	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	[TESTBUG] Jdb.waitForMessage() should not wait for next prompt when there is a timeout
+JDK-8210668	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	debuggee println can become interspersed over multiple jdb output lines
+JDK-8207270	P5	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDWP Spec: Some JDWP EventKind types are not ever used
+JDK-8167416	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI: ReferenceType.allMethods() and visibleMethods() should not return private or other non-inherited methods
+JDK-8167336	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Handling of static interface methods in JDI ObjectReference.invokeMethod is incorrect and incomplete
+JDK-8044383	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	Simpler example for JDI StackFrame.getArgumentValues JDWP error 32
+JDK-8044217	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDI: StackFrame.getArgumentValues causes JDWP error 32 (INVALID_SLOT)
+JDK-8040698	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	DebugUsingCustomConnector.java test timed out on waiting for connection'
+JDK-6726901	P4	core-svc	debugger	対象外	JDK の診断ツール・デバッガーに関する報告。	JDWP: ReferenceType.GetValues crashes jvm in case non-static fields are passed
+JDK-8398520	P4	core-svc	java.lang.instrument	該当経路なし	agent_path.rs は JAR 名を Java 文字列で扱い、JPLISAgent.c の GetStringUTFChars 変換を経由しない。	Instrumentation.appendToSystemClassLoaderSearch throws IllegalArgumentException for JAR paths with supplementary characters even when sun.jnu.encoding is UTF-8
+JDK-8398519	P4	core-svc	java.lang.instrument	該当経路なし	binary_archive/modules.rs は起動時の属性を直接取得し、libinstrument のネイティブ文字コード変換を使用しない。	Launcher-Agent-Class makes java -jar fail when the JAR path has non-ASCII characters and the platform encoding is not UTF-8
+JDK-8367545	P4	core-svc	java.lang.instrument	該当経路なし	HotSpot の JVMTI、libinstrument、VM オプションや起動時エージェントの経路を使用しない。	[GCC static analyzer] JPLISAgent.c warning about dereference of NULL 'retransformerEnv'
+JDK-8366737	P4	core-svc	java.lang.instrument	該当経路なし	unjw の起動時エージェントは同じ JAR の Launcher-Agent-Class。別 JAR を -javaagent で追加して JVM のクラス定義に介入する経路がない。	LinkageError using ClassFile API with Instrumentation API
+JDK-8343806	P4	core-svc	java.lang.instrument	対象外	試験・デモ・文書に関する報告。	Several RedefineClasses tests intermittent fails NoClassDefFoundError
+JDK-8336296	P3	core-svc	java.lang.instrument	対象外	追加機能・仕様変更・保守作業。	ClassFileTransformer reentrancy and exception handling not specified
+JDK-8336165	P4	core-svc	java.lang.instrument	対応不要	ClassFileTransformer の例外は null 戻り値と同じ扱いで後続変換を行う規定。例外の追加ログは今回の対象外。	sun.instrument.TransformerManager eats up exceptions thrown by ClassFileTransformer.transform() method
+JDK-8311534	P5	core-svc	java.lang.instrument	対象外	試験・デモ・文書に関する報告。	VerifyLocalVariableTableOnRetransformTest test fails with DummyClassWithLVT was not seen by transform()
+JDK-8256405	P4	core-svc	java.lang.instrument	対象外	試験・デモ・文書に関する報告。	java/lang/instrument/BootClassPath/ tests fail (macOS)
+JDK-8235980	P4	core-svc	java.lang.instrument	該当経路なし	HotSpot の JVMTI、libinstrument、VM オプションや起動時エージェントの経路を使用しない。	adjust error handling in libinstrument
+JDK-8208064	P4	core-svc	java.lang.instrument	該当経路なし	unjw の起動時エージェントは同じ JAR の Launcher-Agent-Class。別 JAR を -javaagent で追加して JVM のクラス定義に介入する経路がない。	java.class.path does not reflect javaagent jars in Java9+
+JDK-8034831	P4	core-svc	java.lang.instrument	対象外	試験・デモ・文書に関する報告。	Nightly java/lang/instrument/PremainClass/ZeroArgPremainAgentTest.java time out failure, processing of -javaagent failed
+JDK-8398889	P3	core-svc	java.lang.management	該当経路なし	jmx/wire/runtime/client/discovery.rs は /stub/ を復号前に拒否し、報告されたスタブの直列化復元を行わない。	JMX stub deserialization: certificate-byte rejection and null-callback NPE
+JDK-8397995	P4	core-svc	java.lang.management	該当経路なし	HotSpot の JVMTI、libinstrument、VM オプションや起動時エージェントの経路を使用しない。	vread_statdata writes buf[-1] when fread returns 0
+JDK-8396022	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	Test java/lang/management/MemoryMXBean/LowMemoryTest2.java#id1 fails
+JDK-8387056	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	Test vmTestbase/nsk/monitoring/stress/thread/strace013/TestDescription.java failed: wrong thread state
+JDK-8380405	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	Test jdk/management/VirtualThreadSchedulerMXBean/VirtualThreadSchedulerMXBeanTest.java timed out
+JDK-8380382	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	com/sun/tools/management/HotSpotDiagnosticMXBean/DumpThreadsWithEliminatedLock.java fails on s390x linux
+JDK-8371757	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	Test com/sun/management/OperatingSystemMXBean/GetProcessCpuLoad.java failed with negative time
+JDK-8368865	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	java/lang/management API docs contain "See also: JMX Specification." links to package summary
+JDK-8366663	P4	core-svc	java.lang.management	修正済み	4 属性いずれかが null なら両環境で NullPointerException。MemoryUsageNullProbe で IllegalArgumentException への修正と正常入力を Java 8・11・17・21・25 で確認。	MemoryUsage.from throws NPE
+JDK-8350545	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	Several sun/management/jdp tests fails java.net.SocketException
+JDK-8349447	P4	core-svc	java.lang.management	対象外	回帰試験やテスト環境の問題。	[21u] strace006 can fail due to unexpected stack length or element
+JDK-8327541	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	ThreadStackTrace.java Examiner expected to have WAITING but got RUNNABLE
+JDK-8321095	P4	core-svc	java.lang.management	該当経路なし	HotSpot の JVMTI、libinstrument、VM オプションや起動時エージェントの経路を使用しない。	ThreadMXBean.getXXX methods inconsistent on whether JVMTI agent threads are hidden
+JDK-8320599	P4	core-svc	java.lang.management	対象外	回帰試験やテスト環境の問題。	Race in blocked thread handling in nsk.monitoring.share.ThreadController
+JDK-8299322	P4	core-svc	java.lang.management	該当経路なし	management.rs の memory_quantity は sysinfo と制限値を用いる。memory.current のページキャッシュを使用量として読まない。	MXBean current memory usage in containers includes page cache
+JDK-8293617	P4	core-svc	java.lang.management	対象外	追加機能・仕様変更・保守作業。	RuntimeMXBean::getStartTime spec not clear
+JDK-8285420	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	[LOOM] Some nsk/monitoring tests are failing due to lack of ThreadInfo support for vthreads
+JDK-8285419	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	[LOOM] Some nsk/monitoring tests fail due to using unsupported functionality
+JDK-8272482	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	sun/management/jmxremote/bootstrap/RmiSslBootstrapTest.sh fails with "Failed: cannot find a free port after 10 tries"
+JDK-8265668	P4	core-svc	java.lang.management	該当経路なし	management/memory.rs は Wasmtime の統計を使用し、HotSpot のメモリープール監視処理を通らない。	Flaws in implementation of notifications sending after MemoryPoolMXBean.setUsageThreshold call
+JDK-8256816	P4	core-svc	java.lang.management	該当経路なし	management/memory.rs は Wasmtime の統計を使用し、HotSpot のメモリープール監視処理を通らない。	More than 20X slowdown for ManagementFactory.getGarbageCollectorMXBeans()
+JDK-8247426	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	ThreadMXBean/ThreadMXBeanStateTest.java still times out
+JDK-8241865	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	sun/management/jdp tests fail (Timed out waiting for JDP packet) (macosx-aarch64)
+JDK-8202721	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	sun/management/jmxremote/bootstrap/CustomLauncherTest.java hangs intermittently
+JDK-8158837	P4	core-svc	java.lang.management	対象外	試験・デモ・文書に関する報告。	java/lang/management/MemoryMXBean/Pending.java fails with -limitmods
+JDK-8157979	P4	core-svc	java.lang.management	該当経路なし	HotSpot の JVMTI、libinstrument、VM オプションや起動時エージェントの経路を使用しない。	RuntimeMXBean.getInputArguments returns non-VM option when -XX:Flags is used
+JDK-6841139	P4	core-svc	java.lang.management	修正済み	通知された待機者を BLOCKED にし、モニター循環の 2 スレッドを検出。MonitorReentryProbe で所有者と解除も確認。	Cant detect deadlock when thread reenters synchronization block in Object.wait()
+JDK-8394861	P4	core-svc	javax.management	対象外	追加機能・仕様変更・保守作業。	Remove deprecated field OpenType.ALLOWED_CLASSNAMES
+JDK-8389394	P4	core-svc	javax.management	対象外	追加機能・仕様変更・保守作業。	JMX/ServerNotifForwarder: Remove checking of jmx.remote.x.check.notification.emission
+JDK-8387787	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	sun/management/jmxremote/startstop/JMXStartStopTest.java SIGSEGV in jshort_disjoint_arraycopy_stub
+JDK-8385389	P4	core-svc	javax.management	該当経路なし	HotSpot のローカル管理エージェントと LocalRMIServerSocketFactory を使用しない。	LocalRMIServerSocketFactory binds to wildcard address; local JMX connector stub embeds NIC IP instead of loopback
+JDK-8381687	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	javax/management/remote/mandatory/connection/BrokenConnectionTest.java failed with ConcurrentModificationException
+JDK-8379911	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	javax/management/remote/mandatory/connection/IdleTimeoutTest.java intermittently fail with -Xcomp --enable-preview
+JDK-8378562	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	nsk/monitoring/ThreadMXBean/ThreadInfo/Deadlock tests report native access warning
+JDK-8368823	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	Test vmTestbase/nsk/monitoring/MemoryPoolMBean/isCollectionUsageThresholdExceeded/isexceeded004/TestDescription.java failed
+JDK-8314079	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	Test sun/management/jmxremote/bootstrap/RmiBootstrapTest fails intermittently with cannot find a free port
+JDK-8311984	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	Test javax/management/remote/mandatory/socketFactories/RMISocketFactoriesTest.java failed: ClassNotFoundException: RMIClientFactory
+JDK-8297662	P4	core-svc	javax.management	該当経路なし	管理統計はホストの Snapshot を再利用。照会ごとにゲストの Java ヒープに cgroup ファイルを読み込まない。	JMX monitoring overhead resembles Java heap leak (cgroup subsystem impact)
+JDK-8295921	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	JMX MultiThreadDeadLockTest.java fails with "Listener not found"
+JDK-8295151	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	Documentation for MBeanServer queryNames and queryMBeans methods inherits non-existent documentation
+JDK-8274337	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	sun/management/jmxremote/startstop/JMXStartStopTest.java failed with "BindException: Address already in use"
+JDK-8269389	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	javax/management/monitor/AttributeArbitraryDataTypeTest.java timed out
+JDK-8262312	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	javax/management/remote/mandatory/connection/BrokenConnectionTest.java failed with "ListenerNotFoundException: Listener not found"
+JDK-8242947	P4	core-svc	javax.management	該当経路なし	JDK の JMX 監視エージェントの SSL 設定ファイルで JRMP を起動する経路がない。	SSL configuration file on a JMX client command lines gives JRMP error
+JDK-8218552	P4	core-svc	javax.management	該当経路なし	JMX の RMI 呼出しごとに CombinedClassLoader を作り、HotSpot の SystemDictionary に登録する処理を使用しない。	Possible class loading leak in RMIConnectionImpl
+JDK-8217341	P4	core-svc	javax.management	該当経路なし	JMX 接続先を unjw のディレクトリで処理し、jdk.naming.rmi のモジュール探索に依存しない。	Fails to start RMIConnectorServer if jdk.naming.rmi module is not observable
+JDK-8215136	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	javax/management/security/HashedPasswordFileTest.java - testReadOnlyPasswordFile assertion failure
+JDK-8210363	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	LocalRMIServerSocketFactoryTest.java fails intermittently on Solaris-X64
+JDK-8134606	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	[TESTBUG] javax/management/remote/mandatory/connection/IdleTimeoutTest.java fails intermittently
+JDK-8076494	P3	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	nsk/monitoring/ThreadMXBean/ThreadInfo/NativeBlockedThread/NativeBlockedThread004 test fails with current state RUNNABLE did not reach state BLOCKED with number of retries: 12, time: 18747
+JDK-8038314	P4	core-svc	javax.management	対象外	試験・デモ・文書に関する報告。	Timeout on closed/javax/management/security/MonitorThreadGroupTest.java
+JDK-6376416	P5	core-svc	javax.management	対象外	独自のジェネリック型 Whatsit<String> を MXBean で扱うマッピング規定の追加または明確化の提案。	MXBean spec does not forbid parameterized types but implementation does
+JDK-8400628	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Tests using sun/tools/jhsdb/HeapDumpTest.java can fail with NPE
+JDK-8400266	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	ThreadSnapshot reports a stale Object.wait() state while constructing InterruptedException
+JDK-8400120	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	ThreadSnapshot can report RUNNABLE and omit the blocker during ExitOnSuspend
+JDK-8388424	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	JConsole blank "Threads" chart in readonly access role
+JDK-8388305	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	test/jdk/sun/tools/jmap/BasicJMapTest.java failed after timing out
+JDK-8387995	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Test vm/jvmti/ForceEarlyReturnInt/feri001/feri00112/feri00112a.html failed
+JDK-8387804	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Test sun/jvmstat/monitor/MonitoredVm/MonitorVmStartTerminate.java still times out
+JDK-8385709	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	com/sun/tools/attach/StartManagementAgent.java fails with AttachNotSupportedException: Unable to open socket file
+JDK-8384528	P3	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jcmd Thread.dump_to_file - (to stdout) truncates output
+JDK-8377553	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	runtime/CommandLine/PrintClasses.java#id0 fails with target process doesn't respond or HotSpot VM not loaded
+JDK-8377203	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	serviceability/attach/AttachAPIv2/CompatTest.java fails with Unable to open socket file ... target process ... doesn't respond
+JDK-8377202	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Test serviceability/attach/EarlyDynamicLoad/EarlyDynamicLoad.java Timed out while waiting child process to complete
+JDK-8372014	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	JVMTI tests fail with AttachNotSupportedException: Unable to open socket file
+JDK-8370152	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jdk/test/lib/hprof/HprofTest.java failed with AttachNotSupportedException
+JDK-8368958	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jstack man page does not list -e
+JDK-8347490	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jcmd Thread.vthread_scheduler and Thread.vthread_pollers cause initialization
+JDK-8344823	P5	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Test serviceability/tmtools/jstat/GcCauseTest02.java faileds with GCT != xxx message
+JDK-8341349	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	[Linux] jcmd -l doesn't work with elevated privileges and shared pid namespace only
+JDK-8331808	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	serviceability/tmtools/jstat/GcCauseTest01.java run with -Xcomp -XX:TieredStopAtLevel=1 intermittent fail
+JDK-8331390	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jcmd Thread.print help text needs to be updated to specify which threads are included in the output
+JDK-8327248	P5	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	VM.classes help output for Flags annotations is in the wrong place
+JDK-8324749	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jstat "M" column is wrong
+JDK-8323997	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	misc tests fail with AttachNotSupportedException: Unable to open socket file
+JDK-8321178	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jcmd Thread.dump_to_file takes increasing time when STPE instances are left unreferenced without closing
+JDK-8320369	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	sun/tools/jstatd/TestJstatdExternalRegistry.java failed with "Not a percentage. value: 200.00 percentage: 200.0: expected true, was false"
+JDK-8319561	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Test serviceability/attach/ConcAttachTest.java failed: connection refused
+JDK-8307918	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jcmd PerfCounter.print fails with misleading error on targets with -XX:-UsePerfData
+JDK-8299228	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	JCmdTestStaticDump.java timed out in VirtualMachineImpl.read()
+JDK-8293577	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	sun/tools/jstatd/TestJstatdRmiPort.java fails with There is already RMI registry on the default port
+JDK-8290729	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	JCmdTestDynamicDump.java timed out in VirtualMachineImpl.read()
+JDK-8288666	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	serviceability/tmtools/jstack/DaemonThreadTest.java fails with "Cannot invoke "utils.ThreadStack.getType()" because "<local5>" is null"
+JDK-8284186	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	misc tests fail with "IOException: File exists" from jdk.attach/sun.tools.attach.VirtualMachineImpl.createAttachFile0
+JDK-8279004	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	sun/tools/jstat/jstatLineCounts* tests fail without compressed class space
+JDK-8276146	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jcmd run by root cannot connect to JVM running inside a podman container
+JDK-8268351	P5	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jconsole should remove URL references to the jconsole documentation
+JDK-8255008	P3	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Serviceability tools don't fully support Containers
+JDK-8251259	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	sun/tools/jstatd/TestJstatdRmiPort.java timed out
+JDK-8231385	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Hotspot perf failed to read with: Caused by: java.lang.IllegalArgumentException: Could not map vmid to user Name
+JDK-8228635	P5	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	DefaultFormat does not properly detect "JNI global refs" line in jstack output
+JDK-8227120	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	serviceability/dcmd/gc/RunFinalizationTest.java timed out
+JDK-8226847	P3	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	libjvm files missing classpath exception clause in license header
+JDK-8221512	P3	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	Failed to complete jcmd operation '[error][attach] could not open pipe \\.\pipe\javatool-708501419 to send result of operation jcmd'
+JDK-8209334	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jstat: A wrong counter is used for S1C column (Survivor 1 Space Capacity - Current)
+JDK-8170487	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	jvmstat fails to send updates to listener on unchecked exception
+JDK-8011969	P5	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	scale for the "Time" column in -class in jstat_options should be seconds
+JDK-7012002	P5	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	SA: JPS output is wrong on Windows
+JDK-6640210	P4	core-svc	tools	対象外	JDK の診断ツール・デバッガーに関する報告。	(spec) VirtualMachine.loadAgentPath accepts non-absolute paths to agent library
+JDK-8396814	P4	globalization	-	対象外	回帰試験やテスト環境の問題。	Testcase AIXTzMappingTest.java fails to build
+JDK-8229922	P3	globalization	-	対象外	回帰試験やテスト環境の問題。	recently backported globalization tests fail on jdk8u
+JDK-8287354	P4	globalization	locale-data	対象外	コマンド、起動オプション、マニュアルの報告。	keytool verbose infos mismatch keys and values after certificate fingerprints in non-English locales
+JDK-8261913	P4	globalization	locale-data	該当経路なし	HotSpot の JVMTI、libinstrument、VM オプションや起動時エージェントの経路を使用しない。	Flight Recorder VM Option causes wrong initialization of Locale Providers
+JDK-8250815	P3	globalization	locale-data	修正済み	両環境で英語の Troll の夏時間略称が GMT。英語の 4 ロケールの CEST と冬季との区別を RegionalOrderProbe で Java 8・11・17・21・25 で確認。報告の他の 3 地域は Java 25 で既に BST。	Incorrect summer TimeZone for Europe/Jersey
+JDK-8136357	P4	globalization	locale-data	再現せず	Java 25。fr-CH の長い日付は両環境とも d MMMM y。完全形式も日付の後にピリオドがない。	Wrong long and full date pattern for fr_CH locale in FormatData_fr_CH
+JDK-8079765	P4	globalization	locale-data	再現せず	Java 25。両環境とも no_NO_NY の自言語での表示は norsk (Noreg, Nynorsk)。	Incorrect country display name in Locale
+JDK-8067860	P4	globalization	locale-data	再現せず	Java 25。sk-SK の長い日付は両環境とも d. MMMM y。完全形式も日月年順。	DateFormat is invalid for Slovak locale
+JDK-8043276	P4	globalization	locale-data	修正済み	両環境で ă が â より後に並んだ。RegionalOrderProbe で比較と照合キー、結合文字の順序を Java 8・11・17・21・25 で確認。	Incorrect Collation order for Romanian text
+JDK-8017140	P4	globalization	locale-data	再現せず	Java 25。no・nb の短い日付は両環境とも dd.MM.y。	Date formatting for Norwegian incorrect
+JDK-8017120	P4	globalization	locale-data	再現せず	Java 25。両環境とも pt-BR で 11 de julho と月を小文字で表示。	Month name in pt_BR should not be capitalized
+JDK-6964022	P4	globalization	locale-data	対応不要	両環境とも Java 25 の en-AU で USD と表示。CLDR 47 の en_AU にある通常の記号 USD に一致。	Java.util.Currency.getSymbol(Locale) returns wrong value when locale is not US
+JDK-6541880	P4	globalization	locale-data	再現せず	Java 25。es-CR で両環境とも 0.75 を 0,75 と表示。	NumberFormat for locale es_CR is wrong
+JDK-8235398	P4	globalization	translation	対象外	翻訳・資源の一括更新。	Update the l10n TimeZoneNames
+JDK-8183384	P3	globalization	translation	対象外	翻訳・資源の一括更新。	Translations of multi-line resources
+JDK-8181061	P5	globalization	translation	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	"jar --help" renders wrong German "Umlaute"
+JDK-8349379	P5	other-libs	-	対象外	追加機能・仕様変更・保守作業。	Jeff's Experimental Bug - please ignore
+JDK-8344192	P4	other-libs	-	対象外	追加機能・仕様変更・保守作業。	Correct third person possessive grammatical errors
+JDK-8332114	P3	other-libs	-	対象外	試験・デモ・文書に関する報告。	[s390x] DoubleAdderDemo.java and LongAdderDemo.java fails with -Xint
+JDK-8254990	P4	other-libs	-	対象外	試験・デモ・文書に関する報告。	demo/zipfs/ZipFSPermissionsTest.java test fail for access denied reason
+JDK-4261543	P4	other-libs	-	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	jexec can't be a shell script
+JDK-8278993	P4	other-libs	corba:idl	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	dead cycle happened with com.sun.tools.corba.se.idl.toJavaPortable.Util.sansArrayInfo
+JDK-6732382	P4	other-libs	javax.activation	対象外	試験・デモ・文書に関する報告。	JDK regression test for 6538484 can break due to external factors
+JDK-8368284	P4	other-libs	other	対象外	試験・デモ・文書に関する報告。	Test sun/misc/SunMiscSignalTest.java failed on SIGPIPE
+JDK-8217484	P4	other-libs	other	対象外	コマンド、起動オプション、マニュアルの報告。	java man pages do not mention critical options
+JDK-8197958	P4	other-libs	other	対象外	試験・デモ・文書に関する報告。	JDKToolLauncher.create uses test.jdk however it should use compiler.jdk
+JDK-8157260	P2	other-libs	other	対象外	追加機能・仕様変更・保守作業。	(spec) Runtime.Version.version() should reference indices of List
+JDK-8067245	P4	other-libs	other	対象外	試験・デモ・文書に関する報告。	Update jdk/test/TEST.groups for TestNG tests that can't run on compact1
+JDK-8021599	P4	other-libs	other	対象外	試験・デモ・文書に関する報告。	HTML links from within the API specification javadocs are often improper
+JDK-6324333	P4	other-libs	other	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	SASL GSSAPI Interoperability Testing fails - due to "C" SASL code fails specific to GSSAPI mech
+JDK-8401073	P4	security-libs	java.security	該当経路なし	証明書パスの名前制約は OpenSSL で処理し、Sun の GeneralSubtrees で空の積集合を併合する経路がない。	Merging disjoint RFC822 or DNS name constraints throws RuntimeException
+JDK-8400651	P4	security-libs	java.security	再現せず	tls/certificates.rs の Rule::parse は曲線名に対する keySize 条件を無効な制約として扱う。報告のように条件を無視して通過しない。	Key size constraints are ignored when an EC curve name is specified in disabled algorithm security properties
+JDK-8400612	P4	security-libs	java.security	該当経路なし	trust/validator/revocation.rs は CertStore から渡された直接 CRL を検証。報告の配布点からの取得、OCSP への切替、DistributionPointFetcher の処理はない。	PKIXRevocationChecker: SOFT_FAIL is defeated when a certificate has no OCSP responder and its CRL is unreachable
+JDK-8400442	P4	security-libs	java.security	該当経路なし	sun.security.pkcs.PKCS9Attribute の Java 配列による復号処理を使用しない。	Empty SET on a single-valued PKCS9 attribute causes ArrayIndexOutOfBoundsException
+JDK-8400395	P4	security-libs	java.security	修正済み	KeyStoreChainProbe で証明書なしの PKCS12 秘密鍵から原因付き UnrecoverableEntryException を確認。Java 8・11・17・21・25 設定で成功。	PKCS12 getEntry fails unchecked for missing or mismatched certificate chains
+JDK-8399836	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Missing (MessageDigest) cast in java.security.MessageDigest class-level Javadoc example
+JDK-8399763	P4	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	Windows bin\klist.exe triggers Microsoft Defender ASR false-positive block (Rule C0033C00-D16D-4114-A5A0-DC9B3A7D2CEB)
+JDK-8399749	P4	security-libs	java.security	該当経路なし	SunJCE の JCEKS 読込み、SunPKCS11 の JNI 呼出しはない。	Malformed JCEKS entries cause unchecked exceptions during KeyStore.load
+JDK-8399623	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	JMH security.CacheBench.get fails with --enable-preview
+JDK-8399573	P3	security-libs	java.security	該当経路なし	SunJCE の JCEKS 読込み、SunPKCS11 の JNI 呼出しはない。	JNI exception pending in Java_sun_security_pkcs11_wrapper_PKCS11_C_1Initialize of p11_general.c:221 (ID: 22900)
+JDK-8399071	P4	security-libs	java.security	該当経路なし	PKCS12 の load は OpenSSL で SAFEBAG を読み取る。未知の属性を PKCS12Attribute に変換するのは後続の getEntry であり、load 中の例外経路が異なる。	Malformed PKCS12 bag attribute values cause IllegalArgumentException in KeyStore.load
+JDK-8398777	P3	security-libs	java.security	該当経路なし	jdk.crypto.disabledAlgorithms を解釈する OpenJDK の処理がない。設定自体の未対応であり、制約の有効性を確認したものではない。	Whitespace variants bypass jdk.crypto.disabledAlgorithms security property
+JDK-8398551	P4	security-libs	java.security	該当経路なし	JDK のネイティブ認証、Kerberos キャッシュまたは JAAS の連携経路に依存。	Windows NTLM clients fail during NTLM server exchange
+JDK-8398431	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	RsaSsaPssConstraints.java test runs about 2.5x slower on Linux/AArch64 than Linux/x64
+JDK-8398023	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	CAInterop.java#wisekeyglobalrootgcca and CAInterop.java#wisekeyglobalrootgbca are failing
+JDK-8397831	P3	security-libs	java.security	該当経路なし	JDK のネイティブ認証、Kerberos キャッシュまたは JAAS の連携経路に依存。	Kerberos ccache timestamps after 2038 are parsed as negative (signed) values, causing "Failed to find any Kerberos tgt"
+JDK-8394790	P4	security-libs	java.security	該当経路なし	CertificateRead は OpenSSL の X509::from_der / from_pem で証明書全体を読む。JDK の Extension コンストラクターで部分的に列を読む経路がない。	Improve validation of X.509 extension encodings
+JDK-8394539	P4	security-libs	java.security	該当経路なし	CodeSigner、Timestamp、PolicyQualifierInfo のハッシュ値や文字列表現を OpenJDK のように未同期で遅延キャッシュして再読する処理がない。	CodeSigner.hashCode(), Timestamp.hashCode() and PolicyQualifierInfo.toString() read a racily initialized field twice
+JDK-8394499	P4	security-libs	java.security	該当経路なし	trust/principal.rs の Name は生成時に DER を保存し、正規名の初期化は OnceLock で同期する。	X500Name.getRFC2253CanonicalName() and X500Name.getEncodedInternal() read a racily initialized field twice
+JDK-8393730	P4	security-libs	java.security	該当経路なし	crypto/trust.rs の CertificatePrincipal は発行者の取得時に毎回初期化済みの新しい値を返し、未初期化の共有値を公開しない。	NullPointerException in X500Principal.hashCode()/equals() due to unsafe publication of thisX500Name (seen on aarch64)
+JDK-8392987	P4	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	keytool throws MissingFormatArgumentException with the French locale after JDK-8342062
+JDK-8391918	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Some CAInterop manual tests fail
+JDK-8391904	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	CAInterop#sslrootevrsaca Revocation Certification Test Fails with Intermediate Root CA not found in the chain
+JDK-8388562	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	CAInterop.java#microsoft fails with Intermediate Root CA not found in the chain
+JDK-8387384	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	CAInterop.java#entrustrootcaec1 and CAInterop.java#entrustrootcag4 tests are skipped because websites are down
+JDK-8385650	P4	security-libs	java.security	修正済み	SignedObject に読み込み時のフィルターを保持。SignedObjectFilterProbe で拒否と許可を確認。	SignedObject should use the ObjectInputFilter set by the stream it is from
+JDK-8384911	P3	security-libs	java.security	該当経路なし	sun.security 内部の AlgorithmId・AlgIdDSA オブジェクトを保持しない。	AlgorithmId's own algorithm may be different from the algorithm of its params
+JDK-8384383	P4	security-libs	java.security	該当経路なし	cert_details.rs の validity は期限をミリ秒で比較し、例外の整形ごとに新しい Date を生成するため、共有 Date の競合がない。	X509Certificate.checkValidity() throws ArrayIndexOutOfBoundsException under concurrent calls due to thread-unsafe Date.toString in CertificateValidity
+JDK-8380389	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test pkcs12/KeytoolOpensslInteropTest.java#GenerateOpensslPKCS12 fails with NPE
+JDK-8379556	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test sun/net/www/protocol/http/ntlm/NTLMSetAuthenticatorTest.java timed out just before passing
+JDK-8377374	P3	security-libs	java.security	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Potential issues found in fix for SunMSCAPI (JDK-8313367)
+JDK-8374189	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	java.security.spec.EllipticCurve#hashCode javadoc inconsistent w/ implementation
+JDK-8374174	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/mscapi/KeytoolChangeAlias.java failing with unexpected number of entries
+JDK-8372843	P4	security-libs	java.security	該当経路なし	JDK 26 EA の VM クラッシュ。unjw はその VM を使用しない。	Crash in the java.security.KeyStore.load
+JDK-8372612	P4	security-libs	java.security	対応不要	Provider.Service の文字列表現は改行形式を指定しない。	java.security.Provider.Service#toString using \r\n
+JDK-8369615	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/x509/URICertStore/AIACertTimeout.java intermittently fails
+JDK-8369240	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/tools/jarsigner/CheckSignerCertChain.java completed and timed out
+JDK-8368983	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test sun/security/provider/acvp/Launcher.java#id1 passed and timed out
+JDK-8358594	P4	security-libs	java.security	対象外	性能、バッファー利用、診断表示に限定された報告。	Misleading keyLength value captured in JFR event for ML-KEM key
+JDK-8355607	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Convert binary cert files to base64
+JDK-8354183	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Tests incorrectly tagged as manual
+JDK-8352535	P4	security-libs	java.security	再現せず	OpenJDK 25 の SHA256withDSA で initSign に 2 種類の SecureRandom を順に指定し各 2 回の呼出しを確認。unjw の複合試験は時間切れ。ネイティブ署名の乱数源は OpenSSL、Java SPI は毎回引数を転送。	SecureRandom Not Used After Signature.initSign() Reinitialization
+JDK-8347152	P4	security-libs	java.security	該当経路なし	AsymmetricDecode は PKCS#8 を OpenSSL の PKey として保持する。RSAPrivateKeyImpl に変換して他の成分を破棄する処理はない。Java のマルチプライム鍵 API の追加は対象外。	PKCS#8 multi-prime RSA keys lose multi-prime and CRT components upon private key creation
+JDK-8345139	P4	security-libs	java.security	修正済み	報告 1.1・1.2 の別名の消失を修正。ProviderAliasProbe で中間参照、削除、クリアを確認。	Fix bugs and inconsistencies in the Provider services map
+JDK-8339901	P4	security-libs	java.security	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Files.createTempDirectory fails: Unexpected CryptoAPI failure generating seed
+JDK-8339713	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	jdk/sun/security/util/Debug/DebugOptions.java fails on Ubuntu armhf, i386
+JDK-8335282	P4	security-libs	java.security	該当経路なし	sun.security 内部の AlgorithmId・AlgIdDSA オブジェクトを保持しない。	Problem deserializing AlgIdDSA objects
+JDK-8334680	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Add Note to KeyPairGenerator for Ed25519 etc in Standard Names Doc
+JDK-8333640	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	security/infra/java/security/cert/CertPathValidator/certification/CAInterop.java#teliasonerarootcav1 fails
+JDK-8332639	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Regression in some DaCapo benchmarks after JDK-8212605
+JDK-8330217	P4	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	Spurious warning from jarsigner -verify when keystore with intermediate CA is used
+JDK-8329950	P4	security-libs	java.security	該当経路なし	既定ストアの読込みに JSSE の TrustStoreDescriptor と JDK 内の cacerts を使用しない。	Update the store type created in TrustStoreDescriptor.createInstance
+JDK-8328832	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Actalis Authentication Root CAInterop test failure
+JDK-8328184	P3	security-libs	java.security	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	SunMSCAPI ignores LOCALMACHINE when storing and removing certificates
+JDK-8325935	P4	security-libs	java.security	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	MacOS KeychainStore: Password requested for every certificate in keychain
+JDK-8325712	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/tools/keytool/NssTest.java failing on Macos,MacOS aarch64 hosts
+JDK-8320600	P4	security-libs	java.security	対応不要	PKCS12 で作成日時がなければ読込み時刻を保存し、取得のたびには更新しない。未指定時の扱いを明記する提案。	KeyStore.getCreationDate returns the current date if entry has no creation date
+JDK-8318114	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	[jmh] the test Signatures.java failed with 32 active threads
+JDK-8309754	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	java/security/cert/CertPathValidator/OCSP/OCSPTimeout.java failed with "Expected to pass, found 1 soft fail exceptions"
+JDK-8304955	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Update package.access and package.definition descriptions
+JDK-8301127	P5	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	keytool unable to warn Password-based encryption algorithm with 40-bit RC2
+JDK-8299253	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test sun/security/mscapi/InteropWithSunRsaSign.java failed
+JDK-8291888	P4	security-libs	java.security	該当経路なし	JDK の sun.security プロバイダーをモジュール外から反射で生成する経路や、拡張ディレクトリーからの Provider 自動インストールはない。	module export issues with legacy provider registration
+JDK-8287156	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Replace all OID strings with KnownOIDs constants
+JDK-8286977	P4	security-libs	java.security	該当経路なし	Windows-MY の証明書マネージャーからネイティブ秘密鍵を取得する経路に依存。	decrypting fails using certificate's private key coming from Windows-MY on Win
+JDK-8285670	P4	security-libs	java.security	該当経路なし	証明書読込み時に X509Key の AlgorithmParameters を生成しない。CertificateRead は鍵の取得と証明書のパースを分離している。	X509Certificate implementation should parse certs with key params it doesn't support
+JDK-8282746	P4	security-libs	java.security	対応不要	PKCS12 の証明書はバッグ単位で保管され、certificate_chain が一致する発行元から鎖を再構築する。登録時の鎖長を私有形式で記録する変更は行わない。	PKCS#12 keystores do not preserve PrivateKeyEntry entries accurately
+JDK-8278989	P4	security-libs	java.security	該当経路なし	8u312 のみの PKCS7 復号処理。unjw は OpenSSL の PKCS12_unpack_p7encdata を利用し、報告でも OpenSSL は成功。	PKCS12 keystores fail to load with exception
+JDK-8278308	P4	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	jarsigner man page examples use SHA-1
+JDK-8278022	P4	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	keytool's -validity option should be checked for overflow
+JDK-8269313	P4	security-libs	java.security	対象外	コマンド、起動オプション、マニュアルの報告。	jarsigner prints incorrect signature algorithm name during verification
+JDK-8266351	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Improve specification in java.security.KeyStore
+JDK-8261513	P4	security-libs	java.security	該当経路なし	sun.security.x509.BasicConstraintsExtension のコンストラクターや可変属性の再符号化は使わない。公開 API は cert_path.rs が DER から直接読み、CA でない場合は -1、CA で上限省略なら i32::MAX。	Various BasicConstraintsExtension issues
+JDK-8258198	P4	security-libs	java.security	該当経路なし	trust/validator/revocation.rs は CertStore から渡された直接 CRL を検証。報告の配布点からの取得、OCSP への切替、DistributionPointFetcher の処理はない。	CRL verification divergence from RFC if CRL Issuer equals to Certificate Issuer
+JDK-8256243	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	java/security/Signature/ResetAfterException.java failed with "SignatureException: A device attached to the system is not functioning."
+JDK-8255739	P4	security-libs	java.security	修正済み	不正な IA5String を含む任意の代替名拡張を返さない。KeyStoreChainProbe で Java 8・11・17・21・25 設定を確認。	x509Certificate returns � for invalid subjectAlternativeNames
+JDK-8254993	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/pkcs11/Secmod/JksSetPrivateKey.java fail on openjdk_8u265_ga
+JDK-8230598	P3	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	java.security.Security needs to define or replace the notion of "installed" providers
+JDK-8225739	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/pkcs11/tls/tls12/FipsModeTLS12.java is not reliable
+JDK-8224559	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Add RFC8410 certificate and TLS ECDH support for x25519/x448
+JDK-8222520	P4	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Signature.initSign(PrivateKey) should explicitly state that SecureRandom is not reset
+JDK-8215932	P3	security-libs	java.security	該当経路なし	OpenJDK の JCE プロバイダー JAR 署名を検証してモジュールパスから登録する経路がない。	JCE third-party provider not loading when signed with EC certificate
+JDK-8215899	P3	security-libs	java.security	対象外	API 仕様・文書・コードの整理や機能追加。	Document the Signature configuration order restriction
+JDK-8209353	P4	security-libs	java.security	対象外	性能、バッファー利用、診断表示に限定された報告。	Improve buffer usage around PKCS12 Keystore operations
+JDK-8208301	P4	security-libs	java.security	該当経路なし	JDK のネイティブ認証、Kerberos キャッシュまたは JAAS の連携経路に依存。	CBT Channel Binding Token is wrong with ADFS
+JDK-8191012	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Investigate converting security-libs shell tests to java tests
+JDK-8039280	P3	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	20 manual regression security tests fail in JDK 9
+JDK-8033772	P4	security-libs	java.security	対応不要	crypto/trust/principal.rs は BMPString のタグ 0x1e で 2 バイトずつビッグエンディアンの UTF-16 として復号する。	X500Principal decodes BMP strings incorrectly
+JDK-8031674	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Update MD5 signed certificate to SHA-2 algorithm
+JDK-6884599	P4	security-libs	java.security	該当経路なし	JDK の sun.security プロバイダーをモジュール外から反射で生成する経路や、拡張ディレクトリーからの Provider 自動インストールはない。	JCA CSP not installed if it calls Security.getProviders() from constructor
+JDK-8401002	P2	security-libs	javax.crypto	該当経路なし	Java 25 の AlgorithmParameters.getInstance("PBES2") は OpenJDK が SunJCE、unjw が NoSuchAlgorithmException。再符号化処理に到達しない。	PBES2 AlgorithmParameters decoded from bytes lose the PRF when encoded again (regression from JDK-8343232)
+JDK-8400315	P4	security-libs	javax.crypto	該当経路なし	SunJCE の AES/KW/PKCS5Padding を使用する Cipher 実装がない。	SunJCE AES/KW/PKCS5Padding: doFinal(out, ofs) with a non-zero output offset after two update() calls throws AssertionError
+JDK-8374112	P4	security-libs	javax.crypto	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Add test to check documented algorithms against providers
+JDK-8366979	P3	security-libs	javax.crypto	該当経路なし	SunJCE の PBMAC1Core を使用せず、同じパラメーター変換経路がない。	Cannot change key length in PBMAC1
+JDK-8362599	P4	security-libs	javax.crypto	対象外	API 仕様・文書・コードの整理や機能追加。	Remove Solaris references from ProviderConfig.java
+JDK-8358451	P4	security-libs	javax.crypto	該当経路なし	SunJCE の PBEKey ではなく OpenSslPbkdf2Key を使用し、同じ destroy 処理がない。RawSecretKey の破棄は別実装。	SunJCE PBEKey impl should throw IllegalStateException when getEncoded() is called
+JDK-8357426	P4	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	TLS handshake fails on server when MSCAPI with ECDH, under specific conditions
+JDK-8348733	P4	security-libs	javax.crypto	対象外	API 仕様・文書・コードの整理や機能追加。	Add Hmac and HmacPBE to secret key algorithm names
+JDK-8343339	P4	security-libs	javax.crypto	対応不要	認証済み復号の最終検証までデータを保持する。単一の巨大なメッセージで未検証の平文を先に返す変更は行わない。	ChaCha20-Poly1305 out of memory during decryption
+JDK-8337122	P3	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	TLS handshake fails on server when MSCAPI SP is used under specific conditions
+JDK-8332076	P4	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Loading Windows system KeyStore freezes application
+JDK-8323999	P4	security-libs	javax.crypto	再現せず	ECDH の init に型の異なる鍵を渡して InvalidKeyException を確認した後、同じインスタンスを有効な EC 鍵で再初期化。OpenJDK 25 は失敗、unjw は成功。	KeyAgreement cannot be initiated again after a failed initialization
+JDK-8309904	P3	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Use Solaris Ucrypto Free context method in JDK8u for crypto operation
+JDK-8306037	P3	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Cannot load libsunec.so on Alpine
+JDK-8304700	P4	security-libs	javax.crypto	対象外	性能、バッファー利用、診断表示に限定された報告。	Improve lock contention in javax.crypto.Mac.getInstance
+JDK-8299744	P4	security-libs	javax.crypto	対象外	個別 JBoss 環境で 2 アプリの接続結果が異なる報告。ライブラリ単体の再現条件と期待動作を特定できない。	One component works using SSL whereas other component fails
+JDK-8298422	P4	security-libs	javax.crypto	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Adapt PerformanceTest.java to JMH
+JDK-8293869	P5	security-libs	javax.crypto	対象外	API 仕様・文書・コードの整理や機能追加。	Unclear AlgorithmParameters format spec
+JDK-8248841	P4	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Archived certificate entries of WINDOWS-MY keystore are not in alias list
+JDK-8239530	P4	security-libs	javax.crypto	該当経路なし	JCE の JarVerifier による URL への jar: の付加を実行しない。	javax.crypto.JarVerfier assumes the 'jar:' protocol, JarUrlConnection + JarFile
+JDK-8232952	P4	security-libs	javax.crypto	対象外	コマンド、起動オプション、マニュアルの報告。	JConsole HTTPS connection fails with javax.crypto.ShortBufferException
+JDK-8228429	P4	security-libs	javax.crypto	該当経路なし	SunJCE の PBEKey ではなく OpenSslPbkdf2Key を使用し、同じ destroy 処理がない。RawSecretKey の破棄は別実装。	Destroyed PBEKey behaves incorrectly
+JDK-8224644	P4	security-libs	javax.crypto	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	SEGV in libucrypto.so - ucrypto_digest_update
+JDK-6246915	P4	security-libs	javax.crypto	対象外	API 仕様・文書・コードの整理や機能追加。	PBE specs need to be updated to reflect charsets correctly.
+JDK-8399380	P4	security-libs	javax.crypto:pkcs11	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	KeystoreImpl.m - add more error handling to addIdentitiesToKeystore
+JDK-8399321	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	Avoid leak in pkcs11 code
+JDK-8394599	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	PKCS#11 notifyCallback attaches a native thread and then skips DetachCurrentThread
+JDK-8393273	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	PKCS11.C_OpenSession deletes the wrong JNI references when the module rejects the session
+JDK-8393269	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	PKCS#11 template conversion keeps JNI local refs for every attribute
+JDK-8393237	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	PKCS11.connect leaks a JNI global reference on every failed SunPKCS11 initialization
+JDK-8331388	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	sun.security.pkcs11.wrapper.PKCS11 cleaner is never used
+JDK-8326582	P4	security-libs	javax.crypto:pkcs11	対象外	コマンド、起動オプション、マニュアルの報告。	Keytool returns - Exception in thread "main" java.lang.OutOfMemoryError
+JDK-8309523	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	PKCS11+nss RSA private keys - ssl handshake throws exception
+JDK-8308587	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	SunPKCS11 keystore may not work correctly for self-issued certs
+JDK-8292998	P4	security-libs	javax.crypto:pkcs11	対象外	回帰試験やテスト環境の問題。	Clean Secmod temporary NSS DB directory before test execution
+JDK-8278640	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	TLS 1.3 key-derivation (HKDF) not working with the SunPKCS11+NSS security provider
+JDK-8273548	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	SunPKCS11 in FIPS-enabled JDK does not work with SQL-only database mode
+JDK-8271510	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	Failure in P11Signature sign with 2048-bit DSA keys and NSS Software Token (JDK-11)
+JDK-8207031	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	CKM_SSL3_PRE_MASTER_KEY_GEN used without need in P11RSACipher.class
+JDK-8203055	P4	security-libs	javax.crypto:pkcs11	対象外	回帰試験やテスト環境の問題。	sun/security/pkcs11/Signature tests failed with "PKCS11Exception: CKR_DEVICE_ERROR"
+JDK-8163173	P4	security-libs	javax.crypto:pkcs11	該当経路なし	SunPKCS11 の JNI・NSS・トークン処理を使用しない。	PKCS11: Invalid SecretKey key size in SecretKey.toString() implementation
+JDK-8399856	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	TLS 1.3 X25519MLKEM768 oversized key_share is not rejected with illegal_parameter
+JDK-8399250	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	InvalidKeyException in TLS 1.3 KEM decapsulation should trigger an Alert.INTERNAL_ERROR
+JDK-8399084	P4	security-libs	javax.net.ssl	該当経路なし	JSSE の TrustStoreManager でシステムプロパティの記述子と信頼済み証明書のキャッシュを別々に交換する処理がない。	TrustStoreManager returns the trust anchors of the previous javax.net.ssl.trustStore to a concurrent reader
+JDK-8398776	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	TLS 1.2 client sends internal_error when CertificateStatus precedes Certificate
+JDK-8397899	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	Tls server should fail with decrypt_error in case of invalid CertificateVerify signature
+JDK-8397715	P4	security-libs	javax.net.ssl	該当経路なし	OpenJDK の DTLS エンジンや再送処理を使用しない。	DTLS handshake may fail if packet size is reduced
+JDK-8396928	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	javax/net/ssl/ciphersuites/ECCurvesconstraints.java times out in SSLServerSocket.accept on Solaris
+JDK-8395791	P3	security-libs	javax.net.ssl	該当経路なし	SunJSSE の OCSP stapling で PKIXValidator が CRLDP を設定する処理を使用しない。	OCSP stapling enables CRLDP fetching despite enableCRLDP set to false
+JDK-8392803	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	TLS 1.3 ClientHello must not be sent without both supported_groups and key_share extensions
+JDK-8392034	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test sun/security/ssl/SSLSessionImpl/ResumptionUpdateBoundValues.java failed: trigger new session ticket
+JDK-8388307	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	SSLEngineService-based tests misuse non-blocking sockets
+JDK-8380575	P4	security-libs	javax.net.ssl	対象外	AWS Lambda SnapStart での初回起動性能。	On AWS Lambda Java managed runtime with SnapStart enabled, the first call to SSLContext.getDefault() can take about 35-37 seconds if BouncyCastleProvider is inserted near the front of the JCA provider list.
+JDK-8379946	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test sun/security/ssl/SSLSocketImpl/ServerRenegoWithTwoVersions.java failed: Didn't see 2 handshake completed events
+JDK-8379849	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	javax/net/ssl/Stapling/HttpsUrlConnClient.java fails Read timed out
+JDK-8373226	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test javax/net/ssl/SSLSession/CertMsgCheck.java failed: Failed to find expected alert: handshake_failure
+JDK-8372537	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Remove outdated Kerberos cipher suite text from SSLContext and SSLEngine APIs
+JDK-8372015	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test javax/net/ssl/ServerName/SSLSocketSNISensitive.java failed with aborted socket connection
+JDK-8371688	P4	security-libs	javax.net.ssl	該当経路なし	jdk.tls.client.cipherSuites と jdk.tls.server.cipherSuites を読み込む既定 SSLContext の処理がない。	Unexpected behavior for jdk.tls.client.cipherSuites and jdk.tls.server.cipherSuites system properties
+JDK-8370045	P4	security-libs	javax.net.ssl	該当経路なし	SSLContext.init に SecureRandom を渡すと OpenJDK 25 は受理、unjw は KeyManagementException。JSSE が引数を受理した後に一部の署名で別の乱数源を使う経路はない。	Examine use of the SecureRandoms provided to SSLContext in JSSE.
+JDK-8368669	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	TLS 1.2 stateless session ticket creation fails when master key is not extractable
+JDK-8366453	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	TLS 1.3 KeyUpdate record is not rejected if not on a record boundary
+JDK-8366452	P5	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	TLS server accepts multiple key shares for the same group
+JDK-8366107	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	improve reliability of SSLSocketEmptyFragments on Windows
+JDK-8361108	P4	security-libs	javax.net.ssl	該当経路なし	TLS チケットは OpenSSL が処理。JSSE の NewSessionTicket の寿命上限判定や fatal alert 時の handshakeSession 参照はない。	TLS 1.2 session tickets storage to handle lifetime hints better
+JDK-8359356	P4	security-libs	javax.net.ssl	対象外	性能、バッファー利用、診断表示に限定された報告。	Security logger timestamps using clock-hour-of-day
+JDK-8355600	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test closed/sun/security/ssl/com/sun/net/ssl/internal/ssl/ClientHandshaker/ServerKeyExchangeNonExport.java fails
+JDK-8348903	P5	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	[Ubuntu 22.04, armhf] javax/net/ssl/TLSCommon/TLSTest.java intermittently crashes
+JDK-8346153	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Tests in javax/net/ssl/DTLS/ and DTLSv10 failed: Too much loops for handshaking
+JDK-8344685	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	re-introduce sessioncache debug option to print ssl session cache tracing
+JDK-8344158	P4	security-libs	javax.net.ssl	対象外	性能、バッファー利用、診断表示に限定された報告。	Examine JSSE debug (SSLLogger) categories for consistency
+JDK-8338702	P3	security-libs	javax.net.ssl	対象外	性能、バッファー利用、診断表示に限定された報告。	The default System.Logger SunJSSE debug option doesn't output most of the JSSE debug messages
+JDK-8334969	P4	security-libs	javax.net.ssl	対象外	性能、バッファー利用、診断表示に限定された報告。	SSLSocketOutputRecord is flushed too often
+JDK-8323517	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	SSLSocketImpl should not use user_canceled workaround with TLS 1.3
+JDK-8316703	P4	security-libs	javax.net.ssl	再現せず	tls/resumption.rs で実際に送る server_name を再開キーに含める。異なる SNI での再利用を防ぐ既存試験あり。	SNIServerName settings are persisted across individual client socket connections when reuseSSLContext=true
+JDK-8316183	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/pkcs11/sslecc/ClientJSSEServerJSSE.java fails intermittently on Linux ppc64le
+JDK-8314185	P4	security-libs	javax.net.ssl	該当経路なし	jsse.SSLEngine.acceptLargeFragments と DTLS の併用経路なし。TLS 出力は fragment_limit で制限し、既存の packet_size_limits_each_application_record で扱う。	Various TLS Packet size issues
+JDK-8298415	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Document the "Default" SSLContext protocol in the Standard Algorithm Names specification
+JDK-8297340	P4	security-libs	javax.net.ssl	再現せず	socket.rs では close 開始時に closed を通知し、Common::waiting が write_all の完了を待たずに送信待ちを中断。報告の送信中ロックの解放待ちと異なる。帯域制限下の実測は未実施。	SSLSocket hangs on close with data in buffer
+JDK-8293921	P4	security-libs	javax.net.ssl	再現せず	独立ソケットの close で相手の読み込み完了を待たない。借用 TCP を返却する autoClose=false の場合のみ読み切る。	SSLSocket.close waits for peer response
+JDK-8292574	P4	security-libs	javax.net.ssl	該当経路なし	unjw に javax.net.ssl.keyStore を自動ロードする既定コンテキストの経路がなく、明示的な init だけクライアント証明書が選ばれなくなる比較条件がない。	SSLContext initialized with null KeyManager won't fall back to KeyManagerFactory
+JDK-8284192	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	SSLSocketReset test should expect EOFException on client side
+JDK-8272653	P4	security-libs	javax.net.ssl	該当経路なし	TLS チケットは OpenSSL が処理。JSSE の NewSessionTicket の寿命上限判定や fatal alert 時の handshakeSession 参照はない。	SSLSession not invalidated after failed TLS resumption attempt
+JDK-8272340	P3	security-libs	javax.net.ssl	該当経路なし	JDK 17 の NioSocketImpl と JGDMS が並行して入力を閉じた際の例外。unjw の TLS は OpenSSL と tokio で実装し当該読み取り経路がない。	TLS close_notify handling issue
+JDK-8263571	P4	security-libs	javax.net.ssl	該当経路なし	OpenJDK の DTLS エンジンや再送処理を使用しない。	Final CCS and Finished DTLS messages can't be re-transmitted
+JDK-8259516	P4	security-libs	javax.net.ssl	該当経路なし	SunJSSE の ClientHelloConsumer の送信ループを使用しない。ハンドシェイクは OpenSSL が担当。	Alerts sent by peer may not be received correctly during TLS handshake
+JDK-8257607	P3	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Support third-party providers in SunJSSE for EdDSA and XDH
+JDK-8255745	P4	security-libs	javax.net.ssl	該当経路なし	静的 ECDH と ECDSA の両スイートが利用可能な場合の報告。unjw の既定の TLS 制約で静的 ECDH は無効。	TLS server ignores key usage extensions when selecting certificate and cipher
+JDK-8255731	P4	security-libs	javax.net.ssl	再現せず	クライアント専用 EKU の直接信頼した証明書を ECDHE_RSA のサーバー証明書として検査。OpenJDK 25 は受理、unjw は拒否。	End entity cert extensions are not checked when that cert is trusted
+JDK-8254600	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	javax/net/ssl/Stapling/StapleEnableProps.java failed with "SSLException: The status_request_v2 extension is inconsistent with the expected result: expected = true, actual = false"
+JDK-8250837	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Clarify meaning of null return value from SSLSessionContext.getSession(byte[])
+JDK-8245937	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Incorrect comments about HelloCookieManager usage for DTLS protocol
+JDK-8245513	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	SunJSSE is sending a user_canceled alert after a TLSv1.3 handshake has complete.
+JDK-8242416	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Code sample in javax.net.ssl API is incorrect
+JDK-8241360	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	BoringSSL rejects JSSE TLS 1.3 https connections when status_request extension is disabled
+JDK-8241239	P3	security-libs	javax.net.ssl	対応不要	crypto/socket.rs は close で待機中の書込みに終了を通知し、waiting が書込み処理を中止してロックを解放する。送信バッファーの満杯時の終了通知は別件として残す。	Output lock blocks SSLSocketImpl.close() when underlying socket stuck in write()
+JDK-8240883	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	two SSL tests failed due to "SSLHandshakeException: Received fatal alert: bad_certificate_status_response"
+JDK-8232432	P4	security-libs	javax.net.ssl	対応不要	crypto/engine.rs は未使用時の closeOutbound で outbound_done を立てる。出力と進行中の交渉がなく、状態は NOT_HANDSHAKING。	Java 11 change in closeOutbound() behavior for unused SSLEngine
+JDK-8228370	P3	security-libs	javax.net.ssl	該当経路なし	OpenJDK の DTLS エンジンや再送処理を使用しない。	DTLS handshaking fails when receives messages flight.
+JDK-8222937	P4	security-libs	javax.net.ssl	該当経路なし	ネイティブ FIPS モードでの SunJSSE のプロバイダー選択に依存。	Cannot establish TLS connections in FIPS mode
+JDK-8219987	P3	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Cleanup the delegation mode of HttpsURLConnection implementation
+JDK-8219568	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	server does not continue with abbreviated handshake when jdk.tls.allowLegacyResumption is true
+JDK-8217408	P4	security-libs	javax.net.ssl	対象外	性能、バッファー利用、診断表示に限定された報告。	Reduce storage of duplicate identifiers in TLS vectors in SunJSSE
+JDK-8215933	P4	security-libs	javax.net.ssl	再現せず	crypto/session.rs は再開前後の binding_origin を共有。socket.rs の再開試験でも新しいセッションと元の値の所有元を区別している。	TLS Session Resumption loses track of SSLSession values
+JDK-8210474	P3	security-libs	javax.net.ssl	対象外	性能、バッファー利用、診断表示に限定された報告。	New JSSE Debugging output needs work
+JDK-8202958	P4	security-libs	javax.net.ssl	再現せず	socket.rs の write は送信前に output_closed を確認し、成功後の再チェックは行わない。	sun.security.ssl.AppOutputStream checkWrite() _after_ all data were written
+JDK-8197807	P4	security-libs	javax.net.ssl	該当経路なし	報告は Jersey・Jetty からの初回 HTTPS 並行接続で SunCertPathBuilder が失敗するもの。unjw の HTTP クライアントはそのビルダーや初期化キャッシュを共有しない。	Error during concurrent SSL handshake with HttpURLConnection
+JDK-8185559	P4	security-libs	javax.net.ssl	該当経路なし	OpenJDK 8 の SecurityManager が OCSP 通信時に SocketPermission を検査する経路がない。	AccessControlException while accepting a RMI connection during OCSP check
+JDK-8174690	P4	security-libs	javax.net.ssl	該当経路なし	TLS レコードとハンドシェイクの処理は OpenSSL で行い、報告された SunJSSE 内部処理は通らない。	JSSE is passing TlsRsaPremasterSecretParameterSpec to JCA provider RSA Cipher engineInit
+JDK-8167238	P4	security-libs	javax.net.ssl	再現せず	TLS_RSA_WITH_AES_128_CBC_SHA の設定を OpenJDK 25 は非掲載でも受理。unjw は対応一覧に掲載して受理。ECDHE_RSA も掲載と設定結果が一致。	setEnabledCipherSuites disabled algorithm implementation doesn't match spec.
+JDK-8160347	P4	security-libs	javax.net.ssl	再現せず	8 スレッドで既定の SSLSocketFactory を取得。OpenJDK 25 は異なる参照が 7、unjw は 0。	Method HttpsURLConnection.getDefaultSSLSocketFactory() returns different results
+JDK-8160342	P4	security-libs	javax.net.ssl	該当経路なし	TLS の鍵交換は OpenSSL。ClientHello を受けて SunEC の ECKeyPairGenerator を当該 OID で初期化しない。	Unknown curve name: 1.3.132.0.39
+JDK-8160071	P4	security-libs	javax.net.ssl	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	ClientJSSEServerJSSE.java test failure
+JDK-8145360	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Tweak the various error message for signature and hash algorithms.
+JDK-8080799	P4	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	Provide guidance on repeated configuration parameter APIs
+JDK-7197247	P5	security-libs	javax.net.ssl	対象外	API 仕様・文書・コードの整理や機能追加。	To support internationalized domain name in SunJSSE
+JDK-8380310	P3	security-libs	javax.security	対象外	API 仕様・文書・コードの整理や機能追加。	Remove Finalizers from remaining security components
+JDK-8370385	P4	security-libs	javax.security	対応不要	型名とプロバイダー名がともに null で複数のエラー条件が成立。例外の優先順を要求していない。	Configuration's null check order differs in 8 vs 11, causing different exception
+JDK-8154034	P4	security-libs	javax.security	対象外	コマンド、起動オプション、マニュアルの報告。	keytool's -genseckey and -importpass should use -providername
+JDK-8330750	P4	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	waitForCardAbsent(0) and waitForCardPresent(0) block terminal instance
+JDK-8229133	P4	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	channel.transmit error in processing response of GET PROCESSING OPTIONS in T=0
+JDK-8226317	P4	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	Incomplete 6CXY handling in sun.security.smartcardio.ChannelImpl#doTransmit
+JDK-8169456	P4	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	Handling of Case 3 Command APDU
+JDK-8165479	P4	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	javax.smartcardio.CardChannel Transmit can't receive more than 8K of data
+JDK-8147547	P4	security-libs	javax.smartcardio	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Calling load() on Windows-MY KeyStore shows false error with certs on smartcard
+JDK-8067842	P3	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	ResponseAPDU File not found
+JDK-8066657	P4	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	javax.smartcardio does not parallelize card-reader access
+JDK-8026326	P3	security-libs	javax.smartcardio	該当経路なし	PC/SC のカード端末との通信処理がない。	PC/SC Exception occurs when smart card reader is unplugged and plugged again.
+JDK-8368678	P4	security-libs	javax.xml.crypto	再現せず	dom/signature/canonical.rs は要素自身の名前空間を正規化の使用集合に登録。報告の Timestamp 要素の接頭辞も対象。	XML Namespace declaration missing in input for digest when adding SignatureProperties
+JDK-8312214	P4	security-libs	javax.xml.crypto	再現せず	XML 署名は P1363 形式を選び、crypto/signature.rs が鍵のサイズで各成分を固定長にする。8u372 に固有の可変長変換を使わない。	ECDSA SignatureValue do not always have the specified length
+JDK-8377491	P5	security-libs	jdk.security	対象外	コマンド、起動オプション、マニュアルの報告。	jarsigner still tries to parse the .SF file if the signature block file already contains a copy
+JDK-8365608	P4	security-libs	jdk.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Test is skipped without skip exception /test/jdk/security/infra/java/security/cert/CertPathValidator/certification/ValidatePathWithParams.java
+JDK-8350581	P4	security-libs	jdk.security	該当経路なし	sun.security.util.Event の内部リスナー管理を使用しない。	sun.security.util.Event does not work with multiple listeners
+JDK-8314509	P4	security-libs	jdk.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	LuxTrustCA.java fails on machines that cannot reach CA
+JDK-8228431	P4	security-libs	jdk.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	sun/security/tools/jarsigner/PreserveRawManifestEntryAndDigest.java fails on solaris
+JDK-8202789	P4	security-libs	jdk.security	対象外	コマンド、起動オプション、マニュアルの報告。	Print stack trace of CertPathValidatorException when certpath logging is enabled
+JDK-8400445	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	KRB-ERROR without e-text causes NullPointerException in AP-REQ/AP-REP parsing
+JDK-8394454	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	Kerberos optional ASN.1 parsers should return null at end of input
+JDK-8343552	P4	security-libs	org.ietf.jgss	対象外	追加機能・仕様変更・保守作業。	Evaluate JGSS-API specification changes post-Security Manager removal
+JDK-8326538	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	LDAP channel binding support not working with sun.security.jgss.native set to true
+JDK-8305817	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	JDK-8304264 isn't quite right
+JDK-8297723	P4	security-libs	org.ietf.jgss	対象外	追加機能・仕様変更・保守作業。	asn1Encode methods in Kerberos throw IOException and Asn1Exception
+JDK-8221203	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	Dispose of delegated cred handles early
+JDK-8221201	P4	security-libs	org.ietf.jgss	対象外	追加機能・仕様変更・保守作業。	Output actual GSS mechanism
+JDK-8221200	P4	security-libs	org.ietf.jgss	対象外	追加機能・仕様変更・保守作業。	GSSName should extend Principal
+JDK-8221199	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	Prefer default cred handles if possible
+JDK-8221198	P4	security-libs	org.ietf.jgss	対象外	追加機能・仕様変更・保守作業。	GSSCredentialSpi needs isDefaultCredential() method
+JDK-8221197	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	SpNego multi-round-trip bug
+JDK-8221196	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	GSSNameElement constructor needs actual mechanism input
+JDK-8221195	P4	security-libs	org.ietf.jgss	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	GSS_S_FAILURE major status lost in importContext
+JDK-8394602	P4	security-libs	org.ietf.jgss:krb5	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	krb5.conf "clockskew" does not accept MIT-compatible duration-string format
+JDK-8394202	P4	security-libs	org.ietf.jgss:krb5	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	AuthorizationData.writeAuth has not written count
+JDK-8368561	P4	security-libs	org.ietf.jgss:krb5	対象外	回帰試験やテスト環境の問題。	Revisit krb5/auto/KDC.java and simplify if possible
+JDK-8367344	P4	security-libs	org.ietf.jgss:krb5	対象外	追加機能・仕様変更・保守作業。	Better error message when decryption of AP-REQ fails because of kvno mismatch
+JDK-8343184	P4	security-libs	org.ietf.jgss:krb5	対象外	回帰試験やテスト環境の問題。	Test sun/security/krb5/auto/ReplayCacheTestProcWithMD5.java failed
+JDK-8319446	P4	security-libs	org.ietf.jgss:krb5	該当経路なし	jgss.rs の値型・機構検索には OpenJDK の Kerberos 認証やネイティブ資格情報の処理がない。	NegotiateAuthentication#supported caches incorrect value
+JDK-8387291	P4	xml	-	再現せず	報告に具体例がないため HTML 出力で élève を試した。OpenJDK 25 は文字実体参照、unjw は直接出力し、いずれも文字を保持。	XSLT transformation fails on accented characters when output is set to HTML instead of XML
+JDK-8368902	P3	xml	-	対象外	処理限度の変更、性能や実装依存の表示設定。	New JAXP limits in Java 24 are far too low
+JDK-8288972	P4	xml	-	再現せず	Java 25 の両環境で CDATA_SECTION_ELEMENTS に a を指定し、a の内容 ok は CDATA に入った。	OutputKeys.CDATA_SECTION_ELEMENTS regresses in jdk 1.8.0.332.b09
+JDK-8255474	P4	xml	-	対象外	回帰試験やテスト環境の問題。	Missing coverage for com.sun.org.apache.xerces.internal.impl.dtd.XMLDTDDescription
+JDK-8255473	P4	xml	-	対象外	回帰試験やテスト環境の問題。	Missing coverage for com.sun.org.apache.bcel.internal.classfile.Utility
+JDK-8138897	P5	xml	-	対象外	JAXP の保守作業、警告、文書、実装の整理。	[tidy] a couple of new tidy warnings from javax/xml/bind
+JDK-8400654	P3	xml	javax.xml.parsers	再現せず	Java 25。DOM で DTD を ignore にした内部実体の引用符内に ]> があっても unjw は本文 outside のみを取得。OpenJDK は SAXParseException。unjw の StAX は SUPPORT_DTD=false の設定自体が未対応。	Skip DTD internal subsets without treating literals as markup
+JDK-8371710	P4	xml	javax.xml.parsers	対応不要	SAXParserFactory は名前空間を既定で無効にする。名前空間対応には newDefaultNSInstance がある。	SAXParserFactory.newDefaultInstance() namespace aware disabled by default
+JDK-8331888	P4	xml	javax.xml.parsers	修正済み	置換テキストを endEntity より前に通知。SaxSubsetProbe で入れ子も確認。	XML entity callback order differs
+JDK-8313738	P4	xml	javax.xml.parsers	再現せず	XML 1.1、UTF-8 の改行付き JSON を 3500 回繰り返し前置コメント長を 8 通り変更。OpenJDK 25 では長さ 0・12・8080 で不一致、unjw は全て一致。	SAXParser calls characters() method with corrupted content
+JDK-8305253	P4	xml	javax.xml.parsers	修正済み	外部識別子のない文書で getExternalSubset を呼ぶ。SaxSubsetProbe で未指定・null・例外も確認。	Broken org.xml.sax.ext.EntityResolver2.getExternalSubset() behavior
+JDK-8300741	P4	xml	javax.xml.parsers	再現せず	XML 1.1、UTF-8 の改行付き JSON を 3500 回繰り返し前置コメント長を 8 通り変更。OpenJDK 25 では長さ 0・12・8080 で不一致、unjw は全て一致。	Parsing XML 1.1 corrupts content occasionally if content is very large
+JDK-8288549	P3	xml	javax.xml.parsers	該当経路なし	external.rs は url::Url で DTD の相対パスを解決する。Xerces の厳格 URI モードで非 ASCII 文字を拒否する経路がない。	Regression inside Xerces XMLEntityManager
+JDK-8151585	P4	xml	javax.xml.parsers	再現せず	Linux で構文エラーのあるファイルを DocumentBuilder.parse(File) に渡し、直後の delete は両環境で成功。Windows の削除制約は未確認。	javax.xml.parsers.DocumentBuilder.parse(java.io.File file) does not allways close file
+JDK-6856079	P3	xml	javax.xml.parsers	該当経路なし	Xerces の 8 KiB ScannedEntity の再充塡処理を経由せず、xml_input.rs で復号してから DTD を扱う。	Reading of big DTD's from JAR failes in Java6
+JDK-6469126	P4	xml	javax.xml.parsers	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	Bug causes Encodings#findCharToByteConverterMethod() to always return "null".
+JDK-8350217	P4	xml	javax.xml.stream	該当経路なし	Xerces のエンティティーバッファーを使用しない。StAX の位置は stax/position.rs で消費した UTF-16 単位だけ進む。	javax.xml.stream.Location.getCharacterOffset() far beyond input length
+JDK-8339947	P4	xml	javax.xml.stream	再現せず	Java 25。閉じタグの異なる文書を XMLStreamReader に渡し、両環境で XMLStreamException。unjw の標準エラーへの Fatal Error 出力なし。	XMLInputFactory unavoidably prints Fatal Error to stderr
+JDK-8329424	P4	xml	javax.xml.stream	再現せず	StreamSource を StAXResult に変換し XMLEventWriter.add で受け取った StartDocument の Location は両環境とも非 null。	StAXResult producing null StartDocument.location, causing NPE further
+JDK-8266413	P4	xml	javax.xml.stream	再現せず	Java 25。入力の全イベントを消費すると OpenJDK のみ入力元を閉じた。unjw では開いたまま。	XMLEventReader must not close underlying input source while parsing
+JDK-8177872	P4	xml	javax.xml.stream	対応不要	フィルターが読み飛ばすイベントは元のリーダーで消費する。peek が維持するのはフィルター後の次イベント。	StAX peek() with EventFilter advances wrapped XMLEventReader
+JDK-8029437	P4	xml	javax.xml.stream	再現せず	Java 25。XML 1.1 の foo 要素に属性と既定・接頭辞付き名前空間を指定。両環境で next() は START_ELEMENT を返した。	StAX parser throws NullPointerException when parsing XML 1.1 file
+JDK-6917454	P4	xml	javax.xml.stream	再現せず	Java 25。createStartDocument("UTF-16").encodingSet() は両環境とも true。	sjsxp issue 53: StartDocument.encodingSet() returns false even when set
+JDK-8394793	P4	xml	javax.xml.transform	修正済み	外部から取り込んだ r の保持指定が主ファイルの全要素削除指定を上書きし、両環境で 2 ノード残った。StylesheetSpaceProbe で削除と同一優先順位内の保持を Java 8・11・17・21・25 で確認。	XSLTC: xsl:strip-space/xsl:preserve-space ignore import precedence, and the rule pruning drops every other rule
+JDK-8375656	P4	xml	javax.xml.transform	再現せず	Java 25 の DOMSource で OpenJDK のみ U+1F427 と U+FE0F を分離。unjw は両方を同じ CDATA に保持。	Runaway Penguin -- Variation selector (U+FE0F) is separated from base emoji character in CDATA section during XML transformation
+JDK-8372706	P4	xml	javax.xml.transform	再現せず	XSLT の match で or の後に not を指定。OpenJDK 25 は全 3 要素に誤一致。unjw は定数式で 0、属性条件で 2 要素だけに一致し、3 連述語も正しい。	XSLT not() function in second predicate in a row does not always work correctly
+JDK-8368356	P4	xml	javax.xml.transform	再現せず	SAXResult の endElement から別の Transformer で変換。OpenJDK 25 は FWK005、unjw は成功。	TransformerException: org.xml.sax.SAXException: FWK005 parse may not be called while parsing
+JDK-8331025	P4	xml	javax.xml.transform	対象外	処理限度の変更、性能や実装依存の表示設定。	XML factory calls cause expensive reloading of 3rd party libraries
+JDK-8301568	P3	xml	javax.xml.transform	対応不要	xml:space=preserve の子要素に整形用の改行を追加する要求。字下げ指定は当該箇所への空白追加を必須にしない。	XML indentation regression after JDK-8265073
+JDK-8298707	P4	xml	javax.xml.transform	再現せず	JBS 添付 BadTransformer の入力と XSLT を使用。直前の兄弟の判定で OpenJDK 25 は 1-0-0-1-element、unjw は期待値 1-0-1-1-space。	XPath returns incomplete node list when combining conditions using OR operator
+JDK-8288969	P4	xml	javax.xml.transform	対象外	処理限度の変更、性能や実装依存の表示設定。	format-pretty-print hardcodes indentation width to 4
+JDK-8265134	P4	xml	javax.xml.transform	該当経路なし	XSLT で EXSLT 拡張の node-set 関数による結果ツリー断片の変換を実装していない。	Unexpected result when iterating descendants in node-set using //
+JDK-8229005	P4	xml	javax.xml.transform	対応不要	Java 25 の両環境で未知の出力符号化名は UTF-8 に置換。XSLT 1.0 §16.1 はエラーを通知せず UTF-8 を使うことを許す。	Transformer treats invalid encoding as a warning
+JDK-8228906	P4	xml	javax.xml.transform	再現せず	閉じていない要素の変換で OpenJDK 25 は error、unjw は fatalError を通知。	Fatal Error reported as error
+JDK-8184019	P4	xml	javax.xml.transform	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup: investigate OutputPropertiesFactory on Synchronization and obsolete code
+JDK-8172974	P4	xml	javax.xml.transform	該当経路なし	名前空間無効の StAXSource を渡すと unjw は IllegalArgumentException。Xalan が属性数を誤る処理まで進まない。	[JAXP] XALAN: Wrong result when transforming namespace unaware StAX Input
+JDK-8168664	P4	xml	javax.xml.transform	対応不要	xsl:element の名前空間 URI を維持した上で接頭辞が生成される。接頭辞の文字列を同じにする要件はない。	[JAXP] XALAN: xsl:element generates namespace prefixes if namespace is given as URI only
+JDK-8162602	P4	xml	javax.xml.transform	該当経路なし	名前空間の異なる要素を持つスタイルシートから StAXResult への出力は unjw で TransformerException。二重の xmlns を出力する段階に進まない。	[JAXP] StAX outputs duplicated default namespace declarations
+JDK-8150454	P4	xml	javax.xml.transform	該当経路なし	JBS 添付の transferInvoice_0_32_reworked.xsl は unjw で TransformerConfigurationException。途中で黙って正常終了する現象と異なる。単純な for-each は 38 件すべて出力。	XSLT transformation stops silently
+JDK-8130233	P4	xml	javax.xml.transform	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup reflection usage in TransformerException
+JDK-8080097	P4	xml	javax.xml.transform	対応不要	transform.rs の feature は有効な URI を列挙して判定し、use-service-mechanism に対して常に true を返す経路はない。	TransformerFactory.getFeature("http://www.oracle.com/feature/use-service-mechanism") should return the actual value
+JDK-8016587	P3	xml	javax.xml.transform	再現せず	Java 25。属性値で concat の文字列引数に {dummy} を使ったテンプレートは OpenJDK でコンパイル失敗、unjw では成功。	Can not compile stylesheet containing the { character
+JDK-8016071	P4	xml	javax.xml.transform	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	Xalan: XSLTC ErrorMsg is sometimes constructed incorrectly, leading to java.util.MissingResourceException
+JDK-6979934	P4	xml	javax.xml.transform	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	xalan xsltc compiler generates invalid bytecode
+JDK-6870815	P4	xml	javax.xml.transform	修正済み	XML 宣言の未指定・yes・no と明示上書きを区別。XmlDeclarationProbe で確認。	When pretty printing XML from DOM in Java 6, an unwanted standalone="no" attribute appears
+JDK-6723462	P5	xml	javax.xml.transform	該当経路なし	transform/access.rs は設定を読み取り組込み TransformerFactoryImpl を生成する。旧 FactoryFinder のクラスローダーを使用しない。	TransformerFactory.newInstance fails with NullPointerException
+JDK-6620287	P4	xml	javax.xml.transform	該当経路なし	組込み XSLT に xsl:decimal-format の書式指定と format-number の実装がない。	The "format-number" function has an implementation-biased behaviour
+JDK-6548597	P4	xml	javax.xml.transform	該当経路なし	組込み XSLT に xsl:decimal-format の書式指定と format-number の実装がない。	Wrong behaviour of the "format-number" function
+JDK-6500283	P4	xml	javax.xml.transform	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	Certain FileOutputStreams created by XSLTC are never closed
+JDK-6454689	P4	xml	javax.xml.transform	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	Slow loading of classes in XSLT compiler
+JDK-6254234	P4	xml	javax.xml.transform	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	'Warning: Could not get charToByteConverterClass!' printed to stderr when running XSLT
+JDK-6185184	P4	xml	javax.xml.transform	対象外	Windows の改行記号に依存する出力差。今回の Linux 実行対象外。	javax.xml.transform.Transformer produces stream with mixed line endings
+JDK-8334915	P4	xml	javax.xml.validation	対応不要	structured/dom.rs の valid_token は U+00F8～U+02FF を許可し、報告の AĲ（U+0132）を受理する。	JAXP implementation does not validate NMTOKEN correctly
+JDK-8309253	P4	xml	javax.xml.validation	該当経路なし	Xerces 独自の locale プロパティーを unjw は SAXNotRecognizedException で拒否。設定が受理されて翻訳が変わらない現象とは異なる。	Unable to set locale for xml validation to english
+JDK-8168883	P4	xml	javax.xml.validation	再現せず	JBS 添付の EPCglobal-epcis-1_1.xsd と参照先をローカルのリゾルバーから読み、両環境でコンパイル成功。include 元の要素を参照する縮小例も検証成功。	xsd element name not resolved from an including schemasource
+JDK-8396151	P4	xml	javax.xml.xpath	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	XStringForChars uses wrong length for arraycopy
+JDK-8298712	P4	xml	javax.xml.xpath	再現せず	JBS 添付 MultiPredicateTest の XML と XSLT を使用。3 連の not(starts-with(...)) で unjw は xxx だけに一致し、OpenJDK 25 は http の要素にも誤一致。	Multi-predicate XPath expressions incorrectly evaluated in XSLT templates
+JDK-8268248	P4	xml	javax.xml.xpath	対応不要	XPath 1.0 §2.5 で先頭の // は文書全体が対象。コンテキストノード以下に限る場合は .// を使う。	XPath Selection Expression "//" Does Not Return Correct Results for Context
+JDK-8184020	P4	xml	javax.xml.xpath	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup: XPath operation Quo was deprecated
+JDK-8179941	P4	xml	javax.xml.xpath	該当経路なし	XPath の生成時にインスタンス単位でリゾルバーを格納し、Xalan の静的な評価用変数を共有しない。	Two threads cannot use XPathExpressions from different XPathFactories
+JDK-8056942	P4	xml	javax.xml.xpath	対象外	回帰試験やテスト環境の問題。	JAXP: Add unfinished tests for XPATH package
+JDK-6354972	P4	xml	javax.xml.xpath	該当経路なし	xpath.rs の newInstance は組込み実装を直接構築する。外部の XPathFactory コンストラクターの実行経路がない。	XPathFactory.newInstance() silently swallows RuntimeException(s)
+JDK-5076061	P4	xml	javax.xml.xpath	対象外	処理限度の変更、性能や実装依存の表示設定。	new XPath API is much slower than the "CachedXPathAPI" from Xalan
+JDK-8279424	P4	xml	jax-ws	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	StringIndexOutOfBoundsException with empty input in JCodeModel.parseType
+JDK-8279423	P4	xml	jax-ws	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	StringIndexOutOfBoundsException in com.sun.xml.internal.bind.v2.schemagen.Util.getParentUriPath
+JDK-8204933	P4	xml	jaxb	対象外	JDK 付属コマンド、別言語のクライアント、削除されたモジュールの報告。	Localization errors in CONFLICTING_XML_ELEMENT_MAPPING and NO_XML_ELEMENT_DECL
+JDK-8398312	P3	xml	jaxp	該当経路なし	DOM の XInclude 設定フラグはあるが、外部テキストの挿入時に UTF-16 の BOM を解釈する処理がない。	XInclude drops leading U+FEFF from text explicitly encoded as UTF-16LE or UTF-16BE
+JDK-8396153	P5	xml	jaxp	該当経路なし	Xerces の XPointerHandler を使った重複排除はない。	Broken deduplication lookup in XPointerHandler/ElementSchemePointer
+JDK-8388700	P3	xml	jaxp	再現せず	Java 25。式 //a | (//div)[1] は OpenJDK で XPathExpressionException、unjw はコンパイル成功。	XPATH that compiled on JDK 17 fails with JDK 21
+JDK-8380749	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	JAXP DurationTest implies false behaviour
+JDK-8373617	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	[jaxp] TransformerTest fails due to InstructionComparator gap
+JDK-8370379	P4	xml	jaxp	該当経路なし	JDK 同梱の XML カタログを共有しての自動解決を行わない。明示的な XML カタログ API とは別経路。	Thread safety issue with built-in JDK catalog
+JDK-8365596	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	javax/xml/jaxp/unittest/stream/XMLInputFactoryTest/InputFactoryTest.java fails with JTREG timeout
+JDK-8359432	P4	xml	jaxp	再現せず	上限 2 で amp・lt・gt を SAX 解析。OpenJDK 25 は JAXP00010003、unjw は正常終了。上限の一般的な実装状況は判定外。	Unable to parse well-formed XML with escaped entities
+JDK-8355006	P3	xml	jaxp	再現せず	同じ複合型 Schema からスレッド別に Validator を作成し、4 スレッド各 15 回の検証に両環境で成功。	XML Schema is not thread safe
+JDK-8354054	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Remove unused permissions and protection domain in xsltc TemplatesImpl
+JDK-8348622	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	Test AuctionItemRepository.java fails run with TEST_THREAD_FACTORY=Virtual and -Xcomp
+JDK-8344999	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	Test cleanup and Junit 5 conversion
+JDK-8343092	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	jaxp/unittest/transform/msgAttach.xml could be generated
+JDK-8331910	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	javax/xml/jaxp/unittest/validation/Bug6773084Test.java intermittent fail run with -Xcomp
+JDK-8281706	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	com/sun/org/apache/xerces/internal/xinclude/XIncludeHandler.java manually leave `finally` block, discarding exception
+JDK-8279342	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	test failed with unexpected StringIndexOutOfBoundsException in com.sun.org.apache.bcel.internal.util.Class2HTML
+JDK-8279090	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Refactor XMLEntityScanner and XML11EntityScanner
+JDK-8259980	P4	xml	jaxp	修正済み	公開識別子だけの resolveResource で両環境が NullPointerException。公開識別子の検索と未一致時の処理を CatalogNullSystemProbe で Java 11・17・21・25 で確認。	CatalogResolverImpl.resolveResource should accept null systemID
+JDK-8252328	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Javadoc cleanup for java.xml and org/xml packages
+JDK-8242927	P4	xml	jaxp	再現せず	UTF-8 の LSSerializer で U+1F6A9 は OpenJDK 25 では数値参照、unjw では文字のまま出力。	LSSerializer produces character references in UTF-8 encoding
+JDK-8231633	P4	xml	jaxp	対象外	宣言の有無を区別して返す DOM API の追加提案。	DOM: improve declaration handling
+JDK-8230359	P4	xml	jaxp	修正済み	XML 宣言の未指定・yes・no と明示上書きを区別。XmlDeclarationProbe で確認。	Transform results in inconsistent declarations with the sources
+JDK-8185991	P5	xml	jaxp	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	Illegal SystemId causes TransformerFactory to compute an illegal classname
+JDK-8185988	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	unused overview.html file should be deleted
+JDK-8184103	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup: investigate the deprecated method in XSElementDeclaration
+JDK-8183972	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup: investigate the use of deprecated SAX interfaces
+JDK-8183580	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup: CUP-generated classes
+JDK-8178411	P3	xml	jaxp	該当経路なし	Xalan の Java バイトコード生成や内部クラスを使用しない。	Parameter switcharoo in SerializerBase.namespaceAfterStartElement
+JDK-8169827	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	javax/xml/jaxp/isolatedjdk/catalog/PropertiesTest.java JDK copy fails
+JDK-8168507	P4	xml	jaxp	対象外	回帰試験やテスト環境の問題。	testFactoryFindUsingStaxProperties() of javax/xml/jaxp/unittest/stream/FactoryFindTest.java needs to be enabled
+JDK-8149906	P3	xml	jaxp	該当経路なし	structured/external.rs は URI を直接結合する。getUserDir の file: URI に file: を再度付ける処理がない。	file://file:// in XMLEntityManager
+JDK-8148350	P3	xml	jaxp	再現せず	Java 25。空の名前空間で p:name を設定すると OpenJDK は受理し、unjw は DOMException を送出。	Element.setAttributeNS() empty namespace does not throw exception
+JDK-8141410	P4	xml	jaxp	該当経路なし	language/jaxp.rs は設定を読み取って値を保持する。各 FactoryFinder が個別の Java ファイルストリームを開く処理がない。	Resource leaks in JAX-P *Finder classes
+JDK-8134998	P3	xml	jaxp	修正済み	両環境が XSLT の未宣言の除外接頭辞を受理。StylesheetPrefixProbe で未宣言の拒否と宣言済みの受理を Java 8・11・17・21・25 で確認。	XSL: fails to detect bad prefix with exclude-result-prefixes
+JDK-8132760	P3	xml	jaxp	再現せず	Java 25。version="1.2" の文書で OpenJDK は SAXParseException。unjw はルートを取得。	Declaration for xml version greater than 1.1 throws error
+JDK-8130257	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	com.sun.org.apache.xml.internal.serializer.SerializerFactory could be removed.
+JDK-8130256	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup DOMSerializerImpl
+JDK-8129892	P4	xml	jaxp	対象外	JAXP の保守作業、警告、文書、実装の整理。	Cleanup use of reflection in IncrementalSAXSource_Xerces.java
+JDK-8022047	P3	xml	jaxp	対象外	回帰試験やテスト環境の問題。	Test for prepare for module
+JDK-8015118	P3	xml	jaxp	再現せず	rmt-035 の NMTOKENS 属性に CR 文字参照を含む内部実体を指定。XML 1.0 と 1.1 のいずれも DOM の値は両環境で abc def。	Valid xml document in XML 1.0 becomes invalid in XML 1.1
+JDK-6992753	P5	xml	jaxp	再現せず	SchemaFactory の include、Validator の schemaLocation の双方で LSResourceResolver の呼び出しと検証成功を両環境で確認。	set LSResourceResolver doesn't work on SchemaFactory and Validator
+JDK-6919625	P3	xml	jaxp	対応不要	dom/xpath.rs は名前空間 URI を XPath 式に連結せず登録する。先頭の # は式のトークンにならない。	XPath Namespace resolver fails when namespace starts with a #
+JDK-6772134	P4	xml	jaxp	対応不要	StAX の worker.rs は可変長の prefix から宣言全体を切り出す。64 文字の上限はない。	XMLDocumentScannerImpl truncates DTD after 64 characters
+JDK-6198705	P4	xml	jaxp	対応不要	同じ名前空間の 2 番目の宣言が見えないことを両環境で確認。SchemaFactory.newSchema の仕様が先頭だけを採用する処理を許容。	Cannot validate against multiple XML schemas within the same namespace
+JDK-8396169	P4	xml	org.w3c.dom	対応不要	dom/level3.rs の設定表には validate-if-schema と check-character-normalization の別々のキーがあり、どちらも false 固定。	2 copy/paste errors in LSSerializerImpl cause untreated/wrongly treated condition
+JDK-8133452	P4	xml	org.w3c.dom	対象外	Windows の改行記号に依存する出力差。今回の Linux 実行対象外。	Outputting CData section adds additional line separator on Windows
+JDK-8055692	P4	xml	org.w3c.dom	再現せず	報告の CONFIG と IMPORT を名前空間有効で読み込み、adoptNode 後に全ノードを走査。両環境とも null の Text なし。	Call to Document.adoptNode corrupts original Document
+JDK-8016541	P4	xml	org.w3c.dom	対応不要	両環境で LSParser の cdata-sections の既定値は false。CDATA がテキストノード（3）となるのはこの設定どおり。	CDATA parsing using DOMImplementationLS creates bad nodeType.
+JDK-6351681	P4	xml	org.w3c.dom	対応不要	documents.rs の ParseLocation は File.toURI().toASCIIString() で空白などをエスケープして InputSource に渡す。	DocumentBuilder creates bad URI from File
+JDK-6245289	P4	xml	org.w3c.dom	再現せず	新規 Document の getFirstChild の直後に appendChild しても両環境で要素を取得可能。	Node.getFirstChild() modifies underlying data structure
+JDK-8396019	P3	xml	org.xml.sax	再現せず	Java 25。XML 1.1 の UTF-8 宣言と改行を含め、8228・24612 バイト位置に ] を置いた。両方で OpenJDK は 2 文字過剰、unjw は入力と一致。	StAX XMLStreamReader corrupts character data of an XML 1.1 document read from an InputStream when a ']' falls at byte offset 8228
+JDK-8016125	P4	xml	org.xml.sax	該当経路なし	Xerces の errorHandlerNotSet のリソースバンドルから警告を取り出す処理はない。	SAX: Warning message errorHandlerNotSet is not localized
+JDK-6775588	P4	xml	org.xml.sax	再現せず	Java 25 で StreamSource から XMLStreamWriter を使う StAXResult に変換。両環境でルートと子のテキストを取得。	XSLT Identity transform fails for StreamSource and StAXResult
+JDK-6730483	P4	xml	org.xml.sax	再現せず	空白を含む test file.xml を DocumentBuilder.parse(String) に渡すと両環境で読込みに成功。	DocumentBuilder.parse does not work on file names with spaces
+JDK-6716540	P4	xml	org.xml.sax	再現せず	startElement から IOException を原因とする SAXException を投げ、両環境で getCause が IOException を返した。	SAXException swallows the error cause
+JDK-6569043	P4	xml	org.xml.sax	対応不要	DTD なしで未宣言の実体を参照する入力は整形式エラー。読み飛ばしでなく SAXParseException とする。	ContentHandler#skippedEntity() not being called when it should
+JDK-6524460	P4	xml	org.xml.sax	修正済み	外部識別子のない文書で getExternalSubset を呼ぶ。SaxSubsetProbe で未指定・null・例外も確認。	EntityResolver2 no longer used in Java6
+JDK-6524042	P4	xml	org.xml.sax	修正済み	resolveEntity に外部 DTD と外部実体の名前を渡す。SaxSubsetProbe で確認。	JAXP doesn't implement SAX entityResolver2 properly
+JDK-6389051	P4	xml	org.xml.sax	対応不要	Java 25 の ContentHandler.endDocument は致命的エラーで SAXException により解析が終了した場合には呼ばれないと明記。	xml class SAXParser does not call endDocument after SAXException
+JDK-6202658	P4	xml	org.xml.sax	再現せず	既定名前空間で child を参照する XSD を SAXSource と StreamSource から構築。両環境とも検証成功。	SchemaFactory.newSchema(new SAXSource(...)) dosen't work for namespaced schema
+JDK-4926944	P4	xml	org.xml.sax	対象外	JAXP の保守作業、警告、文書、実装の整理。	JavaDoc for XML parsing classes should specify whether the stream gets closed

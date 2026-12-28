@@ -314,6 +314,25 @@ pub(in crate::wasm::bytecode) fn find<R: Read + Seek>(
             W::End,
         ]);
     }
+    if is_static {
+        // An inherited method's declaring class need not be accessible.
+        // Retain the symbolic reference for revealDirect's lookup check.
+        code.extend([
+            W::LocalGet(owner),
+            W::LocalGet(1),
+            W::RefEq,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(member),
+            W::LocalGet(1),
+            W::ArrayNewFixed {
+                array_type_index: linker.classes.load("[Ljava/lang/Object;")?,
+                array_size: 2,
+            },
+            W::LocalSet(member),
+            W::End,
+        ]);
+    }
     finish_method(is_static, linker, code)?;
     Ok(locals)
 }
@@ -556,6 +575,16 @@ pub(in crate::wasm::bytecode) fn constructor<R: Read + Seek>(
     Ok(locals)
 }
 
+pub(super) fn static_pair(handle: u32, slot: u32, code: &mut Vec<W<'static>>) {
+    field(handle, KIND, slot, code);
+    code.extend([W::I32Const(STATIC_METHOD), W::I32Eq]);
+    field(handle, TARGET, slot, code);
+    code.extend([
+        W::RefTestNonNull(crate::wasm::bytecode::arrays::ARRAY_HEAP),
+        W::I32And,
+    ]);
+}
+
 pub(super) fn dispatch<R: Read + Seek>(
     class: u32,
     array: u32,
@@ -583,6 +612,16 @@ pub(super) fn dispatch<R: Read + Seek>(
         W::LocalSet(3),
     ]);
     nonnull(3, linker, code);
+    // explicitCastArguments can pass an unchecked interface reference.
+    // Method.invoke would only check Object for toString/equals/hashCode.
+    field(class, TYPE, 0, code);
+    code.extend([
+        W::I32Const(0),
+        W::Call(virtual_call(method_type::BUILTIN, "parameterType", "(I)Ljava/lang/Class;", linker)?),
+        W::LocalGet(3),
+        W::Call(virtual_call(Builtin::Class, "cast", "(Ljava/lang/Object;)Ljava/lang/Object;", linker)?),
+        W::Drop,
+    ]);
     // The leading receiver isn't part of Method.invoke's argument array.
     code.extend([
         W::LocalGet(1),
@@ -643,7 +682,12 @@ pub(super) fn dispatch<R: Read + Seek>(
             W::End,
         ]);
     }
+    static_pair(class, 0, code);
+    code.push(W::If(BlockType::Result(PAYLOAD)));
     field(class, TARGET, 0, code);
+    code.extend([cast(array), W::I32Const(0), W::ArrayGet(array), W::Else]);
+    field(class, TARGET, 0, code);
+    code.push(W::End);
     if linker.handle_features.conflicting_virtual {
         code.extend([
             W::LocalTee(2),

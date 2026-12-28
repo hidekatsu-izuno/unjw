@@ -17,6 +17,25 @@ pub(super) struct Parameters<'a, F> {
     pub resolve: F,
 }
 
+pub(super) fn parts(ty: Option<&Type>) -> bool {
+    let Some(Type::Class {
+        name, arguments, ..
+    }) = ty
+    else {
+        return false;
+    };
+    name == "java/util/List"
+        && matches!(arguments.as_slice(),[Argument::Exact(Type::Class{name,..})] if name=="jakarta/ws/rs/core/EntityPart")
+}
+
+pub(super) fn returns_parts(method: &Method) -> bool {
+    method
+        .signature
+        .as_deref()
+        .and_then(signatures::method)
+        .is_some_and(|sig| parts(Some(&sig.result)))
+}
+
 pub(super) fn formals(method: &Method) -> Vec<Type> {
     method
         .signature

@@ -27,6 +27,8 @@ mod collator;
 mod command_line;
 mod compilation;
 mod compiler;
+#[cfg(feature = "compiler")]
+pub(crate) use compiler::{compile_sources, document_sources, source_model};
 mod crypto;
 pub(super) use crypto::certificate_array;
 pub(super) use crypto::pss_hashes;

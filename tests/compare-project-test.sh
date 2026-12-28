@@ -123,7 +123,7 @@ cat >unjw.config.json <<'JSON'
 JSON
 
 "$cli" test --help >/dev/null
-test ! -f unjw.test.lock
+test ! -f unjw.lock
 
 # 1. Default launcher (ConsoleLauncher) with default args ("execute --scan-classpath").
 "$cli" test --offline >actual 2>err1
@@ -132,7 +132,8 @@ test -s build/demo-test.jar
 test -s build/demo-test.wasm
 test ! -e build/demo-test.libs
 test -s unjw.lock
-test -s unjw.test.lock
+test "$(echo *.lock)" = unjw.lock
+grep -q '"tests":' unjw.lock
 if jar tf build/demo.jar | grep -q 'CalcTest'; then exit 1; fi
 jar tf build/demo-test.jar | grep -q '^example/CalcTest.class$'
 

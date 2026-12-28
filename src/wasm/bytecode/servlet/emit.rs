@@ -593,8 +593,11 @@ impl Method {
                 }
                 code.push(W::Call(linker.import(Import::RestResourceIndex)));
             }
+            Op::RestEvents => {
+                crate::wasm::bytecode::rest::servlet_context(&declaration.name, linker, &mut code);
+            }
             Op::RestWriteResponse => {
-                locals = crate::wasm::bytecode::rest::outbound::emit(linker, &mut code)?;
+                locals = crate::wasm::bytecode::rest::outbound::emit(class,linker, &mut code)?;
             }
             Op::RestResponseMedia => {
                 let chars = linker.classes.load("[C")?;

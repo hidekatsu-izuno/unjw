@@ -4,7 +4,7 @@ use super::*;
 use crate::java::classfile::AnnotationValue;
 pub(in crate::wasm::bytecode::rest) const READER: &str = "jakarta/ws/rs/ext/MessageBodyReader";
 pub(in crate::wasm::bytecode::rest) const SIG: &str = "(Ljava/util/List;Ljava/lang/Class;Ljava/lang/reflect/Type;[Ljava/lang/annotation/Annotation;Ljakarta/ws/rs/core/MediaType;)Ljava/lang/Object;";
-pub(super) const WRITER: &str = "jakarta/ws/rs/ext/MessageBodyWriter";
+pub(in crate::wasm::bytecode::rest) const WRITER: &str = "jakarta/ws/rs/ext/MessageBodyWriter";
 const GENERIC: &str = "jakarta/ws/rs/core/GenericEntity";
 const CLASS: &str = "java/lang/Class";
 const MULTI: &str = "jakarta/ws/rs/core/MultivaluedMap";
@@ -66,7 +66,8 @@ pub(super) fn prepare<R: Read + Seek>(
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
     let intercept = l.classes.may_supply_spi(interceptors::WRITE);
-    if !intercept && !l.classes.may_supply_spi(WRITER) {
+    let parts = l.classes.may_use_rest_multipart();
+    if !parts && !intercept && !l.classes.may_supply_spi(WRITER) {
         return Ok(vec![]);
     }
     let conf = l.classes.load_builtin(builtin(SETTINGS));
@@ -78,13 +79,18 @@ pub(super) fn prepare<R: Read + Seek>(
     field(conf, registry::WRITERS, filters::CFG, c);
     let generic = l.classes.load_builtin(builtin(GENERIC));
     let class = v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?;
+    c.push(LocalSet(LIST));
+    if !parts {
+        c.extend([
+            LocalGet(LIST),
+            RefIsNull,
+            LocalGet(CHAIN),
+            RefIsNull,
+            I32And,
+            BrIf(0),
+        ]);
+    }
     c.extend([
-        LocalTee(LIST),
-        RefIsNull,
-        LocalGet(CHAIN),
-        RefIsNull,
-        I32And,
-        BrIf(0),
         LocalGet(filters::BODY),
         v(ENTITY, "getEntity", NO_ARGS, l)?,
         LocalTee(VALUE),
@@ -130,17 +136,26 @@ pub(super) fn prepare<R: Read + Seek>(
         RefIsNull,
         If(EMPTY),
         LocalGet(LIST),
+        RefIsNull,
+        I32Eqz,
+        If(EMPTY),
+        LocalGet(LIST),
         LocalGet(RAW),
         LocalGet(TYPE),
         LocalGet(ANNS),
         LocalGet(MIME),
         Call(static_call(id, builtin(SETTINGS), "findWriter", SIG, l)?),
-        LocalTee(ITEM),
-        RefIsNull,
-        BrIf(1),
+        LocalSet(ITEM),
         End,
+        LocalGet(ITEM),
+        RefIsNull,
     ]);
-    write(id, intercept, l, c)?;
+    if parts {
+        multipart::is_list(VALUE, l, c);
+        c.extend([I32Eqz, I32And]);
+    }
+    c.extend([BrIf(1), End]);
+    write(id, intercept, parts, l, c)?;
     c.push(End);
     Ok(vec![PAYLOAD; (CHAIN - BYTES + 1) as usize])
 }
@@ -358,18 +373,16 @@ pub(super) fn select<R: Read + Seek>(
     Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, ValType::I32])
 }
 
-fn write<R: Read + Seek>(id: u32, intercept: bool, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+fn write<R: Read + Seek>(
+    id: u32,
+    intercept: bool,
+    parts: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     let stream = "java/io/ByteArrayOutputStream";
     let (ty, init) = constructor(id, builtin(stream), "()V", l)?;
     c.extend([
-        LocalGet(STREAM),
-        RefIsNull,
-        If(EMPTY),
-        StructNewDefault(ty),
-        LocalTee(filters::SINK),
-        LocalTee(STREAM),
-        Call(init),
-        End,
         LocalGet(filters::HEADERS),
         Call(static_call(
             id,
@@ -400,6 +413,47 @@ fn write<R: Read + Seek>(id: u32, intercept: bool, l: &mut Linker<R>, c: &mut Co
             "(Ljava/lang/Object;Ljava/lang/Object;)V",
             l,
         )?,
+        End,
+    ]);
+    // With no wrapper or interceptor, pass the encoded array directly
+    // to the HTTP publisher. A filter may have already written a prefix.
+    if parts {
+        c.extend([
+            LocalGet(ITEM),
+            RefIsNull,
+            LocalGet(CHAIN),
+            RefIsNull,
+            I32And,
+            If(EMPTY),
+            LocalGet(VALUE),
+            LocalGet(MIME),
+            LocalGet(HEAD),
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "encodeParts",
+                multipart::ENCODE,
+                l,
+            )?),
+            LocalSet(BYTES),
+            LocalGet(STREAM),
+            RefIsNull,
+            BrIf(1),
+            LocalGet(STREAM),
+            LocalGet(BYTES),
+            v("java/io/OutputStream", "write", "([B)V", l)?,
+        ]);
+        filters::finish(BYTES, l, c)?;
+        c.extend([Br(1), End]);
+    }
+    c.extend([
+        LocalGet(STREAM),
+        RefIsNull,
+        If(EMPTY),
+        StructNewDefault(ty),
+        LocalTee(filters::SINK),
+        LocalTee(STREAM),
+        Call(init),
         End,
     ]);
     if intercept {

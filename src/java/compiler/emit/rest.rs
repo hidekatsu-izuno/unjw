@@ -18,6 +18,7 @@ pub(crate) use validation::{VALIDATION_ERROR, VIOLATION, Validation};
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Entity {
     Response,
+    Parts,
     Text,
     Bytes,
     JsonObject,
@@ -42,6 +43,7 @@ impl Entity {
     fn class(self) -> &'static str {
         match self {
             Self::Response => "jakarta/ws/rs/core/Response",
+            Self::Parts => "java/util/List",
             Self::Text => STRING,
             Self::Bytes => "[B",
             Self::JsonObject => "jakarta/json/JsonObject",
@@ -53,6 +55,7 @@ impl Entity {
 
     pub(crate) fn media(self) -> &'static str {
         match self {
+            Self::Parts => "multipart/form-data",
             Self::Text => "text/plain;charset=UTF-8",
             Self::Response | Self::Bytes => "application/octet-stream",
             _ => "application/json",
@@ -91,6 +94,7 @@ pub(crate) enum Input {
     EncodedMatrix(String),
     Cookie(String),
     Form(String),
+    Part(String, &'static str),
     Header(String),
 }
 
@@ -596,6 +600,28 @@ fn argument(
             locals.push(VerificationType::Object(pool.class(&bean.class)?));
             return Ok(parameter::Argument::reference(slot));
         }
+        Input::Part(name, class) => {
+            code.local(0x19, body.expect("multipart parsed before binding"), 0, 1)?;
+            literal(pool, code, name)?;
+            let kind = match *class {
+                "java/lang/String" => 0,
+                "java/io/InputStream" => 1,
+                _ => 2,
+            };
+            code.op(&[0x03 + kind], 0, 1)?;
+            code.indexed(
+                0xb8,
+                pool.member(
+                    10,
+                    entity::PARTS,
+                    "namedPart",
+                    "(Ljava/util/List;Ljava/lang/String;I)Ljava/lang/Object;",
+                )?,
+                3,
+                1,
+            )?;
+            code.indexed(0xc0, pool.class(class)?, 1, 1)?;
+        }
         Input::Body(_) => {
             code.local(0x19, body.expect("entity read before binding"), 0, 1)?;
         }
@@ -622,6 +648,7 @@ fn argument(
     *next += 1;
     code.local(0x3a, slot, 1, 0)?;
     locals.push(match input {
+        Input::Part(_, class) => VerificationType::Object(pool.class(class)?),
         Input::Body(kind) => VerificationType::Object(pool.class(kind.class())?),
         _ => VerificationType::Object(pool.class(STRING)?),
     });
@@ -722,8 +749,23 @@ fn invoke(
         }
         code.local(0x19, slot, 0, 1)?;
         emit_if(code, &locals, 0xc6, 1, |c| status(pool, c, 204))?;
-        if output == Entity::Response {
+        if matches!(output, Entity::Response | Entity::Parts) {
             code.local(0x19, slot, 0, 1)?;
+            if output == Entity::Parts {
+                code.local(0x19, selected, 0, 1)?;
+                code.indexed(0xb8,pool.member(10,"jakarta/ws/rs/core/Response","ok","(Ljava/lang/Object;Ljava/lang/String;)Ljakarta/ws/rs/core/Response$ResponseBuilder;")?,2,1)?;
+                code.indexed(
+                    0xb6,
+                    pool.member(
+                        10,
+                        "jakarta/ws/rs/core/Response$ResponseBuilder",
+                        "build",
+                        "()Ljakarta/ws/rs/core/Response;",
+                    )?,
+                    1,
+                    1,
+                )?;
+            }
             write_response(pool, code, selected)?;
         } else {
             code.op(&[0x2c], 0, 1)?;

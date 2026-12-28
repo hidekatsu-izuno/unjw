@@ -55,3 +55,5 @@ pub(crate) fn fetch(url: &str) -> Result<Option<Vec<u8>>> {
 }
 
 pub(crate) use super::aot_cache::project::{precompile, precompile_to_stderr};
+
+pub(crate) use super::archive::{compile_sources, document_sources, source_model};

@@ -283,7 +283,10 @@ fn names(value: &[u8], release: i32) -> std::result::Result<Vec<Name>, String> {
 fn name(tag: u8, value: &[u8], release: i32) -> std::result::Result<Name, String> {
     let content = match tag {
         0xa0 => return other_name(value, release >= 21),
-        0x81 | 0x82 | 0x86 => Value::Text(ascii(value)),
+        // These GeneralName alternatives are IA5String. Lossy conversion
+        // would make distinct invalid names compare equal.
+        0x81 | 0x82 | 0x86 if value.is_ascii() => Value::Text(ascii(value)),
+        0x81 | 0x82 | 0x86 => return Err("Invalid IA5String in GeneralName".into()),
         0xa3 if release >= 11 => Value::Der(der(0x16, value)),
         0xa4 => Value::Text(principal::rfc2253_der(value).map_err(|error| error.to_string())?),
         0xa5 => Value::Der(edi(value)?),

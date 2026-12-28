@@ -298,6 +298,9 @@ public class DefaultTableModel extends AbstractTableModel implements Serializabl
      * @see #getDataVector
      */
     public void newRowsAdded(TableModelEvent e) {
+        if (e == null) {
+            e = new TableModelEvent(this);
+        }
         // An all-rows event uses Integer.MAX_VALUE as its inclusive end.
         int last = e.getLastRow();
         justifyRows(e.getFirstRow(), last == Integer.MAX_VALUE ? getRowCount() : last + 1);

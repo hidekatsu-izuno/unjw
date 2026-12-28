@@ -4,7 +4,12 @@ use super::*;
 use hyper::{HeaderMap, Method, Uri};
 use std::net::SocketAddr;
 use tokio::sync::oneshot;
-type Reply = (u16, HeaderMap, Vec<u8>);
+pub(in crate::runtime_cli) mod events;
+enum ReplyBody {
+    Full(Vec<u8>),
+    Events(WasiBody),
+}
+type Reply = (u16, HeaderMap, ReplyBody);
 
 #[derive(Clone)]
 pub(super) struct Endpoint(mpsc::Sender<Call>, usize);
@@ -47,9 +52,9 @@ impl Endpoint {
             reply: tx,
         };
         let (status, headers, body) = if self.0.try_send(call).is_err() {
-            (503, HeaderMap::new(), vec![])
+            (503, HeaderMap::new(), ReplyBody::Full(vec![]))
         } else {
-            rx.await.unwrap_or((500, HeaderMap::new(), vec![]))
+            rx.await.unwrap_or((500, HeaderMap::new(), ReplyBody::Full(vec![])))
         };
         let mut response = empty_response(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
@@ -59,6 +64,13 @@ impl Endpoint {
             hyper::header::CONNECTION,
             hyper::header::HeaderValue::from_static("close"),
         );
+        let body = match body {
+            ReplyBody::Full(bytes) => bytes,
+            ReplyBody::Events(stream) => {
+                *response.body_mut() = stream;
+                return Ok(response);
+            }
+        };
         if !body.is_empty() && !matches!(status, 204 | 205 | 304) {
             response
                 .headers_mut()
@@ -96,6 +108,7 @@ pub(in crate::runtime_cli) struct Exchange {
     pub(in crate::runtime_cli) body: Vec<u8>,
     pub(in crate::runtime_cli) arguments: Vec<(i32, BoundValue)>,
     pub(in crate::runtime_cli) response_headers: HeaderMap,
+    pub(in crate::runtime_cli) listener_closed: Option<watch::Receiver<bool>>,
     driver: Driver,
     reply: oneshot::Sender<Reply>,
     _shutdown: watch::Sender<bool>,
@@ -132,6 +145,7 @@ impl Exchange {
             body: call.body,
             arguments: vec![],
             response_headers: HeaderMap::new(),
+            listener_closed: None,
             driver,
             reply: call.reply,
             _shutdown: shutdown,
@@ -145,7 +159,7 @@ impl Exchange {
             } else {
                 self.response_headers
             },
-            body,
+            ReplyBody::Full(body),
         ));
         let _ = self._shutdown.send(true);
         self.driver.await;

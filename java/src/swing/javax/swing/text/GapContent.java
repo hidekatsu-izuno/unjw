@@ -134,7 +134,8 @@ public class GapContent extends GapVector implements AbstractDocument.Content, S
      * @see AbstractDocument.Content#insertString
      */
     public UndoableEdit insertString(int where, String str) throws BadLocationException {
-        if (where > length() || where < 0) {
+        // Keep the implied newline at the end of the content.
+        if (where >= length() || where < 0) {
             throw new BadLocationException("Invalid insert", length());
         }
         char[] chars = str.toCharArray();

@@ -46,13 +46,21 @@ pub(super) fn parse<T: 'static>(
 // Look only at the prolog. Replay every byte, including comments and PIs,
 // and stop at the first ordinary element without reading the document body.
 pub(in super::super) fn doctype(input: &mut impl BufRead, prefix: &mut Vec<u8>) -> io::Result<Option<usize>> {
+    prolog(input, prefix, false)
+}
+
+pub(super) fn prolog(
+    input: &mut impl BufRead,
+    prefix: &mut Vec<u8>,
+    need_root: bool,
+) -> io::Result<Option<usize>> {
     let mut head = input.fill_buf()?.trim_ascii_start();
     if head.starts_with(b"<?xml")
         && let Some(stop) = head.windows(2).position(|s| s == b"?>")
     {
         head = head[stop + 2..].trim_ascii_start();
     }
-    if matches!(head, [b'<', b'a'..=b'z' | b'A'..=b'Z' | b'_', ..]) {
+    if !need_root && matches!(head, [b'<', b'a'..=b'z' | b'A'..=b'Z' | b'_', ..]) {
         return Ok(None);
     }
     loop {
@@ -86,6 +94,29 @@ pub(in super::super) fn doctype(input: &mut impl BufRead, prefix: &mut Vec<u8>) 
             if prefix.ends_with(close) {
                 break;
             }
+        }
+    }
+}
+
+// prolog has consumed '<' and the first byte of the root name. Preserve
+// the remaining bytes for replay, even if the name crosses buffer boundaries.
+pub(super) fn root(input: &mut impl BufRead, prefix: &mut Vec<u8>) -> io::Result<Option<String>> {
+    if !matches!(prefix.as_slice(), [.., b'<', _]) {
+        return Ok(None);
+    }
+    let start = prefix.len() - 1;
+    loop {
+        let buf = input.fill_buf()?;
+        if buf.is_empty() {
+            return Ok(None);
+        }
+        let len = buf.iter().take_while(|c| !c.is_ascii_whitespace() && !matches!(**c, b'/' | b'>')).count();
+        let done = len < buf.len();
+        prefix.extend_from_slice(&buf[..len]);
+        input.consume(len);
+        if done {
+            return Ok(std::str::from_utf8(&prefix[start..]).ok()
+                .filter(|name| super::super::dom::valid_name(name)).map(str::to_owned));
         }
     }
 }

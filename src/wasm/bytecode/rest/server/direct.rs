@@ -95,6 +95,15 @@ fn plan<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Dispatch> {
     plan
 }
 
+pub(super) fn uses_events<R: Read + Seek>(l: &mut Linker<R>) -> bool {
+    match plan(l).as_ref() {
+        Dispatch::Reflect => true,
+        Dispatch::Known(resources) => resources.iter().any(|r| {
+            r.methods.iter().any(|(_, m)| m.descriptor.contains("/ws/rs/sse/"))
+        }),
+    }
+}
+
 pub(super) fn methods<R: Read + Seek>(array: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let plan = plan(l);
     let Dispatch::Known(resources) = plan.as_ref() else {

@@ -56,16 +56,24 @@ pub(in crate::cli_config::project) fn tree(
     repositories: Option<Vec<String>>,
     deps: Dependencies,
     management: &Dependencies,
-    lock_name: &str,
+    project: &mut ProjectLock,
+    graph: Graph,
     locked: bool,
     offline: bool,
 ) -> Result<String> {
-    let mut resolver = open(root, repositories, lock_name, locked, offline)?;
+    let mut resolver = open(
+        root,
+        repositories,
+        project.take(graph, locked)?,
+        locked,
+        offline,
+    )?;
     let mut nodes = Tree::new();
     resolver.resolve(deps, management, Some(&mut nodes))?;
     ensure!(
         !locked || resolver.previous == resolver.next,
-        "{lock_name} needs an update"
+        "{} needs an update",
+        graph.label()
     );
     Ok(render(nodes))
 }

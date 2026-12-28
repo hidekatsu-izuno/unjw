@@ -15,7 +15,7 @@ const HELP: &str = "Usage: unjw install [--config FILE] [--offline] [--locked]
        unjw outdated [--latest] [--config FILE] [--offline] [--dev | --peer] [groupId:artifactId]
 Use tree to display resolved dependencies without changing project files.
 Use outdated to preview updates without changing project files.
-Update saves versions to the project config and refreshes dependency locks.
+Update saves versions to the project config and refreshes unjw.lock.
 Use --latest to cross major versions and replace ranges with the latest release.
 Without a package, install resolves project dependencies without compiling.
 Use --dev for devDependencies or --peer for peerDependencies.
@@ -221,13 +221,13 @@ fn execute(
         test_dependencies(cfg.dependencies.clone(), cfg.dev_dependencies.clone());
     let (app, processors, _) = build_dependencies(cfg.dependencies, cfg.dev_dependencies)?;
     let mut trees = Vec::new();
-    let mut updates = Vec::new();
+    let mut lock = resolver::ProjectLock::read(root, locked)?;
     let has_processors = !processors.0.is_empty();
-    for (name, label, deps, enabled) in [
-        ("unjw.lock", "Application", app, true),
-        ("unjw.test.lock", "Tests", tests, has_dev),
+    for (graph, label, deps, enabled) in [
+        (resolver::Graph::Application, "Application", app, true),
+        (resolver::Graph::Tests, "Tests", tests, has_dev),
         (
-            "unjw.processors.lock",
+            resolver::Graph::Processors,
             "Annotation processors",
             processors,
             has_processors,
@@ -240,36 +240,37 @@ fn execute(
                     cfg.build.repositories.clone(),
                     deps,
                     &cfg.management,
-                    name,
+                    &mut lock,
+                    graph,
                     locked,
                     offline,
                 )
-                .with_context(|| format!("resolving {name}"))?;
+                .with_context(|| format!("resolving {label}"))?;
                 trees.push(format!("{label}\n{tree}"));
             }
             continue;
         }
-        let lock = root.join(name);
-        if !enabled && !lock.try_exists()? {
+        if !enabled {
             continue;
         }
-        ensure!(path != lock, "configuration cannot be a lock file");
-        let (paths, update) = resolver::prepare(
-            root,
-            cfg.build.repositories.clone(),
-            deps,
-            &cfg.management,
-            name,
-            locked,
-            offline,
-            plan.as_ref(),
-        )
-        .with_context(|| format!("resolving {name}"))?;
-        if name == "unjw.processors.lock" && enabled {
+        ensure!(
+            path != root.join("unjw.lock"),
+            "configuration cannot be a lock file"
+        );
+        let paths = lock
+            .resolve(
+                root,
+                cfg.build.repositories.clone(),
+                deps,
+                &cfg.management,
+                graph,
+                locked,
+                offline,
+                plan.as_ref(),
+            )
+            .with_context(|| format!("resolving {label}"))?;
+        if graph == resolver::Graph::Processors {
             ensure!(!paths.runtime.is_empty(), "empty annotation processor path");
-        }
-        if let Some(temp) = update {
-            updates.push((temp, lock));
         }
     }
     if action == "tree" {
@@ -280,14 +281,13 @@ fn execute(
         return Ok(());
     }
     // Resolve every graph before publishing any changes. A missing artifact
-    // or checksum failure must leave both the config and all locks untouched.
+    // or checksum failure must leave both the config and lock untouched.
     ensure!(
         fs::read(&path)? == bytes,
         "configuration changed during installation"
     );
-    for (temp, lock) in updates {
-        temp.persist(lock)?;
-    }
+    lock.prune(has_dev, has_processors, locked)?;
+    lock.save(root)?;
     if let Some(temp) = config_update {
         temp.persist(path)?;
     }

@@ -164,6 +164,39 @@ fn lookup<R: Read + Seek>(
             W::End,
         ]);
     }
+    // Resolve legacy aliases against the current registration. Reading
+    // services between two puts must not discard a pending alias.
+    field(class, layout.aliases, 0, code);
+    code.extend([
+        W::LocalTee(3),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(3),
+    ]);
+    key(1, 2, linker, code)?;
+    code.extend([
+        W::Call(virtual_call(MAP, "get", GET, linker)?),
+        W::LocalTee(2),
+        W::RefIsNull,
+        W::I32Eqz,
+    ]);
+    field(class, layout.legacy, 0, code);
+    code.extend([
+        W::LocalTee(3),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::I32And,
+        W::If(BlockType::Empty),
+        W::LocalGet(3),
+    ]);
+    key(1, 2, linker, code)?;
+    code.extend([
+        W::Call(virtual_call(MAP, "get", GET, linker)?),
+        W::Return,
+        W::End,
+        W::End,
+    ]);
     code.push(W::RefNull(NULL_REF));
     Ok(vec![PAYLOAD])
 }
@@ -479,6 +512,7 @@ pub(super) fn legacy<R: Read + Seek>(
     let index = previous + 4;
     let entry = previous + 5;
     let dot = previous + 6;
+    let alias = previous + 7;
     let string = HeapType::Concrete(linker.runtime_string());
     let find = virtual_call(Builtin::String, "indexOf", "(I)I", linker)?;
     let (map, init) = collections::constructor(class, MAP, "()V", linker)?;
@@ -502,6 +536,16 @@ pub(super) fn legacy<R: Read + Seek>(
         RefEq,
         BrIf(0),
         LocalGet(1),
+        Call(word("Alg.Alias.", linker)),
+        Call(starts_with),
+        LocalTee(alias),
+        If(BlockType::Empty),
+        LocalGet(1),
+        I32Const("Alg.Alias.".len() as i32),
+        Call(virtual_call(Builtin::String, "substring", "(I)Ljava/lang/String;", linker)?),
+        LocalSet(1),
+        End,
+        LocalGet(1),
         I32Const('.' as i32),
         Call(find),
         LocalTee(dot),
@@ -513,10 +557,6 @@ pub(super) fn legacy<R: Read + Seek>(
         Call(find),
         I32Const(0),
         I32GeS,
-        BrIf(0),
-        LocalGet(1),
-        Call(word("Alg.Alias.", linker)),
-        Call(starts_with),
         BrIf(0),
         LocalGet(1),
         I32Const(0),
@@ -543,8 +583,12 @@ pub(super) fn legacy<R: Read + Seek>(
         I32Eqz,
         BrIf(0),
     ]);
+    code.extend([LocalGet(alias), If(BlockType::Result(PAYLOAD))]);
+    field(class, layout.aliases, 0, code);
+    code.push(Else);
     field(class, layout.legacy, 0, code);
     code.extend([
+        End,
         LocalSet(index),
         LocalGet(value),
         RefTestNonNull(string),
@@ -556,9 +600,12 @@ pub(super) fn legacy<R: Read + Seek>(
         LocalTee(index),
         Call(init),
     ]);
+    code.extend([LocalGet(alias), If(BlockType::Empty)]);
+    permission::store(class, layout.aliases, 0, LocalGet(index), code);
+    code.push(Else);
     permission::store(class, layout.legacy, 0, LocalGet(index), code);
+    code.extend([End, End, LocalGet(alias), If(BlockType::Empty), LocalGet(value), LocalSet(entry), Else]);
     code.extend([
-        End,
         StructNewDefault(service),
         LocalTee(entry),
         LocalGet(0),
@@ -568,6 +615,7 @@ pub(super) fn legacy<R: Read + Seek>(
         RefNull(NULL_REF),
         RefNull(NULL_REF),
         Call(construct),
+        End,
         LocalGet(index),
     ]);
     key(kind, algorithm, linker, code)?;
@@ -592,6 +640,7 @@ pub(super) fn legacy<R: Read + Seek>(
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
+        ValType::I32,
         ValType::I32,
     ])
 }

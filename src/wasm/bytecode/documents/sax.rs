@@ -39,7 +39,7 @@ const LEXICAL_PROPERTY: &str = "http://xml.org/sax/properties/lexical-handler";
 pub(super) const GUEST_READ: &str =
     "(Lunjw/internal/FastSaxContext;Ljava/lang/Object;I)Ljava/lang/Throwable;";
 pub(super) const GUEST_RESOLVE: &str =
-    "(Lunjw/internal/FastSaxContext;Ljava/lang/Object;[C[C[C[C)Ljava/lang/Throwable;";
+    "(Lunjw/internal/FastSaxContext;Ljava/lang/Object;[C[C[C[C[C)Ljava/lang/Throwable;";
 pub(super) const GUEST_DOM: &str =
     "(Lunjw/internal/FastSaxContext;II)Ljava/lang/Throwable;";
 const GUEST_EVENT: &str =

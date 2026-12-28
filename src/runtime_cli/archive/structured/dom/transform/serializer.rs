@@ -90,25 +90,19 @@ fn render(
     if kind == Method::Xml && !matches!(version, "1.0" | "1.1") {
         return None;
     }
-    let configured = options.explicit("encoding").unwrap_or("UTF-8");
-    let label = if document && dom_source {
-        tree.metadata.encoding.as_deref().unwrap_or(configured)
-    } else {
-        configured
-    };
+    // JDK-8230359: identical inputs should not acquire different declarations
+    // depending on whether they came through DOMSource or StreamSource.
+    let label = options.explicit("encoding").unwrap_or("UTF-8");
     let (label, encoding) =
         Encoding::open(label).map_or(("UTF-8", Encoding::Utf8), |encoding| (label, encoding));
-    let standalone = if dom_source && document {
-        if tree.metadata.standalone {
-            None
-        } else {
-            Some("no")
-        }
-    } else {
-        options
-            .explicit("standalone")
-            .filter(|value| matches!(*value, "yes" | "no"))
-    };
+    let standalone = options
+        .explicit("standalone")
+        .filter(|value| matches!(*value, "yes" | "no"))
+        .or_else(|| match (document, tree.metadata.standalone) {
+            (true, Some(true)) => Some("yes"),
+            (true, Some(false)) => Some("no"),
+            _ => None,
+        });
     let indent = options
         .explicit("indent")
         .unwrap_or(if kind == Method::Html { "yes" } else { "no" })

@@ -262,6 +262,7 @@ async fn serve_client<S>(
     let (upgrade, mut upgraded) = mpsc::unbounded_channel();
     let (close, mut close_requested) = CloseConnection::channel();
     let result = {
+        let jsse = sockets.is_secure() && matches!(&deployment, Serving::Standalone(_));
         let deployment = deployment.clone();
         let transport = Arc::new(binary_servlet::Transport {
             sockets: Some(sockets),
@@ -366,9 +367,9 @@ async fn serve_client<S>(
             }
             None => {
                 let mut builder = Builder::new(TokioExecutor::new());
-                // Coalesce HTTP/1 headers and data in Hyper's write buffer.
-                // HTTP/2 and upgrades retain their own framing.
-                builder.http1().writev(false);
+                // Keep JSSE frame buffers stable across TLS write retries.
+                // Other HTTP/1 connections coalesce headers and data.
+                builder.http1().writev(jsse);
                 drive!(builder.serve_connection_with_upgrades(io, service))
             }
         }
@@ -432,7 +433,7 @@ impl Body for RequestBodyKind {
 
 // Bound only queued inbound work. Resumptions, expiration and shutdown
 // must still reach the owner when the request queue is saturated.
-const MAX_QUEUED_REQUESTS: usize = 256;
+pub(super) const MAX_QUEUED_REQUESTS: usize = 256;
 
 struct RequestTiming {
     start: std::time::Instant,

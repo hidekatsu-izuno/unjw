@@ -9,17 +9,30 @@ if (( $# == 0 )); then set -- 8 11 17 21 25; fi
 mkdir "$work/files"
 printf abc >"$work/files/data"
 probes=(LocalTimePrintfProbe CoreLibraryBugsProbe PropertiesXmlWhitespaceProbe
-        ModuleVersionHashProbe CoreLibraryNamesProbe CoreLibrarySetProbe
+        ModuleVersionHashProbe CoreLibraryNamesProbe CoreLibrarySetProbe MemoryUsageNullProbe CatalogNullSystemProbe
+        RegionalOrderProbe StylesheetPrefixProbe StylesheetSpaceProbe
+        XmlDeclarationProbe SaxSubsetProbe MonitorReentryProbe ProviderAliasProbe
+        SignedObjectFilterProbe KeyStoreChainProbe PngGrayKeyProbe BmpPaletteSizeProbe
         CoreLibraryArchiveProbe CoreLibraryPreferencesProbe CoreLibraryIoProbe CoreLibraryTextProbe
         CoreLibraryZipFsProbe CoreLibraryPckProbe CoreLibraryCycleProbe CoreLibraryDateProbe CoreLibraryHandlerProbe CoreLibraryRowSetProbe)
 if [[ $(uname) == Linux ]]; then probes+=(CoreLibraryProcessProbe); fi
 if [[ ${UNJW_TEST_LARGE_BITSET:-0} == 1 ]]; then probes+=(BitSetCapacityProbe); fi
 for probe in "${probes[@]}"; do
     release=8
-    if [[ $probe == ModuleVersionHashProbe || $probe == CoreLibraryZipFsProbe ]]; then release=11; fi
+    case "$probe" in
+        ModuleVersionHashProbe|CoreLibraryZipFsProbe|CatalogNullSystemProbe|SignedObjectFilterProbe|PngGrayKeyProbe)
+            release=11 ;;
+    esac
     sources=("tests/fixtures/$probe.java")
     options=()
-    if [[ $probe == CoreLibraryRowSetProbe ]]; then
+    if [[ $probe == KeyStoreChainProbe ]]; then
+        # A key without a certificate, and a non-ASCII dNSName in an optional extension.
+        openssl req -new -x509 -newkey rsa:2048 -nodes -keyout "$work/key.pem" \
+            -out "$work/files/invalid-san.pem" -days 1 -subj /CN=localhost \
+            -addext 'subjectAltName=DER:30:05:82:03:E2:84:A1' 2>"$work/req.log" || { cat "$work/req.log" >&2; exit 1; }
+        openssl pkcs12 -export -nocerts -inkey "$work/key.pem" -name solo \
+            -passout pass:changeit -out "$work/files/solo.p12"
+    elif [[ $probe == CoreLibraryRowSetProbe ]]; then
         java tests/fixtures/GenerateRowSetAdapters.java --borrowed >"$work/Drivers.java"
         sources+=("$work/Drivers.java")
     elif [[ $probe == CoreLibraryProcessProbe ]]; then

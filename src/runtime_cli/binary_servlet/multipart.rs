@@ -1,6 +1,6 @@
 //! Request-owned multipart parts and their WasmGC handles.
 
-mod form;
+pub(in crate::runtime_cli) mod form;
 mod registration;
 
 pub(super) use registration::RegisteredConfig;

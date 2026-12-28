@@ -16,6 +16,7 @@ mod part;
 mod response;
 mod shutdown;
 mod server;
+pub(in crate::wasm::bytecode) use server::events::servlet_context;
 pub(super) use server::direct::Dispatch;
 mod uri;
 
@@ -106,6 +107,7 @@ static API: LazyLock<Vec<Interface>> = LazyLock::new(|| {
     links::register(&mut api);
     shutdown::register(&mut api);
     server::register(&mut api);
+    server::events::register(&mut api);
     api
 });
 
@@ -137,6 +139,7 @@ impl Class {
             .or_else(|| links::parent(owner))
             .or_else(|| uri::parent(owner))
             .unwrap_or_else(|| match owner {
+                client::provider::sse::FACTORY => builtin("jakarta/ws/rs/sse/SseEventSource$Builder"),
                 client::provider::FACTORY => builtin("jakarta/ws/rs/client/ClientBuilder"),
                 multivalued::HASH => builtin(multivalued::BASE),
                 _ => Builtin::Object,
@@ -145,6 +148,7 @@ impl Class {
     pub(super) fn fields(self) -> &'static [ValType] {
         let owner = self.name();
         exceptions::fields(owner)
+            .or_else(|| server::events::fields(owner))
             .or_else(|| client::provider::layout(owner))
             .or_else(|| response::fields(owner))
             .or_else(|| cookie::fields(owner))
@@ -208,6 +212,8 @@ impl Method {
         let locals = if m.access & ABSTRACT != 0 {
             code.push(W::Unreachable);
             vec![]
+        } else if server::events::fields(owner).is_some() {
+            server::events::emit(owner,m.name,m.descriptor,id,l,&mut code)?
         } else if client::provider::layout(owner).is_some() {
             client::provider::emit(owner, m.name, m.descriptor, id, l, &mut code)?
         } else if matches!(owner, part::VALUE | part::BUILDER) {

@@ -5,38 +5,42 @@ use std::collections::HashSet;
 
 #[derive(Default)]
 pub(super) struct Space {
-    names: HashMap<String, bool>,
+    names: HashMap<String, (usize, bool)>,
 }
 
 impl Space {
-    pub(super) fn declare(&mut self, tree: &Tree, id: Id, strip: bool) -> Option<()> {
+    pub(super) fn declare(&mut self, tree: &Tree, id: Id, precedence: usize, strip: bool) -> Option<()> {
         let elements = attr(tree, id, "elements")?;
         let mut names = elements.split_ascii_whitespace().peekable();
         names.peek()?;
         for token in names {
             let key = pattern::expanded(tree, id, token, true)?;
-            self.names.insert(key, strip);
+            // Declarations arrive in ascending import precedence.
+            self.names.insert(key, (precedence, strip));
         }
         Some(())
     }
 
     fn strip(&self, name: &Name) -> bool {
         let local = name.local().unwrap_or(&name.qualified);
-        let rule = match name.namespace.as_deref() {
-            Some(uri) if !uri.is_empty() => self
-                .names
-                .get(&format!("{{{uri}}}{local}"))
-                .or_else(|| self.names.get(&format!("{{{uri}}}*"))),
-            _ => self.names.get(local),
+        let (namespace, exact) = match name.namespace.as_deref() {
+            Some(uri) if !uri.is_empty() => (
+                self.names.get(&format!("{{{uri}}}*")),
+                self.names.get(&format!("{{{uri}}}{local}")),
+            ),
+            _ => (None, self.names.get(local)),
         };
-        rule.or_else(|| self.names.get("*"))
-            .copied()
-            .unwrap_or(false)
+        // At equal precedence max_by_key takes the last (most specific) rule.
+        [self.names.get("*"), namespace, exact]
+            .into_iter()
+            .flatten()
+            .max_by_key(|rule| rule.0)
+            .is_some_and(|rule| rule.1)
     }
 
     pub(super) fn omitted(&self, tree: &Tree, mut root: Id) -> HashSet<Id> {
         let mut omitted = HashSet::new();
-        if !self.names.values().any(|&strip| strip) {
+        if !self.names.values().any(|&(_, strip)| strip) {
             return omitted;
         }
         while let Some(parent) = tree.nodes[root].parent {

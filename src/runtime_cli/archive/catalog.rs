@@ -240,6 +240,7 @@ impl Catalog {
             let key = match (op, rule.kind) {
                 (0 | 3 | 4, 0) | (2 | 3 | 4, 2) => id,
                 (1, 1) => &public,
+                (8, 1) if !aux.is_empty() => &public,
                 (3, 1) if id.is_empty() || rule.public => &public,
                 _ => continue,
             };
@@ -284,6 +285,8 @@ impl Catalog {
             5 => absolute(aux, id.split('#').next()?),
             6 => self.resolve.clone(),
             7 => self.next.get(id.parse::<usize>().ok()?).cloned(),
+            // LSResourceResolver without a system ID still follows nextCatalog.
+            8 if !aux.is_empty() => self.lookup(1, &public_id(aux), false),
             _ => None,
         }
     }

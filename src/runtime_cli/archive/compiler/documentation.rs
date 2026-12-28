@@ -113,7 +113,7 @@ fn escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn generate(
+pub(super) fn generate(
     runtime: &Runtime,
     version: JavaVersion,
     args: &[String],

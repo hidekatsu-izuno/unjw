@@ -55,7 +55,7 @@
 
 - **ネイティブビルドの依存方針**　Wasmtime 本体と Fiber は Rust でビルドし、C・C++ ソース、外部アセンブラ、`cc` クレートに依存しない。CPU 固有の処理には Rust の組み込みアセンブリを使える。OS 標準 API とリンカは利用する。OpenSSL を使う対象ではヘッダー検査に現状 `openssl-sys` 経由で C プリプロセッサが必要。[Windows 版の移行](#scope-windows-cng) ではこのビルド依存も削除する。
 - **依存の最小化と選定基準**　依存クレートは少ないほど良く、重複する役割のクレートは統一・削除する（例：`ring` の削除、`roxmltree` を `fastxml` へ統一）。古いクレートは最新版を使用する。基本は高速・安定な Pure Rust クレートを優先する一方、暗号・TLS（`javax.crypto`・`javax.net.ssl`・`java.xml.crypto`）は Windows では CNG・Schannel・Crypt32、それ以外ではプラットフォームの OpenSSL を使う方針とする。文字コード表の二重持ちと非互換を避けるため、`third_party/encoding_rs` にパッチを当てて全依存で共有し、`encoding_rs` 互換より Java 互換を優先する。
-- **単一ネイティブ実行ファイル化（`unjw native`）**　JAR・WAR から生成した Wasm を AOT コンパイルしてランタイムと結合し 1 ファイル化する。未使用のランタイム処理は除去し、リフレクション等で実行時に名前参照されるクラスは `wasm --keep-class` オプションで明示保持する。実装済みのホスト関数から依存関係別に分割し、API 追加時にも見直す（[第57節](#57-全-api-実装後にホスト関数を依存関係ごとにサブグループ化する)）。
+- **単一ネイティブ実行ファイル化（`unjw native`）**　JAR・WAR から生成した Wasm を AOT コンパイルしてランタイムと結合し 1 ファイル化する。未使用のランタイム処理は除去し、リフレクション等で実行時に名前参照されるクラスは `wasm --keep-class` オプションで明示保持する。Wasm ABI を維持しながら機能別に crate を分け、必要なホスト関数だけをリンクする（[第57節](#57-ホスト関数の-wasm-abi-を定めcrate-分割と-native-の容量削減を進める)）。
 - **ライセンス分離用の分割出力（`--split-jar`）**　ライセンス上 1 バイナリに統合できないライブラリに対応するため、`--split-jar` で JAR 名または WAR 内の JAR 名を指定して別 Wasm モジュールへ分割出力できるようにする。
 - **AOT キャッシュ**　既定では AOT 成果物をハッシュ付きファイルとしてディスクに保存・再利用し、メモリ常駐による肥大化を抑える。無効化にはディレクトリ名 `off` との衝突を避けるため実行時オプション `--no-aot-cache` を用いる。リソース変更時の AOT キャッシュ再利用は行わない。
 
@@ -402,7 +402,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | <a id="todo-cdi"></a>[CDI の依存解決とライフサイクル](#scope-cdi) | 実装・検証 | CDI SE の組み込みコンテナと Invoker、リソース注入、管理 Bean のライフサイクル、Bean 探索、会話スコープ、プロキシ、イベント、ビルド時拡張。外部リソースの提供範囲を確認する。 |
 | <a id="todo-servlet-auth"></a>[Servlet の認証と実行主体](#scope-servlet-auth) | 実装 | Jakarta Authentication の既定ファクトリーと Servlet からの認証モジュール呼び出しを実装する。CLIENT-CERT は実装・検証済み。`@RunAs` の EJB 呼び出し先への伝播はコンテナの対応範囲を確認中。 |
 | <a id="todo-validation"></a>[Jakarta Validation 3.1](#scope-validation) | 実装・検証 | 継承時の型変数の解決、メッセージ内の EL、CDI の実行時検証の互換性を扱う。実行時の `Configuration.addMapping()` も組み込み検証器で扱う。 |
-| <a id="todo-rest-provider"></a>[Jakarta REST の組み込みプロバイダー](#jakarta-providers) | 実装・検証 | EntityPart の外部 MessageBodyReader・Writer 連携、マルチパートの送受信、単独起動のプロバイダー連携・同時接続、クライアントの ReaderInterceptor・WriterInterceptor と送信ストリーム差し替え、独自のホスト名検証・Java 8 の個別 TLS 設定、SSE の通信・ライフサイクル。 |
+| <a id="todo-rest-provider"></a>[Jakarta REST の組み込みプロバイダー](#jakarta-providers) | 実装・検証 | 単独起動のプロバイダー連携・HTTPS の同時受信、クライアントの独自のホスト名検証・Java 8 の個別 TLS 設定、WAR での SSE 送信、単独 HTTPS での低速接続の検証。 |
 | <a id="todo-websocket"></a>[Jakarta WebSocket の組み込みコンテナ](#jakarta-providers) | 実装・検証 | クライアント接続、サーバーの HTTP Upgrade、エンドポイントとフレーム配送。 |
 | <a id="todo-jsp"></a>[JSP の事前変換](#scope-jsp) | 実装・検証 | 一般の EL 式、カスタムタグ、[JSTL 3.0](#scope-jstl) の残りのタグと関数の事前解決と描画、依存関係による差分再生成と JSP API の互換性（第48節）。動的登録は事前変換済みページへの対応付けに限り、リクエスト中に翻訳しない。 |
 | <a id="todo-windows-cng"></a>[Windows 版の OpenSSL 依存廃止](#scope-windows-cng) | 実装・検証 | コンパイラーとランタイムの暗号を CNG、TLS を Schannel に移行する。Crypt32 による信頼判定を維持し、ビルド・実行双方から OpenSSL を除く。 |
@@ -976,7 +976,9 @@ Jakarta Security（`jakarta.security.enterprise`）、Activation、Mail、Persis
 
 **REST クライアントの拡張登録**　[Feature の初期化](../src/wasm/bytecode/rest/client/provider/features.rs) は設定の複製上で行い、途中で登録された Feature を次の周回で処理する。すべて正常に戻ってから設定を公開し、`configure` が true を返したものだけを `isEnabled` に反映する。[登録試験](../tests/compare-rest-filters.sh) で重複、入れ子、無効化、例外時の分離を確認した。`rx(Class)` は登録された `RxInvokerProvider` を優先順位順に照会し、指定された ExecutorService を渡す。[HTTP・HTTPS 試験](../tests/compare-rest-transport.sh) で独自の呼び出しと未登録時の例外を確認した。
 
-**REST クライアントの本文変換**　[共通の選択処理](../src/wasm/bytecode/rest/client/provider/bodies.rs) は変換時に解決できた型引数とクラスの `@Produces`・`@Consumes` を使い、実行時に登録された候補を絞る。送信側は型の近さ、メディア型の具体性、優先順位の順で `isWriteable` を調べる。受信側は対象型と互換のある候補に `isReadable` を問い合わせる。[ローカル HTTP 試験](../tests/compare-rest-writers.sh) で継承した型引数、候補の辞退、ヘッダー変更の分離、IOException 時の送信中止、応答フィルターによるステータスとストリームの変更後の独自型への復元、バッファーの再読み取りを確認した。送信はメモリ上で本文を構築する。EntityPart と単独サーバーへの適用は別途必要。
+**REST クライアントの本文変換**　[共通の選択処理](../src/wasm/bytecode/rest/client/provider/bodies.rs) は変換時に解決できた型引数とクラスの `@Produces`・`@Consumes` を使い、実行時に登録された候補を絞る。送信側は型の近さ、メディア型の具体性、優先順位の順で `isWriteable` を調べる。受信側は対象型と互換のある候補に `isReadable` を問い合わせる。[ローカル HTTP 試験](../tests/compare-rest-writers.sh) で継承した型引数、候補の辞退、ヘッダー変更の分離、IOException 時の送信中止、応答フィルターによるステータスとストリームの変更後の独自型への復元、バッファーの再読み取りを確認した。送信はメモリ上で本文を構築する。Client の登録と、EntityPart や単独サーバーで使うプロバイダーの探索は分ける。
+
+**REST クライアントのインターセプター**　[ReaderInterceptor・WriterInterceptor](../src/wasm/bytecode/rest/client/provider/interceptors.rs) を優先順位順に呼び、`proceed()` で次の処理に進む。本文の変換先はインターセプターで変更された型・メディア型を使って選ぶ。送信フィルターが出力ストリームを取得・変更しない限り、通常の文字列とバイト配列の送信ではフィルター用のバッファーを確保しない。[送受信試験](../tests/compare-rest-writers.sh) で、プロパティの共有と要求ごとの分離、入れ子の呼び出し順、GenericEntity の型情報、フィルター未登録時のバイト配列の変換、本文とメディア型の変更、ストリームの差し替え、送信前の例外、呼び出し元に返した入力ストリームの読み取りを確認した。
 
 **REST クライアントフィルター**　[登録処理](../src/wasm/bytecode/rest/client/provider/registry.rs) はクラスとインスタンスを区別し、同じクラスの重複登録では最初の登録を維持する。外部の `Configuration` からもフィルター登録を取り込む。登録情報は派生ターゲットと共有し、変更時に複製する。[フィルター試験](../tests/compare-rest-filters.sh) で `@Priority` と契約別の優先順位、送信前の昇順と応答時の降順、URI・ヘッダー・属性の変更、応答ステータスの変更を確認した。同じ呼び出しを 2 回 `abortWith` で中断した場合も応答フィルターが実行され、通常の同期・非同期の各 1 回だけが HTTP サーバーへ到達することを検査した。
 
@@ -990,11 +992,19 @@ Jakarta Security（`jakarta.security.enterprise`）、Activation、Mail、Persis
 
 **単独 REST の引数と生成サイズ**　パス・クエリ・ヘッダーでコレクション引数に対応した。[実通信試験](../tests/compare-rest-server.sh) ではクエリ引数を使い、重複する値、List の順序、Set の重複排除、SortedSet の数値順、変更拒否、未指定時の空集合と既定値を検査した。反射検索を HTTP メソッド注釈のある名前に限定する試作では、同じ JAR の Wasm が 40,157,547 バイトから 40,237,343 バイトに増えた。制限のない検索も残ったため、この方式は採用しない。
 
-**Java SE の単独起動時の公開範囲**　[設定値の解決](../tests/fixtures/RestConfigurationProbe.java) は実装済み。[単独起動](../src/wasm/bytecode/rest/server.rs) はゲストの ServerSocket・SSLServerSocket で待ち受け、[Servlet の HTTP 接続処理](../src/runtime_cli/servlet_host/standalone.rs) に渡す。起動済みの Wasm 内で処理し、WAR の再配備は行わない。[実通信試験](../tests/compare-rest-server.sh) で HTTP・HTTPS のクラス登録、シングルトンの状態維持、未登録パスの 404、ポート競合、停止、受信拒否を確認した。ポート省略時と `-1` 指定時は HTTP 8080、HTTPS 8443 を使用する。既定ポートが使用中なら別の番号を探さず起動を失敗させる。`0` のときだけ OS に選択を任せ、実際に割り当てられた番号で受信許可を検査する。`SeBootstrap.start` では起動時に `Application.getClasses()` と `getSingletons()` から明示登録されたリソースだけを使う。[WAR と共通のパステンプレート解析](../src/wasm/archive_runtime/rest.rs) と Java 正規表現を使う。起動時にパス変数、クエリ、ヘッダー、既定値と引数型の対応を保存し、要求を逐次処理する。本文は String または byte[] として渡し、既定の上限は 2 MiB とする。`SeBootstrap.Configuration` の `unjw.rest.maxRequestBytes` でバイト数を指定し、上限超過時はリソースメソッドを呼ばず 413 を返す。明示登録した例外マッパー以外のプロバイダーとフィルターの適用は未対応。登録クラスとシングルトンが両方とも空なら公開対象はゼロとし、アプリ本体や依存 JAR の注釈だけでエンドポイントを公開しない。変換時に収集した候補と起動時の登録を区別する。WAR では引き続き [Jakarta REST 4.0 の Servlet 配備規則](https://jakarta.ee/specifications/restful-ws/4.0/jakarta-restful-ws-spec-4.0.html) に従う。
+**Java SE の単独起動時の公開範囲**　[設定値の解決](../tests/fixtures/RestConfigurationProbe.java) は実装済み。[単独起動](../src/wasm/bytecode/rest/server.rs) はゲストの ServerSocket・SSLServerSocket で待ち受け、[Servlet の HTTP 接続処理](../src/runtime_cli/servlet_host/standalone.rs) に渡す。起動済みの Wasm 内で処理し、WAR の再配備は行わない。組み込み HTTP リスナーは Servlet と共通の上限で最大 256 件を並行受信する。受信済みで Java 呼び出し待ちの要求も件数に含め、Java 側では 1 件ずつ実行する。本文上限が既定の 2 MiB の場合、256 件の本文だけで最大 512 MiB になる。実通信で、本文送信途中の POST を別の GET が追い越すこと、257 件目は空きが出るまで待つこと、停止時に残りの受信待ちを取り消すことを確認した。HTTPS と独自のリスナーはゲスト側の accept とハンドシェイクを維持する。[実通信試験](../tests/compare-rest-server.sh) で HTTP・HTTPS のクラス登録、シングルトンの状態維持、未登録パスの 404、ポート競合、停止、受信拒否を確認した。ポート省略時と `-1` 指定時は HTTP 8080、HTTPS 8443 を使用する。既定ポートが使用中なら別の番号を探さず起動を失敗させる。`0` のときだけ OS に選択を任せ、実際に割り当てられた番号で受信許可を検査する。`SeBootstrap.start` では起動時に `Application.getClasses()` と `getSingletons()` から明示登録されたリソースだけを使う。[WAR と共通のパステンプレート解析](../src/wasm/archive_runtime/rest.rs) と Java 正規表現を使う。起動時にパス変数、クエリ、ヘッダー、既定値と引数型の対応を保存し、要求を逐次処理する。本文は String または byte[] として渡し、既定の上限は 2 MiB とする。`SeBootstrap.Configuration` の `unjw.rest.maxRequestBytes` でバイト数を指定し、上限超過時はリソースメソッドを呼ばず 413 を返す。明示登録した例外マッパー以外のプロバイダーとフィルターの適用は未対応。登録クラスとシングルトンが両方とも空なら公開対象はゼロとし、アプリ本体や依存 JAR の注釈だけでエンドポイントを公開しない。変換時に収集した候補と起動時の登録を区別する。WAR では引き続き [Jakarta REST 4.0 の Servlet 配備規則](https://jakarta.ee/specifications/restful-ws/4.0/jakarta-restful-ws-spec-4.0.html) に従う。
+
+**SSE クライアント**　外部ビルダーが未指定なら[組み込み実装](../src/wasm/bytecode/rest/client/provider/sse.rs)で WebTarget を使う。[受信処理](../src/runtime_cli/archive/http/rest_events.rs) は UTF-8 の分割、複数行の data、id、event、コメント、retry を扱う。1 イベントの上限は既定 2 MiB で、`WebTarget.property("unjw.rest.maxEventBytes", バイト数)` で変更できる。上限超過時は処理済みのイベントを維持し、ProcessingException を onError に通知して切断する。[実通信試験](../tests/compare-rest-sse.sh) は通常終了、204、無効な応答、503 と Retry-After、コールバック内の停止を扱う。[再接続試験](../tests/compare-rest-sse-reconnect.sh) は応答本文の途中で通信を切り、受信済みの ID が次の要求の Last-Event-ID に入ることを検査する。Java 8・25 設定では、サーバーが次のイベントを送らず待機している間に別スレッドから close を呼ぶと、2 秒以内に受信が終了し、接続も閉じた。Java 8 の無期限読み取りでは 25 ミリ秒ごとに他のスレッドに実行機会を渡す。明示した読み取りタイムアウトは維持する。
+
+**単独サーバーの SSE 送信**　[送信処理](../src/wasm/bytecode/rest/server/events.rs) は `@Context` の Sse と SseEventSink を注入し、別の要求からの送信と SseBroadcaster による一斉配信を扱う。独自型には EntityPart と共通の `@Provider` 選択処理を使う。送信開始前の例外は HTTP エラーに変換し、開始後は配信を閉じる。[接続ごとの送信待ち](../src/runtime_cli/servlet_host/standalone/events.rs) はキュー 64 件、送信中を含めて符号化後 2 MiB まで。上限を超えるか、未完了の送信が 10 秒間進まなければ、その接続だけを切断して未完了の CompletionStage を例外で完了する。送信待ちがなければこの制限で切断しない。[実通信試験](../tests/compare-rest-sse-server.sh) の `--broadcast` で複数接続、`--tls` で JSSE 経由の配信を検査する。
 
 **REST の実装選択とマルチパート**　RuntimeDelegate・クライアント・SSE の[共通探索処理](../src/wasm/bytecode/rest/client/builders.rs)はサービス定義、ゲストの `java.home/lib/jaxrs.properties`、システムプロパティの順に調べる。ファイルを読めない場合や壊れたエスケープを含む場合は、途中まで読んだ値を採用しない。[組み込み EntityPart](../src/wasm/bytecode/rest/part.rs) は文字列・バイト配列・入力ストリームを扱う。生のストリームは呼び出し側が閉じ、型を指定して読み取る場合は変換失敗時も実装側で閉じる。[仕様試験](../tests/fixtures/RestPartProbe.java) ではヘッダーの独立性、文字コード、二重読み取り、ストリームの解放を検査する。
 
-**✅ REST の例外、型引数、クライアントと SSE のビルダーを比較済み。** [例外](../tests/fixtures/RestExceptionsProbe.java) でレスポンスと原因の保持、ステータス検査、認証チャレンジと Retry-After を確認した。[型引数](../tests/fixtures/RestGenericProbe.java) と[ビルダー](../tests/fixtures/RestBuilderProbe.java) は両接頭辞で OpenJDK と比較した。例外の旧接頭辞版は Jakarta 4.0 版の出力と照合する。アプリのビルダーで通信を提供する方式で、組み込みの REST クライアント通信は未対応。
+**EntityPart の外部プロバイダー**　単独のビルダーは送信先の Client がまだ決まっていないため、[アプリ内の探索](../src/wasm/bytecode/rest/part/providers.rs) は `@Provider` が付いたクラスだけを対象とする。変換時に解決できた型引数、メディア型と優先順位から候補を選ぶ。実行環境内で Reader と Writer を兼ねる同じクラスのインスタンスを共有する。Writer は `build()` で呼び、Reader は型付き `getContent` で呼ぶ。Client だけに登録した実装は参照しない。
+
+**マルチパート通信**　[クライアント](../tests/compare-rest-multipart.sh) と [SeBootstrap・WAR](../tests/compare-rest-multipart-server.sh) で `multipart/form-data` の `List<EntityPart>` を扱う。サーバーはリストを引数に取り、メディア型を明記した Response または型付きリストを返す。名前付きの `@FormParam` は String、InputStream、EntityPart に対応する。同じ要求の本文は一度だけ解析し、同名の先頭のパートを渡す。String はパートの charset を使い、省略時は UTF-8 とする。既存の [Servlet パーサー](../src/runtime_cli/binary_servlet/multipart/form.rs) を再利用し、受信は最大 50 パート、各パートのヘッダーは 512 バイトまでとする。REST では本文をメモリ上で処理する。送信時は各入力ストリームを閉じ、境界未指定時は生成し、本文と境界の衝突やヘッダーへの改行混入を拒否する。バイナリ、重複フィールド、引用符付き境界、繰り返し読み取り、壊れた入力と要求サイズ制限を実通信で確認した。
+
+**✅ REST の例外、型引数、クライアントと SSE のビルダーを比較済み。** [例外](../tests/fixtures/RestExceptionsProbe.java) でレスポンスと原因の保持、ステータス検査、認証チャレンジと Retry-After を確認した。[型引数](../tests/fixtures/RestGenericProbe.java) と[ビルダー](../tests/fixtures/RestBuilderProbe.java) は両接頭辞で OpenJDK と比較した。例外の旧接頭辞版は Jakarta 4.0 版の出力と照合する。REST クライアントは組み込みの通信とアプリ提供のビルダーに対応し、SSE 通信はアプリ提供のビルダーを使う。
 
 **✅ REST のレスポンス、ヘッダーとフォームを比較済み。** [Response と EntityTag](../tests/fixtures/RestResponseProbe.java)、[MediaType](../tests/fixtures/RestMediaProbe.java)、[Entity と Variant](../tests/fixtures/RestEntityProbe.java)、[複数値マップと Form](../tests/fixtures/RestMapProbe.java) を追加した。ステータスの範囲外入力とコピーしたビルダーのヘッダー独立性は [比較先との相違](COMPATIBILITY.md#rest-resource-dispatch) があり、unjw 側で個別に検証する。ストリームからのエンティティ読み取りは残作業。
 
@@ -8825,12 +8835,41 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 `SecretKeyFactory` は Java 25 の SunJCE にある 30 方式（DES・DESede、PBE 21 方式、PBKDF2 7 方式）を実装した。DES の弱鍵判定とパリティ補正、PBE のパスワードの符号化、PBKDF2 の導出値、別名と OID、独自の `PBEKey` からの変換、配列の防御的コピーを比較した。検証した JDK では SHA-512/224・256 を使う 6 方式は 21・25 で利用でき、PBE の非 ASCII パスワードは 25 で受理される。
 
-## 57. 全 API 実装後にホスト関数を依存関係ごとにサブグループ化する
+## 57. ホスト関数の Wasm ABI を定め、crate 分割と native の容量削減を進める
 
-**実装中**　全 API の完成を待たず、実装済みの機能から進める。通常の CLI は従来のホスト関数をすべて登録し、単一ネイティブ実行ファイルだけで登録対象を絞る。Java の公開 API と Wasm の import 名・型は維持する。
+**実装中**　実装済みの機能から、Wasm との受け渡しを仕様化し、機能固有の依存を `crates/` 以下に移し、使わない実装を単一ネイティブ実行ファイルから外す。全 API の完成を待たず、機能を一つ移すたびに旧 Wasm の互換性とリンク結果を確認する。通常の CLI は全機能を登録し、動的ロードを維持する。
+
+### Wasm の契約と Rust の分割単位
+
+| 単位 | 決めること | 変更時の扱い |
+|---|---|---|
+| Wasm の import | モジュール名・関数名・型・値の意味と失敗時の動作 | 既存の Java API と生成済み Wasm を維持する。実装の移動や登録順の変更は ABI に影響させない。 |
+| Rust の crate | 一緒に保守する処理と外部ライブラリの依存範囲 | 複数の登録グループを同居させてよい。共通処理から個別機能や CLI への逆依存を避ける。 |
+| native の登録グループ | 同時に必要な関数、初期化、登録順と暗黙の依存 | 同じ crate 内でも単独で省ける処理は分ける。グループ番号や配列の添字はビルド内部だけで使う。 |
+
+この三つを[共通の登録表](../src/runtime_cli/archive/services.rs)で結び付ける。各グループに、提供する import の識別子、前提となるグループ、実装 crate を呼び出す登録関数を記述する。名前と型は ABI 定義を参照し、別名を含む提供一覧が実際の登録内容と一致することをテストする。
+
+### 長期互換性を保つ Wasm ABI（設計案）
+
+1. [既存の Import 定義](../src/wasm/archive_runtime.rs)から、名前・別名・引数型・戻り値型を定める部分を共通の `crates/unjw-host-abi`（仮称）に切り出す。Wasm 生成側とホスト登録側が共に参照できるよう、コンパイラー本体や Wasmtime には依存させない。生成した import と実際に登録した関数の型を照合し、定義と実装のずれを検出する。
+2. 型だけでは表せない規約も記録する。配列の要素型・範囲・書き戻し、文字列の符号化、null の意味、GC 参照の保持期間、リニアメモリの所有者と解放責任、Java 例外・エラー値・trap の使い分けを共通規約と関数別の差分に分ける。対象はまず `unjw:archive-runtime` の core Wasm import とし、WASI や Component の公開 I/F はそれぞれの規約に従う。
+3. 現行の版番号を含まない名前を初版として記録する。互換な追加は新しい関数名で行い、既存名の型や意味を変える場合は新しい版のモジュール名を使う。旧名は変換アダプターで従来の動作を保ち、旧名だけを使う Wasm からも必要な実装を選べるようにする。未対応の版・関数・型は実行前に該当 import と不一致の内容を示す。
+
+### 依存関係を整理して native に必要な実装だけを残す（設計案）
+
+1. **画像 I/O で一巡する。** 例えば `image-icc-cmyk` について、既存 Wasm の入出力と失敗時の挙動を記録する。[画像 I/O](../src/runtime_cli/archive/image_io.rs) が HTTP 経由で使う配列・文字列の変換を Wasmtime 用の共通層へ移す。色変換処理と専用ライブラリを機能別 crate にまとめ、ゲスト参照の読み書きと登録は薄いアダプターに残す。色変換だけを使う場合に、無関係な画像形式の処理や HTTP の登録を参照していないか確認する。
+2. **登録表から必要な組を決める。** 実際の import と別名に一致する組を起点に、登録表に記した前提の組を再帰的に加え、既存の順序で登録する。標準入力・継承ソケットなど実行環境の選択も含め、変換時の型検証と起動時の登録に同じ選択結果を使う。登録順に依存する上書きは一組に保つ。
+3. **最終リンクまで追う。** 現行のホストライブラリを再利用し、アプリごとのランチャーで選択した関数だけを参照する。未使用の実装が残る場合は、全機能の登録表、共有状態の初期化、動的ロードへの参照を順に調べる。独立して除去できることを確認してから、同じ手順を他の機能に広げる。
+
+### 機能ごとの完了条件
+
+- **互換性**　移行前に生成した Wasm を再生成せずに新ホストで動かし、新規生成分とともに通常の CLI と native で出力・例外を比較する。旧名・別名の成功と、未知の版・型不一致の診断も試す。
+- **依存関係**　機能別 crate を単独でテストでき、共通層の依存ツリーに機能専用ライブラリが入らない。対象機能を使う入力で必要な組がそろい、使わない入力ではその組と専用の実装が最終リンクから外れる。
+- **容量**　サイズ調査時に同一条件の対照と選択後の実行ファイルのバイト数、選択した組、除去できた実装を記録する。下記の約 11% は既存のグループ選択による効果。追加の分割効果を測る際は、今回変更する組だけを分割前の単位に戻した対照を用意する。
+
+### 実装済みの範囲と測定結果
 
 - [共通の登録表](../src/runtime_cli/archive/services.rs)で既存のサービスに加え、基本機能を 18 組、管理を 13 組、画像 I/O を 11 組、正規表現を 9 組、構造化データを 14 組に分けた。[システム機能](../src/runtime_cli/core_host/system.rs)は 28 組に分け、WASI とファイル記述子の上書き、終了コード処理は登録順を保つため同じ組に置く。
-- うまく分割できる場合は、crates 以下の独立したcrates に移動させる。
 - [native 変換](../src/runtime_cli/native/build.rs)は各組が実際に登録する名前と import を照合し、別名も拾う。標準入力と継承ソケットは WASI の直接参照がなくてもシステム用の実行環境を使う。選択した関数と型の検証、実行時の登録は同じ処理を使う。
 - 重複していたスレッド CPU 計測と正規表現 DFA の import 走査を統合し、補助関数ごとの型の再検索を省いた。XML 読み込み・スキーマ検証の入力バッファーの取り出しを共通化した。組み込みクラスの静的フィールド、反射、プロキシなどの呼び出しコード生成を [link.rs のサブモジュール](../src/wasm/bytecode/link/builtin_entries.rs)に集約した。
 - [クラスのリンク](../src/runtime_cli/archive/dynamic_classes/linkage.rs)では補助関数の走査中に、クラス状態、仮想呼び出し、コンストラクター、フィールド、メソッド呼び出し、組み込みクラス、合成クラスの 7 種類について import の範囲と件数を記録する。各処理は該当範囲だけを読み、種類が混在する場合だけ再判定する。登録順を維持し、import 数に比例する作業用配列は作らない。
@@ -8842,11 +8881,23 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ## 58. unjw init・build・test と Maven 依存解決
 
-**実装中**　unjw に Maven 互換の依存解決を組み込む。利用者は npm や Cargo と同様に、直接依存をプロジェクトの `unjw.config.json` に宣言し、解決した推移依存をロックファイルで共有する。通常のビルドに `mvn`、Maven Wrapper、`pom.xml` は要求しない。コマンドは `unjw` に統一する。
+**主要機能は実装済み。JSR 269 の完全互換は実装中**　`init` から依存解決、Java コンパイル、JAR・Wasm の生成、AOT・native 変換、テスト実行までを `unjw` で行える。依存の追加・削除は `install`・`uninstall`、依存経路の確認は `tree`、更新候補の確認と適用は `outdated`・`update` で行う。
+
+### 外部 JDK を使わないソースビルド
+
+- `unjw compile` の直接入力と、プロジェクトの `compile`・`build`・`test` は、第27節の [組み込みの `javax.tools.JavaCompiler`](../src/runtime_cli/archive/compiler.rs) と同じ [Rust コンパイラー](../src/java/compiler.rs) を使う。未対応の構文・オプションは診断を返す。外部の `javac` への切り替えは行わない。
+- 本番用・テスト用・配布用の [JAR 作成](../src/cli_config/project/builder/archive.rs) は Rust で行う。エントリーの順序と日時を固定し、マニフェストに実行時クラスパスを記録する。`--with-javadoc` は [組み込みの文書生成処理](../src/runtime_cli/archive/compiler/documentation.rs) で型の一覧と各型の HTML を作る。
+- [外部 JDK なしの検査](../tests/check-project-no-jdk.sh) は `PATH` と `JAVA_HOME` を空のディレクトリに向け、直接コンパイル、JAR・Wasm の生成、配布用ソースと文書、再ビルド、テスト実行を確認する。OpenJDK を使う比較試験では、参照用の入力や期待値を別途用意する。
+
+[Linux の AOT キャッシュ](../src/runtime_cli/aot_cache/project.rs) は生成・再利用した入力名に続き、実際に開いた `.cwasm` のパスを `AOT cache` 行に表示する。[比較試験](../tests/compare-aot-cache.sh) で指定ディレクトリと既定のディレクトリが読み取り専用の場合の保存先を確認する。表示用パスはファイルを再度開くためには使わない。
+
+### 依存関係の記録
+
+直接依存をプロジェクトの `unjw.config.json` に宣言し、解決した推移依存をプロジェクトごとに一つの `unjw.lock` で共有する。本番用の解決結果は従来どおり直下に置き、必要な場合だけ `tests` と `processors` を追加する。用途ごとに版の競合を解決し、クラスパス順序を独立して記録する。通常のビルドに `mvn`、Maven Wrapper、`pom.xml` は要求しない。
 
 ### 利用手順と設定
 
-1. `unjw init` はカレントディレクトリに `unjw.config.json` を生成する。ディレクトリ名からプロジェクト名を提案し、直接依存は空で開始する。既存ファイルは上書きしない。初期化時に依存取得やビルドは行わない。
+1. `unjw init` はカレントディレクトリに `unjw.config.json` を生成する。ディレクトリ名をプロジェクト名に使い、直接依存は空で開始する。既存の設定は上書きせず、`.gitignore` には不足する規則だけを追記する。初期化時に依存取得やビルドは行わない。
 2. 利用者はエントリーポイントと `dependencies` を編集する。次の例では通常の依存と実行時だけ必要な依存を宣言する。
 3. `unjw build` は同じディレクトリの設定を読み、依存解決、Java コンパイル、JAR 作成、Wasm 変換、AOT キャッシュ生成を順に行う。アプリの `main` は実行しない。
 
@@ -8875,13 +8926,13 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 `build.targets` は必要な最終工程を列挙する。既定は `["aot"]`。CLI で `--target` を指定した場合はその一覧を優先し、`build --target aot --target native` のような複数指定でも共通工程を一度にまとめる。変更のない入力に対する工程の再利用と、生成結果が同一の場合の AOT キャッシュ再利用を別々に検証する。
 
-[Java コンパイル結果の再利用](../src/cli_config/project/incremental.rs) は JAR 以降の工程で、Java ソース、コンパイル用 JAR、オプション、JDK の設定とバージョンを照合し、出力クラスの追加・削除・変更も検出する。リソースだけを変更した場合はクラスを再利用し、新しいリソースで JAR を作り直す。プロセッサー、外部ファイルを読むオプション、追加の JVM オプションがある場合は再コンパイルする。[検査スクリプト](../tests/compare-project-incremental.sh) でソース・出力・設定の変更時の再コンパイルとリソース変更時の再利用を確認した。Linux、JDK 25、Java 17 向け、依存なしの 1 クラスで予熱後に変更ありと変更なしの `jar --offline` を交互に 5 組測定した。中央値は 1.026 秒と 0.161 秒で、同じソースの JAR は各組でバイト単位で一致した。
+[Java コンパイル結果の再利用](../src/cli_config/project/incremental.rs) は JAR 以降の工程で、Java ソース、コンパイル用 JAR、オプション、unjw の版・実行ファイルのサイズと更新日時を照合し、出力クラスの追加・削除・変更も検出する。リソースだけを変更した場合はクラスを再利用し、新しいリソースで JAR を作り直す。プロセッサーや外部ファイルを読むオプションがある場合は再コンパイルする。[検査スクリプト](../tests/compare-project-incremental.sh) でソース・出力・設定の変更時の再コンパイルとリソース変更時の再利用を確認した。旧実装の参考値として、Linux、JDK 25、Java 17 向け、依存なしの 1 クラスで予熱後に変更ありと変更なしの `jar --offline` を交互に 5 組測定した。中央値は 1.026 秒と 0.161 秒で、同じソースの JAR は各組でバイト単位で一致した。
 
 ### ソースと Javadoc の配布
 
-`unjw jar --with-javadoc --with-sources` は通常の JAR に加え、プロジェクト名に `-javadoc.jar` と `-sources.jar` を付けたファイルを出力する。個別指定でき、設定ファイルの `jar` 配列にも指定できる。ライブラリの JAR 作成には `mainClass` を要求しない。生成ソースを含む Java ソースと Javadoc を配布用に分け、実行時のクラスパスと Wasm に含めない。[オプションの比較](../tests/compare-project-attachments.sh) で指定なし、各単独指定、両方の指定の 4 通りを JDK 25 で検証済み。ソースの原本一致、Javadoc の HTML、通常 JAR のクラスとリソースの分離を確認した。
+`unjw jar --with-javadoc --with-sources` は通常の JAR に加え、プロジェクト名に `-javadoc.jar` と `-sources.jar` を付けたファイルを出力する。個別指定でき、設定ファイルの `jar` 配列にも指定できる。ライブラリの JAR 作成には `mainClass` を要求しない。生成ソースを含む Java ソースと Javadoc を配布用に分け、実行時のクラスパスと Wasm に含めない。[オプションの比較](../tests/compare-project-attachments.sh) で指定なし、各単独指定、両方の指定の 4 通りを検査する。ソースの原本一致、Javadoc の HTML、通常 JAR のクラスとリソースの分離を確認した。
 
-[プロジェクトビルド試験](../tests/compare-project-build.sh) では JDK 25 から Java 17 向けにコンパイルし、ローカル Maven リポジトリで BOM の展開、推移依存、オフライン実行、ロック後の改変検出を確認した。JAR 作成時の日時を固定し、再ビルドした JAR と Wasm のバイト一致、Linux の AOT キャッシュ作成と再利用も確認した。[Maven Central 接続試験](../tests/compare-project-central.sh) では空のキャッシュから reactive-streams 1.0.4 を取得し、オフラインのロック付き再ビルドで JAR の一致を確認した。
+[プロジェクトビルド試験](../tests/compare-project-build.sh) では Java 17 向けにコンパイルし、ローカル Maven リポジトリで BOM の展開、推移依存、オフライン実行、ロック後の改変検出を確認した。JAR 作成時の日時を固定し、再ビルドした JAR と Wasm のバイト一致、Linux の AOT キャッシュ作成と再利用も確認した。[Maven Central 接続試験](../tests/compare-project-central.sh) では空のキャッシュから reactive-streams 1.0.4 を取得し、オフラインのロック付き再ビルドで JAR の一致を確認した。
 
 ### Maven 互換の依存解決
 
@@ -8896,21 +8947,40 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ### 成果物と検証
 
-- `src/main/java` をホスト JDK の `javax.tools.JavaCompiler` と `--release` でコンパイルし、`src/main/resources` と合わせて `build/hello.jar` を生成する。JDK が必要な工程と利用するツールチェーンを表示する。Annotation Processing は明示したプロセッサーをビルド時だけ実行する。
-- 実行時依存は `build/lib/` に分け、JAR のマニフェストに `Main-Class` と相対 `Class-Path` を設定する。Wasm 変換には同じ順序の依存 JAR を直接渡して `build/hello.wasm` を生成する。ランタイム搭載クラスの優先、`--split-jar`、仮想クラス、リソース圧縮の既存方針を維持する。解決済み JAR を丸ごと Wasm に重複格納しない。
-- `aot` は生成済み Wasm と分割モジュールを既存の AOT 処理で事前コンパイルする。対象 CPU、OS、Wasmtime 版、コンパイル設定、Wasm 内容に対応する専用キャッシュに保存し、後続の `run`・`run` で再利用する。ゲストから書き込める場所のキャッシュは利用しない。既存の永続キャッシュは Linux 用のため、未対応環境では既定ビルドで省略理由を表示し、明示的に必須指定した場合は失敗させる。生成、再利用、省略の別と各出力先を表示する。
+- `src/main/java` を `javax.tools.JavaCompiler` と `--release` でコンパイルし、`src/main/resources` と合わせて `build/hello.jar` を生成する。Annotation Processing は明示したプロセッサーをビルド時だけ実行する。
+- 実行時依存は `build/lib/` に分け、JAR のマニフェストに `Main-Class` と相対 `Class-Path` を設定する。Wasm 変換ではマニフェストの依存順を使って `build/hello.wasm` を生成する。ランタイム搭載クラスの優先、`--split-jar`、仮想クラス、リソース圧縮の既存方針を維持する。解決済み JAR を丸ごと Wasm に重複格納しない。
+- `aot` は生成済み Wasm と分割モジュールを既存の AOT 処理で事前コンパイルする。対象 CPU、OS、Wasmtime 版、コンパイル設定、Wasm 内容に対応する専用キャッシュに保存し、後続の `run` で再利用する。ゲストから書き込める場所のキャッシュは利用しない。既存の永続キャッシュは Linux 用のため、未対応環境では既定ビルドで省略理由を表示し、明示的に必須指定した場合は失敗させる。[AOT 処理](../src/runtime_cli/aot_cache/project.rs)は生成・再利用・省略の別を表示する。
 - ローカルの Maven テストリポジトリを使い、同じ依存を宣言した Maven プロジェクトと選択版、除外結果、クラスパス順を比較する。初期化時の上書き防止、取得失敗、破損、オフライン再ビルド、ロック差異も検証する。JAR と Wasm の実行結果、分割 JAR の境界、AOT の初回生成・再利用・無効化、ビルド中にアプリが起動しないことを確認する。
 
 ### ビルド専用のアノテーションプロセッサー
 
-`devDependencies` の `processors` 配列にプロセッサーの完全修飾クラス名を明記する。プロセッサーと推移依存を `unjw.processors.lock` で固定し、コンパイル時だけ専用のプロセッサーパスに渡す。アノテーション定義も同じ JAR にある場合は `scope: "provided"` でコンパイル用クラスパスにも加える。生成ソースの出力先はクラス出力先から分け、生成されたクラスとリソースを配備する。プロセッサー自体は本番・テストの Wasm に含めない。[分離の比較試験](../tests/compare-project-processors.sh) で生成物とツール専用リソースを区別する。
+`devDependencies` の `processors` 配列にプロセッサーの完全修飾クラス名を明記する。プロセッサーと推移依存を `unjw.lock` の `processors` に固定し、コンパイル時だけ専用のプロセッサーパスに渡す。アノテーション定義も同じ JAR にある場合は `scope: "provided"` でコンパイル用クラスパスにも加える。生成ソースの出力先はクラス出力先から分け、生成されたクラスとリソースを配備する。プロセッサー自体は本番・テストの Wasm に含めない。[分離の比較試験](../tests/compare-project-processors.sh) で生成物とツール専用リソースを区別する。
+
+[ビルド専用の実行処理](../src/cli_config/project/builder/processing.rs) は組み込みコンパイラーで [起動クラス](../src/cli_config/project/ProcessorHost.java) を作り、プロセッサーを独立した unjw プロセスの Wasm で実行する。書き込み先は生成用とクラス出力用のディレクトリに限る。`Filer.getResource(CLASS_PATH, ...)` はコンパイル用 JAR の作業用コピーから読み出し、依存キャッシュに書き込まない。プロセッサー用の依存はアプリの JAR に含めない。
+
+**処理ラウンドと要素の参照**　[Rust コンパイラー](../src/runtime_cli/archive/compiler/processing.rs) がソースの宣言を登録し、[クラスパスの宣言情報](../src/java/compiler/classpath/processing.rs) から型階層、型引数、メンバー、注釈の既定値と定数を取得する。[ビルド時の言語モデル](../src/cli_config/project/ProcessorModel.java) が `Elements`・`Types` を提供する。初回のソースと新しく生成したソースで同じ構文解析・名前解決を使う。各ラウンドのルート要素と注釈付き要素を入れ替え、前のラウンドで登録した型は引き続き名前で参照できる。
+
+- プロセッサーの対応する注釈名、パッケージの `.*`、全体の `*` を照合する。先に処理を引き受けた注釈は後続のプロセッサーに割り当てない。処理を開始したプロセッサーには、生成物を処理するラウンドと最後の `processingOver()` のラウンドも通知する。
+- [OpenJDK との比較](../tests/compare-project-rounds.sh) では、ソース保持の注釈の文字列値を `getAnnotation` と `getAnnotationMirrors` の両方で読み取る。生成ソースに新しい注釈が現れたラウンドで `sample.*` のプロセッサーが起動し、処理済みの注釈が渡らないことも確認する。比較対象はネスト型・フィールド・メソッド・引数、型とパッケージの検索、継承・代入関係、型消去、ボックス化を含む。unjw 側は `PATH` と `JAVA_HOME` に JDK を置かずに実行する。
+- [言語モデルの比較](../tests/compare-project-model.sh) では、明示した注釈値と既定値、繰り返し可能な注釈の継承、型引数の注釈、ソースと依存 JAR の定数、文書コメント、継承したメソッドの型引数の置換・可変長引数・送出例外、ワイルドカードのキャプチャを照合する。クラスパスのリソース取得、入力ファイルの再作成禁止、クラス宣言・注釈・注釈値の診断位置も検査する。
+
+**比較結果**　OpenJDK 25 の `javac` を参照し、`tests/compare-project-model.sh` に 8・11・17・21・25 をそれぞれ指定して上記の言語モデルの比較に合格した。モジュールの照会は 11 以降で無名モジュールと `java.base` を比較した。複数ラウンドとプロセッサーの分離は Java 17 向けで確認した。
+
+**既知の差分**　同名の型を別モジュールで区別する処理、依存 JAR 内の実行時に保持されない注釈と型使用箇所の注釈、外側のクラスの型引数を使うメンバー型、`Filer` のモジュール別入出力には未対応のケースがある。
+
+**完了条件はビルド時の JSR 269 完全互換とする。** 外部 JDK に依存せず、対象リリースごとに同じ入力・プロセッサーで javac と照合する。比較試験に合格した範囲を記録し、次の項目で差分や未検証箇所が残る間は完了としない。
+
+- `Processor` の選択・初期化・処理順、注釈の引き受け、生成ソースとクラスの再処理、エラー後と最終ラウンドの通知を照合する。
+- `Elements` と `Types` はソースとバイナリの両方で、暗黙の宣言、宣言・型使用箇所の注釈、繰り返し可能な注釈、既定値、継承、境界付き型変数、キャプチャ変換、未解決型、各 visitor の振る舞いを照合する。
+- モジュール指定の有無、複数モジュール、パッケージ・モジュール宣言、プロセッサーのオプション、`Filer` の各入出力先と再作成禁止、`Messager` の診断位置と終了結果を照合する。
 
 ### unjw test と開発用依存
 
-- `test` は `run` と同じ引数解析、実行処理、終了コードを使う。テストライブラリの固定や自動探索はしない。`build` と `test` は現在のディレクトリの `unjw.config.json` を読み、`--config FILE` を優先する。`test` 配列は `run` と同じ形式で独立して指定し、CLI の指定を優先する。入力と `--` 以降の引数は CLI から渡す。
-- npm と同様に通常依存を `dependencies`、開発用依存を `devDependencies` に分ける。テスト時は両方を一緒に解決し、アプリの JAR・WAR が既に含む同一内容のライブラリを除いてクラスパスに追加する。テスト時の解決結果は `unjw.test.lock` に記録し、本番の `unjw.lock` を変更しない。`build` と `run` は開発用依存を取得・同梱しない。
-- `devDependencies` がある状態で `foo.wasm` を指定した場合、同じディレクトリの `foo.jar` とプロジェクトのコンパイル設定を使い、開発用依存を加えた Wasm を一時ディレクトリに再生成して実行する。元の Wasm、分割モジュール、レポートを上書きしない。対応する JAR がなければエラーを返す。開発用依存がなければ既存 Wasm をそのまま使う。
-- [比較試験](../tests/compare-project-test.sh) ではフレームワークを使わない Java の main メソッドから、テスト時だけ読めるリソース、CLI 上書き、アプリ引数、テスト前後の本番成果物の一致を検査する。
+[現行の `unjw test`](../src/cli_config/project/tester.rs) はプロジェクトのソースからテストを構築する。既存の JAR・WAR・Wasm を直接指定する旧案は採用していない。既存成果物の実行には `unjw run` を使う。
+
+1. `src/main/java` と `src/test/java` から本番用とテスト用の JAR を作る。テスト用の依存は `unjw.lock` の `tests` に記録し、本番のクラスパスにない追加の実行用 JAR を `build/test-lib/` に置く。`build` はテスト専用の依存を取得せず、既存の `tests` を保持する。
+2. テスト用 JAR から単一の `build/<name>-test.wasm` を生成する。入力が変わらなければコンパイル済みクラス、テスト用 Wasm、AOT キャッシュを再利用する。
+3. 既定の起動クラスは JUnit の `org.junit.platform.console.ConsoleLauncher`。ライブラリは利用者が宣言する。起動クラスは設定の `test` 配列または CLI の `--launcher` で変更でき、CLI を優先する。`--` 以降を起動クラスに渡し、終了コードを返す。[比較試験](../tests/compare-project-test.sh) では既定・独自の起動クラス、引数、テスト失敗時の終了コード、キャッシュの再利用を確認する。
 
 <a id="wasm-optimization"></a>
 ## 59. Java バイトコードから生成する Wasm と Wasmtime の最適化

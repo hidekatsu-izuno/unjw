@@ -42,7 +42,7 @@ echo '<metadata><versioning><release>1.1</release><versions><version>1.1</versio
 python3 - <<'PY'
 import json, pathlib, zipfile
 app = json.load(open('unjw.lock'))['classpath']
-test = json.load(open('unjw.test.lock'))['classpath']
+test = json.load(open('unjw.lock'))['tests']['classpath']
 assert len(app) == len(test) == 2
 assert all(d['compile'] and not d['runtime'] for d in app)
 assert [d['path'] for d in app] == [d['path'] for d in test if d['runtime']]
@@ -74,8 +74,9 @@ sha256sum -c before
 python3 - <<'PY'
 import json
 assert json.load(open('unjw.config.json'))['peerDependencies'] == {'demo:api':'1.1'}
-for lock in ('unjw.lock', 'unjw.test.lock'):
-    assert json.load(open(lock))['classpath'][0]['path'].endswith('api-1.1.jar')
+project = json.load(open('unjw.lock'))
+for lock in (project, project['tests']):
+    assert lock['classpath'][0]['path'].endswith('api-1.1.jar')
 PY
 "$cli" uninstall --offline --peer demo:api
-if grep -q 'demo:api' unjw.config.json unjw.lock unjw.test.lock; then exit 1; fi
+if grep -q 'demo:api' unjw.config.json unjw.lock; then exit 1; fi

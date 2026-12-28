@@ -138,7 +138,7 @@ fn parse_input<T: 'static>(
         let mut entities = None;
         let lexical =
             (flags & abi::LEXICAL_EVENTS != 0).then_some(flags & abi::LEGACY_BYTE_ERRORS != 0);
-        let doctype = external::doctype(&mut input, &mut prefix)?;
+        let doctype = external::prolog(&mut input, &mut prefix, resolver.is_some())?;
         let has_dtd = doctype.is_some();
         let locations = RefCell::new(locations::Locations::default());
         if has_dtd {
@@ -194,9 +194,10 @@ fn parse_input<T: 'static>(
                     chars,
                     &mut prefix,
                     &mut defaults,
+                    None,
                     lexical.map(|_| notify),
                 );
-                entities = Some(external::extract(&mut bridge.borrow_mut(), result)?);
+                entities = external::extract(&mut bridge.borrow_mut(), result)?;
             } else if lexical.is_some() || prefix.windows(8).any(|s| s == b"<!ENTITY") {
                 entities = Some(super::dom::dtd::SaxEntities::local(
                     &mut prefix,
@@ -212,6 +213,20 @@ fn parse_input<T: 'static>(
             if let Some(validator) = &mut validator {
                 validator.load(&prefix, resolved)?;
             }
+        } else if let Some(resolver) = resolver
+            && let Some(root) = external::root(&mut input, &mut prefix)?
+        {
+            let read = bridge.borrow().read.clone();
+            let result = resolver.open(
+                || std::cell::RefMut::map(bridge.borrow_mut(), |b| &mut b.caller),
+                read,
+                chars,
+                &mut prefix,
+                &mut defaults,
+                Some(root),
+                None::<fn(bool, &str) -> Option<()>>,
+            );
+            entities = external::extract(&mut bridge.borrow_mut(), result)?;
         }
         let expand = entities.is_some() || lexical.is_some();
         let mut replace = |raw: Option<&str>| {

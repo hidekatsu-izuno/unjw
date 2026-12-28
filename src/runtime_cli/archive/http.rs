@@ -27,6 +27,8 @@ pub(in crate::runtime_cli) mod request_headers;
 pub(super) mod response;
 mod rest_cache;
 mod rest_cookie;
+mod rest_events;
+mod rest_multipart;
 pub(super) mod upload;
 mod url_connection;
 mod url_input;
@@ -80,6 +82,8 @@ pub(super) fn link<T: 'static>(
     cookie_value::link(linker, runtime)?;
     rest_cache::link(linker)?;
     rest_cookie::link(linker)?;
+    rest_events::link(linker)?;
+    rest_multipart::link(linker)?;
     cookie_store::link(linker)?;
     proxy::link(linker, runtime)?;
     headers::link(linker)?;

@@ -220,7 +220,18 @@ pub(super) fn read<R: Read + Seek>(
     };
     for &key in keys {
         value(key, long, linker, code);
-        nonnull(TEMP, linker, code);
+        if kind == MemoryUsage {
+            // CompositeDataSupport permits null even for SimpleType.LONG.
+            code.extend([W::LocalGet(TEMP), W::RefIsNull]);
+            reject_if(
+                Builtin::IllegalArgumentException,
+                &format!("Invalid composite data: Attribute {key} has null value"),
+                linker,
+                code,
+            );
+        } else {
+            nonnull(TEMP, linker, code);
+        }
         code.push(W::Call(unbox));
     }
     // OpenJDK's composite constructors do not repeat the public constructor's

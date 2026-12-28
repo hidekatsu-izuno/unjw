@@ -529,6 +529,8 @@ pub(super) enum Class {
 
 use Class::*;
 
+pub(super) const SIGNED_OBJECT_FILTER: u32 = 3;
+
 pub(super) use signature::parameters::{MGF_CONSTANTS, emit_constant as emit_signature_constant};
 
 impl Class {
@@ -1865,7 +1867,7 @@ impl Class {
             InterruptedIo => &[ValType::I32],
             HttpsConnection => &[PAYLOAD; 2],
             KeyRep => &[PAYLOAD; 4],
-            SignedObject => &[PAYLOAD; 3],
+            SignedObject => &[PAYLOAD; 4],
             SignatureSpi => &[EXTERN, PAYLOAD],
             Signature => &[PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD],
             DsaParameterSpec | EcParameterSpec | EcPoint | EcField | EcFieldFp | EllipticCurve

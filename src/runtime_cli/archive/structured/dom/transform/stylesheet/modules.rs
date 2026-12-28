@@ -75,6 +75,7 @@ impl Modules {
                 Some("stylesheet" | "transform")
             )
             || attr(&self.tree, id, "version")? != "1.0"
+            || !valid_exclusions(&self.tree, id)
         {
             return None;
         }

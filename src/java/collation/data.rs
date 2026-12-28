@@ -71,7 +71,7 @@ impl Weights {
         Ok(())
     }
 
-    fn get(&self, code: u32) -> Option<u32> {
+    fn offset(&self, code: u32) -> Option<usize> {
         let id = *self.index.get(code as usize / 64)?;
         let block = &self.blocks[id.checked_sub(1)? as usize];
         let bit = 1u64 << (code % 64);
@@ -79,7 +79,11 @@ impl Weights {
             return None;
         }
         let offset = (block.bits & (bit - 1)).count_ones() as usize;
-        Some(self.values[block.start + offset])
+        Some(block.start + offset)
+    }
+
+    fn get(&self, code: u32) -> Option<u32> {
+        self.offset(code).map(|offset| self.values[offset])
     }
 
     fn compact(&mut self) {
@@ -90,6 +94,51 @@ impl Weights {
 }
 
 impl Table {
+    // JDK-8043276. Keep the other OpenJDK weights (including expansions
+    // for accented letters) and insert â immediately after ă. Both forms
+    // of the Romanian s and t must also work with decomposition enabled.
+    fn tailor_romanian(&mut self) {
+        let after = self.weight('ă' as u32) & 0xffff0000;
+        let shift = |weight: &mut u32| {
+            if *weight < EXPANSION && (*weight & 0xffff0000) > after {
+                *weight += 1 << 16;
+            }
+        };
+        for weight in self
+            .latin1
+            .iter_mut()
+            .chain(&mut self.weights.values)
+            .chain(self.expansions.iter_mut().flatten())
+        {
+            shift(weight);
+        }
+        for candidate in self.contractions.iter_mut().flatten() {
+            shift(&mut candidate.weight);
+        }
+        for (ch, base, mark, weight) in [
+            ('â', 'a', 0x302, after + 0x10000),
+            ('Â', 'A', 0x302, after + 0x10001),
+            ('ș', 's', 0x326, self.weight('ş' as u32)),
+            ('Ș', 'S', 0x326, self.weight('Ş' as u32)),
+            ('ț', 't', 0x326, self.weight('ţ' as u32)),
+            ('Ț', 'T', 0x326, self.weight('Ţ' as u32)),
+        ] {
+            let point = ch as usize;
+            if point < 256 {
+                self.latin1[point] = weight;
+            } else {
+                let offset = self.weights.offset(ch as u32).expect("Romanian letter");
+                self.weights.values[offset] = weight;
+            }
+            let group = (self.weight(base as u32) - CONTRACTION) as usize;
+            self.contractions[group].push(Candidate {
+                text: vec![base as u16, mark],
+                weight,
+            });
+        }
+        self.rules.extend("&Ă<â,Â&ş=ș&Ş=Ș&ţ=ț&Ţ=Ț".encode_utf16());
+    }
+
     pub fn weight(&self, code_point: u32) -> u32 {
         self.latin1
             .get(code_point as usize)
@@ -248,7 +297,7 @@ fn read_bundle(reader: &mut Reader<'_>) -> Result<[Data; 5]> {
     let magic: [u8; 4] = reader.bytes()?;
     let [version] = reader.bytes()?;
     anyhow::ensure!(&magic == b"JCOL" && version == 1, "invalid collator bundle header");
-    let pool: Vec<Arc<Table>> = reader.list(|reader| read_table(reader).map(Arc::new))?;
+    let mut pool: Vec<Arc<Table>> = reader.list(|reader| read_table(reader).map(Arc::new))?;
     let release_count = reader.int()?;
     anyhow::ensure!(release_count == 5, "unexpected collator release count");
     let mut slots: [Option<Data>; 5] = [const { None }; 5];
@@ -259,6 +308,16 @@ fn read_bundle(reader: &mut Reader<'_>) -> Result<[Data; 5]> {
             .and_then(JavaVersion::release_index)
             .with_context(|| format!("unexpected collator release {release}"))?;
         let ids = reader.list(Reader::int)?;
+        let profiles = read_profiles(reader)?;
+        // All five releases currently share one Romanian table. Apply the
+        // tailoring once, before sharing that table with the profiles.
+        if let Some(ro) = profiles.get("ro___") {
+            let index = *ids.get(ro.table as usize).context("invalid Romanian table index")?;
+            let entry = pool.get_mut(index as usize).context("missing Romanian table")?;
+            if let Some(table) = Arc::get_mut(entry) {
+                table.tailor_romanian();
+            }
+        }
         let mut tables = Vec::with_capacity(ids.len());
         for id in ids {
             let table = pool
@@ -266,7 +325,6 @@ fn read_bundle(reader: &mut Reader<'_>) -> Result<[Data; 5]> {
                 .with_context(|| format!("invalid collator table index {id}"))?;
             tables.push(Arc::clone(table));
         }
-        let profiles = read_profiles(reader)?;
         slots[slot] = Some(Data { tables, profiles });
     }
     Ok(slots.map(|slot| slot.expect("missing collator release data")))

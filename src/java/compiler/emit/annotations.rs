@@ -426,7 +426,7 @@ impl Binder<'_, '_> {
                             Ok(Element {
                                 name: &method.name,
                                 ty,
-                                has_default: metadata.defaulted_elements.contains(&method.name),
+                                has_default: metadata.defaults.contains_key(&method.name),
                             })
                         })())
                     })

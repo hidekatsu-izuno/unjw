@@ -1,17 +1,26 @@
-//! Hand accepted guest sockets to the Servlet connection driver after JSSE
-//! has performed its handshake. No listener or new Wasm instance is created here.
+//! Reuse the guest listener for bounded HTTP reception. TLS sockets enter
+//! the Servlet driver only after JSSE has completed the guest handshake.
+mod events;
 mod routes;
 use super::*;
 use crate::runtime_cli::{archive::host_ref, servlet_host::standalone::Exchange};
-struct HttpStream(Arc<Streams>);
+struct HttpStream {
+    streams: Arc<Streams>,
+    writing: bool,
+    reader: Option<std::task::Waker>,
+}
 impl AsyncRead for HttpStream {
     fn poll_read(
         self: Pin<&mut Self>,
         cx: &mut TaskContext<'_>,
         buf: &mut tio::ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
+        if self.writing {
+            self.get_mut().reader = Some(cx.waker().clone());
+            return Poll::Pending;
+        }
         let mut reader = self
-            .0
+            .streams
             .reader
             .try_lock()
             .map_err(|_| io::ErrorKind::WouldBlock)?;
@@ -24,16 +33,28 @@ impl AsyncWrite for HttpStream {
         cx: &mut TaskContext<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
-        let mut writer = self
-            .0
+        let this = self.get_mut();
+        let mut writer = this
+            .streams
             .writer
             .try_lock()
             .map_err(|_| io::ErrorKind::WouldBlock)?;
-        Pin::new(&mut *writer).poll_write(cx, buf)
+        let result = Pin::new(&mut *writer).poll_write(cx, buf);
+        // JSSE uses a single SSL object for both halves. After WANT_WRITE
+        // OpenSSL requires the write to be retried before any other I/O.
+        if this.streams.session.is_some() {
+            this.writing = result.is_pending();
+            if !this.writing
+                && let Some(reader) = this.reader.take()
+            {
+                reader.wake();
+            }
+        }
+        result
     }
     fn poll_flush(self: Pin<&mut Self>, cx: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
         let mut writer = self
-            .0
+            .streams
             .writer
             .try_lock()
             .map_err(|_| io::ErrorKind::WouldBlock)?;
@@ -46,6 +67,7 @@ impl AsyncWrite for HttpStream {
 type Pending = SyncMutex<Option<Exchange>>;
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     routes::link(linker)?;
+    events::link(linker)?;
     linker.func_wrap(
         abi::MODULE,
         Import::RestReceive.name(),
@@ -145,21 +167,24 @@ fn receive<T: 'static>(
     limit: usize,
     registry: Option<Option<Handle>>,
 ) -> Result<(Option<Handle>, Option<GuestArray>)> {
-    let socket = connected(&caller, &handle)?;
-    let (peer, local) = {
-        let guard = socket.endpoints.lock_unpoisoned();
-        let endpoint = guard.as_ref().context("unconnected REST socket")?;
-        (endpoint.peer, endpoint.local)
+    let result = match endpoint(&caller, &handle)? {
+        Endpoint::Socket(socket) => in_tokio(read_request(socket, limit)),
+        Endpoint::Listener(listener) => {
+            // TLS setup needs guest JSSE callbacks. Never accept an encrypted
+            // socket through the plain HTTP path, even for a hand-built Wasm.
+            if registry.is_none()
+                || listener
+                    .common
+                    .configuration
+                    .lock_unpoisoned()
+                    .tls
+                    .is_some()
+            {
+                wasmtime::bail!("invalid standalone HTTP listener");
+            }
+            in_tokio(next_request(listener, limit))
+        }
     };
-    let result = in_tokio(async {
-        time::timeout(Duration::from_secs(10), async {
-            let stream = HttpStream(socket.open().await.ok()?);
-            Exchange::begin(stream, peer, local, socket.secure(), limit).await
-        })
-        .await
-        .ok()
-        .flatten()
-    });
     let Some(mut exchange) = result else {
         return Ok((None, None));
     };
@@ -175,4 +200,50 @@ fn receive<T: 'static>(
         Some(ExternRef::new(&mut caller, Pending::new(Some(exchange)))?),
         chars,
     ))
+}
+
+// Only the guest dispatches a resource method. Each host task drives a
+// single HTTP connection until its complete request is ready for dispatch.
+// Completed but undispatched requests still count against the same limit.
+pub(super) type Receivers = Mutex<tokio::task::JoinSet<Option<Exchange>>>;
+
+async fn next_request(listener: &Listener, limit: usize) -> Option<Exchange> {
+    use crate::runtime_cli::servlet_host::MAX_QUEUED_REQUESTS;
+    let mut readers = listener.rest.get_or_init(Default::default).lock().await;
+    let mut closed = listener.common.closed.subscribe();
+    loop {
+        tokio::select! {
+            biased;
+            _ = closed.wait_for(|v| *v) => return None,
+            done = readers.join_next(), if !readers.is_empty() => {
+                if let Some(Ok(Some(mut exchange))) = done {
+                    exchange.listener_closed = Some(listener.common.closed.subscribe());
+                    return Some(exchange);
+                }
+            }
+            accepted = listener.accept(), if readers.len() < MAX_QUEUED_REQUESTS => {
+                let socket = accepted.ok()?;
+                readers.spawn(async move { read_request(&socket, limit).await });
+            }
+        }
+    }
+}
+
+async fn read_request(socket: &Socket, limit: usize) -> Option<Exchange> {
+    let (peer, local) = {
+        let guard = socket.endpoints.lock_unpoisoned();
+        let endpoint = guard.as_ref()?;
+        (endpoint.peer, endpoint.local)
+    };
+    time::timeout(Duration::from_secs(10), async {
+        let stream = HttpStream {
+            streams: socket.open().await.ok()?,
+            writing: false,
+            reader: None,
+        };
+        Exchange::begin(stream, peer, local, socket.secure(), limit).await
+    })
+    .await
+    .ok()
+    .flatten()
 }

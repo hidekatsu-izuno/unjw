@@ -4,6 +4,8 @@ use super::{
     interface, literal, status,
 };
 
+pub(super) const PARTS: &str = "jakarta/ws/rs/core/Configuration$UnjwClient";
+
 pub(super) fn request_text(
     pool: &mut Pool,
     code: &mut Code,
@@ -115,6 +117,7 @@ pub(super) fn read(
     inputs: &[Binding],
 ) -> Result<Option<u16>> {
     let Some(kind) = inputs.iter().find_map(|binding| match &binding.input {
+        Input::Part(..) => Some(Entity::Parts),
         Input::Body(kind) => Some(*kind),
         _ => None,
     }) else {
@@ -131,6 +134,21 @@ pub(super) fn read(
             pool.member(10, STRING, "<init>", "([BLjava/lang/String;)V")?,
             3,
             0,
+        )?;
+    } else if kind == Entity::Parts {
+        let media = request_text(pool, code, locals, "getContentType", "")?;
+        read_bytes(pool, code)?;
+        code.local(0x19, media, 0, 1)?;
+        code.indexed(
+            0xb8,
+            pool.member(
+                10,
+                PARTS,
+                "readParts",
+                "([BLjava/lang/String;)Ljava/util/List;",
+            )?,
+            2,
+            1,
         )?;
     } else if kind == Entity::Bytes {
         read_bytes(pool, code)?;
@@ -177,6 +195,10 @@ pub(super) fn read(
     let slot = locals.len() as u16;
     code.local(0x3a, slot, 1, 0)?;
     locals.push(VerificationType::Object(pool.class(kind.class())?));
+    if kind == Entity::Parts {
+        code.local(0x19, slot, 0, 1)?;
+        emit_if(code, locals, 0xc6, 1, |c| status(pool, c, 400))?;
+    }
     Ok(Some(slot))
 }
 

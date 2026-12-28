@@ -1,5 +1,7 @@
 //! Materialize the binding plan once, before the listener is opened.
 use super::*;
+use crate::wasm::bytecode::rest::client::provider::{SETTINGS, multipart};
+const MEDIA: &str = "jakarta/ws/rs/core/MediaType";
 const PARAM: &str = "java/lang/reflect/Parameter";
 const RESPONSE: &str = "jakarta/ws/rs/core/Response";
 const ITER: &str = "java/util/Iterator";
@@ -8,6 +10,9 @@ pub(super) const EXT: ValType = ValType::Ref(wasm_encoder::RefType::EXTERNREF);
 pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let objects = l.classes.load("[Ljava/lang/Object;")?;
     let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
+    let form = l.classes.may_use_rest_multipart();
+    let width = if form { 6 } else { 5 };
+    let first = if form { 2 } else { 1 };
     c.extend([
         LocalGet(14),
         v(
@@ -19,9 +24,9 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         LocalTee(18),
         cast(params),
         ArrayLen,
-        I32Const(5),
+        I32Const(width),
         I32Mul,
-        I32Const(1),
+        I32Const(first),
         I32Add,
         ArrayNewDefault(objects),
         LocalTee(20),
@@ -45,7 +50,14 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         ArrayGet(params),
         LocalSet(19),
     ]);
-    for (index, kind) in ["", "PathParam", "QueryParam", "HeaderParam", "DefaultValue"]
+    for (index, kind) in [
+        "",
+        "PathParam",
+        "QueryParam",
+        "HeaderParam",
+        "DefaultValue",
+        "FormParam",
+    ][..width as usize]
         .iter()
         .enumerate()
     {
@@ -53,12 +65,24 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
             LocalGet(20),
             cast(objects),
             LocalGet(21),
-            I32Const(5),
+            I32Const(width),
             I32Mul,
-            I32Const(index as i32 + 1),
+            I32Const(index as i32 + first),
             I32Add,
         ]);
         if kind.is_empty() {
+            if direct::uses_events(l) {
+                annotation(19, PARAM, "jakarta/ws/rs/core/Context", l, c)?;
+                c.extend([
+                    RefIsNull,
+                    I32Eqz,
+                    If(BlockType::Result(PAYLOAD)),
+                    lit("@Context ", l),
+                    Else,
+                    lit("", l),
+                    End,
+                ]);
+            }
             c.extend([
                 LocalGet(19),
                 v(
@@ -69,6 +93,14 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
                 )?,
                 v("java/lang/reflect/Type", "getTypeName", STR, l)?,
             ]);
+            if direct::uses_events(l) {
+                c.push(v(
+                    STRING,
+                    "concat",
+                    "(Ljava/lang/String;)Ljava/lang/String;",
+                    l,
+                )?);
+            }
         } else {
             let ty = format!("jakarta/ws/rs/{kind}");
             annotation(19, PARAM, &ty, l, c)?;
@@ -106,7 +138,11 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
     c.push(End);
     Ok(())
 }
-pub(super) fn bind_or_throw<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+pub(super) fn bind_or_throw<R: Read + Seek>(
+    id: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     c.push(Block(E));
     ex::open_catch(c);
     arguments(id, l, c)?;
@@ -122,7 +158,12 @@ pub(super) fn bind_or_throw<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut 
     let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
     c.extend([
         LocalGet(3),
-        v(METHOD, "getParameters", "()[Ljava/lang/reflect/Parameter;", l)?,
+        v(
+            METHOD,
+            "getParameters",
+            "()[Ljava/lang/reflect/Parameter;",
+            l,
+        )?,
         cast(params),
         LocalGet(8),
         ArrayGet(params),
@@ -237,6 +278,96 @@ fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result
         StructNew(l.runtime_string()),
         LocalSet(10),
     ]);
+    if l.classes.may_use_rest_multipart() {
+        c.extend([
+            LocalGet(9),
+            I32Const(9),
+            I32GeU,
+            If(E),
+            LocalGet(16),
+            RefIsNull,
+            If(E),
+            LocalGet(10),
+            v(STRING, "isEmpty", "()Z", l)?,
+            If(E),
+        ]);
+        reply(415, bytes, l, c);
+        c.extend([End, Block(E)]);
+        ex::open_catch(c);
+        c.extend([
+            LocalGet(10),
+            Call(static_call(
+                id,
+                builtin(MEDIA),
+                "valueOf",
+                "(Ljava/lang/String;)Ljakarta/ws/rs/core/MediaType;",
+                l,
+            )?),
+            LocalTee(10),
+            v(MEDIA, "getType", STR, l)?,
+            lit("multipart", l),
+            v(STRING, "equalsIgnoreCase", "(Ljava/lang/String;)Z", l)?,
+            LocalGet(10),
+            v(MEDIA, "getSubtype", STR, l)?,
+            lit("form-data", l),
+            v(STRING, "equalsIgnoreCase", "(Ljava/lang/String;)Z", l)?,
+            I32And,
+            I32Eqz,
+            If(E),
+        ]);
+        reply(415, bytes, l, c);
+        c.extend([
+            End,
+            LocalGet(6),
+            RefAsNonNull,
+            I32Const(-1),
+            I32Const(0),
+            ArrayNewDefault(chars),
+            I32Const(0),
+            ArrayNewDefault(bytes),
+            Call(l.import(Import::RestArgument)),
+            LocalSet(12),
+            Drop,
+            LocalGet(12),
+            LocalGet(10),
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "decodeParts",
+                multipart::DECODE,
+                l,
+            )?),
+            LocalSet(16),
+            Br(2),
+        ]);
+        ex::close_catch(c);
+        c.push(LocalSet(12));
+        for ty in [
+            "jakarta/ws/rs/ProcessingException",
+            "java/lang/IllegalArgumentException",
+        ] {
+            let class = l.classes.load_builtin(builtin(ty));
+            c.push(LocalGet(12));
+            l.type_test(class, c);
+            c.push(If(E));
+            reply(400, bytes, l, c);
+            c.push(End);
+        }
+        c.extend([
+            LocalGet(12),
+            Throw(ex::TAG),
+            End,
+            End,
+            LocalGet(16),
+            LocalSet(10),
+            LocalGet(9),
+            I32Const(9),
+            I32Ne,
+            If(E),
+        ]);
+        named_part(id, l, c)?;
+        c.extend([End, End]);
+    }
     for (kind, ty) in [
         (2, "Integer"),
         (3, "Long"),
@@ -296,6 +427,9 @@ fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result
             End,
         ]);
     }
+    if direct::uses_events(l) {
+        events::bind(id, l, c);
+    }
     c.extend([
         LocalGet(7),
         cast(objects),
@@ -307,6 +441,67 @@ fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result
         I32Add,
         LocalSet(8),
         Br(0),
+        End,
+        End,
+    ]);
+    Ok(())
+}
+// Read the parameter name and optional default from the binding plan.
+// The ordered list is parsed once per request. A scalar uses the first match.
+fn named_part<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let chars = l.classes.load("[C")?;
+    let bytes = l.classes.load("[B")?;
+    let arg = l.import(Import::RestArgument);
+    c.extend([
+        LocalGet(6),
+        RefAsNonNull,
+        LocalGet(8),
+        I32Const(0),
+        ArrayNewDefault(chars),
+        I32Const(0),
+        ArrayNewDefault(bytes),
+        Call(arg),
+        cast(chars),
+        StructNew(l.runtime_string()),
+        LocalSet(13),
+        Drop,
+        LocalGet(16),
+        LocalGet(13),
+        LocalGet(9),
+        I32Const(10),
+        I32Sub,
+        Call(static_call(
+            id,
+            builtin(SETTINGS),
+            "namedPart",
+            multipart::NAMED,
+            l,
+        )?),
+        LocalTee(10),
+        RefIsNull,
+        LocalGet(9),
+        I32Const(10),
+        I32Eq,
+        I32And,
+        If(E),
+        LocalGet(6),
+        RefAsNonNull,
+        LocalGet(8),
+        I32Const(0),
+        ArrayNewDefault(chars),
+        I32Const(0),
+        ArrayNewDefault(bytes),
+        Call(arg),
+        LocalSet(10),
+        Drop,
+        LocalGet(10),
+        RefIsNull,
+        I32Eqz,
+        If(E),
+        LocalGet(10),
+        cast(chars),
+        StructNew(l.runtime_string()),
+        LocalSet(10),
         End,
         End,
     ]);
@@ -344,7 +539,45 @@ fn header<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     c.push(End);
     Ok(())
 }
-pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+// Only a declared List<EntityPart> selects the multipart writer implicitly.
+pub(super) fn wrap_parts<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    multipart::is_list(5, l, c);
+    c.extend([
+        If(E),
+        LocalGet(3),
+        v(
+            METHOD,
+            "getGenericReturnType",
+            "()Ljava/lang/reflect/Type;",
+            l,
+        )?,
+    ]);
+    multipart::is_parts_type(l, c)?;
+    c.extend([
+        If(E),
+        LocalGet(5),
+        lit("multipart/form-data", l),
+        Call(static_call(
+            id,
+            builtin(RESPONSE),
+            "ok",
+            "(Ljava/lang/Object;Ljava/lang/String;)Ljakarta/ws/rs/core/Response$ResponseBuilder;",
+            l,
+        )?),
+        v(
+            "jakarta/ws/rs/core/Response$ResponseBuilder",
+            "build",
+            "()Ljakarta/ws/rs/core/Response;",
+            l,
+        )?,
+        LocalSet(5),
+        End,
+        End,
+    ]);
+    Ok(())
+}
+
+pub(super) fn response<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let bytes = l.classes.load("[B")?;
     let resp = l.classes.load_builtin(builtin(RESPONSE));
     c.extend([I32Const(200), LocalSet(9), LocalGet(5)]);
@@ -355,6 +588,55 @@ pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         LocalTee(11),
         v(RESPONSE, "getStatus", "()I", l)?,
         LocalSet(9),
+        LocalGet(11),
+        v(RESPONSE, "getEntity", OBJ, l)?,
+        LocalSet(5),
+    ]);
+    outbound::unwrap_entity(5, l, c)?;
+    if l.classes.may_use_rest_multipart() {
+        // Serialize first so getStringHeaders includes the generated boundary.
+        multipart::is_list(5, l, c);
+        c.extend([
+            If(E),
+            LocalGet(11),
+            v(
+                RESPONSE,
+                "getMediaType",
+                "()Ljakarta/ws/rs/core/MediaType;",
+                l,
+            )?,
+            LocalTee(12),
+            RefIsNull,
+            I32Eqz,
+            If(E),
+            LocalGet(12),
+            v(MEDIA, "getType", STR, l)?,
+            lit("multipart", l),
+            v(STRING, "equalsIgnoreCase", "(Ljava/lang/String;)Z", l)?,
+            If(E),
+            LocalGet(5),
+            LocalGet(12),
+            LocalGet(11),
+            v(
+                RESPONSE,
+                "getHeaders",
+                "()Ljakarta/ws/rs/core/MultivaluedMap;",
+                l,
+            )?,
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "encodeParts",
+                multipart::ENCODE,
+                l,
+            )?),
+            LocalSet(5),
+            End,
+            End,
+            End,
+        ]);
+    }
+    c.extend([
         LocalGet(11),
         v(
             RESPONSE,
@@ -375,20 +657,10 @@ pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
     iterate(14, l, c)?;
     c.push(LocalSet(13));
     header(l, c)?;
-    c.extend([
-        Br(0),
-        End,
-        End,
-        Br(0),
-        End,
-        End,
-        LocalGet(11),
-        v(RESPONSE, "getEntity", OBJ, l)?,
-        LocalSet(5),
-        End,
-    ]);
+    c.extend([Br(0), End, End, Br(0), End, End, Else]);
     outbound::unwrap_entity(5, l, c)?;
     c.extend([
+        End,
         LocalGet(5),
         RefIsNull,
         If(E),
@@ -407,7 +679,12 @@ pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         I32Const(1),
         Else,
         LocalGet(11),
-        v(RESPONSE, "getMediaType", "()Ljakarta/ws/rs/core/MediaType;", l)?,
+        v(
+            RESPONSE,
+            "getMediaType",
+            "()Ljakarta/ws/rs/core/MediaType;",
+            l,
+        )?,
         RefIsNull,
         End,
         If(E),
@@ -461,6 +738,7 @@ pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         LocalGet(5),
         cast(bytes),
         Call(l.import(Import::RestReply)),
+        I32Const(0),
         Return,
     ]);
     Ok(())

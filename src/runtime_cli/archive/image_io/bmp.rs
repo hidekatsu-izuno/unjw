@@ -363,6 +363,13 @@ impl Output {
         } else {
             palette.len()
         };
+        // biClrUsed = 0 means a full palette for indexed BMPs. A short
+        // palette needs an explicit count so pixels are not read as colors.
+        let used = if depth <= 8 && entries < (1 << depth) {
+            entries as i32
+        } else {
+            0
+        };
         let offset = 54 + entries * 4;
         let width = self.width as usize;
         let stride = (width * depth).div_ceil(32) * 4;
@@ -383,6 +390,7 @@ impl Output {
             (26, 1 | ((depth as i32) << 16)),
             (30, if kind == 8 { 3 } else { 0 }),
             (34, size as i32),
+            (46, used),
             (50, entries as i32),
         ] {
             out[pos..pos + 4].copy_from_slice(&value.to_le_bytes());

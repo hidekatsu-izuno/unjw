@@ -1387,6 +1387,7 @@ enum Op {
     TraceDisabled,
     Text(i32, bool),
     RestResponseMedia,
+    RestEvents,
     RestWriteResponse,
     RestResourceIndex,
     GetInput(bool),
@@ -2030,6 +2031,9 @@ impl Method {
             (RequestImpl, "restCookie", "(Ljakarta/servlet/http/HttpServletRequest;Ljava/lang/String;)Ljava/lang/String;") => Op::Text(abi::REST_COOKIE, true),
             (RequestImpl, "restForm", "(Ljakarta/servlet/http/HttpServletRequest;Ljava/lang/String;)Ljava/lang/String;") => Op::Text(abi::REST_FORM, true),
             (RequestImpl, "selectResource", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I") => Op::RestResourceIndex,
+            (ResponseImpl, "restSse", "()Ljakarta/ws/rs/sse/Sse;")
+            | (ResponseImpl, "restEventSink", "(Ljakarta/servlet/http/HttpServletResponse;)Ljakarta/ws/rs/sse/SseEventSink;")
+            | (ResponseImpl, "restEventFinish", "(Ljakarta/ws/rs/sse/SseEventSink;)V") => Op::RestEvents,
             (ResponseImpl, "writeRestResponse", "(Ljakarta/ws/rs/core/Response;Ljakarta/servlet/http/HttpServletResponse;Ljava/lang/String;)V") => Op::RestWriteResponse,
             (RequestImpl, "selectResponseMedia", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;") => Op::RestResponseMedia,
             (HttpRequest | RequestImpl, "getHeader", QUERY_STRING) => {
@@ -2267,7 +2271,7 @@ impl Method {
             || class == ElManager && name == "getExpressionFactory"
             || matches!(class, ElIndex | ElEval | DispatcherType | MappingMatch | SessionTrackingMode)
             || matches!(operation, Op::Parameters(parameters::Method::Get(mode)) if abi::servlet_parameters::is_rest_values(mode))
-            || matches!(operation, Op::EscapeXml | Op::JstlFunction(_) | Op::WriteOut | Op::FormatMessage | Op::FormatLocale(_) | Op::SqlControl(_) | Op::DataSource(sql_source::Method::Resolve | sql_source::Method::Create | sql_source::Method::Isolation) | Op::ReadRows | Op::ResultSupport(_) | Op::RestResponseMedia | Op::RestWriteResponse | Op::RestResourceIndex | Op::Text(abi::SERVLET_PARAMETER | abi::REST_COOKIE | abi::REST_FORM | abi::REST_MATRIX | abi::REST_ENCODED_MATRIX | abi::REST_ENCODED_QUERY, true))
+            || matches!(operation, Op::EscapeXml | Op::JstlFunction(_) | Op::WriteOut | Op::FormatMessage | Op::FormatLocale(_) | Op::SqlControl(_) | Op::DataSource(sql_source::Method::Resolve | sql_source::Method::Create | sql_source::Method::Isolation) | Op::ReadRows | Op::ResultSupport(_) | Op::RestResponseMedia | Op::RestEvents | Op::RestWriteResponse | Op::RestResourceIndex | Op::Text(abi::SERVLET_PARAMETER | abi::REST_COOKIE | abi::REST_FORM | abi::REST_MATRIX | abi::REST_ENCODED_MATRIX | abi::REST_ENCODED_QUERY, true))
         {
             PUBLIC | STATIC
         } else if abstract_api

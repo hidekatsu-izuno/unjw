@@ -170,6 +170,24 @@ impl IncomingBody {
         *self.state.lock_unpoisoned() = State::Closed;
     }
 
+    // Legacy SSE streams have no Flow subscriber to wake the guest. Yield
+    // periodically on an unbounded read, without consuming the frame or EOF.
+    fn wait_slice(&self) -> bool {
+        if self.read_timeout.is_some() {
+            // Preserve the configured transport deadline in read_chunks.
+            return true;
+        }
+        let mut state = self.state.lock_unpoisoned();
+        runtime::in_tokio(async {
+            time::timeout(
+                Duration::from_millis(25),
+                state.fill(true, &mut self.cancelled.subscribe()),
+            )
+            .await
+            .is_ok()
+        })
+    }
+
     fn available(&self) -> usize {
         let Ok(mut state) = self.state.try_lock() else {
             return 0;
@@ -308,6 +326,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
             let body = body(&caller, stream)?;
             match op {
                 abi::HTTP_BODY_AVAILABLE => Ok(body.available().min(i32::MAX as usize) as i32),
+                abi::HTTP_BODY_WAIT_SLICE => Ok(i32::from(body.wait_slice())),
                 abi::HTTP_BODY_CLOSE => {
                     body.close();
                     Ok(0)

@@ -23,7 +23,7 @@ Keep your existing Maven or Gradle builds and run their JAR/WAR outputs directly
   - **Automatic `javax.*` → `jakarta.*` namespace mapping** is enabled by default, allowing both legacy Java EE and modern Jakarta EE applications to run seamlessly.
   - Built-in HTTP/1.1 & HTTP/2 Servlet server with TLS, authentication realms, and optional WASI HTTP component packaging.
 - **All-in-one Java project & dependency toolchain**:
-  - Manage dependencies directly from Maven Central with `unjw init`, `install`, `uninstall`, `tree`, `outdated`, `update`, `compile`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), lockfiles (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
+  - Manage dependencies directly from Maven Central with `unjw init`, `install`, `uninstall`, `tree`, `outdated`, `update`, `compile`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), a single lockfile (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
 - **Explicit host access controls**:
   - Restrict environment variables (`--allow-env`), host directories (`--allow-dir`), incoming peers (`--allow-incoming`), network destinations (`--allow-outgoing`), and external processes (`--allow-process`) per run.
 - **Flexible deployment & interop**:
@@ -76,7 +76,7 @@ unjw native app.wasm -o app
 
 ### Start a new Java project with `unjw`
 
-Requires a JDK on `PATH` (`javac` and `jar`; JDK 25 recommended) for compiling Java source files.
+Source builds use unjw’s built-in Java compiler, JAR writer and documentation generator. No external JDK is required. The compiler supports a subset of javac options. Documentation includes a type index and a page for each documented type.
 
 ```sh
 mkdir hello && cd hello
@@ -99,11 +99,11 @@ unjw run build/hello.wasm
 | `unjw native [options] [app.wasm] [-o FILE]` | Link a Wasm module and stripped Rust runtime into a single native executable |
 | `unjw init [--package-name NAME] [--type jar\|war]` | Scaffold `unjw.config.json` and standard `src/` layout |
 | `unjw install [--offline] [--locked] [--dev\|--peer] [coord]` | Fetch dependencies or add `groupId:artifactId[:version]` |
-| `unjw uninstall [--offline] [--dev\|--peer] groupId:artifactId` | Remove a direct dependency and update lockfiles |
+| `unjw uninstall [--offline] [--dev\|--peer] groupId:artifactId` | Remove a direct dependency and update the lockfile |
 | `unjw tree [--config FILE] [--offline] [--locked]` | Inspect the resolved Maven dependency tree |
 | `unjw outdated [--latest] [--offline] [--dev\|--peer] [coord]` | Check for newer dependency versions |
-| `unjw update [--latest] [--offline] [--dev\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh locks |
-| `unjw compile [javac options] [source.java ...]` | Compile Java sources using the host JDK |
+| `unjw update [--latest] [--offline] [--dev\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh the lockfile |
+| `unjw compile [javac options] [source.java ...]` | Compile Java sources with the built-in compiler |
 | `unjw jar [--with-javadoc] [--with-sources]` | Package the project JAR (optionally with sources and Javadoc JARs) |
 | `unjw build [--target compile\|jar\|wasm\|aot\|native]...` | Run project build stages up to the selected target(s) |
 | `unjw test [--offline] [--locked] [--launcher CLASS] [run options] [-- args...]` | Compile `src/main/java` and `src/test/java` into two JARs and run the test launcher |
@@ -254,7 +254,7 @@ unjw run --invoke demo.Math.twice twice.wasm -- 21
 }
 ```
 
-#### Dependencies and lockfiles
+#### Dependencies and the lockfile
 
 ```sh
 unjw install                                           # Resolve and lock all dependencies
@@ -266,11 +266,11 @@ unjw install org.slf4j:slf4j-api:latest                # Track latest release (p
 unjw uninstall org.slf4j:slf4j-api
 unjw tree                                              # Print resolved dependency trees
 unjw outdated                                          # Check available updates (--latest for major)
-unjw update                                            # Update versions and lockfiles
+unjw update                                            # Update versions and the lockfile
 ```
 
-- `unjw.lock` (plus `unjw.test.lock` and `unjw.processors.lock` when applicable) pins resolved versions, ranges, and snapshots. Commit lockfiles and run with `--locked --offline` in CI.
-- Declare build-time annotation processors in `devDependencies` with `"processors": ["example.Processor"]`.
+- `unjw.lock` pins resolved versions, ranges, and snapshots. Application dependencies stay at the top level. Optional `tests` and `processors` sections keep separate classpaths in the same file. Commit `unjw.lock` and run with `--locked --offline` in CI.
+- Declare build-time annotation processors in `devDependencies` with `"processors": ["example.Processor"]`. The built-in runner matches annotation names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress, including multi-module builds and binary type annotations.
 - Set `build.repositories` to customize Maven repositories (defaults to Maven Central).
 
 #### Build stages and tests

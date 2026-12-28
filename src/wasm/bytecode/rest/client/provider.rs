@@ -7,8 +7,10 @@ pub(in crate::wasm::bytecode::rest) mod bodies;
 mod features;
 mod filters;
 pub(in crate::wasm::bytecode::rest) mod interceptors;
+pub(in crate::wasm::bytecode::rest) mod multipart;
 mod registry;
 mod request;
+pub(in crate::wasm::bytecode::rest) mod sse;
 mod stores;
 mod transport;
 pub(in crate::wasm::bytecode::rest) const FACTORY: &str = "jakarta/ws/rs/client/ClientBuilder$Unjw";
@@ -38,6 +40,13 @@ pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
         (asynchronous::ASYNC, "jakarta/ws/rs/client/AsyncInvoker", ""),
         (asynchronous::REACTIVE, asynchronous::STAGE, ""),
         (features::CONTEXT, features::API, CONFIGURABLE),
+        (sse::FACTORY, SSE_BUILDER, ""),
+        (sse::LIVE, SOURCE, ""),
+        (
+            sse::EVENT,
+            "jakarta/ws/rs/sse/InboundSseEvent",
+            "jakarta/ws/rs/sse/SseEvent",
+        ),
         (FACTORY, BUILDER, CONFIGURABLE),
         (LIVE, CLIENT, CONFIGURABLE),
         (WEB, TARGET, CONFIGURABLE),
@@ -67,6 +76,21 @@ pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
             })
             .collect();
         if owner == SETTINGS {
+            for (name, descriptor) in [
+                ("partProviders", part::providers::FACTORY),
+                ("readParts", multipart::READ),
+                ("namedPart", multipart::NAMED),
+                ("encodeParts", multipart::ENCODE),
+                ("decodeParts", multipart::DECODE),
+            ] {
+                methods.push(Entry {
+                    access: 9,
+                    name,
+                    descriptor,
+                    exceptions: vec![],
+                    signature: None,
+                });
+            }
             for name in ["findReader", "findWriter"] {
                 methods.push(Entry {
                     access: 9,
@@ -91,9 +115,23 @@ pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
                 signature: None,
             });
         }
+        let parents = match owner {
+            FACTORY | sse::FACTORY => vec![],
+            sse::LIVE => {
+                methods.push(Entry {
+                    access: 1,
+                    name: "run",
+                    descriptor: "()V",
+                    exceptions: vec![],
+                    signature: None,
+                });
+                vec![base, "java/lang/Runnable"]
+            }
+            _ => vec![base],
+        };
         api.push(Interface {
             owner,
-            parents: if base == BUILDER { vec![] } else { vec![base] },
+            parents,
             access: 0x11,
             signature: None,
             methods,
@@ -102,6 +140,17 @@ pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
 }
 pub(in crate::wasm::bytecode::rest) fn layout(owner: &str) -> Option<&'static [ValType]> {
     match owner {
+        sse::FACTORY => Some(&[PAYLOAD, ValType::I64]),
+        sse::LIVE => Some(&[
+            PAYLOAD,
+            ValType::I64,
+            PAYLOAD,
+            ValType::I32,
+            PAYLOAD,
+            PAYLOAD,
+            PAYLOAD,
+        ]),
+        sse::EVENT => Some(&[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I64]),
         features::CONTEXT | asynchronous::ASYNC | asynchronous::REACTIVE => Some(&[PAYLOAD]),
         asynchronous::TASK => Some(&[PAYLOAD; 3]),
         FACTORY => Some(&[
@@ -255,6 +304,9 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
+    if matches!(owner, sse::FACTORY | sse::LIVE | sse::EVENT) {
+        return sse::emit(owner, name, desc, id, l, c);
+    }
     if matches!(owner, interceptors::IN | interceptors::OUT) {
         return interceptors::emit(owner == interceptors::IN, name, id, l, c);
     }
@@ -272,6 +324,21 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
     if owner == SETTINGS {
         if name == "isEnabled" {
             return features::enabled(desc, id, l, c);
+        }
+        if name == "partProviders" {
+            return part::providers::factory(id, l, c);
+        }
+        if name == "readParts" {
+            return multipart::read(id, l, c);
+        }
+        if name == "namedPart" {
+            return multipart::named(l, c);
+        }
+        if name == "encodeParts" {
+            return multipart::encode(id, l, c);
+        }
+        if name == "decodeParts" {
+            return multipart::decode(id, l, c);
         }
         if matches!(name, "findReader" | "findWriter") {
             return bodies::select(name == "findReader", id, l, c);

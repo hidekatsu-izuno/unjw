@@ -26,6 +26,7 @@ pub(super) const FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
+    PAYLOAD,
 ];
 const PROPERTIES: Builtin = Builtin::Collections(Collection::Properties);
 const PUT: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
@@ -40,6 +41,7 @@ pub(super) struct Layout {
     pub(super) services: u32,
     pub(super) snapshot: u32,
     pub(super) legacy: u32,
+    pub(super) aliases: u32,
 }
 
 impl Layout {
@@ -54,6 +56,7 @@ impl Layout {
             services: offset + 4,
             snapshot: offset + 5,
             legacy: offset + 6,
+            aliases: offset + 7,
         }
     }
 }
@@ -185,7 +188,7 @@ impl Method {
             Self::Clear => {
                 let clear = properties_method(class, "clear", "()V", linker)?;
                 code.extend([W::LocalGet(0), W::Call(clear)]);
-                for slot in [layout.services, layout.snapshot, layout.legacy] {
+                for slot in [layout.services, layout.snapshot, layout.legacy, layout.aliases] {
                     permission::store(class, slot, 0, W::RefNull(NULL_REF), code);
                 }
                 put_identity(class, &layout, 1, linker, code)?;

@@ -16,7 +16,7 @@ pub(super) struct Metadata {
     pub(super) declared_version: bool,
     pub(super) encoding: Option<String>,
     pub(super) input_encoding: Option<String>,
-    pub(super) standalone: bool,
+    pub(super) standalone: Option<bool>,
     pub(super) strict: bool,
     pub(super) uri: Option<String>,
 }
@@ -28,7 +28,7 @@ impl Default for Metadata {
             declared_version: false,
             encoding: None,
             input_encoding: None,
-            standalone: false,
+            standalone: None,
             strict: true,
             uri: None,
         }
@@ -293,9 +293,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |caller: Caller<'_, T>, source: Handle, value: i32| {
             Ok(xml(&caller, &source)?.with_tree(|_, tree| {
                 if value >= 0 {
-                    tree.metadata.standalone = value != 0;
+                    tree.metadata.standalone = Some(value != 0);
                 }
-                i32::from(tree.metadata.standalone)
+                i32::from(tree.metadata.standalone.unwrap_or(false))
             }))
         },
     )?;

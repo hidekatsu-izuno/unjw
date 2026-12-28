@@ -332,6 +332,69 @@ pub(super) fn valid_boundary(boundary: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&byte))
 }
 
+// REST clients already own their response bytes. Reuse the framing and
+// header checks without creating files in the Servlet upload directory.
+pub(in crate::runtime_cli) fn form_boundary(media: &str) -> Option<Option<String>> {
+    let (ty, params) = media_parameters(media).ok()?;
+    if !ty.eq_ignore_ascii_case("multipart/form-data") {
+        return None;
+    }
+    let mut found = None;
+    for (_, value) in params
+        .into_iter()
+        .filter(|(key, _)| key.eq_ignore_ascii_case("boundary"))
+    {
+        if found.is_some() || !valid_boundary(&value) {
+            return None;
+        }
+        found = Some(value);
+    }
+    Some(found)
+}
+
+pub(in crate::runtime_cli) struct MemoryPart {
+    pub name: String,
+    pub filename: Option<String>,
+    pub headers: IndexMap<String, Vec<String>>,
+    pub body: Vec<u8>,
+}
+
+pub(in crate::runtime_cli) fn read_memory(
+    boundary: &str,
+    mut input: &[u8],
+) -> Option<Vec<MemoryPart>> {
+    let config = MultipartConfig {
+        file_size_threshold: i32::MAX,
+        ..Default::default()
+    };
+    let fields = read(
+        boundary.as_bytes(),
+        &config,
+        || Err(io::Error::other("REST multipart spill disabled")),
+        || {
+            let n = input.len().min(32768);
+            let chunk = Bytes::copy_from_slice(&input[..n]);
+            input = &input[n..];
+            Ok(chunk)
+        },
+    )
+    .ok()?;
+    fields
+        .into_iter()
+        .map(|field| {
+            let Content::Memory(body) = field.content else {
+                return None;
+            };
+            Some(MemoryPart {
+                name: field.name,
+                filename: field.filename,
+                headers: field.headers,
+                body,
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

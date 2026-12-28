@@ -15,6 +15,7 @@ const MAX_REFERENCES: usize = 64_000;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 
 pub(in super::super) struct Request {
+    pub name: String,
     pub base: Option<Arc<str>>,
     pub public: Option<String>,
     pub system: String,
@@ -69,7 +70,7 @@ pub(super) fn resolved<'a>(
     origin: Option<(&mut Original, Cursor)>,
     reference_target: Option<&str>,
 ) -> Option<(String, Option<String>)> {
-    let mut subset = load(doctype, base, resolver, None)?;
+    let mut subset = load(doctype, base, resolver, None, None)?;
     let content = subset.content(tail, origin, reference_target)?;
     Some((subset.output, content))
 }
@@ -79,6 +80,7 @@ pub(super) fn load<'a>(
     base: Option<Arc<str>>,
     resolver: &'a mut Resolve<'a>,
     notify: Option<&'a mut Notify<'a>>,
+    mut supplied: Option<Resource>,
 ) -> Option<Subset<'a>> {
     let mut subset = Subset {
         base: base.clone(),
@@ -91,11 +93,14 @@ pub(super) fn load<'a>(
     }
     if let Some(system) = &doctype.system {
         let request = Request {
+            name: "[dtd]".into(),
             base,
             public: doctype.public.clone(),
             system: system.clone(),
         };
-        let resource = (subset.resolver.as_mut()?)(&request)?;
+        supplied = Some((subset.resolver.as_mut()?)(&request)?);
+    }
+    if let Some(resource) = supplied {
         subset.base = resource.base;
         if let Some(notify) = &mut subset.notify {
             notify(true, "[dtd]")?;
@@ -230,6 +235,7 @@ impl Subset<'_> {
                     return None;
                 }
                 Parameter::External(Request {
+                    name: format!("%{name}"),
                     public,
                     system,
                     base: self.base.clone(),

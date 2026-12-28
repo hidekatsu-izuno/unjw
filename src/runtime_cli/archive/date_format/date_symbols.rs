@@ -309,6 +309,10 @@ pub(super) fn zone_name(
     }
     super::super::string_case::release_index(release)?;
     let [language, script, country, _] = locale.each_ref().map(String::as_str);
+    // JDK-8250815: Troll uses GMT in winter and UTC+02 in summer.
+    if legacy && style == 2 && language == "en" && id == "Antarctica/Troll" {
+        return Ok("CEST".to_owned());
+    }
     let regional = format!("{language}-{country}");
     let scripted = format!("{language}-{script}");
     let fallback = if language.is_empty() { "und" } else { "en" };

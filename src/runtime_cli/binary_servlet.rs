@@ -12,6 +12,7 @@ pub(super) use isolated::PendingBatch;
 mod dispatch;
 mod error;
 mod multipart;
+pub(super) use multipart::form as multipart_form;
 pub(super) mod parameters;
 mod redirect_location;
 mod request_beans;

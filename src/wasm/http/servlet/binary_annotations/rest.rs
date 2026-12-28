@@ -407,6 +407,8 @@ impl Resources {
                     .context("invalid REST method descriptor")?;
                 let output = if result == "Ljakarta/ws/rs/core/Response;" {
                     Some(Entity::Response)
+                } else if result == "Ljava/util/List;" && parameters::returns_parts(m) {
+                    Some(Entity::Parts)
                 } else {
                     Entity::from_descriptor(result)
                 };
@@ -472,13 +474,29 @@ impl Resources {
                 )?;
                 let mut inputs = vec![];
                 let mut has_entity = false;
+                let mut consumes = consumes(&attrs)?
+                    .or(consumes(&annotations)?)
+                    .unwrap_or_default();
+                let multipart = consumes.iter().any(|mime| mime == "multipart/form-data")
+                    || types.iter().any(|ty| {
+                        matches!(
+                            *ty,
+                            "Ljakarta/ws/rs/core/EntityPart;" | "Ljava/io/InputStream;"
+                        )
+                    });
+                let mut named_parts = false;
                 let generic = parameters::formals(m);
                 for (i, (param, &ty)) in bindings.into_iter().zip(&types).enumerate() {
                     if param.is_empty() {
                         ensure!(!has_entity, "multiple REST entity parameters on {path}");
-                        let entity = Entity::from_descriptor(ty).with_context(|| {
-                            format!("unsupported REST entity type {ty} on {path}")
-                        })?;
+                        let entity =
+                            if ty == "Ljava/util/List;" && parameters::parts(generic.get(i)) {
+                                Entity::Parts
+                            } else {
+                                Entity::from_descriptor(ty).with_context(|| {
+                                    format!("unsupported REST entity type {ty} on {path}")
+                                })?
+                            };
                         inputs.push(Binding {
                             collection: None,
                             input: Input::Body(entity),
@@ -488,10 +506,51 @@ impl Resources {
                         has_entity = true;
                         continue;
                     }
+                    if multipart && let Some(name) = value(&param, "Ljakarta/ws/rs/FormParam;")? {
+                        let class = match ty {
+                            "Ljava/lang/String;" => "java/lang/String",
+                            "Ljava/io/InputStream;" => "java/io/InputStream",
+                            "Ljakarta/ws/rs/core/EntityPart;" => "jakarta/ws/rs/core/EntityPart",
+                            _ => anyhow::bail!("unsupported multipart parameter {ty} on {path}"),
+                        };
+                        let default = value(&param, "Ljakarta/ws/rs/DefaultValue;")?;
+                        ensure!(
+                            default.is_none() || class == "java/lang/String",
+                            "non-text multipart default on {path}"
+                        );
+                        named_parts = true;
+                        inputs.push(Binding {
+                            input: Input::Part(name, class),
+                            collection: None,
+                            default,
+                            converter: None,
+                        });
+                        continue;
+                    }
                     inputs.push(params.bind(ty, generic.get(i), &param, &mut BTreeSet::new())?);
                 }
                 ensure!(
-                    !has_entity || !(resource.uses_form() || inputs.iter().any(Binding::uses_form)),
+                    !named_parts || !has_entity,
+                    "multipart and entity parameters cannot share the body on {path}"
+                );
+                if named_parts
+                    || inputs
+                        .iter()
+                        .any(|arg| matches!(arg.input, Input::Body(Entity::Parts)))
+                {
+                    ensure!(
+                        consumes.is_empty()
+                            || consumes.iter().any(|t| matches!(
+                                t.as_str(),
+                                "multipart/*" | "multipart/form-data"
+                            )),
+                        "multipart input has incompatible @Consumes on {path}"
+                    );
+                    consumes = vec!["multipart/form-data".into()];
+                }
+                ensure!(
+                    !(has_entity || named_parts)
+                        || !(resource.uses_form() || inputs.iter().any(Binding::uses_form)),
                     "REST form and entity parameters cannot share the body on {path}"
                 );
                 if !executable {
@@ -509,9 +568,7 @@ impl Resources {
                     name: m.name.clone(),
                     descriptor: m.descriptor.clone(),
                     inputs,
-                    consumes: consumes(&attrs)?
-                        .or(consumes(&annotations)?)
-                        .unwrap_or_default(),
+                    consumes,
                     output,
                     media: crate::wasm::archive_runtime::rest_media::encode(
                         output.unwrap_or(Entity::Bytes).media(),

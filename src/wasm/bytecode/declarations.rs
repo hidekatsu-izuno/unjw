@@ -1520,6 +1520,11 @@ pub(crate) fn platform_method_exceptions(
     if owner == "javax/annotation/processing/Filer" && name != "<init>" {
         return &["java/io/IOException"];
     }
+    if matches!(owner, "javax/tools/FileObject" | "javax/tools/JavaFileObject" | "javax/tools/SimpleJavaFileObject")
+        && matches!(name, "openInputStream" | "openOutputStream" | "openReader" | "openWriter" | "getCharContent")
+    {
+        return &["java/io/IOException"];
+    }
     if owner == "org/xml/sax/ContentHandler" && name == "declaration" && release >= 14 {
         return &["org/xml/sax/SAXException"];
     }

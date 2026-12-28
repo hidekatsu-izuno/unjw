@@ -6,7 +6,7 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 200 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 235 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
@@ -185,6 +185,56 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 | [JDK-5049959](https://bugs.openjdk.org/browse/JDK-5049959) | 設定値に U+0003 を含めると、別プロセスで同時に保存した正常値も読めなかった。 | 制御文字を含む内部マップを XML 1.1 で保存し、旧形式の数値参照も復元する。別プロセスで通常値、制御文字、文字参照に似た文字列を再読込みした。 |
 | [JDK-8239054](https://bugs.openjdk.org/browse/JDK-8239054)、[JDK-6807451](https://bugs.openjdk.org/browse/JDK-6807451) | 別々の 10 ファイルを JAR URL で読み、ストリームを閉じて GC を要求した後も、キャッシュ有効時は 10 個、無効時は 0 個が開いていた。 | URL キャッシュを弱参照に変更。利用中の共有は維持し、参照を手放して GC 後の Linux の残存ファイル数は 0 個。Windows の削除可否は未検証。 |
 | [JDK-8225158](https://bugs.openjdk.org/browse/JDK-8225158)、[JDK-8315993](https://bugs.openjdk.org/browse/JDK-8315993) | `findResources` と `getResources` の URL から読み、ストリームとローダーを閉じても、再接続で同じ開いた `JarFile` を取得できた。 | 検索専用の JAR は検索後に閉じる。取得 URL の利用者が保持する JAR は共有し、利用者がなくなり GC 後に Linux で両経路とも 10 個中 0 個が残った。 |
+| [JDK-8328894](https://bugs.openjdk.org/browse/JDK-8328894) | ローカルプロキシで 407 と本文 err を返した。文字列ハンドラーの結果は HTTP で err、HTTPS の CONNECT で null だった。 | CONNECT が拒否された場合もプロキシ応答の本文をハンドラーに渡す。HTTP と HTTPS 両方で 407 と err を確認した。 |
+| [JDK-8201131](https://bugs.openjdk.org/browse/JDK-8201131)、[JDK-6208166](https://bugs.openjdk.org/browse/JDK-6208166) | 自分自身を含む集合と、基底クラスの親参照を経由して子の集合に戻る構造のどちらも、復元時に NullPointerException が発生した。 | 復元中のオブジェクトを集合に加える際はフィールド設定後にハッシュ値を計算する。自己参照と親子参照を確認した。 |
+| [JDK-8398752](https://bugs.openjdk.org/browse/JDK-8398752) | 正常な JAR と ZIP64 の両方で、ファイルシステムを閉じても読取チャネルの isOpen() が true だった。 | 読取チャネルも ZIP ファイルの閉鎖を検査する。ZIP64 で閉鎖後に isOpen() が false、size() が ClosedChannelException になることを確認した。 |
+| [JDK-8398447](https://bugs.openjdk.org/browse/JDK-8398447) | インタフェースから取得した toString を explicitCastArguments で変換すると、実装していない文字列でも呼出しに成功した。 | インタフェースに由来するメソッドの呼出しで実際のレシーバーを検査し、不適合なら ClassCastException にする。実装するレシーバーも確認した。 |
+| [JDK-8394638](https://bugs.openjdk.org/browse/JDK-8394638) | 同じ破損データで FileSystems.newFileSystem(URI, Map) は拡張子が .zip なら ZipException、.custom なら原因のない ProviderNotFoundException を送出した。 | URI のスキームに一致したプロバイダーの例外を伝播する。独自プロバイダーの UnsupportedOperationException も確認した。パスによる探索は維持した。 |
+| [JDK-8387305](https://bugs.openjdk.org/browse/JDK-8387305) | 版 45.3 のクラスにある ACC_STRICT 付きメソッドで accessFlags() が IllegalArgumentException を送出した。 | Java 25 のメンバーの accessFlags は宣言元クラス版で有効なビットに限定する。公開の maskToAccessFlags での無効ビット検査は維持した。 |
+| [JDK-8385960](https://bugs.openjdk.org/browse/JDK-8385960) | ZIP64 の中央ディレクトリ長だけを 0 にしても開けた。その後のエントリ取得は OpenJDK で失敗し、unjw では成功した。 | 最後の物理レコードの直後にある ZIP64 END の宣言長を中央ディレクトリの実長と照合する。長さ 0 の破損例は開く時点で拒否し、正常な対照は読み取れた。 |
+| [JDK-8384280](https://bugs.openjdk.org/browse/JDK-8384280) | Asia/Tokyo で 1948 年 12 月 21 日 10 時の Japan Daylight Time と Japan Standard Time はどちらも 01:00 UTC になった。 | 明示された夏時間名で現在の節約時間が 0 のときは直近の過去の夏時間差を使う。東京の夏時間名と標準時名を区別した。 |
+| [JDK-8381377](https://bugs.openjdk.org/browse/JDK-8381377) | 外側のメソッドが欠落すると getEnclosingMethod() が InternalError、レコードのアクセサが欠落すると getAccessor() が null になった。 | 欠落した外側メソッドやレコードの必須アクセサに NoSuchMethodError を送出する。正常なアクセサも確認した。 |
+| [JDK-8377049](https://bugs.openjdk.org/browse/JDK-8377049)、[JDK-7183387](https://bugs.openjdk.org/browse/JDK-7183387) | ZIP プロバイダーを直接呼ぶと、破損した .zip は ZipException、同じ内容の .custom は原因なしの UnsupportedOperationException になった。 | jar: 指定時は拡張子によらず ZipException を維持する。プロバイダー直接呼出しと FileSystems 経由の両方を検証した。 |
+| [JDK-8352583](https://bugs.openjdk.org/browse/JDK-8352583) | defineClass 成功後、配列付きと直接バッファーは全バイトが残り、読み取り専用ヒープバッファーだけ残量 0 になった。 | 全種類のバッファーで残りを読み取ってからクラスを定義する。開始位置を 2 にした場合も位置が上限に達した。 |
+| [JDK-8272483](https://bugs.openjdk.org/browse/JDK-8272483) | 転送元が 1 バイト返した後に ClosedByInterruptException を送出すると、FileChannel.transferFrom は 1 を返した。 | 部分転送後も割り込み例外を伝える。通常の入出力例外では転送量を返す。転送元から例外を投げる方法で検証した。 |
+| [JDK-8216990](https://bugs.openjdk.org/browse/JDK-8216990)、[JDK-5101298](https://bugs.openjdk.org/browse/JDK-5101298) | 子に destroy() を呼んで終了を待つと、標準出力と標準エラーがともに読めなかった。子の終了値は OpenJDK で 141、unjw で 42 だった。 | 終了要求で出力パイプを閉じず、終了処理が書いたデータを保持する。Linux で TERM 処理後に再度終了を要求し、両ストリームを EOF まで確認した。 |
+| [JDK-8185485](https://bugs.openjdk.org/browse/JDK-8185485) | ウイグル語の SimpleDateFormat("a") で午前の長い表記を取得した。既定の短い時刻書式は HH:mm だった。 | Java 25 のウイグル語の a で午前・午後の略称を使い、解析では従来の長い表記も受理する。短い時刻の既定パターンは維持した。 |
+| [JDK-8172817](https://bugs.openjdk.org/browse/JDK-8172817)、[JDK-8172815](https://bugs.openjdk.org/browse/JDK-8172815) | 公開クラスが非公開の親から継承した静的メソッドで、直接呼出しは成功し、revealDirect と LambdaMetafactory が失敗した。 | 継承した静的メソッドの参照クラスを保持し revealDirect のアクセス検査に使う。宣言元の報告は維持し Runnable による実行も確認した。 |
+| [JDK-8150808](https://bugs.openjdk.org/browse/JDK-8150808) | ConcurrentSkipListSet の派生クラスでイテレーター取得直前に集合を空にすると、TreeSet の構築が NoSuchElementException で失敗した。 | ConcurrentSkipListSet は走査で得た要素を順に挿入する。イテレーター取得時に縮小・拡大の両方を模擬した。 |
+| [JDK-8147071](https://bugs.openjdk.org/browse/JDK-8147071) | Linux の新しいネットワーク名前空間で、アドレス未設定の lo を getByName で取得できなかった。 | Linux ではリンク層の情報も参照し、IP 未設定の機器をアドレス 0 件で列挙する。独立したネットワーク名前空間で一覧、名前、インデックスを確認した。 |
+| [JDK-8144968](https://bugs.openjdk.org/browse/JDK-8144968) | sun.rmi.server.suppressStackTraces=true のとき、原因例外から消えたサーバーのフレームが抑制例外には残った。 | 原因と抑制例外の両方を同一性で追跡してサーバーのスタックを消す。循環する抑制例外で設定の有効・無効を確認した。 |
+| [JDK-8052118](https://bugs.openjdk.org/browse/JDK-8052118) | 401 に対する getErrorStream() が通常の POST で本文を返し、固定長ストリーミングでは HttpRetryException の後に null を返した。 | 固定長ストリーミング時も送信の再試行をせず、401 の本文をエラーストリームから読めるようにした。 |
+| [JDK-8013815](https://bugs.openjdk.org/browse/JDK-8013815)、[JDK-5039442](https://bugs.openjdk.org/browse/JDK-5039442) | 自動フラッシュを有効にした PrintStream で print('A') が 1 回フラッシュし、続く write(65) では回数が増えなかった。 | print(char) の符号化結果を 1 バイトずつ write(int) に渡す。通常文字と多バイト文字ではフラッシュせず、改行と明示的な配列書込みでは各 1 回フラッシュする。 |
+| [JDK-7178900](https://bugs.openjdk.org/browse/JDK-7178900)、[JDK-4957674](https://bugs.openjdk.org/browse/JDK-4957674) | キー自身が所有する HashMap を復元すると、件数は 1 でもそのキーの get が null になった。 | 復元中のキーへの逆参照はそのフィールドの設定後に挿入する。後続項目の順序と null キーを含む LinkedHashMap の検索も確認した。 |
+| [JDK-6877836](https://bugs.openjdk.org/browse/JDK-6877836) | 空行の先頭で Scanner.findInLine("^\\s*$") が null を返した。 | findInLine では行内の検索範囲をアンカーに使い、空行も検索する。改行を消費せず入力末尾は null に保つ。skip の正規表現の意味は変更していない。 |
+| [JDK-6786955](https://bugs.openjdk.org/browse/JDK-6786955) | x-PCK で EEF9 FA54 FA5B が「げげの」に変換された。 | PCK の別名を JIS X 0208 の 2 区 44 点と 72 点に対応させ、¬¬∵ に復号する。正規の符号化と Windows-31J の復号は維持した。 |
+| [JDK-6609703](https://bugs.openjdk.org/browse/JDK-6609703) | hu-HU で 16 時 55 分 59 秒の LocalTime を %tr で表示すると 04:55:59 DU. となり、午後の記号が時刻の後に付いた。 | ハンガリー語の %tr で午前・午後記号を時刻の前に置く。通貨記号は既に金額の後ろにあるため維持した。 |
+| [JDK-6448699](https://bugs.openjdk.org/browse/JDK-6448699) | コンテキストローダーで読めるハンドラーを app.handlers に設定しても、ロガーのハンドラーは 0 個だった。 | システムローダーでハンドラーのクラスが見つからなかった場合のみコンテキストローダーでも検索する。設定に存在しないクラスが混じっても残りを登録する。 |
+| [JDK-6200646](https://bugs.openjdk.org/browse/JDK-6200646) | 呼出元が渡した接続に対し、CachedRowSet.execute が UPDATE の準備前に setTransactionIsolation(2) を呼び、文を閉じた後に commit() した。 | 分離レベル設定と自動的なコミットを自身で開いた接続に限定した。自動コミット無効の模擬接続で UPDATE の実行と文だけの解放を確認した。 |
+| [JDK-4964454](https://bugs.openjdk.org/browse/JDK-4964454) | 出力先が割り込み状態を解除して InterruptedIOException を投げると、StreamHandler.flush() 後に割り込みが消えていた。 | エラー通知に加えて割り込み状態を復元する。SocketTimeoutException では割り込み状態を変更しない。 |
+| [JDK-8366663](https://bugs.openjdk.org/browse/JDK-8366663) | `MemoryUsage.from` で `init`、`used`、`committed`、`max` のいずれかが null のときに NullPointerException が発生した。 | [仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.management/java/lang/management/MemoryUsage.html#from(javax.management.openmbean.CompositeData))に従い、必須属性の欠落を IllegalArgumentException で通知する。引数自体が null の場合は null を返す。 |
+| [JDK-8259980](https://bugs.openjdk.org/browse/JDK-8259980) | XML カタログに公開識別子だけで問い合わせると、`resolveResource` が NullPointerException を送出した。 | [LSResourceResolver](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml/org/w3c/dom/ls/LSResourceResolver.html) でシステム識別子を省略した場合は公開識別子を検索する。未一致なら strict で CatalogException、continue と ignore で null を返す。 |
+| [JDK-8134998](https://bugs.openjdk.org/browse/JDK-8134998) | XSLT スタイルシートの `exclude-result-prefixes` に未宣言の接頭辞を指定してもコンパイルが成功した。 | 各スタイルシートの宣言を調べ、未宣言の接頭辞を TransformerConfigurationException で拒否する。 |
+| [JDK-8043276](https://bugs.openjdk.org/browse/JDK-8043276) | ルーマニア語で `ă` が `â` より後に並んだ。 | [CLDR 47 のルーマニア語順](https://github.com/unicode-org/cldr/blob/release-47/common/collation/ro.xml) に合わせて `ă` を `â` の前に配置し、コンマ付きの ș、ț もセディーユ付きの ş、ţ と同じ重みで比較する。 |
+| [JDK-8250815](https://bugs.openjdk.org/browse/JDK-8250815) | 英語で `Antarctica/Troll` の夏時間の略称が標準時と同じ GMT になった。 | 英語の短い夏時間名を CEST とする。報告にある英領の他の 3 地域は既に BST を返した。 |
+| [JDK-8394793](https://bugs.openjdk.org/browse/JDK-8394793) | 主スタイルシートで全要素の空白を削除しても、取り込んだ側で要素名 r に対する保持指定があると空白ノードが 2 個残った。 | [XSLT 1.0 §3.4](https://www.w3.org/TR/1999/REC-xslt-19991116#strip) に沿ってインポートの優先順位を先に比較し、同じ優先順位ならより具体的な名前指定を使う。 |
+| [JDK-8230359](https://bugs.openjdk.org/browse/JDK-8230359) | 同一の XML 宣言を渡しても DOMSource と StreamSource で standalone の有無と値が変わった。 | 入力での省略、yes、no を区別し、出力プロパティーを優先する。出力の文字コードは入力の宣言から独立させた。 |
+| [JDK-6870815](https://bugs.openjdk.org/browse/JDK-6870815) | DOM からの XML 出力に、指定していない standalone="no" が追加された。 | Document の既定の真偽値と明示された設定を区別し、未指定なら宣言に含めない。 |
+| [JDK-8331888](https://bugs.openjdk.org/browse/JDK-8331888) | SAX の endEntity が実体の末尾の characters より先に届いた。 | 置換テキストの後に終了イベントを挿入する。入れ子の実体も確認した。 |
+| [JDK-8305253](https://bugs.openjdk.org/browse/JDK-8305253) | DOCTYPE のない文書で EntityResolver2.getExternalSubset が呼ばれなかった。 | ルート名を読み取り、アプリケーションから返された外部サブセットを処理する。null の場合に暗黙のファイルアクセスは行わない。 |
+| [JDK-6524460](https://bugs.openjdk.org/browse/JDK-6524460) | 外部識別子がないと EntityResolver2 が提供する実体が未宣言として拒否された。 | DOCTYPE 省略時にもリゾルバーの提供する宣言で実体を展開する。 |
+| [JDK-6524042](https://bugs.openjdk.org/browse/JDK-6524042) | EntityResolver2.resolveEntity に外部 DTD と外部実体の名前が null として届いた。 | [EntityResolver2](https://docs.oracle.com/en/java/javase/26/docs/api/java.xml/org/xml/sax/ext/EntityResolver2.html) に沿って外部サブセットには [dtd]、パラメーター実体には % 付きの名前、一般実体には実体名を渡す。 |
+| [JDK-6841139](https://bugs.openjdk.org/browse/JDK-6841139) | Object.wait の通知後、再取得を待つモニターを含む循環を ThreadMXBean が検出しなかった。 | 通知時に待機期限を解除して BLOCKED に遷移し、再取得まで所有者を追跡する。Condition の例は OpenJDK 25 で検出されたため対象外。 |
+| [JDK-8385650](https://bugs.openjdk.org/browse/JDK-8385650) | SignedObject.getObject で内包オブジェクトを復元するときに、元の入力ストリームのフィルターが適用されなかった。 | 読み込み時のフィルターを直列化対象外のフィールドに保持し、内部の ObjectInputStream に設定する。 |
+| [JDK-8345139](https://bugs.openjdk.org/browse/JDK-8345139) | Provider に別名を先に登録し、getServices または getService を挟んで実装を登録すると、別名を検索できなかった。 | 報告 1.1・1.2 の別名消失に対応。別名を実装とは別に保持し、検索時に現在の登録を引く。削除・クリアも確認した。 |
+| [JDK-8400395](https://bugs.openjdk.org/browse/JDK-8400395) | 証明書のない PKCS12 秘密鍵エントリーを取得すると NullPointerException が漏れた。 | PrivateKeyEntry の構築時に証明書鎖が欠落または不正であれば、原因を保持した UnrecoverableEntryException に変換する。 |
+| [JDK-8255739](https://bugs.openjdk.org/browse/JDK-8255739) | 非 ASCII の dNSName が置換文字を含む名前として返された。 | GeneralName の IA5String に非 ASCII があれば不正な名前として扱い、解析不能な任意拡張を返さない。 |
+| [JDK-8401068](https://bugs.openjdk.org/browse/JDK-8401068) | 1・2・4 ビットのグレースケール PNG で、透過キーと一致する非ゼロの画素も不透明になった。 | グレー値を出力のビット深度に変換する前に tRNS と比較する。[PNG 回帰試験](../tests/fixtures/PngGrayKeyProbe.java)で 8 ビットも確認した。 |
+| [JDK-8350544](https://bugs.openjdk.org/browse/JDK-8350544) | 4 ビット BMP に 4 色だけ書き出しても、パレットが 16 色あることを示す biClrUsed = 0 になった。 | 最大色数より少ない場合に実際のパレット数を記録する。[BMP 回帰試験](../tests/fixtures/BmpPaletteSizeProbe.java)で再読込みと画素の一致を確認した。 |
+
+[リフレクションとメソッドハンドル](../tests/check-core-library-reflection.sh)、[IP 未設定のインタフェース](../tests/check-unconfigured-interface.sh)はそれぞれ専用のスクリプトで検証する。後者は Linux のネットワーク名前空間を使う。
+
+[子プロセス](../tests/fixtures/CoreLibraryProcessProbe.java)、[ログのクラス読込み](../tests/fixtures/CoreLibraryHandlerProbe.java)、[RowSet](../tests/fixtures/CoreLibraryRowSetProbe.java)、[循環参照](../tests/fixtures/CoreLibraryCycleProbe.java)、[日時処理](../tests/fixtures/CoreLibraryDateProbe.java)は [基本ライブラリ試験](../tests/check-core-library-bugs.sh) に含む。[RMI の例外転送](../tests/compare-rmi-value.sh)と [HTTP の認証エラー](../tests/check-core-library-http.sh)はローカルソケットを使う。日時の書式は CLDR 47 の [ハンガリー語](https://github.com/unicode-org/cldr/blob/release-47/common/main/hu.xml) と [ウイグル語](https://github.com/unicode-org/cldr/blob/release-47/common/main/ug.xml) を照合した。
 
 [ZIP ファイルシステム](../tests/fixtures/CoreLibraryZipFsProbe.java)と [PCK](../tests/fixtures/CoreLibraryPckProbe.java) の試験も以下のスクリプトに含む。PCK の別名は illumos の [NEC 拡張からの変換](https://github.com/illumos/illumos-gate/blob/master/usr/src/lib/iconv_modules/ja/common/japanese.h#L740-L742)、[JIS への対応](https://github.com/illumos/illumos-gate/blob/master/usr/src/lib/iconv_modules/ja/common/PCK_TO_Unicode.c#L138-L161)、[Unicode 対応表](https://github.com/illumos/illumos-gate/blob/master/usr/src/lib/iconv_modules/ja/common/jfp_jis_to_ucs2.h#L401-L407) を照合した。
 
@@ -311,25 +361,42 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 [core-libs の調査記録](ISSUES_OpenJDK_core-libs.tsv)には、上記の 1,865 件のうち、調査開始時にこの文書に番号のなかった 1,665 件から、件名で試験・文書・特定 OS 関連などを除いた 1,157 件を固定して記録する。2026-12-28 に全番号を未解決報告の一覧と再照合した。「未調査」「要精査」「検証中」「修正候補」は残件に含める。「修正候補」は現象または原因を特定した報告で、実行確認の有無は根拠欄に記す。「該当経路なし」は実装の確認による判定で、実行して再現しなかったものとは区別する。
 
-2026-12-28 時点で、この 1,157 件の一次判定を終えた。件名で範囲を判断したもの、報告本文や実装を確認したもの、両環境で実行したものを含む。残りは **17 件**（要精査 0 件、修正候補 17 件）。ほかの 1,140 件は対象外 607 件、該当経路なし 372 件、対応不要 99 件、再現せず 22 件、修正済み 40 件。修正済みの 40 件は上の修正表に含む。
+2026-12-28 にこの 1,157 件の判定を終え、修正候補をすべて処理した。内訳は修正済み 56 件、再現せず 22 件、対応不要 100 件、該当経路なし 372 件、対象外 607 件。修正済みの 56 件は上の修正表に含む。件名による除外、報告本文や実装の確認、両環境での実行確認のいずれを行ったかは調査記録に記載した。
 
-修正候補のうち、16 件は OpenJDK 25 と unjw の両方で現象を確認した。ほかの 1 件は静的確認にとどまる。[JDK-8147071](https://bugs.openjdk.org/browse/JDK-8147071) は [OpenJDK の Linux での列挙処理](https://github.com/openjdk/jdk25u/blob/master/src/java.base/unix/native/libnet/NetworkInterface.c#L1184-L1320) と unjw の実装を確認したが、IP アドレス未設定の機器が必要なため実行確認できていない。両環境での再現を確認しても、仕様や既存の利用への影響を踏まえた修正要否の判断が残る。候補はすべて 2026-12-28 の JBS 再照合時点で未解決だった。下表は修正前の調査結果であり、冒頭の修正済み一覧には含めていない。
+[AWT・Swing・2D などの調査記録](ISSUES_OpenJDK_client-libs.tsv)には、2026-12-28 に JBS から取得した client-libs の未解決 Bug 4,284 件から、既存の記録と重複する 55 件を除いた 4,229 件を収録した。「未確認」は件名・分類・ラベルによる仮分類で、対象外とは判定していない。試験等、環境依存、画面操作、API、その他の順に振り分けた。API は画面を開かず確認できそうな報告を指す。
 
-| 両環境で現象を確認した報告 | 試した条件と結果 | 修正時の判定条件 |
-| --- | --- | --- |
-| [JDK-6609703](https://bugs.openjdk.org/browse/JDK-6609703) | `hu-HU` で 16 時 55 分 59 秒の `LocalTime` を `%tr` で表示すると `04:55:59 DU.` となり、午後の記号が時刻の後に付いた。 | ハンガリー語の午前・午後記号の前置を検討する。Java 25 の仕様では位置の地域差は任意で、修正要否は保留。 |
-| [JDK-7178900](https://bugs.openjdk.org/browse/JDK-7178900)、[JDK-4957674](https://bugs.openjdk.org/browse/JDK-4957674) | キー自身が所有する `HashMap` を復元すると、件数は 1 でもそのキーの `get` が `null` になった。 | 復元中のフィールドに依存したハッシュ値が残らないことを確認する。循環のないマップも比較する。 |
-| [JDK-8387305](https://bugs.openjdk.org/browse/JDK-8387305) | 版 45.3 のクラスにある `ACC_STRICT` 付きメソッドで `accessFlags()` が `IllegalArgumentException` を送出した。 | その版で未定義のビットと、定義済みのフラグを区別する。 |
-| [JDK-8381377](https://bugs.openjdk.org/browse/JDK-8381377) | 外側のメソッドが欠落すると `getEnclosingMethod()` が `InternalError`、レコードのアクセサが欠落すると `getAccessor()` が `null` になった。 | 不整合なクラスファイルに対する例外型の変更要否を確認する。 |
-| [JDK-8398447](https://bugs.openjdk.org/browse/JDK-8398447) | インタフェースから取得した `toString` を `explicitCastArguments` で変換すると、実装していない文字列でも呼出しに成功した。 | 実装しているオブジェクトへの正常な呼出しを保ちながら、対象外のレシーバーを拒否する。 |
-| [JDK-6208166](https://bugs.openjdk.org/browse/JDK-6208166)、[JDK-8201131](https://bugs.openjdk.org/browse/JDK-8201131) | 自分自身を含む集合と、基底クラスの親参照を経由して子の集合に戻る構造のどちらも、復元時に `NullPointerException` が発生した。 | 循環参照先のフィールドが設定される前に `HashSet` がハッシュ値を要求する条件を確認する。 |
-| [JDK-8384280](https://bugs.openjdk.org/browse/JDK-8384280) | `Asia/Tokyo` で 1948 年 12 月 21 日 10 時の `Japan Daylight Time` と `Japan Standard Time` はどちらも 01:00 UTC になった。 | 明示された夏時間名なら 00:00 UTC とする。標準時名と時差の指定がない場合も確認する。 |
-| [JDK-4629315](https://bugs.openjdk.org/browse/JDK-4629315) | 同じファイルで `FileHandler` を追記モードで 2 回開閉し、XML 宣言が 2 つできた。 | 既存のログを書き換える必要があるため、追記時の扱いを検討する。 |
-| [JDK-8185485](https://bugs.openjdk.org/browse/JDK-8185485) | ウイグル語の `SimpleDateFormat("a")` で午前の長い表記を取得した。既定の短い時刻書式は `HH:mm` だった。 | 略称に対応するロケールデータと、午前午後を表示しない書式を区別する。 |
-| [JDK-8172815](https://bugs.openjdk.org/browse/JDK-8172815)、[JDK-8172817](https://bugs.openjdk.org/browse/JDK-8172817) | 公開クラスが非公開の親から継承した静的メソッドで、直接呼出しは成功し、`revealDirect` と `LambdaMetafactory` が失敗した。 | 実際の参照クラスでアクセスを検査し、宣言クラスの情報と区別する。 |
-| [JDK-8328894](https://bugs.openjdk.org/browse/JDK-8328894) | ローカルプロキシで 407 と本文 `err` を返した。文字列ハンドラーの結果は HTTP で `err`、HTTPS の CONNECT で `null` だった。 | トンネル確立前のエラーと、接続先から届く通常の応答を区別する。 |
-| [JDK-8052118](https://bugs.openjdk.org/browse/JDK-8052118) | 401 に対する `getErrorStream()` が通常の POST で本文を返し、固定長ストリーミングでは `HttpRetryException` の後に `null` を返した。 | 自動再送を行わずにエラー本文を取得できることを確認する。 |
-| [JDK-8144968](https://bugs.openjdk.org/browse/JDK-8144968) | `sun.rmi.server.suppressStackTraces=true` のとき、原因例外から消えたサーバーのフレームが抑制例外には残った。 | 原因と抑制例外の両方を対象とし、循環する場合も停止する。 |
+| 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| - | 103 | 26 | 24 | 13 | 0 | 36 | 4 |
+| 2d | 1025 | 83 | 181 | 45 | 125 | 578 | 13 |
+| demo | 31 | 31 | 0 | 0 | 0 | 0 | 0 |
+| java.awt | 1531 | 318 | 356 | 326 | 13 | 485 | 33 |
+| java.awt:i18n | 30 | 0 | 13 | 6 | 0 | 9 | 2 |
+| java.beans | 72 | 2 | 0 | 1 | 47 | 0 | 22 |
+| javax.accessibility | 88 | 5 | 26 | 12 | 1 | 43 | 1 |
+| javax.imageio | 126 | 1 | 4 | 0 | 104 | 0 | 17 |
+| javax.sound | 100 | 5 | 15 | 0 | 0 | 76 | 4 |
+| javax.swing | 1123 | 80 | 198 | 151 | 14 | 645 | 35 |
+| 合計 | 4229 | 551 | 817 | 554 | 304 | 1872 | 131 |
+
+[セキュリティ・XML・管理 API などの調査記録](ISSUES_OpenJDK_other-libs.tsv)には、2026-12-28 に security-libs、xml、core-svc、globalization、other-libs を再検索した 639 件から、既に調査記録に番号があった 22 件を除いた 617 件を収録した。概算の約 347 件よりも広く、デバッガー・ツール、試験や文書の報告も除外理由を追えるように残した。「要精査」の確認事項は次に調べる内容で、再現を確認した件数には数えない。
+
+| 分野 | 一次分類 | 対象外 | 該当経路なし | 対応不要 | 再現せず | 修正済み | 検証中 | 要精査 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| security-libs | 246 | 109 | 112 | 8 | 13 | 4 | 0 | 0 |
+| xml | 127 | 40 | 28 | 16 | 34 | 9 | 0 | 0 |
+| core-svc | 214 | 193 | 18 | 1 | 0 | 2 | 0 | 0 |
+| globalization | 16 | 6 | 1 | 1 | 6 | 2 | 0 | 0 |
+| other-libs | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 合計 | 617 | 362 | 159 | 26 | 53 | 17 | 0 | 0 |
+
+今回の要精査 86 件は、修正済み 11 件、再現せず 37 件、該当経路なし 27 件、対応不要 9 件、対象外 2 件となった。上表の修正済み 17 件には先行調査の 6 件も含む。各報告の判定は表の根拠欄に記した条件に限る。公開 API の再現試験に加え、対応する処理がない場合などはソースを照合した。報告中のすべての環境や派生ケースの実行を意味しない。
+
+[XML 宣言](../tests/fixtures/XmlDeclarationProbe.java)、[SAX 実体](../tests/fixtures/SaxSubsetProbe.java)、[モニター再取得](../tests/fixtures/MonitorReentryProbe.java)、[サービス別名](../tests/fixtures/ProviderAliasProbe.java)、[入力フィルター](../tests/fixtures/SignedObjectFilterProbe.java)、[鍵と証明書](../tests/fixtures/KeyStoreChainProbe.java)の回帰試験を追加した。同じ名前空間を指定した複数のスキーマは、[SchemaFactory.newSchema](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml/javax/xml/validation/SchemaFactory.html) が先頭だけを採用する処理を許容する。
+
+[メモリー使用量](../tests/fixtures/MemoryUsageNullProbe.java)、[XML カタログ](../tests/fixtures/CatalogNullSystemProbe.java)、[XSLT の接頭辞](../tests/fixtures/StylesheetPrefixProbe.java)、[空白規則の優先順位](../tests/fixtures/StylesheetSpaceProbe.java)、[照合順と夏時間名](../tests/fixtures/RegionalOrderProbe.java)は [基本ライブラリ試験](../tests/check-core-library-bugs.sh)に含む。オーストラリア英語の米ドル記号は [CLDR 47](https://github.com/unicode-org/cldr/blob/release-47/common/main/en_AU.xml) の通常表記 USD と一致した。SAX で致命的エラーの後に終了通知がない件は [ContentHandler.endDocument](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml/org/xml/sax/ContentHandler.html#endDocument())、XPath で先頭の `//` が文書全体を検索する件は [XPath 1.0 §2.5](https://www.w3.org/TR/1999/REC-xpath-19991116/#path-abbrev) を参照した。
+
+[JDK-4629315](https://bugs.openjdk.org/browse/JDK-4629315) は対応不要と判定した。両環境でログの追記後に XML 宣言が 2 つできた。[FileHandler の追記指定](https://docs.oracle.com/en/java/javase/25/docs/api/java.logging/java/util/logging/FileHandler.html) は既存ファイルへの追記を指定し、既存文書との統合を保証しない。単一の XML 文書にするには以前の終了タグを書き換える必要があり、既存ログの内容を変えるため、追記の仕様を優先した。
 
 件数は報告番号単位で数える。修正済みのうち、末尾が `!` のディレクトリを含む JAR URL に関する [JDK-8295392](https://bugs.openjdk.org/browse/JDK-8295392) と [JDK-4523159](https://bugs.openjdk.org/browse/JDK-4523159) は同じ URL 生成処理で対応した。
 
@@ -386,7 +453,7 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 17 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。リストの英字変換は試験時のみ `--add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED` を指定して直接検証した。修正後は 17 件すべてが成功した。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 20 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。リストの英字変換は試験時のみ `--add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED` を指定して直接検証した。修正後は 20 件すべてが成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
@@ -404,6 +471,9 @@ OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 17 件を再現した�
 | [JDK-8156778](https://bugs.openjdk.org/browse/JDK-8156778) | `JTabbedPane` のタブのアイコンを設定してもプロパティ変更の通知が届かない。 | 通常のアイコンと無効時のアイコンの変更をそれぞれ `iconAt` と `disabledIconAt` で通知する。 |
 | [JDK-6482679](https://bugs.openjdk.org/browse/JDK-6482679) | `JTextArea.setTabSize(3)` の後に `read` で文書を読み込むとタブ幅が 8 に戻る。 | 明示したタブ幅を新しい文書に引き継ぐ。未指定なら文書自体の設定を使う。 |
 | [JDK-6471791](https://bugs.openjdk.org/browse/JDK-6471791) | `SpinnerListModel` にない文字列を入力しても `JSpinner.commitEdit()` が正常に終了する。 | 候補にない場合は値を維持して `ParseException` を送出する。一致した場合はリスト内の元の型の値を確定する。 |
+| [JDK-6220090](https://bugs.openjdk.org/browse/JDK-6220090) | `DefaultTableModel.newRowsAdded(null)` が NullPointerException を送出した。 | 全行を対象に列数を揃え、全行更新イベントを 1 回通知する。 |
+| [JDK-6463646](https://bugs.openjdk.org/browse/JDK-6463646) | `GapContent.insertString` が末尾の暗黙の改行より後への挿入を受け付けた。 | 開始位置が length() 以上なら BadLocationException を送出する。 |
+| [JDK-6583583](https://bugs.openjdk.org/browse/JDK-6583583) | `RowFilter.numberFilter` で型の異なる数値を比較すると、整数の差がオーバーフローしたり小数部が失われたりした。 | 整数は減算せず比較し、小数や多倍長の値を含む場合は精度を保って比較する。無限大と NaN も区別する。 |
 | [JDK-6220071](https://bugs.openjdk.org/browse/JDK-6220071) | `DefaultTableModel.newRowsAdded` に全行を示す `TableModelEvent` を渡すと、最終行に 1 を足した値がオーバーフローし、追加した行の列数を調整しない。 | 全行を示す場合は行数を上限とし、追加した行の長さを列数に揃える。 |
 | [JDK-4406437](https://bugs.openjdk.org/browse/JDK-4406437) | `JEditorPane.getEditorKit()` が既定のキットを生成したときに `install` を呼ばない。 | 生成時に一度だけ `install` を呼ぶ。 |
 | [JDK-6512801](https://bugs.openjdk.org/browse/JDK-6512801) | HTML の順序付きリストで 52 番目の英字が `az` にならない。 | 各桁が 1～26 に収まるように計算する。52 番目は `az`、702 番目は `zz`、703 番目は `aaa` になる。 |

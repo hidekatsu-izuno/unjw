@@ -1337,7 +1337,10 @@ fn notify(thread: u32, globals: Globals) -> Body {
     code.extend([W::I32Const(WAITING), W::I32Eq, W::If(BlockType::Empty)]);
     field(thread, WAIT_TARGET, waiter, &mut code);
     code.extend([W::LocalGet(0), W::RefEq, W::If(BlockType::Empty)]);
-    store(thread, waiter, STATE, W::I32Const(RUNNABLE), &mut code);
+    // A notified waiter leaves the wait set but cannot proceed until it
+    // reacquires the monitor. Keep WAIT_TARGET visible to ThreadMXBean.
+    store(thread, waiter, DEADLINE, W::I64Const(0), &mut code);
+    store(thread, waiter, STATE, W::I32Const(BLOCKED), &mut code);
     code.extend([W::LocalGet(1), W::I32Eqz, W::BrIf(3), W::End, W::End]);
     field(ENTRY, NEXT, node, &mut code);
     code.extend([W::LocalSet(node), W::Br(0), W::End, W::End, W::End]);

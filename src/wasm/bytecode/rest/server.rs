@@ -1,5 +1,6 @@
 //! Standalone REST listener. Binding and TLS stay in the guest network stack.
 mod bindings;
+pub(super) mod events;
 pub(in crate::wasm::bytecode) mod direct;
 mod mappers;
 use super::*;
@@ -61,7 +62,7 @@ pub(super) fn register(api: &mut Vec<Interface>) {
         let mut parents = vec![parent];
         if owner == LIVE {
             parents.push("java/lang/Runnable");
-            for (name, descriptor) in [("run", "()V"), ("serve", "(Ljava/net/Socket;)V")] {
+            for (name, descriptor) in [("run", "()V"), ("serve", "(Ljava/net/Socket;)Z")] {
                 methods.push(Entry {
                     access: 1,
                     name,
@@ -532,6 +533,22 @@ fn run<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<V
         Return,
         End,
     ]);
+    // Only the built-in plain listener can submit reads to the host.
+    // Preserve virtual accept() and JSSE callbacks on other socket types.
+    let listener = l.classes.load_builtin(builtin(LISTEN));
+    c.extend([
+        LocalGet(1),
+        v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?,
+        Call(l.class_mirror(listener).1),
+        RefEq,
+        If(E),
+        LocalGet(0),
+        NULL,
+        v(LIVE, "serve", "(Ljava/net/Socket;)Z", l)?,
+        Drop,
+        Br(1),
+        End,
+    ]);
     c.push(Block(E));
     ex::open_catch(c);
     c.extend([
@@ -556,9 +573,13 @@ fn run<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<V
     c.extend([
         LocalGet(0),
         LocalGet(2),
-        v(LIVE, "serve", "(Ljava/net/Socket;)V", l)?,
+        v(LIVE, "serve", "(Ljava/net/Socket;)Z", l)?,
+        // Streaming responses retain the socket until the driver exits.
+        I32Eqz,
+        If(E),
         LocalGet(2),
         v(SOCKET, "close", "()V", l)?,
+        End,
         Br(2),
     ]);
     ex::close_catch(c);
@@ -570,6 +591,21 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     let bytes = l.classes.load("[B")?;
     let ssl = l.classes.load_builtin(builtin("javax/net/ssl/SSLSocket"));
     let socket = l.classes.load_builtin(builtin(SOCKET));
+    let listener = l.classes.load_builtin(builtin(LISTEN));
+    c.extend([
+        LocalGet(1),
+        RefIsNull,
+        If(BlockType::Result(bindings::EXT)),
+    ]);
+    field(id, 1, 0, c);
+    c.extend([
+        cast(listener),
+        StructGet {
+            struct_type_index: listener,
+            field_index: 0,
+        },
+        Else,
+    ]);
     c.extend([
         LocalGet(1),
         I32Const(10000),
@@ -584,7 +620,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         End,
     ]);
     field(socket, 0, 1, c);
-    c.extend([RefAsNonNull, I32Const(0), ArrayNewDefault(chars)]);
+    c.extend([End, RefAsNonNull, I32Const(0), ArrayNewDefault(chars)]);
     field(id, 5, 0, c);
     field(id, 4, 0, c);
     c.extend([
@@ -593,6 +629,17 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         LocalTee(6),
         RefIsNull,
         If(E),
+        LocalGet(1),
+        RefIsNull,
+        If(E),
+    ]);
+    field(id, 1, 0, c);
+    c.extend([v(LISTEN, "isClosed", "()Z", l)?, I32Eqz, If(E)]);
+    throw(Builtin::IOException, l, c);
+    c.extend([
+        End,
+        End,
+        I32Const(0),
         Return,
         End,
     ]);
@@ -664,13 +711,20 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         End,
     ]);
     direct::invoke(l, c)?;
-    c.extend([
-        LocalSet(5),
-        Br(2),
-    ]);
+    c.push(LocalSet(5));
+    if direct::uses_events(l) {
+        events::finish(false, l, c);
+    }
+    if l.classes.may_use_rest_multipart() {
+        bindings::wrap_parts(id, l, c)?;
+    }
+    c.push(Br(2));
     ex::close_catch(c);
     // Method.invoke adds one wrapper. Never unwrap a second exception
     // supplied by the application itself.
+    if direct::uses_events(l) {
+        events::finish(true, l, c);
+    }
     c.push(LocalTee(5));
     let wrapper = l.classes.load_builtin(Builtin::InvocationTargetException);
     l.type_test(wrapper, c);
@@ -702,7 +756,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     ]);
     reply(204, bytes, l, c);
     c.push(End);
-    bindings::response(l, c)?;
+    bindings::response(id, l, c)?;
     ex::close_catch(c);
     c.push(Drop);
     reply(500, bytes, l, c);
@@ -721,6 +775,8 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         PAYLOAD,
         PAYLOAD,
         ValType::I32,
+        PAYLOAD, // Parsed multipart body, shared by named form parameters.
+        PAYLOAD, // Event sink, activated only after successful argument binding.
     ])
 }
 fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Code) {
@@ -731,6 +787,7 @@ fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Cod
         I32Const(0),
         ArrayNewDefault(bytes),
         Call(l.import(Import::RestReply)),
+        I32Const(0),
         Return,
     ]);
 }

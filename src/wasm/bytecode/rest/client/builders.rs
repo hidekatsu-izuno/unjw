@@ -63,7 +63,11 @@ pub(super) fn emit<R: Read + Seek>(
     } else {
         "ws.rs.client.ClientBuilder"
     };
-    let fallback = (!sse).then(|| builtin(provider::FACTORY));
+    let fallback = Some(builtin(if sse {
+        provider::sse::FACTORY
+    } else {
+        provider::FACTORY
+    }));
     resolve(id, ty, key, temp, fallback, l, c)?;
     if sse {
         c.extend([
@@ -154,6 +158,8 @@ pub(in crate::wasm::bytecode::rest) fn resolve<R: Read + Seek>(
     if let Some(default) = fallback {
         if default.name() == provider::FACTORY {
             provider::create(id, temp, l, c)?;
+        } else if default.name() == provider::sse::FACTORY {
+            c.extend([NULL, I64Const(500), StructNew(l.builtin_instance(default))]);
         } else {
             c.push(StructNewDefault(l.builtin_instance(default)));
         }

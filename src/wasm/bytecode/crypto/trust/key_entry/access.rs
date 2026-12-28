@@ -94,21 +94,57 @@ pub(super) fn get<R: Read + Seek>(
         "(Ljava/security/PrivateKey;[Ljava/security/cert/Certificate;Ljava/util/Set;)V",
         linker,
     )?;
+    // Recover the key, chain and attributes before entering the constructor
+    // so password and provider failures retain their original exception.
+    let key_local = 4 + attributes::LOCALS.len() as u32;
+    let chain_local = key_local + 1;
+    let attrs_local = chain_local + 1;
     code.extend([
-        W::StructNewDefault(wrapper),
-        W::LocalTee(3),
         W::LocalGet(0),
         W::LocalGet(1),
         W::LocalGet(2),
         W::Call(get_password),
         W::Call(key),
+        W::LocalSet(key_local),
         W::LocalGet(0),
         W::LocalGet(1),
         W::Call(chain),
+        W::LocalSet(chain_local),
     ]);
     attributes::load(class, 4, linker, code)?;
-    code.extend([W::Call(init), W::LocalGet(3)]);
-    Ok([&[PAYLOAD], attributes::LOCALS.as_slice()].concat())
+    code.push(W::LocalSet(attrs_local));
+    exceptions::open_catch(code);
+    code.extend([
+        W::StructNewDefault(wrapper),
+        W::LocalTee(3),
+        W::LocalGet(key_local),
+        W::LocalGet(chain_local),
+        W::LocalGet(attrs_local),
+        W::Call(init),
+        W::LocalGet(3),
+        W::Return,
+    ]);
+    exceptions::close_catch(code);
+    code.push(W::LocalSet(3));
+    for error in [Builtin::NullPointerException, Builtin::IllegalArgumentException] {
+        code.push(W::LocalGet(3));
+        let ty = linker.exception(error);
+        linker.type_test(ty, code);
+    }
+    code.extend([W::I32Or, W::If(BlockType::Empty)]);
+    code.extend(exceptions::new_throwable(
+        linker.exception(Builtin::Crypto(UnrecoverableEntry)),
+        W::LocalGet(3),
+        literal("Missing or invalid private key certificate chain", linker),
+        true,
+    ));
+    code.extend([
+        W::Throw(exceptions::TAG),
+        W::End,
+        W::LocalGet(3),
+        W::Throw(exceptions::TAG),
+    ]);
+    Ok([&[PAYLOAD], attributes::LOCALS.as_slice(), &[PAYLOAD; 3]].concat())
 }
 
 pub(super) fn set<R: Read + Seek>(

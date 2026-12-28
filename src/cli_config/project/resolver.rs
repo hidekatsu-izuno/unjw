@@ -328,46 +328,131 @@ impl Resolver {
     }
 }
 
-pub(super) fn resolve(
-    root: &Path,
-    repositories: Option<Vec<String>>,
-    deps: Dependencies,
-    management: &Dependencies,
-    lock_name: &str,
-    locked: bool,
-    offline: bool,
-) -> Result<Paths> {
-    let (paths, update) = prepare(
-        root,
-        repositories,
-        deps,
-        management,
-        lock_name,
-        locked,
-        offline,
-        None,
-    )?;
-    if let Some(file) = update {
-        file.persist(root.join(lock_name))?;
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Graph {
+    Application,
+    Tests,
+    Processors,
+}
+
+impl Graph {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Application => "unjw.lock",
+            Self::Tests => "unjw.lock (tests)",
+            Self::Processors => "unjw.lock (processors)",
+        }
     }
-    Ok(paths)
+}
+
+// Preserve the original application-only JSON layout. Each graph owns its
+// pins and classpath because Maven conflict resolution depends on its roots.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ProjectLock {
+    #[serde(flatten)]
+    application: Lock,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tests: Option<Lock>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    processors: Option<Lock>,
+    #[serde(skip)]
+    dirty: bool,
+}
+
+impl ProjectLock {
+    pub(super) fn read(root: &Path, locked: bool) -> Result<Self> {
+        match fs::read(root.join("unjw.lock")) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).context("reading unjw.lock")?),
+            Err(e) if !locked && e.kind() == std::io::ErrorKind::NotFound => Ok(Self {
+                dirty: true,
+                ..Self::default()
+            }),
+            Err(e) => Err(e).context("reading unjw.lock"),
+        }
+    }
+
+    pub(super) fn save(&self, root: &Path) -> Result<()> {
+        if self.dirty {
+            let mut file = tempfile::NamedTempFile::new_in(root)?;
+            serde_json::to_writer_pretty(&mut file, self)?;
+            writeln!(file)?;
+            file.persist(root.join("unjw.lock"))?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn prune(&mut self, tests: bool, processors: bool, locked: bool) -> Result<()> {
+        if (!tests && self.tests.is_some()) || (!processors && self.processors.is_some()) {
+            ensure!(!locked, "unjw.lock needs an update");
+            if !tests {
+                self.tests = None;
+            }
+            if !processors {
+                self.processors = None;
+            }
+            self.dirty = true;
+        }
+        Ok(())
+    }
+
+    fn take(&mut self, graph: Graph, locked: bool) -> Result<Lock> {
+        let prior = match graph {
+            Graph::Application => Some(std::mem::take(&mut self.application)),
+            Graph::Tests => self.tests.take(),
+            Graph::Processors => self.processors.take(),
+        };
+        ensure!(
+            !locked || prior.is_some(),
+            "{} needs an update",
+            graph.label()
+        );
+        self.dirty |= prior.is_none();
+        Ok(prior.unwrap_or_default())
+    }
+
+    pub(super) fn resolve(
+        &mut self,
+        root: &Path,
+        repositories: Option<Vec<String>>,
+        deps: Dependencies,
+        management: &Dependencies,
+        graph: Graph,
+        locked: bool,
+        offline: bool,
+        updates: Option<&Updates>,
+    ) -> Result<Paths> {
+        let previous = self.take(graph, locked)?;
+        let mut resolver = open(root, repositories, previous, locked, offline)?;
+        let original = updates.map(|plan| {
+            let original = resolver.previous.versions.clone();
+            plan.apply(graph, &mut resolver.previous.versions);
+            original
+        });
+        let paths = resolver.resolve(deps, management, None)?;
+        if let Some(original) = original {
+            resolver.previous.versions = original;
+        }
+        if resolver.previous != resolver.next {
+            ensure!(!locked, "{} needs an update", graph.label());
+            self.dirty = true;
+        }
+        match graph {
+            Graph::Application => self.application = resolver.next,
+            Graph::Tests => self.tests = Some(resolver.next),
+            Graph::Processors => self.processors = Some(resolver.next),
+        }
+        Ok(paths)
+    }
 }
 
 fn open(
     root: &Path,
     repositories: Option<Vec<String>>,
-    lock_name: &str,
+    previous: Lock,
     locked: bool,
     offline: bool,
 ) -> Result<Resolver> {
-    let lock = root.join(lock_name);
-    let previous = match fs::read(&lock) {
-        Ok(bytes) => {
-            serde_json::from_slice(&bytes).with_context(|| format!("reading {lock_name}"))?
-        }
-        Err(e) if !locked && e.kind() == std::io::ErrorKind::NotFound => Lock::default(),
-        Err(e) => return Err(e).with_context(|| format!("reading {lock_name}")),
-    };
     let mut repositories =
         repositories.unwrap_or_else(|| vec!["https://repo.maven.apache.org/maven2".into()]);
     for repo in &mut repositories {
@@ -407,7 +492,7 @@ fn open(
         metadata: HashMap::new(),
     };
     if offline && locked {
-        resolver.check_offline_lock(lock_name)?;
+        resolver.check_offline_lock("unjw.lock")?;
     }
     Ok(resolver)
 }
@@ -420,7 +505,13 @@ pub(super) fn default_version(
     key: &str,
     offline: bool,
 ) -> Result<Option<String>> {
-    let mut resolver = open(root, repositories, "unjw.lock", false, offline)?;
+    let mut resolver = open(
+        root,
+        repositories,
+        ProjectLock::read(root, false)?.application,
+        false,
+        offline,
+    )?;
     if resolver
         .management(management)?
         .contains_key(&Dependency::default().identity(key))
@@ -431,35 +522,4 @@ pub(super) fn default_version(
         .release(key)?
         .with_context(|| format!("no release metadata for {key}, specify {key}:version"))
         .map(Some)
-}
-
-pub(super) fn prepare(
-    root: &Path,
-    repositories: Option<Vec<String>>,
-    deps: Dependencies,
-    management: &Dependencies,
-    lock_name: &str,
-    locked: bool,
-    offline: bool,
-    updates: Option<&Updates>,
-) -> Result<(Paths, Option<tempfile::NamedTempFile>)> {
-    let lock = root.join(lock_name);
-    let mut resolver = open(root, repositories, lock_name, locked, offline)?;
-    let original = updates.map(|plan| {
-        let original = resolver.previous.versions.clone();
-        plan.apply(lock_name, &mut resolver.previous.versions);
-        original
-    });
-    let paths = resolver.resolve(deps, management, None)?;
-    if let Some(original) = original {
-        resolver.previous.versions = original;
-    }
-    if !lock.exists() || resolver.previous != resolver.next {
-        ensure!(!locked, "{lock_name} needs an update");
-        let mut file = tempfile::NamedTempFile::new_in(root)?;
-        serde_json::to_writer_pretty(&mut file, &resolver.next)?;
-        writeln!(file)?;
-        return Ok((paths, Some(file)));
-    }
-    Ok((paths, None))
 }

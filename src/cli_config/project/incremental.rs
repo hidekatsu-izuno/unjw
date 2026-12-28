@@ -1,4 +1,4 @@
-//! Reuse javac output only for inputs we can enumerate. Annotation processors,
+//! Reuse compiler output only for inputs we can enumerate. Annotation processors,
 //! compiler plug-ins, argument files and external source paths can have inputs
 //! invisible to the project and always require a clean compilation.
 use super::resolver::digest;
@@ -6,7 +6,6 @@ use anyhow::{Result, ensure};
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 fn append(data: &mut Vec<u8>, value: &[u8]) {
@@ -68,21 +67,19 @@ pub(super) fn key(
             _ => return Ok(None),
         }
     }
-    if ["JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS"]
-        .iter()
-        .any(|k| env::var_os(k).is_some())
-    {
-        return Ok(None);
-    }
-    let java = Command::new("java")
-        .args(["-XshowSettings:properties", "-version"])
-        .output()?;
-    if !java.status.success() {
-        return Ok(None);
-    }
     let mut data = Vec::new();
-    append(&mut data, include_bytes!("ProjectCompiler.java"));
-    append(&mut data, &java.stderr);
+    let meta = fs::metadata(env::current_exe()?)?;
+    append(&mut data, b"unjw-compiler-v1");
+    append(&mut data, env!("CARGO_PKG_VERSION").as_bytes());
+    append(&mut data, &meta.len().to_le_bytes());
+    append(
+        &mut data,
+        &meta
+            .modified()?
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+            .to_le_bytes(),
+    );
     append(&mut data, &serde_json::to_vec(&(args, release, preview))?);
     for path in files.iter().chain(deps) {
         hash_file(&mut data, path, path)?;

@@ -12,14 +12,14 @@ echo foo >src/main/resources/note
 echo '{"project":{"name":"app","mainClass":"App"},"compile":["--release","17"]}' >unjw.config.json
 recompile() {
     "$cli" jar --offline >log
-    grep -qx 'Running java' log
+    grep -qx 'Running unjw JavaCompiler' log
     java -jar build/app.jar >actual
     grep -qx "$1" actual
 }
 reuse() {
     "$cli" jar --offline --locked >log
     grep '^Reusing compiled classes ' log
-    if grep -qx 'Running java' log; then exit 1; fi
+    if grep -qx 'Running unjw JavaCompiler' log; then exit 1; fi
 }
 recompile 123
 cp build/app.jar first.jar
@@ -40,4 +40,4 @@ recompile 456
 sed -i s/17/21/ unjw.config.json
 recompile 456
 reuse
-echo 'PASS javac reuse and invalidation on source, output and compiler option changes'
+echo 'PASS compiler reuse and invalidation on source, output and compiler option changes'

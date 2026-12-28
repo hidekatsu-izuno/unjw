@@ -1011,7 +1011,7 @@ impl Builder {
                     tree.metadata.input_encoding = Some(encoding.clone());
                 }
                 tree.metadata.encoding = encoding.clone();
-                tree.metadata.standalone = standalone.unwrap_or(false);
+                tree.metadata.standalone = *standalone;
             }
             XmlEvent::ProcessingInstruction { target, content: Some(name) }
                 if self.reference_target.as_ref() == Some(target) =>
@@ -1336,7 +1336,7 @@ impl Xml {
             },
             doc::CHILD_ELEMENT_COUNT => tree.children(read)
                 .filter(|&id| tree.nodes[id].code() == doc::ELEMENT).count() as i32,
-            doc::DOM_STANDALONE => i32::from(tree.metadata.standalone),
+            doc::DOM_STANDALONE => i32::from(tree.metadata.standalone.unwrap_or(false)),
             doc::STRICT_ERROR_CHECKING => i32::from(tree.metadata.strict),
             doc::HAS_CHILDREN => i32::from(
                 entry.count != 0
@@ -1486,7 +1486,7 @@ impl Xml {
                     return Ok(0);
                 }
                 doc::DOM_STANDALONE_ON | doc::DOM_STANDALONE_OFF => {
-                    tree.metadata.standalone = op == doc::DOM_STANDALONE_ON;
+                    tree.metadata.standalone = Some(op == doc::DOM_STANDALONE_ON);
                     return Ok(0);
                 }
                 doc::DOM_RENAME => {

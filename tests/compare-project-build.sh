@@ -148,6 +148,18 @@ sed -i '/"compile":/a\  "wasm":["--split-jar","shared-1.jar"],' unjw.config.json
 test -s build/demo.libs/shared-1.wasm
 "$cli" run --allow-dir "" build/demo.wasm >actual
 diff -u expected actual
+if [[ $(uname -s) == Linux ]]; then
+    # A changed main module needs a fresh artifact, followed by reuse.
+    "$cli" aot build/demo.wasm >split
+    sed -i 's/main-ran-/changed-/' src/main/java/example/Main.java
+    "$cli" build --offline --locked >changed
+    grep -E '^AOT created .*demo\.wasm$' changed
+    "$cli" aot build/demo.wasm >repeat
+    grep -E '^AOT reused .*demo\.wasm$' repeat
+    grep -E '^AOT reused .*shared-1' repeat
+    "$cli" run --allow-dir "" build/demo.wasm >actual
+    grep -qx changed-resolved actual
+fi
 echo corrupt >>repo/demo/shared/1/shared-1.jar
 if "$cli" build --offline --locked >out 2>error; then exit 1; fi
 grep 'checksum mismatch' error

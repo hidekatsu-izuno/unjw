@@ -34,7 +34,7 @@ fn precompile_inner(path: &Path, directory: Option<&Path>, stderr: bool) -> Resu
         !component && archive::stack_trace::section(&bytes).is_some(),
     )?;
     let populate = |name: &str, data: &[u8]| -> Result<()> {
-        let created = cache.directory.load(
+        let (created, path) = cache.directory.load(
             &engine,
             data,
             if component { b"component" } else { b"module" },
@@ -47,12 +47,13 @@ fn precompile_inner(path: &Path, directory: Option<&Path>, stderr: bool) -> Resu
             },
             |artifact| {
                 let created = artifact.created;
+                let path = artifact.path();
                 if component {
                     artifact.component(&engine)?;
                 } else {
                     artifact.module(&engine)?;
                 }
-                Ok(created)
+                Ok((created, path))
             },
             |_| {
                 Err(wasmtime::format_err!(
@@ -65,6 +66,13 @@ fn precompile_inner(path: &Path, directory: Option<&Path>, stderr: bool) -> Resu
             eprintln!("AOT {action} {name}");
         } else {
             println!("AOT {action} {name}");
+        }
+        if let Some(path) = path {
+            if stderr {
+                eprintln!("AOT cache {}", path.display());
+            } else {
+                println!("AOT cache {}", path.display());
+            }
         }
         Ok(())
     };

@@ -163,6 +163,7 @@ pub(super) struct Classes<R> {
     remap_servlet: bool,
     pub(super) jakarta_aliases: Option<JakartaAliases>,
     json_provider_declared: Option<bool>,
+    rest_multipart_possible: Option<bool>,
     json_provider_possible: Option<bool>,
     indices: HashMap<String, u32>,
     verification_types: HashMap<String, u32>,
@@ -251,6 +252,7 @@ impl<R: Read + Seek> Classes<R> {
             remap_servlet: false,
             jakarta_aliases: None,
             json_provider_declared: None,
+            rest_multipart_possible: None,
             json_provider_possible: None,
             indices: HashMap::from([(OBJECT_NAME.to_owned(), OBJECT)]),
             verification_types: HashMap::new(),
@@ -1334,6 +1336,7 @@ impl<R: Read + Seek> Classes<R> {
             None
         };
         self.json_provider_declared = None;
+        self.rest_multipart_possible = None;
         self.json_provider_possible = None;
     }
 
@@ -1505,6 +1508,25 @@ impl<R: Read + Seek> Classes<R> {
         let names = self.classpath_class_names();
         names.is_empty() || names.len() > 128
             || names.into_iter().any(|name| self.requires_class_lookup(&name, Some(spi)))
+    }
+
+    // Avoid linking the EntityPart builder for simple REST applications.
+    pub(super) fn may_use_rest_multipart(&mut self) -> bool {
+        if let Some(possible) = self.rest_multipart_possible {
+            return possible;
+        }
+        if !self.archive_linkage_enabled() || crate::wasm::split::enabled() {
+            return true;
+        }
+        let names = self.classpath_class_names();
+        let possible = names.is_empty()
+            || names.len() > 128
+            || names.into_iter().any(|name| {
+                self.bean_file(&name)
+                    .is_none_or(|f| f.references_entity_parts())
+            });
+        self.rest_multipart_possible = Some(possible);
+        possible
     }
 
     pub(super) fn can_configure_json_provider(&mut self) -> bool {

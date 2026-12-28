@@ -32,7 +32,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
 }
 
 use crate::runtime_cli::archive::GuestRef as Guest;
-type Resolve = TypedFunc<(Guest, Guest, Guest, Guest, Guest, Guest), Guest>;
+type Resolve = TypedFunc<(Guest, Guest, Guest, Guest, Guest, Guest, Guest), Guest>;
 
 struct Bridge {
     resolver: Guest,
@@ -58,6 +58,15 @@ impl Bridge {
         caller: &mut Caller<'_, T>,
         request: &Request,
     ) -> Result<Option<Resource>> {
+        self.request(caller, request, false)
+    }
+
+    fn request<T: 'static>(
+        &mut self,
+        caller: &mut Caller<'_, T>,
+        request: &Request,
+        external_subset: bool,
+    ) -> Result<Option<Resource>> {
         let mut scope = RootScope::new(caller);
         let expanded = absolute(request.base.as_deref(), &request.system);
         let mut arg =
@@ -67,8 +76,9 @@ impl Bridge {
             self.resolver,
             request.public.as_deref().map(&mut arg).transpose()?,
             request.base.as_deref().map(&mut arg).transpose()?,
-            Some(arg(&request.system)?),
-            Some(arg(&expanded)?),
+            if external_subset { None } else { Some(arg(&request.system)?) },
+            if external_subset { None } else { Some(arg(&expanded)?) },
+            Some(arg(&request.name)?),
         );
         if let Some(error) = self.resolve.call(&mut scope, args)? {
             self.exception = Some(error.to_owned_rooted(&mut scope)?);
@@ -269,7 +279,7 @@ impl Entities {
         let (mut dt, _, offset) = header(xml, false).ok_or_else(invalid)?;
         dt.system = None;
         let end = offset + dt.subset.as_ref().map_or(0, |text| text.len() + 2);
-        let (expanded, table) = parameters::load(&dt, None, &mut |_| None, Some(&mut notify))
+        let (expanded, table) = parameters::load(&dt, None, &mut |_| None, Some(&mut notify), None)
             .ok_or_else(invalid)?
             .detach();
         dt.read_subset(&expanded)?;
@@ -329,8 +339,9 @@ impl SaxResolver {
         chars: GuestArray,
         xml: &mut Vec<u8>,
         defaults: &mut Defaults,
+        root: Option<String>,
         mut notify: Option<impl FnMut(bool, &str) -> Option<()>>,
-    ) -> Result<Expansion<Entities>> {
+    ) -> Result<Expansion<Option<Entities>>> {
         use wasmtime::{ArrayRef, ArrayRefPre, Val};
         let mut context = caller();
         let host = &mut *context;
@@ -356,6 +367,36 @@ impl SaxResolver {
             remaining: 16 * 1024 * 1024,
         };
         drop(context);
+        let implicit = root.is_some();
+        let (mut dt, offset) = if let Some(name) = root {
+            (Declaration::new(doc::XML_DOCTYPE, name), 0)
+        } else if let Some((dt, _, offset)) = header(xml, false) {
+            (dt, offset)
+        } else {
+            return Ok(Expansion::Invalid);
+        };
+        let base = base.map(Arc::from);
+        let mut supplied = None;
+        if dt.system.is_none() {
+            let request = Request {
+                name: dt.name.clone(),
+                system: String::new(),
+                base: base.clone(),
+                public: None,
+            };
+            let resource = bridge.request(&mut *caller(), &request, true)?;
+            if let Some(e) = bridge.exception.take() {
+                return Ok(Expansion::Exception(e));
+            }
+            let Some(resource) = resource else {
+                return Ok(Expansion::Invalid);
+            };
+            if resource.ids.is_some() {
+                supplied = Some(resource);
+            } else if implicit {
+                return Ok(Expansion::Value(None));
+            }
+        }
         let mut failure = None;
         let mut load = |request: &Request| match bridge.load(&mut *caller(), request) {
             Ok(resource) => resource,
@@ -364,15 +405,13 @@ impl SaxResolver {
                 None
             }
         };
-        let Some((mut dt, _, offset)) = header(xml, false) else {
-            return Ok(Expansion::Invalid);
-        };
         let end = offset + dt.subset.as_ref().map_or(0, |text| text.len() + 2);
         let result = parameters::load(
             &dt,
-            base.map(Arc::from),
+            base,
             &mut load,
             notify.as_mut().map(|f| f as &mut parameters::Notify<'_>),
+            supplied,
         )
         .map(|v| v.detach());
         if let Some(error) = failure {
@@ -388,16 +427,18 @@ impl SaxResolver {
             return Ok(Expansion::Invalid);
         }
         *defaults = Some(dt.attributes);
-        xml.splice(
-            offset..end,
-            std::iter::once(b'[')
-                .chain(expanded.bytes())
-                .chain(std::iter::once(b']')),
-        );
-        Ok(Expansion::Value(Entities {
+        if !implicit {
+            xml.splice(
+                offset..end,
+                std::iter::once(b'[')
+                    .chain(expanded.bytes())
+                    .chain(std::iter::once(b']')),
+            );
+        }
+        Ok(Expansion::Value(Some(Entities {
             bridge: Some(bridge),
             table,
             stream: parameters::Stream::default(),
-        }))
+        })))
     }
 }

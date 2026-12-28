@@ -6,7 +6,7 @@ pub(in crate::cli_config::project) struct Updates {
     query: Resolver,
     latest: bool,
     floating: HashSet<(String, String)>,
-    pins: HashMap<String, BTreeMap<String, String>>,
+    pins: HashMap<Graph, BTreeMap<String, String>>,
     changes: BTreeSet<(String, String, String, String)>,
     unavailable: BTreeSet<String>,
     newer: BTreeSet<(String, String, String)>,
@@ -19,7 +19,13 @@ impl Updates {
         offline: bool,
         latest: bool,
     ) -> Result<Self> {
-        let mut query = open(root, repositories, "unjw.lock", false, offline)?;
+        let mut query = open(
+            root,
+            repositories,
+            ProjectLock::read(root, false)?.application,
+            false,
+            offline,
+        )?;
         // Metadata lookups must ignore existing pins, while actual downloads
         // continue to verify immutable files against their original hashes.
         query.previous.versions.clear();
@@ -71,13 +77,13 @@ impl Updates {
         if self.floating.is_empty() {
             return Ok(());
         }
-        for name in ["unjw.lock", "unjw.test.lock", "unjw.processors.lock"] {
-            let path = self.query.root.join(name);
-            if !path.try_exists()? {
-                continue;
-            }
-            let lock: Lock = serde_json::from_slice(&fs::read(path)?)
-                .with_context(|| format!("reading {name}"))?;
+        let project = ProjectLock::read(&self.query.root, false)?;
+        for (graph, lock) in [
+            (Graph::Application, Some(project.application)),
+            (Graph::Tests, project.tests),
+            (Graph::Processors, project.processors),
+        ] {
+            let Some(lock) = lock else { continue };
             for (pin, current) in lock.versions {
                 let mut parts = pin.splitn(3, ':');
                 let (Some(group), Some(artifact), Some(spec)) =
@@ -130,9 +136,9 @@ impl Updates {
                     .context("missing refreshed Maven version")?;
                 if version::compare(next, &current).is_gt() && !next.ends_with("-SNAPSHOT") {
                     self.changes
-                        .insert((key, current, next.clone(), name.into()));
+                        .insert((key, current, next.clone(), graph.label().into()));
                     self.pins
-                        .entry(name.into())
+                        .entry(graph)
                         .or_default()
                         .insert(pin, next.clone());
                 }
@@ -141,8 +147,8 @@ impl Updates {
         Ok(())
     }
 
-    pub(super) fn apply(&self, name: &str, pins: &mut BTreeMap<String, String>) {
-        if let Some(changes) = self.pins.get(name) {
+    pub(super) fn apply(&self, graph: Graph, pins: &mut BTreeMap<String, String>) {
+        if let Some(changes) = self.pins.get(&graph) {
             pins.extend(changes.clone());
         }
     }

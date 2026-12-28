@@ -468,6 +468,16 @@ fn body(tree: &Tree, parent: Id, depth: usize, index: &sets::Index) -> Option<Ve
     Some(result)
 }
 
+// Resolve exclusions in the declaring module, before namespace bindings
+// from other stylesheets can mask an undeclared prefix.
+fn valid_exclusions(tree: &Tree, root: Id) -> bool {
+    attr(tree, root, "exclude-result-prefixes").is_none_or(|list| {
+        list.split_ascii_whitespace().all(|prefix| {
+            prefix == "#default" || pattern::namespace(tree, root, prefix).is_some()
+        })
+    })
+}
+
 impl Sheet {
     fn compile(xml: &Xml) -> Option<Self> {
         xml.with_tree(|at, tree| {
@@ -506,6 +516,7 @@ impl Sheet {
         }
         if !matches!(instruction(tree, root)?, "stylesheet" | "transform")
             || attr(tree, root, "version")? != "1.0"
+            || !valid_exclusions(tree, root)
         {
             return None;
         }
@@ -527,7 +538,7 @@ impl Sheet {
             }
             match instruction(tree, id)? {
                 kind @ ("strip-space" | "preserve-space") => {
-                    sheet.space.declare(tree, id, kind == "strip-space")?
+                    sheet.space.declare(tree, id, precedence, kind == "strip-space")?
                 }
                 "key" => {
                     let (name, declaration) = keys::Declaration::compile(tree, id)?;

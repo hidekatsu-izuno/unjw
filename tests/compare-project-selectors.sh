@@ -58,8 +58,8 @@ done
 cmp original unjw.config.json
 python3 - <<'PY'
 import json
-for name, modules in [('unjw.lock',['api','peer']),('unjw.test.lock',['api','peer','test']),('unjw.processors.lock',['tool'])]:
-    lock=json.load(open(name))
+project=json.load(open('unjw.lock'))
+for lock, modules in [(project,['api','peer']),(project['tests'],['api','peer','test']),(project['processors'],['tool'])]:
     assert lock['versions']=={'demo:'+m+':latest':'3' for m in modules}, lock
     assert {x['path'].split('/')[-1] for x in lock['classpath']}=={m+'-3.jar' for m in modules}
     assert 'blocked' not in str(lock)

@@ -255,6 +255,8 @@ pub(super) fn exact_mirror<R: Read + Seek>(
     field(handle, TARGET, slot, code);
     code.push(W::LocalSet(mirror));
     special::is_conflict(handle, slot, code);
+    member::static_pair(handle, slot, code);
+    code.push(W::I32Or);
     let pair = linker.classes.load("[Ljava/lang/Object;")?;
     code.extend([
         W::If(BlockType::Empty),

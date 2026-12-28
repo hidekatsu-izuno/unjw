@@ -218,6 +218,48 @@ public class OptionalSwingRegressions {
             throw new AssertionError("row width after all-rows event");
     }
 
+    // JDK-6220090, JDK-6463646, JDK-6583583
+    static void modelBoundaries() throws Exception {
+        DefaultTableModel model = new DefaultTableModel(1, 2);
+        model.getDataVector().get(0).setSize(1);
+        int[] events = {0};
+        model.addTableModelListener(event -> {
+            if (event == null || event.getFirstRow() != 0 || event.getLastRow() != Integer.MAX_VALUE)
+                throw new AssertionError("missing all-rows event");
+            events[0]++;
+        });
+        model.newRowsAdded(null);
+        if (events[0] != 1 || model.getDataVector().get(0).size() != 2)
+            throw new AssertionError("null rows event");
+
+        GapContent content = new GapContent();
+        content.insertString(0, "a");
+        try {
+            content.insertString(content.length(), "b");
+            throw new AssertionError("inserted after implied newline");
+        } catch (BadLocationException expected) {
+            if (!"a\n".equals(content.getString(0, content.length()))) throw new AssertionError();
+        }
+
+        checkNumber(Long.MAX_VALUE, -2, RowFilter.ComparisonType.BEFORE);
+        checkNumber(1, 1.5, RowFilter.ComparisonType.AFTER);
+        checkNumber(9007199254740992d, 9007199254740993L, RowFilter.ComparisonType.AFTER);
+        checkNumber(java.math.BigInteger.ONE.shiftLeft(1100), Double.POSITIVE_INFINITY,
+                RowFilter.ComparisonType.AFTER);
+        checkNumber(java.math.BigDecimal.TEN, 10L, RowFilter.ComparisonType.EQUAL);
+    }
+
+    static void checkNumber(Number limit, Number value, RowFilter.ComparisonType type) {
+        RowFilter.Entry<Object, Integer> entry = new RowFilter.Entry<>() {
+            public Object getModel() { return this; }
+            public int getValueCount() { return 1; }
+            public Object getValue(int i) { return value; }
+            public Integer getIdentifier() { return 0; }
+        };
+        if (!RowFilter.numberFilter(type, limit).include(entry))
+            throw new AssertionError(value + " " + type + " " + limit);
+    }
+
     // JDK-4406437
     static void defaultKit() {
         int[] installs = {0};
@@ -253,6 +295,7 @@ public class OptionalSwingRegressions {
         SwingUtilities.invokeAndWait(() -> {
             try {
                 newRows();
+                modelBoundaries();
                 defaultKit();
                 listMarkers();
                 propertyChanges();

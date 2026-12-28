@@ -37,6 +37,28 @@ pub(super) fn discover(
 ) -> Result<Arc<[Mapper]>> {
     let mut chosen = BTreeMap::<String, (i32, String)>::new();
     for class in providers {
+        // EntityPart discovers these providers in the guest. A class that
+        // also implements a filter must still go through the strict check.
+        if class.super_class.as_deref() == Some("java/lang/Object")
+            && !class.interfaces.is_empty()
+            && class.interfaces.iter().all(|name| matches!(
+                name.as_str(),
+                "jakarta/ws/rs/ext/MessageBodyReader" | "jakarta/ws/rs/ext/MessageBodyWriter"
+            ))
+        {
+            ensure!(
+                class.access & (PUBLIC | ABSTRACT) == PUBLIC
+                    && class.methods.iter().any(|m| {
+                        m.name == "<init>" && m.descriptor == "()V" && m.access & PUBLIC != 0
+                    }),
+                "REST entity provider requires a public no-arg constructor: {}",
+                class.name
+            );
+            for contract in &class.interfaces {
+                mapper::argument(&class, std::iter::empty(), contract)?;
+            }
+            continue;
+        }
         let error = exception(&class, &mut load)?;
         let priority = mapper::priority(&class)?;
         let candidate = (priority, class.name);

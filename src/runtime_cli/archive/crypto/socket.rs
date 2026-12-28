@@ -1013,6 +1013,7 @@ impl Socket {
 struct Listener {
     common: Common,
     listener: Mutex<Option<Arc<TcpListener>>>,
+    rest: OnceLock<Box<standalone::Receivers>>,
     local: SyncMutex<Option<SocketAddr>>,
 }
 
@@ -1166,6 +1167,9 @@ impl Endpoint {
                         common.closed.send_replace(true);
                         in_tokio(async {
                             listener.listener.lock().await.take();
+                            if let Some(readers) = listener.rest.get() {
+                                readers.lock().await.shutdown().await;
+                            }
                         });
                     }
                 }
@@ -1433,6 +1437,7 @@ pub(super) fn link<T: 'static>(
                 Endpoint::Listener(Listener {
                     common: Common::new(configuration),
                     listener: Mutex::new(None),
+                    rest: OnceLock::new(),
                     local: SyncMutex::new(None),
                 })
             };

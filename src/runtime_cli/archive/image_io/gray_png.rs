@@ -26,7 +26,7 @@ pub(super) static DEFAULT_PALETTE: std::sync::LazyLock<[u8; 768]> =
         palette
     });
 
-// PNG tRNS is compared against the destination sample after rescaling.
+// PNG tRNS stores the transparent sample at the source bit depth.
 // Keep the source depth for packed 1/2/4-bit rows.
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
@@ -48,8 +48,9 @@ impl Layout {
 
     pub fn sample(self, row: &[u8], x: usize, target: i32) -> i32 {
         if let Some((source, key)) = self.key {
-            let gray = Samples::scale(source, Samples::row_sample(source, row, x), target);
-            let alpha = if gray == key {
+            let sample = Samples::row_sample(source, row, x);
+            let gray = Samples::scale(source, sample, target);
+            let alpha = if sample == key {
                 0
             } else if self.kind == GRAY_ALPHA16 {
                 65535

@@ -66,6 +66,9 @@ public class RestWriterProbe {
             if (request.hasProperty("token")) throw new AssertionError("shared properties");
             request.setProperty("token", "start");
             OutputStream out = request.getEntityStream();
+            if (request.getEntity() instanceof Payload &&
+                    (request.getEntityType() != Payload.class || request.getEntityClass() != Payload.class))
+                throw new AssertionError("entity metadata");
             if (out != request.getEntityStream()) throw new AssertionError("changed stream");
             out.write('[');
             request.setEntityStream(new BufferedOutputStream(out));
@@ -131,7 +134,8 @@ public class RestWriterProbe {
             if (!"filtered".equals(wrapped.request().post(Entity.entity("plain", "application/probe"), String.class)))
                 throw new AssertionError("wrapped default");
             target.register(new Wrap()).register(new Inner(), 20).register(new Outer(), 10);
-            Payload reply = target.request().post(Entity.entity(new Payload("wrapped"), "application/probe"), Payload.class);
+            Payload reply = target.request().post(Entity.entity(
+                new GenericEntity<Payload>(new Payload("wrapped"), Payload.class), "application/probe"), Payload.class);
             if (!"read:filtered".equals(reply.text)) throw new AssertionError("wrapped custom");
             wrapped.register(new Inner(), 20).register(new Outer(), 10);
             if (!"read:filtered".equals(wrapped.request().post(Entity.entity("plain", "application/probe"), String.class)))
@@ -140,6 +144,26 @@ public class RestWriterProbe {
                 InputStream data = response.readEntity(InputStream.class);
                 if (!(data instanceof BufferedInputStream) || data.read() != 'f')
                     throw new AssertionError("wrapped stream prematurely closed");
+            }
+            WebTarget direct = client.target(args[0]).register(new WriterInterceptor() {
+                public void aroundWriteTo(WriterInterceptorContext ctx) throws IOException {
+                    if (ctx.hasProperty("written")) throw new AssertionError("property leak");
+                    ctx.setProperty("written", "ok");
+                    ctx.setMediaType(MediaType.valueOf("application/probe"));
+                    ctx.getOutputStream().write('!');
+                    ctx.proceed();
+                }
+            }).register(new ReaderInterceptor() {
+                public Object aroundReadFrom(ReaderInterceptorContext ctx) throws IOException {
+                    if (!"ok".equals(ctx.getProperty("written"))) throw new AssertionError("chain properties");
+                    ctx.setInputStream(new ByteArrayInputStream(new byte[] {65, 66}));
+                    return ctx.proceed();
+                }
+            });
+            Invocation binary = direct.request().buildPost(Entity.entity(new byte[] {67}, "application/octet-stream"));
+            for (int i=0; i<2; i++) {
+                byte[] response = binary.invoke(byte[].class);
+                if (response.length != 2 || response[1] != 66) throw new AssertionError("binary chain");
             }
             wrapped.register(new WriterInterceptor() {
                 public void aroundWriteTo(WriterInterceptorContext ctx) throws IOException {

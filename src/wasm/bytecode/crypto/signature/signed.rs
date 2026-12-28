@@ -110,6 +110,26 @@ impl Method {
                     LocalTee(2),
                     LocalGet(1),
                     Call(new_stream),
+                ]);
+                if l.classes.target_release() >= 9 {
+                    field(id, super::super::SIGNED_OBJECT_FILTER, 0, c);
+                    c.extend([
+                        LocalTee(1),
+                        RefIsNull,
+                        I32Eqz,
+                        If(BlockType::Empty),
+                        LocalGet(2),
+                        LocalGet(1),
+                        Call(virtual_call(
+                            input,
+                            "setObjectInputFilter",
+                            "(Ljava/io/ObjectInputFilter;)V",
+                            l,
+                        )?),
+                        End,
+                    ]);
+                }
+                c.extend([
                     LocalGet(2),
                     Call(virtual_call(
                         input,

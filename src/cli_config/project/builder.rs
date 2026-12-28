@@ -7,7 +7,7 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    process::{Command, ExitCode},
+    process::ExitCode,
 };
 
 pub(crate) fn build(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
@@ -74,26 +74,15 @@ pub(super) fn sources(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn tool(command: &mut Command) -> Result<()> {
-    run_tool(command, false)
+mod archive;
+mod processing;
+
+fn text(path: &Path) -> Result<String> {
+    Ok(path.to_str().context("expected a UTF-8 path")?.to_owned())
 }
 
-fn run_tool(command: &mut Command, stderr: bool) -> Result<()> {
-    let name = command.get_program().to_owned();
-    if stderr {
-        eprintln!("Running {}", name.to_string_lossy());
-    } else {
-        println!("Running {}", name.to_string_lossy());
-    }
-    let status = command
-        .status()
-        .with_context(|| format!("starting {} (a JDK is required)", name.to_string_lossy()))?;
-    ensure!(
-        status.success(),
-        "{} failed with {status}",
-        name.to_string_lossy()
-    );
-    Ok(())
+fn compile(args: &[String]) -> Result<()> {
+    crate::runtime_cli::project::compile_sources(args)
 }
 
 pub(super) fn resolve_release(options: &[OsString]) -> Result<(String, bool)> {
@@ -164,40 +153,7 @@ pub(super) fn compile_java(
     };
     let mut classes = classes_dir;
     fs::create_dir(&classes)?;
-    let mut javac = compiler(work)?;
-    if !compile_options.iter().any(|s| {
-        s == "--release"
-            || s.starts_with("--release=")
-            || matches!(s.as_str(), "-source" | "--source" | "-target" | "--target")
-    }) {
-        javac.args(["--release", release]);
-    }
-    if !compile_options.iter().any(|s| s == "-encoding") {
-        javac.args(["-encoding", "UTF-8"]);
-    }
     validate_compile_options(compile_options)?;
-    javac.args(compile_options).arg("-d").arg(&classes);
-    if let Some(path) = processor_path {
-        fs::create_dir(&generated_dir)?;
-        javac
-            .arg("-processorpath")
-            .arg(path)
-            .arg("-processor")
-            .arg(processors.join(","))
-            .arg("-s")
-            .arg(&generated_dir);
-    } else {
-        javac.arg("-proc:none");
-    }
-    if preview && !compile_options.iter().any(|s| s == "--enable-preview") {
-        javac.arg("--enable-preview");
-    }
-    // An empty class path must not implicitly include the caller's directory.
-    javac.arg("-classpath").arg(if classpath.is_empty() {
-        classes.clone().into_os_string()
-    } else {
-        env::join_paths(classpath)?
-    });
     if let (Some(cache), Some(key)) = (cache, key.as_deref())
         && incremental::reuse(cache, key)
     {
@@ -208,7 +164,47 @@ pub(super) fn compile_java(
             println!("Reusing compiled classes {}", classes.display());
         }
     } else {
-        run_tool(javac.args(files), stderr)?;
+        if stderr {
+            eprintln!("Running unjw JavaCompiler");
+        } else {
+            println!("Running unjw JavaCompiler");
+        }
+        let mut args = compile_options.to_vec();
+        if !args.iter().any(|s| {
+            s.starts_with("--release=")
+                || matches!(
+                    s.as_str(),
+                    "--release" | "-source" | "--source" | "-target" | "--target"
+                )
+        }) {
+            args.extend(["--release".into(), release.into()]);
+        }
+        let mut inputs = files.to_vec();
+        if let Some(path) = processor_path {
+            let mut model_args: Vec<_> = args.iter().filter(|s| !s.starts_with("-A")).cloned().collect();
+            model_args.extend(["-classpath".into(), text(Path::new(&env::join_paths(classpath)?))?]);
+            for file in files {
+                model_args.push(text(file)?);
+            }
+            let model = crate::runtime_cli::project::source_model(&model_args)?;
+            processing::run(
+                work, &generated_dir, &classes, path, processors, &args, &model, classpath,
+            )?;
+            args.retain(|arg| !arg.starts_with("-A"));
+            sources(&generated_dir, &mut inputs)?;
+            inputs.sort();
+        }
+        let cp = env::join_paths(std::iter::once(&classes).chain(classpath))?;
+        args.extend([
+            "-d".into(),
+            text(&classes)?,
+            "-classpath".into(),
+            text(Path::new(&cp))?,
+        ]);
+        for file in inputs {
+            args.push(text(&file)?);
+        }
+        compile(&args)?;
         if let (Some(cache), Some(key)) = (cache, key.as_deref()) {
             classes = incremental::save(cache, work, &classes, key)?;
         }
@@ -271,22 +267,13 @@ pub(super) fn pack_jar(
     jar_options: &[String],
     classes: &Path,
     resources: &Path,
-    stderr: bool,
 ) -> Result<()> {
-    let mut pack = Command::new("jar");
-    pack.args(["--create", "--file"])
-        .arg(staged)
-        .arg("--manifest")
-        .arg(manifest)
-        .arg("--date=1980-01-01T00:00:02Z")
-        .args(jar_options)
-        .arg("-C")
-        .arg(classes)
-        .arg(".");
-    if resources.is_dir() {
-        pack.arg("-C").arg(resources).arg(".");
-    }
-    run_tool(&mut pack, stderr)
+    archive::write(
+        staged,
+        &fs::read_to_string(manifest)?,
+        jar_options,
+        &[classes, resources],
+    )
 }
 
 pub(super) fn aot_directory(options: &[String]) -> Result<Option<PathBuf>> {
@@ -336,30 +323,34 @@ fn execute(
     ensure!(!files.is_empty(), "no Java sources in src/main/java");
     let (application, tools, processors) =
         super::build_dependencies(cfg.dependencies, cfg.dev_dependencies)?;
+    let mut lock = resolver::ProjectLock::read(&root, locked)?;
     let processor_path = if tools.0.is_empty() {
         None
     } else {
-        let libs = resolver::resolve(
+        let libs = lock.resolve(
             &root,
             cfg.build.repositories.clone(),
             tools,
             &cfg.management,
-            "unjw.processors.lock",
+            resolver::Graph::Processors,
             locked,
             offline,
+            None,
         )?;
         ensure!(!libs.runtime.is_empty(), "empty annotation processor path");
         Some(env::join_paths(libs.runtime)?)
     };
-    let deps = resolver::resolve(
+    let deps = lock.resolve(
         &root,
         cfg.build.repositories,
         application,
         &cfg.management,
-        "unjw.lock",
+        resolver::Graph::Application,
         locked,
         offline,
+        None,
     )?;
+    lock.save(&root)?;
     let out = root.join(cfg.build.output_dir.unwrap_or_else(|| "build".into()));
     fs::create_dir_all(&out)?;
     let work = tempfile::tempdir_in(&out)?;
@@ -417,7 +408,6 @@ fn execute(
         &cfg.jar,
         &classes,
         &root.join("src/main/resources"),
-        false,
     )?;
     let mut attachments = Vec::new();
     if extras.sources || extras.javadoc {
@@ -445,27 +435,17 @@ fn execute(
                 .windows(2)
                 .find(|v| v[0] == "-encoding")
                 .map_or("UTF-8", |v| v[1].as_str());
-            let classpath = env::join_paths(std::iter::once(&classes).chain(&deps.compile))?;
-            let mut javadoc = Command::new("javadoc");
-            javadoc
-                .args([
-                    "-quiet",
-                    "-notimestamp",
-                    "--release",
-                    release,
-                    "-encoding",
-                    encoding,
-                    "-docencoding",
-                    "UTF-8",
-                    "-classpath",
-                ])
-                .arg(classpath)
-                .arg("-d")
-                .arg(&doc);
-            if preview {
-                javadoc.arg("--enable-preview");
+            fs::create_dir(&doc)?;
+            let mut args = vec![
+                "-d".to_owned(),
+                text(&doc)?,
+                "-encoding".into(),
+                encoding.into(),
+            ];
+            for file in &files {
+                args.push(text(file)?);
             }
-            tool(javadoc.args(&files))?;
+            crate::runtime_cli::project::document_sources(&args)?;
             attachments.push(attachment(work.path(), &doc, "javadoc")?);
         }
     }
@@ -516,14 +496,6 @@ fn execute(
     Ok(())
 }
 
-fn compiler(directory: &Path) -> Result<Command> {
-    let source = directory.join("ProjectCompiler.java");
-    fs::write(&source, include_bytes!("ProjectCompiler.java"))?;
-    let mut java = Command::new("java");
-    java.arg(source);
-    Ok(java)
-}
-
 fn explicit(args: impl Iterator<Item = OsString>) -> Result<(Config, Vec<OsString>), String> {
     let mut file = None;
     let mut rest = vec![];
@@ -547,19 +519,15 @@ fn explicit(args: impl Iterator<Item = OsString>) -> Result<(Config, Vec<OsStrin
 
 pub(crate) fn compile_sources(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
     let (cfg, rest) = explicit(args)?;
-    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let status = compiler(dir.path())
-        .map_err(|e| e.to_string())?
-        .args(cfg.compile)
-        .args(rest)
-        .status()
-        .map_err(|e| format!("starting JavaCompiler: {e}"))?;
-    Ok(ExitCode::from(
-        status
-            .code()
-            .and_then(|n| u8::try_from(n).ok())
-            .unwrap_or(1),
-    ))
+    let mut args = cfg.compile;
+    for arg in rest {
+        args.push(
+            arg.into_string()
+                .map_err(|_| "expected UTF-8 compiler arguments")?,
+        );
+    }
+    compile(&args).map_err(|e| format!("{e:#}"))?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn precompile(wasm: &Path, options: &[String]) -> Result<()> {
@@ -604,13 +572,6 @@ fn attachment(
     classifier: &'static str,
 ) -> Result<(&'static str, PathBuf)> {
     let file = work.join(format!("{classifier}.jar"));
-    tool(
-        Command::new("jar")
-            .args(["--create", "--file"])
-            .arg(&file)
-            .args(["--date=1980-01-01T00:00:02Z", "-C"])
-            .arg(tree)
-            .arg("."),
-    )?;
+    archive::write(&file, "Manifest-Version: 1.0\n", &[], &[tree])?;
     Ok((classifier, file))
 }

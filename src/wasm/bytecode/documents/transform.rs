@@ -947,7 +947,7 @@ pub(super) fn resolve_entity<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let (resolver, public, base, system, absolute) = (1, 2, 3, 4, 5);
-    let (resolved, value) = (6, 7);
+    let (name, resolved, value) = (6, 7, 8);
     exceptions::open_catch(code);
     code.push(W::LocalGet(resolver));
     let resolver2 = linker
@@ -956,10 +956,26 @@ pub(super) fn resolve_entity<R: Read + Seek>(
     linker.type_test(resolver2, code);
     code.extend([
         W::If(BlockType::Result(PAYLOAD)),
+        // A null absolute URI identifies a request for an optional
+        // external subset. The name argument carries the root name.
+        W::LocalGet(absolute),
+        W::RefIsNull,
+        W::If(BlockType::Result(PAYLOAD)),
         W::LocalGet(resolver),
-        NONE,
     ]);
-    for arg in [public, base, system] {
+    wrap_string(name, linker, code);
+    wrap_string(base, linker, code);
+    code.extend([
+        W::Call(virtual_call(
+            Builtin::Document(SaxEntityResolver2),
+            "getExternalSubset",
+            super::sax::RESOLVE_ENTITY,
+            linker,
+        )?),
+        W::Else,
+        W::LocalGet(resolver),
+    ]);
+    for arg in [name, public, base, system] {
         wrap_string(arg, linker, code);
     }
     code.extend([
@@ -969,6 +985,12 @@ pub(super) fn resolve_entity<R: Read + Seek>(
             super::sax::RESOLVE_ENTITY2,
             linker,
         )?),
+        W::End,
+        W::Else,
+        W::LocalGet(absolute),
+        W::RefIsNull,
+        W::If(BlockType::Result(PAYLOAD)),
+        NONE,
         W::Else,
         W::LocalGet(resolver),
     ]);
@@ -981,6 +1003,7 @@ pub(super) fn resolve_entity<R: Read + Seek>(
             super::sax::RESOLVE_ENTITY,
             linker,
         )?),
+        W::End,
         W::End,
         W::LocalTee(resolved),
         W::RefIsNull,

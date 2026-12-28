@@ -61,6 +61,23 @@ for mode in ["http","tls"]:
             result = response.status, response.read(), response.headers
             c.close()
             return result
+        if mode=="http":
+            # A partial POST must not block the next ready connection.
+            with socket.create_connection(("127.0.0.1",port),timeout=5) as slow:
+                slow.sendall(b"POST /api/class/message HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\na")
+                other=http.client.HTTPConnection("127.0.0.1",port,timeout=5)
+                other.request("GET","/api/class/ping")
+                response=other.getresponse()
+                assert response.status==200,response.status
+                response.read()
+                other.close()
+                slow.sendall(b"bcdefgh")
+                response=http.client.HTTPResponse(slow)
+                response.begin()
+                assert response.status==201,response.status
+                assert response.read()==b"abcdefgh"
+                response.close()
+            print("PASS standalone concurrent HTTP receive")
         expected=(200,b"default-method") if sys.argv[2]=="fallback" else (404,b"")
         assert request("class/interface")[:2]==expected
         for path,methods in [("class/ping",{"GET","HEAD","OPTIONS"}),
@@ -112,10 +129,32 @@ for mode in ["http","tls"]:
                 ("class/item/special",200,"exact"),("class/item/%E6%97%A5+a",200,"item:日+a"),
                 ("class/item/41?q=a+b%2Bc",200,"42/a b+c/probe"),
                 ("class/item/17",200,"18/default/probe"),
-                ("count",200,"counter-1"),("count",200,"counter-2"),("class/stop",200,"stopped")]:
+                ("count",200,"counter-1"),("count",200,"counter-2")]:
             code,content,_ = request(path)
             result = code,content.decode()
             assert result==(status,body), (path,result)
+        if mode=="http":
+            waiting=[]
+            try:
+                for _ in range(256):
+                    partial=socket.create_connection(("127.0.0.1",port),timeout=5)
+                    waiting.append(partial)
+                    partial.sendall(b"GET /api/class/ping HTTP/1.1\r\nHost: localhost\r\n")
+                with socket.create_connection(("127.0.0.1",port),timeout=5) as stop:
+                    stop.sendall(b"GET /api/class/stop HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    assert not select.select([stop],[],[],.2)[0], "257th connection bypassed the queue"
+                    waiting.pop().close()
+                    reply=http.client.HTTPResponse(stop)
+                    reply.begin()
+                    assert (reply.status,reply.read())==(200,b"stopped")
+                    reply.close()
+                    assert p.wait(timeout=5)==0
+                print("PASS 256 pending receives, queue admission and cancellation on stop")
+            finally:
+                for partial in waiting:
+                    partial.close()
+        else:
+            assert request("class/stop")[:2]==(200,b"stopped")
         assert p.wait(timeout=20)==0
         with socket.socket() as s:
             assert s.connect_ex(("127.0.0.1",port))!=0

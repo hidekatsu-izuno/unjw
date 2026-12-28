@@ -30,6 +30,12 @@ pub(super) struct Artifact {
 }
 
 impl Artifact {
+    // Report the actual opened file, including fallback hits. Never use this
+    // diagnostic path to reopen an artifact.
+    pub(super) fn path(&self) -> Option<PathBuf> {
+        fs::read_link(descriptor_path(&self.file)).ok()
+    }
+
     pub(super) fn into_file(self) -> File {
         self.file
     }

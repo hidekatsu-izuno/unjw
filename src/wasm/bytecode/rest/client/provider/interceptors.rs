@@ -147,8 +147,29 @@ fn proceed<R: Read + Seek>(
     field(id, STREAM, 0, c);
     if !read {
         field(id, VALUE, 0, c);
-        c.push(LocalTee(1));
+        c.push(LocalSet(1));
+        let parts = l.classes.may_use_rest_multipart();
+        if parts {
+            multipart::is_list(1, l, c);
+            c.extend([If(EMPTY), LocalGet(1), LocalGet(2)]);
+            field(id, HEADERS, 0, c);
+            c.extend([
+                Call(static_call(
+                    id,
+                    builtin(SETTINGS),
+                    "encodeParts",
+                    multipart::ENCODE,
+                    l,
+                )?),
+                LocalSet(1),
+                Else,
+            ]);
+        }
+        c.push(LocalGet(1));
         transport::encode(1, 2, l, c)?;
+        if parts {
+            c.push(End);
+        }
         c.extend([LocalGet(1), v("java/io/OutputStream", "write", "([B)V", l)?]);
         return Ok(vec![PAYLOAD; 2]);
     }
@@ -163,6 +184,32 @@ fn proceed<R: Read + Seek>(
         Return,
         End,
     ]);
+    if l.classes.may_use_rest_multipart() {
+        let list = l.classes.load_builtin(builtin("java/util/List"));
+        field(id, RAW, 0, c);
+        c.extend([Call(l.class_mirror(list).1), RefEq, If(EMPTY)]);
+        field(id, GENERIC, 0, c);
+        c.extend([Call(l.class_mirror(list).1), RefEq, I32Eqz, If(EMPTY)]);
+        field(id, GENERIC, 0, c);
+        multipart::is_parts_type(l, c)?;
+        c.extend([I32Eqz, If(EMPTY)]);
+        throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
+        c.extend([End, End]);
+        part::read_bytes(1, 4, l, c)?;
+        c.extend([
+            LocalGet(4),
+            LocalGet(2),
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "decodeParts",
+                multipart::DECODE,
+                l,
+            )?),
+            Return,
+            End,
+        ]);
+    }
     let bytes = l.classes.load("[B")?;
     let (string, init) = constructor(id, Builtin::String, "([BLjava/lang/String;)V", l)?;
     field(id, RAW, 0, c);
