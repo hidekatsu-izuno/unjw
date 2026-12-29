@@ -181,7 +181,12 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         // Bit 6 stores the decimal inclusion policy in the length word.
         // Bit 7 adds ordered Pattern.Flag values to the text area.
         // Bit 8 adds bean-level and cross-parameter selection slots.
-        W::I32Const(2 | 4 | 16 | 32 | 64 | 128 | 256 | if preserve_defaults { 8 } else { 0 }),
+        // Bit 9 reserves a flag even for a single class constraint, so
+        // that a bean can retain its members and omit the class site.
+        // Bit 10 enables separate errors for missing beans and members.
+        W::I32Const(
+            2 | 4 | 16 | 32 | 64 | 128 | 256 | 512 | 1024 | if preserve_defaults { 8 } else { 0 },
+        ),
         W::I32Or,
         W::Call(l.import(Import::ValidationMappings)),
         W::LocalTee(5),
@@ -229,6 +234,14 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         (
             -2,
             "Configuration.addMapping() declarations differ from the available compiled constraints or duplicate active XML",
+        ),
+        (
+            -3,
+            "Configuration.addMapping() refers to a bean outside the compiled validation mappings",
+        ),
+        (
+            -4,
+            "Configuration.addMapping() refers to a member or signature outside the compiled validation mappings",
         ),
     ] {
         c.extend([W::LocalGet(5), W::I32Const(code), W::I32Eq, W::If(EMPTY)]);

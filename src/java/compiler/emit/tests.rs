@@ -4032,3 +4032,47 @@ fn observes_standard_module_readability_and_release() {
         assert_eq!(result.is_ok(), succeeds, "{result:?}");
     }
 }
+
+#[test]
+fn appended_sources_resolve_again_without_reparsing_prior_units() {
+    let version = JavaVersion::Java25;
+    let path = ClassPath::default();
+    let mut batch = ParsedSources::new(
+        version,
+        version,
+        Options {
+            compiler_release: version,
+            parameter_names: false,
+        },
+    )
+    .unwrap();
+    let files = [
+        SourceFile {
+            file_name: "Example.java",
+            text: &"public class Example { Helper field; }"
+                .encode_utf16()
+                .collect::<Vec<_>>(),
+        },
+        SourceFile {
+            file_name: "Helper.java",
+            text: &"public class Helper {}".encode_utf16().collect::<Vec<_>>(),
+        },
+    ];
+    assert!(batch.compile(&files[..1], &path, &[]).is_err());
+    let actual = batch.compile(&files[1..], &path, &[]).unwrap();
+    let expected = compile(&files, version, &path).unwrap();
+    assert_eq!(actual.len(), 2);
+    for (a, b) in actual.iter().zip(&expected) {
+        assert_eq!(a.internal_name, b.internal_name);
+        assert_eq!(a.source_index, b.source_index);
+        assert_eq!(a.bytes, b.bytes);
+    }
+    let broken = SourceFile {
+        file_name: "Broken.java",
+        text: &"class Broken { \\u0! }".encode_utf16().collect::<Vec<_>>(),
+    };
+    let error = batch.compile(&[broken], &path, &[]).unwrap_err();
+    let diagnostic = error.downcast_ref::<CompileError>().unwrap();
+    assert_eq!(diagnostic.source_index, 2);
+    assert_eq!(diagnostic.span.unwrap().start, 18);
+}

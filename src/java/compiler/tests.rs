@@ -153,3 +153,16 @@ fn reports_errors_and_resumes_scanning() {
     );
     assert_eq!(lexed.tokens.last().unwrap().kind, TokenKind::End);
 }
+
+#[test]
+fn comment_terminators_match_whole_utf16_units() {
+    let lexed = scan(
+        "// \u{010a}\u{0a00} ignore\\u000a/* \u{012a}/ \u{2a00}/ **/class A {}",
+        JavaVersion::Java25,
+    );
+    assert!(lexed.diagnostics.is_empty());
+    assert_eq!(lexed.comments.len(), 2);
+    assert_eq!(lexed.tokens[0].kind, TokenKind::Keyword(Keyword::Class));
+    let broken = scan("/* \u{012a}/ *", JavaVersion::Java25);
+    assert_eq!(broken.diagnostics[0].kind, DiagnosticKind::UnclosedComment);
+}

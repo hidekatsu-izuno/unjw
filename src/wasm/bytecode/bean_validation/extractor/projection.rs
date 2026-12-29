@@ -21,9 +21,27 @@ impl Signatures {
             let sig = crate::wasm::platform_class_signature(name, l.classes.target_release())
                 .and_then(signatures::class)
                 .or_else(|| {
-                    l.classes
-                        .bean_file(name)
-                        .and_then(|f| signatures::class(f.signature.as_deref()?))
+                    let file = l.classes.bean_file(name)?;
+                    if let Some(raw) = &file.signature {
+                        return signatures::class(raw);
+                    }
+                    // A non-generic intermediate class need not carry a
+                    // Signature attribute. Its own parent can still bind
+                    // an element type, e.g. Strings extends List<String>.
+                    Some(signatures::ClassSignature {
+                        parameters: Vec::new(),
+                        parents: file
+                            .super_class
+                            .iter()
+                            .chain(&file.interfaces)
+                            .filter(|parent| parent.as_str() != "java/lang/Object")
+                            .map(|name| Type::Class {
+                                name: name.clone(),
+                                arguments: Vec::new(),
+                                owner: None,
+                            })
+                            .collect(),
+                    })
                 });
             self.0.insert(name.to_owned(), sig);
         }

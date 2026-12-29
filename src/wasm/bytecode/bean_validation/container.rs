@@ -320,6 +320,7 @@ pub(super) struct Layer {
     // Position on the declared class, independent of the extractor's
     // position on List<E> or Map<K,V>.
     argument: u8,
+    show_argument: bool,
     pub source: u32,
     pub class: u32,
     pub key: u32,
@@ -428,6 +429,7 @@ impl Layer {
         Ok(Self {
             kind,
             argument: u8::from(kind == Value),
+            show_argument: kind != Array,
             source,
             key,
             index,
@@ -599,6 +601,7 @@ pub(super) fn enter_custom<R: Read + Seek>(
     let layer = Layer {
         kind: Custom(arg, receiver),
         argument: arg.unwrap_or(0),
+        show_argument: arg.is_some(),
         source,
         class: l.classes.load(name)?,
         key: source + 2,
@@ -777,11 +780,17 @@ pub(super) fn path<R: Read + Seek>(
             continue;
         }
         dynamic = None;
+        let prefix = if !layer.show_argument {
+            None
+        } else {
+            extractor::type_marker(layer.class, layer.argument, l)
+        };
+        let prefix = prefix.map(|mut text| {
+            text.push('[');
+            text
+        });
         c.extend([
-            W::Call(concat::word(
-                if layer.kind == Key { "<K>[" } else { "[" },
-                l,
-            )),
+            W::Call(concat::word(prefix.as_deref().unwrap_or("["), l)),
             W::Call(concat),
         ]);
         match layer.kind {
@@ -1000,6 +1009,9 @@ fn unwrap_standard<'a, R: Read + Seek>(
                 let class = l.classes.load(element.owner)?;
                 let mut layer = Layer::open(element.kind, layers.len(), class, l, c)?;
                 layer.argument = element.position.unwrap_or(0);
+                // Unwrap applies a constraint on the container itself.
+                // Keep the node index but omit a type-use suffix.
+                layer.show_argument = false;
                 layers.push(layer);
                 *depth = (*depth).max(layers.len());
                 if let Some(fixed) = element.fixed {
@@ -1046,6 +1058,7 @@ fn unwrap_standard<'a, R: Read + Seek>(
         class: l.classes.load_builtin(b),
         kind: Optional,
         argument: 0,
+        show_argument: false,
         key: source + 2,
         index: source + 3,
     });

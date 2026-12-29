@@ -351,3 +351,87 @@ fn additional_class_rules_do_not_change_active_defaults() {
     assert!(catalog().select_factory(&supplied, &mut mask, 256 | 8 | 4, &mut Vec::new()));
     assert_eq!(mask, [1, 0, 0, 1]);
 }
+
+#[test]
+fn class_selection_is_independent_of_field_selection() {
+    let doc = |site: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+            <bean class="example.Row">{site}<field name="value">
+              <constraint annotation="jakarta.validation.constraints.NotNull"/>
+            </field></bean></constraint-mappings>"#
+        )
+    };
+    let class = r#"<class><constraint annotation="example.Check"/></class>"#;
+    let features = 512 | 256 | 8 | 4;
+    for first in ["", class] {
+        let catalog = || {
+            let mut linked = MappingSet::default();
+            assert!(linked.append_candidate(doc(first).as_bytes()));
+            assert!(linked.append_candidate(doc(class).as_bytes()));
+            linked
+        };
+        for site in ["", "<class/>", class] {
+            let mut input = MappingSet::default();
+            assert!(input.append(doc(site).as_bytes()));
+            let mut mask = [0; 3];
+            assert!(catalog().select_factory(&input, &mut mask, features, &mut Vec::new()));
+            assert_eq!(mask, [1, 1, u8::from(site == class)]);
+        }
+        let mut mask = [1, 1, 0];
+        assert!(catalog().select_factory(
+            &MappingSet::default(),
+            &mut mask,
+            features | 1,
+            &mut Vec::new()
+        ));
+        assert_eq!(mask, [1, 1, u8::from(first == class)]);
+    }
+}
+
+#[test]
+fn unknown_mapping_targets_require_guest_error_support() {
+    let document = |name: &str, member: &str| {
+        let xml = format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+          <bean class="example.{name}">{member}</bean></constraint-mappings>"#
+        );
+        let mut set = MappingSet::default();
+        assert!(set.append(xml.as_bytes()));
+        set
+    };
+    let catalog = document("Row", r#"<method name="apply"/>"#);
+    let other = document("Other", "");
+    let changed = document(
+        "Row",
+        r#"<method name="apply"><parameter type="int"/></method>"#,
+    );
+    assert_eq!(catalog.selection_failure(&other, 1024), -3);
+    assert_eq!(catalog.selection_failure(&changed, 1024), -4);
+    assert_eq!(catalog.selection_failure(&catalog, 1024), -2);
+    for input in [&other, &changed] {
+        assert_eq!(catalog.selection_failure(input, 511), -2);
+    }
+}
+
+#[test]
+fn duplicate_class_and_cross_rules_preserve_distinct_messages() {
+    let first = r#"<constraint annotation="example.Check"><message>a</message></constraint>"#;
+    let second = first.replace(">a<", ">b<");
+    let xml = format!(
+        r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Row"><class>{first}{first}{second}</class>
+        <method name="apply"><parameter type="int"/>
+          <cross-parameter>{first}{second}{first}</cross-parameter>
+        </method></bean></constraint-mappings>"#
+    );
+    let mut input = MappingSet::default();
+    assert!(input.append(xml.as_bytes()));
+    for (features, count) in [(0, 3), (256, 2)] {
+        input.normalize_extended_sites(features);
+        let bean = input.beans.values().next().unwrap();
+        assert_eq!(bean.class.as_ref().unwrap().rules.len(), count);
+        let method = bean.methods.values().next().unwrap();
+        assert_eq!(method.cross.as_ref().unwrap().rules.len(), count);
+    }
+}

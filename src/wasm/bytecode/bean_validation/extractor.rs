@@ -422,6 +422,42 @@ impl Extractors {
     }
 }
 
+// The path uses the declaring type's parameter name, independently of
+// which extractor supplies the value. The second argument of a Map has
+// no printable suffix, even when a subclass reverses the argument order.
+// This affects neither Node.getName() nor the exposed argument index.
+pub(super) fn type_marker<R: Read + Seek>(
+    container: u32,
+    argument: u8,
+    l: &mut Linker<R>,
+) -> Option<String> {
+    if l.classes.builtin(container) == Some(J(C::Map)) {
+        return (argument == 0).then(|| "<K>".to_owned());
+    }
+    let file = l.classes.file(container);
+    let signature = file
+        .as_ref()
+        .and_then(|f| f.signature.as_deref())
+        .or_else(|| {
+            crate::wasm::platform_class_signature(
+                l.classes.name(container),
+                l.classes.target_release(),
+            )
+        })?;
+    let sig = crate::java::classfile::signatures::class(signature)?;
+    if sig.parameters.len() < 2 {
+        return None;
+    }
+    if argument == 1 {
+        let map = l.classes.load_builtin(J(C::Map));
+        if l.classes.is_assignable(container, map) {
+            return None;
+        }
+    }
+    let parameter = sig.parameters.get(usize::from(argument))?;
+    Some(format!("<{}>", parameter.name))
+}
+
 // The parent path node owns the printable suffix. Its child exposes the
 // container class, argument, key and index through the public node API.
 pub(super) fn location<R: Read + Seek>(
@@ -434,23 +470,8 @@ pub(super) fn location<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    // Only the printable path carries the type variable. Node.getName()
-    // and the numeric type argument index retain their original values.
-    if argument == Some(0) && l.classes.builtin(container) == Some(J(C::Map)) {
-        c.extend([W::Call(concat::word("<K>", l)), W::Call(concat)]);
-    } else if let Some(argument) = argument
-        && let Some(file) = l.classes.file(container)
-        && let Some(sig) = file
-            .signature
-            .as_deref()
-            .and_then(crate::java::classfile::signatures::class)
-        && sig.parameters.len() > 1
-        && let Some(parameter) = sig.parameters.get(argument as usize)
-    {
-        c.extend([
-            W::Call(concat::word(&format!("<{}>", parameter.name), l)),
-            W::Call(concat),
-        ]);
+    if let Some(marker) = argument.and_then(|i| type_marker(container, i, l)) {
+        c.extend([W::Call(concat::word(&marker, l)), W::Call(concat)]);
     }
     field(receiver, MODE, source, c);
     c.extend([

@@ -76,7 +76,10 @@ public class ValidationMappingCustomProbe {
               </bean>
             </constraint-mappings>
             """;
-        for (var selected : new String[]{strict, relaxed, additional, xml}) {
+        String repeated = xml.substring(0, second) + xml.substring(first, second) + xml.substring(xml.indexOf("</class>"));
+        String withoutClass = xml.substring(0, xml.indexOf("<class>")) + xml.substring(xml.indexOf("</bean>"));
+        String emptyClass = xml.substring(0, first) + xml.substring(xml.indexOf("</class>"));
+        for (var selected : new String[]{strict, relaxed, additional, repeated, withoutClass, emptyClass, xml}) {
             try (var configured = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
                     .addMapping(new ByteArrayInputStream(selected.getBytes(StandardCharsets.UTF_8)))
                     .buildValidatorFactory()) {

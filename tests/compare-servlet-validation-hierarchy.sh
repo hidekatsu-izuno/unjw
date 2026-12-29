@@ -4,6 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo="${MAVEN_REPO_LOCAL:-$HOME/.m2/repository}"
 weld="${UNJW_WELD:-$repo/org/jboss/weld/se/weld-se-shaded/6.0.3.Final/weld-se-shaded-6.0.3.Final.jar}"
+if [[ ! -f "$weld" && -z ${UNJW_WELD:-} ]]; then
+    # This probe only needs the CDI interfaces to compile the WAR.
+    weld="$repo/jakarta/enterprise/jakarta.enterprise.cdi-api/4.1.0/jakarta.enterprise.cdi-api-4.1.0.jar"
+    weld+=":$repo/jakarta/enterprise/jakarta.enterprise.lang-model/4.1.0/jakarta.enterprise.lang-model-4.1.0.jar"
+    weld+=":$repo/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar"
+fi
 api="$repo/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar"
 tomcat="$repo/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar"
 work=$(mktemp -d)

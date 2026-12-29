@@ -526,7 +526,8 @@ impl ClassPath {
     }
 
     pub fn processor_declarations(&self, out: &mut String, resolved: Option<&HashSet<String>>) {
-        for t in &self.types {
+        for entry in &self.types {
+            let t = entry.get();
             // Local and anonymous classes have binary names but cannot be
             // discovered as top-level package elements or member types.
             let namespace = if t.application_fallback {

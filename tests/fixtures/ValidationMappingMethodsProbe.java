@@ -72,6 +72,9 @@ public class ValidationMappingMethodsProbe {
             String xml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             subset(xml, "first");
             subset(xml, "second");
+            int first = xml.lastIndexOf("<constraint ", xml.indexOf("<message>first"));
+            int end = xml.indexOf("</constraint>", first) + "</constraint>".length();
+            subset(xml.substring(0, first) + xml.substring(first, end) + xml.substring(first), "second");
         }
         try (var f=Validation.buildDefaultValidatorFactory();
              var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()) {

@@ -2724,11 +2724,40 @@ pub(crate) fn runtime_jakarta_alias(name: &str) -> bool {
     LEGACY.contains(name)
 }
 
-pub(crate) fn platform_classes(release: u16) -> impl Iterator<Item = PlatformClass> {
+/// A release-specific name lookup need not construct all of the members.
+pub(crate) struct PlatformType {
+    builtin: Builtin,
+    pub module: &'static str,
+    pub release: u16,
+}
+
+impl PlatformType {
+    pub fn name(&self) -> &'static str {
+        self.builtin.name()
+    }
+
+    pub fn application(&self) -> bool {
+        application_class(self.builtin)
+    }
+
+    pub fn declaration(&self) -> PlatformClass {
+        declaration(self.builtin, self.module, self.release)
+    }
+}
+
+pub(crate) fn platform_types(release: u16) -> impl Iterator<Item = PlatformType> {
     Builtin::all().filter_map(move |builtin| {
         let module = platform_module(builtin, release)?;
-        Some(declaration(builtin, module, release))
+        Some(PlatformType {
+            builtin,
+            module,
+            release,
+        })
     })
+}
+
+pub(crate) fn platform_classes(release: u16) -> impl Iterator<Item = PlatformClass> {
+    platform_types(release).map(|ty| ty.declaration())
 }
 
 pub(crate) fn platform_resource_names(

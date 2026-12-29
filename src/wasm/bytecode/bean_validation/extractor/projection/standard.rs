@@ -56,6 +56,11 @@ fn project<R: Read + Seek>(name: &str, base: &str, l: &mut Linker<R>) -> Option<
         let Some(sig) = signatures.get(&class, l) else {
             continue;
         };
+        // Do not manufacture a binding for a raw generic superclass.
+        // An empty edge through a non-generic superclass is still useful.
+        if slots.is_empty() && !sig.parameters.is_empty() {
+            continue;
+        }
         for parent in &sig.parents {
             let Type::Class {
                 name, arguments, ..
@@ -63,9 +68,6 @@ fn project<R: Read + Seek>(name: &str, base: &str, l: &mut Linker<R>) -> Option<
             else {
                 continue;
             };
-            if arguments.is_empty() {
-                continue;
-            }
             let projected = arguments
                 .iter()
                 .map(|arg| match arg {

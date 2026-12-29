@@ -275,7 +275,7 @@ impl Scanner<'_> {
             Some(b'*') => {
                 let doc = self.ascii(2) == Some(b'*') && self.ascii(3) != Some(b'/');
                 self.position += 2;
-                while !self.at_end() && !self.starts_with(b"*/") {
+                while self.skip_to(b'*') && self.ascii(1) != Some(b'/') {
                     self.position += 1;
                 }
                 if self.at_end() {
@@ -298,10 +298,24 @@ impl Scanner<'_> {
         None
     }
 
-    fn line_end(&mut self) {
-        while !self.at_end() && self.ascii(0) != Some(b'\n') {
+    // The byte may occur in either half of an unrelated UTF-16 unit.
+    // Only a matching whole unit terminates the scan.
+    fn skip_to(&mut self, byte: u8) -> bool {
+        let units = &self.input.units;
+        while let Some(offset) = memchr::memchr(byte, bytemuck::cast_slice(&units[self.position..]))
+        {
+            self.position += offset / 2;
+            if units[self.position] == u16::from(byte) {
+                return true;
+            }
             self.position += 1;
         }
+        self.position = units.len();
+        false
+    }
+
+    fn line_end(&mut self) {
+        self.skip_to(b'\n');
     }
 
     fn markdown_lines(&mut self) {

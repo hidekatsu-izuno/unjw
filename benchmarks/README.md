@@ -10,6 +10,7 @@ tools/low-load bash tests/compare-sorted-match.sh
 tools/low-load bash tests/compare-recursive-loops.sh
 tools/low-load bash benchmarks/measure-byte-stride.sh
 tools/low-load bash benchmarks/measure-byte-filter.sh
+tools/low-load bash benchmarks/measure-java-compiler.sh
 tools/low-load cargo test --offline --locked -p unjw-kernels
 tools/low-load bash tests/compare-general-optimizations.sh
 tools/low-load python3 benchmarks/run_cli_bench.py
@@ -25,6 +26,8 @@ tools/low-load python3 benchmarks/run_servlet_bench.py --dynamic --owner-control
 tools/low-load bash benchmarks/compare-kernels.sh
 tools/low-load python3 benchmarks/measure-auto-parallel.py
 ```
+
+`measure-java-compiler.sh` は同じプロセスで `JavaCompiler.run()` を入力ごとに11回呼び、先頭2回を除いた9回の中央値と範囲を表示する。小規模なクラス、500メソッド、500メソッドと10段のソース依存、長い英文コメント群、CRLF の日本語コメント群を比較する。ファイルの読み書きは計測に含む。生成する15個の class の SHA-256 も表示するので、変更前後で照合する。
 
 開発ビルドで CLI 本体の最適化の影響だけを調べる場合は、次の手順で通常の測定と別の JSON に保存する。引数に 1 または 2 を指定すると、CLI バイナリだけに `-C opt-level=1` または `-C opt-level=2` を適用する。省略時は 1。ライブラリや依存パッケージのビルド設定は変わらない。並列実行の回帰試験後に動的配信と所有者のみの対照試験を行い、`target/benchmarks/servlet_dynamic_cli_opt1.json` または `target/benchmarks/servlet_dynamic_cli_opt2.json` に保存する。終了後は共有 CLI を通常の開発ビルドに戻す。
 

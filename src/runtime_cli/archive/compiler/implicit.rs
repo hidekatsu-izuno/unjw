@@ -237,6 +237,9 @@ pub(super) fn compile(
         output,
         class_path,
     )?;
+    let mut parsed =
+        emit::ParsedSources::new(arguments.source, arguments.target, arguments.options)?;
+    let mut first_new = 0;
     // Resolution can discover another dependency in an implicitly loaded
     // source. Each indexed candidate is requested at most once.
     loop {
@@ -251,14 +254,8 @@ pub(super) fn compile(
                 text,
             }))
             .collect::<Vec<_>>();
-        let result = emit::compile_with_levels(
-            &files,
-            arguments.source,
-            arguments.target,
-            class_path,
-            arguments.options,
-            &modules,
-        );
+        let result = parsed.compile(&files[first_new..], class_path, &modules);
+        first_new = files.len();
         let requests = class_path.take_source_requests();
         if requests.is_empty() {
             // Compute offsets while the implicit UTF-16 source is still available.

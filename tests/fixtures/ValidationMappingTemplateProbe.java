@@ -26,6 +26,12 @@ public class ValidationMappingTemplateProbe {
         String name = "abc";
         String address;
         String optional;
+        private String runtimeOnly;
+        static String excluded;
+        public String getAlias() { return runtimeOnly; }
+        public void record(String value) {}
+        public void record(int value) {}
+        public void skip(int value) {}
         String amount = "123.45";
     }
 
@@ -41,6 +47,32 @@ public class ValidationMappingTemplateProbe {
             + "<element name=\"min\">" + min + "</element>"
             + "<element name=\"max\">" + max + "</element>"
             + "</constraint></field></bean></constraint-mappings>";
+    }
+    static String selectedField(Class<?> bean, String property, Class<?> constraint) {
+        return "<constraint-mappings xmlns='https://jakarta.ee/xml/ns/validation/mapping' version='3.1'>"
+            + "<bean class='" + bean.getName() + "'><field name='" + property + "'>"
+            + "<constraint annotation='" + constraint.getName() + "'/>"
+            + "</field></bean></constraint-mappings>";
+    }
+    static String getter(String property) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <getter name="%s"><constraint annotation="jakarta.validation.constraints.NotNull"/></getter>
+              </bean>
+            </constraint-mappings>
+            """.formatted(property);
+    }
+    static String method(String name) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <method name="%s"><parameter type="java.lang.String">
+                  <constraint annotation="jakarta.validation.constraints.NotNull"/>
+                </parameter></method>
+              </bean>
+            </constraint-mappings>
+            """.formatted(name);
     }
     static String field(String property) {
         return "<constraint-mappings xmlns=\"https://jakarta.ee/xml/ns/validation/mapping\" version=\"3.1\">"
@@ -90,6 +122,23 @@ public class ValidationMappingTemplateProbe {
             throw new AssertionError("missing field accepted");
         } catch (ValidationException expected) {
             System.out.println("rejected missing field");
+        }
+        // Neither the call site nor its string constants contain the field name.
+        String dynamic = args.length == 0 ? new String(new char[]{'r','u','n','t','i','m','e','O','n','l','y'}) : args[0];
+        try (var selected = factory(field(dynamic))) {
+            show(selected);
+        }
+        try (var selected = factory(selectedField(Input.class, dynamic, NotBlank.class))) {
+            show(selected);
+        }
+        try (var selected = factory(getter(new String(new char[]{'a','l','i','a','s'})))) {
+            show(selected);
+        }
+        String operation = new String(new char[]{'r','e','c','o','r','d'});
+        try (var selected = factory(method(operation))) {
+            var bean = selected.getValidator().getConstraintsForClass(Input.class);
+            System.out.println(bean.getConstraintsForMethod(operation, String.class).hasConstrainedParameters()
+                    + "/" + (bean.getConstraintsForMethod(operation, int.class) == null));
         }
         try (var base = Validation.buildDefaultValidatorFactory();
              var a = factory(limits(Input.class, 4, 7));

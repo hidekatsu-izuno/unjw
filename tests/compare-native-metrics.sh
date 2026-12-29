@@ -22,6 +22,9 @@ for probe in ThreadCpuTimeProbe NetworkInterfaceArchiveProbe; do
         # Avoid printing local interface addresses in CI output.
         if [[ $probe == NetworkInterfaceArchiveProbe ]]; then
             cmp "$work/reference" "$work/actual"
+            "$java" -Djava.net.preferIPv4Stack=true -jar "$work/probe.jar" >"$work/reference"
+            "$cli" run --java-version "$release" --allow-dir "" -Djava.net.preferIPv4Stack=true "$work/probe.jar" >"$work/actual"
+            cmp "$work/reference" "$work/actual"
         else
             diff -u "$work/reference" "$work/actual"
         fi

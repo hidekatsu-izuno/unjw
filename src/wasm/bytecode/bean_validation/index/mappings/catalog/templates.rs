@@ -5,7 +5,7 @@ mod calls;
 pub(super) use calls::trace_calls;
 pub(super) mod resources;
 use super::{Linker, Read, Seek, Settings, parse, property, suppliers::Source};
-use crate::java::classfile::{ANNOTATION, ClassFile, Literal};
+use crate::java::classfile::{ANNOTATION, ClassFile, Literal, STATIC, SYNTHETIC};
 use std::collections::BTreeSet;
 
 pub(super) fn recipe(file: &ClassFile, id: u16, release: u16) -> Option<String> {
@@ -200,25 +200,76 @@ fn member_names<R: Read + Seek>(
             continue;
         };
         if bean.fields.contains_key(MARKER) {
-            names.extend(class.fields.iter().map(|f| f.name.clone()));
+            names.extend(
+                class
+                    .fields
+                    .iter()
+                    .filter(|f| f.access & (STATIC | SYNTHETIC) == 0)
+                    .map(|f| f.name.clone()),
+            );
         }
         if bean.getters.contains_key(MARKER) {
             names.extend(
                 class
                     .methods
                     .iter()
+                    .filter(|m| m.access & (STATIC | SYNTHETIC) == 0)
                     .filter_map(|m| property(&m.name, &m.descriptor)),
             );
         }
-        if bean
+        for parameters in bean
             .methods
             .keys()
-            .any(|key| key.split_once('(').is_some_and(|(name, _)| name == MARKER))
+            .filter_map(|key| key.strip_prefix(MARKER).filter(|s| s.starts_with('(')))
         {
-            names.extend(class.methods.iter().map(|m| m.name.clone()));
+            names.extend(
+                class
+                    .methods
+                    .iter()
+                    .filter(|m| {
+                        m.access & (STATIC | SYNTHETIC) == 0 && m.descriptor.starts_with(parameters)
+                    })
+                    .map(|m| m.name.clone()),
+            );
         }
     }
     names
+}
+
+fn expand_member<R: Read + Seek>(
+    text: &str,
+    position: usize,
+    out: &mut BTreeSet<String>,
+    l: &mut Linker<R>,
+) {
+    // The XML fixes the owner and constraint. A member name may come
+    // from outside the program, without any matching ldc instruction.
+    // Restrict discovery to this declaration and its parameter types.
+    for value in member_names(text, position, l) {
+        if valid_name(&value) {
+            let mut candidate = text.to_owned();
+            candidate.insert_str(position, &value);
+            out.insert(candidate);
+        }
+    }
+}
+
+// A helper can bind its owner and constraint while taking the member
+// from a runtime argument. Expand one slot only, never a Cartesian product.
+pub(super) fn expand_calls<R: Read + Seek>(out: &mut BTreeSet<String>, l: &mut Linker<R>) {
+    let mut pending = Vec::new();
+    out.retain(|xml| {
+        let Some((prefix, suffix)) = xml.split_once('\u{1}') else {
+            return true;
+        };
+        if !suffix.contains('\u{1}') && matches!(attribute(prefix, suffix), Some(Name::Member)) {
+            pending.push((format!("{prefix}{suffix}"), prefix.len()));
+        }
+        false
+    });
+    for (text, position) in pending {
+        expand_member(&text, position, out, l);
+    }
 }
 
 fn valid_name(value: &str) -> bool {
@@ -283,7 +334,10 @@ fn expand<R: Read + Seek>(
         }
         return;
     };
-    let members = matches!(kind, Name::Member).then(|| member_names(&text, position, l));
+    if matches!(kind, Name::Member) {
+        expand_member(&text, position, out, l);
+        return;
+    }
     let classes = file
         .referenced_classes()
         .filter(|s| !s.starts_with("java/") && !s.starts_with("jdk/"))
@@ -294,9 +348,6 @@ fn expand<R: Read + Seek>(
             continue;
         }
         match kind {
-            Name::Member if !members.as_ref().is_some_and(|names| names.contains(&value)) => {
-                continue;
-            }
             Name::Bean if l.classes.bean_file(&value.replace('.', "/")).is_none() => continue,
             Name::Constraint if !value.starts_with("jakarta.validation.constraints.") => {
                 let Some(annotation) = l.classes.bean_file(&value.replace('.', "/")) else {

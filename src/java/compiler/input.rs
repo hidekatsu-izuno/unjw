@@ -57,7 +57,25 @@ impl Input {
         let mut odd_backslashes = false;
         let mut after_escape = false;
         let mut after_cr = false;
-        while let Some(&raw) = source.get(offset) {
+        while offset < source.len() {
+            // Search both bytes of each UTF-16 unit with memchr's SIMD
+            // implementation. A match in a non-ASCII unit only ends the
+            // copy early. Process the entire candidate unit below.
+            if !after_cr && source.len() - offset >= 16 {
+                let rest = &source[offset..];
+                let count = memchr::memchr2(b'\\', b'\r', bytemuck::cast_slice(rest))
+                    .map_or(rest.len(), |byte| byte / 2);
+                if count != 0 {
+                    input.units.extend_from_slice(&rest[..count]);
+                    offset += count;
+                    odd_backslashes = false;
+                    after_escape = false;
+                    if offset == source.len() {
+                        break;
+                    }
+                }
+            }
+            let raw = source[offset];
             let start = offset;
             offset += 1;
             let mut unit = raw;
@@ -186,6 +204,53 @@ fn hex_digit(unit: u16, release: i32) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bulk_translation_preserves_escape_state_and_raw_offsets() {
+        // Compare the short scalar tail with the same input followed by
+        // enough ordinary text to enable bulk copying at every position.
+        for text in [
+            "\\\\u0061",
+            "\\u005c\\u0062",
+            "\\u005cx\\u0062",
+            "\\u000d\n",
+            "\r\\u000a",
+            "\\u0!a\\u0062",
+            "\u{5c00}\u{015c}\u{0d00}\u{010d}",
+        ] {
+            let short: Vec<_> = text.encode_utf16().collect();
+            let mut expected_errors = Vec::new();
+            let expected = Input::translate(&short, 25, &mut expected_errors);
+            for pad in 0..64 {
+                let mut source = vec![0x754c; pad];
+                source.extend_from_slice(&short);
+                source.extend([0x754c; 32]);
+                let mut errors = Vec::new();
+                let actual = Input::translate(&source, 25, &mut errors);
+                assert_eq!(&actual.units[..pad], &source[..pad]);
+                assert_eq!(
+                    &actual.units[pad..pad + expected.units.len()],
+                    expected.units
+                );
+                assert_eq!(&actual.units[pad + expected.units.len()..], &[0x754c; 32]);
+                let shifted = |span: Span| Span {
+                    start: span.start + pad,
+                    end: span.end + pad,
+                };
+                for i in 0..expected.units.len() {
+                    assert_eq!(
+                        actual.span(pad + i, pad + i + 1),
+                        shifted(expected.span(i, i + 1))
+                    );
+                }
+                assert_eq!(errors.len(), expected_errors.len());
+                for (actual, expected) in errors.iter().zip(&expected_errors) {
+                    assert_eq!(actual.kind, expected.kind);
+                    assert_eq!(actual.span, shifted(expected.span));
+                }
+            }
+        }
+    }
 
     #[test]
     fn sparse_locations_preserve_gaps_newlines_and_eof() {

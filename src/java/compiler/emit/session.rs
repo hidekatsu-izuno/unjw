@@ -182,7 +182,7 @@ mod tests {
     fn adapter_methods_have_no_java_implementation() -> Result<()> {
         for bean in [None, Some("redis")] {
             let (listener, snapshot) = declarations("shop", bean)?;
-            for (bytes, expected, hooks) in [(listener, LISTENER, 5), (snapshot, SNAPSHOT, 4)] {
+            for (bytes, expected, hooks) in [(listener, LISTENER, 6), (snapshot, SNAPSHOT, 4)] {
                 let file = ClassFile::read(&bytes, JavaVersion::Java17, false)?;
                 assert_eq!(file.name, expected);
                 assert_eq!(file.methods.len(), hooks + 1);

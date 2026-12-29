@@ -166,12 +166,20 @@ impl Mapping {
         self.ignore == other.ignore
             && self.sequence == other.sequence
             && match (&self.class, &other.class) {
-                (Some(a), Some(b)) => a.compatible_shape(b, true),
-                (a, b) => a == b,
+                // Class sites contain ordinary constraints only. The group
+                // sequence and annotation policy must remain identical.
+                (Some(a), Some(b)) => a.ignore == b.ignore,
+                (Some(site), None) | (None, Some(site)) => site.ignore == self.ignore,
+                (None, None) => true,
             }
     }
 
     pub(super) fn include_class(&mut self, other: Option<&Site>) {
+        if self.class.is_none() && other.is_some() {
+            self.class = other.cloned();
+            self.class_primary = Some(0);
+            return;
+        }
         if let (Some(site), Some(other)) = (&mut self.class, other)
             && site != other
         {

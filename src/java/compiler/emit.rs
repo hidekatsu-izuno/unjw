@@ -165,47 +165,95 @@ pub fn compile_with_levels(
     options: Options,
     modules: &[String],
 ) -> Result<Vec<ClassOutput>> {
-    ensure!(source <= release, "source exceeds target release");
-    ensure!(modules.is_empty() || modules.len() == files.len(), "invalid source module table");
-    ensure!(
-        release <= options.compiler_release,
-        "target exceeds compiler release"
-    );
-    let trees = files
-        .iter()
-        .enumerate()
-        .map(|(index, file)| {
-            let tokens = tokenize(file.text, source);
-            if let Some(diagnostic) = tokens.diagnostics.first() {
-                return Err(source_error(
-                    index,
-                    Some(diagnostic.span),
-                    format!(
-                        "{}: {:?} at {:?}",
-                        file.file_name, diagnostic.kind, diagnostic.span
-                    ),
-                ));
-            }
-            syntax::parse_compilation_unit(&tokens).map_err(|error| {
-                source_error(
-                    index,
-                    Some(error.span),
-                    format!("{}: {error:?}", file.file_name),
-                )
+    ParsedSources::new(source, release, options)?.compile(files, classpath, modules)
+}
+
+/// Syntax trees for one compilation task. Implicit source discovery only
+/// appends files, but each round must resolve names against the full batch.
+pub struct ParsedSources {
+    source: JavaVersion,
+    release: JavaVersion,
+    options: Options,
+    units: Vec<(String, syntax::CompilationUnit)>,
+}
+
+impl ParsedSources {
+    pub fn new(source: JavaVersion, release: JavaVersion, options: Options) -> Result<Self> {
+        ensure!(source <= release, "source exceeds target release");
+        ensure!(
+            release <= options.compiler_release,
+            "target exceeds compiler release"
+        );
+        Ok(Self {
+            source,
+            release,
+            options,
+            units: Vec::new(),
+        })
+    }
+
+    fn push(&mut self, file: &SourceFile<'_>) -> Result<()> {
+        let index = self.units.len();
+        let tokens = tokenize(file.text, self.source);
+        if let Some(diagnostic) = tokens.diagnostics.first() {
+            return Err(source_error(
+                index,
+                Some(diagnostic.span),
+                format!(
+                    "{}: {:?} at {:?}",
+                    file.file_name, diagnostic.kind, diagnostic.span
+                ),
+            ));
+        }
+        let tree = syntax::parse_compilation_unit(&tokens).map_err(|error| {
+            source_error(
+                index,
+                Some(error.span),
+                format!("{}: {error:?}", file.file_name),
+            )
+        })?;
+        self.units.push((file.file_name.to_owned(), tree));
+        Ok(())
+    }
+
+    /// Append the newly discovered files and emit the whole batch.
+    /// Module names, when provided, cover the entire batch in source order.
+    pub fn compile(
+        &mut self,
+        additional: &[SourceFile<'_>],
+        classpath: &ClassPath,
+        modules: &[String],
+    ) -> Result<Vec<ClassOutput>> {
+        ensure!(
+            modules.is_empty() || modules.len() == self.units.len() + additional.len(),
+            "invalid source module table"
+        );
+        self.units.reserve(additional.len());
+        for file in additional {
+            self.push(file)?;
+        }
+        let sources: Vec<_> = self
+            .units
+            .iter()
+            .enumerate()
+            .map(|(index, (file_name, tree))| Source {
+                file_name,
+                module: modules.get(index).map(String::as_str),
+                tree,
             })
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let sources: Vec<_> = files
-        .iter()
-        .zip(&trees)
-        .enumerate()
-        .map(|(index, (file, tree))| Source {
-            file_name: file.file_name,
-            module: modules.get(index).map(String::as_str),
-            tree,
-        })
-        .collect();
-    let declarations = enter::enter(&sources, source);
+            .collect();
+        emit_sources(&sources, self.source, self.release, classpath, self.options)
+    }
+}
+
+fn emit_sources(
+    sources: &[Source<'_>],
+    source: JavaVersion,
+    release: JavaVersion,
+    classpath: &ClassPath,
+    options: Options,
+) -> Result<Vec<ClassOutput>> {
+    let declarations = enter::enter(sources, source);
     if let Some(diagnostic) = declarations
         .diagnostics()
         .iter()
@@ -220,7 +268,7 @@ pub fn compile_with_levels(
             ),
         ));
     }
-    let resolver = Resolver::new(&sources, &declarations, classpath);
+    let resolver = Resolver::new(sources, &declarations, classpath);
     if let Some(diagnostic) = resolver.diagnostics().first() {
         return Err(source_error(
             diagnostic.source,
@@ -382,7 +430,7 @@ pub fn compile_with_levels(
                 &nests,
                 &private_access,
                 release,
-                &sources,
+                sources,
                 &mut output,
             )?;
             break;

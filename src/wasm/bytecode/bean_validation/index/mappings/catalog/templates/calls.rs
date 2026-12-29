@@ -231,7 +231,7 @@ impl Name {
 }
 
 impl Template {
-    fn instantiate(&self, values: &[Binding]) -> Option<String> {
+    fn instantiate(&self, values: &[Binding], from_call: bool) -> Option<String> {
         let mut pieces = self.recipe.split('\u{1}');
         let mut xml = pieces.next()?.to_owned();
         for arg in &self.args {
@@ -244,6 +244,14 @@ impl Template {
                         return None;
                     }
                     xml.push_str(&name);
+                }
+                Argument::Name(i, Name::Member)
+                    if from_call && matches!(values[*i], Binding::Unknown | Binding::Result(_)) =>
+                {
+                    // Keep an unresolved member only after binding its owner
+                    // and annotation at an actual invocation. Parameters of
+                    // forwarding methods must still be traced to the caller.
+                    xml.push('\u{1}');
                 }
                 Argument::Name(i, kind) => {
                     let name = values[*i].text()?;
@@ -411,7 +419,8 @@ pub(in super::super) fn trace_calls(
                 if let Some(item) = item {
                     // Templates composed entirely of locals and literals
                     // also occur in entry points with no Java caller.
-                    if let Some(xml) = item.instantiate(&vec![Binding::Unknown; item.arity]) {
+                    if let Some(xml) = item.instantiate(&vec![Binding::Unknown; item.arity], false)
+                    {
                         if matches!(op, Op::Call { .. } | Op::InvokeDynamic(_)) {
                             returned.insert(*pc, (Origin::Literal(literals.len()), None));
                             literals.push((xml, Edits::default(), true));
@@ -485,7 +494,7 @@ fn propagate(target: MethodRef, recipes: &[Template], edges: &Calls, out: &mut B
                 .collect::<Vec<_>>();
             let mut unresolved = false;
             for recipe in recipes {
-                if let Some(xml) = recipe.instantiate(&bound) {
+                if let Some(xml) = recipe.instantiate(&bound, true) {
                     edits.collect(&xml, out);
                     out.insert(xml);
                 } else {
@@ -526,6 +535,33 @@ mod tests {
         assert_eq!(Accessor::Simple.resolve("a.Outer$Inner"), None);
         assert_eq!(Accessor::Type.resolve("[V"), None);
         assert_eq!(Accessor::Type.resolve("[Linvalid"), None);
+    }
+
+    #[test]
+    fn only_an_actual_call_can_leave_a_member_slot_open() {
+        let recipe = Template {
+            recipe: "<bean class='\u{1}'><field name='\u{1}'/></bean>".into(),
+            args: vec![
+                Argument::Name(0, Name::Bean),
+                Argument::Name(1, Name::Member),
+            ],
+            arity: 2,
+        };
+        let owner = Binding::Literal("example.Row".into());
+        let values = [owner.clone(), Binding::Unknown];
+        assert_eq!(recipe.instantiate(&values, false), None);
+        assert_eq!(
+            recipe.instantiate(&values, true).as_deref(),
+            Some("<bean class='example.Row'><field name='\u{1}'/></bean>")
+        );
+        assert_eq!(
+            recipe.instantiate(&[owner, Binding::Parameter(0)], true),
+            None
+        );
+        assert_eq!(
+            recipe.instantiate(&[Binding::Unknown, Binding::Unknown], true),
+            None
+        );
     }
 
     #[test]

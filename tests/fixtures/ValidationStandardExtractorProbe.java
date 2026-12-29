@@ -34,6 +34,9 @@ public class ValidationStandardExtractorProbe {
     static class Reordered<A,B> extends ArrayList<B> {}
     static class ReorderedSet<A,B> extends HashSet<B> {}
     static class Fixed<A> extends Reordered<A,String> {}
+    static class PlainStrings extends ArrayList<String> {}
+    static class Middle extends PlainStrings {}
+    static class Indirect<T> extends Middle {}
     static class Irrelevant {
         Reordered<@NotNull Integer,String> notAnElement = new Reordered<>();
     }
@@ -45,12 +48,15 @@ public class ValidationStandardExtractorProbe {
         Reordered<Integer,String> unwrapped = new Reordered<>();
         @jakarta.validation.constraints.NotBlank(payload=Unwrapping.Unwrap.class)
         Fixed<Integer> fixed = new Fixed<>();
+        @jakarta.validation.constraints.NotBlank(payload=Unwrapping.Unwrap.class)
+        Indirect<Integer> indirect = new Indirect<>();
         Sequences() {
             set.add(null);
             children.add(new Child());
             members.add(new Child());
             unwrapped.add("");
             fixed.add("");
+            indirect.add("");
         }
     }
     static class Projected {
@@ -69,13 +75,17 @@ public class ValidationStandardExtractorProbe {
         Reversed<@NotNull String,String> values = new Reversed<>();
         Reversed<String,@NotNull String> keys = new Reversed<>();
         KeysOf<@NotNull String> inherited = new KeysOf<>();
-        @Valid Reversed<Child,String> children = new Reversed<>();
+        Reversed<@Valid Child,String> children = new Reversed<>();
         ReversedFields() {
             values.put("v", null);
             keys.put(null, "k");
             inherited.put(null, "i");
             children.put("child", new Child());
         }
+    }
+    static class LegacyMap {
+        @Valid Reversed<Child,String> children = new Reversed<>();
+        LegacyMap() { children.put("child", new Child()); }
     }
     static class Mixed {
         List<List<@Valid Child>> groups;
@@ -117,6 +127,17 @@ public class ValidationStandardExtractorProbe {
     public static void main(String[] args) {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var plain = factory.getValidator();
+            if (args.length > 0 && "spec".equals(args[0])) {
+                // Jakarta Validation 3.1 example 5.2 also validates only
+                // values with @Valid on the map itself. HV reports HV000219
+                // when the key extractor is replaced for this subtype.
+                var custom = factory.usingContext().addValueExtractor(new KeyReader()).getValidator();
+                var failures = custom.validate(new LegacyMap());
+                if (failures.size() != 1 || !(failures.iterator().next().getLeafBean() instanceof Child))
+                    throw new AssertionError("Expected the map value to be validated");
+                return;
+            }
+            show(plain, new LegacyMap());
             positions(plain, new Projected());
             positions(plain, new ReversedFields());
             show(plain, new Sequences());

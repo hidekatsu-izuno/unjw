@@ -209,6 +209,7 @@ pub(super) fn collect<R: Read + Seek>(l: &mut Linker<R>, out: &mut BTreeSet<Stri
     }
     if trace {
         templates::trace_calls(&files, &sources, l.classes.target_release(), out);
+        templates::expand_calls(out, l);
     }
     !files.is_empty()
 }

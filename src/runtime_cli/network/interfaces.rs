@@ -106,10 +106,19 @@ impl IfAddresses {
         Ok(Self(list))
     }
 
-    fn iter(&self) -> impl Iterator<Item = &libc::ifaddrs> {
+    fn named(&self) -> impl Iterator<Item = (&libc::ifaddrs, &std::ffi::CStr)> {
         // SAFETY: The entries and strings remain valid for the lifetime of the list.
         std::iter::successors(unsafe { self.0.as_ref() }, |entry| unsafe {
             entry.ifa_next.as_ref()
+        })
+        .filter_map(|entry| {
+            if entry.ifa_name.is_null() {
+                return None;
+            }
+            // SAFETY: getifaddrs owns each NUL-terminated name until the
+            // list is freed. Both references borrow this list guard.
+            let name = unsafe { std::ffi::CStr::from_ptr(entry.ifa_name) };
+            Some((entry, name))
         })
     }
 }
@@ -157,15 +166,19 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
 
     let list = IfAddresses::read()?;
     let mut interfaces: Vec<Interface> = Vec::new();
-    for entry in list.iter() {
+    #[cfg(target_os = "linux")]
+    let mut hidden_v6 = std::collections::HashSet::new();
+    for (entry, raw_name) in list.named() {
         let Some(address) = read_address(entry.ifa_addr) else {
             continue;
         };
-        if (ipv4_only && address.is_ipv6()) || entry.ifa_name.is_null() {
+        if ipv4_only && address.is_ipv6() {
+            // Remember filtered interfaces so the AF_PACKET pass does
+            // not mistake an IPv6-only interface for an unconfigured one.
+            #[cfg(target_os = "linux")]
+            hidden_v6.insert(raw_name);
             continue;
         }
-        // SAFETY: getifaddrs owns this non-null, NUL-terminated name until freeifaddrs.
-        let raw_name = unsafe { CStr::from_ptr(entry.ifa_name) };
         let name = raw_name.to_string_lossy();
         let index = if let Some(interface) = interfaces.iter().position(|entry| entry.name == name)
         {
@@ -238,24 +251,16 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
     // addresses. Append those after the address pass to retain the order
     // of configured interfaces and the IPv4-only filter.
     #[cfg(target_os = "linux")]
-    for entry in list.iter() {
+    for (entry, raw) in list.named() {
         // SAFETY: both pointers belong to the guarded getifaddrs list.
-        let Some(link) = (unsafe { entry.ifa_addr.as_ref() }) else { continue };
-        if i32::from(link.sa_family) != libc::AF_PACKET || entry.ifa_name.is_null() {
+        let Some(link) = (unsafe { entry.ifa_addr.as_ref() }) else {
+            continue;
+        };
+        if i32::from(link.sa_family) != libc::AF_PACKET || hidden_v6.contains(raw) {
             continue;
         }
-        // SAFETY: the non-null name is valid until freeifaddrs.
-        let raw = unsafe { CStr::from_ptr(entry.ifa_name) };
         let name = raw.to_string_lossy();
         if interfaces.iter().any(|iface| iface.name == name) {
-            continue;
-        }
-        if ipv4_only && list.iter().any(|other| {
-            !other.ifa_name.is_null()
-                && matches!(read_address(other.ifa_addr), Some(SocketAddr::V6(_)))
-                // SAFETY: the name is owned by the same live list.
-                && unsafe { CStr::from_ptr(other.ifa_name) } == raw
-        }) {
             continue;
         }
         interfaces.push(Interface {

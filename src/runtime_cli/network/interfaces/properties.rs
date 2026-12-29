@@ -98,15 +98,11 @@ fn platform_property(name: Option<&str>, _: i32, property: Property) -> io::Resu
 
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
 fn platform_property(name: Option<&str>, _: i32, property: Property) -> io::Result<PropertyValue> {
-    use std::ffi::CStr;
-
     let name = name.ok_or(io::ErrorKind::InvalidInput)?;
     let list = super::IfAddresses::read()?;
-    let mut interfaces = list.iter().filter(|entry| {
-        // SAFETY: The live list owns every non-null terminated name.
-        !entry.ifa_name.is_null()
-            && unsafe { CStr::from_ptr(entry.ifa_name) }.to_bytes() == name.as_bytes()
-    });
+    let mut interfaces = list
+        .named()
+        .filter_map(|(entry, raw)| (raw.to_bytes() == name.as_bytes()).then_some(entry));
     match property {
         Property::Mtu | Property::HardwareAddress => link_property(interfaces, property),
         _ => interfaces

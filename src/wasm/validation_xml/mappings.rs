@@ -29,6 +29,7 @@ pub(crate) struct Executable {
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct Site {
+    class_site: bool,
     pub ignore: bool,
     pub rules: Vec<Rule>,
     pub containers: BTreeMap<Option<u8>, Site>,
@@ -238,6 +239,7 @@ fn nested_site(
         }
     }
     Some(Site {
+        class_site: node.has_tag_name("class"),
         ignore,
         rules,
         containers,
@@ -496,6 +498,7 @@ pub struct MappingSet {
 // constraint-definition replacement must still match its linked declaration.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct BoundKinds {
+    optional_class: bool,
     extended_sites: bool,
     flags: bool,
     inclusive: bool,
@@ -514,6 +517,7 @@ impl BoundKinds {
     // attributes into that layout or shift any following rule flags.
     fn for_module(definitions: &BTreeMap<String, Definition>, features: i32) -> Self {
         let mut kinds = Self::new(definitions);
+        kinds.optional_class = features & 512 != 0;
         kinds.extended_sites = features & 256 != 0;
         kinds.flags = features & 128 != 0;
         kinds.inclusive = features & 64 != 0;
@@ -528,6 +532,7 @@ impl BoundKinds {
 
     pub(crate) fn new(definitions: &BTreeMap<String, Definition>) -> Self {
         Self {
+            optional_class: true,
             extended_sites: true,
             flags: true,
             inclusive: true,
@@ -756,10 +761,12 @@ impl Site {
         mut visit: impl FnMut(Option<usize>, usize, Option<BoundValue<'_>>, Option<bool>),
     ) -> bool {
         let mut emit = |site: &Site, input: &Site, target| {
+            let optional_class = kinds.optional_class && site.class_site;
             if site.ignore != input.ignore
                 || site.containers.len() != input.containers.len()
                 || input.rules.len() > site.rules.len()
-                || (site.rules.len() != input.rules.len() && (!partial || input.rules.is_empty()))
+                || (site.rules.len() != input.rules.len()
+                    && (!partial || (!optional_class && input.rules.is_empty())))
             {
                 return false;
             }
@@ -785,7 +792,7 @@ impl Site {
             };
             let mut selected_rules = input.rules.iter().peekable();
             for (i, rule) in site.rules.iter().enumerate() {
-                let optional = site.rules.len() > 1 && !rule.fixed();
+                let optional = (optional_class || site.rules.len() > 1) && !rule.fixed();
                 let selected = if let Some(slots) = &aligned {
                     slots[i]
                 } else if site.rules.len() == input.rules.len() {
@@ -1065,6 +1072,25 @@ impl MappingSet {
         self.parse_bytes(bytes, true)
     }
 
+    // Legacy modules could require an exact list for class and cross-
+    // parameter declarations. Only normalize the supplied stream when
+    // those sites have their own selection flags. Keep candidates intact.
+    pub fn normalize_extended_sites(&mut self, features: i32) {
+        if features & 256 == 0 {
+            return;
+        }
+        for bean in self.beans.values_mut() {
+            if let Some(site) = &mut bean.class {
+                site.deduplicate_constraints();
+            }
+            for method in bean.methods.values_mut() {
+                if let Some(site) = &mut method.cross {
+                    site.deduplicate_constraints();
+                }
+            }
+        }
+    }
+
     fn parse_bytes(&mut self, bytes: &[u8], supplied: bool) -> bool {
         std::str::from_utf8(bytes)
             .ok()
@@ -1105,10 +1131,30 @@ impl MappingSet {
         self.select_slots(input, mask, active, kinds, &mut Vec::new())
     }
 
+    // Diagnose only a failed selection. A successful registration should
+    // not walk the member index a second time. Older guests recognize -2
+    // only and would otherwise continue without applying the declaration.
+    pub fn selection_failure(&self, input: &Self, features: i32) -> i32 {
+        if features & 1024 != 0 {
+            for (name, bean) in &input.beans {
+                let Some(linked) = self.beans.get(name) else {
+                    return -3;
+                };
+                if bean.fields.keys().any(|k| !linked.fields.contains_key(k))
+                    || bean.getters.keys().any(|k| !linked.getters.contains_key(k))
+                    || bean.methods.keys().any(|k| !linked.methods.contains_key(k))
+                {
+                    return -4;
+                }
+            }
+        }
+        -2
+    }
+
     // Parse the module's feature bits only once. Candidate compaction and
     // selection must agree on the identity and width of every attribute.
     pub fn select_factory(
-        mut self,
+        &mut self,
         input: &Self,
         mask: &mut [u8],
         features: i32,
@@ -1262,10 +1308,12 @@ impl MappingSet {
                             .get(name)
                             .and_then(|b| target.site(b, key, 1))
                             .unwrap_or(site);
-                        let primary = if matches!(target, BoundTarget::Class)
-                            && !input.beans.contains_key(name)
-                        {
-                            linked.class_primary
+                        let primary = if matches!(target, BoundTarget::Class) {
+                            match input.beans.get(name) {
+                                None => linked.class_primary,
+                                Some(b) if b.class.is_none() => Some(0),
+                                Some(_) => None,
+                            }
                         } else {
                             None
                         };
@@ -1372,13 +1420,17 @@ impl Mapping {
         dynamic: bool,
         partial: bool,
     ) -> bool {
-        if !dynamic || !kinds.extended_sites {
+        if !kinds.extended_sites || (!dynamic && !kinds.optional_class) {
             return self.compatible(input);
         }
         self.ignore == input.ignore
             && self.sequence == input.sequence
             && match (&self.class, &input.class) {
-                (Some(a), Some(b)) => a.matches(b, kinds, partial),
+                (Some(a), Some(b)) if dynamic => a.matches(b, kinds, partial),
+                (Some(a), None) if kinds.optional_class => {
+                    a.redundant(self.ignore) || (partial && a.ignore == self.ignore)
+                }
+                (None, Some(b)) if kinds.optional_class => b.redundant(self.ignore),
                 (a, b) => a == b,
             }
     }

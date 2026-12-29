@@ -5,6 +5,7 @@ pub mod processing;
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
     io::{Read, Seek},
+    sync::OnceLock,
 };
 
 use anyhow::{Context, Result, ensure};
@@ -207,6 +208,129 @@ struct Namespace {
     binary: HashMap<String, BinaryTypeId>,
 }
 
+fn platform_name(internal: &str) -> (Option<String>, Option<String>) {
+    let (package, binary) = internal.rsplit_once('/').unwrap_or(("", internal));
+    match binary.rsplit_once('$') {
+        Some((owner, name)) => (
+            (!name.starts_with(|ch: char| ch.is_ascii_digit())).then(|| name.to_owned()),
+            Some(format!("{}.{}", package.replace('/', "."), owner)),
+        ),
+        None => (Some(binary.into()), None),
+    }
+}
+
+// The name index must include every platform type, including nested classes.
+// Construct signatures and member tables only for types used by this task.
+enum TypeEntry {
+    Library(BinaryType),
+    Platform(crate::wasm::PlatformType, OnceLock<BinaryType>),
+}
+
+impl TypeEntry {
+    fn get(&self) -> &BinaryType {
+        match self {
+            Self::Library(ty) => ty,
+            Self::Platform(class, slot) => {
+                slot.get_or_init(|| BinaryType::platform(class.declaration(), class.release))
+            }
+        }
+    }
+}
+
+impl BinaryType {
+    fn platform(class: crate::wasm::PlatformClass, release: u16) -> Self {
+        let signature =
+            platform_class_signature(release, class.name, class.parent, &class.interfaces);
+        let annotation = (class.access & ANNOTATION != 0).then(|| BinaryAnnotation {
+            meta: class.annotations,
+            defaults: class.annotation_defaults,
+        });
+        BinaryType {
+            name: class.name.replace('/', "."),
+            module: class.module.into(),
+            application_fallback: class.application,
+            access: class.access,
+            owner: platform_name(class.name).1,
+            super_class: class.parent.map(|name| name.replace('/', ".")),
+            interfaces: class
+                .interfaces
+                .into_iter()
+                .map(|name| name.replace('/', "."))
+                .collect(),
+            fields: class
+                .fields
+                .into_iter()
+                .map(|field| {
+                    let reference = field.reference;
+                    let constant = field.constant.and_then(|literal| {
+                        Constant::from_classfile(literal, &reference.descriptor)
+                    });
+                    BinaryField {
+                        access: field.access,
+                        name: reference.name,
+                        descriptor: reference.descriptor,
+                        signature: None,
+                        constant,
+                    }
+                })
+                .collect(),
+            methods: class
+                .methods
+                .into_iter()
+                .map(|(access, method)| {
+                    // Use the same type variable names as the platform class signature.
+                    let signature = crate::wasm::platform_method_signature(
+                        class.name,
+                        &method.name,
+                        &method.descriptor,
+                        release,
+                    )
+                    .or_else(|| {
+                        match (class.name, method.name.as_str(), method.descriptor.as_str()) {
+                            ("java/lang/Comparable", "compareTo", "(Ljava/lang/Object;)I") => {
+                                Some("(TE;)I")
+                            }
+                            ("java/util/function/Supplier", "get", "()Ljava/lang/Object;") => {
+                                Some("()TE;")
+                            }
+                            ("java/util/function/Consumer", "accept", "(Ljava/lang/Object;)V") => {
+                                Some("(TE;)V")
+                            }
+                            ("java/util/function/Predicate", "test", "(Ljava/lang/Object;)Z") => {
+                                Some("(TE;)Z")
+                            }
+                            _ => functional_signature(class.name, &method.name, &method.descriptor),
+                        }
+                    })
+                    .and_then(signature::method);
+                    BinaryMethod {
+                        exceptions: crate::wasm::platform_method_exceptions(
+                            class.name,
+                            &method.name,
+                            &method.descriptor,
+                            release,
+                        )
+                        .iter()
+                        .map(|name| (*name).to_owned())
+                        .collect(),
+                        access,
+                        name: method.name,
+                        descriptor: method.descriptor,
+                        generic: signature
+                            .as_ref()
+                            .is_some_and(|value| !value.parameters.is_empty()),
+                        signature,
+                    }
+                })
+                .collect(),
+            record: None,
+            permitted_subclasses: None,
+            signature,
+            annotation,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct ClassPath {
     pub(super) modules: HashMap<String, ModuleDescriptor>,
@@ -214,7 +338,7 @@ pub struct ClassPath {
     pub(super) platform: Option<&'static SystemModules>,
     namespaces: HashMap<String, Namespace>,
     application_fallback: Namespace,
-    types: Vec<BinaryType>,
+    types: Vec<TypeEntry>,
     processing: Option<HashMap<String, processing::Metadata>>,
     requested_sources: std::sync::Mutex<std::collections::BTreeSet<usize>>,
 }
@@ -227,117 +351,19 @@ impl ClassPath {
             platform: system_modules(release),
             ..Self::default()
         };
-        for class in crate::wasm::platform_classes(release) {
-            let signature =
-                platform_class_signature(release, class.name, class.parent, &class.interfaces);
-            let annotation = (class.access & ANNOTATION != 0).then(|| BinaryAnnotation {
-                meta: class.annotations,
-                defaults: class.annotation_defaults,
-            });
-            let (package, binary) = class.name.rsplit_once('/').unwrap_or(("", class.name));
-            let (name, owner) = match binary.rsplit_once('$') {
-                Some((owner, name)) => (
-                    (!name.starts_with(|ch: char| ch.is_ascii_digit())).then(|| name.to_owned()),
-                    Some(format!("{}.{}", package.replace('/', "."), owner)),
-                ),
-                None => (Some(binary.into()), None),
-            };
-            class_path.register(
+        for class in crate::wasm::platform_types(release) {
+            let (name, owner) = platform_name(class.name());
+            if class_path.register_name(
                 name,
-                BinaryType {
-                    name: class.name.replace('/', "."),
-                    module: class.module.into(),
-                    application_fallback: class.application,
-                    access: class.access,
-                    owner,
-                    super_class: class.parent.map(|name| name.replace('/', ".")),
-                    interfaces: class
-                        .interfaces
-                        .into_iter()
-                        .map(|name| name.replace('/', "."))
-                        .collect(),
-                    fields: class
-                        .fields
-                        .into_iter()
-                        .map(|field| {
-                            let reference = field.reference;
-                            let constant = field.constant.and_then(|literal| {
-                                Constant::from_classfile(literal, &reference.descriptor)
-                            });
-                            BinaryField {
-                                access: field.access,
-                                name: reference.name,
-                                descriptor: reference.descriptor,
-                                signature: None,
-                                constant,
-                            }
-                        })
-                        .collect(),
-                    methods: class
-                        .methods
-                        .into_iter()
-                        .map(|(access, method)| {
-                            // Use the same type variable names as the platform class signature.
-                            let signature = crate::wasm::platform_method_signature(
-                                class.name,
-                                &method.name,
-                                &method.descriptor,
-                                release,
-                            )
-                            .or_else(|| match (
-                                class.name,
-                                method.name.as_str(),
-                                method.descriptor.as_str(),
-                            ) {
-                                ("java/lang/Comparable", "compareTo", "(Ljava/lang/Object;)I") => {
-                                    Some("(TE;)I")
-                                }
-                                ("java/util/function/Supplier", "get", "()Ljava/lang/Object;") => {
-                                    Some("()TE;")
-                                }
-                                (
-                                    "java/util/function/Consumer",
-                                    "accept",
-                                    "(Ljava/lang/Object;)V",
-                                ) => Some("(TE;)V"),
-                                (
-                                    "java/util/function/Predicate",
-                                    "test",
-                                    "(Ljava/lang/Object;)Z",
-                                ) => Some("(TE;)Z"),
-                                _ => functional_signature(
-                                    class.name,
-                                    &method.name,
-                                    &method.descriptor,
-                                ),
-                            })
-                            .and_then(signature::method);
-                            BinaryMethod {
-                                exceptions: crate::wasm::platform_method_exceptions(
-                                    class.name,
-                                    &method.name,
-                                    &method.descriptor,
-                                    release,
-                                )
-                                .iter()
-                                .map(|name| (*name).to_owned())
-                                .collect(),
-                                access,
-                                name: method.name,
-                                descriptor: method.descriptor,
-                                generic: signature
-                                    .as_ref()
-                                    .is_some_and(|value| !value.parameters.is_empty()),
-                                signature,
-                            }
-                        })
-                        .collect(),
-                    record: None,
-                    permitted_subclasses: None,
-                    signature,
-                    annotation,
-                },
-            );
+                &class.name().replace('/', "."),
+                owner.as_deref(),
+                class.module,
+                class.application(),
+            ) {
+                class_path
+                    .types
+                    .push(TypeEntry::Platform(class, OnceLock::new()));
+            }
         }
         class_path
     }
@@ -566,7 +592,7 @@ impl ClassPath {
     }
 
     pub(super) fn ty(&self, id: BinaryTypeId) -> &BinaryType {
-        &self.types[id.0]
+        self.types[id.0].get()
     }
 
     pub(super) fn binary_type(&self, module: &str, name: &str) -> Option<BinaryTypeId> {
@@ -739,32 +765,77 @@ impl ClassPath {
     }
 
     fn register(&mut self, name: Option<String>, ty: BinaryType) {
-        let namespace = if ty.application_fallback {
+        if self.register_name(
+            name,
+            &ty.name,
+            ty.owner.as_deref(),
+            &ty.module,
+            ty.application_fallback,
+        ) {
+            self.types.push(TypeEntry::Library(ty));
+        }
+    }
+
+    fn register_name(
+        &mut self,
+        name: Option<String>,
+        binary: &str,
+        owner: Option<&str>,
+        module: &str,
+        application_fallback: bool,
+    ) -> bool {
+        let namespace = if application_fallback {
             &mut self.application_fallback
         } else {
-            self.namespaces.entry(ty.module.clone()).or_default()
+            self.namespaces.entry(module.to_owned()).or_default()
         };
-        let Entry::Vacant(entry) = namespace.binary.entry(ty.name.clone()) else {
-            return;
+        let Entry::Vacant(entry) = namespace.binary.entry(binary.to_owned()) else {
+            return false;
         };
         let id = BinaryTypeId(self.types.len());
         entry.insert(id);
-        let package = ty.name.rsplit_once('.').map_or("", |(package, _)| package);
+        let package = binary.rsplit_once('.').map_or("", |(package, _)| package);
         namespace
             .packages
             .extend(package_prefixes(package).map(str::to_owned));
         if let Some(name) = name {
-            if let Some(owner) = &ty.owner {
+            if let Some(owner) = owner {
                 namespace
                     .members
-                    .entry(owner.clone())
+                    .entry(owner.to_owned())
                     .or_default()
                     .entry(name)
                     .or_insert(id);
             } else if name != "package-info" {
-                namespace.top_level.insert(ty.name.clone(), id);
+                namespace.top_level.insert(binary.to_owned(), id);
             }
         }
-        self.types.push(ty);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn platform_members_are_loaded_only_when_needed() {
+        for (version, module) in [(JavaVersion::Java8, ""), (JavaVersion::Java25, "java.base")] {
+            let path = ClassPath::with_platform(version);
+            let map = path.top_level(module, "java.util.Map").unwrap();
+            let entry = path.binary_type(module, "java.util.Map$Entry").unwrap();
+            let loaded = || {
+                path.types
+                    .iter()
+                    .filter(|ty| matches!(ty, TypeEntry::Platform(_, slot) if slot.get().is_some()))
+                    .count()
+            };
+            assert_eq!(loaded(), 0);
+            assert_eq!(path.member(map, "Entry"), Some(entry));
+            assert!(path.ty(map).methods.iter().any(|m| m.name == "get"));
+            assert_eq!(loaded(), 1);
+            assert_eq!(path.ty(entry).owner.as_deref(), Some("java.util.Map"));
+            assert_eq!(loaded(), 2);
+        }
     }
 }

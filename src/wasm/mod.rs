@@ -35,10 +35,12 @@ mod time;
 mod timezone;
 mod zip_stream;
 
+#[cfg(test)]
+pub(crate) use bytecode::declarations::platform_classes;
 pub(crate) use bytecode::declarations::{
-    PlatformClass, platform_class, platform_class_names, platform_class_signature,
-    platform_classes, platform_field_signature, platform_method_exceptions,
-    platform_method_signature, platform_resource_names, runtime_jakarta_alias,
+    PlatformClass, PlatformType, platform_class, platform_class_names, platform_class_signature,
+    platform_field_signature, platform_method_exceptions, platform_method_signature,
+    platform_resource_names, platform_types, runtime_jakarta_alias,
 };
 pub use bytecode::declarations::declares_importable_static;
 pub use bytecode::lifetime;

@@ -59,15 +59,16 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          mask: Option<GuestArray>,
          active: i32|
          -> Result<i32> {
-            let Some(input) = parse_set(&mut caller, &supplied, false)? else {
+            let Some(mut input) = parse_set(&mut caller, &supplied, false)? else {
                 return Ok(-1);
             };
             if input.is_empty() {
                 return Ok(0);
             }
             if let (Some(linked), Some(mask)) = (linked, mask)
-                && let Some(catalog) = parse_set(&mut caller, &linked, true)?
+                && let Some(mut catalog) = parse_set(&mut caller, &linked, true)?
             {
+                input.normalize_extended_sites(active);
                 let view = GuestBytes::new(&caller, &mask, 0, mask.len(&caller)? as i32)?;
                 let mut flags = vec![0; view.len()];
                 view.copy_to(&mut caller, 0, &mut flags)?;
@@ -87,8 +88,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     }
                     return Ok(1);
                 }
+                return Ok(catalog.selection_failure(&input, active));
             }
-            Ok(-2)
+            Ok(abi::ValidationMappingSet::default().selection_failure(&input, active))
         },
     )?;
     Ok(())
