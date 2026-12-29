@@ -1,0 +1,6 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingNestedSizeProbe$Input">
+    <field name="groups"><constraint annotation="jakarta.validation.constraints.Size"><message>short {min}..{max}</message><element name="min">1</element><element name="max">10</element></constraint></field>
+    <field name="name"><constraint annotation="jakarta.validation.constraints.Size"><message>another {min}..{max}</message><element name="min">1</element><element name="max">10</element></constraint></field>
+  </bean>
+</constraint-mappings>

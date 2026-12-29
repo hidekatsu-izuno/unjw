@@ -54,7 +54,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let view = GuestBytes::new(&caller, &mask, 0, mask.len(&caller)? as i32)?;
                 let mut flags = vec![0; view.len()];
                 view.copy_to(&mut caller, 0, &mut flags)?;
-                if catalog.select(&input, &mut flags, active != 0) {
+                if catalog.select(&input, &mut flags, active & 1 != 0, active & 2 != 0) {
                     view.copy_from(&mut caller, 0, &flags)?;
                     return Ok(1);
                 }

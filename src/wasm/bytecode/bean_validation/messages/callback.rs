@@ -147,7 +147,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
                 let kind = Attribute::read(a, key, &value);
                 let bound = TemplateAnnotation {
                     annotation: a,
-                    size: a.size_offset.map(|offset| (offset, true)),
+                    bounds: a.bound_offset.map(|offset| (offset, true)),
                 }
                 .bound(key, &value);
                 attributes

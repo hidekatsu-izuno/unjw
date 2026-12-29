@@ -270,7 +270,7 @@ fn set_attribute<R: Read + Seek>(
     let string = linker.runtime_string();
     let pairs = linker.classes.load("[Ljava/lang/Object;")?;
     if attribute.is_none() {
-        // Canonicalize the numeric attribute in the same way as setMaxAge(int).
+        // Servlet 6.1 routes numeric Max-Age values through setMaxAge(int).
         code.extend([
             W::LocalGet(1),
             W::RefIsNull,
@@ -294,8 +294,7 @@ fn set_attribute<R: Read + Seek>(
             W::If(BlockType::Empty),
         ]);
         code.extend([
-            W::Call(word("Max-Age", linker)),
-            W::LocalSet(1),
+            W::LocalGet(0),
             W::LocalGet(2),
             W::Call(static_call(
                 class,
@@ -304,14 +303,14 @@ fn set_attribute<R: Read + Seek>(
                 "(Ljava/lang/String;)I",
                 linker,
             )?),
-            W::Call(static_call(
+            W::Call(virtual_call(
                 class,
-                "java/lang/Integer",
-                "toString",
-                "(I)Ljava/lang/String;",
+                "jakarta/servlet/http/Cookie",
+                "setMaxAge",
+                "(I)V",
                 linker,
             )?),
-            W::LocalSet(2),
+            W::Return,
             W::End,
             W::End,
         ]);
@@ -350,6 +349,12 @@ fn set_attribute<R: Read + Seek>(
         Some(Attribute::MaxAge) => {
             code.extend([
                 W::LocalGet(1),
+                W::I32Const(0),
+                W::I32LtS,
+                W::If(BlockType::Result(PAYLOAD)),
+                W::RefNull(NULL_REF),
+                W::Else,
+                W::LocalGet(1),
                 W::Call(static_call(
                     class,
                     "java/lang/Integer",
@@ -357,6 +362,7 @@ fn set_attribute<R: Read + Seek>(
                     "(I)Ljava/lang/String;",
                     linker,
                 )?),
+                W::End,
             ]);
         }
         Some(Attribute::Secure | Attribute::HttpOnly) => {

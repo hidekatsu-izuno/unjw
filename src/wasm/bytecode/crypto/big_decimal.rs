@@ -798,6 +798,19 @@ fn identity<R: Read + Seek>(
                 constant(class, "ZERO", linker, code);
             }
         }
+        op::MOVE_LEFT | op::MOVE_RIGHT => {
+            // A negative scale still has to be normalized, even for a zero shift.
+            field(class, 1, 0, code);
+            code.extend([
+                W::I32Const(0),
+                W::I32GeS,
+                W::LocalGet(1),
+                W::I32Eqz,
+                W::I32And,
+                W::If(BlockType::Empty),
+                W::LocalGet(0),
+            ]);
+        }
         op::SET_SCALE => {
             field(class, 1, 0, code);
             code.extend([

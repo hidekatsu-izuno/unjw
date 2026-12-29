@@ -70,12 +70,26 @@ expansion. It cannot be summed to count successful tests.
 | linked, support | A descriptor referring to another output, or a helper without standalone tests |
 
 **The port is incomplete.** Check `needs-review` before selecting cases.
-With OpenJDK 25.0.2 and GlassFish Embedded 8.0.0, the default reactor run
-passed 38,810 OpenJDK and 85 Jakarta invocations with zero skips. These
-counts include parameterized cases. They cover the selected groups only.
-The JDK 25 compiler group passed all 2,331 cases. The concurrency TCK passed
-4,141 invocations. The default selection also includes the java.time TCK and
-API tests. Tests registering global time zone providers run in separate JVMs.
+
+The default Maven run uses the host JDK to test the selected groups.
+JUnit skips cases that require external JDK tools, HotSpot counters, private
+OpenJDK clock state, javac-specific diagnostics, compiler plugins, annotation
+processing rounds or module patches. The Jakarta selection skips JMS, the
+default WebSocket client provider and the embedded GlassFish deployment.
+JSON Patch assertions also run directly without starting the servlet container.
+The [compatibility inventory](../docs/COMPATIBILITY.md) describes the runtime
+boundaries. These selections do not run the tests in WebAssembly.
+
+To include the reference-only cases on JDK 25 with GlassFish Embedded 8.0.0,
+use the same module selection with the following property.
+
+```sh
+tools/low-load mvn -f java/pom.xml -pl openjdk,jakartaeetcl clean test -Dunjw.reference=true
+```
+
+The default selection includes the concurrency and java.time TCKs, API
+tests and compiler cases. Tests registering global time zone providers
+run in separate JVMs.
 
 The Jakarta module uses GlassFish Embedded 8.0.0. The JSON Patch servlet
 test deploys a temporary web application and checks its HTTP response over

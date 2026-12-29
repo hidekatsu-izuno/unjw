@@ -10,6 +10,7 @@ import java.util.*;
 public class ValidationMappingRuntimeSizeProbe {
     public static class Input {
         String first = "abc";
+        public String getFirst() { return first; }
         String second = "ab";
         List<String> tags = List.of("a", "b", "c");
     }
@@ -54,6 +55,21 @@ public class ValidationMappingRuntimeSizeProbe {
             System.out.print(v.validateValue(Input.class, "first", value).size());
         System.out.println("/" + v.validateProperty(input, "second").size());
     }
+    static void alternate() throws Exception {
+        String xml;
+        try (var in = Input.class.getResourceAsStream("/META-INF/alternate.xml")) {
+            xml = new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                .replace(">2</element>", ">9</element>").replace(">4</element>", ">1</element>");
+        }
+        try (var f = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
+                .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).buildValidatorFactory()) {
+            var messages = new ArrayList<String>();
+            for (var v : f.getValidator().validate(new Input()))
+                messages.add(v.getMessage() + "/" + bounds(v.getConstraintDescriptor()));
+            Collections.sort(messages);
+            System.out.println(messages);
+        }
+    }
     public static void main(String[] args) throws Exception {
         String xml;
         try (var in = Input.class.getResourceAsStream("/META-INF/limits.xml")) {
@@ -66,6 +82,7 @@ public class ValidationMappingRuntimeSizeProbe {
             check(base.getValidator());
             check(a.getValidator());
             check(b.getValidator());
+            alternate();
             check(c.usingContext().getValidator());
             check(c.usingContext().messageInterpolator(new Delegate(c.getMessageInterpolator())).getValidator());
             check(a.getValidator());

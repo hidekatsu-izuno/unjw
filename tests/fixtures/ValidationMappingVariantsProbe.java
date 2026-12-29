@@ -18,8 +18,12 @@ public class ValidationMappingVariantsProbe {
     }
     static int min(ElementDescriptor descriptor) {
         for (var rule : descriptor.getConstraintDescriptors())
-            if (rule.getAnnotation() instanceof Size)
-                return (int) rule.getAttributes().get("min");
+            if (rule.getAnnotation() instanceof Size size) {
+                if (size.min() != (int)rule.getAttributes().get("min")
+                    || size.max() != (int)rule.getAttributes().get("max"))
+                    throw new AssertionError("annotation bounds");
+                return size.min();
+            }
         throw new AssertionError("missing Size");
     }
     static void check(Validator validator) throws Exception {
@@ -46,13 +50,13 @@ public class ValidationMappingVariantsProbe {
     }
     // Check the supplied getter return value directly. Hibernate Validator
     // may attempt to call the XML getter on the supplied String.
-    static void checkGetter(ValidatorFactory factory, int min) throws Exception {
+    static void checkGetter(ValidatorFactory factory, int min, int max) throws Exception {
         var exec = factory.getValidator().forExecutables();
         var method = Service.class.getMethod("getTitle");
         var service = new Service("");
         for (String value : new String[]{"a", "ab", "abc", "abcd"}) {
             int count = exec.validateReturnValue(service, method, value).size();
-            if (count != (value.length() < min ? 1 : 0)) throw new AssertionError("getter min=" + min);
+            if (count != (value.length() < min || value.length() > max ? 1 : 0)) throw new AssertionError("getter min=" + min);
         }
     }
     static ValidatorFactory build(String xml) {
@@ -68,20 +72,34 @@ public class ValidationMappingVariantsProbe {
         String three = read("/META-INF/three.xml");
         String four = read("/META-INF/four.xml");
         String mixed = three.substring(0, three.indexOf("<constructor>")) + four.substring(four.indexOf("<constructor>"));
+        // Change each target independently in an alternative with a different message.
+        String dynamic = four;
+        for (int n : new int[]{5, 1, 6, 0, 7}) {
+            int at = dynamic.indexOf(">4</element>");
+            dynamic = dynamic.substring(0, at) + ">" + n + "</element><element name=\"max\">" + (n + 2)
+                + dynamic.substring(at + 2);
+        }
         try (var base = Validation.buildDefaultValidatorFactory();
-             var a = build(three); var b = build(four); var c = build(mixed)) {
+             var a = build(three); var b = build(four); var c = build(mixed); var d = build(dynamic)) {
             if (args.length != 0) {
-                checkGetter(base, 2);
-                checkGetter(a, 3);
-                checkGetter(b, 4);
-                checkGetter(c, 3);
-                checkGetter(base, 2);
+                checkGetter(base, 2, Integer.MAX_VALUE);
+                checkGetter(a, 3, Integer.MAX_VALUE);
+                checkGetter(b, 4, Integer.MAX_VALUE);
+                checkGetter(c, 3, Integer.MAX_VALUE);
+                checkGetter(d, 1, 3);
+                checkGetter(base, 2, Integer.MAX_VALUE);
                 return;
             }
             check(base.getValidator());
             check(a.getValidator());
             check(b.getValidator());
             check(c.usingContext().getValidator());
+            check(d.usingContext().getValidator());
+            var exec = d.getValidator().forExecutables();
+            var service = new Service("");
+            var method = Service.class.getMethod("convert", String.class);
+            System.out.println(exec.validateReturnValue(service, method, "abc").iterator().next().getMessage());
+            check(b.getValidator());
             check(base.getValidator());
         }
     }

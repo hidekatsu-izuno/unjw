@@ -13,6 +13,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+        named = "unjw.reference", matches = "true",
+        disabledReason = "Requires the JDK jrunscript executable")
 class JrunscriptTest {
     private static final Path SRC = Path.of(System.getProperty("jdk.fixtures", "openjdk/src/test/resources/test/jdk"), "sun/tools/jrunscript");
     @TempDir Path classes;

@@ -47,7 +47,7 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
         let mut cp = ClassPath::default();
         cp.retain_processor_metadata();
         cp.add_class_directory(&classes, JavaVersion::Java25, false)?;
-        cp.processor_declarations(&mut data, true);
+        cp.processor_declarations(&mut data, None);
     }
     if inputs.iter().any(|p| p.ends_with(".java")) {
         data.push_str(&model(runtime, &inputs, None)?);
@@ -147,7 +147,19 @@ pub(super) fn model(
     let resolver = Resolver::new(&sources, &declarations, &cp);
     let mut out = String::new();
     if initial {
-        cp.processor_declarations(&mut out, false);
+        let mut roots = Vec::new();
+        for source in &sources {
+            if let UnitDeclaration::Modular(module) = &source.tree.declaration {
+                roots.push("java.base".to_owned());
+                for directive in &module.directives {
+                    if let Directive::Requires { module, .. } = &directive.directive {
+                        roots.push(qualified(module));
+                    }
+                }
+            }
+        }
+        let resolved = cp.processor_modules(opts.source, roots);
+        cp.processor_declarations(&mut out, Some(&resolved));
         if !opts.module_sources.is_empty() {
             out.push_str("MULTI\n");
         }

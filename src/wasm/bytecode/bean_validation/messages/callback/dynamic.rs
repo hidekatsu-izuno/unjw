@@ -369,7 +369,7 @@ fn expression<R: Read + Seek>(
         ]);
         if let Some(bound) = bound {
             bound.emit(l, c)?;
-            c.push(W::Call(l.wrapper_factory(Primitive::Int)));
+            c.push(W::Call(l.wrapper_factory(bound.3)));
         } else if let Some(attribute) = kind {
             let (constant, ty) = attribute.constant();
             c.extend([

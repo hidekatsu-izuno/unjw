@@ -1596,12 +1596,11 @@ impl ClassFile {
         })
     }
 
-    pub(crate) fn validation_mapping_literals(&self) -> impl Iterator<Item = String> + '_ {
+    pub(crate) fn validation_strings(&self) -> impl Iterator<Item = String> + '_ {
         self.pool.entries.iter().filter_map(|entry| {
             let Constant::String(index) = entry else { return None };
             let units = self.pool.entry(*index).ok()?.text_units()?;
-            let value = String::from_utf16(&units).ok()?;
-            (value.ends_with(".xml") || value.contains("<constraint-mappings")).then_some(value)
+            String::from_utf16(&units).ok()
         })
     }
 

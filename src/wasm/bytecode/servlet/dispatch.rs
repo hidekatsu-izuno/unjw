@@ -177,6 +177,12 @@ fn dispatch<R: Read + Seek>(
     const FAILURE: u32 = 7;
 
     let servlet_exception = Builtin::Servlet(Class::Exception);
+    // Standalone archives can link dispatcher methods without deploying a WAR.
+    // Only a deployment supplies the callback used for forward and include.
+    if linker.servlet_deployment().is_none() {
+        throw(servlet_exception, linker, code);
+        return Ok(());
+    }
     let request = linker
         .classes
         .load_builtin(Builtin::Servlet(Class::RequestImpl));

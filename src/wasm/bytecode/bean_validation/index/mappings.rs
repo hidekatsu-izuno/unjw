@@ -6,7 +6,7 @@ use crate::java::classfile::ENUM;
 use crate::java::classfile::signatures::{self, Type};
 use crate::wasm::validation_xml::{
     Settings,
-    mappings::{Attributes, Input, Site, qualify},
+    mappings::{Attributes, BoundKinds, BoundTarget, Input, Site, qualify},
 };
 pub(in crate::wasm::bytecode::bean_validation) use catalog::catalog;
 use std::collections::BTreeMap;
@@ -24,16 +24,53 @@ pub(in crate::wasm::bytecode::bean_validation) struct Bound {
 pub(in crate::wasm::bytecode::bean_validation) struct Declared {
     pub ignore: bool,
     pub rules: Vec<RuntimeAnnotation>,
+    bounds: Vec<(Option<usize>, usize)>,
+    bound_offset: Option<i32>,
+    optional: Vec<(Option<usize>, usize)>,
+    flag_offset: Option<i32>,
     targets: Vec<container::TargetRules<RuntimeAnnotation>>,
 }
 impl Declared {
+    pub(super) fn constraints(&self, registry: &custom::Registry) -> Vec<Rule> {
+        self.rules_for(None, &self.rules, registry)
+    }
+
+    fn rules_for(
+        &self,
+        target: Option<usize>,
+        source: &[RuntimeAnnotation],
+        registry: &custom::Registry,
+    ) -> Vec<Rule> {
+        let mut next = self.bounds.partition_point(|(t, _)| *t < target);
+        let mut flag = self.optional.partition_point(|(t, _)| *t < target);
+        flatten_with_offsets(registry, source.iter().cloned(), |i| {
+            let selected = if self.optional.get(flag) == Some(&(target, i)) {
+                let slot = self.flag_offset.map(|base| base + flag as i32);
+                flag += 1;
+                slot
+            } else {
+                None
+            };
+            let bound = (|| {
+                let base = self.bound_offset?;
+                if self.bounds.get(next) != Some(&(target, i)) {
+                    return None;
+                }
+                let offset = base + 8 * next as i32;
+                next += 1;
+                Some(offset)
+            })();
+            (bound, selected)
+        })
+    }
+
     pub(super) fn merge_targets(
         &self,
         custom: &custom::Registry,
         targets: &mut Vec<container::TargetRules>,
     ) {
-        for target in &self.targets {
-            let constraints = flatten(custom, target.constraints.clone());
+        for (i, target) in self.targets.iter().enumerate() {
+            let constraints = self.rules_for(Some(i), &target.constraints, custom);
             if let Some(existing) = targets.iter_mut().find(|t| t.steps == target.steps) {
                 existing.constraints.extend(constraints);
             } else {
@@ -49,6 +86,7 @@ impl Declared {
 }
 
 fn declared(
+    kinds: BoundKinds,
     scope: &container::Scope<'_>,
     signature: Option<&signatures::MethodSignature>,
     site: &Site,
@@ -96,9 +134,23 @@ fn declared(
             todo.push((child, Some(inner), steps));
         }
     }
+    let mut bounds = vec![];
+    let mut optional = vec![];
+    site.layout(kinds, |target, index, pair, flag| {
+        if pair.is_some() {
+            bounds.push((target, index));
+        }
+        if flag.is_some() {
+            optional.push((target, index));
+        }
+    });
     Some(Declared {
         ignore: site.ignore,
         rules: rules(site)?,
+        bounds,
+        bound_offset: None,
+        optional,
+        flag_offset: None,
         targets,
     })
 }
@@ -272,8 +324,53 @@ pub(super) fn configured<R: Read + Seek>(
         && let Some(mut bindings) = resolve(&spec, l)
     {
         let extra = catalog(l)?;
-        if let Some(additional) = resolve(&extra.additional, l) {
+        if let Some(additional) =
+            resolve_with_kinds(&extra.additional, BoundKinds::new(&spec.definitions), l)
+        {
             bindings.extend(additional);
+        }
+        for (name, slots) in &extra.bound_offsets {
+            let Some(bean) = bindings.get_mut(name) else {
+                continue;
+            };
+            for (target, key, offset, flag) in slots {
+                let bind = |site: &mut Declared| {
+                    if !site.optional.is_empty() {
+                        site.flag_offset = Some(*flag);
+                    }
+                    if !site.bounds.is_empty() {
+                        site.bound_offset = Some(*offset);
+                    }
+                };
+                match target {
+                    BoundTarget::Field => bean
+                        .fields
+                        .get_mut(key)
+                        .into_iter()
+                        .flatten()
+                        .for_each(bind),
+                    BoundTarget::Getter => bean
+                        .getters
+                        .get_mut(key)
+                        .into_iter()
+                        .flatten()
+                        .for_each(bind),
+                    BoundTarget::Parameter(i) => bean
+                        .methods
+                        .get_mut(key)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|m| m.parameters.get_mut(*i))
+                        .for_each(bind),
+                    BoundTarget::Result => bean
+                        .methods
+                        .get_mut(key)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|m| m.result.as_mut())
+                        .for_each(bind),
+                }
+            }
         }
         registry.apply_definitions(&spec);
         return Ok(bindings);
@@ -283,6 +380,14 @@ pub(super) fn configured<R: Read + Seek>(
 
 pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
     settings: &Settings,
+    l: &mut Linker<R>,
+) -> Option<BTreeMap<String, Bound>> {
+    resolve_with_kinds(settings, BoundKinds::new(&settings.definitions), l)
+}
+
+fn resolve_with_kinds<R: Read + Seek>(
+    settings: &Settings,
+    kinds: BoundKinds,
     l: &mut Linker<R>,
 ) -> Option<BTreeMap<String, Bound>> {
     for name in settings.definitions.keys() {
@@ -347,7 +452,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
             let ty = f.signature.as_deref().and_then(signatures::field);
             let choices = std::iter::once(site)
                 .chain(bean.alternatives.get(key).into_iter().flatten())
-                .map(|site| declared(&scope, None, site, ty.as_ref(), &mut rules))
+                .map(|site| declared(kinds, &scope, None, site, ty.as_ref(), &mut rules))
                 .collect::<Option<Vec<_>>>()?;
             bound.fields.insert(key.clone(), choices);
         }
@@ -361,6 +466,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                 .chain(bean.getter_alternatives.get(key).into_iter().flatten())
                 .map(|site| {
                     declared(
+                        kinds,
                         &scope,
                         signature.as_ref(),
                         site,
@@ -394,6 +500,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                     .enumerate()
                     .map(|(i, site)| {
                         declared(
+                            kinds,
                             &scope,
                             signature.as_ref(),
                             site,
@@ -403,12 +510,13 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                     })
                     .collect::<Option<Vec<_>>>()?;
                 let cross = if let Some(site) = &method.cross {
-                    Some(declared(&scope, None, site, None, &mut rules)?)
+                    Some(declared(kinds, &scope, None, site, None, &mut rules)?)
                 } else {
                     None
                 };
                 let result = if let Some(site) = &method.result {
                     Some(declared(
+                        kinds,
                         &scope,
                         signature.as_ref(),
                         site,
@@ -453,9 +561,7 @@ impl Bound {
             member.targets.clear();
         }
         if let Some(site) = site {
-            member
-                .constraints
-                .extend(flatten(custom, site.rules.clone()));
+            member.constraints.extend(site.constraints(custom));
             site.merge_targets(custom, &mut member.targets);
         }
     }

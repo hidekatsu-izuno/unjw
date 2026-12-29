@@ -41,9 +41,9 @@ impl Template {
         attributes: &[(&str, String)],
         ty: &str,
         annotation: &crate::java::classfile::RuntimeAnnotation,
-        size: Option<(i32, bool)>,
+        bounds: Option<(i32, bool)>,
     ) -> Self {
-        let annotation = &TemplateAnnotation { annotation, size };
+        let annotation = &TemplateAnnotation { annotation, bounds };
         let mut out = Self::default();
         let mut literal = String::new();
         while let Some(ch) = text.chars().next() {

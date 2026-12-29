@@ -474,21 +474,27 @@ impl Method {
             Op::HttpService => {
                 // Only the container request has a host token. Wrappers may
                 // override getMethod(), and unknown verbs need their original text.
-                let native = linker.builtin_instance(Builtin::Servlet(Class::RequestImpl));
                 let tag = 4 + conditional::LOCALS.len() as u32;
+                // A command JAR can contain HttpServlet subclasses without a
+                // deployment. In that case only the virtual getMethod path exists.
+                if linker.servlet_deployment().is_some() {
+                    let native = linker.builtin_instance(Builtin::Servlet(Class::RequestImpl));
+                    code.extend([
+                        W::LocalGet(1),
+                        W::RefTestNonNull(HeapType::Concrete(native)),
+                        W::If(BlockType::Empty),
+                    ]);
+                    code.extend(get(native, 8, 1));
+                    code.extend([W::LocalTee(tag), W::I32Eqz, W::If(BlockType::Empty)]);
+                    code.extend(get(native, 0, 1));
+                    code.extend([
+                        W::Call(linker.import(Import::ServletDispatchMethod)),
+                        W::LocalSet(tag),
+                        W::End,
+                        W::End,
+                    ]);
+                }
                 code.extend([
-                    W::LocalGet(1),
-                    W::RefTestNonNull(HeapType::Concrete(native)),
-                    W::If(BlockType::Empty),
-                ]);
-                code.extend(get(native, 8, 1));
-                code.extend([W::LocalTee(tag), W::I32Eqz, W::If(BlockType::Empty)]);
-                code.extend(get(native, 0, 1));
-                code.extend([
-                    W::Call(linker.import(Import::ServletDispatchMethod)),
-                    W::LocalSet(tag),
-                    W::End,
-                    W::End,
                     W::LocalGet(tag),
                     W::I32Eqz,
                     W::If(BlockType::Empty),

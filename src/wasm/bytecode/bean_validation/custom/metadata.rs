@@ -14,6 +14,7 @@ const CACHE: u32 = 8;
 const ITEM: u32 = 9;
 const MIN: u32 = 10;
 const MAX: u32 = 11;
+const LONG: u32 = 12;
 pub(in crate::wasm::bytecode::bean_validation) const LOOKUP: &str =
     "(ILjava/lang/Object;)Ljakarta/validation/metadata/ConstraintDescriptor;";
 
@@ -198,7 +199,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     // Only descriptors with multiple independently chosen definitions need
     // local storage. The two catalogs have separate ID spaces.
     let mixed = |a: &index::Rule| {
-        a.size_offset.is_some()
+        a.bound_offset.is_some()
             || registry
                 .overridden
                 .get(&a.descriptor)
@@ -260,8 +261,23 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         c.extend([W::RefIsNull, W::If(EMPTY)]);
         let name = internal(&a.descriptor).unwrap();
         let ty = l.classes.load(name)?;
-        let integers: &[(&str, u32)] = if let Some(offset) = a.size_offset {
-            for (key, slot, delta, default) in [("min", MIN, 0, 0), ("max", MAX, 4, i32::MAX)] {
+        let integers: &[(&str, u32)] = if let (Some(offset), Some(A::Long(value))) =
+            (a.bound_offset, a.elements.get("value"))
+        {
+            index::long_value(offset, *value, l, c, |_, c| {
+                c.push(W::LocalGet(CONTEXT));
+                Ok(())
+            })?;
+            c.push(W::LocalSet(LONG));
+            &[("value", LONG)]
+        } else if let Some(offset) = a.bound_offset {
+            let digits = a.descriptor == "Ljakarta/validation/constraints/Digits;";
+            let attrs = if digits {
+                [("integer", MIN, 0, 0), ("fraction", MAX, 4, 0)]
+            } else {
+                [("min", MIN, 0, 0), ("max", MAX, 4, i32::MAX)]
+            };
+            for (key, slot, delta, default) in attrs {
                 let default = match a.elements.get(key) {
                     Some(A::Integer(n)) => *n,
                     _ => default,
@@ -270,7 +286,11 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
                 index::integer_value(offset + delta, default, l, c)?;
                 c.push(W::LocalSet(slot));
             }
-            &[("min", MIN), ("max", MAX)]
+            if digits {
+                &[("integer", MIN), ("fraction", MAX)]
+            } else {
+                &[("min", MIN), ("max", MAX)]
+            }
         } else {
             &[]
         };
@@ -443,9 +463,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         .catalog
         .rules
         .iter()
-        .any(|a| a.size_offset.is_some())
+        .any(|a| a.bound_offset.is_some())
     {
-        locals.extend([ValType::I32; 2]);
+        locals.extend([ValType::I32, ValType::I32, ValType::I64]);
     }
     Ok(locals)
 }

@@ -52,6 +52,18 @@ class CookieTest {
     }
 
     @Test
+    void negativeMaxAgeClearsPreviousLifetime() {
+        Cookie cookie = withAge(90);
+        cookie.setMaxAge(-1);
+        assertEquals(-1, cookie.getMaxAge());
+        assertNull(cookie.getAttribute("Max-Age"));
+        cookie.setMaxAge(0);
+        cookie.setAttribute("max-age", "-2");
+        assertEquals(-1, cookie.getMaxAge());
+        assertFalse(cookie.getAttributes().containsKey("Max-Age"));
+    }
+
+    @Test
     void cloneRetainsPathAndFlags() {
         Cookie copy = copyWithAttributes();
         assertEquals("/settings", copy.getPath());

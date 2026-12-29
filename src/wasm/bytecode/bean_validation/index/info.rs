@@ -433,6 +433,15 @@ fn attach<R: Read + Seek>(
                     ]);
                 }
                 _ => {
+                    if let Some(position) = a.flag_offset {
+                        let source = if registry.executable {
+                            B(BeanInfoImpl)
+                        } else {
+                            B(Engine)
+                        };
+                        factory_flag(Some((position, true)), source, l, c)?;
+                        c.push(W::If(EMPTY));
+                    }
                     field(owner_type, 1, NODE, c);
                     descriptor_id(registry, a, l, c)?;
                     c.extend([
@@ -454,6 +463,9 @@ fn attach<R: Read + Seek>(
                         struct_type_index: owner_type,
                         field_index: slot,
                     });
+                    if a.flag_offset.is_some() {
+                        c.push(W::End);
+                    }
                 }
             }
         }

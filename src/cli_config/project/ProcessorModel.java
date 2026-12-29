@@ -19,7 +19,8 @@ final class ProcessorModel implements Elements, Types {
     final Map<String,Mod> owners=new HashMap<>();
     final Set<String> ambiguous=new HashSet<>();
     final Set<Mod> sourceModules=new LinkedHashSet<>();
-    boolean multiModule;
+    boolean multiModule, moduleAware;
+    final Set<Mod> resolvedModules=new LinkedHashSet<>();
     void index(Mod m,String name) {
         Mod first=owners.get(name);
         if (first==null) owners.put(name,m);
@@ -28,6 +29,7 @@ final class ProcessorModel implements Elements, Types {
     final Set<TypeElement> inherited = new HashSet<>();
     final Set<Element> roots = new LinkedHashSet<>();
     final Map<TypeElement,Set<Element>> annotated = new LinkedHashMap<>();
+    final Set<Element> annotatedElements = new LinkedHashSet<>();
 
     static final class Text implements Name {
         final String s;
@@ -56,20 +58,29 @@ final class ProcessorModel implements Elements, Types {
         public <A extends Annotation> A[] getAnnotationsByType(Class<A> type) {
             List<Use> found=new ArrayList<>();
             String name=type.getCanonicalName();
-            List<? extends AnnotationMirror> all=annotations;
-            if (this instanceof Decl) all=((Decl)this).model.getAllAnnotationMirrors((Decl)this);
-            for (AnnotationMirror a : all) {
-                Use use=(Use)a;
-                if (use.type.name.equals(name)) found.add(use);
-                else {
-                    TypeElement item=use.type.model.getTypeElement(name);
-                    if (item==null || !use.type.name.equals(container((Decl)item))) continue;
-                    for (ExecutableElement key : use.values.keySet()) {
-                        if (!key.getSimpleName().contentEquals("value")) continue;
-                        List<?> nested=(List<?>)use.values.get(key).getValue();
-                        for (Object entry : nested) found.add((Use)((AnnotationValue)entry).getValue());
+            // A directly present annotation and its repeatable container
+            // shadow each other for this query, even though both can occur
+            // in Elements.getAllAnnotationMirrors.
+            Annotated site=this;
+            Set<Annotated> seen=new HashSet<>();
+            while (site!=null && seen.add(site)) {
+                for (AnnotationMirror a : site.annotations) {
+                    Use use=(Use)a;
+                    if (use.type.name.equals(name)) found.add(use);
+                    else {
+                        TypeElement item=use.type.model.getTypeElement(name);
+                        if (item==null || !use.type.name.equals(container((Decl)item))) continue;
+                        for (ExecutableElement key : use.values.keySet()) {
+                            if (!key.getSimpleName().contentEquals("value")) continue;
+                            List<?> nested=(List<?>)use.values.get(key).getValue();
+                            for (Object entry : nested) found.add((Use)((AnnotationValue)entry).getValue());
+                        }
                     }
                 }
+                if (!found.isEmpty() || !(site instanceof Decl)) break;
+                Decl d=(Decl)site;
+                if (!d.model.inherited.contains(d.model.getTypeElement(name))) break;
+                site=(Decl)d.model.asElement(d.getSuperclass());
             }
             A[] result = (A[])java.lang.reflect.Array.newInstance(type,found.size());
             for (int i=0;i<found.size();i++) result[i]=(A)found.get(i).instance(type);
@@ -84,7 +95,7 @@ final class ProcessorModel implements Elements, Types {
         final String signature;
         final Node owner;
         String doc, location;
-        boolean markdown, mandated, componentMember;
+        boolean markdown, mandated, componentMember, deprecated;
         JavaFileObject source;
         final List<AnnotationMirror> typeUses=new ArrayList<>();
         final List<Element> members = new ArrayList<>();
@@ -100,7 +111,14 @@ final class ProcessorModel implements Elements, Types {
         public ElementKind getKind() { return kind; }
         public Name getSimpleName() { return new Text(name.substring(name.lastIndexOf('.')+1)); }
         public Element getEnclosingElement() { return owner; }
-        public List<? extends Element> getEnclosedElements() { return Collections.unmodifiableList(members); }
+        public List<? extends Element> getEnclosedElements() {
+            if (this instanceof Pkg || this instanceof Decl) {
+                Mod mod=model.context(this);
+                List<String> pending=mod.binaryMembers.remove(name);
+                if (pending!=null) for (String child : pending) model.external(mod,child,ElementKind.CLASS);
+            }
+            return Collections.unmodifiableList(members);
+        }
         public Set<Modifier> getModifiers() { return Collections.unmodifiableSet(flags); }
         public String toString() { return name; }
         TypeMirror declaredType() {
@@ -124,7 +142,9 @@ final class ProcessorModel implements Elements, Types {
     static final class Mod extends Node implements ModuleElement {
         final Map<String,Decl> declarations=new LinkedHashMap<>();
         final Map<String,String> binaries=new HashMap<>();
+        final Map<String,List<String>> binaryMembers=new HashMap<>();
         final Map<String,Pkg> packages=new LinkedHashMap<>();
+        final Map<String,Pkg> enclosingPackages=new HashMap<>();
         boolean has(String n) { return declarations.containsKey(n) || binaries.containsKey(n); }
         boolean open,automatic;
         String descriptor;
@@ -210,12 +230,19 @@ final class ProcessorModel implements Elements, Types {
         }
     }
     public boolean isAutomaticModule(ModuleElement m) { return ((Mod)m).automatic; }
-    public ModuleElement getModuleElement(CharSequence name) { return modules.get(name.toString()); }
+    public ModuleElement getModuleElement(CharSequence name) {
+        Mod m=modules.get(name.toString());
+        return moduleAware && resolvedModules.contains(m) ? m : null;
+    }
     public ModuleElement getModuleOf(Element e) {
+        if (!moduleAware) return null;
         while (e!=null && !(e instanceof Mod)) e=e.getEnclosingElement();
         return (ModuleElement)e;
     }
-    public Set<? extends ModuleElement> getAllModuleElements() { return Collections.unmodifiableSet(new LinkedHashSet<>(modules.values())); }
+    public Set<? extends ModuleElement> getAllModuleElements() {
+        if (!moduleAware) return Collections.emptySet();
+        return Collections.unmodifiableSet(resolvedModules);
+    }
     // Resolve packages in the caller's module first, then the readable
     // modules. Only the first edge may be a non-transitive requires.
     Mod packageOwner(Mod site,String pkg) {
@@ -223,7 +250,7 @@ final class ProcessorModel implements Elements, Types {
         List<Mod> pending=new ArrayList<>();
         Set<Mod> seen=new HashSet<>();
         pending.add(site);
-        if (site.isUnnamed() || site.automatic) pending.addAll(modules.values());
+        if (site.isUnnamed() || site.automatic) pending.addAll(resolvedModules);
         Mod found=null;
         for (int i=0;i<pending.size();i++) {
             Mod next=pending.get(i);
@@ -245,15 +272,39 @@ final class ProcessorModel implements Elements, Types {
         }
         return found;
     }
+    // Entering a class also enters its package prefixes. These symbols
+    // participate in module-specific queries without becoming module members.
+    Pkg lookupPackage(Mod m,String name) {
+        Pkg p=m.packages.get(name);
+        if (p!=null) return p;
+        p=m.enclosingPackages.get(name);
+        if (p!=null) return p;
+        if (!name.isEmpty()) {
+            boolean found=false;
+            String prefix=name+".";
+            for (String child : m.packages.keySet()) {
+                if (!child.startsWith(prefix)) continue;
+                if (!moduleAware || !m.packages.get(child).members.isEmpty()) {
+                    found=true;
+                    break;
+                }
+            }
+            if (!found) return null;
+        }
+        p=new Pkg(this,name);
+        p.module=m;
+        m.enclosingPackages.put(name,p);
+        return p;
+    }
     public PackageElement getPackageElement(ModuleElement m,CharSequence n) {
         String pkg=n.toString();
         Mod owner=packageOwner((Mod)m,pkg);
-        return owner==null ? null : owner.packages.get(pkg);
+        return lookupPackage(owner==null ? (Mod)m : owner,pkg);
     }
     public Set<? extends PackageElement> getAllPackageElements(CharSequence n) {
         Set<PackageElement> result=new LinkedHashSet<>();
-        for (Mod m : modules.values()) {
-            PackageElement pkg=m.packages.get(n.toString());
+        for (Mod m : resolvedModules) {
+            PackageElement pkg=lookupPackage(m,n.toString());
             if (pkg!=null) result.add(pkg);
         }
         return Collections.unmodifiableSet(result);
@@ -273,7 +324,7 @@ final class ProcessorModel implements Elements, Types {
     }
     public Set<? extends TypeElement> getAllTypeElements(CharSequence n) {
         Set<TypeElement> result=new LinkedHashSet<>();
-        for (Mod m : modules.values()) {
+        for (Mod m : resolvedModules) {
             if (m.has(n.toString())) result.add(external(m,n.toString(),ElementKind.CLASS));
         }
         return Collections.unmodifiableSet(result);
@@ -282,7 +333,7 @@ final class ProcessorModel implements Elements, Types {
     static final class Pkg extends Node implements PackageElement {
         Mod module;
         Pkg(ProcessorModel m, String name) { super(m,null,ElementKind.PACKAGE,name,name); }
-        public Element getEnclosingElement() { return module; }
+        public Element getEnclosingElement() { return model.moduleAware ? module : null; }
         void attach(Mod parent) {
             if (module!=null) return;
             module=parent;
@@ -1004,7 +1055,7 @@ final class ProcessorModel implements Elements, Types {
     }
 
     final Map<String,List<String>> unresolvedSignatures=new LinkedHashMap<>();
-    void clearRound() { roots.clear(); annotated.clear(); }
+    void clearRound() { roots.clear(); annotated.clear(); annotatedElements.clear(); }
 
     // Register all types before resolving forward references in annotations,
     // fields and supertypes. Parent indices follow the parser's nesting depth.
@@ -1012,6 +1063,7 @@ final class ProcessorModel implements Elements, Types {
         clearRound();
         List<String> lines = java.nio.file.Files.readAllLines(new File("/generated/.unjw-round").toPath());
         int start=0;
+        Map<Pkg,String> packageAnnotations=new LinkedHashMap<>();
         while (start<lines.size() && lines.get(start).startsWith("B\t")) {
             String line=lines.get(start++);
             int pos=line.indexOf('\t',2)+1;
@@ -1019,9 +1071,25 @@ final class ProcessorModel implements Elements, Types {
             int end=line.indexOf('\f');
             String[] header=(end<0 ? line : line.substring(0,end)).split("\t",-1);
             Mod mod=module(header[10]);
-            if (!mod.binaries.containsKey(name)) mod.binaries.put(name,line);
+            String owner=header[11];
+            if (owner.isEmpty()) {
+                owner=prefix(name);
+                Pkg p=pkg(mod,owner);
+                if (name.endsWith(".package-info")) {
+                    if (!header[5].isEmpty() && !packageAnnotations.containsKey(p))
+                        packageAnnotations.put(p,header[5]);
+                    continue;
+                }
+            }
+            if (mod.binaries.containsKey(name)) continue;
+            mod.binaries.put(name,line);
             index(mod,name);
-            if (header[11].isEmpty()) pkg(mod,prefix(name));
+            List<String> children=mod.binaryMembers.get(owner);
+            if (children==null) {
+                children=new ArrayList<>();
+                mod.binaryMembers.put(owner,children);
+            }
+            children.add(name);
         }
         // Defer service type resolution until getDirectives is called.
         while (start<lines.size() && lines.get(start).startsWith("D\t")) {
@@ -1030,15 +1098,21 @@ final class ProcessorModel implements Elements, Types {
             mod.open=Boolean.parseBoolean(fields[2]);
             mod.automatic=Boolean.parseBoolean(fields[3]);
             mod.descriptor=fields[4];
+            if (Boolean.parseBoolean(fields[5])) resolvedModules.add(mod);
         }
         if (current==null) current=module("");
+        resolvedModules.add(module(""));
         for (int i=start;i<lines.size();i++) {
             String line=lines.get(i);
             if (line.startsWith("M\t")) sourceModules.add(module(line.substring(2)));
             if (line.equals("MULTI")) multiModule=true;
         }
+        resolvedModules.addAll(sourceModules);
         if (sourceModules.size()==1) current=sourceModules.iterator().next();
         enter(lines.subList(start,lines.size()),false);
+        for (Pkg p : packageAnnotations.keySet()) {
+            if (p.source==null) enterAnnotations(p,packageAnnotations.get(p));
+        }
         resolveDeferred();
     }
 
@@ -1132,6 +1206,7 @@ final class ProcessorModel implements Elements, Types {
             if (owner.kind!=ElementKind.ENUM_CONSTANT && kind!=ElementKind.PARAMETER && kind!=ElementKind.TYPE_PARAMETER && kind!=ElementKind.PACKAGE && kind!=ElementKind.MODULE)
                 owner.members.add(node);
             if (!f[4].isEmpty()) for (String flag : f[4].split(",")) if (flag.equals("MANDATED")) node.mandated=true;
+                else if (flag.equals("DEPRECATED")) node.deprecated=true;
                 else if (!flag.isEmpty()) node.flags.add(Modifier.valueOf(flag));
             if (kind.isInterface()) node.flags.add(Modifier.ABSTRACT);
             if (owner instanceof Decl && (kind.isInterface() || kind==ElementKind.ENUM || kind==ElementKind.RECORD || (kind.isClass() && owner.kind.isInterface())))
@@ -1204,20 +1279,37 @@ final class ProcessorModel implements Elements, Types {
             groupRepeated(node);
             separateTypeUses(node);
         }
-        for (Node node : nodes) {
-            if (node.source instanceof SourceFile && ((SourceFile)node.source).implicit) continue;
-            for (AnnotationMirror a : getAllAnnotationMirrors(node)) {
-                TypeElement name=(TypeElement)a.getAnnotationType().asElement();
-                Set<Element> set=annotated.get(name);
-                if (set==null) { set=new LinkedHashSet<>(); annotated.put(name,set); }
-                set.add(node);
-            }
+        for (Element root : roots) indexAnnotations((Node)root);
+    }
+
+    // Scan the completed element tree in declaration order. Record fields,
+    // parameters and accessors are synthesized after the initial parsing.
+    void indexAnnotations(Node node) {
+        for (AnnotationMirror a : getAllAnnotationMirrors(node)) {
+            TypeElement name=(TypeElement)a.getAnnotationType().asElement();
+            Set<Element> set=annotated.get(name);
+            if (set==null) { set=new LinkedHashSet<>(); annotated.put(name,set); }
+            set.add(node);
+            annotatedElements.add(node);
         }
+        for (TypeParameterElement p : node.params) indexAnnotations((Node)p);
+        if (node instanceof Decl)
+            for (Element member : node.members) indexAnnotations((Node)member);
+        if (node instanceof Method)
+            for (VariableElement arg : ((Method)node).arguments) indexAnnotations((Node)arg);
     }
 
     public PackageElement getPackageElement(CharSequence n) {
-        Set<? extends PackageElement> result=getAllPackageElements(n);
-        return result.size()==1 ? result.iterator().next() : null;
+        String name=n.toString();
+        if (!moduleAware || name.isEmpty()) return lookupPackage(current,name);
+        Pkg result=null;
+        for (Mod m : resolvedModules) {
+            Pkg p=m.packages.get(name);
+            if (p==null) continue;
+            if (result!=null) return null;
+            result=p;
+        }
+        return result;
     }
     public TypeElement getTypeElement(CharSequence n) {
         String name=n.toString();
@@ -1431,7 +1523,23 @@ final class ProcessorModel implements Elements, Types {
     }
 
     public String getDocComment(Element e) { return ((Node)e).doc; }
-    public boolean isDeprecated(Element e) { return e.getAnnotation(Deprecated.class)!=null; }
+    public boolean isDeprecated(Element e) {
+        Node node=(Node)e;
+        // The attribute on package-info.class belongs to that class file.
+        // Source package annotations apply directly to the package symbol.
+        if (node instanceof Pkg && node.source==null) return false;
+        if (node.deprecated) return true;
+        if (node.doc!=null) {
+            for (String line : node.doc.split("\n")) {
+                String text=line.trim();
+                if (text.startsWith("@deprecated") &&
+                    (text.length()==11 || Character.isWhitespace(text.charAt(11)))) return true;
+            }
+        }
+        for (AnnotationMirror a : e.getAnnotationMirrors())
+            if (a.getAnnotationType().toString().equals("java.lang.Deprecated")) return true;
+        return false;
+    }
     public TypeElement getEnumConstantBody(VariableElement e) {
         return e.getKind()==ElementKind.ENUM_CONSTANT ? ((Var)e).body : null;
     }
@@ -1492,7 +1600,7 @@ final class ProcessorModel implements Elements, Types {
             if (e==null) break;
             for (AnnotationMirror a : e.getAnnotationMirrors()) {
                 String n=a.getAnnotationType().toString();
-                if (inherited.contains(a.getAnnotationType().asElement()) && names.add(n)) all.add(a);
+                if (inherited.contains(a.getAnnotationType().asElement()) && names.add(n)) all.add(0,a);
             }
         }
         return Collections.unmodifiableList(all);

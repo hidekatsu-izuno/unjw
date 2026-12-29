@@ -1,0 +1,24 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingSubsetProbe$Input">
+    <field name="text">
+      <constraint annotation="jakarta.validation.constraints.Size"><message>first-size {min}</message><element name="min">6</element></constraint>
+      <constraint annotation="jakarta.validation.constraints.Digits"><message>digits {integer}/{fraction}</message><element name="integer">3</element><element name="fraction">1</element></constraint>
+      <constraint annotation="jakarta.validation.constraints.Size"><message>last-size {min}</message><element name="min">7</element></constraint>
+    </field>
+    <field name="plain">
+      <constraint annotation="jakarta.validation.constraints.NotNull"><message>plain-null</message></constraint>
+      <constraint annotation="jakarta.validation.constraints.NotEmpty"><message>plain-empty</message></constraint>
+    </field>
+    <field name="values">
+      <container-element-type><constraint annotation="jakarta.validation.constraints.Size"><message>inner-size {min}</message><element name="min">6</element></constraint><constraint annotation="jakarta.validation.constraints.NotBlank"><message>inner-blank</message></constraint></container-element-type>
+      <constraint annotation="jakarta.validation.constraints.Size"><message>list-size {min}</message><element name="min">6</element></constraint>
+      <constraint annotation="jakarta.validation.constraints.NotNull"><message>list-null</message></constraint>
+    </field>
+    <getter name="title"><constraint annotation="jakarta.validation.constraints.Size"><message>getter-size {min}</message><element name="min">6</element></constraint><constraint annotation="jakarta.validation.constraints.NotBlank"><message>getter-blank</message></constraint></getter>
+    <constructor><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.Size"><message>ctor-size {min}</message><element name="min">6</element></constraint><constraint annotation="jakarta.validation.constraints.NotBlank"><message>ctor-blank</message></constraint></parameter></constructor>
+    <method name="apply">
+      <parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.Size"><message>param-size {min}</message><element name="min">6</element></constraint><constraint annotation="jakarta.validation.constraints.NotBlank"><message>param-blank</message></constraint></parameter>
+      <return-value><constraint annotation="jakarta.validation.constraints.Size"><message>result-size {min}</message><element name="min">6</element></constraint><constraint annotation="jakarta.validation.constraints.NotBlank"><message>result-blank</message></constraint></return-value>
+    </method>
+  </bean>
+</constraint-mappings>

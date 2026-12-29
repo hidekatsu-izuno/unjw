@@ -155,7 +155,7 @@ fn value(v: &Value) -> String {
         ),
     }
 }
-fn flags(access: u16, kind: &str) -> String {
+fn flags(access: u16, kind: &str, extra: Option<&Metadata>, owner: ModelOwner) -> String {
     let mut result = Vec::new();
     for (bit, s) in [
         (1, "PUBLIC"),
@@ -182,6 +182,9 @@ fn flags(access: u16, kind: &str) -> String {
         if access & 128 != 0 {
             result.push("TRANSIENT");
         }
+    }
+    if extra.is_some_and(|data| data.deprecated.contains(&owner)) {
+        result.push("DEPRECATED");
     }
     result.join(",")
 }
@@ -247,6 +250,7 @@ fn annotations(list: &[RuntimeAnnotation]) -> String {
 #[derive(Default)]
 pub(super) struct Metadata {
     enclosing: HashMap<String, String>,
+    deprecated: HashSet<ModelOwner>,
     first_bounds: HashMap<ModelOwner, Vec<u8>>,
     annotations: HashMap<ModelOwner, Vec<RuntimeAnnotation>>,
     types: HashMap<ModelOwner, Vec<TypeAnnotation>>,
@@ -257,6 +261,21 @@ pub(super) struct Metadata {
 impl Metadata {
     pub(super) fn read(file: &ClassFile, attributes: ModelAttributes) -> Self {
         let mut data = Self::default();
+        // A documentation tag produces a Deprecated attribute without
+        // creating a java.lang.Deprecated annotation mirror.
+        if attributes.class.iter().any(|a| a.name == "Deprecated") {
+            data.deprecated.insert(ModelOwner::Class);
+        }
+        for (i, attrs) in attributes.fields.iter().enumerate() {
+            if attrs.iter().any(|a| a.name == "Deprecated") {
+                data.deprecated.insert(ModelOwner::Field(i));
+            }
+        }
+        for (i, attrs) in attributes.methods.iter().enumerate() {
+            if attrs.iter().any(|a| a.name == "Deprecated") {
+                data.deprecated.insert(ModelOwner::Method(i));
+            }
+        }
         // A plain descriptor has no enclosing-type segments. Preserve
         // InnerClasses links instead of assuming every '$' is a boundary.
         for entry in attributes.inner_classes {
@@ -463,8 +482,68 @@ impl ClassPath {
         self.processing = Some(HashMap::new());
     }
 
-    pub fn processor_declarations(&self, out: &mut String, generated: bool) {
+    // Compilation does not bind service providers like the runtime boot layer.
+    // Start from unqualified exports for an unnamed compilation and follow
+    // requires (including static dependencies present at compile time).
+    pub fn processor_modules(&self, release: JavaVersion, mut roots: Vec<String>) -> HashSet<String> {
+        if roots.is_empty() {
+            if let Some(platform) = self.platform {
+                for descriptor in platform.descriptors.values() {
+                    let name = descriptor.name.as_str();
+                    // The bundled descriptors omit ModuleResolution. Preserve
+                    // DO_NOT_RESOLVE_BY_DEFAULT for the selected symbol archive.
+                    if name == "jdk.unsupported.desktop"
+                        || (release.release() == 11 && name == "jdk.naming.ldap")
+                        || (release.release() < 25 && name.starts_with("jdk.incubator."))
+                    {
+                        continue;
+                    }
+                    if descriptor.exports.iter().any(|(_, targets)| targets.is_empty()) {
+                        roots.push(name.to_owned());
+                    }
+                }
+            }
+        }
+        roots.extend(self.module_roots.iter().flatten().cloned());
+        let mut resolved = HashSet::new();
+        let mut automatic = false;
+        while let Some(name) = roots.pop() {
+            if !resolved.insert(name.clone()) {
+                continue;
+            }
+            let descriptor = self.modules.get(&name).or_else(|| {
+                self.platform.and_then(|p| p.descriptors.get(name.as_str()))
+            });
+            if let Some(module) = descriptor {
+                roots.extend(module.requires.iter().map(|(dependency, _)| dependency.clone()));
+                if module.automatic && !automatic {
+                    automatic = true;
+                    roots.extend(self.modules.values().filter(|m| m.automatic).map(|m| m.name.clone()));
+                }
+            }
+        }
+        resolved
+    }
+
+    pub fn processor_declarations(&self, out: &mut String, resolved: Option<&HashSet<String>>) {
         for t in &self.types {
+            // Local and anonymous classes have binary names but cannot be
+            // discovered as top-level package elements or member types.
+            let namespace = if t.application_fallback {
+                &self.application_fallback
+            } else {
+                &self.namespaces[&t.module]
+            };
+            if let Some(owner) = &t.owner {
+                let simple = t.name.rsplit('$').next().unwrap();
+                if !namespace.members.get(owner).is_some_and(|m| m.contains_key(simple)) {
+                    continue;
+                }
+            } else if !namespace.top_level.contains_key(&t.name)
+                && !t.name.ends_with(".package-info")
+            {
+                continue;
+            }
             let kind = if t.access & ANNOTATION != 0 {
                 "ANNOTATION_TYPE"
             } else if t.access & INTERFACE != 0 {
@@ -520,7 +599,7 @@ impl ClassPath {
             let mut data = format!(
                 "B\t{kind}\t{}\t{base}\t{}\t{meta}\t{interfaces}\t\t\t\t{}\t{}\t{}",
                 name(&t.name),
-                flags(t.access, kind),
+                flags(t.access, kind, extra, ModelOwner::Class),
                 t.module,
                 name(t.owner.as_deref().unwrap_or("")),
                 name(
@@ -570,7 +649,7 @@ impl ClassPath {
                     data,
                     "\x0c1\t{k}\t{}\t{ty}\t{}\t{ann}\t\t{val}",
                     f.name,
-                    flags(f.access, k)
+                    flags(f.access, k, extra, owner)
                 )
                 .unwrap();
             }
@@ -595,7 +674,7 @@ impl ClassPath {
                 } else {
                     "METHOD"
                 };
-                let mut mods = flags(m.access, k);
+                let mut mods = flags(m.access, k, extra, owner);
                 if t.access & INTERFACE != 0 && m.access & (1024 | 8 | 2) == 0 {
                     mods.push_str(",DEFAULT");
                 }
@@ -665,13 +744,13 @@ impl ClassPath {
             if data.contains(['\r', '\n']) {
                 continue;
             }
-            if generated {
+            if resolved.is_none() {
                 data.replace_range(0..1, "0");
                 data = data.replace('\x0c', "\n");
             }
             writeln!(out, "{data}").unwrap();
         }
-        if !generated {
+        if let Some(resolved) = resolved {
             let mut modules = self
                 .modules
                 .values()
@@ -711,11 +790,12 @@ impl ClassPath {
                 }
                 writeln!(
                     out,
-                    "D\t{}\t{}\t{}\t{}",
+                    "D\t{}\t{}\t{}\t{}\t{}",
                     m.name,
                     m.open,
                     m.automatic,
-                    directives.join(";")
+                    directives.join(";"),
+                    resolved.contains(&m.name)
                 )
                 .unwrap();
             }

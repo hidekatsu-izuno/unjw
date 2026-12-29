@@ -56,7 +56,7 @@ pub(super) fn uses_descriptor_context<R: Read + Seek>(l: &mut Linker<R>) -> Resu
     Ok(l.classes
         .validation_xml()?
         .is_some_and(|s| s.definitions.len() > 1)
-        || mappings::catalog(l)?.size_bytes > 0)
+        || mappings::catalog(l)?.bound_bytes > 0)
 }
 
 pub(super) fn descriptor_context<R: Read + Seek>(
@@ -131,6 +131,23 @@ pub(super) fn integer_value<R: Read + Seek>(
             l,
         )?),
     ]);
+    Ok(())
+}
+
+// A signed Java long shares the same eight bytes as a pair of int bounds.
+pub(super) fn long_value<R: Read + Seek>(
+    offset: i32,
+    default: i64,
+    l: &mut Linker<R>,
+    c: &mut Code,
+    context: impl Fn(&mut Linker<R>, &mut Code) -> Result<()>,
+) -> Result<()> {
+    context(l, c)?;
+    integer_value(offset, default as i32, l, c)?;
+    c.push(W::I64ExtendI32U);
+    context(l, c)?;
+    integer_value(offset + 4, (default >> 32) as i32, l, c)?;
+    c.extend([W::I64ExtendI32U, W::I64Const(32), W::I64Shl, W::I64Or]);
     Ok(())
 }
 
@@ -267,7 +284,8 @@ pub(super) fn member_choice<R: Read + Seek>(
 #[derive(Clone, Eq, PartialEq)]
 pub(super) struct Rule {
     pub(super) annotation: RuntimeAnnotation,
-    pub(super) size_offset: Option<i32>,
+    pub(super) bound_offset: Option<i32>,
+    pub(super) flag_offset: Option<i32>,
     pub(super) implicit: Option<std::rc::Rc<str>>,
 }
 
@@ -282,7 +300,8 @@ impl Rule {
     pub(super) fn declared(&self) -> Self {
         Self {
             annotation: self.annotation.clone(),
-            size_offset: self.size_offset,
+            bound_offset: self.bound_offset,
+            flag_offset: self.flag_offset,
             implicit: None,
         }
     }
@@ -346,11 +365,29 @@ pub(super) fn property(name: &str, descriptor: &str) -> Option<String> {
 }
 
 pub(super) fn flatten(custom: &custom::Registry, items: Vec<RuntimeAnnotation>) -> Vec<Rule> {
+    flatten_with_offsets(custom, items, |_| (None, None))
+}
+
+// Assign factory slots by XML declaration index before expanding annotation lists.
+fn flatten_with_offsets(
+    custom: &custom::Registry,
+    items: impl IntoIterator<Item = RuntimeAnnotation>,
+    mut offset: impl FnMut(usize) -> (Option<i32>, Option<i32>),
+) -> Vec<Rule> {
     let mut result = Vec::new();
-    for mut a in items {
+    let mut push = |annotation, (bound_offset, flag_offset)| {
+        result.push(Rule {
+            annotation,
+            bound_offset,
+            flag_offset,
+            implicit: None,
+        })
+    };
+    for (i, mut a) in items.into_iter().enumerate() {
+        let slots = offset(i);
         if custom.contains(&a.descriptor) {
             custom.complete(&mut a);
-            result.push(a);
+            push(a, slots);
             continue;
         }
         if !matches!(a.descriptor.as_str(), VALID | CONVERT | CONVERT_LIST)
@@ -362,7 +399,7 @@ pub(super) fn flatten(custom: &custom::Registry, items: Vec<RuntimeAnnotation>) 
                         && custom.contains(&inner.descriptor)
                     {
                         custom.complete(&mut inner);
-                        result.push(inner);
+                        push(inner, (None, slots.1));
                     }
                 }
             }
@@ -372,22 +409,15 @@ pub(super) fn flatten(custom: &custom::Registry, items: Vec<RuntimeAnnotation>) 
             if let Some(A::Array(values)) = a.elements.shift_remove("value") {
                 for value in values {
                     if let A::Annotation(inner) = value {
-                        result.push(inner);
+                        push(inner, (None, slots.1));
                     }
                 }
             }
         } else {
-            result.push(a);
+            push(a, slots);
         }
     }
     result
-        .into_iter()
-        .map(|annotation| Rule {
-            annotation,
-            size_offset: None,
-            implicit: None,
-        })
-        .collect()
 }
 
 fn members(
@@ -895,7 +925,6 @@ pub(super) fn plan<R: Read + Seek>(
         candidates.dedup();
     }
     let mut beans = Vec::new();
-    let catalog = mappings::catalog(l)?;
     for name in candidates {
         let Some(file) = l.classes.bean_file(&name) else {
             continue;
@@ -935,26 +964,7 @@ pub(super) fn plan<R: Read + Seek>(
                         spec.merge(&custom, &mut alternative);
                         variants.push(alternative);
                     }
-                    let offset = if matches!(member.source, Source::Field(_)) {
-                        catalog
-                            .size_offsets
-                            .get(&name)
-                            .and_then(|fields| fields.get(&member.name))
-                    } else {
-                        None
-                    };
                     spec.merge(&custom, &mut member);
-                    // The XML constraints follow the annotations. Attach the slot
-                    // only to the linked XML Size declaration, never the annotation.
-                    if let Some(&offset) = offset
-                        && let Some(rule) = member
-                            .constraints
-                            .iter_mut()
-                            .rev()
-                            .find(|r| r.descriptor == "Ljakarta/validation/constraints/Size;")
-                    {
-                        rule.size_offset = Some(offset);
-                    }
                     variants.push(member);
                     if let Some(mut original) = original {
                         original.selection = 0;
@@ -1071,6 +1081,10 @@ fn validate_member<R: Read + Seek>(
                 }
             } else {
                 active(a, l, c)?;
+                if let Some(position) = a.flag_offset {
+                    factory_flag(Some((position, true)), B(Engine), l, c)?;
+                    c.push(W::I32And);
+                }
             }
             c.push(W::If(EMPTY));
             let visit = if cascading {

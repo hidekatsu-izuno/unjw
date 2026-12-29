@@ -1,0 +1,16 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingRuntimeSizeProbe$Input">
+    <field name="first">
+      <constraint annotation="jakarta.validation.constraints.Size">
+        <message>alternate field {min}..{max}</message>
+        <element name="min">2</element>
+      </constraint>
+    </field>
+    <getter name="first">
+      <constraint annotation="jakarta.validation.constraints.Size">
+        <message>independent getter {min}..{max}</message>
+        <element name="max">4</element>
+      </constraint>
+    </getter>
+  </bean>
+</constraint-mappings>

@@ -76,6 +76,38 @@ pub(super) fn string_compare<R: Read + Seek>(
     Ok(())
 }
 
+// Compare arrays as ordered lists, including when nested in an object.
+// Use the immutable view so iterators cannot modify the JSON document.
+pub(super) fn list_method<R: Read + Seek>(
+    name: &str,
+    descriptor: &str,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let value = linker.classes.load_builtin(Builtin::Document(Class::Value));
+    let view = virtual_call(
+        Builtin::Document(Class::Array),
+        "getValuesAs",
+        "(Ljava/lang/Class;)Ljava/util/List;",
+        linker,
+    )?;
+    code.extend([
+        W::LocalGet(0),
+        W::Call(linker.class_mirror(value).1),
+        W::Call(view),
+    ]);
+    if !descriptor.starts_with("()") {
+        code.push(W::LocalGet(1));
+    }
+    let owner = if matches!(name, "equals" | "hashCode") {
+        Builtin::Object
+    } else {
+        Builtin::Collections(Collection::List)
+    };
+    code.push(W::Call(virtual_call(owner, name, descriptor, linker)?));
+    Ok(())
+}
+
 pub(super) fn values<R: Read + Seek>(
     map: bool,
     linker: &mut Linker<R>,

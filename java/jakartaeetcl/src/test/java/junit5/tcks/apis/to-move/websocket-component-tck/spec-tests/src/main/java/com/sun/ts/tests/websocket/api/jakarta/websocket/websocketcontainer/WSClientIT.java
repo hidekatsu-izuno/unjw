@@ -36,6 +36,9 @@ import jakarta.websocket.WebSocketContainer;
 @Tag("platform")
 @Tag("web")
 
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+        named = "unjw.reference", matches = "true",
+        disabledReason = "Requires a default Jakarta WebSocket client provider")
 public class WSClientIT {
 
 	private static final Logger logger = System.getLogger(WSClientIT.class.getName());

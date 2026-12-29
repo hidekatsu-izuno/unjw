@@ -1,13 +1,13 @@
 <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
   <bean class="example.ValidationMappingVariantsProbe$Base">
-    <method name="inherited"><return-value><constraint annotation="jakarta.validation.constraints.Size"><element name="min">4</element></constraint></return-value></method>
+    <method name="inherited"><return-value><constraint annotation="jakarta.validation.constraints.Size"><message>alternate {min}..{max}</message><element name="min">4</element></constraint></return-value></method>
   </bean>
   <bean class="example.ValidationMappingVariantsProbe$Service">
-    <getter name="title"><constraint annotation="jakarta.validation.constraints.Size"><element name="min">4</element></constraint></getter>
-    <constructor><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.Size"><element name="min">4</element></constraint></parameter></constructor>
+    <getter name="title"><constraint annotation="jakarta.validation.constraints.Size"><message>alternate {min}..{max}</message><element name="min">4</element></constraint></getter>
+    <constructor><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.Size"><message>alternate {min}..{max}</message><element name="min">4</element></constraint></parameter></constructor>
     <method name="convert">
-      <parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.Size"><element name="min">4</element></constraint></parameter>
-      <return-value><constraint annotation="jakarta.validation.constraints.Size"><element name="min">4</element></constraint></return-value>
+      <parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.Size"><message>alternate {min}..{max}</message><element name="min">4</element></constraint></parameter>
+      <return-value><constraint annotation="jakarta.validation.constraints.Size"><message>alternate {min}..{max}</message><element name="min">4</element></constraint></return-value>
     </method>
   </bean>
 </constraint-mappings>

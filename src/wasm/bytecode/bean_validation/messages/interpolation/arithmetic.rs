@@ -244,7 +244,7 @@ impl NumberExpr {
     ) -> Result<bool> {
         if let Self::Bound(bound) = self {
             bound.emit(l, c)?;
-            c.push(W::Call(l.wrapper_factory(Primitive::Int)));
+            c.push(W::Call(l.wrapper_factory(bound.3)));
             return Ok(true);
         }
         let Some(kind) = self.emit(l, c)? else {
@@ -278,7 +278,9 @@ impl NumberExpr {
         let ty = match self {
             Self::Bound(bound) => {
                 bound.emit(l, c)?;
-                c.push(W::I64ExtendI32S);
+                if bound.3 == Primitive::Int {
+                    c.push(W::I64ExtendI32S);
+                }
                 return Ok(Some(Kind::Long));
             }
             Self::Constant(n) => {

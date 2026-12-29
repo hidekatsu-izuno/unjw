@@ -347,7 +347,13 @@ impl Binder<'_, '_> {
     fn allows_target(&self, class: Class, target: Target) -> Result<bool> {
         Ok(match target_values(self.metadata(class)?)? {
             Some(values) => values.iter().any(|value| target.accepts(value)),
-            None => !matches!(target, Target::TypeUse(_) | Target::TypeParameter(_)),
+            // Since Java 14, the default declaration contexts also include
+            // type parameters. Other type uses still require @Target.
+            None => match target {
+                Target::TypeUse(_) => false,
+                Target::TypeParameter(_) => self.release.release() >= 14,
+                _ => true,
+            },
         })
     }
 

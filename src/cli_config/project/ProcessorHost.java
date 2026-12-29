@@ -76,8 +76,35 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         return false;
     }
 
+    // javac selects processors from a name-indexed table. Its iteration
+    // order differs from the element scan used for RoundEnvironment queries.
+    private Set<TypeElement> roundAnnotations() {
+        Map<String,TypeElement> byName=new HashMap<>(model.annotated.size());
+        for (TypeElement annotation : model.annotated.keySet()) {
+            String key=annotation.getQualifiedName().toString();
+            if (version.ordinal()>=9) {
+                ModuleElement module=model.getModuleOf(annotation);
+                if (module!=null) key=module.getQualifiedName()+"/"+key;
+            }
+            byName.put(key,annotation);
+        }
+        return new LinkedHashSet<>(byName.values());
+    }
+
+    private void reserveInput(Element e) {
+        if (e instanceof PackageElement) {
+            typeNames.add(((PackageElement)e).getQualifiedName()+".package-info");
+        } else if (e instanceof TypeElement) {
+            typeNames.add(((TypeElement)e).getQualifiedName().toString());
+            // Walk only declarations in this source, without loading binaries.
+            for (Element child : ((ProcessorModel.Node)e).members)
+                if (child instanceof TypeElement) reserveInput(child);
+        }
+    }
+
     private void run(Processor[] processors) throws IOException {
         boolean[] active = new boolean[processors.length];
+        model.moduleAware=version.ordinal()>=9;
         model.inputs.readIndex();
         model.readRound();
         Set<String> unused=new LinkedHashSet<>(options.keySet());
@@ -85,11 +112,10 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         for (int i=0;i<processors.length;i++) patterns.add(null);
         // javac reserves initial input names across modules, but tracks
         // newly created files separately for each target module.
-        for (Element root : model.roots)
-            if (root instanceof TypeElement) typeNames.add(root.toString());
+        for (Element root : model.roots) reserveInput(root);
         while (true) {
             generated.clear();
-            Set<TypeElement> remaining = new LinkedHashSet<>(model.annotated.keySet());
+            Set<TypeElement> remaining = roundAnnotations();
             boolean empty = remaining.isEmpty();
             for (int i=0; i<processors.length; i++) {
                 if (!active[i] && remaining.isEmpty() && !empty) continue;
@@ -229,6 +255,25 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         return annotated(model.getTypeElement(t.getCanonicalName()));
     }
 
+    // javac reports matches in element traversal order regardless of the
+    // order of the requested annotations.
+    private Set<? extends Element> ordered(Set<Element> matches) {
+        Set<Element> result=new LinkedHashSet<>();
+        for (Element e : model.annotatedElements) if (matches.contains(e)) result.add(e);
+        return Collections.unmodifiableSet(result);
+    }
+    public Set<? extends Element> getElementsAnnotatedWithAny(TypeElement... types) {
+        Set<Element> matches=new HashSet<>();
+        for (TypeElement type : types) matches.addAll(getElementsAnnotatedWith(type));
+        return ordered(matches);
+    }
+    public Set<? extends Element> getElementsAnnotatedWithAny(Set<Class<? extends java.lang.annotation.Annotation>> types) {
+        Set<Element> matches=new HashSet<>();
+        for (Class<? extends java.lang.annotation.Annotation> type : types)
+            matches.addAll(getElementsAnnotatedWith(type));
+        return ordered(matches);
+    }
+
     private static class ResultStream extends OutputStream {
         final OutputStream stream;
         final Output output;
@@ -297,15 +342,16 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
     }
     private String outputPrefix(String requested,String pkg) throws FilerException {
         if (requested!=null) {
-            ModuleElement target=model.getModuleElement(requested);
-            if (target==null || !model.sourceModules.contains(target)) throw new FilerException(requested);
+            ModuleElement target=model.moduleAware ? model.modules.get(requested) : null;
+            if (target==null) throw new FilerException("Module: "+requested+" does not exist.");
+            if (!model.sourceModules.contains(target)) throw new FilerException("Cannot write to the given module.");
             return model.multiModule ? requested+"/" : "";
         }
         if (!model.multiModule) return "";
         if (model.sourceModules.size()==1) return model.sourceModules.iterator().next().getQualifiedName()+"/";
         PackageElement found=model.getPackageElement(pkg);
         if (found==null || !model.sourceModules.contains(model.getModuleOf(found)))
-            throw new FilerException("Cannot infer target module for "+pkg);
+            throw new FilerException("Cannot determine target module.");
         return model.getModuleOf(found).getQualifiedName()+"/";
     }
     private JavaFileObject createType(String name,JavaFileObject.Kind kind) throws IOException {
@@ -314,10 +360,12 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         name=name.substring(slash+1);
         String prefix=outputPrefix(requested,ProcessorModel.prefix(name));
         boolean source=kind==JavaFileObject.Kind.SOURCE;
-        boolean packageInfo=name.equals("package-info") || (name.endsWith(".package-info")
+        boolean packageInfo=(source && name.equals("package-info")) || (name.endsWith(".package-info")
             && SourceVersion.isName(name.substring(0,name.length()-13)));
         if (!SourceVersion.isName(name) && !packageInfo)
-            throw new FilerException(name);
+            throw new FilerException("Illegal name "+name);
+        if (!model.sourceModules.isEmpty() && name.indexOf('.')<0)
+            throw new FilerException("Attempt to create a type in unnamed package of a named module: "+name);
         String path=(source ? "/generated/" : "/classes/")+prefix+name.replace('.', '/')+(source ? ".java" : ".class");
         if (typeNames.contains(name) || typeNames.contains(prefix+name) || !created.add(path))
             throw new FilerException("Attempt to recreate a file for type "+name);
@@ -348,7 +396,9 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         int slash=pkg.toString().indexOf('/');
         String requested=slash<0 ? null : pkg.toString().substring(0,slash);
         pkg=pkg.toString().substring(slash+1);
-        if (pkg.length()>0 && !SourceVersion.isName(pkg)) throw new FilerException(pkg.toString());
+        if (requested!=null && !moduleInput(loc) && !(loc.isOutputLocation() && model.multiModule))
+            throw new FilerException("Module specified but the location is neither a module-oriented location, nor a multi-module output location.");
+        if (pkg.length()>0 && !SourceVersion.isName(pkg)) throw new FilerException("Illegal name "+pkg);
         String relative=name.toString();
         if (relative.indexOf('\\')>=0) throw new IllegalArgumentException(relative);
         for (String part : relative.split("/",-1))
@@ -365,7 +415,6 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         if (pkg.length()==0 && (relative.startsWith(".unjw-input") || relative.equals(".unjw-round") || relative.equals(".unjw-sources")))
             throw new FilerException(relative);
         if (loc.isOutputLocation()) base+=outputPrefix(requested,pkg.toString());
-        else if (requested!=null && !moduleInput(loc)) throw new FilerException(requested);
         String folder = pkg.length() == 0 ? "" : pkg.toString().replace('.', '/') + "/";
         return base + folder + relative;
     }

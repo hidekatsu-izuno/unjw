@@ -10,6 +10,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+        named = "unjw.reference", matches = "true",
+        disabledReason = "Requires the JDK java launcher and its classpath expansion")
 class LauncherArchiveTest {
     @TempDir Path dir;
 

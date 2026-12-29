@@ -39,6 +39,18 @@ public class Check extends AbstractProcessor {
         }
         if (env.processingOver()) return true;
         if (round==1) {
+            Set<String> names=new TreeSet<>();
+            for (ModuleElement m : el.getAllModuleElements())
+                names.add(m.isUnnamed() ? "<unnamed>" : m.getQualifiedName().toString());
+            System.out.println("MOD resolved "+names);
+            for (String target : List.of("left/Unpackaged","missing/p.X","java.base/p.X","unknown.X")) {
+                try {
+                    processingEnv.getFiler().createSourceFile(target);
+                    System.out.println("MOD created "+target);
+                } catch (FilerException ex) {
+                    System.out.println("MOD rejected "+target+" "+ex.getMessage());
+                } catch (IOException ex) { throw new RuntimeException(ex); }
+            }
             for (Element e : env.getRootElements())
                 if (e.getKind()==ElementKind.PACKAGE) System.out.println("MOD package "+el.getModuleOf(e)+"/"+e);
             ModuleElement base=el.getModuleElement("java.base");

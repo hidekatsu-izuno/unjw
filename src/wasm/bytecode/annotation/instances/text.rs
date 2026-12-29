@@ -112,7 +112,11 @@ impl Instances {
                         0,
                         Builtin::String,
                         "valueOf",
-                        "(I)Ljava/lang/String;",
+                        if element.descriptor == "J" {
+                            "(J)Ljava/lang/String;"
+                        } else {
+                            "(I)Ljava/lang/String;"
+                        },
                         linker,
                     )?),
                 ]);
@@ -120,6 +124,9 @@ impl Instances {
                     text.parts.push(W::Call(concat));
                 }
                 text.count += 1;
+                if element.descriptor == "J" && release >= 17 {
+                    text.push("L");
+                }
                 continue;
             }
             let value = annotation

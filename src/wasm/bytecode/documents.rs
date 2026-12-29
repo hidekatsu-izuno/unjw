@@ -1783,6 +1783,8 @@ enum Op {
     IntValue,
     ConvertNumber(i32),
     JsonMap(&'static str),
+    JsonMapComparison(super::collections::map::Method),
+    JsonListMethod(&'static str, &'static str),
     JsonValues(bool),
     JsonStringCompare(bool),
     JsonAtPointer,
@@ -1848,6 +1850,13 @@ impl Method {
         (Object | ObjectImpl | Array | ArrayImpl, "size", "()I") => Op::Size,
         (Object | ObjectImpl | Array | ArrayImpl, "isEmpty", "()Z") => Op::Empty,
         (ObjectImpl, "entrySet", "()Ljava/util/Set;") => Op::JsonMap("entrySet"),
+        (ObjectImpl, "equals", "(Ljava/lang/Object;)Z") => Op::JsonMapComparison(super::collections::map::Method::Equals),
+        (ObjectImpl, "hashCode", "()I") => Op::JsonMapComparison(super::collections::map::Method::HashCode),
+        (ArrayImpl, "equals", "(Ljava/lang/Object;)Z") => Op::JsonListMethod("equals", "(Ljava/lang/Object;)Z"),
+        (ArrayImpl, "hashCode", "()I") => Op::JsonListMethod("hashCode", "()I"),
+        (ArrayImpl, "iterator", "()Ljava/util/Iterator;") => Op::JsonListMethod("iterator", "()Ljava/util/Iterator;"),
+        (ArrayImpl, "listIterator", "()Ljava/util/ListIterator;") => Op::JsonListMethod("listIterator", "()Ljava/util/ListIterator;"),
+        (ArrayImpl, "listIterator", "(I)Ljava/util/ListIterator;") => Op::JsonListMethod("listIterator", "(I)Ljava/util/ListIterator;"),
         (ObjectImpl, "keySet", "()Ljava/util/Set;") => Op::JsonMap("keySet"),
         (ObjectImpl, "values", "()Ljava/util/Collection;") => Op::JsonMap("values"),
         (Object | ObjectImpl, "containsKey", "(Ljava/lang/Object;)Z") => Op::Scalar(doc::MEMBER, 0, false),
@@ -2226,6 +2235,10 @@ impl Method {
             Op::BuildJson(operation) => locals.extend(operation.emit(class, linker, &mut code)?),
             Op::JsonAtPointer => json_values::pointer(linker, &mut code)?,
             Op::JsonMap(method) => locals.extend(json_map::view(class, method, linker, &mut code)?),
+            Op::JsonMapComparison(method) => return method.emit(class, linker, code),
+            Op::JsonListMethod(name, descriptor) => {
+                json_values::list_method(name, descriptor, linker, &mut code)?;
+            }
             Op::JsonValues(map) => locals.extend(json_values::values(map, linker, &mut code)?),
             Op::JsonStringCompare(equals) => {
                 json_values::string_compare(equals, linker, &mut code)?

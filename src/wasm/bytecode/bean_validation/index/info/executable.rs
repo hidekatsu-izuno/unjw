@@ -307,7 +307,7 @@ fn collect_variant<R: Read + Seek>(
                         flatten(registry, annotations)
                     };
                     if let Some(extra) = declared {
-                        constraints.extend(flatten(registry, extra.rules.clone()));
+                        constraints.extend(extra.constraints(registry));
                     }
                     let mut param = Part {
                         cases: Vec::new(),
@@ -353,7 +353,7 @@ fn collect_variant<R: Read + Seek>(
                     }
                 }
                 if let Some(extra) = site {
-                    direct.extend(flatten(registry, extra.rules.clone()));
+                    direct.extend(extra.constraints(registry));
                 }
                 if let Some(extra) = cross_site {
                     cross.rules.extend(flatten(registry, extra.rules.clone()));

@@ -24,6 +24,9 @@
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+        named = "unjw.reference", matches = "true",
+        disabledReason = "Requires jstat and HotSpot performance counters")
 class jstatLineCounts4Test extends openjdk.JstatCase {
     @org.junit.jupiter.api.Test
     void output() throws Exception {

@@ -93,7 +93,10 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             .map(|&(_, active)| active)
             .chain(catalog.member_defaults.iter().copied())
             .chain(std::iter::repeat_n(true, spec.definitions.len()))
-            .chain(std::iter::repeat_n(false, catalog.size_bytes))
+            .chain(std::iter::repeat_n(
+                false,
+                catalog.bound_bytes + catalog.rule_bytes,
+            ))
             .map(u8::from)
             .collect();
         let size = defaults.len() as i32;
@@ -168,6 +171,9 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
     ]);
     field(factory, 9, 1, c);
     c.extend([
+        // Bit 1 distinguishes modules that reserve slots for Min and Max.
+        W::I32Const(2),
+        W::I32Or,
         W::Call(l.import(Import::ValidationMappings)),
         W::LocalTee(5),
         W::I32Const(1),

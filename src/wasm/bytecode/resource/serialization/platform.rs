@@ -70,6 +70,7 @@ pub(in crate::wasm::bytecode) const RELATION_NOTIFICATION: Builtin =
 
 pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u32> {
     Some(match (builtin, name) {
+        (Builtin::Concurrent(Atomic::AtomicBoolean), "value") => 0,
         (Builtin::Concurrent(Atomic::MapSegment), "loadFactor") => 4,
         (Builtin::Concurrent(Atomic::QueuedSynchronizer), "state") => {
             crate::wasm::bytecode::concurrent::locks::DEPTH
@@ -569,6 +570,7 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             true,
         ),
         lambda::PROXY => (8025925345765570181, lambda::FIELDS, false),
+        Concurrent(Atomic::AtomicBoolean) => (4654671469794556979, &[("value", "I")], false),
         Concurrent(Atomic::LongAccumulatorProxy) => (
             7249069246863182397,
             &[

@@ -26,6 +26,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 
+@org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+        named = "unjw.reference", matches = "true",
+        disabledReason = "Jakarta Messaging is outside the unjw API inventory")
 public class ClientIT {
 	private static final String testName = "com.sun.ts.tests.jms.core20.runtimeexceptiontests.ClientIT";
 

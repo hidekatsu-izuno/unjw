@@ -15,7 +15,7 @@ mod formatter;
 // Keep factory-dependent attributes out of EL constant folding.
 struct TemplateAnnotation<'a> {
     annotation: &'a crate::java::classfile::RuntimeAnnotation,
-    size: Option<(i32, bool)>,
+    bounds: Option<(i32, bool)>,
 }
 
 impl std::ops::Deref for TemplateAnnotation<'_> {
@@ -26,17 +26,23 @@ impl std::ops::Deref for TemplateAnnotation<'_> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Bound(i32, i32, bool);
+struct Bound(i32, i64, bool, Primitive);
 
 impl TemplateAnnotation<'_> {
     fn bound(&self, key: &str, value: &str) -> Option<Bound> {
-        let (base, delegated) = self.size?;
+        let (base, delegated) = self.bounds?;
         let offset = match key {
-            "min" => base,
-            "max" => base + 4,
+            "value" => return Some(Bound(base, value.parse().ok()?, delegated, Primitive::Long)),
+            "min" | "integer" => base,
+            "max" | "fraction" => base + 4,
             _ => return None,
         };
-        Some(Bound(offset, value.parse().ok()?, delegated))
+        Some(Bound(
+            offset,
+            value.parse().ok()?,
+            delegated,
+            Primitive::Int,
+        ))
     }
 }
 
@@ -47,19 +53,31 @@ impl Bound {
             0,
             Builtin::String,
             "valueOf",
-            "(I)Ljava/lang/String;",
+            if self.3 == Primitive::Long {
+                "(J)Ljava/lang/String;"
+            } else {
+                "(I)Ljava/lang/String;"
+            },
             l,
         )?));
         Ok(())
     }
 
     fn emit<R: Read + Seek>(self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-        if self.2 {
-            field(l.builtin_instance(B(MessageContext)), 2, 2, c);
+        let context = |l: &mut Linker<R>, c: &mut Code| {
+            if self.2 {
+                field(l.builtin_instance(B(MessageContext)), 2, 2, c);
+                Ok(())
+            } else {
+                index::descriptor_context(B(Engine), l, c)
+            }
+        };
+        if self.3 == Primitive::Long {
+            index::long_value(self.0, self.1, l, c, context)
         } else {
-            index::descriptor_context(B(Engine), l, c)?;
+            context(l, c)?;
+            index::integer_value(self.0, self.1 as i32, l, c)
         }
-        index::integer_value(self.0, self.1, l, c)
     }
 }
 

@@ -1,0 +1,23 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingDigitsProbe$Input">
+    <field name="amount"><constraint annotation="jakarta.validation.constraints.Digits">
+          <message>digits {integer}/{fraction} ${integer + fraction} ${integer gt fraction ? integer : fraction}</message>
+          <element name="integer">4</element><element name="fraction">2</element>
+        </constraint></field>
+    <field name="text">
+      <constraint annotation="jakarta.validation.constraints.Size">
+        <element name="min">1</element><element name="max">10</element>
+      </constraint>
+      <constraint annotation="jakarta.validation.constraints.Digits">
+          <message>digits {integer}/{fraction} ${integer + fraction} ${integer gt fraction ? integer : fraction}</message>
+          <element name="integer">4</element><element name="fraction">2</element>
+        </constraint>
+    </field>
+    <field name="items">
+      <container-element-type><constraint annotation="jakarta.validation.constraints.Digits">
+          <message>digits {integer}/{fraction} ${integer + fraction} ${integer gt fraction ? integer : fraction}</message>
+          <element name="integer">4</element><element name="fraction">2</element>
+        </constraint></container-element-type>
+    </field>
+  </bean>
+</constraint-mappings>

@@ -1,5 +1,6 @@
 //! Additional XML named by application code remains dormant until addMapping.
 use super::*;
+mod templates;
 use crate::wasm::validation_xml::{MappingCatalog, mappings::parse};
 use std::{collections::BTreeSet, rc::Rc};
 
@@ -18,19 +19,21 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
         }
         let mut programmatic = false;
         let mut references = BTreeSet::new();
-        let mut suppliers = BTreeSet::new();
+        let mut suppliers = BTreeMap::<String, BTreeSet<String>>::new();
         for name in l.classes.classpath_class_names() {
             if let Some(file) = l.classes.bean_file(&name)
                 && file.registers_validation_mapping()
             {
                 programmatic = true;
-                references.extend(file.validation_mapping_literals());
-                suppliers.extend(file.validation_stream_suppliers());
+                suppliers.entry(name.clone()).or_default();
+                for owner in file.validation_stream_suppliers() {
+                    suppliers.entry(owner).or_default().insert(name.clone());
+                }
             }
         }
-        for name in suppliers {
+        for (name, callers) in suppliers {
             if let Some(file) = l.classes.bean_file(&name) {
-                references.extend(file.validation_mapping_literals());
+                templates::collect(&file, &callers, &mut references, l);
             }
         }
         let mut resources = if references.is_empty() {
@@ -142,20 +145,22 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                     result.member_defaults.push(active);
                     next += 1;
                 };
-                for (key, site) in &bean.fields {
-                    if programmatic
-                        && !spec
-                            .definitions
-                            .contains_key("jakarta/validation/constraints/Size")
-                        && site.size_bounds().is_some()
-                    {
-                        result
-                            .size_offsets
-                            .entry(name.clone())
-                            .or_default()
-                            .insert(key.clone(), result.size_bytes as i32);
-                        result.size_bytes += 8;
-                    }
+                if programmatic {
+                    bean.visit_slots(
+                        BoundKinds::new(&spec.definitions),
+                        |target, key, _, count, flags| {
+                            result.bound_offsets.entry(name.clone()).or_default().push((
+                                target,
+                                key.to_owned(),
+                                result.bound_bytes as i32,
+                                result.rule_bytes as i32,
+                            ));
+                            result.bound_bytes += 8 * count;
+                            result.rule_bytes += flags;
+                        },
+                    );
+                }
+                for key in bean.fields.keys() {
                     add(
                         &mut result.fields,
                         key,
@@ -179,12 +184,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             }
         }
         let base = next + spec.definitions.len() as i32;
-        for offset in result
-            .size_offsets
-            .values_mut()
-            .flat_map(|fields| fields.values_mut())
-        {
+        for (_, _, offset, flag) in result.bound_offsets.values_mut().flatten() {
             *offset += base;
+            *flag += base + result.bound_bytes as i32;
         }
     }
     let catalog = Rc::new(result);

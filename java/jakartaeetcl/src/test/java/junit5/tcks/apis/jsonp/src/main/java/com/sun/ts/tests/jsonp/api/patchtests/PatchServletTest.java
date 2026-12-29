@@ -37,6 +37,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @Tag("jsonp")
 public class PatchServletTest {
     @Test
+    void jsonCreatePatch() throws Exception {
+        new PatchCreate().test().eval();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+            named = "unjw.reference", matches = "true",
+            disabledReason = "Requires an embedded GlassFish server in the test JVM")
     void jsonCreatePatch11Test(@TempDir Path directory) throws Exception {
         Path war = directory.resolve("patch");
         Path classes = war.resolve("WEB-INF/classes");

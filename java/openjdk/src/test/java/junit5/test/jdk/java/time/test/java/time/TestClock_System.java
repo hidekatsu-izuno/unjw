@@ -398,6 +398,9 @@ public class TestClock_System {
     }
 
     @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+            named = "unjw.reference", matches = "true",
+            disabledReason = "Modifies the private OpenJDK java.time.Clock.offset field")
     public void test_OffsetRegular() throws IllegalAccessException {
         System.out.println("*** Testing regular cases ***");
         SystemClockOffset.testWithOffset("System.currentTimeMillis()/1000",
@@ -409,6 +412,9 @@ public class TestClock_System {
     }
 
     @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(
+            named = "unjw.reference", matches = "true",
+            disabledReason = "Modifies the private OpenJDK java.time.Clock.offset field")
     public void test_OffsetLimits() throws IllegalAccessException {
         System.out.println("*** Testing limits ***");
         SystemClockOffset.testWithOffset("System.currentTimeMillis()/1000 - MAX_OFFSET + 1",

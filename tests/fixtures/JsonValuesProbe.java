@@ -19,6 +19,15 @@ public class JsonValuesProbe {
         System.out.println(text.toString().equals("[\"" + payload + "\",42]"));
         JsonObject root = Json.createReader(new StringReader("{\"a/b\":[\"玉\",\"sky\"]}")).readObject();
         JsonObject ordered = Json.createObjectBuilder().add("z", 42).add("玉", root).addNull("n").build();
+        JsonObject reordered = Json.createReader(new StringReader(
+                "{\"n\":null,\"玉\":{\"a/b\":[\"玉\",\"sky\"]},\"z\":42}")).readObject();
+        System.out.println("object equality " + ordered.equals(reordered) + " "
+                + (ordered.hashCode() == reordered.hashCode()) + " " + ordered.equals(root));
+        JsonObject empty = Json.createObjectBuilder().build();
+        JsonObject patched = Json.createDiff(empty, ordered).apply(empty);
+        System.out.println("patch equality " + patched.equals(ordered) + " " + ordered.equals(patched));
+        JsonArray reversed = Json.createArrayBuilder().add("sky").add("玉").build();
+        System.out.println("array order " + root.getJsonArray("a/b").equals(reversed));
         java.util.Map<String, JsonValue> asMap = ordered;
         for (var entry : asMap.entrySet()) {
             System.out.println(entry.getKey() + "=" + entry.getValue().getValueType());

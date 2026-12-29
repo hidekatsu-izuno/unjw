@@ -319,7 +319,7 @@ impl Instances {
         for (index, element) in proxy.elements.iter().enumerate() {
             if let Some((_, slot)) = integers.iter().find(|(name, _)| *name == element.name) {
                 ensure!(
-                    element.descriptor == "I",
+                    matches!(element.descriptor.as_str(), "I" | "J"),
                     "expected integer annotation member"
                 );
                 code.push(W::LocalGet(*slot));

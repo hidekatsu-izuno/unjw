@@ -188,6 +188,22 @@ pub(super) fn default_targets<R: Read + Seek>(
     Ok(targets)
 }
 
+fn emit_limit<R: Read + Seek>(
+    a: &index::Rule,
+    delta: i32,
+    default: i32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    if let Some(offset) = a.bound_offset {
+        index::descriptor_context(B(Engine), l, c)?;
+        index::integer_value(offset + delta, default, l, c)?;
+    } else {
+        c.push(W::I32Const(default));
+    }
+    Ok(())
+}
+
 pub(super) fn emit<R: Read + Seek>(
     a: &index::Rule,
     ty: &str,
@@ -405,20 +421,9 @@ pub(super) fn emit<R: Read + Seek>(
                 c.extend([W::I32Const(0), W::I32GtS]);
             } else {
                 c.push(W::LocalTee(INDEX));
-                if let Some(offset) = a.size_offset {
-                    index::descriptor_context(B(Engine), l, c)?;
-                    index::integer_value(offset, min, l, c)?;
-                    c.extend([W::I32GeS, W::LocalGet(INDEX)]);
-                    index::descriptor_context(B(Engine), l, c)?;
-                    index::integer_value(offset + 4, max, l, c)?;
-                } else {
-                    c.extend([
-                        W::I32Const(min),
-                        W::I32GeS,
-                        W::LocalGet(INDEX),
-                        W::I32Const(max),
-                    ]);
-                }
+                emit_limit(a, 0, min, l, c)?;
+                c.extend([W::I32GeS, W::LocalGet(INDEX)]);
+                emit_limit(a, 4, max, l, c)?;
                 c.extend([W::I32LeS, W::I32And]);
             }
         }
@@ -453,13 +458,11 @@ pub(super) fn emit<R: Read + Seek>(
                 W::Call(virtual_call(DECIMAL, "scale", "()I", l)?),
                 W::LocalTee(INDEX),
                 W::I32Sub,
-                W::I32Const(integer(a, "integer", 0)),
-                W::I32LeS,
-                W::LocalGet(INDEX),
-                W::I32Const(integer(a, "fraction", 0)),
-                W::I32LeS,
-                W::I32And,
             ]);
+            emit_limit(a, 0, integer(a, "integer", 0), l, c)?;
+            c.extend([W::I32LeS, W::LocalGet(INDEX)]);
+            emit_limit(a, 4, integer(a, "fraction", 0), l, c)?;
+            c.extend([W::I32LeS, W::I32And]);
         }
         _ => {
             let op = match kind {
@@ -472,6 +475,11 @@ pub(super) fn emit<R: Read + Seek>(
                 "Min" | "DecimalMin" => 1,
                 _ => 3,
             };
+            let dynamic = |offset, l: &mut Linker<R>, c: &mut Code| {
+                index::long_value(offset, value, l, c, |l, c| {
+                    index::descriptor_context(B(Engine), l, c)
+                })
+            };
             if numeric_text
                 || kind.starts_with("Decimal")
                 || matches!(ty, "Ljava/math/BigDecimal;" | "Ljava/math/BigInteger;")
@@ -479,7 +487,18 @@ pub(super) fn emit<R: Read + Seek>(
                 if !numeric_text {
                     decimal(None, l, c)?;
                 }
-                decimal(Some(&bound), l, c)?;
+                if let Some(offset) = a.bound_offset {
+                    dynamic(offset, l, c)?;
+                    c.push(W::Call(static_call(
+                        0,
+                        DECIMAL,
+                        "valueOf",
+                        "(J)Ljava/math/BigDecimal;",
+                        l,
+                    )?));
+                } else {
+                    decimal(Some(&bound), l, c)?;
+                }
                 c.extend([
                     W::Call(virtual_call(
                         DECIMAL,
@@ -494,16 +513,25 @@ pub(super) fn emit<R: Read + Seek>(
                 c.extend([
                     W::LocalGet(CURRENT),
                     W::Call(virtual_call(Builtin::Number, "doubleValue", "()D", l)?),
-                    W::F64Const((value as f64).into()),
-                    [W::F64Gt, W::F64Ge, W::F64Lt, W::F64Le][op].clone(),
                 ]);
+                if let Some(offset) = a.bound_offset {
+                    dynamic(offset, l, c)?;
+                    c.push(W::F64ConvertI64S);
+                } else {
+                    c.push(W::F64Const((value as f64).into()));
+                }
+                c.push([W::F64Gt, W::F64Ge, W::F64Lt, W::F64Le][op].clone());
             } else {
                 c.extend([
                     W::LocalGet(CURRENT),
                     W::Call(virtual_call(Builtin::Number, "longValue", "()J", l)?),
-                    W::I64Const(value),
-                    [W::I64GtS, W::I64GeS, W::I64LtS, W::I64LeS][op].clone(),
                 ]);
+                if let Some(offset) = a.bound_offset {
+                    dynamic(offset, l, c)?;
+                } else {
+                    c.push(W::I64Const(value));
+                }
+                c.push([W::I64GtS, W::I64GeS, W::I64LtS, W::I64LeS][op].clone());
             }
         }
     };
@@ -650,7 +678,7 @@ fn render(
             &attributes,
             ty,
             a,
-            a.size_offset.map(|offset| (offset, delegated)),
+            a.bound_offset.map(|offset| (offset, delegated)),
         )
     });
     (template, message)

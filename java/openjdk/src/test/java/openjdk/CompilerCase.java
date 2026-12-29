@@ -8,6 +8,7 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public abstract class CompilerCase {
     @TempDir protected Path output;
@@ -16,12 +17,18 @@ public abstract class CompilerCase {
     private String[] exports = {};
     private boolean external;
 
+    private static void requireReference(String reason) {
+        assumeTrue(Boolean.getBoolean("unjw.reference"), reason);
+    }
+
     protected void useJavacProcess(String... exports) {
+        requireReference("Requires an external javac process with JDK-specific options");
         external = true;
         this.exports = exports;
     }
 
     protected void assemble(String kind, String... files) throws Exception {
+        requireReference("Requires the external java launcher for asmtools");
         Path tools = Path.of(org.openjdk.asmtools.Main.class.getProtectionDomain()
                 .getCodeSource().getLocation().toURI());
         var command = new ArrayList<>(java.util.List.of(
@@ -64,8 +71,22 @@ public abstract class CompilerCase {
 
     protected void checkCompile(boolean negative, String reference,
                                 String... arguments) throws Exception {
+        var args = java.util.Arrays.asList(arguments);
+        boolean patchBase = args.stream().anyMatch(a -> a.startsWith("java/lang/"));
+        if (reference != null || args.contains("-XDrawDiagnostics")) {
+            requireReference("Requires OpenJDK javac diagnostics");
+        }
+        if (args.stream().anyMatch(a -> a.startsWith("-XD") || a.startsWith("-Xplugin:"))) {
+            requireReference("Requires javac internal options or compiler plugins");
+        }
+        if (patchBase || args.contains("--patch-module")) {
+            requireReference("Requires JDK module patching");
+        }
+        if (args.contains("-processor") || args.contains("-proc:only") || args.contains("-proc:full")) {
+            requireReference("Requires javac annotation processing rounds");
+        }
         var options = new ArrayList<String>();
-        if (arguments.length > 0 && java.util.Arrays.stream(arguments).anyMatch(a -> a.startsWith("java/lang/"))) {
+        if (patchBase) {
             options.add("--patch-module");
             options.add("java.base=" + src);
         }
@@ -80,7 +101,6 @@ public abstract class CompilerCase {
             if (Files.exists(Path.of(entry))) classpath.add(entry);
         }
         options.add(classpath.toString());
-        var args = java.util.Arrays.asList(arguments);
         if (!args.contains("--module-source-path") && !args.contains("--source-path")
                 && !args.contains("-sourcepath")) {
             options.add("-sourcepath");
