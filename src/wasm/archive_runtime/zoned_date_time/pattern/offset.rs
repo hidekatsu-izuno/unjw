@@ -39,6 +39,21 @@ impl Layout {
     }
 }
 
+pub(super) fn description(letter: u8, width: usize) -> String {
+    let layout = Layout::for_field(letter, width);
+    if layout.localized {
+        return "LocalizedOffset(FULL)".into();
+    }
+    let pattern = match (layout.minutes, layout.colon, layout.seconds) {
+        (false, _, _) => "+HHmm",
+        (true, false, false) => "+HHMM",
+        (true, true, false) => "+HH:MM",
+        (true, false, true) => "+HHMMss",
+        (true, true, true) => "+HH:MM:ss",
+    };
+    format!("Offset({pattern},'{}')", layout.zero)
+}
+
 pub(super) fn render(seconds: i32, letter: u8, width: usize, prefix: &str) -> String {
     let layout = Layout::for_field(letter, width);
     let sign = if seconds < 0 { '-' } else { '+' };

@@ -182,7 +182,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          kind: i32,
          style: i32,
          value: i32| {
-            let locale = locale::decimal_locale(&mut caller, &location)?;
+            let locale = locale::decimal_symbols_locale(&mut caller, &location, release)?.0;
             if kind == abi::TEXT_CHRONO_FIELD {
                 let name = field_name(release, &locale, value)?;
                 return char_array(&mut caller, &chars, name.encode_utf16());

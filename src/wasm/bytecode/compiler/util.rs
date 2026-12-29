@@ -5,7 +5,6 @@ use super::super::{
 };
 use super::*;
 use Builtin::{Collections as C, Compiler as Api};
-use wasm_encoder::HeapType;
 use crate::wasm::bytecode::NIL;
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {
@@ -123,10 +122,10 @@ impl Method {
             Self::Outermost => {
                 nonnull(1, linker, code);
                 let ty = linker.classes.load_builtin(Api(TypeElement));
+                code.extend([W::Loop(BlockType::Empty), W::LocalGet(1)]);
+                // TypeElement is an interface implemented by processor model classes.
+                linker.type_test(ty, code);
                 code.extend([
-                    W::Loop(BlockType::Empty),
-                    W::LocalGet(1),
-                    W::RefTestNonNull(HeapType::Concrete(ty)),
                     W::If(BlockType::Empty),
                     W::LocalGet(1),
                     W::Call(virtual_call(

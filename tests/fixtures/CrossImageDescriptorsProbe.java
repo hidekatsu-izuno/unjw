@@ -4,13 +4,17 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.TypeDescriptor;
 import java.lang.management.ManagementFactory;
+import java.time.LocalDate;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.stream.Stream;
 
 public class CrossImageDescriptorsProbe {
     static MethodTypeDesc hiddenType;
     static MethodType initializedType;
     static ZoneId region;
+    static Stream<LocalDate> dates;
 
     public static void main(String[] args) throws Exception {
         var compiler = ManagementFactory.getCompilationMXBean();
@@ -18,6 +22,8 @@ public class CrossImageDescriptorsProbe {
         try (var bytes = CrossImageDescriptorsProbe.class.getResourceAsStream("/hidden.bin")) {
             lookup.defineHiddenClass(bytes.readAllBytes(), true);
         }
+        // The stream's LongFunction is constructed only in the hidden image.
+        System.out.println(dates.allMatch(d -> d.getDayOfMonth() >= 28));
         long before = compiler.getTotalCompilationTime();
         System.out.println(hiddenType.returnType() == ConstantDescs.CD_String);
         System.out.println(hiddenType.parameterType(0) == ConstantDescs.CD_int);
@@ -44,5 +50,7 @@ final class DescriptorInitializer {
         CrossImageDescriptorsProbe.hiddenType = MethodTypeDesc.of(ConstantDescs.CD_String, ConstantDescs.CD_int);
         CrossImageDescriptorsProbe.initializedType = MethodType.methodType(String.class, int.class);
         CrossImageDescriptorsProbe.region = ZoneId.of("GMT+02:00");
+        CrossImageDescriptorsProbe.dates = LocalDate.of(2024, 1, 31)
+                .datesUntil(LocalDate.of(2024, 5, 1), Period.ofMonths(1));
     }
 }

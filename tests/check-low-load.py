@@ -73,7 +73,27 @@ with ExitStack() as stack:
     release.set()
     admitted(third, False)
 
+with ExitStack() as stack:
+    first, release_first = stack.enter_context(job("test", "cli"))
+    admitted(first, True)
+    second, release_second = stack.enter_context(job("test", "cli"))
+    admitted(second, False)
+    build, _ = stack.enter_context(job("build"))
+    release_second.set()
+    assert not build.poll(0.4)
+    release_first.set()
+    admitted(build, False)
+
+with ExitStack() as stack:
+    first, _ = stack.enter_context(job("test", "cli:a"))
+    admitted(first, True)
+    second, _ = stack.enter_context(job("test", "cli:b"))
+    admitted(second, False)
+
 for first, second, allow in [
+    (("test", "cli"), ("test", "cli"), False),
+    (("test", "cli:a"), ("test", "cli:a"), True),
+    (("build", "-"), ("test", "cli:a"), True),
     (("build", "-"), ("build", "-"), True),
     (("test", "same"), ("test", "same"), True),
     (("test", "cli"), ("build", "-"), True),

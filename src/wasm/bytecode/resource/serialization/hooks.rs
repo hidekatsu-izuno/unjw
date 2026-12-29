@@ -279,6 +279,7 @@ impl Clients {
 }
 
 pub(in crate::wasm::bytecode) struct Dispatch {
+    time_replacements: Vec<W<'static>>,
     lambda: Option<(u32, u32, u32)>,
     clients: Option<Clients>,
     class: u32,
@@ -312,6 +313,11 @@ impl Dispatch {
             linker.array_helper(ArrayHelper::Test(target))
         });
         Self {
+            time_replacements: if kind == Kind::WriteReplace {
+                super::time::replacements(linker)
+            } else {
+                Vec::new()
+            },
             lambda: (kind == Kind::WriteReplace).then(|| (
                 linker.classes.load_builtin(Builtin::Proxy),
                 linker.classes.load_builtin(lambda_metafactory::HANDLER),
@@ -327,7 +333,7 @@ impl Dispatch {
     }
 
     pub fn emit(self, targets: &[(u32, u32)], clients: &[Client]) -> (Signature, Body) {
-        let mut code = vec![];
+        let mut code = self.time_replacements;
         if let Some(wire) = self.clients {
             wire.emit(clients, &mut code);
         }

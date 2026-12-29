@@ -72,6 +72,8 @@ public class Check extends AbstractProcessor {
     public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
         if (env.processingOver()) return true;
         root=processingEnv.getElementUtils().getTypeElement("app.Main");
+        processingEnv.getMessager().printNote("POS note",root);
+        processingEnv.getMessager().printWarning("POS warning",root);
         top=root.getAnnotationMirrors().get(0);
         inspect("mark",top);
         AnnotationMirror second=root.getAnnotationMirrors().get(1);
@@ -105,6 +107,6 @@ cat >unjw.config.json <<JSON
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual.log 2>&1 || { cat actual.log; exit 1; }
 grep 'POS ' ref.log | sed -E 's/.*Main.java:([0-9]+:[0-9]+): .*POS /\1 /' >expected
-grep 'POS ' actual.log | sed -E 's/.*Main.java:([0-9]+:[0-9]+): NOTE: POS /\1 /' >actual
+grep 'POS ' actual.log | sed -E 's/.*Main.java:([0-9]+:[0-9]+): (NOTE|WARNING): POS /\1 /' >actual
 diff -u expected actual
 echo "PASS nested annotation diagnostics --release $release"

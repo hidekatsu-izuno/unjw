@@ -19,11 +19,24 @@ public class Main {
     /** @deprecatedSuffix */ public int current;
 }
 class Companion {}
+class Child extends lib.Outer {
+    public int field;
+    public static int select(int x) { return x; }
+    public static class Member {}
+    public String value() { return ""; }
+}
 JAVA
 echo '@Deprecated package lib;' >lib/package-info.java
 cat >lib/Outer.java <<'JAVA'
 package lib;
 public class Outer {
+    public int field;
+    private int secret;
+    int localField;
+    protected int visible;
+    public static int select(int x) { return x; }
+    public interface Member {}
+    public Object value() { return null; }
     public static class Nested {}
     private interface Hidden {}
     void local() { class Local {} new Runnable() { public void run() {} }; }
@@ -67,6 +80,24 @@ public class Check extends AbstractProcessor {
         members(p);
         members(el.getTypeElement("lib.Outer"));
         TypeElement nested=el.getTypeElement("lib.Outer.Nested");
+        TypeElement childType=el.getTypeElement("app.Child");
+        System.out.println("MEMBERS outermost "+el.getOutermostTypeElement(nested)+" "+el.getOutermostTypeElement(p));
+        List<String> all=new ArrayList<>();
+        for (Element member:el.getAllMembers(childType)) {
+            if (member.getEnclosingElement().toString().equals("java.lang.Object")) continue;
+            all.add(member.getEnclosingElement()+"."+member.getSimpleName()+" "+member.getKind());
+        }
+        Collections.sort(all);
+        System.out.println("MEMBERS inherited "+all);
+        for (Element sub:childType.getEnclosedElements()) {
+            if (sub.getKind()==ElementKind.CONSTRUCTOR) continue;
+            for (Element sup:el.getTypeElement("lib.Outer").getEnclosedElements()) {
+                if (!sup.getSimpleName().equals(sub.getSimpleName())) continue;
+                System.out.println("MEMBERS hides "+sub.getSimpleName()+" "+el.hides(sub,sup)+" "+el.hides(sup,sub));
+                if (sub instanceof ExecutableElement)
+                    System.out.println("MEMBERS bridge "+sub+" "+el.isBridge((ExecutableElement)sub));
+            }
+        }
         System.out.println("MEMBERS nested "+nested+" "+el.getPackageOf(nested).equals(p));
         members(p);
         members(el.getTypeElement("lib.Outer"));

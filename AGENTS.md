@@ -8,8 +8,10 @@ single build job and the test thread limit to the wrapper.
 
 Use `tools/low-load --test OUTPUT_KEY COMMAND ...` only for independent
 tests with no build or shared writes. Use the same key for the same outputs
-across sessions. Use `cli` when the test must not overlap a Cargo rebuild of
-`target/debug/unjw`. Keep mixed commands, shared writers and size measurements
+across sessions. Use `cli` for independent tests reading `target/debug/unjw`
+with isolated outputs. Two readers can run together. Use `cli:OUTPUT_KEY`
+to serialize readers with the same named outputs. Both forms exclude Cargo
+rebuilds. Keep mixed commands, shared writers and size measurements
 exclusive (the default for other commands). For long JUnit runs, use
 `tools/low-load --each-test OUTPUT_KEY CLASS_LIST COMMAND ...` at top level.
 It appends each nonempty line as one argument and releases the slot between

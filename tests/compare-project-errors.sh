@@ -46,17 +46,21 @@ public class Check extends AbstractProcessor {
             catch (FilerException e) { System.out.println("ERR conflict"); }
         } catch (IOException e) { throw new RuntimeException(e); }
         processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,"expected failure");
+        processingEnv.getMessager().printError("error at type",processingEnv.getElementUtils().getTypeElement("app.Main"));
+        processingEnv.getMessager().printError("error without element");
         System.out.println("ERR immediate "+env.errorRaised());
         return false;
     }
 }
 JAVA
 base=repo/probe/tools/1/tools-1
-javac -proc:none --release 17 -d tools Check.java
+javac -proc:none --release 25 -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 if javac --release "$release" -Aflag -Akey=a=b -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected 2>diagnostics; then exit 1; fi
 grep -q 'expected failure' diagnostics
+grep -q 'error at type' diagnostics
+grep -q 'error without element' diagnostics
 cat >unjw.config.json <<JSON
 {"project":{"name":"app"},"compile":["--release","$release","-Aflag","-Akey=a=b"],
  "processors":["probe.Check"],
@@ -65,6 +69,8 @@ cat >unjw.config.json <<JSON
 JSON
 if PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual 2>&1; then exit 1; fi
 grep -q 'expected failure' actual || { cat actual; exit 1; }
+grep -q 'error at type' actual || { cat actual; exit 1; }
+grep -q 'error without element' actual || { cat actual; exit 1; }
 grep '^ERR ' actual >log
 diff -u expected log
 test ! -e build/app.jar

@@ -108,6 +108,17 @@ struct Program {
     release: i32,
 }
 
+impl Program {
+    fn for_calendar(&self, fields: i32) -> std::borrow::Cow<'_, Pattern> {
+        if self.localized.is_some() && fields & pattern::CALENDAR != 0
+            && let Some(pattern) = self.pattern.localized_era(self.names.locale_tag)
+        {
+            return std::borrow::Cow::Owned(pattern);
+        }
+        std::borrow::Cow::Borrowed(&self.pattern)
+    }
+}
+
 fn localized(release: i32, location: &[String; 4], style: usize) -> Program {
     let symbols = date_format::symbols(release, location);
     Program {
@@ -123,7 +134,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         MODULE,
         Import::ZonedLocalized.name(),
         |mut caller: Caller<'_, T>, locale: Object, release: i32, style: i32| {
-            let location = locale::decimal_locale(&mut caller, &locale)?;
+            let location = locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
             wasmtime::ensure!((0..24).contains(&style), "invalid localized style");
             ExternRef::new(&mut caller, localized(release, &location, style as usize))
         },
@@ -136,7 +147,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          locale: Object,
          release: i32,
          style: i32| {
-            let location = locale::decimal_locale(&mut caller, &locale)?;
+            let location = locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
             let pattern = date_format::symbols(release, &location)
                 .time_styles
                 .get(style as usize)
@@ -511,7 +522,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let names =
                 locale::pattern_names(&mut caller, &locale, release, pattern.has_week_fields())?;
             if pattern.has_styles() {
-                let location=locale::decimal_locale(&mut caller,&locale)?;
+                let location=locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
                 pattern.bind_styles(date_format::symbols(release,&location).time_styles.as_slice(),names.locale_tag);
             }
             ExternRef::new(
@@ -535,7 +546,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             } else {
                 Compiled::Preset(pattern::Preset::get(id).context("invalid date-time preset")?)
             };
-            let locale = locale::decimal_locale(&mut caller, &locale)?;
+            let locale = locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
             let names = date_format::symbols(release, &locale).time_names();
             ExternRef::new(
                 &mut caller,
@@ -569,7 +580,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     layout
                 }
             };
-            let locale = locale::decimal_locale(&mut caller, &locale)?;
+            let locale = locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
             let names = date_format::symbols(release, &locale).time_names();
             ExternRef::new(
                 &mut caller,
@@ -670,7 +681,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let program = if let Some(style) = previous.localized {
                 let decimal = previous.pattern.decimal;
                 let resolver_mask=previous.pattern.resolver_mask;
-                let location = locale::decimal_locale(&mut caller, &locale)?;
+                let location = locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
                 let mut program = localized(release, &location, style);
                 if let Compiled::Other(pattern) = &mut program.pattern {
                     Arc::make_mut(pattern).decimal = decimal;
@@ -686,7 +697,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     pattern.has_week_fields(),
                 )?;
                 if pattern.has_styles() && let Compiled::Other(layout)=&mut pattern {
-                    let location=locale::decimal_locale(&mut caller,&locale)?;
+                    let location=locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
                     Arc::make_mut(layout).bind_styles(date_format::symbols(release,&location).time_styles.as_slice(),names.locale_tag);
                 }
                 if pattern.iso_week {
@@ -927,7 +938,7 @@ fn step_fields<T>(
     let step = if let Some(message) = &state.error {
         pattern::RenderStep::Error(message.clone(), false)
     } else {
-        program.pattern.advance(
+        program.for_calendar(state.available).advance(
             &mut state.cursor.lock_unpoisoned(),
             state.value,
             state.available | (present.max(0) & pattern::TEXT_CALENDAR),
@@ -1021,7 +1032,7 @@ fn render<T>(
         {
             Ok(text)
         } else {
-            program.pattern.format_fields(
+            program.for_calendar(available).format_fields(
                 value,
                 available,
                 remaining,
@@ -1068,7 +1079,7 @@ fn parse<T>(
     let zone = text(&mut caller, zone)?;
     let result = if let Some(program) = program {
         let program = get(&caller, &program)?;
-        program.pattern.parse(
+        program.for_calendar(calendar).parse(
             &value,
             &program.names,
             zone.as_deref(),
@@ -1124,7 +1135,7 @@ fn temporal<T>(
         {
             Ok(local)
         } else {
-            program.pattern.parse_temporal(
+            program.for_calendar(calendar).parse_temporal(
                 &value,
                 &program.names,
                 zone.as_deref(),

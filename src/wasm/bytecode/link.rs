@@ -6800,6 +6800,12 @@ impl<R: Read + Seek> Linker<R> {
         // A dynamic initializer can publish descriptors through static fields
         // even when this image never calls their factories.
         if self.classes.shared_builtin_state() {
+            // A stream terminal operation may run in a different image from
+            // LocalDate.datesUntil, the only factory of this LongFunction.
+            if target.class == "java/util/function/LongFunction" && target.name == "apply" {
+                let mapper = self.builtin_instance(Builtin::Streams(super::streams::Class::DateMapper));
+                self.callback_receivers.insert(mapper);
+            }
             // A date-time or ZoneRules passed between images can carry a zone
             // whose factory only ran in the other image. ZoneId is abstract.
             // Retain both concrete targets for getId() and getRules().

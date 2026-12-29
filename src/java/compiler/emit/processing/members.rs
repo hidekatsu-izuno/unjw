@@ -186,9 +186,20 @@ fn hides(m: &mut Method) -> Result<()> {
     let mut no = vec![m.branch(EQUAL)?];
     same_name(m)?;
     no.push(m.branch(FALSE)?);
+    // All member types share one namespace, including a class hiding an
+    // interface. ElementKind distinguishes them more finely than javac does.
+    m.load(1)?;
+    m.instance(TE)?;
+    let non_type = m.branch(FALSE)?;
+    m.load(2)?;
+    m.instance(TE)?;
+    no.push(m.branch(FALSE)?);
+    let both_types = m.branch(0xa7)?;
+    m.join(&[non_type])?;
     kind(m, 1)?;
     kind(m, 2)?;
     no.push(m.branch(DIFFERENT)?);
+    m.join(&[both_types])?;
     m.load_all(&[3, 4])?;
     no.push(m.branch(EQUAL)?);
     for i in [3, 4] {

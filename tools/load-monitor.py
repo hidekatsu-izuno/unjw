@@ -86,12 +86,18 @@ def admission(root, mode, key):
             fcntl.lockf(state, fcntl.LOCK_EX, 1, 1)
             yield False
             return
-        if mode in ("build", "test"):
-            # A collision only serializes two unrelated jobs. The cli key
-            # protects tests that must see a single version of the shared CLI.
-            output = "cli" if mode == "build" else key
-            byte = 2 + zlib.crc32(os.fsencode(output))
+        if mode == "test" and key != "cli":
+            # Lock any named output before joining the CLI reader queue.
+            byte = 2 + zlib.crc32(os.fsencode(key))
             fcntl.lockf(state, fcntl.LOCK_EX, 1, byte)
+        if mode == "build" or (mode == "test" and (key == "cli" or key.startswith("cli:"))):
+            # Keep the original CLI byte for compatibility with running jobs.
+            # A separate gate prevents readers overtaking a waiting rebuild.
+            gate = 2 + (1 << 32)
+            fcntl.lockf(state, fcntl.LOCK_EX, 1, gate)
+            lock = fcntl.LOCK_EX if mode == "build" else fcntl.LOCK_SH
+            fcntl.lockf(state, lock, 1, 2 + zlib.crc32(b"cli"))
+            fcntl.lockf(state, fcntl.LOCK_UN, 1, gate)
         if mode == "test":
             # Waiters already queued get a turn between long suite entries.
             fcntl.lockf(state, fcntl.LOCK_EX, 1, 0)

@@ -689,11 +689,13 @@ impl Pattern {
             match part {
                 Part::Quarter(1, _) => text.push_str("Value(QuarterOfYear)"),
                 Part::Quarter(2, _) => text.push_str("Value(QuarterOfYear,2)"),
+                Part::Quarter(4, false) => text.push_str("Text(QuarterOfYear)"),
                 Part::Quarter(width, standalone) => {
                     let style = match width { 3 => "SHORT", 4 => "FULL", _ => "NARROW" };
                     let suffix = if *standalone { "_STANDALONE" } else { "" };
                     let _ = write!(text, "Text(QuarterOfYear,{style}{suffix})");
                 }
+                Part::Literal(v) if v == &[39] => text.push_str("''"),
                 Part::Literal(v) => {
                     let _ = write!(
                         text,
@@ -711,6 +713,7 @@ impl Pattern {
                         _ => "SHORT",
                     };
                     let item = match f {
+                        Field::Year(_) if *w == 1 => format!("Value({field})"),
                         Field::Year(_) if *w == 2 => {
                             format!("ReducedValue({field},2,2,2000-01-01)")
                         }
@@ -718,13 +721,18 @@ impl Pattern {
                             "Value({field},{w},19,{})",
                             if *w >= 4 { "EXCEEDS_PAD" } else { "NORMAL" }
                         ),
+                        Field::Period => format!("DayPeriod({style})"),
+                        Field::Month(true) | Field::Weekday(true) if *w >= 3 =>
+                            format!("Text({field},{style}_STANDALONE)"),
+                        Field::Month(_) | Field::Era(_) | Field::Weekday(_) if *w == 4 =>
+                            format!("Text({field})"),
                         Field::Month(_) if *w >= 3 => format!("Text({field},{style})"),
                         Field::Era(_) | Field::Weekday(_) | Field::AmPm => {
                             format!("Text({field},{style})")
                         }
                         Field::Zone(b'V') => "ZoneId()".into(),
                         Field::Zone(_) => format!("ZoneText({style})"),
-                        Field::Offset(_) => "Offset(+HH:MM,'Z')".into(),
+                        Field::Offset(letter) => offset::description(*letter, *w),
                         Field::Fraction => format!("Fraction(NanoOfSecond,{w},{w})"),
                         _ if *w == 1 => format!("Value({field})"),
                         _ => format!("Value({field},{w})"),
@@ -763,11 +771,23 @@ impl Pattern {
                             let suffix = if *point { ",DecimalPoint" } else { "" };
                             let _ = write!(text, "Fraction({key},{min},{max}{suffix})");
                         }
-                        builder::Number::Value { min, max, .. } if min == max => {
-                            let _ = write!(text, "Value({key},{min})");
-                        }
-                        _ => {
-                            let _ = write!(text, "Value({key})");
+                        builder::Number::DayOfYear => text.push_str("Value(DayOfYear,2,3,NOT_NEGATIVE)"),
+                        builder::Number::Value { min, max, sign } => {
+                            use builder::Sign;
+                            let label = match sign {
+                                Sign::Normal => "NORMAL",
+                                Sign::Always => "ALWAYS",
+                                Sign::Never => "NEVER",
+                                Sign::NotNegative => "NOT_NEGATIVE",
+                                Sign::ExceedsPad => "EXCEEDS_PAD",
+                            };
+                            if *min == 1 && *max == 19 && *sign == Sign::Normal {
+                                let _ = write!(text, "Value({key})");
+                            } else if min == max && *sign == Sign::NotNegative {
+                                let _ = write!(text, "Value({key},{min})");
+                            } else {
+                                let _ = write!(text, "Value({key},{min},{max},{label})");
+                            }
                         }
                     }
                 }
@@ -780,8 +800,21 @@ impl Pattern {
                 Part::IsoRegion => text.push_str("['['ZoneRegionId()']']"),
                 Part::Invalid(e) => text.push_str(e),
                 Part::Rfc1123 => text.push_str("RFC_1123_DATE_TIME"),
+                Part::Lookup(Selector::Standard(field), _) => {
+                    let _ = write!(text, "Text({})", field.label());
+                }
                 Part::Lookup(..) => text.push_str("Text(TemporalField)"),
-                Part::Week(..) => text.push_str("Localized(Week)"),
+                Part::Week(week::Field::WeekBasedYear, width) => match width {
+                    1 => text.push_str("Localized(WeekBasedYear)"),
+                    2 => text.push_str("Localized(ReducedValue(WeekBasedYear,2,2,2000-01-01))"),
+                    _ => {
+                        let sign = if *width < 4 { "NORMAL" } else { "EXCEEDS_PAD" };
+                        let _ = write!(text, "Localized(WeekBasedYear,{width},19,{sign})");
+                    }
+                },
+                Part::Week(field, width) => {
+                    let _ = write!(text, "Localized({},{width})", field.name());
+                }
             }
             if let Some((width, pad)) = padding.take() {
                 let _ = write!(text, ",{width}");

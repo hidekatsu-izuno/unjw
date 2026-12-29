@@ -17,6 +17,30 @@ public class TemporalBuilderExtensionsProbe {
                     + "/" + ids.parse(name).query(TemporalQueries.chronology()));
         }
         LocalDate day = LocalDate.of(2025, 3, 4);
+        DateTimeFormatter adjacent = new DateTimeFormatterBuilder()
+                .appendValue(ChronoField.MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL)
+                .appendValueReduced(ChronoField.YEAR, 2, 2, 2000).toFormatter(Locale.US);
+        TemporalAccessor parsed = adjacent.parseUnresolved("123", new ParsePosition(0));
+        System.out.println(parsed.getLong(ChronoField.MONTH_OF_YEAR) + "/" + parsed.getLong(ChronoField.YEAR));
+        for (Locale locale : new Locale[]{Locale.JAPAN, Locale.US}) {
+            DateTimeFormatter fmt = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL)
+                    .withLocale(locale).withChronology(java.time.chrono.JapaneseChronology.INSTANCE);
+            String text = fmt.format(day.atTime(15, 30).atZone(ZoneId.of("Asia/Tokyo")));
+            System.out.println(text + "/" + ZonedDateTime.parse(text, fmt));
+        }
+        Locale british = Locale.forLanguageTag("en-US-u-rg-gbzzzz");
+        System.out.println(ChronoField.AMPM_OF_DAY.getDisplayName(british));
+        System.out.println(DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                FormatStyle.FULL, FormatStyle.FULL, IsoChronology.INSTANCE, british));
+        System.out.println(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                .withLocale(british).format(day.atTime(15, 30)));
+        for (String pattern : new String[]{"F", "u yyyy", "Y YY YYY YYYY w W e", "n N A DD",
+                "X XX XXX XXXX XXXXX Z x xx xxx xxxx xxxxx", "B BBBB BBBBB EEEE LLLL QQQQ",
+                "''", "''''", "'o''clock'"}) {
+            DateTimeFormatter display = DateTimeFormatter.ofPattern(pattern, Locale.US);
+            System.out.println(display);
+            if (pattern.equals("F")) System.out.println(display.format(day));
+        }
         DateTimeFormatter offsetText = new DateTimeFormatterBuilder().parseCaseInsensitive()
                 .appendOffset("+HH:MM", "UTC").toFormatter(Locale.US);
         for (String text : new String[]{"utc", "+1", "+:00", "+03:15"}) {
@@ -181,6 +205,7 @@ public class TemporalBuilderExtensionsProbe {
         System.out.println(new DateTimeFormatterBuilder().appendGenericZoneText(TextStyle.FULL, preferred)
             .appendLiteral('|').appendDayPeriodText(TextStyle.FULL)
             .appendLiteral('|').appendChronologyText(TextStyle.FULL).toFormatter(Locale.US).format(value));
+        System.out.println(ChronoField.AMPM_OF_DAY.getDisplayName(british));
         System.out.println(DateTimeFormatterBuilder.getLocalizedDateTimePattern("yMMMd", IsoChronology.INSTANCE, Locale.US));
         System.out.println(DateTimeFormatter.ofLocalizedPattern("yMMMd").withLocale(Locale.US).format(day));
         System.out.println(new DateTimeFormatterBuilder().appendLocalized("yMMMd").toFormatter(Locale.US).format(day));

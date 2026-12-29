@@ -61,7 +61,7 @@
 
 ### ローカル開発・ビルド・ドキュメント運用
 
-- **負荷制御とディスク保護（[AGENTS.md](../AGENTS.md)）**　Linux・WSL ではビルド・テスト・比較実行を必ず `tools/low-load` 経由で実行し、同時に最大 2 件、合計 6 論理 CPU までとする。通常枠は最大 4 CPU、独立したテスト用の追加枠は最大 2 CPU を使用する。2 件目の開始にはビルドで 10 GiB、テストで 6 GiB 以上の空きメモリを必要とする。メモリ・I/O の PSI（some の直近 10 秒平均）がそれぞれ 1%・5% 以上、または測定できない場合は並行実行しない。`--test` に同じ出力キーを指定したテスト同士、`--test cli` と Cargo は排他実行する。長時間の JUnit は `--each-test` でクラス単位に実行権を返す。共有の `target/debug/unjw` を直接再利用し、実行ごとの CLI コピー、新しい Cargo プロファイル、別 target ディレクトリを増やさない。`low-load` がディスク空き容量不足を報告した場合はチェックを回避せず重いコマンドを停止する。
+- **負荷制御とディスク保護（[AGENTS.md](../AGENTS.md)）**　Linux・WSL ではビルド・テスト・比較実行を必ず `tools/low-load` 経由で実行し、同時に最大 2 件、合計 6 論理 CPU までとする。通常枠は最大 4 CPU、独立したテスト用の追加枠は最大 2 CPU を使用する。2 件目の開始にはビルドで 10 GiB、テストで 6 GiB 以上の空きメモリを必要とする。メモリ・I/O の PSI（some の直近 10 秒平均）がそれぞれ 1%・5% 以上、または測定できない場合は並行実行しない。`--test cli` は出力が独立していれば 2 件まで並行実行できる。出力先が固定の CLI テストは `--test cli:出力キー` とし、同じ出力キーのテスト同士は排他実行する。どちらも Cargo との同時実行を禁止する。長時間の JUnit は `--each-test` でクラス単位に実行権を返す。共有の `target/debug/unjw` を直接再利用し、実行ごとの CLI コピー、新しい Cargo プロファイル、別 target ディレクトリを増やさない。`low-load` がディスク空き容量不足を報告した場合はチェックを回避せず重いコマンドを停止する。
 - **ビルド頻度と検証**　標準 API は関連する複数機能を並行実装し、ビルドは頻繁に回さず変更がまとまった段階で一括実行して実装を優先する。軽量な比較テストで動作を確認し、未検証の項目は完了扱いにしない。
 - **ドキュメント記載ルール**　[COMPATIBILITY.md の API 一覧](COMPATIBILITY.md#api-support)はパッケージ単位の宣言件数とランタイム固有の特別対応（備考）のみを記載し、Javadoc で自明な API 説明は省く。`Java SE packages`、`Jakarta packages`、`JDK compatibility extensions` の順に配置する。API 一覧以外では、未対応の機能・制限・OpenJDK や仕様との差異を扱う。`PLAN.md` では同じ課題を 1 行にまとめ、確認済みの項目に `✅` を付ける。
 
@@ -9098,7 +9098,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 | [注釈の明示値・既定値、入れ子、繰り返し、数値変換と表示](../tests/compare-project-annotation-values.sh) をソースと依存 JAR で比較 | 8・11・17・21・25 |
 | [20 種類の型の全 400 組で部分型・代入可能性・型引数の包含関係を比較](../tests/compare-project-types.sh) | 8・11・17・21・25 |
 | [ラウンド内の複数注釈の検索順、繰り返し注釈の継承と上書き](../tests/compare-project-round-search.sh) | 8・11・17・21・25 |
-| 処理順と引き受け、生成ソース・生成クラスの再処理、失敗後の通知、診断 12 ケース | 8・11・17・21・25 |
+| 処理順と引き受け、生成ソース・生成クラスの再処理、失敗後の通知、診断 14 ケース | 8・11・17・21・25 |
 | `Messager` の[入れ子の注釈・配列要素](../tests/compare-project-messager.sh)と[宣言・型パラメーター・列挙定数](../tests/compare-project-element-positions.sh)の診断位置 | 8・11・17・21・25 |
 | レコードのコンポーネント、暗黙メンバー、コンパクトコンストラクターの診断位置 | 17・21・25 |
 | [モジュールの列挙と所属](../tests/compare-project-module-view.sh)、[依存 JAR の型の列挙と非推奨判定](../tests/compare-project-package-members.sh) | 8・11・17・21・25 |
@@ -9121,13 +9121,15 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 **Rust 移行前の一括比較の実績**　モジュールとパッケージの照会を含め、Java 8 向け 20 件、11 向け 22 件、17・21・25 向け各 24 件の計 114 件が同じ実行ですべて合格した。外部 JDK なしのビルドとプロセッサー実行、依存の分離と単一の `unjw.lock` の保持、Eclipse Sisu の全 5 リリース比較も合格した。
 
-**一括比較後の追加検証**　`Filer` が初期入力のメンバー型と `package-info.java` を再作成できてしまう問題を修正した。無名パッケージの `package-info` はソース生成時だけ許可する。名前の検査と例外を全 5 リリースで照合し、複数モジュールでの出力先の決定と書き込み禁止も Java 11・17・21・25 向けで再確認した。[型の種類と不正な引数の比較](../tests/compare-project-type-kinds.sh) を追加し、Java 11 以降の [生成先の既定モジュール](../tests/compare-project-default-module.sh) も含めて、一括比較の対象を計 128 件に広げた。Rust 移行後の再検証は未完了。
+**一括比較後の追加検証**　`Filer` が初期入力のメンバー型と `package-info.java` を再作成できてしまう問題を修正した。無名パッケージの `package-info` はソース生成時だけ許可する。名前の検査と例外を全 5 リリースで照合し、複数モジュールでの出力先の決定と書き込み禁止も Java 11・17・21・25 向けで再確認した。[型の種類と不正な引数の比較](../tests/compare-project-type-kinds.sh) を追加し、Java 11 以降の [生成先の既定モジュール](../tests/compare-project-default-module.sh) も含めて、一括比較の対象を計 128 件に広げた。
 
-**Rust 移行後の一括比較**　Sisu とプロジェクト単位の検査を含む 135 件中 131 件が合格した。残る 4 件は Java 11・17・21・25 向けの [入力の比較](../tests/compare-project-filer-inputs.sh) で、`Filer.getResource` が `ANNOTATION_PROCESSOR_PATH` 上のリソースを読み取れなかった。ビルド用 JAR のリソースを独立した検索先に登録するよう修正し、全件を再検証中。Java 8 を含む [生成クラスの比較](../tests/compare-project-class-round.sh) では、アプリケーションとプロセッサーの JAR に同名のファイルを置き、それぞれの内容と対象リリース別の選択を照合する。
+**Rust 移行後の一括比較**　初回の 135 件中 4 件で、`Filer.getResource` が `ANNOTATION_PROCESSOR_PATH` 上のリソースを読み取れなかった。ビルド用 JAR を独立した検索先に登録し、[入力の比較](../tests/compare-project-filer-inputs.sh) が Java 11・17・21・25 向けで一致した。Java 8 を含む [生成クラスの比較](../tests/compare-project-class-round.sh) でも、アプリケーションとプロセッサーの JAR に同名のファイルを置き、それぞれの内容と対象リリース別の選択を照合した。
+
+**修正後の再検証**　2026 年 12 月 30 日に 135 件すべてが合格した。Sisu を含めて Java 8 向け 23 件、11 向け 26 件、17・21・25 向け各 28 件に加え、[実行時の分離](../tests/compare-project-processors.sh) と [外部 JDK なしの実行](../tests/check-project-no-jdk.sh) を検査した。共有 CLI は比較の合間に更新され、実行ログには 3 ビルドが記録された。
 
 **ファイル操作の検査**　入力は読み取り専用の `FileObject`、書き込み拒否、存在しないファイルやモジュールの診断を調べる。[出力の比較](../tests/compare-project-filer-sources.sh) では、同じファイルを別の API で開き直す場合、同じオブジェクトでストリームを二度開く場合、存在しない出力ファイルの読み込みを区別する。例外が発生する操作と例外の種類・メッセージを照合する。
 
-**追加した比較ケース（再検証中）**　[ファイル名の比較](../tests/compare-project-filer-names.sh) では、不正な相対 URI と、モジュール・出力先・パッケージの指定が同時に誤っている場合の例外を調べる。[複数モジュールの比較](../tests/compare-project-modules.sh) では、初期入力の型名が一意の場合と複数のモジュールに同名の型がある場合を区別する。[生成クラスの比較](../tests/compare-project-class-round.sh) では各ラウンドの `isPreviewEnabled()` を記録し、Java 25 向けではプレビュー機能を使ったクラスを次のラウンドと最終コンパイルで読み込む。
+**追加した比較ケース**　[ファイル名の比較](../tests/compare-project-filer-names.sh) では、不正な相対 URI と、モジュール・出力先・パッケージの指定が同時に誤っている場合の例外を調べる。[複数モジュールの比較](../tests/compare-project-modules.sh) では、初期入力の型名が一意の場合と複数のモジュールに同名の型がある場合を区別する。[生成クラスの比較](../tests/compare-project-class-round.sh) では各ラウンドの `isPreviewEnabled()` を記録し、Java 25 向けではプレビュー機能を使ったクラスを次のラウンドと最終コンパイルで読み込む。
 
 **ラウンドごとの状態**　各ラウンドで専用の [`RoundEnvironment`](../src/java/compiler/emit/processing/round.rs) を生成し、ルート要素、注釈の検索結果、終了・エラー状態を保持する。[ラウンド比較](../tests/compare-project-rounds.sh) では、生成ソースの処理中と最終ラウンドで初回の環境とルート集合を再参照し、javac と照合する。
 

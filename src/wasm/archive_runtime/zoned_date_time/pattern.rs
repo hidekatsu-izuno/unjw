@@ -252,6 +252,27 @@ impl Pattern {
         })
     }
 
+    // Localized ISO layouts omit the era. Resolve it for the effective
+    // chronology at use time, since withChronology can change it.
+    pub fn localized_era(&self, locale: &str) -> Option<Self> {
+        let language = locale.split(['-', '_']).next()?;
+        if !matches!(language, "ja" | "en")
+            || self.parts.iter().any(|p| matches!(p, Part::Field(Field::Era(_), _)))
+        {
+            return None;
+        }
+        let year = self.parts.iter().position(|p| matches!(p, Part::Field(Field::Year(true), _)))?;
+        let mut result = self.clone();
+        let era = Part::Field(Field::Era(false), 3);
+        if language == "ja" {
+            result.parts.insert(year, era);
+        } else {
+            result.parts.insert(year + 1, Part::Literal(vec![b' ' as u16]));
+            result.parts.insert(year + 2, era);
+        }
+        Some(result)
+    }
+
     pub fn compile(pattern: &[u16]) -> Result<Self, String> {
         Self::compile_for(pattern, 25)
     }
@@ -306,10 +327,13 @@ impl Pattern {
         while let Some((&unit, remaining)) = input.split_first() {
             input = remaining;
             if unit == u16::from(b'\'') {
-                if input.first() == Some(&unit) {
+                if quoted && input.first() == Some(&unit) {
                     literal.push(unit);
                     input = &input[1..];
                 } else {
+                    if quoted && literal.is_empty() {
+                        literal.push(unit);
+                    }
                     self.append_literal(std::mem::take(&mut literal));
                     quoted = !quoted;
                 }
@@ -353,7 +377,12 @@ impl Pattern {
                     }
                     b'c' if count == 2 => return Err(r#"Invalid pattern "cc""#.into()),
                     b'F' if count == 1 => {
-                        self.append_value(ChronoField::AlignedDayOfWeekInMonth, None)?;
+                        let field = if release >= 25 {
+                            ChronoField::AlignedWeekOfMonth
+                        } else {
+                            ChronoField::AlignedDayOfWeekInMonth
+                        };
+                        self.append_value(field, None)?;
                         continue;
                     }
                     b'G' if count <= 5 => Field::Era(false),
@@ -1661,6 +1690,7 @@ fn reserved_width(
             Part::Week(..) if release == 8 => None,
             Part::Week(_, 2) => Some(2),
             Part::Week(week::Field::Day | week::Field::Month, 1) => Some(1),
+            Part::Extra(Directive::Reduced(_, min, max, _)) if min == max => Some(*min),
             Part::Number(_, number) => number.fixed_width(release),
             _ => None,
         })
