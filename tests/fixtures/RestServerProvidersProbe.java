@@ -375,7 +375,9 @@ public class RestServerProvidersProbe extends Application {
     }
 
     @ConstrainedTo(RuntimeType.CLIENT)
-    public static class ClientOnly extends Writer implements WriterInterceptor {
+    @jakarta.ws.rs.container.PreMatching
+    public static class ClientOnly extends Writer implements WriterInterceptor, ContainerRequestFilter {
+        public void filter(ContainerRequestContext c) { throw new AssertionError("client filter ran on server"); }
         public ClientOnly() { super("client"); throw new AssertionError("client class constructed on server"); }
         public void aroundWriteTo(WriterInterceptorContext c) { throw new AssertionError(); }
     }

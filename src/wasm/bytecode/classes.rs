@@ -138,7 +138,13 @@ struct ProxyMetadata {
     lambda_name: Option<String>,
 }
 
+enum ProviderParents {
+    Open,
+    Closed(HashSet<String>),
+}
+
 pub(super) struct Classes<R> {
+    provider_parents: Option<ProviderParents>,
     archive: BinaryArchive<R>,
     boot_loader_types: Vec<BootLoaderType>,
     // Only application images have a live boot graph for definition checks.
@@ -254,6 +260,7 @@ impl<R: Read + Seek> Classes<R> {
             remap_servlet: false,
             jakarta_aliases: None,
             json_provider_declared: None,
+            provider_parents: None,
             rest_multipart_possible: None,
             json_provider_possible: None,
             indices: HashMap::from([(OBJECT_NAME.to_owned(), OBJECT)]),
@@ -1338,6 +1345,7 @@ impl<R: Read + Seek> Classes<R> {
             None
         };
         self.json_provider_declared = None;
+        self.provider_parents = None;
         self.rest_multipart_possible = None;
         self.json_provider_possible = None;
     }
@@ -1361,6 +1369,7 @@ impl<R: Read + Seek> Classes<R> {
     ) -> anyhow::Result<crate::wasm::http::BinaryDeployment> {
         // JSP translation can append classes after alias discovery built the index.
         self.class_sources = None;
+        self.provider_parents = None;
         super::servlet::deployment::registrations(
             &mut self.archive,
             entry,
@@ -1464,52 +1473,63 @@ impl<R: Read + Seek> Classes<R> {
     /// Only runtime definitions can produce a hidden *member* class.
     /// Generated lambdas and proxies never have both nesting flags.
     pub(super) fn may_define_hidden_member(&mut self) -> bool {
-        if !self.archive_linkage_enabled() || crate::wasm::split::enabled() {
-            return true;
-        }
+        self.closed_parents().is_none()
+    }
+
+    fn dynamic_lookup(file: &ClassFile) -> bool {
+        matches!(
+            file.super_class.as_deref(),
+            Some(
+                "java/lang/ClassLoader"
+                    | "java/security/SecureClassLoader"
+                    | "java/net/URLClassLoader"
+            )
+        ) || file.may_define_classes()
+    }
+
+    // All SPI checks ask about direct superclass or interface edges. Inspect
+    // each small, closed deployment once, without retaining classfile bodies.
+    fn scan_parents(&mut self) -> ProviderParents {
         let names = self.classpath_class_names();
-        // Bound the additional class-file scan for large deployments.
         if names.is_empty() || names.len() > 128 {
-            return true;
+            return ProviderParents::Open;
         }
-        names
-            .into_iter()
-            .any(|name| self.requires_class_lookup(&name, None))
+        let mut parents = HashSet::new();
+        for name in names {
+            if self.runtime_class(&name).is_some() {
+                continue;
+            }
+            let Some(file) = self.bean_file(&name) else {
+                return ProviderParents::Open;
+            };
+            if Self::dynamic_lookup(&file) {
+                return ProviderParents::Open;
+            }
+            for ty in file.super_class.iter().chain(&file.interfaces) {
+                if !parents.contains(ty) {
+                    parents.insert(ty.clone());
+                }
+            }
+        }
+        ProviderParents::Closed(parents)
     }
 
-    fn requires_class_lookup(&mut self, name: &str, provider: Option<&str>) -> bool {
-        if self.runtime_class(name).is_some() {
-            return false;
-        }
-        let requires_lookup = |file: &ClassFile| {
-            let parent = file.super_class.as_deref();
-            provider.is_some_and(|spi| parent == Some(spi) || file.interfaces.iter().any(|i| i == spi))
-                || matches!(
-                    parent,
-                    Some(
-                        "java/lang/ClassLoader"
-                            | "java/security/SecureClassLoader"
-                            | "java/net/URLClassLoader"
-                    )
-                )
-                || file.may_define_classes()
-        };
-        if let Some(file) = self.loaded(name).and_then(|id| self.file(id)) {
-            requires_lookup(&file)
-        } else {
-            self.read(name).as_ref().map_or(true, requires_lookup)
-        }
-    }
-
-    /// Small closed deployments without an SPI implementation cannot instantiate
-    /// one through Provider.Service. Keep dynamic and split deployments open.
-    pub(super) fn may_supply_spi(&mut self, spi: &str) -> bool {
+    fn closed_parents(&mut self) -> Option<&HashSet<String>> {
         if !self.archive_linkage_enabled() || crate::wasm::split::enabled() {
-            return true;
+            return None;
         }
-        let names = self.classpath_class_names();
-        names.is_empty() || names.len() > 128
-            || names.into_iter().any(|name| self.requires_class_lookup(&name, Some(spi)))
+        if self.provider_parents.is_none() {
+            self.provider_parents = Some(self.scan_parents());
+        }
+        match self.provider_parents.as_ref()? {
+            ProviderParents::Open => None,
+            ProviderParents::Closed(parents) => Some(parents),
+        }
+    }
+
+    pub(super) fn may_supply_spi(&mut self, spi: &str) -> bool {
+        self.closed_parents()
+            .is_none_or(|parents| parents.contains(spi))
     }
 
     // Avoid linking the EntityPart builder for simple REST applications.
@@ -1537,7 +1557,13 @@ impl<R: Read + Seek> Classes<R> {
         }
         let possible = self.declares_json_provider()
             || self.classpath_class_names().into_iter().any(|name| {
-                self.requires_class_lookup(&name, Some("jakarta/json/spi/JsonProvider"))
+                const SPI: &str = "jakarta/json/spi/JsonProvider";
+                self.runtime_class(&name).is_none()
+                    && self.bean_file(&name).is_none_or(|file| {
+                        file.super_class.as_deref() == Some(SPI)
+                            || file.interfaces.iter().any(|i| i == SPI)
+                            || Self::dynamic_lookup(&file)
+                    })
             });
         self.json_provider_possible = Some(possible);
         possible
@@ -3715,6 +3741,56 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn provider_parents_preserve_open_and_closed_lookup() {
+        let make = |parent: &str, malformed: bool| {
+            let mut bytes = vec![0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 55, 0, 7];
+            for name in ["example/Provider", parent, "example/Contract"] {
+                bytes.push(1);
+                bytes.extend_from_slice(&(name.len() as u16).to_be_bytes());
+                bytes.extend_from_slice(name.as_bytes());
+            }
+            bytes.extend([7, 0, 1, 7, 0, 2, 7, 0, 3]);
+            for value in [PUBLIC, 4, 5, 1, 6, 0, 0, 0] {
+                bytes.extend_from_slice(&value.to_be_bytes());
+            }
+            if malformed {
+                bytes.truncate(8);
+            }
+            let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+            zip.start_file(
+                "example/Provider.class",
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.write_all(&bytes).unwrap();
+            let archive =
+                BinaryArchive::open(zip.finish().unwrap(), JavaVersion::Java11, false).unwrap();
+            Classes::new(archive, JavaVersion::Java11, false)
+        };
+        let mut classes = make("example/Base", false);
+        assert!(classes.may_supply_spi("example/Other"));
+        classes.enable_archive_linkage().unwrap();
+        if !crate::wasm::split::enabled() {
+            assert!(!classes.may_define_hidden_member());
+            assert!(classes.may_supply_spi("example/Base"));
+            assert!(classes.may_supply_spi("example/Contract"));
+            assert!(!classes.may_supply_spi("example/Other"));
+            assert!(matches!(
+                classes.provider_parents,
+                Some(ProviderParents::Closed(_))
+            ));
+            classes.remap_servlet_namespace(true);
+            assert!(classes.provider_parents.is_none());
+        }
+        for mut classes in [
+            make("java/lang/ClassLoader", false),
+            make("example/Base", true),
+        ] {
+            assert!(matches!(classes.scan_parents(), ProviderParents::Open));
+        }
+    }
 
     #[test]
     fn retries_nest_host_after_its_missing_dependency_is_linked() {

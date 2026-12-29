@@ -246,6 +246,7 @@ fn tunnel_step(
             connection.timeouts(),
             connection.proxy.as_deref(),
             connection.auth.proxy_header(),
+            connection.tls.as_deref(),
         )
         .map_err(|status| {
             if socks && status == abi::HTTP_IO_ERROR {

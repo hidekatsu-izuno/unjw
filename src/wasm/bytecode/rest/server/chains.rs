@@ -12,6 +12,9 @@ pub(super) fn index<R: Read + Seek>(
     let mut targets = Vec::new();
     let candidates = contracts::candidates(api, l);
     for (_, name, _) in candidates.iter() {
+        if contracts::provider_info(name, l)?.client_only {
+            continue;
+        }
         let Some(file) = l.classes.bean_file(name) else {
             continue;
         };

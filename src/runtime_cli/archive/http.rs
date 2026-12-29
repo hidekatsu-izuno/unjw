@@ -1274,6 +1274,7 @@ async fn transfer(
                                 legacy.timeouts,
                                 legacy.proxy.as_deref(),
                                 legacy.proxy_header.clone(),
+                                legacy.tls.as_deref(),
                             )
                             .await?
                             {

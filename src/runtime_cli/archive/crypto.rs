@@ -228,6 +228,7 @@ impl Protocol {
 }
 
 struct Tls {
+    native_managers: bool,
     platform_trust: bool,
     policy: tls::policy::Policy,
     protocol: Protocol,
@@ -260,6 +261,26 @@ pub(super) fn ssl_context<T>(
         tls.policy.snapshot(),
         tls.platform_trust,
     ))
+}
+
+// The URL transport does not run delegated JSSE tasks. Never detach a
+// Java trust/key manager from the context which requires its callbacks.
+pub(super) fn url_tls<T>(
+    caller: &Caller<'_, T>,
+    handle: &Handle,
+) -> Result<Option<crate::runtime_cli::http_tls::ClientTls>> {
+    use crate::runtime_cli::http_tls::{ClientContext, ClientTls};
+    let state = state::<Tls, _>(caller, handle)?;
+    let tls = state.lock_unpoisoned();
+    if !tls.native_managers {
+        return Ok(None);
+    }
+    Ok(tls.context.as_ref().map(|context| ClientTls {
+        context: ClientContext::Java(Some((Arc::clone(context), tls.protocol.protocols()))),
+        policy: Some(tls.policy.snapshot()),
+        platform_trust: tls.platform_trust,
+        ..ClientTls::default()
+    }))
 }
 
 fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<settings::Settings>> {
@@ -305,6 +326,7 @@ fn open_context<T>(
         None
     };
     let state = Arc::new(Mutex::new(Tls {
+        native_managers: !peer_trust,
         platform_trust: !peer_trust,
         policy,
         protocol,
@@ -340,6 +362,7 @@ fn initialize_tls<T>(
         return Ok(jca::FAILED);
     }
     let protocols = ssl.protocol.protocols();
+    let native_managers = matches!(&keys, Keys::Native(_)) && matches!(&trust, Trust::Native { .. });
     let identities = match keys {
         Keys::Native(keys) => Some(
             keys.as_ref()
@@ -372,6 +395,7 @@ fn initialize_tls<T>(
     }
     .map(|context| {
         ssl.context = Some(Arc::new(context));
+        ssl.native_managers = native_managers;
         ssl.platform_trust = platform_trust;
     });
     Ok(status(result))

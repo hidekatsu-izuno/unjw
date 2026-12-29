@@ -51,6 +51,7 @@ impl Fetch {
 }
 
 struct Connection {
+    tls: Option<Arc<ClientTls>>,
     proxy: Option<Arc<proxy::Endpoint>>,
     proxy_basic: bool,
     tunnel_basic: bool,
@@ -228,6 +229,7 @@ impl Connection {
                     source.apply(&mut headers, cookie_headers);
                 }
                 let timeouts = self.timeouts();
+                let tls = self.tls.clone();
                 let prepared = self.prepared.take();
                 let proxy = self.proxy.clone();
                 let proxy_header = self.proxy_header();
@@ -241,6 +243,7 @@ impl Connection {
                             follow,
                             user_agent,
                             Some(Legacy {
+                                tls,
                                 proxy,
                                 proxy_header,
                                 redirects: Default::default(),
@@ -284,6 +287,7 @@ impl Connection {
             self.timeouts(),
             self.proxy.as_deref(),
             self.proxy_header(),
+            self.tls.as_deref(),
         ) {
             Ok(http_tls::legacy::Attempt::SocksPassword(_)) => op::SOCKS_FAILURE,
             Ok(http_tls::legacy::Attempt::Challenge(_, _)) => abi::HTTP_IO_ERROR,
@@ -367,6 +371,7 @@ impl Connection {
             follow: self.follow,
             user_agent: self.user_agent.clone(),
             legacy: Legacy {
+                tls: self.tls.clone(),
                 proxy: self.proxy.clone(),
                 proxy_header: self.proxy_header(),
                 redirects: self.redirects.clone(),
@@ -669,6 +674,7 @@ pub(super) fn link<T: 'static>(
             ExternRef::new(
                 &mut caller,
                 Mutex::new(Connection {
+                    tls: None,
                     proxy: None,
                     proxy_basic: false,
                     tunnel_basic: false,
@@ -702,6 +708,22 @@ pub(super) fn link<T: 'static>(
         },
     )?;
     output::link(linker)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::ConfigureHttpUrlTls.name(),
+        |caller: Caller<'_, T>, reference: Rooted<ExternRef>, handle: Option<Rooted<ExternRef>>| -> Result<i32> {
+            let Some(handle) = handle else { return Ok(0) };
+            let Some(tls) = crate::runtime_cli::archive::crypto::url_tls(&caller, &handle)? else {
+                return Ok(0);
+            };
+            let mut state = connection(&caller, &reference)?.lock_unpoisoned();
+            if state.connected || state.prepared.is_some() || state.receiving || state.output.is_some() {
+                return Ok(0);
+            }
+            state.tls = Some(Arc::new(tls));
+            Ok(1)
+        },
+    )?;
     linker.func_wrap(
         abi::MODULE,
         Import::ConfigureHttpUrlOutput.name(),

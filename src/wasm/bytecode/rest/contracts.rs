@@ -11,6 +11,7 @@ type Candidates = std::rc::Rc<[(i32, String, String)]>;
 pub(in crate::wasm::bytecode) struct Index {
     implementations: BTreeMap<String, Vec<String>>,
     candidates: BTreeMap<String, Candidates>,
+    metadata: BTreeMap<String, ProviderInfo>,
 }
 
 impl Index {
@@ -55,6 +56,58 @@ fn index<R: Read + Seek>(l: &mut Linker<R>) -> &mut Index {
     l.rest_contracts.as_mut().unwrap()
 }
 
+#[derive(Default, Clone, Copy)]
+pub(super) struct ProviderInfo {
+    concrete: bool,
+    pub(super) client_only: bool,
+    server_only: bool,
+    pub(super) pre_matching: bool,
+}
+
+impl ProviderInfo {
+    fn excludes(self, runtime: &str) -> bool {
+        match runtime {
+            "CLIENT" => self.client_only,
+            "SERVER" => self.server_only,
+            _ => unreachable!(),
+        }
+    }
+}
+
+fn read_provider_info(file: &crate::java::classfile::ClassFile) -> Result<ProviderInfo> {
+    use crate::java::classfile::AnnotationValue;
+    const LIMIT: &str = "Ljakarta/ws/rs/ConstrainedTo;";
+    const EARLY: &str = "Ljakarta/ws/rs/container/PreMatching;";
+    if file.access & ABSTRACT != 0 {
+        return Ok(ProviderInfo::default());
+    }
+    let mut info = ProviderInfo {
+        concrete: true,
+        ..ProviderInfo::default()
+    };
+    for a in file.runtime_annotations(|d| d == LIMIT || d == EARLY)? {
+        if a.descriptor == EARLY {
+            info.pre_matching = true;
+        } else if let Some(AnnotationValue::Enum { name, .. }) = a.elements.get("value") {
+            info.client_only |= name == "CLIENT";
+            info.server_only |= name == "SERVER";
+        }
+    }
+    Ok(info)
+}
+
+pub(super) fn provider_info<R: Read + Seek>(name: &str, l: &mut Linker<R>) -> Result<ProviderInfo> {
+    if let Some(info) = index(l).metadata.get(name) {
+        return Ok(*info);
+    }
+    let Some(file) = l.classes.bean_file(name) else {
+        return Ok(ProviderInfo::default());
+    };
+    let info = read_provider_info(&file)?;
+    index(l).metadata.insert(name.to_owned(), info);
+    Ok(info)
+}
+
 // Apply @ConstrainedTo
 // before resolving generic type arguments or touching provider constructors.
 pub(super) fn registrations<R: Read + Seek>(
@@ -62,40 +115,33 @@ pub(super) fn registrations<R: Read + Seek>(
     excluded_runtime: &str,
     l: &mut Linker<R>,
 ) -> Result<(BTreeMap<String, Vec<&'static str>>, Vec<u32>)> {
-    use crate::java::classfile::AnnotationValue;
     let mut providers = BTreeMap::<String, Vec<&'static str>>::new();
     let mut excluded = Vec::new();
     if contracts.is_empty() {
         return Ok((providers, excluded));
     }
-    let index = index(l);
+    let catalog = index(l);
     for &api in contracts {
-        for name in index.names(api) {
+        for name in catalog.names(api) {
             providers.entry(name.clone()).or_default().push(api);
         }
     }
     let mut selected = BTreeMap::new();
     for (name, roles) in providers {
-        let Some(file) = l.classes.bean_file(&name) else {
-            continue;
-        };
-        if file.access & ABSTRACT != 0 {
+        let info = provider_info(&name, l)?;
+        if !info.concrete {
             continue;
         }
-        let annotations = file.runtime_annotations(|a| a == "Ljakarta/ws/rs/ConstrainedTo;")?;
-        if annotations.iter().any(|a|matches!(a.elements.get("value"),Some(AnnotationValue::Enum{name,..}) if name==excluded_runtime)){
+        if info.excludes(excluded_runtime) {
             excluded.push(l.classes.load(&name)?);
         } else {
-            selected.insert(name,roles);
+            selected.insert(name, roles);
         }
     }
     Ok((selected, excluded))
 }
 
-pub(super) fn candidates<R: Read + Seek>(
-    contract: &str,
-    l: &mut Linker<R>,
-) -> Candidates {
+pub(super) fn candidates<R: Read + Seek>(contract: &str, l: &mut Linker<R>) -> Candidates {
     let index = index(l);
     if let Some(candidates) = index.candidates.get(contract) {
         return candidates.clone();

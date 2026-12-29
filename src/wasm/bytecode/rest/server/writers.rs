@@ -38,7 +38,11 @@ pub(super) fn select<R: Read + Seek>(
         If(E),
     ]);
     for (_, name, _) in contracts::candidates(api, l).iter() {
-        let pre = api == filters::FILTER && filters::pre_match(name, l)?;
+        let info = contracts::provider_info(name, l)?;
+        if info.client_only {
+            continue;
+        }
+        let pre = api == filters::FILTER && info.pre_matching;
         let destination = if pre { filters::EARLY_LIST } else { selected };
         c.extend([
             LocalGet(registered),

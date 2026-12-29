@@ -49,6 +49,7 @@ impl Connection {
         timeouts: Timeouts,
         proxy: Option<&Endpoint>,
         authorization: Option<header::HeaderValue>,
+        tls_config: Option<&ClientTls>,
     ) -> Result<Attempt, Error> {
         crate::runtime_cli::network::check_http_target(uri)?;
         let authority = uri.authority().ok_or(Error::HttpRequestUriInvalid)?;
@@ -110,12 +111,12 @@ impl Connection {
                 Box::new(socket)
             };
             let timeout = ReadTimeout::new(timeouts.read);
-            let config = ClientTls::default();
+            let defaults = ClientTls::default();
             let (mut socket, session) = secure_stream(
                 RecordIo::new(socket, None, timeout.clone()),
                 host,
                 port,
-                &config,
+                tls_config.unwrap_or(&defaults),
                 false,
                 None,
             )

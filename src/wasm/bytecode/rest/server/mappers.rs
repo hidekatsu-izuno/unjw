@@ -39,6 +39,9 @@ pub(super) fn collect<R: Read + Seek>(
 
 pub(super) fn select<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     for (_, name, error) in super::super::contracts::candidates(MAPPER, l).iter() {
+        if super::super::contracts::provider_info(name, l)?.client_only {
+            continue;
+        }
         c.extend([
             LocalGet(REGISTERED),
             lit(&name.replace('/', "."), l),

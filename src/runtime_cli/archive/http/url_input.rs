@@ -58,6 +58,7 @@ impl Redirects {
 }
 
 pub(super) struct Legacy {
+    pub(super) tls: Option<Arc<ClientTls>>,
     pub(super) proxy: Option<Arc<proxy::Endpoint>>,
     pub(super) proxy_header: Option<HeaderValue>,
     pub(super) redirects: Redirects,
@@ -107,6 +108,7 @@ pub(super) fn connect(
     timeouts: legacy::Timeouts,
     proxy: Option<&proxy::Endpoint>,
     authorization: Option<hyper::header::HeaderValue>,
+    tls: Option<&ClientTls>,
 ) -> std::result::Result<legacy::Attempt, i32> {
     let address = network_address(source, release)?;
     let uri = url_uri(&address).ok_or(abi::HTTP_IO_ERROR)?;
@@ -115,6 +117,7 @@ pub(super) fn connect(
         timeouts,
         proxy,
         authorization,
+        tls,
     ))
     .map_err(|error| legacy_status(error, release))
 }

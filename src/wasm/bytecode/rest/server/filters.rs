@@ -34,18 +34,11 @@ pub(super) const URI_INFO: u32 = 10;
 pub(super) const RESOURCE_INFO: u32 = 11;
 pub(super) const EARLY_LIST: u32 = 55;
 pub(super) const EARLY: u32 = 14;
-pub(super) fn pre_match<R: Read + Seek>(name: &str, l: &mut Linker<R>) -> Result<bool> {
-    let Some(file) = l.classes.bean_file(name) else {
-        return Ok(false);
-    };
-    Ok(!file
-        .runtime_annotations(|a| a == "Ljakarta/ws/rs/container/PreMatching;")?
-        .is_empty())
-}
 pub(super) fn may_pre_match<R: Read + Seek>(l: &mut Linker<R>) -> Result<bool> {
     if l.classes.may_supply_spi(FILTER) {
         for (_, name, _) in contracts::candidates(FILTER, l).iter() {
-            if pre_match(name, l)? {
+            let info = contracts::provider_info(name, l)?;
+            if !info.client_only && info.pre_matching {
                 return Ok(true);
             }
         }
