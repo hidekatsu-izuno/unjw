@@ -9,6 +9,7 @@ mod definition_tests;
 pub(crate) struct Mapping {
     pub ignore: bool,
     pub class: Option<Site>,
+    pub class_primary: Option<usize>,
     pub sequence: Option<Vec<String>>,
     pub fields: BTreeMap<String, Site>,
     pub alternatives: BTreeMap<String, Vec<Site>>,
@@ -66,15 +67,40 @@ fn ignored(node: Node<'_>, default: bool) -> Option<bool> {
     }
 }
 
+// Groups, payload and conversion targets are always class names. Resolve
+// these before matching declarations so that a fully qualified reference
+// can also select an equivalent declaration using a default package.
+// Keep dotted names for the Java attribute binder.
+fn class_attribute(package: &str, raw: &str) -> String {
+    let name = raw.trim();
+    if package.is_empty() || name.contains('.') {
+        name.to_owned()
+    } else {
+        format!("{}.{name}", package.replace('/', "."))
+    }
+}
+
 fn constraint(node: Node<'_>, ns: &str, package: &str) -> Option<Rule> {
     let name = qualify(package, &node.view().get_attribute("annotation")?);
-    let attributes = read_attributes(node, ns, 0)?;
+    let mut attributes = read_attributes(node, ns, 0)?;
     let standard = name.starts_with("jakarta/validation/constraints/");
-    let needs_package = attributes.keys().any(|key| match key.as_str() {
-        "message" => false,
-        "groups" | "payload" => true,
-        _ => !standard,
-    });
+    let mut needs_package = false;
+    for (key, values) in &mut attributes {
+        match key.as_str() {
+            "groups" | "payload" => {
+                for value in values {
+                    let Input::Text(text) = value else {
+                        return None;
+                    };
+                    if text.trim() != text || (!package.is_empty() && !text.contains('.')) {
+                        *text = class_attribute(package, text);
+                    }
+                }
+            }
+            "message" => {}
+            _ => needs_package |= !standard,
+        }
+    }
     Some(Rule {
         name,
         package: if needs_package {
@@ -191,14 +217,20 @@ fn nested_site(
             next = 1;
             let mut attributes = BTreeMap::from([(
                 "to".into(),
-                vec![Input::Text(item.view().get_attribute("to")?)],
+                vec![Input::Text(class_attribute(
+                    package,
+                    &item.view().get_attribute("to")?,
+                ))],
             )]);
             if let Some(from) = item.view().get_attribute("from") {
-                attributes.insert("from".into(), vec![Input::Text(from)]);
+                attributes.insert(
+                    "from".into(),
+                    vec![Input::Text(class_attribute(package, &from))],
+                );
             }
             rules.push(Rule {
                 name: "jakarta/validation/groups/ConvertGroup".into(),
-                package: package.into(),
+                package: Box::default(),
                 attributes,
             });
         } else {
@@ -462,8 +494,9 @@ pub struct MappingSet {
 
 // Only built-in validators can consume packed numbers and text ranges. A
 // constraint-definition replacement must still match its linked declaration.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(crate) struct BoundKinds {
+    extended_sites: bool,
     flags: bool,
     inclusive: bool,
     pattern: bool,
@@ -481,6 +514,7 @@ impl BoundKinds {
     // attributes into that layout or shift any following rule flags.
     fn for_module(definitions: &BTreeMap<String, Definition>, features: i32) -> Self {
         let mut kinds = Self::new(definitions);
+        kinds.extended_sites = features & 256 != 0;
         kinds.flags = features & 128 != 0;
         kinds.inclusive = features & 64 != 0;
         kinds.min &= features & 2 != 0;
@@ -494,6 +528,7 @@ impl BoundKinds {
 
     pub(crate) fn new(definitions: &BTreeMap<String, Definition>) -> Self {
         Self {
+            extended_sites: true,
             flags: true,
             inclusive: true,
             pattern: !definitions.contains_key("jakarta/validation/constraints/Pattern"),
@@ -823,9 +858,11 @@ impl Site {
 
 #[derive(Clone, Copy)]
 pub(crate) enum BoundTarget {
+    Class,
     Field,
     Getter,
     Parameter(usize),
+    Cross,
     Result,
 }
 
@@ -844,11 +881,15 @@ impl BoundTarget {
             }
         }
         match self {
+            Self::Class => bean.class.as_ref().filter(|_| choice != 0),
             Self::Field => pick(&bean.fields, &bean.alternatives, key, choice),
             Self::Getter => pick(&bean.getters, &bean.getter_alternatives, key, choice),
             Self::Parameter(i) => pick(&bean.methods, &bean.method_alternatives, key, choice)?
                 .parameters
                 .get(i),
+            Self::Cross => pick(&bean.methods, &bean.method_alternatives, key, choice)?
+                .cross
+                .as_ref(),
             Self::Result => pick(&bean.methods, &bean.method_alternatives, key, choice)?
                 .result
                 .as_ref(),
@@ -869,6 +910,12 @@ impl Mapping {
                 visit(target, key, member, bounds, flags);
             }
         };
+        // Class declarations use the bean's own selection byte.
+        if kinds.extended_sites
+            && let Some(site) = &self.class
+        {
+            slots(BoundTarget::Class, "", 0, site.counts(kinds));
+        }
         let largest = |(a, b): (usize, usize), (c, d): (usize, usize)| (a.max(c), b.max(d));
         for (target, sites, alternatives) in [
             (BoundTarget::Field, &self.fields, &self.alternatives),
@@ -899,6 +946,13 @@ impl Mapping {
                     .fold((0, 0), largest);
                 slots(BoundTarget::Parameter(i), key, member, counts);
             }
+            if kinds.extended_sites {
+                let counts = choices()
+                    .filter_map(|m| m.cross.as_ref())
+                    .map(|site| site.counts(kinds))
+                    .fold((0, 0), largest);
+                slots(BoundTarget::Cross, key, member, counts);
+            }
             let counts = choices()
                 .filter_map(|m| m.result.as_ref())
                 .map(|site| site.counts(kinds))
@@ -912,7 +966,10 @@ impl Mapping {
 impl Executable {
     fn matches(&self, other: &Self, kinds: BoundKinds, partial: bool) -> bool {
         self.ignore == other.ignore
-            && self.cross == other.cross
+            && match (&self.cross, &other.cross) {
+                (Some(a), Some(b)) if kinds.extended_sites => a.matches(b, kinds, partial),
+                (a, b) => a == b,
+            }
             && self.parameters.len() == other.parameters.len()
             && self
                 .parameters
@@ -1030,7 +1087,7 @@ impl MappingSet {
         }
         for (name, bean) in document.beans {
             if let Some(base) = self.beans.get_mut(&name) {
-                if !base.compatible(&bean) {
+                if !base.compatible_candidate(&bean) {
                     return false;
                 }
                 base.extend_members(bean);
@@ -1146,7 +1203,7 @@ impl MappingSet {
             }
             if let Some(bean) = input.beans.get(name) {
                 if mask[index] != 0
-                    || !linked.compatible(bean)
+                    || !linked.compatible_input(bean, kinds, dynamic, partial)
                     || !select_members(
                         &mut mask[field..getters],
                         &linked.fields,
@@ -1195,14 +1252,24 @@ impl MappingSet {
                 linked.visit_slots(kinds, |target, key, member, count, choices| {
                     let mut pairs = values.by_ref().take(count);
                     let mut enabled = flags.by_ref().take(choices);
-                    let choice = mask[field + member];
+                    let choice = match target {
+                        BoundTarget::Class => mask[index],
+                        _ => mask[field + member],
+                    };
                     if let Some(site) = target.site(linked, key, choice) {
                         let supplied = input
                             .beans
                             .get(name)
                             .and_then(|b| target.site(b, key, 1))
                             .unwrap_or(site);
-                        let matched = site.walk(supplied, kinds, partial, |_, _, pair, flag| {
+                        let primary = if matches!(target, BoundTarget::Class)
+                            && !input.beans.contains_key(name)
+                        {
+                            linked.class_primary
+                        } else {
+                            None
+                        };
+                        let matched = site.walk(supplied, kinds, partial, |_, i, pair, flag| {
                             if let Some(value) = pair {
                                 let Some([first, second]) = value.pack(base, text) else {
                                     complete = false;
@@ -1217,7 +1284,7 @@ impl MappingSet {
                             }
                             if partial && let Some(active) = flag {
                                 if let Some(byte) = enabled.next() {
-                                    *byte = u8::from(active);
+                                    *byte = u8::from(active && primary.is_none_or(|n| i < n));
                                 } else {
                                     complete = false;
                                 }
@@ -1298,11 +1365,30 @@ fn extend<T: PartialEq>(
 }
 
 impl Mapping {
+    fn compatible_input(
+        &self,
+        input: &Self,
+        kinds: BoundKinds,
+        dynamic: bool,
+        partial: bool,
+    ) -> bool {
+        if !dynamic || !kinds.extended_sites {
+            return self.compatible(input);
+        }
+        self.ignore == input.ignore
+            && self.sequence == input.sequence
+            && match (&self.class, &input.class) {
+                (Some(a), Some(b)) => a.matches(b, kinds, partial),
+                (a, b) => a == b,
+            }
+    }
+
     pub(in crate::wasm) fn compatible(&self, input: &Self) -> bool {
         self.ignore == input.ignore && self.class == input.class && self.sequence == input.sequence
     }
 
     pub(in crate::wasm) fn extend_members(&mut self, input: Self) {
+        self.include_class(input.class.as_ref());
         extend(&mut self.fields, &mut self.alternatives, input.fields);
         extend(
             &mut self.getters,

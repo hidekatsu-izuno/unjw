@@ -90,7 +90,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                     .and_then(|b| b.get(name))
                     .or_else(|| spec.beans.as_ref().and_then(|b| b.get(name)))
                 {
-                    if !base.compatible(bean) {
+                    if !base.compatible_candidate(bean) {
                         conflict = true;
                         break;
                     }
@@ -194,9 +194,19 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             }
         }
         let base = next + result.definition_defaults.len() as i32;
-        for (_, _, offset, flag) in result.bound_offsets.values_mut().flatten() {
-            *offset += base;
-            *flag += base + result.bound_bytes as i32;
+        for (name, slots) in &mut result.bound_offsets {
+            for (target, _, offset, flag) in slots {
+                *offset += base;
+                *flag += base + result.bound_bytes as i32;
+                if matches!(target, BoundTarget::Class)
+                    && let Some(bean) = result.additional.beans.as_ref().and_then(|b| b.get(name))
+                    && let (Some(primary), Some(site)) = (bean.class_primary, &bean.class)
+                {
+                    result
+                        .additional_class_flags
+                        .extend((*flag + primary as i32)..(*flag + site.rules.len() as i32));
+                }
+            }
         }
     }
     let catalog = Rc::new(result);

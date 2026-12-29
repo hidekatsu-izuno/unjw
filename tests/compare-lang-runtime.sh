@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 if (( $# == 0 )); then
-    set -- ImageSpecifierProbe ImageFactoriesProbe ImagePairsProbe TextFieldProbe TextFormatIdentityProbe TemporalBuilderExtensionsProbe LocalizedZoneProbe PlatformPropertiesProbe TimerProbe DynamicFactoryProbe \
+    set -- ImageSpecifierProbe ImageFactoriesProbe ImagePairsProbe TextFieldProbe TextFormatIdentityProbe TemporalBuilderExtensionsProbe TemporalAccessorFormatProbe LocalizedZoneProbe PlatformPropertiesProbe TimerProbe DynamicFactoryProbe \
         JmxMonitorFieldsProbe StaxNamedFactoryProbe XmlFactoryErrorsProbe XmlDsigFactoryProbe CertificateGapsProbe \
         DsaParametersProbe DhParametersProbe CrlCriteriaProbe KeyStoreFileProbe ParameterServiceProbe DigestOutputStreamProbe SecurityValuesProbe KeyStoreEntriesProbe KeyProviderProbe \
         SecurityProvidersProbe SecurityCausesProbe SecuritySpecsProbe CertificateCriteriaProbe \

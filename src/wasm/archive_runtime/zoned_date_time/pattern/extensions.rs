@@ -470,6 +470,7 @@ impl Directive {
                 Part::Field(Field::Zone(*letter), *width).read(
                     parser,
                     fields,
+                    false,
                     &[],
                     names,
                     insensitive,
@@ -503,6 +504,7 @@ impl Directive {
             Region | ZoneOrOffset => Part::Field(Field::Zone(b'V'), 2).read(
                 parser,
                 fields,
+                false,
                 &[],
                 names,
                 insensitive,
@@ -532,6 +534,7 @@ impl Directive {
                     part.read(
                         parser,
                         fields,
+                        i > 0 && matches!(pat.parts[i - 1], Part::Number(..)),
                         &pat.parts[i + 1..],
                         names,
                         insensitive,
@@ -565,6 +568,21 @@ impl Directive {
                     return Err(ParseError::syntax(start));
                 };
                 let padded = layout.starts_with("+HH");
+                // Lenient offsets permit optional minutes and seconds. An
+                // hour-only pattern accepts either compact or separated input.
+                let layout = if fields.lenient && !localized {
+                    let tail = &parser.text[parser.position..];
+                    let colon = layout.contains(':') || (!layout.contains(['m', 'M'])
+                        && (tail.get(2) == Some(&58) || !padded && tail.get(1) == Some(&58)));
+                    match (padded, colon) {
+                        (true, true) => "+HH:mm:ss",
+                        (true, false) => "+HHmmss",
+                        (false, true) => "+H:mm:ss",
+                        (false, false) => "+Hmmss",
+                    }
+                } else {
+                    layout.as_str()
+                };
                 // For compact +HMM[ss] forms, leave pairs of digits for the
                 // minutes and seconds. The '+' accounts for the second hour digit.
                 let max_hour = if !padded && !layout.contains(':') {
@@ -577,7 +595,11 @@ impl Directive {
                 } else {
                     2
                 };
-                let mut n = parser.number(if padded { 2 } else { 1 }, max_hour)? * 3600;
+                let hour = parser.number(if padded { 2 } else { 1 }, max_hour)?;
+                if !localized && hour > if release == 8 { 59 } else { 23 } {
+                    return Err(ParseError::syntax(start));
+                }
+                let mut n = hour * 3600;
                 for (letter, scale) in [('M', 60), ('S', 1)] {
                     let required = layout.contains(letter);
                     if !required && !layout.contains(letter.to_ascii_lowercase()) {
@@ -641,6 +663,9 @@ impl Pattern {
             let offset = parsed.offset;
             let mut result = parsed.application_fields(None);
             result.offset = offset;
+            if self.iso_week {
+                result.retain_iso_week();
+            }
             result
         } else {
             self.filter_fields(parsed)?

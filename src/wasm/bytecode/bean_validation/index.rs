@@ -217,6 +217,11 @@ fn unwrap_mask<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     Ok(())
 }
 
+fn class_flag<R: Read + Seek>(position: i32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let default = !mappings::catalog(l)?.additional_class_flags.contains(&position);
+    factory_flag(Some((position, default)), B(Engine), l, c)
+}
+
 pub(super) fn factory_flag<R: Read + Seek>(
     slot: Option<(i32, bool)>,
     source: Builtin,
@@ -763,6 +768,10 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             ]);
             for a in &class_rules {
                 active(a, l, c)?;
+                if let Some(position) = a.flag_offset {
+                    class_flag(position, l, c)?;
+                    c.push(W::I32And);
+                }
                 c.push(W::If(EMPTY));
                 let visit = visits::begin(&custom, l, c)?;
                 custom.emit(a, &format!("L{name};"), None, &[], l, c)?;
@@ -1016,7 +1025,9 @@ pub(super) fn plan<R: Read + Seek>(
                 if spec.ignore_class {
                     class_rules.clear();
                 }
-                class_rules.extend(flatten(&custom, spec.class_rules.clone()));
+                if let Some(site) = &spec.class_rules {
+                    class_rules.extend(site.constraints(&custom));
+                }
                 // An omitted XML field inherits the bean's annotation policy,
                 // even if its own XML entry had suppressed annotations.
                 let mut variants = Vec::with_capacity(properties.len());

@@ -180,7 +180,8 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         // Bits 4 and 5 append decimal and pattern text to the mask.
         // Bit 6 stores the decimal inclusion policy in the length word.
         // Bit 7 adds ordered Pattern.Flag values to the text area.
-        W::I32Const(2 | 4 | 16 | 32 | 64 | 128 | if preserve_defaults { 8 } else { 0 }),
+        // Bit 8 adds bean-level and cross-parameter selection slots.
+        W::I32Const(2 | 4 | 16 | 32 | 64 | 128 | 256 | if preserve_defaults { 8 } else { 0 }),
         W::I32Or,
         W::Call(l.import(Import::ValidationMappings)),
         W::LocalTee(5),

@@ -3,6 +3,7 @@
 use super::*;
 use crate::wasm::archive_runtime::chrono::Field as ChronoField;
 
+mod accessor;
 mod builder;
 mod extensions;
 pub use extensions::localized_skeleton;
@@ -28,11 +29,14 @@ pub use resolved::{Remaining, Resolved};
 
 // Negative field keys are separate from ChronoField ordinals and packed week keys.
 pub const QUARTER_KEY: i32 = -1;
+pub const ISO_WEEK_KEY: i32 = -2;
+pub const ISO_WEEK_YEAR_KEY: i32 = -3;
 
 pub const DATE: i32 = 1;
 pub const TIME: i32 = 2;
 pub const ZONE: i32 = 4;
 pub const OFFSET: i32 = 8;
+pub const ACCESSOR: i32 = 1 << 19;
 pub const INSTANT: i32 = 1 << 17;
 pub const NO_CHRONOLOGY: i32 = 1 << 18;
 // Partial dates share LocalDate storage, but do not expose the filler fields.
@@ -104,7 +108,9 @@ pub struct Pattern {
 #[derive(Default)]
 pub struct RenderCursor {
     output: Vec<u16>,
-    checkpoints: Vec<(usize, usize)>,
+    checkpoints: Vec<(usize, usize, usize)>,
+    values: Vec<Option<i64>>,
+    offset_present: bool,
     index: usize,
     // Only formatTo(StringBuilder) publishes text between field callbacks.
     published: usize,
@@ -378,6 +384,10 @@ impl Pattern {
                     b'm' if count <= 2 => Field::Minute,
                     b's' if count <= 2 => Field::Second,
                     b'S' if count <= 9 => Field::Fraction,
+                    b'g' if release >= 9 => {
+                        self.append_signed(Selector::ModifiedJulianDay, count as i32, 19, 0)?;
+                        continue;
+                    }
                     b'n' | b'N' | b'A' => {
                         let field = match letter {
                             b'n' => ChronoField::NanoOfSecond,
@@ -491,6 +501,20 @@ impl Pattern {
         }
     }
 
+    fn pad_section(&self, output: &mut Vec<u16>, begin: usize, index: usize) -> Result<(), RenderStep> {
+        if index > 0 && let Part::Extra(Directive::Pad(width, pad)) = self.parts[index - 1] {
+            let size = output.len() - begin;
+            if size > width {
+                return Err(RenderStep::Error(
+                    format!("Cannot print as output of {size} characters exceeds pad width of {width}"),
+                    false,
+                ));
+            }
+            output.splice(begin..begin, std::iter::repeat_n(pad, width - size));
+        }
+        Ok(())
+    }
+
     // Stop before each application callback. Never hold a host lock while
     // executing Java code, which may reenter the same formatter.
     pub fn advance(
@@ -517,17 +541,38 @@ impl Pattern {
         let RenderCursor {
             output,
             checkpoints,
+            values,
+            offset_present,
             index,
             published,
             rewind,
         } = cursor;
         while *index < self.parts.len() {
             match &self.parts[*index] {
-                Part::Start(span) => checkpoints.push((index.saturating_add(*span), output.len())),
+                Part::Start(span) => checkpoints.push((index.saturating_add(*span), output.len(), *index)),
                 Part::End => {
-                    checkpoints.pop();
+                    if let Some((_, begin, start)) = checkpoints.pop()
+                        && let Err(error) = self.pad_section(output, begin, start)
+                    {
+                        return error;
+                    }
                 }
                 part => {
+                    let accessor = available & ACCESSOR != 0;
+                    let requests = if accessor { part.requests() } else { &[] };
+                    if !requests.is_empty() {
+                        if let Some(item) = reply.take() {
+                            values.push(item);
+                        }
+                        if let Some(&(field, optional)) = requests.get(values.len()) {
+                            if !matches!(part, Part::IsoTime) || values.len() != 3 || values[2].is_some() {
+                                return RenderStep::CalendarField {
+                                    field, optional: optional || !checkpoints.is_empty(),
+                                    reduced: false, text: false,
+                                };
+                            }
+                        }
+                    }
                     let custom = match part {
                         Part::Lookup(Selector::Custom(slot), _)
                         | Part::Number(Selector::Custom(slot), _) => {
@@ -536,13 +581,24 @@ impl Pattern {
                             };
                             value
                         }
-                        Part::Week(field, width) if available & APPLICATION != 0 => {
+                        Part::Week(field, width) if available & (APPLICATION | ACCESSOR) != 0 => {
                             let Some(value) = reply.take() else {
                                 return RenderStep::Week(
                                     *field,
                                     !checkpoints.is_empty(),
                                     matches!(field, week::Field::WeekBasedYear) && *width == 2,
                                 );
+                            };
+                            value
+                        }
+                        _ if accessor && let Some(field) = part.standard_field() => {
+                            let Some(value) = reply.take() else {
+                                return RenderStep::CalendarField {
+                                    field,
+                                    optional: !checkpoints.is_empty()
+                                        || matches!(part, Part::IsoOffset { optional: true, .. }),
+                                    reduced: false, text: false,
+                                };
                             };
                             value
                         }
@@ -570,8 +626,23 @@ impl Pattern {
                         }
                         _ => None,
                     };
+                    // The optional region in ISO_DATE_TIME is nested inside
+                    // the optional offset, even if zoneId() returns a region.
+                    if accessor && matches!(part, Part::IsoOffset { .. }) {
+                        *offset_present = custom.is_some();
+                    }
+                    let zone = if accessor && matches!(part, Part::IsoRegion) && !*offset_present {
+                        None
+                    } else {
+                        zone
+                    };
                     let begin = output.len();
-                    if let Err((message, missing)) = part.render(
+                    let result = if !requests.is_empty() {
+                        let rendered = part.render_accessor(output, values);
+                        values.clear();
+                        rendered
+                    } else {
+                        part.render(
                         output,
                         value,
                         available,
@@ -581,22 +652,25 @@ impl Pattern {
                         release,
                         !checkpoints.is_empty(),
                         custom,
-                    ) {
-                        if missing && let Some((end, length)) = checkpoints.pop() {
+                        )
+                    };
+                    if let Err((message, missing)) = result {
+                        if missing && let Some((end, length, start)) = checkpoints.pop() {
                             if length < *published {
                                 *rewind += *published - length;
                                 *published = length;
                             }
                             output.truncate(length);
+                            if let Err(error) = self.pad_section(output, length, start) {
+                                return error;
+                            }
                             *index = end;
                             continue;
                         }
                         return RenderStep::Error(message, missing);
                     }
-                    if *index > 0 && let Part::Extra(Directive::Pad(width,pad)) = self.parts[*index-1] {
-                        let size=output.len()-begin;
-                        if size>width {return RenderStep::Error(format!("Cannot print as output of {size} characters exceeds pad width of {width}"),false);}
-                        output.splice(begin..begin,std::iter::repeat_n(pad,width-size));
+                    if let Err(error) = self.pad_section(output, begin, *index) {
+                        return error;
                     }
                     if let Some(style) = self.decimal
                         && part.numeric()
@@ -747,6 +821,7 @@ impl Pattern {
                         part.read(
                             &mut parser,
                             &mut state.fields,
+                            state.index > 0 && matches!(self.parts[state.index - 1], Part::Number(..)),
                             following,
                             names,
                             &mut state.insensitive,
@@ -860,12 +935,18 @@ impl Part {
     }
 
     fn calendar_field(&self) -> Option<ChronoField> {
+        self.standard_field().filter(|&field| calendar_date::is_date(field))
+    }
+
+    fn standard_field(&self) -> Option<ChronoField> {
         let field = match self {
+            Part::IsoOffset { .. } => ChronoField::OffsetSeconds,
+            Part::Number(Selector::ModifiedJulianDay, _) => ChronoField::EpochDay,
             Part::Field(field, _) => field.attributes().1?,
             Part::Number(Selector::Standard(f), _) | Part::Lookup(Selector::Standard(f), _) => *f,
             _ => return None,
         };
-        calendar_date::is_date(field).then_some(field)
+        Some(field)
     }
 
     fn render(
@@ -966,6 +1047,12 @@ impl Part {
                 return Ok(());
             }
             Part::IsoOffset { optional, .. } => {
+                if available & ACCESSOR != 0 {
+                    if let Some(offset) = custom {
+                        output.extend(offset_id(offset as i32).encode_utf16());
+                        return Ok(());
+                    }
+                }
                 if *optional && available & OFFSET == 0 {
                     return Ok(());
                 }
@@ -984,7 +1071,7 @@ impl Part {
                 return Ok(());
             }
             Part::Week(field, width) => {
-                let n = if available & APPLICATION != 0 {
+                let n = if available & (APPLICATION | ACCESSOR) != 0 {
                     custom.ok_or_else(|| (format!("Unsupported field: {}", field.name()), true))?
                 } else {
                     localized_week::number(
@@ -1007,7 +1094,8 @@ impl Part {
         let (required, key, selector) = field.attributes();
         // A field that survived resolution is available only under its exact
         // key. In particular Year does not imply YearOfEra or Era.
-        let provider = available & APPLICATION != 0 && required & DATE != 0;
+        let provider = (available & APPLICATION != 0 && required & DATE != 0)
+            || (available & ACCESSOR != 0 && key.is_some());
         let raw = if provider {
             custom
         } else if available & required == 0 {
@@ -1145,7 +1233,7 @@ impl Part {
             }
             Field::Offset(letter) => {
                 output.extend(
-                    offset::render(value.offset, letter, width, names.offset_prefix).encode_utf16(),
+                    offset::render(raw.map_or(value.offset, |n| n as i32), letter, width, names.offset_prefix).encode_utf16(),
                 );
             }
             Field::Zone(letter) => {
@@ -1177,6 +1265,7 @@ impl Part {
         &self,
         parser: &mut Parser<'_>,
         fields: &mut Parsed,
+        after_number: bool,
         following: &[Part],
         names: &Names<'_>,
         case_insensitive: &mut bool,
@@ -1218,7 +1307,7 @@ impl Part {
                 return Ok(());
             }
             Part::Number(field, number) => {
-                number.parse(*field, parser, following, fields, release)?;
+                number.parse(*field, parser, after_number, following, fields, release)?;
                 return Ok(());
             }
             Part::Instant(precision) => {
@@ -1430,6 +1519,7 @@ impl Part {
                     letter,
                     width,
                     insensitive,
+                    fields.lenient,
                     release,
                     names.offset_prefix,
                 )?;
@@ -1552,6 +1642,7 @@ fn reserved_width(
                 | Field::Second,
                 2,
             ) => Some(2),
+            Part::Field(Field::Fraction, width) if release >= 11 => Some(*width),
             Part::Quarter(2, _) => Some(2),
             // JDK 8 treated localized fields as independent parsers.
             Part::Week(..) if release == 8 => None,

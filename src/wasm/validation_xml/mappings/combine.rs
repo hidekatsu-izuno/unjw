@@ -55,12 +55,12 @@ pub(super) fn align<'a>(
 }
 
 trait Combine {
-    fn compatible_shape(&self, other: &Self) -> bool;
+    fn compatible_shape(&self, other: &Self, cross: bool) -> bool;
     fn include(&mut self, other: &Self, kinds: BoundKinds);
 }
 
 impl Combine for Site {
-    fn compatible_shape(&self, other: &Self) -> bool {
+    fn compatible_shape(&self, other: &Self, cross: bool) -> bool {
         self.ignore == other.ignore
             && self.rules.is_empty() == other.rules.is_empty()
             && self
@@ -73,7 +73,7 @@ impl Combine for Site {
                 .containers
                 .iter()
                 .zip(&other.containers)
-                .all(|((key, a), (other_key, b))| key == other_key && a.compatible_shape(b))
+                .all(|((key, a), (other_key, b))| key == other_key && a.compatible_shape(b, cross))
     }
 
     fn include(&mut self, other: &Self, kinds: BoundKinds) {
@@ -100,23 +100,31 @@ impl Combine for Site {
 }
 
 impl Combine for Executable {
-    fn compatible_shape(&self, other: &Self) -> bool {
+    fn compatible_shape(&self, other: &Self, cross: bool) -> bool {
         self.ignore == other.ignore
-            && self.cross == other.cross
+            && match (&self.cross, &other.cross) {
+                (Some(a), Some(b)) if cross => a.compatible_shape(b, cross),
+                (a, b) => a == b,
+            }
             && self.parameters.len() == other.parameters.len()
             && self
                 .parameters
                 .iter()
                 .zip(&other.parameters)
-                .all(|(a, b)| a.compatible_shape(b))
+                .all(|(a, b)| a.compatible_shape(b, cross))
             && match (&self.result, &other.result) {
-                (Some(a), Some(b)) => a.compatible_shape(b),
+                (Some(a), Some(b)) => a.compatible_shape(b, cross),
                 (None, None) => true,
                 _ => false,
             }
     }
     fn include(&mut self, other: &Self, kinds: BoundKinds) {
         for (a, b) in self.parameters.iter_mut().zip(&other.parameters) {
+            a.include(b, kinds);
+        }
+        if kinds.extended_sites
+            && let (Some(a), Some(b)) = (&mut self.cross, &other.cross)
+        {
             a.include(b, kinds);
         }
         if let (Some(a), Some(b)) = (&mut self.result, &other.result) {
@@ -134,16 +142,17 @@ fn compact<T: Combine>(
     for (key, variants) in alternatives {
         let first = primary.get_mut(key).unwrap();
         for mut candidate in std::mem::take(variants) {
-            if !defaults && first.compatible_shape(&candidate) {
+            if !defaults && first.compatible_shape(&candidate, kinds.extended_sites) {
                 first.include(&candidate, kinds);
-            } else if let Some(existing) =
-                variants.iter_mut().find(|v| v.compatible_shape(&candidate))
+            } else if let Some(existing) = variants
+                .iter_mut()
+                .find(|v| v.compatible_shape(&candidate, kinds.extended_sites))
             {
                 existing.include(&candidate, kinds);
             } else {
                 // Keep the primary declaration unchanged for factories that
                 // use validation.xml and never register a mapping.
-                if defaults && first.compatible_shape(&candidate) {
+                if defaults && first.compatible_shape(&candidate, kinds.extended_sites) {
                     candidate.include(first, kinds);
                 }
                 variants.push(candidate);
@@ -153,6 +162,26 @@ fn compact<T: Combine>(
 }
 
 impl Mapping {
+    pub(in crate::wasm) fn compatible_candidate(&self, other: &Self) -> bool {
+        self.ignore == other.ignore
+            && self.sequence == other.sequence
+            && match (&self.class, &other.class) {
+                (Some(a), Some(b)) => a.compatible_shape(b, true),
+                (a, b) => a == b,
+            }
+    }
+
+    pub(super) fn include_class(&mut self, other: Option<&Site>) {
+        if let (Some(site), Some(other)) = (&mut self.class, other)
+            && site != other
+        {
+            // Definitions are not final yet. Match only exact attributes
+            // here and keep the primary rules as a prefix for default XML.
+            self.class_primary.get_or_insert(site.rules.len());
+            site.include(other, BoundKinds::default());
+        }
+    }
+
     pub(in crate::wasm) fn combine(&mut self, kinds: BoundKinds, defaults: bool) {
         compact(&mut self.fields, &mut self.alternatives, kinds, defaults);
         compact(

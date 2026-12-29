@@ -12,6 +12,14 @@
           <annotation><element name="prefix">CD</element></annotation>
         </element>
       </constraint>
+      <constraint annotation="ValidationMappingCustomProbe$Rule">
+        <message>relaxed</message>
+        <element name="limit">5</element>
+        <element name="mode">RELAXED</element>
+        <element name="details">
+          <annotation><element name="prefix">EF</element></annotation>
+        </element>
+      </constraint>
     </class>
   </bean>
 </constraint-mappings>

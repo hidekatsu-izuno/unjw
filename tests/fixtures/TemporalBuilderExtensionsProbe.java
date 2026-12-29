@@ -17,6 +17,29 @@ public class TemporalBuilderExtensionsProbe {
                     + "/" + ids.parse(name).query(TemporalQueries.chronology()));
         }
         LocalDate day = LocalDate.of(2025, 3, 4);
+        for (String pattern : new String[]{"+HH", "+HMM", "+HH:MM:ss"}) {
+            DateTimeFormatter offset = new DateTimeFormatterBuilder().parseLenient()
+                    .appendOffset(pattern, "Z").toFormatter(Locale.US);
+            for (String text : new String[]{"+01", "+010101", "+01:01:01", "+24"}) {
+                try {
+                    System.out.println(offset.parse(text).getLong(ChronoField.OFFSET_SECONDS));
+                } catch (DateTimeParseException invalid) {
+                    System.out.println("invalid offset");
+                }
+            }
+        }
+        DateTimeFormatter compactTime = new DateTimeFormatterBuilder().parseLenient()
+                .appendValue(ChronoField.HOUR_OF_DAY, 2).appendValue(ChronoField.MINUTE_OF_HOUR, 2)
+                .appendFraction(ChronoField.NANO_OF_SECOND, 3, 3, false).toFormatter(Locale.US);
+        for (String text : new String[]{"1230", "123056", "1230567"}) {
+            TemporalAccessor raw = compactTime.parseUnresolved(text, new ParsePosition(0));
+            System.out.println(raw.getLong(ChronoField.HOUR_OF_DAY) + "/" + raw.getLong(ChronoField.MINUTE_OF_HOUR)
+                    + "/" + (raw.isSupported(ChronoField.NANO_OF_SECOND) ? raw.getLong(ChronoField.NANO_OF_SECOND) : -1));
+        }
+        System.out.println(LocalDateTime.parse("20250304135704235", DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS")));
+        DateTimeFormatter padded = new DateTimeFormatterBuilder().padNext(5).optionalStart()
+                .appendValue(ChronoField.DAY_OF_MONTH).optionalEnd().toFormatter(Locale.US);
+        System.out.println("[" + padded.format(day) + "][" + padded.format(YearMonth.from(day)) + "]");
         OffsetTime precise = OffsetTime.parse("12:34:56.000000123+05:30");
         for (String pattern : new String[]{"nnnnnn", "NN", "AA", "O", "OOOO"}) {
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern(pattern, Locale.US);
@@ -78,6 +101,23 @@ public class TemporalBuilderExtensionsProbe {
         Format format = date.toFormat(LocalDate::from);
         System.out.println(format.format(day));
         System.out.println(format.parseObject("2025-03-04"));
+        for (String invalid : new String[]{"2025-X", "2025-03-04trailing"}) {
+            try {
+                format.parseObject(invalid);
+                throw new AssertionError();
+            } catch (java.text.ParseException ex) {
+                System.out.println(ex.getErrorOffset() + "/" + ex.getMessage().contains(invalid));
+            }
+        }
+        for (boolean positioned : new boolean[]{false, true}) {
+            try {
+                if (positioned) format.parseObject(null, new ParsePosition(0));
+                else format.parseObject(null);
+                throw new AssertionError();
+            } catch (NullPointerException expected) {
+                System.out.println("null text");
+            }
+        }
         System.out.println(date.toFormat().format(day));
         System.out.println(date.localizedBy(Locale.US).getLocale());
         System.out.println(date.getResolverFields() == null);

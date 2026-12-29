@@ -389,7 +389,7 @@ fn collect_variant<R: Read + Seek>(
                     direct.extend(extra.constraints(registry));
                 }
                 if let Some(extra) = cross_site {
-                    cross.rules.extend(flatten(registry, extra.rules.clone()));
+                    cross.rules.extend(extra.constraints(registry));
                 }
                 let mut result = Part {
                     cases: Vec::new(),

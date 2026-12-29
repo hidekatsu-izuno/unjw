@@ -14,7 +14,8 @@
       </parameter>
       <parameter type="java.lang.String"/>
       <cross-parameter>
-        <constraint annotation="ValidationMappingMethodsProbe$Different"/>
+        <constraint annotation="ValidationMappingMethodsProbe$Different"><message>first</message></constraint>
+        <constraint annotation="ValidationMappingMethodsProbe$Different"><message>second</message></constraint>
       </cross-parameter>
       <return-value>
         <constraint annotation="jakarta.validation.constraints.NotBlank"/>

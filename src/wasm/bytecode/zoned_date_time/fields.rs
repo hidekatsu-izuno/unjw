@@ -313,7 +313,30 @@ pub(super) fn render<R: Read + Seek>(
         W::I32And,
         W::If(BlockType::Empty),
     ]);
+    // ISO week-date formatters use IsoFields, independent of the locale.
+    field(class, STYLE, 0, c);
+    c.extend([
+        W::I32Const(crate::wasm::archive_runtime::zoned_date_time::ISO_WEEK_DATE),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::Block(BlockType::Result(PAYLOAD)),
+    ]);
+    use crate::wasm::archive_runtime::chrono::week::Field as Week;
+    for (selector, owner, name) in [
+        (Week::WeekBasedYear, Builtin::IsoField, "WEEK_BASED_YEAR"),
+        (Week::WeekBased, Builtin::IsoField, "WEEK_OF_WEEK_BASED_YEAR"),
+        (Week::Day, Builtin::ChronoField, "DAY_OF_WEEK"),
+    ] {
+        let constant = l.object_constant(owner, name);
+        c.extend([
+            W::LocalGet(pos), W::I32Const(selector as i32), W::I32Eq,
+            W::If(BlockType::Empty), W::Call(l.initialize(constant.owner)),
+            W::GlobalGet(constant.index), W::Br(1), W::End,
+        ]);
+    }
+    c.extend([W::Unreachable, W::End, W::LocalSet(key), W::Else]);
     week_key(class, pos, key, l, c)?;
+    c.push(W::End);
     c.extend([
         W::LocalGet(formatters::PROVIDER_SOURCE),
         W::LocalSet(receiver),

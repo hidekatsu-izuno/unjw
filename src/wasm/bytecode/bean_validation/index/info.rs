@@ -128,6 +128,10 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             if matches!(a.descriptor.as_str(), VALID | CONVERT) {
                 continue;
             }
+            if let Some(position) = a.flag_offset {
+                class_flag(position, l, c)?;
+                c.push(W::If(EMPTY));
+            }
             c.push(W::LocalGet(RULES));
             descriptor_id(&registry, &a, l, c)?;
             c.extend([
@@ -139,6 +143,9 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             ]);
             site(&a, owner, "TYPE", bean.defaults.as_deref(), l, c)?;
             c.push(W::LocalSet(BEAN_HEAD));
+            if a.flag_offset.is_some() {
+                c.push(W::End);
+            }
         }
         for m in bean.properties {
             if m.constraints.is_empty() && m.targets.is_empty() {

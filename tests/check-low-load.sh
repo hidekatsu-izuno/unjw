@@ -110,8 +110,39 @@ printf '#!/bin/sh\ntest "$UNJW_LOW_LOAD_ROOT" = "$PWD"\n' >bin/cargo
 chmod +x bin/cargo
 printf 'test "$UNJW_LOW_LOAD_ROOT" = "$PWD" || exit 1\nexit 38\n' >tests/compare-project-model.sh
 status=0
-PATH="$PWD/bin:$PATH" tools/low-load bash tests/compare-project-jsr269.sh 17 || status=$?
+UNJW_KEEP_GOING=0 PATH="$PWD/bin:$PATH" tools/low-load bash tests/compare-project-jsr269.sh 17 || status=$?
 [[ $status == 38 ]]
 grep -q "cmd='cargo' start .*slot=1" target/low-load.log
-grep -q "cmd='compare-project-model.sh' start .*slot=2" target/low-load.log
+grep -q "cmd='compare-project-jsr269.sh' start .*slot=2" target/low-load.log
 echo "PASS separate build and comparison slots in JSR 269 suite"
+
+# Reuse a CLI without invoking Cargo. A comparison failure must not hide
+# later cases, and a scheduler rejection must still stop the batch.
+mkdir -p target/debug
+touch target/debug/unjw
+chmod +x target/debug/unjw
+for script in "$source_root"/tests/compare-project-*.sh "$source_root"/tests/check-project-no-jdk.sh; do
+    name=${script##*/}
+    [[ -e tests/$name ]] || printf 'exit 0\n' >"tests/$name"
+done
+printf 'echo reached >last-check\n' >tests/check-project-no-jdk.sh
+status=0
+UNJW_CHECK_SISU=1 tools/low-load bash tests/compare-project-jsr269.sh --no-build --report report >matrix 2>&1 || status=$?
+[[ $status == 1 && -e last-check ]]
+grep -qx 'CHECKED 135/135' matrix
+[[ $(grep -c '^FAILED tests/compare-project-model.sh ' matrix) == 5 ]]
+[[ $(grep -c "cmd='cargo' start" target/low-load.log) == 1 ]]
+head -n 132 report >partial
+status=0
+UNJW_CHECK_SISU=1 tools/low-load bash tests/compare-project-jsr269.sh --no-build --report partial >resumed 2>&1 || status=$?
+[[ $status == 1 && $(grep -c '^RUN ' resumed) == 3 ]]
+cmp report partial
+status=0
+tools/low-load bash tests/compare-project-jsr269.sh --no-build --report partial 17 >mismatch 2>&1 || status=$?
+[[ $status == 2 && $(grep -c '^RUN ' mismatch) == 0 ]]
+echo "PASS resuming JSR 269 comparisons preserves failures and checks case order"
+printf 'exit 75\n' >tests/compare-project-model.sh
+status=0
+tools/low-load bash tests/compare-project-jsr269.sh --no-build 17 >guard 2>&1 || status=$?
+[[ $status == 75 && $(grep -c '^RUN ' guard) == 1 ]]
+echo "PASS no-build JSR 269 failure collection and disk guard"

@@ -76,6 +76,7 @@ pub(super) fn parse(
     letter: u8,
     width: usize,
     insensitive: bool,
+    lenient: bool,
     release: i32,
     prefix: &str,
 ) -> Result<i32, ParseError> {
@@ -111,7 +112,7 @@ pub(super) fn parse(
     } else {
         parser.offset_part(!layout.colon)
     };
-    if layout.minutes && minutes.is_none() {
+    if layout.minutes && minutes.is_none() && !lenient {
         return Err(ParseError::syntax(start));
     }
     let second = if layout.localized {
@@ -120,7 +121,7 @@ pub(super) fn parse(
         } else {
             0
         }
-    } else if layout.seconds || release == 8 && letter != b'Z' && width == 3 {
+    } else if minutes.is_some() && (layout.seconds || lenient || release == 8 && letter != b'Z' && width == 3) {
         parser.offset_part(!layout.colon).unwrap_or(0)
     } else {
         0

@@ -895,6 +895,7 @@ impl Resolver {
 }
 
 struct IsoParts {
+    week_date: Option<(i64, i64, i64)>,
     raw: Option<Box<[(super::chrono::Field, i64)]>>,
     local_seconds: i64,
     nanos: i32,
@@ -945,6 +946,7 @@ fn iso_prefix(
     position: Option<&mut usize>,
 ) -> Result<IsoParts, ParseError> {
     let mut invalid_date = None;
+    let mut week_date = None;
     let mut ordinal_date = None;
     let mut p = Parser { text, position: 0 };
     let rfc = mode == RFC_1123;
@@ -988,6 +990,7 @@ fn iso_prefix(
             let week = p.number(2, 2)?;
             p.expect(b'-')?;
             let weekday = p.number(1, 1)?;
+            week_date = Some((year, week, weekday));
             let jan4 = epoch_day(year, 1, 4);
             let monday = jan4 - (jan4 + 3).rem_euclid(7) + (week - 1) * 7;
             if !(1..=7).contains(&weekday) || civil_date(monday + 3).0 != year {
@@ -1066,14 +1069,16 @@ fn iso_prefix(
     } else if p.position != text.len() {
         return Err(ParseError::trailing(p.position));
     }
-    if let Some(message) = invalid_date {
+    if calendar != pattern::APPLICATION && let Some(message) = invalid_date {
         return Err(ParseError::invalid(message));
     }
     if calendar == pattern::APPLICATION {
         use super::chrono::Field::*;
         let mut raw = Vec::new();
         if !time_only(mode) {
-            if let Some((y, n)) = ordinal_date {
+            if let Some((_, _, dow)) = week_date {
+                raw.push((DayOfWeek, dow));
+            } else if let Some((y, n)) = ordinal_date {
                 raw.extend([(Year, y), (DayOfYear, n)]);
             } else {
                 raw.extend([(Year, year), (MonthOfYear, month), (DayOfMonth, day)]);
@@ -1096,6 +1101,7 @@ fn iso_prefix(
             raw.push((OffsetSeconds, i64::from(o)));
         }
         return Ok(IsoParts {
+            week_date,
             raw: Some(raw.into_boxed_slice()),
             zone,
             offset: None,
@@ -1134,6 +1140,7 @@ fn iso_prefix(
         ));
     }
     Ok(IsoParts {
+        week_date: None,
         raw: None,
         local_seconds,
         nanos,

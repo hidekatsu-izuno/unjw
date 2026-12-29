@@ -8,6 +8,7 @@ use crate::wasm::archive_runtime::chrono::{self, ABSENT, Field as ChronoField, N
 #[derive(Clone, Copy)]
 pub enum Selector {
     Standard(ChronoField),
+    ModifiedJulianDay,
     Custom(usize),
 }
 
@@ -21,6 +22,7 @@ impl Selector {
     fn label(self) -> &'static str {
         match self {
             Self::Standard(field) => field.label(),
+            Self::ModifiedJulianDay => "ModifiedJulianDay",
             Self::Custom(_) => "TemporalField",
         }
     }
@@ -35,12 +37,15 @@ impl Selector {
     ) -> Result<i64, (String, bool)> {
         match self {
             Self::Standard(field)
-                if available & APPLICATION != 0 && calendar_date::is_date(field) =>
+                if available & ACCESSOR != 0 || available & APPLICATION != 0 && calendar_date::is_date(field) =>
             {
                 custom
             }
             Self::Standard(field) => remaining_value(remaining, field)
                 .or_else(|| chrono_value(date, available, field, release)),
+            Self::ModifiedJulianDay => Self::Standard(ChronoField::EpochDay)
+                .value(date, available, release, custom, remaining)?
+                .checked_add(40_587),
             Self::Custom(_) => custom,
         }
         .ok_or_else(|| (format!("Unsupported field: {}", self.label()), true))
@@ -49,6 +54,11 @@ impl Selector {
     fn capture(self, parsed: &mut Parsed, value: i64, start: usize) -> Result<(), ParseError> {
         match self {
             Self::Standard(field) => parsed.capture(field, value, start),
+            Self::ModifiedJulianDay => parsed.capture(
+                ChronoField::EpochDay,
+                value.checked_sub(40_587).ok_or_else(|| ParseError::invalid("long overflow"))?,
+                start,
+            ),
             Self::Custom(slot) => {
                 parsed.custom.push((slot, value, start));
                 Ok(())
@@ -174,6 +184,7 @@ impl Number {
         self,
         field: Selector,
         parser: &mut Parser<'_>,
+        after_number: bool,
         following: &[Part],
         parsed: &mut Parsed,
         release: i32,
@@ -185,7 +196,13 @@ impl Number {
                 parse_integer(parser, 2, max, false).ok_or_else(|| ParseError::syntax(start))?
             }
             Self::Value { min, max, sign } => {
-                let (min,max) = if parsed.lenient {(1,9)}else{(min,max)};
+                let adjacent = after_number || matches!(following.first(), Some(Part::Number(_, next))
+                    if next.fixed_width(release).is_some());
+                let (min, max) = if parsed.lenient && !(adjacent && self.fixed_width(release).is_some()) {
+                    (1, 9)
+                } else {
+                    (min, max)
+                };
                 let positive = parser.take(b'+');
                 let negative = !positive && parser.take(b'-');
                 let allowed = match sign {
@@ -217,6 +234,7 @@ impl Number {
                 range,
                 ..
             } => {
+                let (min, max) = if parsed.lenient { (0, 9) } else { (min, max) };
                 if point && !parser.take(b'.') {
                     return if min == 0 {
                         Ok(())
@@ -232,6 +250,9 @@ impl Number {
                 };
                 let value = parser.number(min, max)?;
                 let digits = parser.position - first;
+                if digits == 0 && !point {
+                    return Ok(());
+                }
                 let (lower, upper) = range;
                 let size = i128::from(upper) - i128::from(lower) + 1;
                 let scaled = i128::from(value) * size / 10i128.pow(digits as u32);

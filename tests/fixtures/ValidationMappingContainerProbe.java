@@ -1,5 +1,7 @@
 package example;
 import jakarta.validation.*;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import jakarta.validation.constraints.NotNull;
 import java.util.*;
 
@@ -46,10 +48,21 @@ public class ValidationMappingContainerProbe {
         report(v.validateReturnValue(order,m,Collections.singletonList(null)));
     }
     public static void main(String[] args) throws Exception {
+        // Select the same compiled declaration with a qualified class name.
+        String xml;
+        try (var source = ValidationMappingContainerProbe.class.getResourceAsStream("/META-INF/constraints.xml")) {
+            xml = new String(source.readAllBytes(), StandardCharsets.UTF_8)
+                .replace("ValidationMappingContainerProbe$Later", Later.class.getName());
+        }
         try (var f=Validation.buildDefaultValidatorFactory();
              var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()) {
             check(f.getValidator());
             check(g.getValidator());
+        }
+        try (var configured = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
+                .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
+                .buildValidatorFactory()) {
+            check(configured.getValidator());
         }
     }
 }

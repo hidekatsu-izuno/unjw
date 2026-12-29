@@ -280,10 +280,74 @@ fn default_packages_are_scoped_to_their_declarations() {
             true,
         ),
         (grouped("first"), true),
+        (
+            grouped("second").replace(">Checks<", ">first.Checks<"),
+            true,
+        ),
         (grouped("second"), false),
     ] {
         let mut input = MappingSet::default();
         assert!(input.append(xml.as_bytes()));
         assert_eq!(catalog.select(&input, &mut [0; 3], false, true), expected);
     }
+}
+
+#[test]
+fn cross_parameter_flags_preserve_legacy_return_slots() {
+    let document = |rules: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+          <bean class="example.Input"><method name="check">
+          <parameter type="int"/><parameter type="int"/>
+          <cross-parameter>{rules}</cross-parameter>
+          <return-value><constraint annotation="jakarta.validation.constraints.NotNull"/>
+            <constraint annotation="jakarta.validation.constraints.NotBlank"/></return-value>
+          </method></bean></constraint-mappings>"#
+        )
+    };
+    let first = r#"<constraint annotation="example.First"/>"#;
+    let second = r#"<constraint annotation="example.Second"/>"#;
+    let both = document(&format!("{first}{second}"));
+    let select = |xml: &str, features: i32, mask: &mut [u8]| {
+        let mut catalog = MappingSet::default();
+        assert!(catalog.append_candidate(both.as_bytes()));
+        let mut input = MappingSet::default();
+        assert!(input.append(xml.as_bytes()));
+        catalog.select_factory(&input, mask, features, &mut Vec::new())
+    };
+    let mut legacy = [0; 4];
+    assert!(select(&both, 4, &mut legacy));
+    assert_eq!(legacy, [1, 1, 1, 1]);
+    assert!(!select(&document(second), 4, &mut [0; 4]));
+    let mut current = [0; 6];
+    assert!(select(&document(second), 4 | 256, &mut current));
+    assert_eq!(current, [1, 1, 0, 1, 1, 1]);
+}
+
+#[test]
+fn additional_class_rules_do_not_change_active_defaults() {
+    let doc = |class: &str, rule: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+      <bean class="example.{class}"><class><constraint annotation="example.{rule}"/></class></bean>
+    </constraint-mappings>"#
+        )
+    };
+    let catalog = || {
+        let mut linked = MappingSet::default();
+        for (name, rule) in [("A", "Primary"), ("A", "Additional"), ("B", "Other")] {
+            assert!(linked.append_candidate(doc(name, rule).as_bytes()));
+        }
+        linked
+    };
+    let mut input = MappingSet::default();
+    assert!(input.append(doc("B", "Other").as_bytes()));
+    let mut mask = [1, 0, 0, 0];
+    assert!(catalog().select_factory(&input, &mut mask, 256 | 8 | 4 | 1, &mut Vec::new()));
+    assert_eq!(mask, [1, 1, 1, 0]);
+    let mut supplied = MappingSet::default();
+    assert!(supplied.append(doc("A", "Additional").as_bytes()));
+    let mut mask = [0; 4];
+    assert!(catalog().select_factory(&supplied, &mut mask, 256 | 8 | 4, &mut Vec::new()));
+    assert_eq!(mask, [1, 0, 0, 1]);
 }

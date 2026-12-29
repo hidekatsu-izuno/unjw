@@ -33,6 +33,7 @@ pub(super) struct MappingCatalog {
     pub definition_defaults: Vec<bool>,
     pub definition_choices: mappings::DefinitionChoices,
     pub bound_offsets: BTreeMap<String, Vec<(mappings::BoundTarget, String, i32, i32)>>,
+    pub additional_class_flags: BTreeSet<i32>,
     pub rule_bytes: usize,
     pub bound_bytes: usize,
     pub additional: Settings,

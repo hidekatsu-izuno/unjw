@@ -64,7 +64,9 @@ impl Compiled {
                 }
                 abi::BASIC_ISO_DATE | abi::ISO_ORDINAL_DATE => {
                     let text = if style == abi::BASIC_ISO_DATE {
-                        "uuuuMMdd[XXXX]"
+                        pattern.append_value(unjw::wasm::archive_runtime::chrono::Field::Year, Some(4))
+                            .expect("fixed-width year");
+                        "MMdd[XXXX]"
                     } else {
                         "uuuu-DDD[XXXXX]"
                     };
@@ -176,8 +178,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             };
             let mut layout = (*compiled).clone();
             layout.resolver_mask = (mask != -1).then_some(mask);
-            let names =
+            let mut names =
                 locale::pattern_names(&mut caller, &locale, release, layout.has_week_fields())?;
+            if layout.iso_week {
+                names.week = unjw::wasm::archive_runtime::chrono::week::Rule::new(1, 4).unwrap();
+            }
             ExternRef::new(
                 &mut caller,
                 Program {
@@ -215,8 +220,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 Some(h) => get(&caller, &h)?.pattern.clone(),
                 None => Compiled::fixed(style)?,
             };
-            let names =
+            let mut names =
                 locale::pattern_names(&mut caller, &locale, release, layout.has_week_fields())?;
+            if layout.iso_week {
+                names.week = unjw::wasm::archive_runtime::chrono::week::Rule::new(1, 4).unwrap();
+            }
             match layout.positional(
                 tail,
                 &names,
@@ -839,6 +847,12 @@ fn parsed_field<T>(
     release: i32,
 ) -> Result<Option<i64>> {
     let value = parsed(caller, value)?;
+    if field == pattern::ISO_WEEK_KEY {
+        return Ok(value.parsed_iso_week().map(|(_, week)| week));
+    }
+    if field == pattern::ISO_WEEK_YEAR_KEY {
+        return Ok(value.parsed_iso_week().map(|(year, _)| year));
+    }
     if field == pattern::QUARTER_KEY {
         return Ok(value.parsed_quarter());
     }

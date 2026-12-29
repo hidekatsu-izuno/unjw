@@ -11630,6 +11630,17 @@ impl<R: Read + Seek> Linker<R> {
                                         | concurrent::thread_pool::Kind::ScheduledTask
                                 )
                         )
+                            // The default Authentication factory is published in a shared
+                            // global. Keep its final adapters with the WAR's ServletContext,
+                            // deployment cleanup and application callback implementations.
+                            | Builtin::Sasl(
+                                super::sasl::Class::AuthFactoryImpl
+                                    | super::sasl::Class::AuthRegistration
+                                    | super::sasl::Class::ModuleProvider
+                                    | super::sasl::Class::ModuleConfig
+                                    | super::sasl::Class::ModuleContext
+                                    | super::sasl::Class::SenderPolicy
+                            )
                             | Builtin::Reference(super::references::Class::CleanerState)
                             | Builtin::String
                             | Builtin::StringBuilder

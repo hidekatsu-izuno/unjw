@@ -7,6 +7,7 @@ use chrono::{ABSENT, Field, NANOS_PER_SECOND};
 // Keep its extra storage off the common path for complete dates.
 #[derive(Clone, Default)]
 pub struct Remaining {
+    iso_week: Option<(i64, i64)>,
     pub(super) quarter: Option<i64>,
     pub(super) chrono: Vec<(Field, i64)>,
     pub(super) week: Option<Box<localized_week::Input>>,
@@ -14,7 +15,7 @@ pub struct Remaining {
 
 impl Remaining {
     pub fn is_empty(&self) -> bool {
-        self.chrono.is_empty() && self.week.is_none() && self.quarter.is_none()
+        self.iso_week.is_none() && self.chrono.is_empty() && self.week.is_none() && self.quarter.is_none()
     }
 }
 
@@ -53,6 +54,7 @@ impl Resolved {
             later_offset: false,
             custom: Vec::new(),
             remaining: Remaining {
+                iso_week: None,
                 quarter: None,
                 week: None,
                 chrono: vec![
@@ -90,12 +92,14 @@ impl Resolved {
         calendar: i32,
     ) -> Self {
         if let Some(raw) = parsed.raw {
-            return Parsed {
+            let mut result = Parsed {
                 zone: parsed.zone,
                 remaining: raw.into_vec(),
                 ..Parsed::default()
             }
             .application_fields(override_zone);
+            result.remaining.iso_week = parsed.week_date.map(|(year, week, _)| (year, week));
+            return result;
         }
         let date = (!time_only(mode)).then_some(parsed.local_seconds.div_euclid(DAY_SECONDS));
         let time = (!date_only(mode)).then_some(
@@ -249,6 +253,20 @@ impl Resolved {
         &self.remaining
     }
 
+    pub(super) fn retain_iso_week(&mut self) {
+        if let Some(week) = self.remaining.week.take() {
+            let [day, _, _, number, year] = week.raw();
+            self.remaining.iso_week = year.0.zip(number.0);
+            if let Some(day) = day.0 {
+                self.remaining.chrono.push((Field::DayOfWeek, day));
+            }
+        }
+    }
+
+    pub fn parsed_iso_week(&self) -> Option<(i64, i64)> {
+        self.remaining.iso_week
+    }
+
     pub fn parsed_quarter(&self) -> Option<i64> {
         self.remaining.quarter
     }
@@ -346,7 +364,7 @@ impl Resolved {
 
     pub fn get(&self, field: Field, release: i32) -> Option<i64> {
         match field {
-            Field::InstantSeconds => self.instant,
+            Field::InstantSeconds => self.instant.or_else(|| remaining_value(&self.remaining.chrono, field)),
             Field::OffsetSeconds => self.offset.map(i64::from),
             _ => self
                 .remaining
@@ -436,6 +454,7 @@ impl Parsed {
                 .zone
                 .or_else(|| override_zone.and_then(|id| zone(id, false).ok())),
             remaining: Remaining {
+                iso_week: None,
                 quarter: self.quarter,
                 chrono: self.remaining,
                 week: self.week.map(Box::new),
@@ -553,6 +572,7 @@ impl Parsed {
                 .zone
                 .or_else(|| override_zone.and_then(|id| zone(id, false).ok())),
             remaining: Remaining {
+                iso_week: None,
                 quarter: self.quarter,
                 chrono: remaining,
                 week: week

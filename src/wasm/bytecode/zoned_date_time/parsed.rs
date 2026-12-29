@@ -405,14 +405,17 @@ fn get<R: Read + Seek>(
             W::If(BlockType::Empty),
         ]);
         field(iso, 1, 1, code);
-        code.extend([W::I32Const(1), W::I32Eq, W::If(BlockType::Empty)]);
+        code.extend([W::I32Const(1), W::I32GeS, W::If(BlockType::Empty)]);
         if matches!(access, Access::Long) {
             code.push(W::Block(BlockType::Result(ValType::I64)));
         }
         field(class, 0, 0, code);
+        code.push(W::RefAsNonNull);
+        // IsoFields ordinals 1..=3 map to the three negative field keys.
+        code.push(W::I32Const(0));
+        field(iso, 1, 1, code);
         code.extend([
-            W::RefAsNonNull,
-            W::I32Const(abi::pattern::QUARTER_KEY),
+            W::I32Sub,
             W::I32Const(i32::from(linker.classes.target_release())),
             W::Call(linker.import(Import::ZonedTemporalFieldValue)),
         ]);

@@ -27,7 +27,7 @@ pub(in crate::wasm::bytecode) enum Method {
     Best,
     Adapter(bool),
     Print,
-    Read,
+    Read(bool),
 }
 impl Method {
     runtime_methods! {
@@ -42,7 +42,8 @@ impl Method {
         (Formatter,"withResolverFields","(Ljava/util/Set;)Ljava/time/format/DateTimeFormatter;")=>Self::With(false),
         (Formatter,"withResolverFields","([Ljava/time/temporal/TemporalField;)Ljava/time/format/DateTimeFormatter;")=>Self::With(true),
         (FormatAdapter,"format","(Ljava/lang/Object;Ljava/lang/StringBuffer;Ljava/text/FieldPosition;)Ljava/lang/StringBuffer;")=>Self::Print,
-        (FormatAdapter,"parseObject","(Ljava/lang/String;Ljava/text/ParsePosition;)Ljava/lang/Object;")=>Self::Read,
+        (FormatAdapter,"parseObject","(Ljava/lang/String;Ljava/text/ParsePosition;)Ljava/lang/Object;")=>Self::Read(true),
+        (FormatAdapter,"parseObject","(Ljava/lang/String;)Ljava/lang/Object;")=>Self::Read(false),
     }
     pub(super) fn emit<R: Read + Seek>(
         self,
@@ -176,15 +177,19 @@ impl Method {
                     )?),
                 ]);
             }
-            Self::Read => {
+            Self::Read(positioned) => {
+                require_nonnull(1, "text", l, c);
+                if positioned {
+                    require_nonnull(2, "position", l, c);
+                }
                 exceptions::open_catch(c);
                 field(class, 0, 0, c);
-                c.extend([
-                    Get(1),
-                    Get(2),
-                    Call(virtual_call(Formatter.builtin(), "parse", PARSE_POS, l)?),
-                    Set(3),
-                ]);
+                c.push(Get(1));
+                if positioned {
+                    c.push(Get(2));
+                }
+                let descriptor = if positioned { PARSE_POS } else { PARSE };
+                c.extend([Call(virtual_call(Formatter.builtin(), "parse", descriptor, l)?), Set(3)]);
                 field(class, 1, 0, c);
                 c.extend([
                     Tee(4),
@@ -200,6 +205,27 @@ impl Method {
                 ]);
                 exceptions::close_catch(c);
                 check_runtime(4, l, c);
+                if !positioned {
+                    // Format.parseObject(String) must consume the entire input and
+                    // preserve the formatter diagnostic and failure position.
+                    let (failure, init) = collections::constructor(
+                        class, Builtin::Text(text::Class::ParseException), "(Ljava/lang/String;I)V", l,
+                    )?;
+                    let parse = Builtin::DateTimeParseException;
+                    c.extend([
+                        W::StructNewDefault(failure), Tee(3),
+                        Get(4), Call(virtual_call(Builtin::Throwable, "getMessage", GET_ID, l)?),
+                        Get(4), W::RefTestNonNull(HeapType::Concrete(l.classes.load_builtin(parse))),
+                        W::If(BlockType::Result(ValType::I32)),
+                        Get(4), Call(virtual_call(parse, "getErrorIndex", "()I", l)?),
+                        W::Else, Int(0), W::End,
+                        Call(init),
+                        Get(3), Get(4),
+                        Call(virtual_call(Builtin::Throwable, "initCause", "(Ljava/lang/Throwable;)Ljava/lang/Throwable;", l)?),
+                        W::Throw(TAG),
+                    ]);
+                    return Ok(vec![PAYLOAD; 3]);
+                }
                 c.extend([
                     Get(2),
                     Call(virtual_call(POSITION, "getErrorIndex", "()I", l)?),

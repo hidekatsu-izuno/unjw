@@ -4,6 +4,8 @@ import jakarta.validation.constraints.*;
 import jakarta.validation.constraintvalidation.*;
 import java.lang.annotation.*;
 import java.util.*;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 
 public class ValidationMappingMethodsProbe {
     @Target(ElementType.METHOD) @Retention(RetentionPolicy.RUNTIME)
@@ -46,7 +48,31 @@ public class ValidationMappingMethodsProbe {
         report(v.validateParameters(service,m,new Object[]{null,null}));
         report(v.validateReturnValue(service,m,""));
     }
+    static void subset(String xml, String remove) throws Exception {
+        int at = xml.indexOf("<message>" + remove);
+        String end = "</constraint>";
+        String selected = xml.substring(0, xml.lastIndexOf("<constraint ", at))
+                + xml.substring(xml.indexOf(end, at) + end.length());
+        try (var f = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
+                .addMapping(new ByteArrayInputStream(selected.getBytes(StandardCharsets.UTF_8)))
+                .buildValidatorFactory()) {
+            var validator = f.getValidator();
+            var method = Service.class.getMethod("run", String.class, String.class);
+            var info = validator.getConstraintsForClass(Service.class)
+                    .getConstraintsForMethod("run", String.class, String.class);
+            var annotations = info.getCrossParameterDescriptor().getConstraintDescriptors();
+            var failures = validator.forExecutables().validateParameters(
+                    new Service(1), method, new Object[]{"same", "same"});
+            System.out.println(annotations.size() + "/" + annotations.iterator().next().getMessageTemplate()
+                    + "/" + failures.size() + "/" + failures.iterator().next().getMessage());
+        }
+    }
     public static void main(String[] args) throws Exception {
+        try (var in = Service.class.getResourceAsStream("/META-INF/constraints.xml")) {
+            String xml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            subset(xml, "first");
+            subset(xml, "second");
+        }
         try (var f=Validation.buildDefaultValidatorFactory();
              var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()) {
             check(f.getValidator());

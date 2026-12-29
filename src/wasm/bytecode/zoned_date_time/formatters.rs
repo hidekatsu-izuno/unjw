@@ -803,6 +803,39 @@ pub(super) fn render<R: Read + Seek>(
         code.push(W::End);
     }
     code.push(W::End);
+    // An arbitrary TemporalAccessor need not expose a complete date or time.
+    // Ask it for each requested field, preserving optional sections.
+    code.extend([
+        W::LocalGet(AVAILABLE),
+        W::I32Const(!pattern::ZONE),
+        W::I32And,
+        W::I32Eqz,
+        W::LocalGet(PARSED_SOURCE),
+        W::RefIsNull,
+        W::I32And,
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        W::LocalSet(PROVIDER_SOURCE),
+        W::LocalGet(ZONE_LOCAL),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        W::Call(instant::static_call(
+            class, Queries.builtin(), "zoneId", "()Ljava/time/temporal/TemporalQuery;", linker,
+        )?),
+        W::Call(virtual_call(
+            Builtin::Temporal(temporal::Class::Accessor), "query",
+            "(Ljava/time/temporal/TemporalQuery;)Ljava/lang/Object;", linker,
+        )?),
+        W::LocalTee(ZONE_LOCAL),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+    ]);
+    enable(pattern::ZONE, code);
+    code.extend([W::End, W::End]);
+    enable(pattern::ACCESSOR, code);
+    code.push(W::End);
     if append.is_none() {
         field(class, fields::FORMAT_FIELDS, 0, code);
         code.extend([
@@ -818,6 +851,11 @@ pub(super) fn render<R: Read + Seek>(
             W::I32Const(abi::ISO_WEEK_DATE),
             W::I32Eq,
             W::I32Or,
+            W::I32And,
+            W::LocalGet(AVAILABLE),
+            W::I32Const(pattern::ACCESSOR),
+            W::I32And,
+            W::I32Eqz,
             W::I32And,
             W::If(BlockType::Empty),
         ]);

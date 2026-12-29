@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 pub(in crate::wasm::bytecode::bean_validation) struct Bound {
     pub ignore: bool,
-    pub class_rules: Vec<RuntimeAnnotation>,
+    pub class_rules: Option<Declared>,
     pub fields: BTreeMap<String, Vec<Declared>>,
     pub getters: BTreeMap<String, Vec<Declared>>,
     pub ignore_class: bool,
@@ -344,6 +344,7 @@ pub(super) fn configured<R: Read + Seek>(
                     }
                 };
                 match target {
+                    BoundTarget::Class => bean.class_rules.iter_mut().for_each(bind),
                     BoundTarget::Field => bean
                         .fields
                         .get_mut(key)
@@ -362,6 +363,13 @@ pub(super) fn configured<R: Read + Seek>(
                         .into_iter()
                         .flatten()
                         .filter_map(|m| m.parameters.get_mut(*i))
+                        .for_each(bind),
+                    BoundTarget::Cross => bean
+                        .methods
+                        .get_mut(key)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|m| m.cross.as_mut())
                         .for_each(bind),
                     BoundTarget::Result => bean
                         .methods
@@ -437,9 +445,9 @@ fn resolve_with_kinds<R: Read + Seek>(
             sequence: bean.sequence.clone(),
             ignore_class: bean.class.as_ref().map_or(bean.ignore, |site| site.ignore),
             class_rules: if let Some(site) = &bean.class {
-                rules(site)?
+                Some(declared(kinds, &scope, None, site, None, &mut rules)?)
             } else {
-                vec![]
+                None
             },
             fields: BTreeMap::new(),
             getters: BTreeMap::new(),

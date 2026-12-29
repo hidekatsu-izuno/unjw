@@ -1,5 +1,7 @@
 package example;
 import jakarta.validation.*;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.lang.annotation.*;
 
 public class ValidationMappingCustomProbe {
@@ -41,11 +43,45 @@ public class ValidationMappingCustomProbe {
         row.value = "CD12";
         System.out.println(validator.validate(row).size());
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        // Select the same compiled declaration with a qualified class name.
+        String xml;
+        try (var source = ValidationMappingCustomProbe.class.getResourceAsStream("/META-INF/constraints.xml")) {
+            xml = new String(source.readAllBytes(), StandardCharsets.UTF_8)
+                .replace("ValidationMappingCustomProbe$Important", Important.class.getName());
+        }
         try (var f=Validation.buildDefaultValidatorFactory();
              var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()) {
             check(f.getValidator());
             check(g.getValidator());
+        }
+        int first = xml.indexOf("<constraint ");
+        int second = xml.indexOf("<constraint ", first + 1);
+        String strict = xml.substring(0, second) + xml.substring(xml.indexOf("</class>"));
+        String relaxed = xml.substring(0, first) + xml.substring(second);
+        String additional = """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <default-package>example</default-package>
+              <bean class="ValidationMappingCustomProbe$Row">
+                <class>
+                  <constraint annotation="ValidationMappingCustomProbe$Rule">
+                    <message>added {limit}</message>
+                    <element name="limit">8</element>
+                    <element name="mode">STRICT</element>
+                    <element name="details">
+                      <annotation><element name="prefix">CD</element></annotation>
+                    </element>
+                  </constraint>
+                </class>
+              </bean>
+            </constraint-mappings>
+            """;
+        for (var selected : new String[]{strict, relaxed, additional, xml}) {
+            try (var configured = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
+                    .addMapping(new ByteArrayInputStream(selected.getBytes(StandardCharsets.UTF_8)))
+                    .buildValidatorFactory()) {
+                check(configured.getValidator());
+            }
         }
     }
 }

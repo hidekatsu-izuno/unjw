@@ -58,6 +58,9 @@ public class Check extends AbstractProcessor {
         resource(StandardLocation.CLASS_PATH,"","absent.txt");
         resource(StandardLocation.SOURCE_PATH,"lib.api","absent.txt");
         resource(StandardLocation.CLASS_PATH,"probe","data.txt");
+        resource(StandardLocation.ANNOTATION_PROCESSOR_PATH,"probe","data.txt");
+        resource(StandardLocation.ANNOTATION_PROCESSOR_PATH,"probe","missing.txt");
+        resource(StandardLocation.ANNOTATION_PROCESSOR_PATH,"lib.api","Service.class");
         var el=processingEnv.getElementUtils();
         var type=el.getTypeElement(el.getModuleElement("library"),"lib.api.Service");
         try (var in=el.getFileObjectOf(type).openInputStream()) {
@@ -85,7 +88,9 @@ echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1<
 mkdir -p patch/lib/api
 echo "patched" >patch/lib/api/patch.txt
 jar cf patch.jar -C patch .
+status=0
 for path in libs library; do
+    echo "Module path $path"
     overlay=patch
     if [[ $path == library ]]; then overlay=patch.jar; fi
     javac --release "$release" -cp "$base.jar" --module-path "$path" --patch-module library=$overlay -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/module-info.java src/main/java/app/App.java >expected
@@ -97,6 +102,7 @@ for path in libs library; do
 JSON
     PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }
     grep '^INPUT ' actual >log
-    diff -u expected log
+    diff -u expected log || status=1
 done
+if (( status )); then exit "$status"; fi
 echo "PASS modular and multi-release processor inputs --release $release"
