@@ -69,6 +69,10 @@ pub(super) fn output() -> Result<Vec<u8>> {
         m.ret("V")
     })?;
     b.method(PUBLIC, "getLastModified", &[], "J", |m| {
+        let file_path = regular_path(m)?;
+        m.op(0x09, 0, 2)?; // lconst_0
+        m.ret("J")?;
+        m.join(&[file_path])?;
         // Archive entries retain their timestamps after the ZipFile closes.
         // A generated file can change after creation, so query it on demand.
         m.get("entry", ENTRY)?;
@@ -202,6 +206,13 @@ pub(super) fn utf8(m: &mut Method) -> Result<()> {
     m.get_static("java/nio/charset/StandardCharsets", "UTF_8", CHARSET)
 }
 
+fn regular_path(m: &mut Method) -> Result<usize> {
+    m.get("path", STR)?;
+    m.literal("/..")?;
+    m.call(STR, "endsWith", &[STR], "Z")?;
+    m.branch(FALSE)
+}
+
 fn check_access(m: &mut Method, write: bool) -> Result<()> {
     m.get("writable", "Z")?;
     let allowed = m.branch(if write { TRUE } else { FALSE })?;
@@ -211,7 +222,11 @@ fn check_access(m: &mut Method, write: bool) -> Result<()> {
         "FileObject was not opened for reading."
     };
     m.error("java/lang/IllegalStateException", message)?;
-    m.join(&[allowed])
+    m.join(&[allowed])?;
+    // A directory handle must never become a host filesystem operation.
+    let file_path = regular_path(m)?;
+    m.error("java/io/IOException", "Is a directory")?;
+    m.join(&[file_path])
 }
 
 pub(super) fn stream() -> Result<Vec<u8>> {

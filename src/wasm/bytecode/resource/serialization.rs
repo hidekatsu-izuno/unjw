@@ -357,6 +357,7 @@ pub(in crate::wasm::bytecode) enum Method {
     Named(named::Method, bool),
     TimeInit,
     TimeRead,
+    TimeWrite,
     TimeResolve,
     EnumSetResolve,
     Lambda(lambda::Method),
@@ -415,6 +416,7 @@ impl Method {
         (Class::Descriptor, "getField", "(Ljava/lang/String;)Ljava/io/ObjectStreamField;") => Self::Field,
         (Class::Descriptor, "toString", STRING) => Self::Text,
         (Class::TimeProxy, "<init>", "()V") => Self::TimeInit,
+        (Class::TimeProxy, "writeExternal", "(Ljava/io/ObjectOutput;)V") => Self::TimeWrite,
         (Class::TimeProxy, "readExternal", "(Ljava/io/ObjectInput;)V") => Self::TimeRead,
         (Class::TimeProxy, "readResolve", "()Ljava/lang/Object;") => Self::TimeResolve,
         (Class::EnumSetProxy, "readResolve", "()Ljava/lang/Object;") => Self::EnumSetResolve,
@@ -598,6 +600,7 @@ impl Method {
             Self::Named(method, _) => method.emit(class, linker, &mut code)?,
             Self::Lambda(method) => method.emit(class, linker, &mut code)?,
             Self::TimeInit => vec![],
+            Self::TimeWrite => time::write(class, linker, &mut code)?,
             Self::TimeRead => time::read(class, linker, &mut code)?,
             Self::TimeResolve => {
                 field(class, 0, 0, &mut code);

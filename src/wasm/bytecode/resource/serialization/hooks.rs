@@ -131,6 +131,10 @@ impl Kind {
                             ))
                         )
                     );
+                use crate::wasm::bytecode::zoned_date_time::Class::{ZoneRegion, ZoneOffset};
+                let time_replacement = self == Self::WriteReplace
+                    && owner == class
+                    && matches!(builtin, Some(Builtin::ZonedDateTime(ZoneRegion | ZoneOffset)));
                 let collection_replacement = self == Self::WriteReplace
                     && owner == class
                     && matches!(
@@ -156,6 +160,7 @@ impl Kind {
                                     | super::platform::TEXT_ATTRIBUTE
                             )
                         ))
+                    || time_replacement
                     || enum_set_replacement
                     || resolve
                     || certificate_hook

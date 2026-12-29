@@ -228,8 +228,10 @@ fn identical_supplied_constraints_share_a_slot_but_placeholders_do_not() {
     };
     let mut catalog = MappingSet::default();
     assert!(catalog.append_candidate(document(size(0).repeat(2)).as_bytes()));
-    let mut mask = [0; 2 + 16 + 2];
     for repeats in [1, 5] {
+        // Each factory starts with a fresh mask. Reusing an active bean
+        // would exercise duplicate registration instead of deduplication.
+        let mut mask = [0; 2 + 16 + 2];
         let mut input = MappingSet::default();
         let repeated = (size(7) + &size(3) + &size(7)).repeat(repeats);
         assert!(input.append(document(repeated).as_bytes()));
@@ -240,7 +242,7 @@ fn identical_supplied_constraints_share_a_slot_but_placeholders_do_not() {
     }
     let mut distinct = MappingSet::default();
     assert!(distinct.append(document(size(7) + &size(3) + &size(8)).as_bytes()));
-    assert!(!catalog.select(&distinct, &mut mask, false, true));
+    assert!(!catalog.select(&distinct, &mut [0; 2 + 16 + 2], false, true));
 }
 
 #[test]

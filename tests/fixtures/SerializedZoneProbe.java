@@ -34,7 +34,17 @@ public class SerializedZoneProbe implements ObjectStreamConstants {
             System.out.println(zone.getId() + "/" + zone.equals(ZoneId.of(id)));
         }
         ZoneId unknown = read("Future/Region", uid);
-        System.out.println(unknown.getId());
+        System.out.println(unknown.normalized().getId());
+        for (String id : new String[]{"Europe/London", "GMT+01", "-02:30", "+01:02:03"}) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                out.writeObject(ZoneId.of(id));
+            }
+            System.out.println(java.util.Arrays.toString(bytes.toByteArray()));
+            try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                System.out.println(in.readObject());
+            }
+        }
         try {
             unknown.getRules();
             throw new AssertionError();

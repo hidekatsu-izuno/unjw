@@ -181,6 +181,7 @@ impl Method {
             }
             Self::Normalize => {
                 let epoch = linker.object_constant(Builtin::Instant, "EPOCH");
+                exceptions::open_catch(code);
                 code.extend([
                     W::LocalGet(0),
                     W::Call(virtual_call(
@@ -204,6 +205,19 @@ impl Method {
                     W::Else,
                     W::LocalGet(0),
                     W::End,
+                    W::Return,
+                ]);
+                exceptions::close_catch(code);
+                let missing = linker.classes.load_builtin(RulesError.builtin());
+                code.extend([
+                    W::LocalTee(1),
+                    W::RefTestNonNull(HeapType::Concrete(missing)),
+                    W::I32Eqz,
+                    W::If(BlockType::Empty),
+                    W::LocalGet(1),
+                    W::Throw(TAG),
+                    W::End,
+                    W::LocalGet(0),
                 ]);
                 Ok(vec![PAYLOAD])
             }

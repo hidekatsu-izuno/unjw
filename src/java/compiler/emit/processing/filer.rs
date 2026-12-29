@@ -391,6 +391,13 @@ fn invalid_relative(m: &mut Method, slot: u16) -> Result<()> {
 
 fn check_relative(m: &mut Method) -> Result<()> {
     const URI: &str = "java/net/URI";
+    // URI.normalize leaves a standalone ".." unchanged. Javac accepts
+    // that handle, although it denotes a directory and cannot be written.
+    m.load(0)?;
+    m.equals("..")?;
+    let ordinary = m.branch(FALSE)?;
+    m.ret("V")?;
+    m.join(&[ordinary])?;
     let start = m.position();
     m.new_object(URI)?;
     m.load(0)?;

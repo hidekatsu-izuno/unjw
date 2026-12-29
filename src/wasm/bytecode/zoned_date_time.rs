@@ -521,6 +521,7 @@ pub(super) enum Method {
     Text,
     ZoneOf(bool),
     ZoneOfChecked,
+    ZoneReplace,
     ZoneOfAlias,
     AvailableZones,
     OffsetOfSeconds,
@@ -643,6 +644,7 @@ impl Method {
         (Formatter, "getZone", GET_ZONE) => Self::FormatZone(false),
         (Formatter, "withLocale", "(Ljava/util/Locale;)Ljava/time/format/DateTimeFormatter;") => Self::WithLocale,
         (Formatter, "getLocale", "()Ljava/util/Locale;") => Self::FormatLocale,
+        (ZoneRegion | ZoneOffset, "writeReplace", "()Ljava/lang/Object;") => Self::ZoneReplace,
         (ZoneId, "of", "(Ljava/lang/String;Z)Ljava/time/ZoneId;") => Self::ZoneOfChecked,
         (ZoneId, "of", "(Ljava/lang/String;)Ljava/time/ZoneId;") => Self::ZoneOf(false),
         (ZoneId, "of", "(Ljava/lang/String;Ljava/util/Map;)Ljava/time/ZoneId;") => Self::ZoneOfAlias,
@@ -738,7 +740,12 @@ impl Method {
         if let Self::Ordering(method) = self {
             return method.access();
         }
-        if let Self::ZoneOfChecked = self { return STATIC; }
+        if let Self::ZoneReplace = self {
+            return crate::java::classfile::PRIVATE;
+        }
+        if let Self::ZoneOfChecked = self {
+            return STATIC;
+        }
         if let Self::Adjust(method) = self {
             return method.access();
         }
@@ -932,6 +939,10 @@ impl Method {
             Self::Text => {
                 formatter_input(W::I32Const(abi::TO_STRING), class, 0, linker, &mut code)?;
                 render(1, 2, linker, &mut locals, &mut code);
+            }
+            Self::ZoneReplace => {
+                let proxy = Builtin::Serialization(super::resource::serialization::Class::TimeProxy);
+                code.extend([W::LocalGet(0), W::StructNew(linker.builtin_instance(proxy))]);
             }
             Self::ZoneOfChecked => zone_of(false, true, linker, &mut locals, &mut code)?,
             Self::ZoneOf(offset_only) => zone_of(offset_only, false, linker, &mut locals, &mut code)?,
