@@ -699,9 +699,12 @@ pub(crate) fn compile_sources(args: &[String], processed: bool) -> anyhow::Resul
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn source_model(args: &[String]) -> anyhow::Result<ProcessorModel> {
+pub(crate) fn source_model(
+    args: &[String],
+    processor_path: &std::ffi::OsStr,
+) -> anyhow::Result<ProcessorModel> {
     let mut model = ProcessorModel::default();
-    model.declarations = processing::model(&tool_runtime()?, args, Some(&mut model))?;
+    model.declarations = processing::model(&tool_runtime()?, args, Some((&mut model, processor_path)))?;
     Ok(model)
 }
 

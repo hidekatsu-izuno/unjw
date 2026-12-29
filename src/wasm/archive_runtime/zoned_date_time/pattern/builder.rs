@@ -169,8 +169,12 @@ impl Number {
                 let scaled =
                     (i128::from(number) - i128::from(lower)) * 10i128.pow(max as u32) / size;
                 let mut digits = format!("{scaled:0max$}");
-                while digits.len() > min && digits.ends_with('0') {
-                    digits.pop();
+                // Keep every leading zero when a nonzero fraction is smaller
+                // than the display precision. Otherwise trim trailing zeros.
+                if scaled != 0 || number == lower {
+                    while digits.len() > min && digits.ends_with('0') {
+                        digits.pop();
+                    }
                 }
                 if point && !digits.is_empty() {
                     digits.insert(0, '.');

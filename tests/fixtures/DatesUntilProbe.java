@@ -21,6 +21,10 @@ public class DatesUntilProbe {
     public static void main(String[] args) {
         LocalDate start = LocalDate.of(2024, 1, 31);
         LocalDate end = LocalDate.of(2024, 7, 31);
+        System.out.println(start.datesUntil(end, Period.ofMonths(1))
+                .allMatch(date -> !date.isBefore(start) && date.isBefore(end)));
+        System.out.println(start.datesUntil(end, Period.ofMonths(1))
+                .collect(java.util.stream.Collectors.toList()));
         show(start.datesUntil(start.plusDays(4)));
         show(start.datesUntil(end, Period.ofMonths(1)));
         show(end.datesUntil(start, Period.ofMonths(-1)));

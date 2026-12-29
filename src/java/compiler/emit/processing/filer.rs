@@ -654,7 +654,11 @@ fn missing_resource(m: &mut Method, package: u16) -> Result<()> {
 
 fn get_resource(m: &mut Method) -> Result<()> {
     path(m, 4, false)?;
-    for (location, prefix) in [("SOURCE_PATH", "source/"), ("CLASS_PATH", "")] {
+    for (location, prefix) in [
+        ("SOURCE_PATH", "source/"),
+        ("CLASS_PATH", ""),
+        ("ANNOTATION_PROCESSOR_PATH", "processor/"),
+    ] {
         m.load(1)?;
         m.constant(STANDARD, location)?;
         let other = m.branch(DIFFERENT)?;

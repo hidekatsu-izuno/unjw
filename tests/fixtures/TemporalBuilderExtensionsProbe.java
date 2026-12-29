@@ -17,6 +17,27 @@ public class TemporalBuilderExtensionsProbe {
                     + "/" + ids.parse(name).query(TemporalQueries.chronology()));
         }
         LocalDate day = LocalDate.of(2025, 3, 4);
+        DateTimeFormatter offsetText = new DateTimeFormatterBuilder().parseCaseInsensitive()
+                .appendOffset("+HH:MM", "UTC").toFormatter(Locale.US);
+        for (String text : new String[]{"utc", "+1", "+:00", "+03:15"}) {
+            ParsePosition pos = new ParsePosition(0);
+            TemporalAccessor result = offsetText.parseUnresolved(text, pos);
+            System.out.println(pos.getIndex() + "/" + pos.getErrorIndex() + "/"
+                    + (result == null ? "missing" : result.getLong(ChronoField.OFFSET_SECONDS)));
+        }
+        for (boolean point : new boolean[]{false, true}) {
+            DateTimeFormatter fraction = new DateTimeFormatterBuilder()
+                    .appendFraction(ChronoField.NANO_OF_SECOND, 0, 3, point).toFormatter(Locale.US);
+            System.out.println(fraction);
+            for (int n : new int[]{0, 1, 100000, 120000000, 120000001}) {
+                System.out.println("[" + fraction.format(LocalTime.ofNanoOfDay(n)) + "]");
+            }
+        }
+        DateTimeFormatter pacific = DateTimeFormatter.ofPattern("HH:mm z / zzzz", Locale.US)
+                .withZone(ZoneId.of("America/Los_Angeles"));
+        for (int hour = 0; hour <= 2; hour++) {
+            System.out.println(pacific.format(LocalDateTime.of(2015, 11, 1, hour, 30)));
+        }
         for (String pattern : new String[]{"+HH", "+HMM", "+HH:MM:ss"}) {
             DateTimeFormatter offset = new DateTimeFormatterBuilder().parseLenient()
                     .appendOffset(pattern, "Z").toFormatter(Locale.US);

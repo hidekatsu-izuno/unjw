@@ -72,6 +72,7 @@ import java.util.Set;
 import javax.annotation.processing.*;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
+import javax.tools.StandardLocation;
 
 @SupportedAnnotationTypes("*")
 @SupportedSourceVersion(SourceVersion.RELEASE_17)
@@ -82,6 +83,17 @@ public class Generator extends AbstractProcessor {
         done = true;
         if (processingEnv.getSourceVersion() != SourceVersion.RELEASE_17)
             throw new IllegalStateException("source version");
+        Filer filer = processingEnv.getFiler();
+        try (var in = filer.getResource(StandardLocation.ANNOTATION_PROCESSOR_PATH,
+                                        "demo", "Generator.class").openInputStream()) {
+            if (in.read() != 202) throw new IllegalStateException("missing processor class");
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        try {
+            filer.getResource(StandardLocation.CLASS_PATH, "demo", "Generator.class");
+            throw new IllegalStateException("processor leaked onto application class path");
+        } catch (java.io.FileNotFoundException expected) {
+            // Only the processor path contains this build dependency.
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
         try (var writer = processingEnv.getFiler().createSourceFile("demo.Generated").openWriter()) {
             writer.write("package demo; class Generated { static int answer() { return "
                 + processingEnv.getOptions().get("value") + "; } }");

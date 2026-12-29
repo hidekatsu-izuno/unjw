@@ -1241,11 +1241,24 @@ impl Part {
                 let label = if letter == b'V' {
                     None
                 } else {
-                    let generic = letter == b'v' || available & (DATE | TIME) != DATE | TIME;
-                    let base = if generic {
+                    // A zone override on a LocalDateTime does not supply an
+                    // instant. A gap or fold has no unique daylight/standard name.
+                    let instant = if letter == b'v' {
+                        None
+                    } else if available & INSTANT != 0 || available & (DATE | TIME | OFFSET) == DATE | TIME | OFFSET {
+                        Some(value.seconds)
+                    } else if available & (DATE | TIME) == DATE | TIME {
+                        super::zone(&id, false).ok().and_then(|region| {
+                            let (kind, offset, _) = region.local_offsets(value.seconds);
+                            (kind == LOCAL_NORMAL).then(|| value.seconds - i64::from(offset))
+                        })
+                    } else {
+                        None
+                    };
+                    let base = if instant.is_none() {
                         4
                     } else if region_rules(&id).is_some_and(|rules| {
-                        Timestamp::from_second(value.seconds)
+                        Timestamp::from_second(instant.unwrap())
                             .is_ok_and(|at| rules.to_offset_info(at).dst().is_dst())
                     }) {
                         2

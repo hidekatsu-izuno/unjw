@@ -550,7 +550,9 @@ impl Directive {
                     zero.as_str()
                 };
                 let units = prefix.encode_utf16().collect::<Vec<_>>();
-                if parser.text[start..].starts_with(&units) && !units.is_empty() {
+                if !units.is_empty() && parser.text[start..].get(..units.len()).is_some_and(|head|
+                    head == units || *insensitive && insensitive_eq(head, &units)
+                ) {
                     parser.position += units.len();
                     if !localized || !matches!(parser.text.get(parser.position), Some(43 | 45)) {
                         return fields.capture(ChronoField::OffsetSeconds, 0, start);
@@ -595,7 +597,8 @@ impl Directive {
                 } else {
                     2
                 };
-                let hour = parser.number(if padded { 2 } else { 1 }, max_hour)?;
+                let hour = parser.number(if padded { 2 } else { 1 }, max_hour)
+                    .map_err(|_| ParseError::syntax(start))?;
                 if !localized && hour > if release == 8 { 59 } else { 23 } {
                     return Err(ParseError::syntax(start));
                 }
@@ -756,6 +759,10 @@ impl Pattern {
                         _ => "TemporalField",
                     };
                     match n {
+                        builder::Number::Fraction { min, max, point, .. } => {
+                            let suffix = if *point { ",DecimalPoint" } else { "" };
+                            let _ = write!(text, "Fraction({key},{min},{max}{suffix})");
+                        }
                         builder::Number::Value { min, max, .. } if min == max => {
                             let _ = write!(text, "Value({key},{min})");
                         }

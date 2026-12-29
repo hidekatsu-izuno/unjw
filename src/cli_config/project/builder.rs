@@ -204,7 +204,7 @@ pub(super) fn compile_java(
             for file in files {
                 model_args.push(text(file)?);
             }
-            let model = crate::runtime_cli::project::source_model(&model_args)?;
+            let model = crate::runtime_cli::project::source_model(&model_args, path)?;
             processing::run(
                 work, &generated_dir, &classes, path, processors, &processor_args, &model,
                 args.iter().any(|arg| arg == "--enable-preview"),

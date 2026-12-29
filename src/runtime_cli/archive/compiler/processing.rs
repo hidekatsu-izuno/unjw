@@ -60,7 +60,7 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
 pub(super) fn model(
     runtime: &Runtime,
     args: &[String],
-    mut inputs: Option<&mut ProcessorModel>,
+    mut inputs: Option<(&mut ProcessorModel, &std::ffi::OsStr)>,
 ) -> anyhow::Result<String> {
     let initial = inputs.is_some();
     let multi = !initial && args.iter().any(|s| s == "-XDunjw-multi");
@@ -71,7 +71,10 @@ pub(super) fn model(
         .collect::<Vec<_>>();
     let opts = Arguments::parse(JavaVersion::Java25, &args, true)
         .map_err(|e| anyhow::anyhow!(e.message))?;
-    let cp = load_class_path(runtime, 25, &opts, &[], &[], &[], inputs.as_deref_mut())?;
+    let cp = load_class_path(
+        runtime, 25, &opts, &[], &[], &[],
+        inputs.as_mut().map(|(model, _)| &mut **model),
+    )?;
     let (paths, mut source_modules, roots) = modules::command_sources(
         runtime,
         25,
@@ -81,7 +84,19 @@ pub(super) fn model(
         opts.destination,
     )?;
     let mut implicit_sources = Vec::new();
-    if let Some(model) = inputs {
+    if let Some((model, processor_path)) = inputs {
+        // Filer uses the compilation target's multi-release view. Keep this
+        // lookup separate from application type resolution and tool loading.
+        for path in std::env::split_paths(processor_path) {
+            let name = path.to_str().ok_or_else(|| anyhow::anyhow!("invalid processor path"))?;
+            if path.is_dir() {
+                model.input("processor/", name, &[]);
+            } else {
+                let file = std::io::BufReader::new(std::fs::File::open(&path)?);
+                let jar = BinaryArchive::open_class_path(file, opts.target)?;
+                model.input("processor/", name, &jar.units()[0].entries);
+            }
+        }
         for root in opts.source_roots() {
             match compiler_file_type(runtime, root, 25) {
                 Ok(DescriptorType::Directory) => model.input("source/", root, &[]),

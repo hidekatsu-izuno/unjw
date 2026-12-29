@@ -37,6 +37,11 @@ public class Check extends AbstractProcessor {
         try {
             if (round==1) {
                 Filer f=processingEnv.getFiler();
+                for (StandardLocation location : List.of(StandardLocation.CLASS_PATH,
+                                                         StandardLocation.ANNOTATION_PROCESSOR_PATH)) {
+                    var resource=f.getResource(location,"probe","target.txt");
+                    System.out.println("CLS "+location+" "+resource.getCharContent(false).toString().trim());
+                }
                 try (InputStream in=f.getResource(StandardLocation.CLASS_PATH,"probe","payload.bin").openInputStream();
                      OutputStream out=f.createClassFile("app.Generated").openOutputStream()) {
                     out.write(in.readAllBytes());
@@ -60,14 +65,28 @@ JAVA
 base=repo/probe/tools/1/tools-1
 javac -proc:none --release 25 -d tools Check.java
 javac -proc:none --release "$release" "${flags[@]}" -d payload Generated.java
-cp payload/app/Generated.class tools/probe/payload.bin
-jar cf "$base.jar" -C tools .
+# Equal resource names must resolve independently, even for --release 8.
+echo tool-8 >tools/probe/target.txt
+for version in 11 17 21 25; do
+    dir=tools/META-INF/versions/$version/probe
+    mkdir -p "$dir"
+    echo "tool-$version" >"$dir/target.txt"
+done
+echo 'Multi-Release: true' >manifest
+jar cfm "$base.jar" manifest -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release "$release" "${flags[@]}" -classpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
+lib=repo/probe/library/1/library-1
+mkdir -p repo/probe/library/1 library/probe
+cp payload/app/Generated.class library/probe/payload.bin
+echo application >library/probe/target.txt
+jar cf "$lib.jar" -C library .
+echo '<project><groupId>probe</groupId><artifactId>library</artifactId><version>1</version></project>' >"$lib.pom"
+javac --release "$release" "${flags[@]}" -classpath "$lib.jar" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
 {"project":{"name":"app"},"compile":["--release","$release"$options],
  "processors":["probe.Check"],
-  "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
+ "dependencies":{"probe:library":"1"},
+ "buildDependencies":{"probe:tools":"1"},
  "build":{"repositories":["repo"]}}
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }

@@ -9123,7 +9123,9 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 **一括比較後の追加検証**　`Filer` が初期入力のメンバー型と `package-info.java` を再作成できてしまう問題を修正した。無名パッケージの `package-info` はソース生成時だけ許可する。名前の検査と例外を全 5 リリースで照合し、複数モジュールでの出力先の決定と書き込み禁止も Java 11・17・21・25 向けで再確認した。[型の種類と不正な引数の比較](../tests/compare-project-type-kinds.sh) を追加し、Java 11 以降の [生成先の既定モジュール](../tests/compare-project-default-module.sh) も含めて、一括比較の対象を計 128 件に広げた。Rust 移行後の再検証は未完了。
 
-**Rust 移行後に追加したファイル操作の検査（再検証中）**　[入力の比較](../tests/compare-project-filer-inputs.sh) で読み取り専用の `FileObject`、書き込み拒否、存在しないファイルやモジュールの診断を調べる。[出力の比較](../tests/compare-project-filer-sources.sh) では、同じファイルを別の API で開き直す場合、同じオブジェクトでストリームを二度開く場合、存在しない出力ファイルの読み込みを区別する。例外が発生する操作と例外の種類・メッセージを照合する。
+**Rust 移行後の一括比較**　Sisu とプロジェクト単位の検査を含む 135 件中 131 件が合格した。残る 4 件は Java 11・17・21・25 向けの [入力の比較](../tests/compare-project-filer-inputs.sh) で、`Filer.getResource` が `ANNOTATION_PROCESSOR_PATH` 上のリソースを読み取れなかった。ビルド用 JAR のリソースを独立した検索先に登録するよう修正し、全件を再検証中。Java 8 を含む [生成クラスの比較](../tests/compare-project-class-round.sh) では、アプリケーションとプロセッサーの JAR に同名のファイルを置き、それぞれの内容と対象リリース別の選択を照合する。
+
+**ファイル操作の検査**　入力は読み取り専用の `FileObject`、書き込み拒否、存在しないファイルやモジュールの診断を調べる。[出力の比較](../tests/compare-project-filer-sources.sh) では、同じファイルを別の API で開き直す場合、同じオブジェクトでストリームを二度開く場合、存在しない出力ファイルの読み込みを区別する。例外が発生する操作と例外の種類・メッセージを照合する。
 
 **追加した比較ケース（再検証中）**　[ファイル名の比較](../tests/compare-project-filer-names.sh) では、不正な相対 URI と、モジュール・出力先・パッケージの指定が同時に誤っている場合の例外を調べる。[複数モジュールの比較](../tests/compare-project-modules.sh) では、初期入力の型名が一意の場合と複数のモジュールに同名の型がある場合を区別する。[生成クラスの比較](../tests/compare-project-class-round.sh) では各ラウンドの `isPreviewEnabled()` を記録し、Java 25 向けではプレビュー機能を使ったクラスを次のラウンドと最終コンパイルで読み込む。
 
