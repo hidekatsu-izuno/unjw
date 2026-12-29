@@ -213,7 +213,7 @@ fn proceed<R: Read + Seek>(
         ]);
     }
     let bytes = l.classes.load("[B")?;
-    let (string, init) = constructor(id, Builtin::String, "([BLjava/lang/String;)V", l)?;
+    let (string, string_init) = constructor(id, Builtin::String, "([BLjava/lang/String;)V", l)?;
     field(id, RAW, 0, c);
     c.extend([
         LocalTee(3),
@@ -252,7 +252,7 @@ fn proceed<R: Read + Seek>(
         LocalGet(4),
     ]);
     part::charset(2, l, c)?;
-    c.extend([Call(init), LocalGet(3), Else, LocalGet(4), End]);
+    c.extend([Call(string_init), LocalGet(3), Else, LocalGet(4), End]);
     Ok(vec![
         PAYLOAD,
         PAYLOAD,

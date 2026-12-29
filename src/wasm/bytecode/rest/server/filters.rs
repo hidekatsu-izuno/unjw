@@ -501,6 +501,7 @@ pub(super) fn request<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) 
     c.extend([
         StructNewDefault(headers),
         LocalTee(21),
+        cast(headers),
         LocalGet(22),
         StructSet {
             struct_type_index: headers,

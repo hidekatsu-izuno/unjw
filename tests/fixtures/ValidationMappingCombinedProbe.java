@@ -141,7 +141,24 @@ public class ValidationMappingCombinedProbe {
                 }
             }
         }
-        for (String pattern : new String[]{"", "日本語", "α".repeat(64)}) {
+        // Hibernate Validator 9.1.6 treats an empty XML regexp as absent.
+        // Check that unjw preserves the actual empty value, not the default.
+        if (args.length == 1 && args[0].equals("spec")) {
+            try (var active = factory((parentLimits + equal).replace("abc", ""))) {
+                var param = active.getValidator().getConstraintsForClass(Narrow.class)
+                    .getConstraintsForMethod("accept", String.class).getParameterDescriptors().get(0);
+                boolean found = false;
+                for (var constraint : param.getConstraintDescriptors()) {
+                    if (constraint.getAnnotation() instanceof jakarta.validation.constraints.Pattern pattern) {
+                        if (!pattern.regexp().isEmpty()) throw new AssertionError(pattern.regexp());
+                        found = true;
+                    }
+                }
+                if (!found) throw new AssertionError("empty regexp omitted");
+            }
+            return;
+        }
+        for (String pattern : new String[]{"(?:)", "日本語", "α".repeat(64)}) {
             String same = (parentLimits + equal).replace("abc", pattern).replace(">true<", ">false<");
             try (var active = factory(same)) {
                 System.out.println(active.getValidator().getConstraintsForClass(Narrow.class)

@@ -22,6 +22,7 @@ public class ValidationMappingCallProbe {
         String viaClass = "";
         String viaLocal = "";
         String shortPattern = "abc";
+        String nestedScalar = "abc";
         String address = "member@example.org";
         String resource = "";
         String indirectResource = "";
@@ -235,16 +236,31 @@ public class ValidationMappingCallProbe {
             + "\"/></parameter></method></bean></constraint-mappings>";
     }
 
+    static String typeParameter(Class<?> type, Class<?> annotation) {
+        String name = type.getTypeName();
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingCallProbe$Second"><method name="accept">
+                <parameter type="%s"><constraint annotation="%s"/></parameter>
+              </method></bean>
+            </constraint-mappings>
+            """.formatted(name, annotation.getTypeName());
+    }
+
     static void checkMethod(String xml) throws Exception {
+        System.out.println(methodCounts(xml));
+    }
+
+    static String methodCounts(String xml) throws Exception {
         try (var factory = Validation.byDefaultProvider().configure()
                 .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).buildValidatorFactory()) {
             var exec = factory.getValidator().forExecutables();
             var target = new Second();
-            System.out.println(exec.validateParameters(target, Second.class.getMethod("accept", String.class),
+            return exec.validateParameters(target, Second.class.getMethod("accept", String.class),
                 new Object[]{""}).size() + "/" + exec.validateParameters(target, Second.class.getMethod("accept", int.class),
                 new Object[]{0}).size() + "/" + exec.validateParameters(target, Second.class.getMethod("accept", String[].class),
                 new Object[]{new String[0]}).size() + "/" + exec.validateParameters(target, Second.class.getMethod("accept", int[][].class),
-                new Object[]{null}).size());
+                new Object[]{null}).size();
         }
     }
 
@@ -360,6 +376,20 @@ public class ValidationMappingCallProbe {
             + constraints + "</field></bean></constraint-mappings>";
     }
 
+    static String scalarValues(Class<?> annotation, String key, String value) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingCallProbe$First">
+                <field name="nestedScalar">
+                  <constraint annotation="%s">
+                    <element name="%s"><value>%s</value></element>
+                  </constraint>
+                </field>
+              </bean>
+            </constraint-mappings>
+            """.formatted(annotation.getName(), key, value);
+    }
+
     static String shortPattern(String expression) {
         return """
             <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
@@ -402,6 +432,16 @@ public class ValidationMappingCallProbe {
 
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ENGLISH);
+        if (args.length == 1 && args[0].equals("spec")) {
+            // Hibernate Validator 9.1.6 rejects [[I and source-style names. Exercise
+            // unjw's additional source spelling with distinct constraints.
+            var strings = methodCounts(typeParameter(String[].class, Null.class));
+            var matrix = methodCounts(typeParameter(int[][].class, NotEmpty.class));
+            var binary = methodCounts(parameter(int[][].class, NotNull.class));
+            if (!strings.equals("0/0/1/0") || !matrix.equals("0/0/0/1") || !binary.equals("0/0/0/1"))
+                throw new AssertionError(strings + " " + matrix + " " + binary);
+            return;
+        }
         try (var chain = Factory.create(null)) {
             show(chain);
         }
@@ -414,6 +454,8 @@ public class ValidationMappingCallProbe {
             .append("<bean class=\"example.ValidationMappingCallProbe$First\"><field name=\"built\">")
             .append("<constraint annotation=\"jakarta.validation.constraints.Null\"/>")
             .append("</field></bean></constraint-mappings>").toString();
+        show(buffered);
+        show(buffered.replace(".Null", ".NotBlank"));
         show(buffered);
         Class<?> selected = First.class;
         String member = "local";
@@ -529,8 +571,9 @@ public class ValidationMappingCallProbe {
         }
         checkMethod(parameter(String.class, NotBlank.class));
         checkMethod(parameter(int.class, Positive.class));
+        checkMethod(typeParameter(String.class, NotEmpty.class));
+        checkMethod(typeParameter(int.class, Negative.class));
         checkMethod(parameter(String[].class, NotEmpty.class));
-        checkMethod(parameter(int[][].class, NotNull.class));
         var docs = new Documents();
         show(docs.forField(12L, NotNull.class, "shared", First.class));
         show(docs.forField(13L, Null.class, "shared", Second.class));
@@ -546,6 +589,11 @@ public class ValidationMappingCallProbe {
         String shortName = Null.class.getSimpleName();
         show(standard(shortName, "simple"));
         show(standardClass(NotEmpty.class, "viaClass"));
+        String dynamicLimit = Integer.toString(n);
+        String dynamicRegex = "a." + args.length;
+        show(scalarValues(Size.class, "min", dynamicLimit));
+        show(scalarValues(Size.class, "max", dynamicLimit));
+        show(scalarValues(Pattern.class, "regexp", dynamicRegex));
         show(shortPattern("a.*"));
         show(shortPattern("z.*"));
         show(standardLocal("viaLocal", NotBlank.class));
@@ -571,7 +619,18 @@ public class ValidationMappingCallProbe {
             </constraint-mappings>
             """;
         show(fixedEdit.replace("NotNull", "NotBlank"));
+        show(fixedEdit.replace("NotNull", "NotBlank").replace("NotBlank", "NotEmpty"));
+        String intermediate = original.replace("</field>", extra + "</field>");
+        show(intermediate.replace("unused", "ignored").replace(".Null", ".NotBlank"));
         show(fixedEdit);
+        String begin = "<constraint annotation=\"";
+        String end = "\"/>";
+        show(fixedEdit.replace("</field>", begin + Null.class.getName() + end + "</field>"));
+        show(fixedEdit.replace("</field>",
+            "<constraint annotation=\"%s\"/></field>".formatted(NotEmpty.class.getName())));
+        show(fixedEdit.replace(NotNull.class.getName(), Null.class.getName()));
+        show(fixedEdit.replace("</field>", String.format(java.util.Locale.ROOT,
+            "<constraint annotation=\"%s\"/></field>", NotBlank.class.getName())));
         show(Paired.source().replace("NotNull", "NotEmpty"));
         show(Paired.source());
         String length = limits(First.class, "first", 8);

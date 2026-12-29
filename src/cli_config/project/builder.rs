@@ -181,16 +181,34 @@ pub(super) fn compile_java(
         }
         let mut inputs = files.to_vec();
         if let Some(path) = processor_path {
-            let mut model_args: Vec<_> = args.iter().filter(|s| !s.starts_with("-A")).cloned().collect();
+            // Only the processor host consumes Filer defaults and -A keys.
+            let mut processor_args = Vec::new();
+            let mut options = std::mem::take(&mut args).into_iter();
+            while let Some(option) = options.next() {
+                if option == "--default-module-for-created-files" {
+                    let module = options.next().context(
+                        "missing value for --default-module-for-created-files",
+                    )?;
+                    processor_args.push(format!("{option}={module}"));
+                } else {
+                    if !option.starts_with("-A")
+                        && !option.starts_with("--default-module-for-created-files=")
+                    {
+                        args.push(option.clone());
+                    }
+                    processor_args.push(option);
+                }
+            }
+            let mut model_args = args.clone();
             model_args.extend(["-classpath".into(), text(Path::new(&env::join_paths(classpath)?))?]);
             for file in files {
                 model_args.push(text(file)?);
             }
             let model = crate::runtime_cli::project::source_model(&model_args)?;
             processing::run(
-                work, &generated_dir, &classes, path, processors, &args, &model, preview,
+                work, &generated_dir, &classes, path, processors, &processor_args, &model,
+                args.iter().any(|arg| arg == "--enable-preview"),
             )?;
-            args.retain(|arg| !arg.starts_with("-A"));
             // Include module-specific generated units in the same compilation
             // as the original module sources.
             let mut next_path = false;

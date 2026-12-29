@@ -1,4 +1,5 @@
 import jakarta.annotation.Priority;
+import jakarta.ws.rs.RuntimeType;
 import jakarta.ws.rs.client.*;
 import jakarta.ws.rs.core.*;
 import java.net.URI;

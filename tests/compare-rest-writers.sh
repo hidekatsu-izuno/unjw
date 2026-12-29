@@ -33,6 +33,6 @@ with http.server.HTTPServer(("127.0.0.1",0), Handler) as server:
         ("application/probe","custom",b"[<(wrapped)>"),
         ("application/probe",None,b"[<(changed)>"),
         ("application/probe",None,b"[<(changed)>")] + [
-        ("application/probe",None,b"!C")] * 2, seen
+        ("application/probe",None,b"!C")] * 3, seen
     print("PASS REST request streams, interceptors, buffered reader and writer type, media, priority, header isolation and failure before send")
 PYTHON

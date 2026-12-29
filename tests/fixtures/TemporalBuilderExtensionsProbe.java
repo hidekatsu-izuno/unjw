@@ -17,6 +17,18 @@ public class TemporalBuilderExtensionsProbe {
                     + "/" + ids.parse(name).query(TemporalQueries.chronology()));
         }
         LocalDate day = LocalDate.of(2025, 3, 4);
+        OffsetTime precise = OffsetTime.parse("12:34:56.000000123+05:30");
+        for (String pattern : new String[]{"nnnnnn", "NN", "AA", "O", "OOOO"}) {
+            DateTimeFormatter fmt = DateTimeFormatter.ofPattern(pattern, Locale.US);
+            String text = fmt.format(precise);
+            TemporalField field = switch (pattern.charAt(0)) {
+                case 'n' -> ChronoField.NANO_OF_SECOND;
+                case 'N' -> ChronoField.NANO_OF_DAY;
+                case 'A' -> ChronoField.MILLI_OF_DAY;
+                default -> ChronoField.OFFSET_SECONDS;
+            };
+            System.out.println(text + "/" + fmt.parse(text).getLong(field));
+        }
         DateTimeFormatter optionalId = new DateTimeFormatterBuilder().optionalStart()
                 .appendChronologyId().optionalEnd().toFormatter(Locale.US);
         for (TemporalAccessor value : new TemporalAccessor[]{day, DayOfWeek.MONDAY,

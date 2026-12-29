@@ -443,6 +443,7 @@ fn get_task<R: Read + Seek>(
         ]);
         for flag in [
             "--source=", "--target=", "--release=", "--add-modules=", "-parameters", "-proc:none",
+            "--enable-preview",
         ] {
             code.extend([
                 W::LocalGet(ITEM),

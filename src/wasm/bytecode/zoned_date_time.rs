@@ -520,6 +520,7 @@ pub(super) enum Method {
     FormatWith,
     Text,
     ZoneOf(bool),
+    ZoneOfChecked,
     ZoneOfAlias,
     AvailableZones,
     OffsetOfSeconds,
@@ -642,6 +643,7 @@ impl Method {
         (Formatter, "getZone", GET_ZONE) => Self::FormatZone(false),
         (Formatter, "withLocale", "(Ljava/util/Locale;)Ljava/time/format/DateTimeFormatter;") => Self::WithLocale,
         (Formatter, "getLocale", "()Ljava/util/Locale;") => Self::FormatLocale,
+        (ZoneId, "of", "(Ljava/lang/String;Z)Ljava/time/ZoneId;") => Self::ZoneOfChecked,
         (ZoneId, "of", "(Ljava/lang/String;)Ljava/time/ZoneId;") => Self::ZoneOf(false),
         (ZoneId, "of", "(Ljava/lang/String;Ljava/util/Map;)Ljava/time/ZoneId;") => Self::ZoneOfAlias,
         (ZoneOffset, "of", "(Ljava/lang/String;)Ljava/time/ZoneOffset;") => Self::ZoneOf(true),
@@ -736,6 +738,7 @@ impl Method {
         if let Self::Ordering(method) = self {
             return method.access();
         }
+        if let Self::ZoneOfChecked = self { return STATIC; }
         if let Self::Adjust(method) = self {
             return method.access();
         }
@@ -930,7 +933,8 @@ impl Method {
                 formatter_input(W::I32Const(abi::TO_STRING), class, 0, linker, &mut code)?;
                 render(1, 2, linker, &mut locals, &mut code);
             }
-            Self::ZoneOf(offset_only) => zone_of(offset_only, linker, &mut locals, &mut code)?,
+            Self::ZoneOfChecked => zone_of(false, true, linker, &mut locals, &mut code)?,
+            Self::ZoneOf(offset_only) => zone_of(offset_only, false, linker, &mut locals, &mut code)?,
             Self::AvailableZones => {
                 let set = Builtin::Collections(super::collections::Class::HashSet);
                 let ty = linker.builtin_instance(set);
@@ -1585,12 +1589,14 @@ fn new_offset<R: Read + Seek>(
 
 fn zone_of<R: Read + Seek>(
     offset_only: bool,
+    check_argument: bool,
     linker: &mut Linker<R>,
     locals: &mut Vec<ValType>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
     let string = linker.runtime_string();
-    let (status, seconds, id) = (1, 2, 3);
+    let status = 1 + u32::from(check_argument);
+    let (seconds, id) = (status + 1, status + 2);
     locals.extend([ValType::I32, ValType::I32, PAYLOAD]);
     require_nonnull(
         0,
@@ -1617,7 +1623,20 @@ fn zone_of<R: Read + Seek>(
     // checks. Preserve the original diagnostic for unknown IDs.
     if !offset_only {
         locals.push(PAYLOAD);
-        provider::region(4, linker, code)?;
+        provider::region(id + 1, linker, code)?;
+        if check_argument {
+            // Serialized region IDs may refer to a newer time-zone database.
+            code.extend([
+                W::LocalGet(1),
+                W::I32Eqz,
+                W::If(BlockType::Empty),
+                W::LocalGet(0),
+                W::RefNull(NULL_REF),
+                W::StructNew(linker.builtin_instance(ZoneRegion.builtin())),
+                W::Return,
+                W::End,
+            ]);
+        }
     }
     for (error, branch) in [
         (RulesError.builtin(), W::Else),

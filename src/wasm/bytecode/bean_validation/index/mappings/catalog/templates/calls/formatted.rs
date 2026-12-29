@@ -105,21 +105,55 @@ pub(in super::super) fn resource(
         return None;
     }
     let (recipe, _) = positions(&literal, args.len())?;
-    let mut count = ops.len() - start;
-    if target.descriptor.starts_with("(Ljava/util/Locale;") {
-        // Only simple locale expressions have a known stack footprint.
-        match ops.get(start.checked_sub(1)?)?.1 {
-            Op::Load(..)
-            | Op::Null
-            | Op::Field {
-                is_static: true,
-                write: false,
-                ..
-            } => count += 1,
-            _ => return None,
-        }
+    Some((recipe, ops.len() - expression_start(ops, target, start)?))
+}
+
+// Consume the optional Locale only when its bytecode footprint is known.
+// String substitutions do not require evaluating the Locale.
+fn expression_start(ops: &[(usize, Op)], target: &MethodRef, start: usize) -> Option<usize> {
+    if !target.descriptor.starts_with("(Ljava/util/Locale;") {
+        return Some(start);
     }
-    Some((recipe, count))
+    let index = start.checked_sub(1)?;
+    match ops.get(index)?.1 {
+        Op::Load(..)
+        | Op::Null
+        | Op::Field {
+            is_static: true,
+            write: false,
+            ..
+        } => Some(index),
+        _ => None,
+    }
+}
+
+// For a fragment passed to replace(), only string substitutions are
+// lossless. Leave locale-dependent numeric formatting to the application.
+pub(super) fn fragment(
+    locals: &Locals,
+    ops: &[(usize, Op)],
+    target: &MethodRef,
+) -> Option<(String, usize)> {
+    let Format {
+        literal,
+        mut args,
+        start,
+    } = parse(ops, target)?;
+    let (recipe, slots) = parse_positions(&literal, args.len(), false)?;
+    args.reverse();
+    let mut pieces = recipe.split('\u{1}');
+    let mut text = pieces.next()?.to_owned();
+    // Repeated format indices must not amplify a large constant.
+    let mut used = vec![false; args.len()];
+    for (slot, suffix) in slots.into_iter().zip(pieces) {
+        if std::mem::replace(&mut used[slot], true) {
+            return None;
+        }
+        let value = args[slot].1.binding(locals)?;
+        text.push_str(value.text()?);
+        text.push_str(suffix);
+    }
+    Some((text, expression_start(ops, target, start)?))
 }
 
 pub(super) fn template(
@@ -142,6 +176,10 @@ pub(super) fn template(
 }
 
 fn positions(literal: &str, count: usize) -> Option<(String, Vec<usize>)> {
+    parse_positions(literal, count, true)
+}
+
+fn parse_positions(literal: &str, count: usize, decimal: bool) -> Option<(String, Vec<usize>)> {
     let mut recipe = String::with_capacity(literal.len());
     let mut slots = Vec::new();
     let mut ordinary = 0;
@@ -169,7 +207,11 @@ fn positions(literal: &str, count: usize) -> Option<(String, Vec<usize>)> {
         if index >= count {
             return None;
         }
-        rest = rest.strip_prefix(['s', 'd'])?;
+        rest = match rest.strip_prefix('s') {
+            Some(tail) => tail,
+            None if decimal => rest.strip_prefix('d')?,
+            None => return None,
+        };
         recipe.push('\u{1}');
         slots.push(index);
     }
@@ -183,6 +225,8 @@ mod tests {
 
     #[test]
     fn indexed_formats_keep_independent_cursors() {
+        assert!(super::parse_positions("%1$d", 1, false).is_none());
+        assert!(super::parse_positions("%%d%1$s", 1, false).is_some());
         let (text, slots) = positions("%3$s%%/%s/%<s/%2$d/%d", 3).unwrap();
         assert_eq!(slots, [2, 0, 0, 1, 1]);
         assert_eq!(text, "\u{1}%/\u{1}/\u{1}/\u{1}/\u{1}");

@@ -111,6 +111,19 @@ impl Method {
                     W::LocalTee(1),
                     W::RefIsNull,
                     W::If(BlockType::Empty),
+                ]);
+                // Deserialization can retain a well-formed ID for which this
+                // runtime has no rules. Validate before caching a rules object.
+                field(class, ID, 0, code);
+                code.extend([
+                    W::Call(instant::static_call(
+                        class,
+                        ZoneId.builtin(),
+                        "of",
+                        "(Ljava/lang/String;)Ljava/time/ZoneId;",
+                        linker,
+                    )?),
+                    W::Drop,
                     W::LocalGet(0),
                     cast(class),
                     W::LocalGet(0),

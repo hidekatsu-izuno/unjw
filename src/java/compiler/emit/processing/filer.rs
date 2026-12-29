@@ -8,9 +8,38 @@ const ORIGINS: &str = "[Ljavax/lang/model/element/Element;";
 const MODULE: &str = "javax/lang/model/element/ModuleElement";
 const PACKAGE: &str = "javax/lang/model/element/PackageElement";
 const OTHER: &str = "OTHER";
+const REOPEN: &str = "Attempt to reopen a file for path ";
+
+pub(super) const READER: &str = "UnjwFilerInput";
+
+// getResource exposes only FileObject, even for a class or a source file.
+// Keep the JavaFileObject interface available to Elements.getFileObjectOf.
+pub(super) fn reader() -> Result<Vec<u8>> {
+    let parent = "javax/tools/ForwardingFileObject";
+    let mut b = Binding::new(READER, parent);
+    b.method(0, "<init>", &[FILE_OBJ], "V", |m| {
+        m.load_all(&[0, 1])?;
+        m.init(parent, &[FILE_OBJ])?;
+        m.ret("V")
+    })?;
+    for (name, result) in [
+        ("openOutputStream", "java/io/OutputStream"),
+        ("openWriter", "java/io/Writer"),
+    ] {
+        b.method(PUBLIC, name, &[], result, |m| {
+            m.error(
+                "java/lang/IllegalStateException",
+                "FileObject was not opened for writing.",
+            )
+        })?;
+    }
+    b.method(PUBLIC, "delete", &[], "Z", |m| m.bool_result(false))?;
+    b.finish(25)
+}
 
 pub(super) fn emit(b: &mut Binding) -> Result<()> {
-    b.method(0, "outputPrefix", &[STR, STR], STR, prefix)?;
+    b.field(0, "defaultModule", STR);
+    b.method(0, "outputPrefix", &[STR, STR, "Z"], STR, prefix)?;
     b.method(STATIC, "checkTypeName", &[STR, "Z"], "V", check_name)?;
     b.method(STATIC, "checkSegment", &[STR, STR], "V", |m| {
         m.load(0)?;
@@ -23,7 +52,7 @@ pub(super) fn emit(b: &mut Binding) -> Result<()> {
         m.equals("..")?;
         let ok = m.branch(FALSE)?;
         m.join(&[empty, dot])?;
-        m.fail(INVALID, 1)?;
+        invalid_relative(m, 1)?;
         m.join(&[ok])?;
         m.ret("V")
     })?;
@@ -42,7 +71,8 @@ pub(super) fn emit(b: &mut Binding) -> Result<()> {
                 m.load(3)?;
                 m.load(4)?;
                 m.static_call(MODEL, "prefix", &[STR], STR)?;
-                m.call(ENV, "outputPrefix", &[STR, STR], STR)?;
+                m.integer(0)?;
+                m.call(ENV, "outputPrefix", &[STR, STR, "Z"], STR)?;
                 m.store(5, STR)?;
                 m.load(4)?;
                 m.integer(i32::from(kind == "SOURCE"))?;
@@ -76,12 +106,15 @@ pub(super) fn emit(b: &mut Binding) -> Result<()> {
                     m.interface(SET, "contains", &[OBJ], "Z")?;
                     conflicts.push(m.branch(TRUE)?);
                 }
+                let distinct = m.branch(0xa7)?;
+                m.join(&conflicts)?;
+                failure(m, "Attempt to recreate a file for type ", 4)?;
+                m.join(&[distinct])?;
                 m.get("created", SET)?;
                 m.load(6)?;
                 m.interface(SET, "add", &[OBJ], "Z")?;
                 let fresh = m.branch(TRUE)?;
-                m.join(&conflicts)?;
-                failure(m, "Attempt to recreate a file for type ", 4)?;
+                failure(m, REOPEN, 6)?;
                 m.join(&[fresh])?;
                 for (field, i) in [("typeNames", 7), ("unclosed", 4)] {
                     m.get(field, SET)?;
@@ -135,57 +168,63 @@ pub(super) fn emit(b: &mut Binding) -> Result<()> {
         m.ret("V")
     })?;
     b.method(STATIC, "moduleInput", &[LOCATION], "Z", |m| {
-        for name in [
-            "MODULE_PATH",
-            "MODULE_SOURCE_PATH",
-            "PATCH_MODULE_PATH",
-            "SYSTEM_MODULES",
-        ] {
-            m.load(0)?;
-            m.constant(STANDARD, name)?;
-            let next = m.branch(DIFFERENT)?;
-            m.integer(1)?;
-            m.ret("Z")?;
-            m.join(&[next])?;
-        }
-        m.integer(0)?;
+        m.load(0)?;
+        m.interface(LOCATION, "isModuleOrientedLocation", &[], "Z")?;
         m.ret("Z")
     })?;
-    b.method(0, "resource", &[LOCATION, SEQ, SEQ], STR, resource)?;
+    b.method(STATIC, "checkRelative", &[STR], "V", check_relative)?;
+    b.method(
+        0,
+        "resourcePrefix",
+        &[LOCATION, STR, STR, "Z"],
+        STR,
+        resource_prefix,
+    )?;
+    b.method(0, "resource", &[LOCATION, SEQ, SEQ, "Z"], STR, resource)?;
     b.method(
         PUBLIC | crate::java::classfile::VARARGS,
         "createResource",
         &[LOCATION, SEQ, SEQ, ORIGINS],
         FILE_OBJ,
         |m| {
-            m.load(1)?;
-            m.interface(LOCATION, "isOutputLocation", &[], "Z")?;
-            let valid = m.branch(TRUE)?;
-            m.raise(INVALID)?;
-            m.join(&[valid])?;
-            path(m, 5)?;
+            path(m, 5, true)?;
             m.get("created", SET)?;
             m.load(5)?;
             m.interface(SET, "add", &[OBJ], "Z")?;
             let fresh = m.branch(TRUE)?;
-            m.fail(FILER_ERROR, 5)?;
+            failure(m, REOPEN, 5)?;
             m.join(&[fresh])?;
             file(m, 5, true)
         },
     )?;
-    b.method(
-        PUBLIC,
-        "getResource",
-        &[LOCATION, SEQ, SEQ],
-        FILE_OBJ,
-        get_resource,
-    )
+    let args = &[LOCATION, SEQ, SEQ];
+    b.method(0, "inputResource", args, FILE_OBJ, get_resource)?;
+    b.method(PUBLIC, "getResource", args, FILE_OBJ, |m| {
+        m.new_object(READER)?;
+        m.load_all(&[0, 1, 2, 3])?;
+        m.call(ENV, "inputResource", args, FILE_OBJ)?;
+        m.init(READER, &[FILE_OBJ])?;
+        m.ret(FILE_OBJ)
+    })?;
+    b.method(STATIC, "resourceKind", &[STR], FILE_KIND, |m| {
+        for (suffix, kind) in [(".java", "SOURCE"), (".class", "CLASS"), (".html", "HTML")] {
+            m.load(0)?;
+            m.literal(suffix)?;
+            m.call(STR, "endsWith", &[STR], "Z")?;
+            let next = m.branch(FALSE)?;
+            m.constant(FILE_KIND, kind)?;
+            m.ret(FILE_KIND)?;
+            m.join(&[next])?;
+        }
+        m.constant(FILE_KIND, OTHER)?;
+        m.ret(FILE_KIND)
+    })
 }
 
 fn file(m: &mut Method, index: u16, writable: bool) -> Result<()> {
     m.new_object(OUTPUT)?;
-    m.load(index)?;
-    m.constant(FILE_KIND, OTHER)?;
+    m.load_all(&[index, index])?;
+    m.static_call(ENV, "resourceKind", &[STR], FILE_KIND)?;
     m.integer(i32::from(writable))?;
     m.init(OUTPUT, &[STR, FILE_KIND, "Z"])?;
     m.ret(OUTPUT)
@@ -259,7 +298,7 @@ fn check_name(m: &mut Method) -> Result<()> {
 }
 fn prefix(m: &mut Method) -> Result<()> {
     m.null()?;
-    m.store(3, MODULE)?;
+    m.store(4, MODULE)?;
     m.load(1)?;
     let implicit = m.branch(NULL)?;
     m.model_field("moduleAware", "Z")?;
@@ -268,8 +307,8 @@ fn prefix(m: &mut Method) -> Result<()> {
     m.load(1)?;
     m.interface(MAP, "get", &[OBJ], OBJ)?;
     m.cast(MODULE)?;
-    m.store(3, MODULE)?;
-    m.load(3)?;
+    m.store(4, MODULE)?;
+    m.load(4)?;
     let found = m.branch(NONNULL)?;
     m.join(&[no_modules])?;
     m.new_object(FILER_ERROR)?;
@@ -280,7 +319,7 @@ fn prefix(m: &mut Method) -> Result<()> {
     m.throw_message(FILER_ERROR)?;
     m.join(&[found])?;
     m.model_field("sourceModules", SET)?;
-    m.load(3)?;
+    m.load(4)?;
     m.interface(SET, "contains", &[OBJ], "Z")?;
     let allowed = m.branch(TRUE)?;
     m.error(FILER_ERROR, "Cannot write to the given module.")?;
@@ -305,7 +344,7 @@ fn prefix(m: &mut Method) -> Result<()> {
     m.interface(SET, "iterator", &[], "java/util/Iterator")?;
     m.interface("java/util/Iterator", "next", &[], OBJ)?;
     m.cast(MODULE)?;
-    m.store(3, MODULE)?;
+    m.store(4, MODULE)?;
     let known = m.branch(0xa7)?;
     m.join(&[infer])?;
     m.get("model", MODEL)?;
@@ -313,30 +352,117 @@ fn prefix(m: &mut Method) -> Result<()> {
     m.load(2)?;
     m.call(MODEL, "getPackageElement", &[SEQ], PACKAGE)?;
     m.call(MODEL, "getModuleOf", &[ELEMENT], MODULE)?;
-    m.store(3, MODULE)?;
+    m.store(4, MODULE)?;
     m.model_field("sourceModules", SET)?;
-    m.load(3)?;
+    m.load(4)?;
     m.interface(SET, "contains", &[OBJ], "Z")?;
     let valid = m.branch(TRUE)?;
-    m.error(FILER_ERROR, "Cannot determine target module.")?;
-    m.join(&[known, valid])?;
+    // A configured fallback is subject to the same existence and writable
+    // root checks as an explicitly qualified target. Never use it as a path.
+    m.get("defaultModule", STR)?;
+    let fallback = m.branch(NONNULL)?;
     m.load(3)?;
+    let type_output = m.branch(FALSE)?;
+    missing_module(m)?;
+    m.join(&[type_output])?;
+    m.error(FILER_ERROR, "Cannot determine target module.")?;
+    m.join(&[fallback])?;
+    m.load(0)?;
+    m.get("defaultModule", STR)?;
+    m.load(2)?;
+    m.load(3)?;
+    m.call(ENV, "outputPrefix", &[STR, STR, "Z"], STR)?;
+    m.ret(STR)?;
+    m.join(&[known, valid])?;
+    m.load(4)?;
     m.interface(MODULE, "getQualifiedName", &[], NAME)?;
     m.text()?;
     m.append("/")?;
     m.ret(STR)
 }
 
-fn path(m: &mut Method, i: u16) -> Result<()> {
+fn invalid_relative(m: &mut Method, slot: u16) -> Result<()> {
+    m.new_object(INVALID)?;
+    m.literal("Invalid relative name: ")?;
+    m.load(slot)?;
+    m.concat()?;
+    m.throw_message(INVALID)
+}
+
+fn check_relative(m: &mut Method) -> Result<()> {
+    const URI: &str = "java/net/URI";
+    let start = m.position();
+    m.new_object(URI)?;
+    m.load(0)?;
+    m.init(URI, &[STR])?;
+    let end = m.position();
+    m.store(1, URI)?;
+    m.load(1)?;
+    m.call(URI, "isAbsolute", &[], "Z")?;
+    let absolute = m.branch(TRUE)?;
+    m.load(1)?;
+    m.call(URI, "normalize", &[], URI)?;
+    m.call(URI, "getPath", &[], STR)?;
+    m.load(1)?;
+    m.call(URI, "getPath", &[], STR)?;
+    m.call(STR, "equals", &[OBJ], "Z")?;
+    let normalized = m.branch(TRUE)?;
+    m.join(&[absolute])?;
+    invalid_relative(m, 0)?;
+    m.join(&[normalized])?;
+    m.load(1)?;
+    m.call(URI, "getPath", &[], STR)?;
+    m.store(2, STR)?;
+    m.load(2)?;
+    m.call(STR, "isEmpty", &[], "Z")?;
+    let empty = m.branch(TRUE)?;
+    m.load(2)?;
+    m.literal("/")?;
+    m.call(STR, "startsWith", &[STR], "Z")?;
+    let rooted = m.branch(TRUE)?;
+    m.load(2)?;
+    m.literal("../")?;
+    m.call(STR, "startsWith", &[STR], "Z")?;
+    let relative = m.branch(FALSE)?;
+    m.join(&[empty, rooted])?;
+    invalid_relative(m, 0)?;
+    m.join(&[relative])?;
+    // The file manager writes the original spelling, including query and
+    // fragment characters. Also check the literal path before joining it.
+    index(m, 0, '\\')?;
+    let safe = m.branch(0x9b)?;
+    invalid_relative(m, 0)?;
+    m.join(&[safe])?;
+    m.load(0)?;
+    m.literal("/")?;
+    m.integer(-1)?;
+    m.call(STR, "split", &[STR, "I"], STRINGS)?;
+    m.static_call("java/util/Arrays", "asList", &["[Ljava/lang/Object;"], LIST)?;
+    m.for_each(3, |m| {
+        m.next(3)?;
+        m.cast(STR)?;
+        m.load(0)?;
+        m.static_call(ENV, "checkSegment", &[STR, STR], "V")
+    })?;
+    m.ret("V")?;
+    m.end_scope(1);
+    m.catch(start, end, "java/net/URISyntaxException")?;
+    m.pop()?;
+    invalid_relative(m, 0)
+}
+
+fn path(m: &mut Method, i: u16, write: bool) -> Result<()> {
     for n in 0..=3 {
         m.load(n)?;
     }
-    m.call(ENV, "resource", &[LOCATION, SEQ, SEQ], STR)?;
+    m.integer(i32::from(write))?;
+    m.call(ENV, "resource", &[LOCATION, SEQ, SEQ, "Z"], STR)?;
     m.store(i, STR)
 }
-fn resource(m: &mut Method) -> Result<()> {
-    split(m, 2, 4, 5)?;
-    m.load(4)?;
+// Resolve the module before checking the location, package and relative name.
+// This order determines which exception the processor observes.
+fn resource_prefix(m: &mut Method) -> Result<()> {
+    m.load(2)?;
     let implicit = m.branch(NULL)?;
     m.load(1)?;
     m.static_call(ENV, "moduleInput", &[LOCATION], "Z")?;
@@ -349,34 +475,8 @@ fn resource(m: &mut Method) -> Result<()> {
     m.join(&[wrong])?;
     m.error(FILER_ERROR,"Module specified but the location is neither a module-oriented location, nor a multi-module output location.")?;
     m.join(&[implicit, input, multi])?;
-    m.load(5)?;
-    m.call(STR, "isEmpty", &[], "Z")?;
-    let empty = m.branch(TRUE)?;
-    m.load(5)?;
-    m.static_call(VERSION, "isName", &[SEQ], "Z")?;
-    let valid = m.branch(TRUE)?;
-    failure(m, "Illegal name ", 5)?;
-    m.join(&[empty, valid])?;
-    m.load(3)?;
-    m.text()?;
-    m.store(6, STR)?;
-    index(m, 6, '\\')?;
-    let safe = m.branch(0x9b)?;
-    m.fail(INVALID, 6)?;
-    m.join(&[safe])?;
-    m.load(6)?;
-    m.literal("/")?;
-    m.integer(-1)?;
-    m.call(STR, "split", &[STR, "I"], STRINGS)?;
-    m.static_call("java/util/Arrays", "asList", &["[Ljava/lang/Object;"], LIST)?;
-    m.for_each(7, |m| {
-        m.next(7)?;
-        m.cast(STR)?;
-        m.load(6)?;
-        m.static_call(ENV, "checkSegment", &[STR, STR], "V")
-    })?;
     m.literal("/classpath/")?;
-    m.store(8, STR)?;
+    m.store(5, STR)?;
     let mut ready = vec![];
     for (name, dir) in [
         ("CLASS_OUTPUT", "/classes/"),
@@ -387,39 +487,80 @@ fn resource(m: &mut Method) -> Result<()> {
         let next = m.branch(DIFFERENT)?;
         m.literal(dir)?;
         m.load(0)?;
-        m.load(4)?;
-        m.load(5)?;
-        m.call(ENV, "outputPrefix", &[STR, STR], STR)?;
+        m.load(2)?;
+        m.load(3)?;
+        m.integer(1)?;
+        m.call(ENV, "outputPrefix", &[STR, STR, "Z"], STR)?;
         m.concat()?;
-        m.store(8, STR)?;
+        m.store(5, STR)?;
         ready.push(m.branch(0xa7)?);
         m.join(&[next])?;
     }
-    for name in ["CLASS_PATH", "SOURCE_PATH"] {
-        m.load(1)?;
-        m.constant(STANDARD, name)?;
-        ready.push(m.branch(EQUAL)?);
-    }
     m.load(1)?;
     m.static_call(ENV, "moduleInput", &[LOCATION], "Z")?;
-    let module = m.branch(TRUE)?;
-    m.new_object(NOT_FOUND)?;
-    m.load(1)?;
-    m.interface(LOCATION, "getName", &[], STR)?;
-    m.append("/")?;
-    m.load(6)?;
+    ready.push(m.branch(FALSE)?);
+    module_or_default(m, 2)?;
+    m.load(2)?;
+    let specified = m.branch(NONNULL)?;
+    missing_module(m)?;
+    m.join(&[specified])?;
+    m.model_field("modules", MAP)?;
+    m.load(2)?;
+    m.interface(MAP, "containsKey", &[OBJ], "Z")?;
+    let exists = m.branch(TRUE)?;
+    m.new_object(FILER_ERROR)?;
+    m.literal("Module: ")?;
+    m.load(2)?;
     m.concat()?;
-    m.throw_message(NOT_FOUND)?;
-    m.join(&[module])?;
+    m.append(" does not exist.")?;
+    m.throw_message(FILER_ERROR)?;
+    m.join(&[exists])?;
     m.load(4)?;
-    let missing = m.branch(NULL)?;
-    m.load(4)?;
-    m.static_call(VERSION, "isName", &[SEQ], "Z")?;
+    ready.push(m.branch(FALSE)?);
+    m.model_field("sourceModules", SET)?;
+    m.model_field("modules", MAP)?;
+    m.load(2)?;
+    m.interface(MAP, "get", &[OBJ], OBJ)?;
+    m.interface(SET, "contains", &[OBJ], "Z")?;
     ready.push(m.branch(TRUE)?);
-    m.join(&[missing])?;
-    m.fail(FILER_ERROR, 5)?;
+    m.error(FILER_ERROR, "Cannot write to the given module.")?;
     m.join(&ready)?;
+    m.load(4)?;
+    let read = m.branch(FALSE)?;
+    m.load(1)?;
+    m.interface(LOCATION, "isOutputLocation", &[], "Z")?;
+    let valid = m.branch(TRUE)?;
+    m.new_object(INVALID)?;
+    m.literal("Resource creation not supported in location ")?;
+    m.load(1)?;
+    m.text()?;
+    m.concat()?;
+    m.throw_message(INVALID)?;
+    m.join(&[valid])?;
+    m.join(&[read])?;
     m.load(5)?;
+    m.ret(STR)
+}
+
+fn resource(m: &mut Method) -> Result<()> {
+    split(m, 2, 5, 6)?;
+    m.load_all(&[0, 1, 5, 6, 4])?;
+    m.call(ENV, "resourcePrefix", &[LOCATION, STR, STR, "Z"], STR)?;
+    m.store(7, STR)?;
+    m.load(6)?;
+    m.call(STR, "isEmpty", &[], "Z")?;
+    let empty = m.branch(TRUE)?;
+    m.load(6)?;
+    m.static_call(VERSION, "isName", &[SEQ], "Z")?;
+    let valid = m.branch(TRUE)?;
+    failure(m, "Illegal name ", 6)?;
+    m.join(&[empty, valid])?;
+    m.load(3)?;
+    m.text()?;
+    m.store(8, STR)?;
+    m.load(8)?;
+    m.static_call(ENV, "checkRelative", &[STR], "V")?;
+    m.load(6)?;
     m.call(STR, "isEmpty", &[], "Z")?;
     let named = m.branch(FALSE)?;
     let mut reserved = vec![];
@@ -428,7 +569,7 @@ fn resource(m: &mut Method) -> Result<()> {
         (".unjw-round", "equals"),
         (".unjw-sources", "equals"),
     ] {
-        m.load(6)?;
+        m.load(8)?;
         if op == "equals" {
             m.equals(name)?;
         } else {
@@ -439,67 +580,102 @@ fn resource(m: &mut Method) -> Result<()> {
     }
     let root = m.branch(0xa7)?;
     m.join(&reserved)?;
-    m.fail(FILER_ERROR, 6)?;
+    m.fail(FILER_ERROR, 8)?;
     m.join(&[named])?;
-    m.load(8)?;
-    folder(m, 5)?;
+    m.load(7)?;
+    folder(m, 6)?;
     m.concat()?;
     m.append("/")?;
-    m.store(8, STR)?;
+    m.store(7, STR)?;
     m.join(&[root])?;
+    m.load(7)?;
     m.load(8)?;
-    m.load(6)?;
     m.concat()?;
     m.ret(STR)
 }
-fn get_resource(m: &mut Method) -> Result<()> {
-    path(m, 4)?;
-    m.load(1)?;
-    m.constant(STANDARD, "SOURCE_PATH")?;
-    let other = m.branch(DIFFERENT)?;
-    m.model_field("inputs", INPUTS)?;
-    m.literal("source/")?;
+fn missing_module(m: &mut Method) -> Result<()> {
+    m.error(
+        FILER_ERROR,
+        "No module specified and the location is either a module-oriented location, \
+         or a multi-module output location.",
+    )
+}
+
+fn module_or_default(m: &mut Method, slot: u16) -> Result<()> {
+    m.load(slot)?;
+    let explicit = m.branch(NONNULL)?;
+    m.get("defaultModule", STR)?;
+    m.store(slot, STR)?;
+    m.join(&[explicit])
+}
+
+// Report the package and relative name supplied to Filer. The internal
+// /classpath path is only used to locate the resource in staged inputs.
+fn find_resource(m: &mut Method, package: u16, result: u16) -> Result<()> {
     m.load(4)?;
     m.constant(FILE_KIND, OTHER)?;
     m.call(INPUTS, "find", &[STR, STR, FILE_KIND], JAVA)?;
-    m.store(5, JAVA)?;
-    m.load(5)?;
+    m.store(result, JAVA)?;
+    m.load(result)?;
     let found = m.branch(NONNULL)?;
-    m.fail(NOT_FOUND, 4)?;
+    missing_resource(m, package)?;
     m.join(&[found])?;
-    m.load(5)?;
+    m.load(result)?;
     m.ret(JAVA)?;
-    m.end_scope(5);
-    m.join(&[other])?;
-    m.load(1)?;
-    m.constant(STANDARD, "CLASS_PATH")?;
-    let other = m.branch(DIFFERENT)?;
-    m.model_field("inputs", INPUTS)?;
-    m.literal("")?;
-    m.load(4)?;
-    m.constant(FILE_KIND, OTHER)?;
-    m.call(INPUTS, "lookup", &[STR, STR, FILE_KIND], JAVA)?;
-    m.ret(JAVA)?;
-    m.join(&[other])?;
+    m.end_scope(result as usize);
+    Ok(())
+}
+
+fn missing_resource(m: &mut Method, package: u16) -> Result<()> {
+    m.load(package)?;
+    m.interface(SEQ, "length", &[], "I")?;
+    let unnamed = m.branch(FALSE)?;
+    m.new_object(NOT_FOUND)?;
+    m.load(package)?;
+    m.text()?;
+    m.append("/")?;
+    m.load(3)?;
+    m.text()?;
+    m.concat()?;
+    m.throw_message(NOT_FOUND)?;
+    m.join(&[unnamed])?;
+    m.new_object(NOT_FOUND)?;
+    m.load(3)?;
+    m.text()?;
+    m.throw_message(NOT_FOUND)
+}
+
+fn get_resource(m: &mut Method) -> Result<()> {
+    path(m, 4, false)?;
+    for (location, prefix) in [("SOURCE_PATH", "source/"), ("CLASS_PATH", "")] {
+        m.load(1)?;
+        m.constant(STANDARD, location)?;
+        let other = m.branch(DIFFERENT)?;
+        m.model_field("inputs", INPUTS)?;
+        m.literal(prefix)?;
+        find_resource(m, 2, 5)?;
+        m.join(&[other])?;
+    }
     m.load(1)?;
     m.static_call(ENV, "moduleInput", &[LOCATION], "Z")?;
     let input = m.branch(TRUE)?;
+    m.load(1)?;
+    m.interface(LOCATION, "isOutputLocation", &[], "Z")?;
+    let output = m.branch(TRUE)?;
+    missing_resource(m, 2)?;
+    m.join(&[output])?;
     m.get("created", SET)?;
     m.load(4)?;
     m.interface(SET, "contains", &[OBJ], "Z")?;
     let readable = m.branch(FALSE)?;
-    m.fail(FILER_ERROR, 4)?;
+    failure(m, REOPEN, 4)?;
     m.join(&[readable])?;
-    m.new_object(FILE)?;
-    m.load(4)?;
-    m.init(FILE, &[STR])?;
-    m.call(FILE, "isFile", &[], "Z")?;
-    let exists = m.branch(TRUE)?;
-    m.fail(NOT_FOUND, 4)?;
-    m.join(&[exists])?;
+    // Output locations return a handle even if the file does not yet exist.
+    // Opening the stream performs the actual existence check.
     file(m, 4, false)?;
     m.join(&[input])?;
     split(m, 2, 5, 6)?;
+    module_or_default(m, 5)?;
     for (location, prefix) in [
         ("MODULE_SOURCE_PATH", "source/"),
         ("PATCH_MODULE_PATH", "patch/"),
@@ -512,10 +688,7 @@ fn get_resource(m: &mut Method) -> Result<()> {
         m.literal(prefix)?;
         m.load(5)?;
         m.concat()?;
-        m.load(4)?;
-        m.constant(FILE_KIND, OTHER)?;
-        m.call(INPUTS, "lookup", &[STR, STR, FILE_KIND], JAVA)?;
-        m.ret(JAVA)?;
+        find_resource(m, 6, 7)?;
         m.join(&[next])?;
     }
     let module = "UnjwModule";

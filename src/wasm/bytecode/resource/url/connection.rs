@@ -102,7 +102,7 @@ pub(in crate::wasm::bytecode) const HTTP_FIELDS: &[ValType] = &[
     PAYLOAD,
     ValType::I32,
 ];
-const STATE: u32 = FIELDS.len() as u32 + HTTP_FIELDS.len() as u32;
+pub(in crate::wasm::bytecode) const STATE: u32 = FIELDS.len() as u32 + HTTP_FIELDS.len() as u32;
 const STREAM: u32 = STATE + 1;
 const OUTPUT_STREAM: u32 = STREAM + 1;
 const AUTH: u32 = OUTPUT_STREAM + 1;

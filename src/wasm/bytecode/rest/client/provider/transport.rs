@@ -82,26 +82,56 @@ pub(super) fn close<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) ->
     Ok(())
 }
 
+// Bind the snapshot before timeouts, output streams, authentication retries
+// or redirects can establish the connection. Never change JSSE defaults.
+fn legacy_tls<R: Read + Seek>(client: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    use crate::wasm::{archive_runtime::Import, bytecode::resource::HTTP_URL_STATE};
+    let live = l.classes.load_builtin(Builtin::LiveHttpUrlConnection);
+    let ssl = l.classes.load_builtin(builtin("javax/net/ssl/SSLContext"));
+    c.extend([LocalGet(STATUS), If(EMPTY)]);
+    field(client, 1, CLIENT_REF, c);
+    c.extend([LocalTee(TMP), RefIsNull, I32Eqz, If(EMPTY), LocalGet(CONN)]);
+    l.type_test(live, c);
+    c.extend([I32Eqz, If(EMPTY)]);
+    throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
+    c.push(End);
+    field(live, HTTP_URL_STATE, CONN, c);
+    c.push(RefAsNonNull);
+    field(ssl, 0, TMP, c);
+    c.extend([
+        Call(l.import(Import::ConfigureHttpUrlTls)),
+        I32Eqz,
+        If(EMPTY),
+    ]);
+    throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
+    c.extend([End, End, End]);
+    Ok(())
+}
+
 fn options<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let client = l.classes.load_builtin(builtin(LIVE));
     let modern = l.classes.target_release() >= 11;
     // Never silently ignore a caller's TLS policy.
-    c.extend([
-        literal("https", l),
-        LocalGet(KEY),
-        v(
-            "java/lang/String",
-            "equalsIgnoreCase",
-            "(Ljava/lang/String;)Z",
-            l,
-        )?,
-        If(EMPTY),
-    ]);
-    for slot in (if modern { 2 } else { 1 })..=2 {
-        field(client, slot, CLIENT_REF, c);
-        c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
+    c.extend([LocalGet(STATUS), If(EMPTY)]);
+    field(client, 2, CLIENT_REF, c);
+    c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
+    throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
+    c.push(End);
+    if modern {
+        // Apply the JSSE getSocketFactory readiness check before the
+        // HttpClient builder can inspect the context. Leave HTTP alone.
+        let ssl = l.classes.load_builtin(builtin("javax/net/ssl/SSLContext"));
+        field(client, 1, CLIENT_REF, c);
+        c.extend([LocalTee(TMP), RefIsNull, I32Eqz, If(EMPTY)]);
+        field(ssl, 0, TMP, c);
+        c.extend([
+            RefAsNonNull,
+            Call(l.import(crate::wasm::archive_runtime::Import::TlsProtocols)),
+            I32Eqz,
+            If(EMPTY),
+        ]);
         throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
-        c.push(End);
+        c.extend([End, End]);
     }
     c.push(End);
     if !modern {
@@ -116,6 +146,7 @@ fn options<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<(
             )?,
             LocalSet(CONN),
         ]);
+        legacy_tls(client, l, c)?;
         for (slot, name) in [(3, "setConnectTimeout"), (4, "setReadTimeout")] {
             c.push(LocalGet(CONN));
             field(client, slot, CLIENT_REF, c);
@@ -369,7 +400,9 @@ pub(super) fn emit<R: Read + Seek>(
             )?,
         ]);
     }
-    c.extend([I32Or, I32Eqz, If(EMPTY)]);
+    // The last comparison is HTTPS. Reuse the status local until the
+    // response arrives, avoiding repeated checks on the same scheme.
+    c.extend([LocalTee(STATUS), I32Or, I32Eqz, If(EMPTY)]);
     throw(INVALID, l, c);
     c.push(End);
     let modern = l.classes.target_release() >= 11;

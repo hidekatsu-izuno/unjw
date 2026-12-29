@@ -1,5 +1,7 @@
-"""Record Linux guest pressure while a low-load command is running."""
+"""Schedule low-load commands and record Linux guest pressure."""
+import contextlib
 import datetime
+import fcntl
 import os
 from pathlib import Path
 import resource
@@ -8,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+import zlib
 
 
 def disk_reserves(root):
@@ -24,13 +27,17 @@ def disk_reserves(root):
         yield drive, 16
 
 
-def snapshot():
+def memory():
     mem = {}
     for line in Path("/proc/meminfo").read_text().splitlines():
         key, value = line.split(":", 1)
         if key in ("MemAvailable", "SwapFree", "Dirty", "Writeback"):
             mem[key] = int(value.split()[0]) // 1024
-    fields = [f"{key}_MiB={value}" for key, value in mem.items()]
+    return mem
+
+
+def snapshot():
+    fields = [f"{key}_MiB={value}" for key, value in memory().items()]
     for kind in ("cpu", "memory", "io"):
         path = Path("/proc/pressure") / kind
         if path.exists():
@@ -38,34 +45,135 @@ def snapshot():
     return " ".join(fields)
 
 
+def enough_headroom(mode):
+    # PSI "some" is the percentage of time at least one task was stalled.
+    if memory()["MemAvailable"] < (10 if mode == "build" else 6) * 1024:
+        return False
+    for kind, limit in (("memory", 1.0), ("io", 5.0)):
+        line = (Path("/proc/pressure") / kind).read_text().splitlines()[0]
+        if float(line.split()[1].split("=")[1]) >= limit:
+            return False
+    return True
+
+
+def try_lock(fd, byte):
+    try:
+        fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, byte)
+        return True
+    except BlockingIOError:
+        return False
+
+
+def can_overlap(mode):
+    try:
+        return enough_headroom(mode)
+    except (OSError, ValueError, IndexError, KeyError):
+        # Missing pressure data permits only serial execution.
+        return False
+
+
+@contextlib.contextmanager
+def admission(root, mode, key):
+    # Keep the original checkout flock for the primary slot. The second slot,
+    # test queue and output keys use byte locks on one stable inode outside
+    # target (cargo clean can replace it). All locks release on process exit.
+    with contextlib.ExitStack() as stack:
+        primary = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        stack.callback(os.close, primary)
+        state = stack.enter_context((root / ".low-load").open("a+b"))
+        if mode == "legacy":
+            # An older tools/low-load already acquired the checkout flock.
+            fcntl.lockf(state, fcntl.LOCK_EX, 1, 1)
+            yield False
+            return
+        if mode in ("build", "test"):
+            # A collision only serializes two unrelated jobs. The cli key
+            # protects tests that must see a single version of the shared CLI.
+            output = "cli" if mode == "build" else key
+            byte = 2 + zlib.crc32(os.fsencode(output))
+            fcntl.lockf(state, fcntl.LOCK_EX, 1, byte)
+        if mode == "test":
+            # Waiters already queued get a turn between long suite entries.
+            fcntl.lockf(state, fcntl.LOCK_EX, 1, 0)
+        else:
+            fcntl.flock(primary, fcntl.LOCK_EX)
+        if mode == "exclusive":
+            fcntl.lockf(state, fcntl.LOCK_EX, 1, 1)
+            yield False
+            return
+        while True:
+            # Serialize the pressure check and slot selection, not execution.
+            fcntl.flock(state, fcntl.LOCK_EX)
+            try:
+                main_free = True
+                if mode == "test":
+                    try:
+                        fcntl.flock(primary, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        main_free = False
+                test_free = try_lock(state, 1)
+                if (main_free and test_free) or ((main_free or test_free) and can_overlap(mode)):
+                    secondary = mode == "test" and test_free
+                    if secondary:
+                        fcntl.flock(primary, fcntl.LOCK_UN)
+                    if not secondary:
+                        fcntl.lockf(state, fcntl.LOCK_UN, 1, 1)
+                    break
+                if mode == "test":
+                    fcntl.flock(primary, fcntl.LOCK_UN)
+                fcntl.lockf(state, fcntl.LOCK_UN, 1, 1)
+            finally:
+                fcntl.flock(state, fcntl.LOCK_UN)
+            time.sleep(0.25)
+        if mode == "test":
+            fcntl.lockf(state, fcntl.LOCK_UN, 1, 0)
+        yield secondary
+
+
 def main():
     root = Path(os.environ["UNJW_LOW_LOAD_ROOT"])
+    args = sys.argv[1:]
+    mode, key = "legacy", "-"
+    if args[0] == "--schedule":
+        mode, key, args = args[1], args[2], args[3:]
+    if mode == "test" and Path(command_args(args)[0]).name == "cargo":
+        print("low-load: Cargo cannot run in an isolated test slot", file=sys.stderr)
+        return 2
     try:
-        volumes = list(disk_reserves(root))
-        for path, reserve in volumes:
-            free = shutil.disk_usage(path).free / 2**30
-            if free < reserve:
-                print(f"low-load: {path} has {free:.2f} GiB free "
-                      f"(minimum {reserve} GiB). Command not started.", file=sys.stderr)
-                return 75
+        with admission(root, mode, key) as secondary:
+            return run(root, args, secondary)
     except OSError as exc:
         print(f"low-load: {exc}", file=sys.stderr)
         return 75
-    # Select from the inherited mask, which may be sparse or contain just one CPU.
-    cpus = sorted(os.sched_getaffinity(0))[:4]
-    os.sched_setaffinity(0, cpus)
-    os.environ["CARGO_BUILD_JOBS"] = "1"
-    os.environ["RAYON_NUM_THREADS"] = str(len(cpus))
-    log = root / "target" / "low-load.log"
+
+
+def command_args(args):
     # Avoid storing arbitrary arguments, paths or environment variables.
-    args = sys.argv[1:]
     if Path(args[0]).name == "env":
         # Recognize env NAME=value ... bash tests/example.sh without logging values.
         index = 1
         while index < len(args) and "=" in args[index]:
             index += 1
         if index < len(args) and not args[index].startswith("-"):
-            args = args[index:]
+            return args[index:]
+    return args
+
+
+def run(root, argv, secondary):
+    volumes = list(disk_reserves(root))
+    for path, reserve in volumes:
+        free = shutil.disk_usage(path).free / 2**30
+        if free < reserve:
+            print(f"low-load: {path} has {free:.2f} GiB free "
+                  f"(minimum {reserve} GiB). Command not started.", file=sys.stderr)
+            return 75
+    allowed = sorted(os.sched_getaffinity(0))
+    cpus = (allowed[4:6] or allowed[-2:]) if secondary else allowed[:4]
+    os.sched_setaffinity(0, cpus)
+    os.environ["CARGO_BUILD_JOBS"] = "1"
+    os.environ["RAYON_NUM_THREADS"] = str(len(cpus))
+    log = root / "target" / "low-load.log"
+    args = command_args(argv)
     command = Path(args[0]).name
     if command in ("bash", "sh") and len(args) > 1 and args[1].endswith(".sh"):
         command = Path(args[1]).name
@@ -97,9 +205,9 @@ def main():
             # Diagnostics must not change the command's result.
             pass
 
-    record(f"start cpus={len(cpus)}")
+    record(f"start cpus={len(cpus)} slot={2 if secondary else 1}")
     try:
-        child = subprocess.Popen(sys.argv[1:])
+        child = subprocess.Popen(argv)
     except OSError as exc:
         print(exc, file=sys.stderr)
         record("spawn-failed")

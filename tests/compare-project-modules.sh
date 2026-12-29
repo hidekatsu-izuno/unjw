@@ -43,7 +43,7 @@ public class Check extends AbstractProcessor {
             for (ModuleElement m : el.getAllModuleElements())
                 names.add(m.isUnnamed() ? "<unnamed>" : m.getQualifiedName().toString());
             System.out.println("MOD resolved "+names);
-            for (String target : List.of("left/Unpackaged","missing/p.X","java.base/p.X","unknown.X")) {
+            for (String target : List.of("left/Unpackaged","missing/p.X","java.base/p.X","unknown.X","left/shared.App","right/shared.App","right/gated.Token")) {
                 try {
                     processingEnv.getFiler().createSourceFile(target);
                     System.out.println("MOD created "+target);
@@ -142,7 +142,7 @@ for module in left right; do
     grep -qx "$module/shared/Generated.class" entries
     unzip -p build/app.jar "$module/shared/data.txt" | cmp "reference/$module/shared/data.txt" -
 done
-# Initial source names are reserved globally, even when the other
+# Unique initial source names are reserved globally, even when the other
 # module is unreadable and cannot supply the unresolved annotation.
 echo 'package shared; public @interface Late {}' >src/main/java/right/shared/Late.java
 if javac -J-Duser.language=en --release "$release" --module-source-path src/main/java -processorpath "$base.jar" \

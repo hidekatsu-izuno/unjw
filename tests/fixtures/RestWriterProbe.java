@@ -180,7 +180,12 @@ public class RestWriterProbe {
             }).register(new ReaderInterceptor() {
                 public Object aroundReadFrom(ReaderInterceptorContext ctx) throws IOException {
                     if (!"ok".equals(ctx.getProperty("written"))) throw new AssertionError("chain properties");
-                    ctx.setInputStream(new ByteArrayInputStream(new byte[] {65, 66}));
+                    if (ctx.getType() == String.class) {
+                        ctx.setMediaType(MediaType.valueOf("text/plain;charset=ISO-8859-1"));
+                        ctx.setInputStream(new ByteArrayInputStream(new byte[] {(byte) 0xe9}));
+                    } else {
+                        ctx.setInputStream(new ByteArrayInputStream(new byte[] {65, 66}));
+                    }
                     return ctx.proceed();
                 }
             });
@@ -189,6 +194,8 @@ public class RestWriterProbe {
                 byte[] response = binary.invoke(byte[].class);
                 if (response.length != 2 || response[1] != 66) throw new AssertionError("binary chain");
             }
+            if (!"é".equals(binary.invoke(String.class)))
+                throw new AssertionError("intercepted response charset");
             wrapped.register(new WriterInterceptor() {
                 public void aroundWriteTo(WriterInterceptorContext ctx) throws IOException {
                     ctx.getOutputStream().write('!');

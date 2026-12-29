@@ -429,7 +429,7 @@ fn resolve_with_kinds<R: Read + Seek>(
         let mut rules = |site: &Site| {
             site.rules
                 .iter()
-                .map(|rule| bind(&rule.name, &rule.attributes, &bean.package, false, l))
+                .map(|rule| bind(&rule.name, &rule.attributes, &rule.package, false, l))
                 .collect::<Option<Vec<_>>>()
         };
         let mut bound = Bound {

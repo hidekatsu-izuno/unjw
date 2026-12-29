@@ -58,6 +58,7 @@ impl Locals {
             Op::Store(_, slot) => {
                 let mut stack = before;
                 let value = match before.last() {
+                    Some((pc, Op::InvokeDynamic(_))) => Some(Binding::Result(*pc)),
                     Some((pc, Op::Call { method, .. }))
                         if !class_accessor(method)
                             && method.descriptor.ends_with(")Ljava/lang/String;") =>

@@ -597,6 +597,19 @@ pub(super) fn link<T: 'static>(
     runtime: fn(&mut T) -> &mut Runtime,
     wasi: WasiAccess<T>,
 ) -> Result<()> {
+    // Late class and reflection images create a fresh linker. Preserve the
+    // deployment's request context and Servlet imports only for Servlet stores.
+    #[cfg(feature = "compiler")]
+    {
+        use super::binary_servlet as servlet;
+        if let Some(host) = (linker as &mut dyn std::any::Any)
+            .downcast_mut::<Linker<servlet::Host>>()
+        {
+            link_with_exchange(host, servlet::runtime, None, servlet::exchange)?;
+            return servlet::link_servlet(host)
+                .map_err(|error| wasmtime::Error::msg(error.to_string()));
+        }
+    }
     link_with_exchange(linker, runtime, wasi, |_| None)
 }
 

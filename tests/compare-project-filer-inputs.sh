@@ -22,11 +22,25 @@ public class Check extends AbstractProcessor {
     void resource(StandardLocation loc,String pkg,String file) {
         try {
             FileObject input=processingEnv.getFiler().getResource(loc,pkg,file);
+            if (file.equals("Service.class")) {
+                System.out.println("INPUT java "+(input instanceof JavaFileObject));
+                System.out.println("INPUT timestamp "+(input.getLastModified()>0));
+                for (int op=0;op<2;op++) {
+                    try {
+                        if (op==0) input.openOutputStream(); else input.openWriter();
+                        throw new AssertionError("writable input");
+                    } catch (IllegalStateException ex) {
+                        System.out.println("INPUT access "+op+" "+ex.getMessage());
+                    }
+                }
+                System.out.println("INPUT delete "+input.delete());
+            }
             try (InputStream in=input.openInputStream()) {
                 System.out.println("INPUT "+loc+" "+pkg+" "+file+" "+in.read());
             }
         } catch (Exception ex) {
-            System.out.println("INPUT "+loc+" "+pkg+" "+file+" "+ex.getClass().getSimpleName());
+            String detail=ex instanceof FilerException || ex instanceof FileNotFoundException ? " "+ex.getMessage() : "";
+            System.out.println("INPUT "+loc+" "+pkg+" "+file+" "+ex.getClass().getSimpleName()+detail);
         }
     }
     public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
@@ -41,6 +55,8 @@ public class Check extends AbstractProcessor {
         resource(StandardLocation.MODULE_PATH,"lib.api","data.txt");
         resource(StandardLocation.SYSTEM_MODULES,"java.base/java.lang","String.class");
         resource(StandardLocation.CLASS_PATH,"lib.api","data.txt");
+        resource(StandardLocation.CLASS_PATH,"","absent.txt");
+        resource(StandardLocation.SOURCE_PATH,"lib.api","absent.txt");
         resource(StandardLocation.CLASS_PATH,"probe","data.txt");
         var el=processingEnv.getElementUtils();
         var type=el.getTypeElement(el.getModuleElement("library"),"lib.api.Service");

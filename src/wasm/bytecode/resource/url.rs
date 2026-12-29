@@ -12,6 +12,7 @@ mod parts;
 mod retry;
 pub(in crate::wasm::bytecode) use connection::FIELDS as URL_CONNECTION_FIELDS;
 pub(in crate::wasm::bytecode) use connection::HTTP_FIELDS as HTTP_URL_CONNECTION_FIELDS;
+pub(in crate::wasm::bytecode) use connection::STATE as HTTP_URL_STATE;
 pub(in crate::wasm::bytecode) use connection::connection_field;
 pub(in crate::wasm::bytecode) use retry::FIELDS as HTTP_RETRY_FIELDS;
 

@@ -48,7 +48,9 @@ pub(super) fn link<T: 'static>(
         Import::JavaCompilerOption.name(),
         |mut caller: Caller<'_, T>, option: GuestArray, release: i32| {
             let option = String::from_utf16_lossy(&units(&mut caller, &option)?);
-            let count = if matches!(option.as_str(), "-proc:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none") {
+            let count = if matches!(option.as_str(), "-proc:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none")
+                || (release >= 12 && option == "--enable-preview")
+            {
                 0
             } else if matches!(option.as_str(), "-source" | "-target") {
                 1
@@ -495,6 +497,7 @@ struct Arguments<'a> {
     source_path: Option<&'a str>,
     implicit_classes: Option<bool>,
     quiet: bool,
+    preview: bool,
     warnings_as_errors: bool,
     module_path: Option<&'a str>,
     module_roots: Vec<&'a str>,
@@ -534,6 +537,7 @@ impl<'a> Arguments<'a> {
             source_path: None,
             implicit_classes: None,
             quiet: false,
+            preview: false,
             warnings_as_errors: false,
             module_path: None,
             module_roots: Vec::new(),
@@ -625,6 +629,9 @@ impl<'a> Arguments<'a> {
                     arguments.source = arguments.target;
                     arguments.platform = arguments.target;
                 }
+                "--enable-preview" if release.release() >= 12 && inline.is_none() => {
+                    arguments.preview = true;
+                }
                 "-proc:none" => {}
                 "-implicit:none" => arguments.implicit_classes = Some(false),
                 "-implicit:class" => arguments.implicit_classes = Some(true),
@@ -640,6 +647,12 @@ impl<'a> Arguments<'a> {
         }
         if explicit_release && explicit_levels {
             return Err(Failure::usage("--release cannot be combined with -source or -target"));
+        }
+        if arguments.preview && arguments.source != release {
+            return Err(Failure::usage(format!(
+                "invalid source release {} with --enable-preview\n  (preview language features are only supported for release {})",
+                arguments.source.release(), release.release()
+            )));
         }
         if command {
             arguments.validate_levels()?;
@@ -913,7 +926,7 @@ fn load_class_path(
                     model.input("", &path, &[]);
                 }
                 class_path
-                    .add_class_directory(&files, reader, false)
+                    .add_class_directory(&files, reader, arguments.preview)
                     .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:#}"))?;
                 continue;
             }
@@ -928,7 +941,7 @@ fn load_class_path(
             model.input("", &path, &archive.units()[0].entries);
         }
         class_path
-            .add_archive(archive, Location::ClassPath, reader, false)
+            .add_archive(archive, Location::ClassPath, reader, arguments.preview)
             .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:#}"))?;
     }
     let module_paths: Vec<_> = match arguments.module_path {

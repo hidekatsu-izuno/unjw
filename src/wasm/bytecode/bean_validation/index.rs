@@ -118,13 +118,7 @@ pub(super) fn xml_text<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
     let array = l.classes.load("[Ljava/lang/Object;")?;
     let (string, init) =
         collections::constructor(0, Builtin::String, "([BIILjava/lang/String;)V", l)?;
-    let read = static_call(
-        l.builtin_instance(B(Engine)),
-        B(DescriptorImpl),
-        "unjwXmlInteger",
-        XML_INTEGER,
-        l,
-    )?;
+    let read = descriptor_call("unjwXmlInteger", XML_INTEGER, l)?;
     c.extend([
         W::LocalGet(0),
         W::RefIsNull,
@@ -179,13 +173,7 @@ pub(super) fn text_value<R: Read + Seek>(
     c.extend([
         W::I32Const(offset),
         W::Call(concat::word(default, l)),
-        W::Call(static_call(
-            l.builtin_instance(B(Engine)),
-            B(DescriptorImpl),
-            "unjwXmlText",
-            XML_TEXT,
-            l,
-        )?),
+        W::Call(descriptor_call("unjwXmlText", XML_TEXT, l)?),
     ]);
     Ok(())
 }
@@ -199,13 +187,7 @@ pub(super) fn integer_value<R: Read + Seek>(
     c.extend([
         W::I32Const(offset),
         W::I32Const(default),
-        W::Call(static_call(
-            l.builtin_instance(B(Engine)),
-            B(DescriptorImpl),
-            "unjwXmlInteger",
-            XML_INTEGER,
-            l,
-        )?),
+        W::Call(descriptor_call("unjwXmlInteger", XML_INTEGER, l)?),
     ]);
     Ok(())
 }

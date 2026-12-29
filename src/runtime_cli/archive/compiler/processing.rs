@@ -18,6 +18,7 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
     let mut inputs = Vec::new();
     let mut classes = std::collections::BTreeMap::<String, Vec<_>>::new();
     let multi = args.iter().any(|s| s == "-XDunjw-multi");
+    let preview = args.iter().any(|s| s == "--enable-preview");
     for arg in args {
         if let Some(path) = arg
             .strip_prefix("/classes/")
@@ -46,7 +47,7 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
         }
         let mut cp = ClassPath::default();
         cp.retain_processor_metadata();
-        cp.add_class_directory(&classes, JavaVersion::Java25, false)?;
+        cp.add_class_directory(&classes, JavaVersion::Java25, preview)?;
         cp.processor_declarations(&mut data, None);
     }
     if inputs.iter().any(|p| p.ends_with(".java")) {

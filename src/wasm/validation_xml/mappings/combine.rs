@@ -2,7 +2,7 @@
 //! declarations of a member. Both the linker and the runtime use this order.
 use super::*;
 
-type Identity<'a> = (&'a str, bool, Vec<(&'a str, &'a [Input])>);
+type Identity<'a> = (&'a str, &'a str, bool, Vec<(&'a str, &'a [Input])>);
 
 impl Rule {
     pub(super) fn fixed(&self) -> bool {
@@ -21,6 +21,7 @@ impl Rule {
             .unwrap_or_default();
         (
             &self.name,
+            &self.package,
             !keys.is_empty(),
             self.attributes
                 .iter()

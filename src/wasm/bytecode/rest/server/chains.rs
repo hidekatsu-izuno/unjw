@@ -9,38 +9,7 @@ pub(super) fn index<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    let mut targets = Vec::new();
-    let candidates = contracts::candidates(api, l);
-    for (_, name, _) in candidates.iter() {
-        if contracts::provider_info(name, l)?.client_only {
-            continue;
-        }
-        let Some(file) = l.classes.bean_file(name) else {
-            continue;
-        };
-        let mut bindings = Vec::new();
-        for a in file.runtime_annotations(|_| true)? {
-            let Some(ty) = a
-                .descriptor
-                .strip_prefix('L')
-                .and_then(|s| s.strip_suffix(';'))
-            else {
-                continue;
-            };
-            let Some(annotation) = l.classes.bean_file(ty) else {
-                continue;
-            };
-            if !annotation
-                .runtime_annotations(|d| d == "Ljakarta/ws/rs/NameBinding;")?
-                .is_empty()
-            {
-                bindings.push(ty.to_owned());
-            }
-        }
-        if !bindings.is_empty() {
-            targets.push((name, bindings));
-        }
-    }
+    let targets = contracts::bound_providers(api, l)?;
     if targets.is_empty() {
         return Ok(());
     }
@@ -128,15 +97,10 @@ pub(super) fn index<R: Read + Seek>(
         v(CLASS, "getName", STR, l)?,
         LocalSet(19), // route discovery has finished using this scratch slot
     ]);
-    for (name, bindings) in targets {
-        c.extend([
-            LocalGet(19),
-            lit(&name.replace('/', "."), l),
-            Call(l.string_equals()),
-            If(E),
-        ]);
+    for (name, bindings) in targets.iter() {
+        c.extend([LocalGet(19), lit(name, l), Call(l.string_equals()), If(E)]);
         for binding in bindings {
-            let ty = l.classes.load(&binding)?;
+            let ty = l.classes.load(binding)?;
             let mirror = Call(l.class_mirror(ty).1);
             let get = "(Ljava/lang/Class;)Ljava/lang/annotation/Annotation;";
             c.push(LocalGet(11));
@@ -224,24 +188,40 @@ pub(super) fn prepare<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    let map = l.classes.load_builtin(builtin(MAP));
+    let api = match slot {
+        WRITE_CHAIN => Some(WRITE),
+        READ_CHAIN => Some(READ),
+        12 => Some(filters::FILTER),
+        13 => Some(outgoing::FILTER),
+        filters::EARLY => None,
+        _ => unreachable!(),
+    };
     field(id, slot, 0, c);
-    c.push(LocalTee(ACTIVE_CHAIN));
-    l.type_test(map, c);
+    // index() stores a map for every non-null name-bound chain. Otherwise
+    // the field holds the original list, including pre-matching filters.
+    if let Some(api) = api
+        && !contracts::bound_providers(api, l)?.is_empty()
+    {
+        c.extend([
+            LocalTee(ACTIVE_CHAIN),
+            RefIsNull,
+            If(BlockType::Result(PAYLOAD)),
+            NULL,
+            Else,
+            LocalGet(ACTIVE_CHAIN),
+            LocalGet(3),
+            RefIsNull,
+            If(BlockType::Result(PAYLOAD)),
+            NULL,
+            Else,
+            LocalGet(2),
+            End,
+            v(MAP, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", l)?,
+            End,
+        ]);
+    }
     c.extend([
-        If(E),
-        LocalGet(ACTIVE_CHAIN),
-        LocalGet(3),
-        RefIsNull,
-        If(BlockType::Result(PAYLOAD)),
-        NULL,
-        Else,
-        LocalGet(2),
-        End,
-        v(MAP, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", l)?,
-        LocalSet(ACTIVE_CHAIN),
-        End,
-        LocalGet(ACTIVE_CHAIN),
+        LocalTee(ACTIVE_CHAIN),
         RefIsNull,
         I32Eqz,
         If(E),

@@ -12,7 +12,7 @@ if (( $# == 0 )); then
         BlockingDequeContractProbe ThreadRandomStreamsProbe ConcurrentMapRangeProbe ConcurrentQueueBulkProbe \
         SqlDiagnosticsProbe LinkedTransferQueueProbe TransferIteratorProbe SubmissionPublisherProbe SwitchBootstrapProbe BufferPoolProbe ReflectDeclarationsProbe StringConcatFactoryProbe ModuleCompositionProbe ModuleTextProbe ModuleBindProbe ModuleExportsProbe ModuleLayerProbe \
         ModuleControllerProbe LockConditionsProbe LoggingManagerProbe LoggingHandlersProbe LoggingDestinationProbe \
-        ZoneCustomRulesProbe ZoneHistoryProbe ZoneProviderProbe ZoneSavingsProbe \
+        SerializedZoneProbe ZoneCustomRulesProbe ZoneHistoryProbe ZoneProviderProbe ZoneSavingsProbe \
         ClassFileEnumsProbe DynamicBuildProbe MemberBuildProbe ClassBuildProbe CustomAttributeProbe ClassReaderProbe ClassFileDebugOptionsProbe ClassFileOptionsProbe ClassFilePoolProbe CryptoRemainingProbe EncryptedOidProbe \
         NullCipherProbe CipherStreamsProbe CryptoProviderProbe XmlDsigSpecProbe XmlKeyInfoProbe
     if [[ ${UNJW_TEST_LOG_SOCKET:-0} == 1 ]]; then

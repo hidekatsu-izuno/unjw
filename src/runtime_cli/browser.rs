@@ -17,6 +17,7 @@ use hyper::{
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
+use openssl::base64;
 use unjw::wasm::archive_runtime as abi;
 use std::{
     convert::Infallible,
@@ -706,7 +707,7 @@ async fn session(
         // One atomic report can include both axes and fractional weights.
         let message = match messages.push(chunk, Some(384 * 1024), None, false) {
             Ok(None) => continue,
-            Ok(value) => value,
+            Ok(Some(value)) => value,
             Err(code) => Close(code, String::new()),
         };
         match message {

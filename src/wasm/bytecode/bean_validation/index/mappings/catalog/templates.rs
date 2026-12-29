@@ -59,6 +59,7 @@ enum Name {
     Constraint,
     ShortConstraint,
     Member,
+    Element,
     Parameter,
 }
 
@@ -77,12 +78,14 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
     let tag_name = attr.split_ascii_whitespace().next()?;
     let key = attr.split_ascii_whitespace().last()?;
     if short.is_some() {
-        return (tag_name == "constraint" && key == "annotation").then_some(Name::ShortConstraint);
+        return (matches!(tag_name, "constraint" | "constraint-definition") && key == "annotation")
+            .then_some(Name::ShortConstraint);
     }
     match (tag_name, key) {
+        ("element", "name") => Some(Name::Element),
         ("parameter", "type") => Some(Name::Parameter),
         ("bean", "class") => Some(Name::Bean),
-        ("constraint", "annotation") => Some(Name::Constraint),
+        ("constraint" | "constraint-definition", "annotation") => Some(Name::Constraint),
         ("field" | "getter" | "method", "name") => Some(Name::Member),
         _ => None,
     }
@@ -90,7 +93,7 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
 
 fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
     let nested = suffix.trim_start().starts_with("</value>");
-    let element = if nested {
+    let (element, single) = if nested {
         let (_, child) = prefix
             .trim_end()
             .strip_suffix("<value>")?
@@ -98,17 +101,23 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
         if child.contains("</element>") {
             return None;
         }
-        child.split_once('>')?.0
+        let (attrs, previous) = child.split_once('>')?;
+        let next = suffix.trim_start().strip_prefix("</value>")?.trim_start();
+        (
+            attrs,
+            previous.trim().is_empty() && next.starts_with("</element>"),
+        )
     } else {
         if !suffix.trim_start().starts_with("</element>") {
             return None;
         }
-        prefix
+        let attrs = prefix
             .trim_end()
             .strip_suffix('>')?
             .rsplit_once('<')?
             .1
-            .strip_prefix("element")?
+            .strip_prefix("element")?;
+        (attrs, true)
     };
     let key = element
         .trim_start()
@@ -117,7 +126,9 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
         .strip_prefix('=')?
         .trim()
         .trim_matches(['"', '\'']);
-    if nested && key != "flags" {
+    // A scalar can use either text or exactly one nested value.
+    // Only the flags array can have earlier or later siblings.
+    if !single && key != "flags" {
         return None;
     }
     // Legal placeholders for the linker only. Every active slot is
@@ -160,8 +171,9 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
     match key {
         "flags" if standard(&["Pattern", "Email"]) => Some("UNIX_LINES"),
         "regexp" if standard(&["Pattern", "Email"]) => Some(".*"),
-        "min" | "integer" | "fraction" => Some("0"),
-        "max" => Some("2147483647"),
+        "min" if standard(&["Size"]) => Some("0"),
+        "integer" | "fraction" if standard(&["Digits"]) => Some("0"),
+        "max" if standard(&["Size"]) => Some("2147483647"),
         "inclusive" if standard(&["DecimalMin", "DecimalMax"]) => Some("true"),
         "value" if standard(&["Min", "Max", "DecimalMin", "DecimalMax"]) => Some("0"),
         _ => None,
@@ -247,7 +259,10 @@ fn expand<R: Read + Seek>(
         {
             // Do not interpret unrelated string literals as type names or
             // standard constraints. Use actual arguments at the call site.
-            if matches!(kind, Name::Parameter | Name::ShortConstraint) {
+            if matches!(
+                kind,
+                Name::Parameter | Name::ShortConstraint | Name::Element
+            ) {
                 return;
             }
             // Never generate a cross product of possible owners and members.
@@ -302,6 +317,30 @@ fn expand<R: Read + Seek>(
 #[cfg(test)]
 mod tests {
     use super::placeholder;
+
+    #[test]
+    fn scalar_slots_require_one_value_and_the_builtin_constraint() {
+        let prefix = "<constraint annotation='jakarta.validation.constraints.Size'><element name='min'> <value>";
+        let end = "</value> </element>";
+        assert_eq!(placeholder(prefix, end), Some("0"));
+        assert_eq!(
+            placeholder(
+                &prefix.replace("jakarta.validation.constraints", "app"),
+                end
+            ),
+            None
+        );
+        assert_eq!(
+            placeholder(prefix, "</value><value>2</value></element>"),
+            None
+        );
+        assert_eq!(placeholder(&format!("{prefix}1</value><value>"), end), None);
+        let flags = prefix.replace("Size", "Pattern").replace("min", "flags");
+        assert_eq!(
+            placeholder(&flags, "</value><value>DOTALL</value></element>"),
+            Some("UNIX_LINES")
+        );
+    }
 
     #[test]
     fn standard_slots_follow_the_mapping_package() {

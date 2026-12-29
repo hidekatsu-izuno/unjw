@@ -1,9 +1,20 @@
 # Local development
 
 On Linux and WSL, run builds, tests and application comparisons through
-`tools/low-load` from this checkout. It serializes heavy commands across
-sessions and allows one heavy command at a time to use up to four logical
-CPUs. Leave Cargo's single build job and the test thread limit to the wrapper.
+`tools/low-load` from this checkout. It schedules at most two jobs across sessions,
+with up to four logical CPUs in the primary slot and two in the test slot.
+Use plain `tools/low-load cargo build|check|test ...` for Cargo. Leave Cargo's
+single build job and the test thread limit to the wrapper.
+
+Use `tools/low-load --test OUTPUT_KEY COMMAND ...` only for independent
+tests with no build or shared writes. Use the same key for the same outputs
+across sessions. Use `cli` when the test must not overlap a Cargo rebuild of
+`target/debug/unjw`. Keep mixed commands, shared writers and size measurements
+exclusive (the default for other commands). For long JUnit runs, use
+`tools/low-load --each-test OUTPUT_KEY CLASS_LIST COMMAND ...` at top level.
+It appends each nonempty line as one argument and releases the slot between
+classes. Do not wrap the whole loop in another low-load command.
+
 Batch changes before rebuilding, reuse the CLI and run focused
 comparisons sequentially. Source inspection and editing may proceed in parallel.
 Use the shared target/debug/unjw directly. Avoid accumulating per-run
@@ -17,5 +28,6 @@ Choose a single relevant fixture unless a full comparison is required.
 
 ```sh
 tools/low-load cargo build --offline --locked --bin unjw
-tools/low-load bash tests/compare-agent-classes.sh
+tools/low-load --test cli bash tests/compare-agent-classes.sh
+tools/low-load --test scheduler-self-check bash tests/check-low-load.sh
 ```

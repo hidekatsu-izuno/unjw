@@ -70,6 +70,7 @@ public class JakartaAuthRegistryProbe extends HttpServlet {
         var ctx = getServletContext();
         var app = ctx.getVirtualServerName() + " " + ctx.getContextPath();
         Module module = new Module();
+        System.err.println("registry test: module registration");
         String id = f.registerServerAuthModule(module, ctx);
         var registration = f.getRegistrationContext(id);
         check(app.equals(registration.getAppContext()), "app context");
@@ -81,13 +82,16 @@ public class JakartaAuthRegistryProbe extends HttpServlet {
             check(f.getConfigProvider("HttpServlet", app, null) == provider, "preserved on error");
         }
         CallbackHandler handler = callbacks -> {};
+        System.err.println("registry test: config lookup");
         var config = provider.getServerAuthConfig("HttpServlet", app, handler);
         check(config.isProtected() && app.equals(config.getAppContext()), "config");
         Info info = new Info();
+        System.err.println("registry test: optional context");
         var optional = config.getAuthContextID(info);
         config.getAuthContext(optional, null, null);
         check(!module.mandatory && module.callback == handler, "optional");
         info.getMap().put("jakarta.security.auth.message.MessagePolicy.isMandatory", "TRUE");
+        System.err.println("registry test: required context");
         var required = config.getAuthContextID(info);
         check(!required.equals(optional), "scope");
         var context = config.getAuthContext(required, null, null);
@@ -96,6 +100,7 @@ public class JakartaAuthRegistryProbe extends HttpServlet {
         check(context.secureResponse(info, null) == AuthStatus.SEND_SUCCESS, "response");
         context.cleanSubject(info, null);
         check(module.calls == 3, "delegate");
+        System.err.println("registry test: module removal");
         f.removeServerAuthModule(ctx);
         check(f.getRegistrationContext(id) == null, "module removed");
         f.registerServerAuthModule(module, ctx);
@@ -117,6 +122,16 @@ public class JakartaAuthRegistryProbe extends HttpServlet {
     private static String global;
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        try {
+            exerciseRegistry(request, response);
+        } catch (Throwable failure) {
+            response.setStatus(500);
+            failure.printStackTrace();
+        }
+    }
+
+    private void exerciseRegistry(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        System.err.println("registry test: registry lookup");
         AuthConfigFactory f = AuthConfigFactory.getFactory();
         check(f != null && f == AuthConfigFactory.getFactory(), "singleton");
         if (request.getParameter("cleanup") != null) {
@@ -137,6 +152,7 @@ public class JakartaAuthRegistryProbe extends HttpServlet {
         } catch (AuthException failure) {
             throw new IOException(failure);
         }
+        System.err.println("registry test: listener notifications");
         Watch watch = new Watch();
         check(f.getConfigProvider("test", "app", watch) == null, "initial");
         f.getConfigProvider("test", new String("app"), watch);
@@ -167,6 +183,7 @@ public class JakartaAuthRegistryProbe extends HttpServlet {
         check(f.getConfigProvider("test", "app", null) == app, "restore app");
         check(f.removeRegistration(byApp) && f.getConfigProvider("test", "app", null) == layer, "restore layer");
         check(f.removeRegistration(byLayer) && watch.calls == 3, "one shot");
+        System.err.println("registry test: registration complete");
         response.getWriter().print("registered");
     }
 }

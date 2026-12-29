@@ -7,7 +7,6 @@ mod definition_tests;
 
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct Mapping {
-    pub package: String,
     pub ignore: bool,
     pub class: Option<Site>,
     pub sequence: Option<Vec<String>>,
@@ -37,6 +36,9 @@ pub(crate) struct Site {
 #[derive(Clone, PartialEq)]
 pub(crate) struct Rule {
     pub name: String,
+    // Only unresolved Class-valued attributes need the source document's
+    // package. Two mappings for the same bean may use different defaults.
+    pub package: Box<str>,
     pub attributes: Attributes,
 }
 
@@ -66,9 +68,21 @@ fn ignored(node: Node<'_>, default: bool) -> Option<bool> {
 
 fn constraint(node: Node<'_>, ns: &str, package: &str) -> Option<Rule> {
     let name = qualify(package, &node.view().get_attribute("annotation")?);
+    let attributes = read_attributes(node, ns, 0)?;
+    let standard = name.starts_with("jakarta/validation/constraints/");
+    let needs_package = attributes.keys().any(|key| match key.as_str() {
+        "message" => false,
+        "groups" | "payload" => true,
+        _ => !standard,
+    });
     Some(Rule {
         name,
-        attributes: read_attributes(node, ns, 0)?,
+        package: if needs_package {
+            package.into()
+        } else {
+            Box::default()
+        },
+        attributes,
     })
 }
 
@@ -170,6 +184,7 @@ fn nested_site(
             next = 1;
             rules.push(Rule {
                 name: "jakarta/validation/Valid".into(),
+                package: Box::default(),
                 attributes: BTreeMap::new(),
             });
         } else if next <= 1 && item.has_tag_name("convert-group") && value(item)?.is_empty() {
@@ -183,6 +198,7 @@ fn nested_site(
             }
             rules.push(Rule {
                 name: "jakarta/validation/groups/ConvertGroup".into(),
+                package: package.into(),
                 attributes,
             });
         } else {
@@ -219,7 +235,7 @@ fn parameter_type(package: &str, raw: &str) -> Option<String> {
     Some(descriptor)
 }
 
-fn executable(node: Node<'_>, ns: &str, bean: &mut Mapping) -> Option<()> {
+fn executable(node: Node<'_>, ns: &str, package: &str, bean: &mut Mapping) -> Option<()> {
     let mut key = if node.has_tag_name("constructor") {
         "<init>".to_string()
     } else {
@@ -236,19 +252,19 @@ fn executable(node: Node<'_>, ns: &str, bean: &mut Mapping) -> Option<()> {
     for child in elements(node, ns)? {
         if child.has_tag_name("parameter") && method.cross.is_none() && method.result.is_none() {
             key.push_str(&parameter_type(
-                &bean.package,
+                package,
                 &child.view().get_attribute("type")?,
             )?);
             method
                 .parameters
-                .push(site(child, ns, &bean.package, ignore, false)?);
+                .push(site(child, ns, package, ignore, false)?);
         } else if child.has_tag_name("cross-parameter")
             && method.cross.is_none()
             && method.result.is_none()
         {
-            method.cross = Some(site(child, ns, &bean.package, ignore, true)?);
+            method.cross = Some(site(child, ns, package, ignore, true)?);
         } else if child.has_tag_name("return-value") && method.result.is_none() {
-            method.result = Some(site(child, ns, &bean.package, ignore, false)?);
+            method.result = Some(site(child, ns, package, ignore, false)?);
         } else {
             return None;
         }
@@ -301,6 +317,15 @@ pub(in crate::wasm) fn parse(
     beans: &mut BTreeMap<String, Mapping>,
     definitions: &mut BTreeMap<String, Definition>,
 ) -> Option<()> {
+    parse_document(xml, beans, definitions, false)
+}
+
+fn parse_document(
+    xml: &str,
+    beans: &mut BTreeMap<String, Mapping>,
+    definitions: &mut BTreeMap<String, Definition>,
+    supplied: bool,
+) -> Option<()> {
     let doc = Document::parse(xml).ok()?;
     let root = doc.root_element();
     if !root.has_tag_name("constraint-mappings") {
@@ -335,7 +360,6 @@ pub(in crate::wasm) fn parse(
         }
         let name = qualify(&package, &node.view().get_attribute("class")?);
         let mut bean = Mapping {
-            package: package.clone(),
             ignore: ignored(node, true)?,
             ..Default::default()
         };
@@ -349,7 +373,7 @@ pub(in crate::wasm) fn parse(
             }
             last = tag;
             if tag >= 3 {
-                executable(item, &ns, &mut bean)?;
+                executable(item, &ns, &package, &mut bean)?;
                 continue;
             }
             if pos == 0 && item.has_tag_name("class") {
@@ -379,6 +403,18 @@ pub(in crate::wasm) fn parse(
             };
             if sites.insert(member, entry).is_some() {
                 return None;
+            }
+        }
+        if supplied {
+            for site in bean
+                .fields
+                .values_mut()
+                .chain(bean.getters.values_mut())
+                .chain(bean.methods.values_mut().flat_map(|method| {
+                    method.parameters.iter_mut().chain(method.result.iter_mut())
+                }))
+            {
+                site.deduplicate_constraints();
             }
         }
         if beans.insert(name, bean).is_some() {
@@ -653,6 +689,7 @@ impl Rule {
             return false;
         };
         self.name == other.name
+            && self.package == other.package
             && self.bounds(kinds).is_some()
             && other.bounds(kinds).is_some()
             && self
@@ -716,6 +753,10 @@ impl Site {
                 let optional = site.rules.len() > 1 && !rule.fixed();
                 let selected = if let Some(slots) = &aligned {
                     slots[i]
+                } else if site.rules.len() == input.rules.len() {
+                    // The ordered pass consumed every input rule. Equal
+                    // lengths imply no skips, including for repeated bounds.
+                    Some(&input.rules[i])
                 } else {
                     selected_rules.next_if(|other| {
                         std::ptr::eq(rule, *other) || rule.matches_bounds(other, kinds)
@@ -932,11 +973,45 @@ impl DefinitionChoices {
     }
 }
 
+impl Site {
+    // Compare full attribute values, not the shape used for dynamic slots.
+    // Identical linker placeholders may receive different values at runtime.
+    fn deduplicate_constraints(&mut self) {
+        if self.rules.len() <= 4 {
+            // Most sites have only one or two constraints. Keep their order
+            // without allocating a lookup table.
+            for i in (1..self.rules.len()).rev() {
+                if !self.rules[i].fixed() && self.rules[..i].contains(&self.rules[i]) {
+                    self.rules.remove(i);
+                }
+            }
+        } else {
+            let mut seen = BTreeSet::new();
+            let keep: Vec<_> = self
+                .rules
+                .iter()
+                .map(|rule| {
+                    rule.fixed() || seen.insert((&rule.name, &rule.package, &rule.attributes))
+                })
+                .collect();
+            let mut keep = keep.into_iter();
+            self.rules.retain(|_| keep.next().unwrap());
+        }
+        for child in self.containers.values_mut() {
+            child.deduplicate_constraints();
+        }
+    }
+}
+
 impl MappingSet {
     pub fn append(&mut self, bytes: &[u8]) -> bool {
+        self.parse_bytes(bytes, true)
+    }
+
+    fn parse_bytes(&mut self, bytes: &[u8], supplied: bool) -> bool {
         std::str::from_utf8(bytes)
             .ok()
-            .and_then(|xml| parse(xml, &mut self.beans, &mut self.definitions))
+            .and_then(|xml| parse_document(xml, &mut self.beans, &mut self.definitions, supplied))
             .is_some()
     }
 
@@ -944,7 +1019,7 @@ impl MappingSet {
     // streams still use append(), which rejects any duplicate bean.
     pub fn append_candidate(&mut self, bytes: &[u8]) -> bool {
         let mut document = Self::default();
-        if !document.append(bytes) {
+        if !document.parse_bytes(bytes, false) {
             return false;
         }
         if !self
@@ -1224,10 +1299,7 @@ fn extend<T: PartialEq>(
 
 impl Mapping {
     pub(in crate::wasm) fn compatible(&self, input: &Self) -> bool {
-        self.ignore == input.ignore
-            && self.package == input.package
-            && self.class == input.class
-            && self.sequence == input.sequence
+        self.ignore == input.ignore && self.class == input.class && self.sequence == input.sequence
     }
 
     pub(in crate::wasm) fn extend_members(&mut self, input: Self) {

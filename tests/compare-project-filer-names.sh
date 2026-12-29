@@ -32,6 +32,17 @@ public class Check extends AbstractProcessor {
         }
         System.out.println("NAME "+kind+" "+name+" "+result);
     }
+    void resource(StandardLocation location, String pkg, String name, boolean write) {
+        String result="accepted";
+        try {
+            Filer f=processingEnv.getFiler();
+            if (write) f.createResource(location,pkg,name);
+            else f.getResource(location,pkg,name);
+        } catch (IOException | IllegalArgumentException ex) {
+            result=ex.getClass().getSimpleName()+" "+ex.getMessage();
+        }
+        System.out.println("NAME "+location+" "+pkg+" ["+name+"] "+write+" "+result);
+    }
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
         if (env.processingOver()) return true;
         for (String name:List.of("p.Main","p.Other","p.Main.Nested","p.package-info","package-info",
@@ -41,6 +52,15 @@ public class Check extends AbstractProcessor {
             attempt("class",name);
         for (String name:List.of("x.y","bad-name","p.class","missing/p","java.base/p"))
             attempt("resource",name);
+        for (String file:List.of("",".","..","/root","../escape","sub/../x","sub/./x","sub//x",
+                "bad name","bad%xx","bad\\name","file:relative","%2Froot","sub/index.txt")) {
+            resource(StandardLocation.CLASS_OUTPUT,"p",file,true);
+            resource(StandardLocation.CLASS_PATH,"p",file,false);
+        }
+        resource(StandardLocation.CLASS_PATH,"missing/p","x",true);
+        resource(StandardLocation.CLASS_PATH,"bad-name","x",true);
+        resource(StandardLocation.MODULE_PATH,"bad-name","x",true);
+        resource(StandardLocation.MODULE_PATH,"missing/bad-name","x",false);
         return true;
     }
 }

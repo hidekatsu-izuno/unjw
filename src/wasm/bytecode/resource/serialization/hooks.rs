@@ -98,6 +98,7 @@ impl Kind {
                                 | open_wire::PARAMETER_INFO
                                 | open_wire::OPERATION_INFO
                                 | super::lambda::PROXY
+                                | Builtin::Serialization(super::Class::TimeProxy)
                                 | enum_set::PROXY
                                 | order::REVERSE_NATURAL
                                 | order::CASE_INSENSITIVE

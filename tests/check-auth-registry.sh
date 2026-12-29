@@ -10,8 +10,8 @@ classes="$work/app/WEB-INF/classes"
 mkdir -p "$classes"
 javac --release 17 -cp "$api" -d "$classes" tests/fixtures/JakartaAuthRegistryProbe.java
 jar cf "$work/auth.war" -C "$work/app" .
-"$cli" compile "$work/auth.war" -o "$work/auth.wasm"
-UNJW_CAPTURE_LINE=module-unregistered python3 tests/fixtures/serve_injection.py "$cli" "$work/auth.wasm" /registry '/registry?cleanup=1' >"$work/result"
+"$cli" wasm "$work/auth.war" -o "$work/auth.wasm"
+UNJW_REQUEST_TIMEOUT=${UNJW_REQUEST_TIMEOUT:-180} UNJW_CAPTURE_LINE=module-unregistered python3 tests/fixtures/serve_injection.py "$cli" "$work/auth.wasm" /registry '/registry?cleanup=1' >"$work/result"
 diff -u - "$work/result" <<'EXPECTED'
 registered
 removed

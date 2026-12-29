@@ -9,7 +9,7 @@ pub(super) fn xml_equal<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resu
     const MASK: u32 = 6;
     const HEADER: u32 = 7;
     let array = l.classes.load("[Ljava/lang/Object;")?;
-    let read = static_call(0, B(DescriptorImpl), "unjwXmlInteger", XML_INTEGER, l)?;
+    let read = descriptor_call("unjwXmlInteger", XML_INTEGER, l)?;
     c.extend([
         W::LocalGet(0),
         W::RefIsNull,

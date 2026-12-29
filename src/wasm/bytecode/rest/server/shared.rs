@@ -81,6 +81,9 @@ pub(super) fn construct<R: Read + Seek>(
         if ctor.args.iter().any(|&bit| bit != contexts::APPLICATION) {
             ensure_key(id, l, c)?;
         }
+        // Construct adapters share the reflective (receiver, arguments)
+        // signature. The adapter allocates the receiver itself.
+        c.push(NULL);
         for &bit in &ctor.args {
             argument(bit, l, c);
         }

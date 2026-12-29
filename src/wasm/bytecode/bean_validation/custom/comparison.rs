@@ -270,13 +270,7 @@ impl Condition {
                     W::I32Const(*right),
                     W::I32Const(i32::from(*regexp)),
                     W::I32Const(i32::from(*default)),
-                    W::Call(static_call(
-                        0,
-                        B(DescriptorImpl),
-                        "unjwXmlEqual",
-                        XML_EQUAL,
-                        l,
-                    )?),
+                    W::Call(descriptor_call("unjwXmlEqual", XML_EQUAL, l)?),
                 ]);
             }
             Self::Equal(pair) => {

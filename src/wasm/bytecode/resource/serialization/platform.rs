@@ -595,6 +595,7 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("archive", "I"), ("bean", "Ljava/lang/String;")],
             false,
         ),
+        Serialization(super::Class::TimeProxy) => (-7683839454370182990, &[], false),
         enum_set::PROXY => (
             362491234563181265,
             &[

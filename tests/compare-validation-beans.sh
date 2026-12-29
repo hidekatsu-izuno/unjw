@@ -48,7 +48,7 @@ compare_probe() {
         # Additional spec assertions cover cases where the reference
         # provider is order-dependent or traverses unrelated properties.
         case "$main" in
-            ValidationConfigurationStateProbe|ValidationStreamProbe|ValidationMappingProbe|ValidationMappingExecutableSelectionProbe|ValidationMappingVariantsProbe|ValidationTraversalProbe|ValidationTargetProbe|ValidationForwardProbe|ValidationRuntimeExtractorProbe)
+            ValidationConfigurationStateProbe|ValidationStreamProbe|ValidationMappingProbe|ValidationMappingCallProbe|ValidationMappingDefinitionProbe|ValidationMappingCombinedProbe|ValidationMappingExecutableSelectionProbe|ValidationMappingVariantsProbe|ValidationTraversalProbe|ValidationTargetProbe|ValidationForwardProbe|ValidationRuntimeExtractorProbe)
                 "${UNJW_CLI:-target/debug/unjw}" run --java-version "$version" "$work/app.jar" -- spec ;;
         esac
         diff -u "$work/expected" "$work/actual"

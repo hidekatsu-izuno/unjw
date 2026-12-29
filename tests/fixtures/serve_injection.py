@@ -45,7 +45,8 @@ with tempfile.TemporaryFile() as log:
                     raise RuntimeError("session ID did not change")
             body = response.read().decode()
             if response.status != 200:
-                raise RuntimeError((response.status, body))
+                details = os.pread(log.fileno(), 16384, max(0, os.fstat(log.fileno()).st_size - 16384))
+                raise RuntimeError((path, response.status, body, details.decode(errors="replace")))
             print(body.strip())
             conn.close()
     finally:

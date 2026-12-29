@@ -438,12 +438,14 @@ impl Deployment {
         let engine = module.engine().clone();
         let mut linker = Linker::new(&engine);
         #[cfg(feature = "compiler")]
-        archive::link_with_exchange(&mut linker, runtime, None, exchange)?;
+        archive::link(&mut linker, runtime, None)?;
         #[cfg(not(feature = "compiler"))]
         let image = cache.context("missing native image")?;
         #[cfg(not(feature = "compiler"))]
-        image.link_servlet(&mut linker)?;
-        link_servlet(&mut linker)?;
+        {
+            image.link_servlet(&mut linker)?;
+            link_servlet(&mut linker)?;
+        }
         if local {
             local::link_writers(&mut linker)?;
         }

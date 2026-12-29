@@ -391,6 +391,7 @@ impl Method<'_> {
     pub fn ret(&mut self, result: &str) -> Result<()> {
         match result {
             "V" => self.op(0xb1, 0, 0),
+            "J" => self.op(0xad, 2, 0),
             "Z" | "I" | "C" => self.op(0xac, 1, 0),
             _ => self.op(0xb0, 1, 0),
         }

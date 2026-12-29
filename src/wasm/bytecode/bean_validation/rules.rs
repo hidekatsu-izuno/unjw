@@ -73,13 +73,7 @@ pub(super) fn flag_array<'a, R: Read + Seek>(
     context(l, c)?;
     c.extend([
         W::I32Const(offset),
-        W::Call(static_call(
-            0,
-            B(DescriptorImpl),
-            "unjwXmlFlags",
-            XML_FLAGS,
-            l,
-        )?),
+        W::Call(descriptor_call("unjwXmlFlags", XML_FLAGS, l)?),
         W::End,
     ]);
     Ok(())
@@ -88,7 +82,7 @@ pub(super) fn flag_array<'a, R: Read + Seek>(
 // Both readers take the context and slot byte offset in arguments 0 and 1.
 // Only a marked regexp has a flag header immediately before its UTF-8 bytes.
 fn flag_header<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    let read = static_call(0, B(DescriptorImpl), "unjwXmlInteger", XML_INTEGER, l)?;
+    let read = descriptor_call("unjwXmlInteger", XML_INTEGER, l)?;
     c.extend([
         W::LocalGet(0),
         W::LocalGet(1),
@@ -136,13 +130,7 @@ pub(super) fn xml_flags<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resu
         W::I32Sub,
         W::LocalTee(2),
         W::I32Const(0),
-        W::Call(static_call(
-            0,
-            B(DescriptorImpl),
-            "unjwXmlInteger",
-            XML_INTEGER,
-            l,
-        )?),
+        W::Call(descriptor_call("unjwXmlInteger", XML_INTEGER, l)?),
         W::LocalTee(3),
         W::ArrayNewDefault(array),
         W::LocalSet(4),
@@ -222,13 +210,7 @@ pub(super) fn xml_pattern<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
         W::LocalGet(0),
         W::LocalGet(1),
         W::RefNull(NULL_REF),
-        W::Call(static_call(
-            0,
-            B(DescriptorImpl),
-            "unjwXmlText",
-            XML_TEXT,
-            l,
-        )?),
+        W::Call(descriptor_call("unjwXmlText", XML_TEXT, l)?),
     ]);
     flag_header(l, c)?;
     let bytes = l.classes.load("[B")?;
@@ -303,13 +285,7 @@ fn pattern<R: Read + Seek>(
             W::LocalGet(TEMP),
             W::I32Const(offset),
             W::I32Const(slot),
-            W::Call(static_call(
-                0,
-                B(DescriptorImpl),
-                "unjwXmlPattern",
-                XML_PATTERN,
-                l,
-            )?),
+            W::Call(descriptor_call("unjwXmlPattern", XML_PATTERN, l)?),
             W::Else,
         ]);
     }
@@ -800,9 +776,7 @@ pub(super) fn emit<R: Read + Seek>(
                     } else {
                         c.push(W::Call(concat::word(&bound, l)));
                     }
-                    c.push(W::Call(static_call(
-                        0,
-                        B(DescriptorImpl),
+                    c.push(W::Call(descriptor_call(
                         "unjwDecimalLimit",
                         DECIMAL_LIMIT,
                         l,

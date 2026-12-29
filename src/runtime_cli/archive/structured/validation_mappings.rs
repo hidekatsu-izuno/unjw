@@ -10,6 +10,9 @@ fn parse_set<T>(
     candidates: bool,
 ) -> Result<Option<abi::ValidationMappingSet>> {
     let mut set = abi::ValidationMappingSet::default();
+    // The parser owns the decoded declarations. Reuse the transfer buffer
+    // across documents without exposing the tail of a longer previous XML.
+    let mut data = Vec::new();
     for i in 0..array.len(&*caller)? {
         let value = array.get(&mut *caller, i)?;
         let Some(reference) = value.anyref().flatten() else {
@@ -19,12 +22,15 @@ fn parse_set<T>(
             return Ok(None);
         };
         let view = GuestBytes::new(&*caller, &bytes, 0, bytes.len(&*caller)? as i32)?;
-        let mut data = vec![0; view.len()];
-        view.copy_to(&mut *caller, 0, &mut data)?;
+        if data.len() < view.len() {
+            data.resize(view.len(), 0);
+        }
+        let data = &mut data[..view.len()];
+        view.copy_to(&mut *caller, 0, data)?;
         let valid = if candidates {
-            set.append_candidate(&data)
+            set.append_candidate(data)
         } else {
-            set.append(&data)
+            set.append(data)
         };
         if !valid {
             return Ok(None);

@@ -61,8 +61,13 @@ pub(super) fn configure<R: Read + Seek>(
             "(Ljava/lang/String;)Ljavax/net/ssl/SSLContext;",
             l,
         )?),
-        LocalTee(context),
+        LocalSet(context),
     ]);
+    let legacy = l.classes.target_release() < 11;
+    if legacy {
+        native_legacy(id, slot, managers, context, l, c)?;
+    }
+    c.push(LocalGet(context));
     for index in [KEYS, TRUST] {
         if index == slot {
             c.push(LocalGet(managers));
@@ -71,9 +76,94 @@ pub(super) fn configure<R: Read + Seek>(
         }
     }
     c.extend([NULL,v(CTX,"init","([Ljavax/net/ssl/KeyManager;[Ljavax/net/ssl/TrustManager;Ljava/security/SecureRandom;)V",l)?]);
+    if legacy {
+        c.push(End);
+    }
     // Commit only after both the manager factory and SSLContext succeed.
     put(id, slot, [LocalGet(managers)], c);
     put(id, 1, [LocalGet(context)], c);
     c.push(LocalGet(0));
-    Ok(vec![PAYLOAD; 2])
+    let mut locals = vec![PAYLOAD; 2];
+    if legacy {
+        let handle = ValType::Ref(wasm_encoder::RefType::EXTERNREF);
+        locals.extend([PAYLOAD, handle, handle]);
+    }
+    Ok(locals)
+}
+
+// The Java 8 URL transport cannot drive guest handshake callbacks.
+// For the built-in single-manager factories initialize a native context
+// directly. Keep the public JSSE path for other providers and arrays.
+fn native_legacy<R: Read + Seek>(
+    id: u32,
+    slot: u32,
+    managers: u32,
+    context: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    use crate::wasm::{archive_runtime::Import, bytecode::crypto::Class};
+    let ctx = l.classes.load_builtin(builtin(CTX));
+    let scratch = context + 1;
+    c.extend([Block(EMPTY), Block(EMPTY)]);
+    field(ctx, 0, context, c);
+    c.extend([RefIsNull, BrIf(0)]);
+    for (index, kind, api, local) in [
+        (
+            TRUST,
+            Class::TrustManagerImpl,
+            "[Ljavax/net/ssl/TrustManager;",
+            context + 2,
+        ),
+        (
+            KEYS,
+            Class::KeyManagerImpl,
+            "[Ljavax/net/ssl/KeyManager;",
+            context + 3,
+        ),
+    ] {
+        if index == slot {
+            c.push(LocalGet(managers));
+        } else {
+            field(id, index, 0, c);
+        }
+        l.classes.load(api)?;
+        let array = l.classes.reference_array().expect("manager array");
+        let manager = l.classes.load_builtin(Builtin::Crypto(kind));
+        c.extend([
+            LocalTee(scratch),
+            RefIsNull,
+            I32Eqz,
+            If(EMPTY),
+            LocalGet(scratch),
+            cast(array),
+            ArrayLen,
+            I32Const(1),
+            I32Ne,
+            BrIf(1),
+            LocalGet(scratch),
+            cast(array),
+            I32Const(0),
+            ArrayGet(array),
+            LocalTee(scratch),
+        ]);
+        l.type_test(manager, c);
+        c.extend([I32Eqz, BrIf(1)]);
+        field(manager, 0, scratch, c);
+        c.extend([LocalTee(local), RefIsNull, BrIf(1), End]);
+    }
+    field(ctx, 0, context, c);
+    c.extend([
+        RefAsNonNull,
+        LocalGet(context + 2),
+        LocalGet(context + 2),
+        RefIsNull,
+        I32Eqz,
+        LocalGet(context + 3),
+        Call(l.import(Import::TlsInitManagers)),
+        If(EMPTY),
+    ]);
+    throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
+    c.extend([End, Br(1), End]);
+    Ok(())
 }

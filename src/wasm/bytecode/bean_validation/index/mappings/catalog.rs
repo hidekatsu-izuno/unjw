@@ -23,23 +23,26 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
         result.additional.definitions.clone_from(&spec.definitions);
         let mut references = BTreeSet::new();
         let programmatic = suppliers::collect(l, &mut references);
-        let mut resources = if references.is_empty() {
+        // The input set already orders XML literals. Avoid indexing the
+        // entire archive for applications that only supply inline mappings.
+        let (literals, mut paths): (BTreeSet<_>, BTreeSet<_>) = references
+            .into_iter()
+            .partition(|value| value.contains("<constraint-mappings"));
+        let mut resources = if paths.is_empty() {
             Default::default()
         } else {
             l.classes.resource_names()
         };
-        templates::resources::expand(&mut references, &resources);
+        templates::resources::expand(&mut paths, &resources);
         // Keep candidate numbering identical to the host: packaged
-        // resources sorted by path, followed by XML literals.
-        let mut references: Vec<_> = references.into_iter().collect();
-        references.sort_by_key(|v| {
-            (
-                v.contains("<constraint-mappings"),
-                v.trim_start_matches('/').to_owned(),
-            )
-        });
-        for value in references {
-            let literal = value.contains("<constraint-mappings");
+        // resources sorted by normalized path, followed by XML literals.
+        let mut paths: Vec<_> = paths.into_iter().collect();
+        paths.sort_by(|a, b| a.trim_start_matches('/').cmp(b.trim_start_matches('/')));
+        let documents = paths
+            .into_iter()
+            .map(|path| (path, false))
+            .chain(literals.into_iter().map(|xml| (xml, true)));
+        for (value, literal) in documents {
             let path = value.trim_start_matches('/');
             if !literal
                 && spec
@@ -49,8 +52,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             {
                 continue;
             }
+            let resource_xml;
             let xml = if literal {
-                value.clone()
+                value.as_str()
             } else {
                 let key: Vec<_> = path.encode_utf16().collect();
                 let Some(resource) = resources.remove(&key) else {
@@ -65,11 +69,12 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                 let Ok(text) = String::from_utf8(data) else {
                     continue;
                 };
-                text
+                resource_xml = text;
+                resource_xml.as_str()
             };
             let mut candidate = Settings::default();
             let beans = candidate.beans.as_mut().unwrap();
-            if parse(&xml, beans, &mut candidate.definitions).is_none()
+            if parse(xml, beans, &mut candidate.definitions).is_none()
                 || (beans.is_empty() && candidate.definitions.is_empty())
             {
                 continue;

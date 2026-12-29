@@ -10,6 +10,14 @@ cd "$work"
 mkdir -p repo/probe/tools/1 empty src/main/java/app
 echo 'package app; public class Main { Generated value; }' >src/main/java/app/Main.java
 echo 'package app; @Deprecated public class Generated { public static final int VALUE=19; }' >Generated.java
+flags=()
+options=
+if [[ $release == 25 ]]; then
+    flags+=(--enable-preview)
+    options=',"--enable-preview"'
+    # A primitive type pattern makes javac emit a preview class (minor 65535).
+    echo 'package app; @Deprecated public class Generated { public static final int VALUE=19; public boolean fits(int n) { return n instanceof byte; } }' >Generated.java
+fi
 cat >Check.java <<'JAVA'
 package probe;
 import java.util.*;
@@ -23,6 +31,7 @@ import javax.tools.*;
 public class Check extends AbstractProcessor {
     int round;
     public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
+        System.out.println("CLS preview "+processingEnv.isPreviewEnabled());
         System.out.println("CLS round "+(++round)+" "+env.processingOver()+" "+env.getRootElements().size());
         if (env.processingOver()) return true;
         try {
@@ -50,13 +59,13 @@ public class Check extends AbstractProcessor {
 JAVA
 base=repo/probe/tools/1/tools-1
 javac -proc:none --release 25 -d tools Check.java
-javac -proc:none --release "$release" -d payload Generated.java
+javac -proc:none --release "$release" "${flags[@]}" -d payload Generated.java
 cp payload/app/Generated.class tools/probe/payload.bin
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release "$release" -classpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
+javac --release "$release" "${flags[@]}" -classpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile":["--release","$release"$options],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}

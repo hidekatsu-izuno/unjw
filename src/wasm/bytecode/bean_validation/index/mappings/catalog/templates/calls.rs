@@ -13,13 +13,13 @@ use crate::wasm::bytecode::{
     decode::{self, Op},
 };
 use locals::Locals;
-use replace::Edit;
+use replace::{Edit, Edits};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 enum Argument {
     Literal(String),
     Name(usize, Name),
-    SimpleName(usize, Option<Name>),
+    ClassName(usize, Accessor, Option<Name>),
     Content(Option<usize>),
     Placeholder(&'static str),
 }
@@ -35,17 +35,23 @@ struct Template {
 #[derive(Clone, Copy)]
 struct Operand<'a> {
     op: &'a Op,
-    simple: bool,
+    accessor: Option<Accessor>,
 }
 impl Operand<'_> {
     fn binding(self, locals: &Locals) -> Option<Binding> {
         let value = locals.value(self.op)?;
-        Some(if self.simple { value.simple() } else { value })
+        Some(match self.accessor {
+            Some(accessor) => value.class_name(accessor),
+            None => value,
+        })
     }
 }
 fn class_accessor(method: &MethodRef) -> bool {
     method.class == "java/lang/Class"
-        && matches!(method.name.as_str(), "getName" | "getSimpleName")
+        && matches!(
+            method.name.as_str(),
+            "getName" | "getSimpleName" | "getTypeName"
+        )
         && method.descriptor == "()Ljava/lang/String;"
 }
 fn operand<'a>(ops: &mut &'a [(usize, Op)]) -> Option<Operand<'a>> {
@@ -58,10 +64,49 @@ fn operand<'a>(ops: &mut &'a [(usize, Op)]) -> Option<Operand<'a>> {
         *ops = rest;
         return Some(Operand {
             op: receiver,
-            simple: method.name == "getSimpleName",
+            accessor: match method.name.as_str() {
+                "getSimpleName" => Some(Accessor::Simple),
+                "getTypeName" => Some(Accessor::Type),
+                _ => None,
+            },
         });
     }
-    Some(Operand { op, simple: false })
+    Some(Operand { op, accessor: None })
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum Accessor {
+    Simple,
+    Type,
+}
+
+fn binary_type(binary: &str) -> Option<(&str, usize)> {
+    let element = binary.trim_start_matches('[');
+    let dimensions = binary.len() - element.len();
+    let name = if dimensions == 0 {
+        element
+    } else if dimensions > 255 {
+        return None;
+    } else if let Some(reference) = element.strip_prefix('L').and_then(|s| s.strip_suffix(';')) {
+        reference
+    } else {
+        Primitive::VALUES
+            .iter()
+            .find(|ty| ty.descriptor() == element)?
+            .name()
+    };
+    valid_name(name).then_some((name, dimensions))
+}
+
+impl Accessor {
+    fn resolve(self, binary: &str) -> Option<String> {
+        let (name, dimensions) = binary_type(binary)?;
+        let base = match self {
+            Self::Simple => simple_name(name)?,
+            Self::Type => name,
+        };
+        Some(format!("{base}{}", "[]".repeat(dimensions)))
+    }
 }
 
 // Nested and anonymous classes need InnerClasses metadata. A '$' in a
@@ -77,15 +122,7 @@ fn simple_name(binary: &str) -> Option<&str> {
 // the XML parser. Keep the original spelling for the normal member lookup.
 fn parameter_name(name: &str) -> bool {
     if name.starts_with('[') {
-        let element = name.trim_start_matches('[');
-        return name.len() - element.len() <= 255
-            && (Primitive::VALUES
-                .iter()
-                .any(|ty| ty.descriptor() == element)
-                || element
-                    .strip_prefix('L')
-                    .and_then(|s| s.strip_suffix(';'))
-                    .is_some_and(valid_name));
+        return binary_type(name).is_some();
     }
     let element = name.trim_end_matches("[]");
     element != "void" && name.len() - element.len() <= 2 * 255 && valid_name(element)
@@ -139,14 +176,14 @@ fn compile<'a>(
             args.push(Argument::Placeholder(number));
         } else {
             let binding = op.binding(locals)?;
-            if let Binding::SimpleName(i) = binding {
+            if let Binding::ClassName(i, accessor) = binding {
                 let kind = attribute(prefix, tail);
                 if kind.is_none()
                     && !(prefix.trim_end().ends_with('>') && tail.trim_start().starts_with('<'))
                 {
                     return None;
                 }
-                args.push(Argument::SimpleName(i, kind));
+                args.push(Argument::ClassName(i, accessor, kind));
                 continue;
             }
             if let Binding::Literal(value) = binding {
@@ -187,7 +224,7 @@ impl Name {
     fn accepts(self, name: &str) -> bool {
         match self {
             Name::Parameter => parameter_name(name),
-            Name::ShortConstraint => !name.contains('.') && valid_name(name),
+            Name::Element | Name::ShortConstraint => !name.contains('.') && valid_name(name),
             _ => valid_name(name),
         }
     }
@@ -201,12 +238,12 @@ impl Template {
             let suffix = pieces.next()?;
             match arg {
                 Argument::Literal(value) => xml.push_str(value),
-                Argument::SimpleName(i, kind) => {
-                    let name = simple_name(values[*i].text()?)?;
-                    if kind.is_some_and(|k| !k.accepts(name)) {
+                Argument::ClassName(i, accessor, kind) => {
+                    let name = accessor.resolve(values[*i].text()?)?;
+                    if kind.is_some_and(|k| !k.accepts(&name)) {
                         return None;
                     }
-                    xml.push_str(name);
+                    xml.push_str(&name);
                 }
                 Argument::Name(i, kind) => {
                     let name = values[*i].text()?;
@@ -240,17 +277,18 @@ impl Template {
 enum Binding {
     Literal(String),
     Parameter(usize),
-    SimpleName(usize),
+    ClassName(usize, Accessor),
     Result(usize),
     Unknown,
 }
 
 impl Binding {
-    fn simple(&self) -> Self {
+    fn class_name(&self, accessor: Accessor) -> Self {
         match self {
-            Self::Parameter(i) => Self::SimpleName(*i),
-            Self::Literal(name) => simple_name(name)
-                .map(|v| Self::Literal(v.to_owned()))
+            Self::Parameter(i) => Self::ClassName(*i, accessor),
+            Self::Literal(name) => accessor
+                .resolve(name)
+                .map(Self::Literal)
                 .unwrap_or(Self::Unknown),
             _ => Self::Unknown,
         }
@@ -280,10 +318,16 @@ fn method_ref(file: &ClassFile, method: &Method) -> MethodRef {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Origin<'a> {
+    Helper(&'a MethodRef, usize),
+    Literal(usize),
+}
+
 struct Call {
     caller: MethodRef,
     args: Vec<Binding>,
-    edits: Vec<Edit>,
+    edits: Edits,
 }
 
 impl Call {
@@ -291,7 +335,7 @@ impl Call {
         Self {
             caller,
             args,
-            edits: Vec::new(),
+            edits: Edits::default(),
         }
     }
 }
@@ -315,24 +359,30 @@ pub(in super::super) fn trace_calls(
             let Some(mut locals) = Locals::new(method, &ops) else {
                 continue;
             };
-            let mut returned = HashMap::<usize, (&MethodRef, usize)>::new();
+            let mut returned = HashMap::<usize, (Origin, Option<usize>)>::new();
+            let mut literals = Vec::new();
             for (i, (pc, op)) in ops.iter().enumerate() {
                 let before = locals.before(&ops, i);
                 if let Op::Call { method: target, .. } = op
                     && Edit::applies(target)
                     && let Some((receiver, edit)) = Edit::read(file, release, &locals, before)
                 {
-                    match receiver {
-                        Binding::Literal(xml) => out.extend(edit.apply(&xml)),
-                        Binding::Result(site) => {
-                            if let Some(&(callee, index)) = returned.get(&site)
-                                && let Some(call) =
-                                    edges.get_mut(callee).and_then(|calls| calls.get_mut(index))
-                            {
-                                call.edits.push(edit);
-                            }
+                    let source = match receiver {
+                        Binding::Literal(xml) if xml.contains("<constraint-mappings") => {
+                            literals.push((xml, Edits::default(), false));
+                            Some((Origin::Literal(literals.len() - 1), None))
                         }
-                        _ => {}
+                        Binding::Result(site) => returned.get(&site).copied(),
+                        _ => None,
+                    };
+                    if let Some((origin, parent)) = source {
+                        let edits = match origin {
+                            Origin::Literal(index) => &mut literals[index].1,
+                            Origin::Helper(callee, index) => {
+                                &mut edges.get_mut(callee).unwrap()[index].edits
+                            }
+                        };
+                        returned.insert(*pc, (origin, Some(edits.push(parent, edit))));
                     }
                 }
                 let item = match op {
@@ -362,7 +412,12 @@ pub(in super::super) fn trace_calls(
                     // Templates composed entirely of locals and literals
                     // also occur in entry points with no Java caller.
                     if let Some(xml) = item.instantiate(&vec![Binding::Unknown; item.arity]) {
-                        out.insert(xml);
+                        if matches!(op, Op::Call { .. } | Op::InvokeDynamic(_)) {
+                            returned.insert(*pc, (Origin::Literal(literals.len()), None));
+                            literals.push((xml, Edits::default(), true));
+                        } else {
+                            out.insert(xml);
+                        }
                         if !method.descriptor.ends_with(")Ljava/lang/String;") {
                             continue;
                         }
@@ -379,9 +434,15 @@ pub(in super::super) fn trace_calls(
                 {
                     let calls = edges.entry(callee.clone()).or_default();
                     if callee.descriptor.ends_with(")Ljava/lang/String;") {
-                        returned.insert(*pc, (callee, calls.len()));
+                        returned.insert(*pc, (Origin::Helper(callee, calls.len()), None));
                     }
                     calls.push(Call::new(method_ref(file, method), args));
+                }
+            }
+            for (xml, edits, include_original) in literals {
+                edits.collect(&xml, out);
+                if include_original {
+                    out.insert(xml);
                 }
             }
         }
@@ -418,14 +479,14 @@ fn propagate(target: MethodRef, recipes: &[Template], edges: &Calls, out: &mut B
                 .iter()
                 .map(|a| match a {
                     Binding::Parameter(i) => input[*i].clone(),
-                    Binding::SimpleName(i) => input[*i].simple(),
+                    Binding::ClassName(i, accessor) => input[*i].class_name(*accessor),
                     other => other.clone(),
                 })
                 .collect::<Vec<_>>();
             let mut unresolved = false;
             for recipe in recipes {
                 if let Some(xml) = recipe.instantiate(&bound) {
-                    out.extend(edits.iter().filter_map(|edit| edit.apply(&xml)));
+                    edits.collect(&xml, out);
                     out.insert(xml);
                 } else {
                     unresolved = true;
@@ -434,7 +495,7 @@ fn propagate(target: MethodRef, recipes: &[Template], edges: &Calls, out: &mut B
             if unresolved
                 && bound
                     .iter()
-                    .any(|arg| matches!(arg, Binding::Parameter(_) | Binding::SimpleName(_)))
+                    .any(|arg| matches!(arg, Binding::Parameter(_) | Binding::ClassName(..)))
             {
                 stack.push((caller.clone(), bound, path.clone()));
             }
@@ -445,6 +506,27 @@ fn propagate(target: MethodRef, recipes: &[Template], edges: &Calls, out: &mut B
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_names_preserve_dimensions_through_helpers() {
+        let array = Binding::Literal("[[Ljava.lang.String;".into());
+        assert_eq!(
+            array.class_name(Accessor::Type).text(),
+            Some("java.lang.String[][]")
+        );
+        assert_eq!(
+            array.class_name(Accessor::Simple).text(),
+            Some("String[][]")
+        );
+        assert_eq!(Accessor::Type.resolve("[[I").as_deref(), Some("int[][]"));
+        assert_eq!(
+            Accessor::Type.resolve("a.Outer$Inner").as_deref(),
+            Some("a.Outer$Inner")
+        );
+        assert_eq!(Accessor::Simple.resolve("a.Outer$Inner"), None);
+        assert_eq!(Accessor::Type.resolve("[V"), None);
+        assert_eq!(Accessor::Type.resolve("[Linvalid"), None);
+    }
 
     #[test]
     fn forwarded_names_stay_paired_across_a_cycle() {

@@ -84,6 +84,7 @@ pub fn bindings(
         (model::TEXT, model::name()?),
         (model::SOURCE, model::source()?),
         (model::DEFERRED, model::deferred()?),
+        (filer::READER, filer::reader()?),
         (files::INPUTS, files::inputs()?),
         (files::OUTPUT, files::output()?),
         (files::STREAM, files::stream()?),
@@ -108,6 +109,8 @@ fn environment(
     driver::emit(&mut b, processors)?;
     filer::emit(&mut b)?;
     messager::emit(&mut b)?;
+    const LOCALE: &str = "java/util/Locale";
+    b.field(0, "locale", LOCALE);
     b.method(PUBLIC | STATIC, "main", &[STRINGS], "V", |m| {
         m.new_object(ENV)?;
         m.call(ENV, "<init>", &[], "V")?;
@@ -129,7 +132,16 @@ fn environment(
                 m.put_on(ENV, field, "Z")?;
             }
         }
+        // javac stores the complete option spelling as a key before splitting
+        // at '='. A repeated identical spelling retains its original position.
+        let mut seen_options = std::collections::HashSet::new();
         for (i, option) in options.iter().enumerate() {
+            if let Some(module) = option.strip_prefix("--default-module-for-created-files=") {
+                m.load(1)?;
+                m.literal(module)?;
+                m.put_on(ENV, "defaultModule", STR)?;
+                continue;
+            }
             let level = match option.as_str() {
                 "--release" | "--source" | "-source" => options.get(i + 1).map(String::as_str),
                 _ => option
@@ -146,6 +158,13 @@ fn environment(
             let Some(value) = option.strip_prefix("-A") else {
                 continue;
             };
+            anyhow::ensure!(
+                !value.is_empty(),
+                "error: -A requires an argument; use '-Akey' or '-Akey=value'"
+            );
+            if !seen_options.insert(value) {
+                continue;
+            }
             let (key, value) = value.split_once('=').unwrap_or((value, ""));
             // Processor keys are dot-separated identifiers. Keywords are
             // valid segments here, unlike in a qualified Java type name.
@@ -175,6 +194,15 @@ fn environment(
             m.interface(MAP, "put", &[OBJ, OBJ], OBJ)?;
             m.op(0x57, 1, 0)?;
         }
+        // Capture the compiler's locale and freeze its option map before
+        // processor initialization. Both are shared by all rounds.
+        m.load(1)?;
+        m.static_call(LOCALE, "getDefault", &[], LOCALE)?;
+        m.put_on(ENV, "locale", LOCALE)?;
+        m.load_all(&[1, 1])?;
+        m.read_from(ENV, "options", MAP)?;
+        m.static_call(COLLECTIONS, "unmodifiableMap", &[MAP], MAP)?;
+        m.put_on(ENV, "options", MAP)?;
         m.load(1)?;
         m.call(ENV, "run", &[], "V")?;
         m.ret("V")
@@ -208,12 +236,11 @@ fn environment(
     }
     b.method(PUBLIC, "getOptions", &[], MAP, |m| {
         m.get("options", MAP)?;
-        m.static_call(COLLECTIONS, "unmodifiableMap", &[MAP], MAP)?;
         m.ret(MAP)
     })?;
-    b.method(PUBLIC, "getLocale", &[], "java/util/Locale", |m| {
-        m.constant("java/util/Locale", "ROOT")?;
-        m.ret("java/util/Locale")
+    b.method(PUBLIC, "getLocale", &[], LOCALE, |m| {
+        m.get("locale", LOCALE)?;
+        m.ret(LOCALE)
     })?;
     b.finish_public(25)
 }
@@ -624,6 +651,30 @@ fn wildcard_erasure(m: &mut Method) -> Result<()> {
 mod tests {
     use super::*;
     use crate::java::{JavaVersion, classfile::ClassFile};
+    #[test]
+    fn processor_option_keys_and_repetitions() -> Result<()> {
+        let processors = ["sample.Tool".into()];
+        for (option, message) in [
+            ("-A", "-A requires an argument"),
+            ("-Akey..part", "dot-separated sequence of identifiers"),
+            ("-A=value", "dot-separated sequence of identifiers"),
+        ] {
+            let error = bindings(&processors, &[option.into()], false)
+                .err()
+                .expect("invalid option");
+            assert!(format!("{error:#}").contains(message));
+        }
+        let options = [
+            "-Aclass.int=first",
+            "-Aclass.int=second=value",
+            "-Aclass.int=first",
+            "-Aempty=",
+        ];
+        let result = bindings(&processors, &options.map(String::from), false)?;
+        assert_eq!(result.arguments, ["first", "second=value"]);
+        Ok(())
+    }
+
     #[test]
     fn processor_bindings_are_readable_and_keep_values_out_of_classes() -> Result<()> {
         let bindings = bindings(

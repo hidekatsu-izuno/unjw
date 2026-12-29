@@ -28,6 +28,23 @@ pub(super) fn template(
                 return None;
             }
             receiver = Some(*slot);
+            // new ByteArrayInputStream(xml.toString().getBytes(...))
+            // pushes the uninitialized stream below the builder receiver.
+            // The constructor itself runs after toString.
+            let rest = match rest {
+                [
+                    prefix @ ..,
+                    (_, Op::New { name, .. }),
+                    (
+                        _,
+                        Op::Duplicate {
+                            width: 1,
+                            beneath: 0,
+                        },
+                    ),
+                ] if !needs_receiver && name == "java/io/ByteArrayInputStream" => prefix,
+                _ => rest,
+            };
             let ((_, boundary), previous) = rest.split_last()?;
             needs_receiver = match boundary {
                 Op::Store(_, assigned) if assigned == slot => false,

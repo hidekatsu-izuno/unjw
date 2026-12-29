@@ -258,7 +258,7 @@ public class ValidationMappingDefinitionProbe {
         String label;
         @Inspect public Object[] handle() { throw new AssertionError(); }
     }
-    static void targetSelection() throws Exception {
+    static void targetSelection(boolean spec) throws Exception {
         String xml = """
             <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
               <default-package>example</default-package>
@@ -281,7 +281,9 @@ public class ValidationMappingDefinitionProbe {
             </constraint-mappings>
             """;
         String omitted = selected.substring(0, selected.indexOf("<method")) + selected.substring(selected.indexOf("</bean>"));
-        for (String member : new String[]{selected, omitted, selected}) {
+        // Jakarta Validation 3.1, method-level ignore-annotations applies
+        // to both targets. HV 9.1.6 still rejects the suppressed @Inspect.
+        for (String member : spec ? new String[]{selected, omitted, selected} : new String[]{omitted}) {
             try (var factory = Validation.byDefaultProvider().configure()
                     .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
                     .addMapping(new ByteArrayInputStream(member.getBytes(StandardCharsets.UTF_8)))
@@ -289,14 +291,20 @@ public class ValidationMappingDefinitionProbe {
                 var v = factory.getValidator();
                 try {
                     var d = v.getConstraintsForClass(NoInputs.class).getConstraintsForMethod("handle");
-                    System.out.println("selected=" + d.getReturnValueDescriptor().getConstraintDescriptors()
-                        .iterator().next().getAnnotation().annotationType().getSimpleName() + "/"
-                        + v.forExecutables().validateReturnValue(new NoInputs(), NoInputs.class.getMethod("handle"), null).size());
+                    var descriptors = d.getReturnValueDescriptor().getConstraintDescriptors();
+                    if (member == omitted || d.hasConstrainedParameters() || descriptors.size() != 1
+                            || descriptors.iterator().next().getAnnotation().annotationType()
+                                != jakarta.validation.constraints.NotNull.class
+                            || v.forExecutables().validateReturnValue(
+                                new NoInputs(), NoInputs.class.getMethod("handle"), null).size() != 1)
+                        throw new AssertionError("unexpected method constraints");
                 } catch (ConstraintDeclarationException expected) {
+                    if (member != omitted) throw expected;
                     System.out.println("selected=invalid");
                 }
             }
         }
+        if (spec) return;
         try (var normal = Validation.buildDefaultValidatorFactory();
              var switched = Validation.byDefaultProvider().configure()
                  .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).buildValidatorFactory()) {
@@ -325,6 +333,17 @@ public class ValidationMappingDefinitionProbe {
             }
         }
     }
+    static String replacement(Class<?> constraint, Class<?> validator) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <constraint-definition annotation="%s">
+                <validated-by include-existing-validators="false">
+                  <value>%s</value>
+                </validated-by>
+              </constraint-definition>
+            </constraint-mappings>
+            """.formatted(constraint.getName(), validator.getName());
+    }
     static void additional() throws Exception {
         String xml = """
             <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
@@ -332,23 +351,14 @@ public class ValidationMappingDefinitionProbe {
               <bean class="ValidationMappingDefinitionProbe$Additional">
                 <field name="text"><constraint annotation="ValidationMappingDefinitionProbe$Extra"/></field>
               </bean>
-              <constraint-definition annotation="ValidationMappingDefinitionProbe$Extra">
+              <constraint-definition annotation="example.ValidationMappingDefinitionProbe$Extra">
                 <validated-by include-existing-validators="false">
                   <value>ValidationMappingDefinitionProbe$Fail</value>
                 </validated-by>
               </constraint-definition>
             </constraint-mappings>
             """;
-        String alternative = """
-            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
-              <default-package>example</default-package>
-              <constraint-definition annotation="ValidationMappingDefinitionProbe$Extra">
-                <validated-by include-existing-validators="false">
-                  <value>ValidationMappingDefinitionProbe$Pass</value>
-                </validated-by>
-              </constraint-definition>
-            </constraint-mappings>
-            """;
+        String alternative = replacement(Extra.class, Pass.class);
         byte[] bytes = xml.getBytes(StandardCharsets.UTF_8);
         byte[] passing = alternative.getBytes(StandardCharsets.UTF_8);
         String bean = xml.substring(0, xml.indexOf("<constraint-definition")) + "</constraint-mappings>";
@@ -398,6 +408,10 @@ public class ValidationMappingDefinitionProbe {
         }
     }
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("spec")) {
+            targetSelection(true);
+            return;
+        }
         try (var f=Validation.buildDefaultValidatorFactory();
              var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()) {
             check(f.getValidator());
@@ -406,7 +420,7 @@ public class ValidationMappingDefinitionProbe {
             combined(g);
             subsets();
             additional();
-            targetSelection();
+            targetSelection(false);
             checkAlternatives(f.getValidator());
             checkAlternatives(g.getValidator());
             report(f.getValidator().validate(new Additional()));

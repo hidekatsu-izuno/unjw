@@ -6,12 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 // The archive and namespace remapping are fixed for one Linker. Keep
 // only REST descendants, never a second full copy of the CDI graph.
 // Contract membership is independent of Application / Client registration.
+type BoundProviders = std::rc::Rc<[(String, Vec<String>)]>;
 type Candidates = std::rc::Rc<[(i32, String, String)]>;
 #[derive(Default)]
 pub(in crate::wasm::bytecode) struct Index {
     implementations: BTreeMap<String, Vec<String>>,
     candidates: BTreeMap<String, Candidates>,
     metadata: BTreeMap<String, ProviderInfo>,
+    bound: BTreeMap<String, BoundProviders>,
 }
 
 impl Index {
@@ -106,6 +108,53 @@ pub(super) fn provider_info<R: Read + Seek>(name: &str, l: &mut Linker<R>) -> Re
     let info = read_provider_info(&file)?;
     index(l).metadata.insert(name.to_owned(), info);
     Ok(info)
+}
+
+// Both generation paths must agree on the field layout, even if the
+// request dispatcher is linked before the bootstrap method.
+pub(super) fn bound_providers<R: Read + Seek>(
+    api: &str,
+    l: &mut Linker<R>,
+) -> Result<BoundProviders> {
+    if let Some(targets) = index(l).bound.get(api) {
+        return Ok(targets.clone());
+    }
+    let mut targets = Vec::new();
+    let providers = candidates(api, l);
+    for (_, name, _) in providers.iter() {
+        let info = provider_info(name, l)?;
+        if info.client_only || (api == server::filters::FILTER && info.pre_matching) {
+            continue;
+        }
+        let Some(file) = l.classes.bean_file(name) else {
+            continue;
+        };
+        let mut bindings = Vec::new();
+        for a in file.runtime_annotations(|_| true)? {
+            let Some(ty) = a
+                .descriptor
+                .strip_prefix('L')
+                .and_then(|s| s.strip_suffix(';'))
+            else {
+                continue;
+            };
+            let Some(annotation) = l.classes.bean_file(ty) else {
+                continue;
+            };
+            if !annotation
+                .runtime_annotations(|d| d == "Ljakarta/ws/rs/NameBinding;")?
+                .is_empty()
+            {
+                bindings.push(ty.to_owned());
+            }
+        }
+        if !bindings.is_empty() {
+            targets.push((name.replace('/', "."), bindings));
+        }
+    }
+    let targets: BoundProviders = targets.into();
+    index(l).bound.insert(api.to_owned(), targets.clone());
+    Ok(targets)
 }
 
 // Apply @ConstrainedTo

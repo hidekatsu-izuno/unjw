@@ -30,7 +30,12 @@ pub(super) fn output() -> Result<Vec<u8>> {
     for (f, t) in fields {
         b.field(0, f, t);
     }
-    for (f, t) in [("opened", "Z"), ("data", "[B"), ("archive", STR)] {
+    for (f, t) in [
+        ("opened", "Z"),
+        ("data", "[B"),
+        ("archive", STR),
+        ("entry", ENTRY),
+    ] {
         b.field(0, f, t);
     }
     let full = [STR, FILE_KIND, "Z", ENV, STR];
@@ -38,7 +43,7 @@ pub(super) fn output() -> Result<Vec<u8>> {
         m.load(0)?;
         m.literal("file:")?;
         m.load(1)?;
-        for (a, z) in [("%", "%25"), (" ", "%20")] {
+        for (a, z) in [("%", "%25"), (" ", "%20"), ("#", "%23"), ("?", "%3F")] {
             m.literal(a)?;
             m.literal(z)?;
             m.call(STR, "replace", &[SEQ, SEQ], STR)?;
@@ -63,6 +68,21 @@ pub(super) fn output() -> Result<Vec<u8>> {
         m.call(OUTPUT, "<init>", &full, "V")?;
         m.ret("V")
     })?;
+    b.method(PUBLIC, "getLastModified", &[], "J", |m| {
+        // Archive entries retain their timestamps after the ZipFile closes.
+        // A generated file can change after creation, so query it on demand.
+        m.get("entry", ENTRY)?;
+        let file = m.branch(NULL)?;
+        m.get("entry", ENTRY)?;
+        m.call(ENTRY, "getTime", &[], "J")?;
+        m.ret("J")?;
+        m.join(&[file])?;
+        m.new_object(FILE)?;
+        m.get("path", STR)?;
+        m.init(FILE, &[STR])?;
+        m.call(FILE, "lastModified", &[], "J")?;
+        m.ret("J")
+    })?;
     b.method(PUBLIC, "getName", &[], STR, |m| {
         m.get("archive", STR)?;
         let archived = m.branch(NONNULL)?;
@@ -77,31 +97,38 @@ pub(super) fn output() -> Result<Vec<u8>> {
         m.append(")")?;
         m.ret(STR)
     })?;
-    b.method(PUBLIC, "openOutputStream", &[], OUT, |m| {
-        check_access(m, true)?;
-        m.get("opened", "Z")?;
-        let fresh = m.branch(FALSE)?;
-        m.new_object("java/io/IOException")?;
-        m.get("path", STR)?;
-        m.throw_message("java/io/IOException")?;
-        m.join(&[fresh])?;
-        m.new_object(FILE)?;
-        m.get("path", STR)?;
-        m.init(FILE, &[STR])?;
-        m.store(1, FILE)?;
-        m.load(1)?;
-        m.call(FILE, "getParentFile", &[], FILE)?;
-        m.call(FILE, "mkdirs", &[], "Z")?;
-        m.pop()?;
-        m.flag("opened")?;
-        m.new_object(STREAM)?;
-        m.load(0)?;
-        m.new_object("java/io/FileOutputStream")?;
-        m.load(1)?;
-        m.init("java/io/FileOutputStream", &[FILE])?;
-        m.init(STREAM, &[OUTPUT, OUT])?;
-        m.ret(STREAM)
-    })?;
+    b.method(
+        PUBLIC | crate::java::classfile::SYNCHRONIZED,
+        "openOutputStream",
+        &[],
+        OUT,
+        |m| {
+            check_access(m, true)?;
+            m.get("opened", "Z")?;
+            let fresh = m.branch(FALSE)?;
+            m.error(
+                "java/io/IOException",
+                "Output stream or writer has already been opened.",
+            )?;
+            m.join(&[fresh])?;
+            m.flag("opened")?;
+            m.new_object(FILE)?;
+            m.get("path", STR)?;
+            m.init(FILE, &[STR])?;
+            m.store(1, FILE)?;
+            m.load(1)?;
+            m.call(FILE, "getParentFile", &[], FILE)?;
+            m.call(FILE, "mkdirs", &[], "Z")?;
+            m.pop()?;
+            m.new_object(STREAM)?;
+            m.load(0)?;
+            m.new_object("java/io/FileOutputStream")?;
+            m.load(1)?;
+            m.init("java/io/FileOutputStream", &[FILE])?;
+            m.init(STREAM, &[OUTPUT, OUT])?;
+            m.ret(STREAM)
+        },
+    )?;
     b.method(PUBLIC, "openInputStream", &[], IN, |m| {
         check_access(m, false)?;
         m.get("data", "[B")?;
@@ -111,9 +138,18 @@ pub(super) fn output() -> Result<Vec<u8>> {
         m.init("java/io/ByteArrayInputStream", &["[B"])?;
         m.ret(IN)?;
         m.join(&[file])?;
-        m.new_object("java/io/FileInputStream")?;
+        m.new_object(FILE)?;
         m.get("path", STR)?;
-        m.init("java/io/FileInputStream", &[STR])?;
+        m.init(FILE, &[STR])?;
+        m.call(FILE, "toPath", &[], PATH)?;
+        m.integer(0)?;
+        m.new_array("java/nio/file/OpenOption")?;
+        m.static_call(
+            FILES,
+            "newInputStream",
+            &[PATH, "[Ljava/nio/file/OpenOption;"],
+            IN,
+        )?;
         m.ret(IN)
     })?;
     for (name, result, ty, stream, open) in [
@@ -169,7 +205,12 @@ pub(super) fn utf8(m: &mut Method) -> Result<()> {
 fn check_access(m: &mut Method, write: bool) -> Result<()> {
     m.get("writable", "Z")?;
     let allowed = m.branch(if write { TRUE } else { FALSE })?;
-    m.raise("java/lang/IllegalStateException")?;
+    let message = if write {
+        "FileObject was not opened for writing."
+    } else {
+        "FileObject was not opened for reading."
+    };
+    m.error("java/lang/IllegalStateException", message)?;
     m.join(&[allowed])
 }
 
@@ -216,7 +257,7 @@ pub(super) fn stream() -> Result<Vec<u8>> {
         m.load(1)?;
         let resource = m.branch(NULL)?;
         m.get("output", OUTPUT)?;
-        m.call(OUTPUT, "getKind", &[], FILE_KIND)?;
+        m.call(SIMPLE, "getKind", &[], FILE_KIND)?;
         m.constant(FILE_KIND, "SOURCE")?;
         let binary = m.branch(DIFFERENT)?;
         m.load(1)?;
@@ -400,6 +441,9 @@ pub(super) fn inputs() -> Result<Vec<u8>> {
         m.load(7)?;
         m.load(6)?;
         m.put_on(OUTPUT, "archive", STR)?;
+        m.load(7)?;
+        m.load(9)?;
+        m.put_on(OUTPUT, "entry", ENTRY)?;
         m.load(8)?;
         m.load(9)?;
         m.call(ZIP, "getInputStream", &[ENTRY], IN)?;

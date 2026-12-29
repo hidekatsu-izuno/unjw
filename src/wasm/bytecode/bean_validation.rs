@@ -17,6 +17,18 @@ use anyhow::Result;
 use std::io::{Read, Seek};
 use wasm_encoder::{BlockType, Instruction as W, ValType};
 
+// XML helpers are private to the runtime package. Link them as the
+// generated validator, never as class index zero (java.lang.Object).
+fn descriptor_call<R: Read + Seek>(name: &str, descriptor: &str, l: &mut Linker<R>) -> Result<u32> {
+    static_call(
+        l.builtin_instance(B(Engine)),
+        B(DescriptorImpl),
+        name,
+        descriptor,
+        l,
+    )
+}
+
 const SUBSCRIPT: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
 
 mod builder;
@@ -31,7 +43,7 @@ mod extractor;
 mod finder;
 use executable::validation as invocation;
 use index::info::executable;
-use messages::{BUNDLE, CALLBACK, CUSTOM, EXPLICIT, INTERPOLATE};
+use messages::{BUNDLE, CALLBACK, CUSTOM, EXPLICIT, INTERPOLATE, VIOLATION_TEMPLATE};
 use rules::EMAIL;
 mod index;
 mod instances;
@@ -612,7 +624,7 @@ impl Method {
         (Interpolator|DefaultInterpolator,"interpolate",CALLBACK)=>Self::DefaultInterpolate(false),
         (Interpolator|DefaultInterpolator,"interpolate",EXPLICIT)=>Self::DefaultInterpolate(true),
         (DefaultInterpolator,"unjwBundle",BUNDLE)=>Self::BundleIndex,
-        (Engine,"unjwViolationInterpolate",messages::VIOLATION_TEMPLATE)=>Self::ViolationInterpolate,
+        (Engine,"unjwViolationInterpolate",VIOLATION_TEMPLATE)=>Self::ViolationInterpolate,
         (Engine,"unjwCustomInterpolate",CUSTOM)=>Self::CustomInterpolate,
         (ConfigurationImpl,"unjwBaseFactory",FACTORY)=>Self::BaseBootstrap,
         (Configuration|ConfigurationImpl,"getBootstrapConfiguration","()Ljakarta/validation/BootstrapConfiguration;")=>Self::ReadBootstrap,

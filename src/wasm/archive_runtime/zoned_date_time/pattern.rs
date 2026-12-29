@@ -378,6 +378,28 @@ impl Pattern {
                     b'm' if count <= 2 => Field::Minute,
                     b's' if count <= 2 => Field::Second,
                     b'S' if count <= 9 => Field::Fraction,
+                    b'n' | b'N' | b'A' => {
+                        let field = match letter {
+                            b'n' => ChronoField::NanoOfSecond,
+                            b'N' => ChronoField::NanoOfDay,
+                            _ => ChronoField::MilliOfDay,
+                        };
+                        if release >= 9 {
+                            self.append_signed(field.into(), count as i32, 19, 3)?;
+                        } else {
+                            self.append_value(field, (count > 1).then_some(count as i32))?;
+                        }
+                        continue;
+                    }
+                    b'O' => {
+                        let style = match count {
+                            1 => 2,
+                            4 => 0,
+                            _ => return Err("Pattern letter count must be 1 or 4: O".into()),
+                        };
+                        self.directive(6, 0, style, 0, 0, String::new(), String::new())?;
+                        continue;
+                    }
                     b'z' if count <= 4 => Field::Zone(letter),
                     b'v' if release >= 11 => match count {
                         1 | 4 => Field::Zone(letter),

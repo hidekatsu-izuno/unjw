@@ -211,3 +211,77 @@ fn empty_site_uses_omission_only_when_annotation_handling_is_inherited() {
         }
     }
 }
+
+#[test]
+fn identical_supplied_constraints_share_a_slot_but_placeholders_do_not() {
+    let size = |min| {
+        format!(
+            r#"<constraint annotation="jakarta.validation.constraints.Size"><element name="min">{min}</element></constraint>"#
+        )
+    };
+    let document = |body: String| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Input"><field name="x">{body}</field></bean>
+        </constraint-mappings>"#
+        )
+    };
+    let mut catalog = MappingSet::default();
+    assert!(catalog.append_candidate(document(size(0).repeat(2)).as_bytes()));
+    let mut mask = [0; 2 + 16 + 2];
+    for repeats in [1, 5] {
+        let mut input = MappingSet::default();
+        let repeated = (size(7) + &size(3) + &size(7)).repeat(repeats);
+        assert!(input.append(document(repeated).as_bytes()));
+        assert!(catalog.select(&input, &mut mask, false, true));
+        assert_eq!(&mask[2..6], &7i32.to_le_bytes());
+        assert_eq!(&mask[10..14], &3i32.to_le_bytes());
+        assert_eq!(&mask[18..], &[1, 1]);
+    }
+    let mut distinct = MappingSet::default();
+    assert!(distinct.append(document(size(7) + &size(3) + &size(8)).as_bytes()));
+    assert!(!catalog.select(&distinct, &mut mask, false, true));
+}
+
+#[test]
+fn default_packages_are_scoped_to_their_declarations() {
+    let document = |package: &str, field: &str, rule: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+          <default-package>{package}</default-package>
+          <bean class="example.Input"><field name="{field}">{rule}</field></bean>
+        </constraint-mappings>"#
+        )
+    };
+    let simple = document(
+        "jakarta.validation.constraints",
+        "x",
+        r#"<constraint annotation="NotNull"/>"#,
+    );
+    let grouped = |package| {
+        document(
+            package,
+            "y",
+            r#"<constraint annotation="jakarta.validation.constraints.NotBlank"><groups><value>Checks</value></groups></constraint>"#,
+        )
+    };
+    let mut catalog = MappingSet::default();
+    assert!(catalog.append_candidate(simple.as_bytes()));
+    assert!(catalog.append_candidate(grouped("first").as_bytes()));
+    for (xml, expected) in [
+        (
+            document(
+                "other",
+                "x",
+                r#"<constraint annotation="jakarta.validation.constraints.NotNull"/>"#,
+            ),
+            true,
+        ),
+        (grouped("first"), true),
+        (grouped("second"), false),
+    ] {
+        let mut input = MappingSet::default();
+        assert!(input.append(xml.as_bytes()));
+        assert_eq!(catalog.select(&input, &mut [0; 3], false, true), expected);
+    }
+}

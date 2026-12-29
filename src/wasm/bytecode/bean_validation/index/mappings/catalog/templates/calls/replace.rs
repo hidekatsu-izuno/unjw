@@ -2,6 +2,50 @@
 //! candidate in the archive or execute user substitution code at link time.
 use super::*;
 
+#[derive(Default)]
+pub(super) struct Edits(Vec<(Option<usize>, Edit)>);
+
+impl Edits {
+    pub(super) fn push(&mut self, parent: Option<usize>, edit: Edit) -> usize {
+        self.0.push((parent, edit));
+        self.0.len() - 1
+    }
+
+    pub(super) fn collect(&self, xml: &str, out: &mut BTreeSet<String>) {
+        if self.0.is_empty() {
+            return;
+        }
+        // Each result references only its own receiver. A no-op aliases that
+        // receiver, while an oversized edit invalidates only its descendants.
+        let mut values: Vec<Option<(usize, usize)>> = Vec::new();
+        let mut documents = Vec::<String>::new();
+        for (parent, edit) in &self.0 {
+            let source = match parent {
+                Some(i) => values[*i],
+                None => Some((0, xml.len().saturating_mul(2))),
+            };
+            values.push(source.and_then(|(index, budget)| {
+                let input = if index == 0 {
+                    xml
+                } else {
+                    &documents[index - 1]
+                };
+                if edit.from == edit.to || !input.contains(&edit.from) {
+                    return Some((index, budget));
+                }
+                let next = edit.apply(input)?;
+                let budget = budget.checked_add(edit.to.len())?;
+                if next.len() > budget {
+                    return None;
+                }
+                documents.push(next);
+                Some((documents.len(), budget))
+            }));
+        }
+        out.extend(documents);
+    }
+}
+
 pub(super) struct Edit {
     from: String,
     to: String,
@@ -42,6 +86,7 @@ impl Edit {
         let from = text(file, release, locals, &mut ops)?;
         let (pc, op) = ops.last()?;
         let receiver = match op {
+            Op::InvokeDynamic(_) => Binding::Result(*pc),
             Op::Call { method, .. } if method.descriptor.ends_with(")Ljava/lang/String;") => {
                 Binding::Result(*pc)
             }
@@ -57,27 +102,63 @@ fn text(
     locals: &Locals,
     ops: &mut &[(usize, Op)],
 ) -> Option<String> {
-    let ((_, op), rest) = ops.split_last()?;
-    *ops = rest;
+    // Consume exactly one complete expression. An unresolved operand must
+    // never move the receiver to a different call site.
+    let (_, op) = ops.last()?;
+    if let Op::Call { method, .. } = op
+        && method.class == "java/lang/String"
+    {
+        let (_, before) = ops.split_last()?;
+        let (value, start) = formatted::fragment(locals, before, method)?;
+        *ops = &before[..start];
+        return Some(value);
+    }
     let Op::InvokeDynamic(id) = op else {
-        return match locals.value(op)? {
-            Binding::Literal(value) => Some(value),
-            _ => None,
-        };
+        return Some(operand(ops)?.binding(locals)?.text()?.to_owned());
     };
-    // javac emits makeConcatWithConstants for e.g. fragment + "</field>".
     let recipe = super::super::recipe(file, *id, release)?;
-    let (head, tail) = recipe.split_once('\u{1}')?;
-    if tail.contains('\u{1}') || recipe.contains('\u{2}') {
+    if recipe.contains('\u{2}') {
         return None;
     }
-    let binding = operand(ops)?.binding(locals)?;
-    Some([head, binding.text()?, tail].concat())
+    *ops = ops.split_last()?.1;
+    let mut values = Vec::new();
+    for _ in recipe.matches('\u{1}') {
+        values.push(operand(ops)?.binding(locals)?);
+    }
+    let mut pieces = recipe.split('\u{1}');
+    let mut text = pieces.next()?.to_owned();
+    for (value, suffix) in values.iter().rev().zip(pieces) {
+        text.push_str(value.text()?);
+        text.push_str(suffix);
+    }
+    Some(text)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replacements_follow_receivers_including_no_ops() {
+        let change = |from: &str, to: &str| Edit {
+            from: from.into(),
+            to: to.into(),
+        };
+        let mut edits = Edits::default();
+        let first = edits.push(None, change("A", "B"));
+        let alias = edits.push(Some(first), change("missing", "X"));
+        edits.push(Some(alias), change("B", "C"));
+        edits.push(None, change("B", "D"));
+        let mut out = BTreeSet::new();
+        edits.collect("<constraint-mappings>A", &mut out);
+        assert_eq!(
+            out,
+            BTreeSet::from([
+                "<constraint-mappings>B".into(),
+                "<constraint-mappings>C".into()
+            ])
+        );
+    }
 
     #[test]
     fn edit_replaces_all_matches_with_bounded_growth() {

@@ -66,6 +66,11 @@ fn context<R>(
             .last()
     }) {
         detail.push_str(&format!(" at {operation:?}"));
+        if let wasmparser::Operator::StructSet { struct_type_index, .. } = operation
+            && struct_type_index < classes.count()
+        {
+            detail.push_str(&format!(" ({})", classes.name(struct_type_index)));
+        }
         if let wasmparser::Operator::Call { function_index } = operation
             && let Some(callee) = describe(function_index)
         {

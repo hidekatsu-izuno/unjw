@@ -27,6 +27,12 @@ public class Check extends AbstractProcessor {
             env.getRootElements().size()+" "+versions+" "+types+" "+options);
         if (env.processingOver()) return false;
         Map<String,String> opts=processingEnv.getOptions();
+        System.out.println("ERR options identity "+(opts==processingEnv.getOptions())+" "+opts.keySet());
+        Locale initial=Locale.getDefault();
+        try {
+            Locale.setDefault(initial.equals(Locale.JAPAN) ? Locale.FRANCE : Locale.JAPAN);
+            System.out.println("ERR locale "+initial.equals(processingEnv.getLocale()));
+        } finally { Locale.setDefault(initial); }
         System.out.println("ERR opts "+opts.containsKey("flag")+" "+opts.get("flag")+" "+opts.get("key"));
         try { opts.put("key","changed"); }
         catch (UnsupportedOperationException e) { System.out.println("ERR immutable"); }

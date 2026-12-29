@@ -21,13 +21,56 @@ import javax.tools.*;
 @SupportedSourceVersion(javax.lang.model.SourceVersion.RELEASE_25)
 public class Check extends AbstractProcessor {
     int round;
+    void checkAccess(Filer f, FileObject output) throws IOException {
+        for (int op=0;op<9;op++) {
+            try {
+                switch (op) {
+                    case 0: output.openReader(false); break;
+                    case 1: output.getCharContent(true); break;
+                    case 2: output.openInputStream(); break;
+                    case 3: output.openOutputStream(); break;
+                    case 4: output.openWriter(); break;
+                    case 5: f.createSourceFile("app.Template"); break;
+                    case 6: f.createResource(StandardLocation.SOURCE_OUTPUT,"app","Template.java"); break;
+                    case 7: f.getResource(StandardLocation.SOURCE_OUTPUT,"app","Template.java"); break;
+                    default: f.createResource(StandardLocation.CLASS_PATH,"app","ignored.txt");
+                }
+                throw new AssertionError("accepted invalid operation "+op);
+            } catch (IOException | IllegalStateException | IllegalArgumentException ex) {
+                String message=ex.getMessage();
+                if (message!=null) message=message.replace(output.getName(),"<output>");
+                System.out.println("SOURCE access "+op+" "+ex.getClass().getSimpleName()+" "+message);
+            }
+        }
+        System.out.println("SOURCE delete "+output.delete());
+        FileObject missing=f.getResource(StandardLocation.CLASS_OUTPUT,"app","absent.txt");
+        System.out.println("SOURCE input-java "+(missing instanceof JavaFileObject));
+        try {
+            missing.openInputStream();
+            throw new AssertionError("opened absent output");
+        } catch (IOException ex) {
+            System.out.println("SOURCE missing "+ex.getClass().getSimpleName());
+        }
+    }
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
         Filer f=processingEnv.getFiler();
         System.out.println("SOURCE "+(++round)+" "+env.processingOver()+" "+env.getRootElements());
         try {
             if (round==1) {
-                try (Writer w=f.createResource(StandardLocation.SOURCE_OUTPUT,"app","Template.java").openWriter()) {
+                FileObject template=f.createResource(StandardLocation.SOURCE_OUTPUT,"app","Template.java");
+                JavaFileObject source=(JavaFileObject)template;
+                System.out.println("SOURCE resource "+source.getKind()+" "+
+                    source.isNameCompatible("Template", JavaFileObject.Kind.SOURCE));
+                try (Writer w=template.openWriter()) {
                     w.write("package app; public class Template {}");
+                }
+                System.out.println("SOURCE timestamp "+(template.getLastModified()>0));
+                checkAccess(f, template);
+                for (String name : List.of("index#part", "index?part", "index%20part")) {
+                    FileObject resource=f.createResource(StandardLocation.CLASS_OUTPUT,"app",name);
+                    var uri=resource.toUri();
+                    System.out.println("SOURCE path "+name+" "+uri.getPath().endsWith("/app/"+name)
+                        +" "+uri.getQuery()+" "+uri.getFragment());
                 }
                 Writer open=f.createSourceFile("app.Unfinished").openWriter();
                 open.write("package app; public class Unfinished {}");

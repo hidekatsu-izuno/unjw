@@ -91,5 +91,5 @@ compare legacy Legacy ''
 compare lint Check 'q.Extra e;' -Xlint:none
 compare unknown Check '' -Aunused
 compare inactiveoption Inactive '' -Awarn
-compare keyword Check '' -Aclass.int=first -Aclass.int=second=value
+compare keyword Check '' -Aclass.int=first -Aclass.int=second=value -Aclass.int=first
 echo "PASS implicit compilation policy, processor warnings and diagnostic exit status --release $release"

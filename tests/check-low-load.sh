@@ -7,6 +7,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/tools"
 cp tools/low-load tools/load-monitor.py "$work/tools/"
+source_root=$PWD
+mkdir "$work/tests"
+cp tests/compare-project-jsr269.sh "$work/tests/"
 cd "$work"
 export expected=$(python3 -c 'import os; print(min(4, len(os.sched_getaffinity(0))))')
 tools/low-load bash -ec '
@@ -49,3 +52,66 @@ grep -q 'exit=42 maxrss_KiB=' target/low-load.log
 grep -q 'MemAvailable_MiB=' target/low-load.log
 if grep -q 'exit 42' target/low-load.log; then exit 1; fi
 echo "PASS low-load affinity, priority, worker limits, locking and exit status"
+
+python3 -B "$source_root/tests/check-low-load.py"
+printf 'FooTest\n\nBar Test' >classes
+tools/low-load --each-test junit classes bash -ec '
+    [[ $(nproc) -le 2 ]]
+    printf "%s\n" "$1" >>seen
+    flock -n "$PWD" true
+' _
+printf 'FooTest\nBar Test\n' | diff -u - seen
+[[ $(grep -c 'start .*slot=2' target/low-load.log) == 2 ]]
+status=0
+tools/low-load --each-test junit classes bash -c 'exit 37' || status=$?
+[[ $status == 37 ]]
+[[ $(grep -c 'start .*slot=2' target/low-load.log) == 3 ]]
+echo "PASS low-load per-class admission and failure propagation"
+
+# Queue a job against the first class's output and verify it runs before the next.
+printf 'first\nsecond\n' >classes
+tools/low-load --each-test junit classes bash -ec '
+    if [[ $1 == first ]]; then
+        touch class-ready
+        for i in {1..100}; do
+            if [[ -e queued ]]; then break; fi
+            sleep 0.05
+        done
+        test -e queued
+    fi
+    echo "$1" >>order
+' _ &
+suite=$!
+for i in {1..100}; do
+    if [[ -e class-ready ]]; then break; fi
+    sleep 0.05
+done
+test -e class-ready
+tools/low-load --test junit bash -ec 'echo waiting >>order' &
+waiting=$!
+# Wait until the second process actually blocks on the output key.
+for i in {1..100}; do
+    if grep -q 'lock' "/proc/$waiting/wchan" 2>/dev/null; then break; fi
+    sleep 0.02
+done
+touch queued
+wait "$suite"
+wait "$waiting"
+printf 'first\nwaiting\nsecond\n' | diff -u - order
+status=0
+tools/low-load --test isolated env FOO=bar cargo --version 2>refused || status=$?
+[[ $status == 2 ]]
+grep -q 'Cargo cannot run' refused
+echo "PASS low-load queued work between classes and Cargo isolation"
+
+# No compiler is needed to check the suite dispatch. Stop at the first case.
+mkdir bin
+printf '#!/bin/sh\ntest "$UNJW_LOW_LOAD_ROOT" = "$PWD"\n' >bin/cargo
+chmod +x bin/cargo
+printf 'test "$UNJW_LOW_LOAD_ROOT" = "$PWD" || exit 1\nexit 38\n' >tests/compare-project-model.sh
+status=0
+PATH="$PWD/bin:$PATH" tools/low-load bash tests/compare-project-jsr269.sh 17 || status=$?
+[[ $status == 38 ]]
+grep -q "cmd='cargo' start .*slot=1" target/low-load.log
+grep -q "cmd='compare-project-model.sh' start .*slot=2" target/low-load.log
+echo "PASS separate build and comparison slots in JSR 269 suite"

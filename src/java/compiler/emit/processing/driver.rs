@@ -234,6 +234,24 @@ fn reserve(m: &mut Method) -> Result<()> {
         m.load(1)?;
         m.instance(ty)?;
         let skip = m.branch(FALSE)?;
+        // JavacFiler checks initial inputs through the unqualified Elements
+        // lookup. A unique declaration blocks creation in every module,
+        // while an ambiguous name has no single initial file.
+        m.model_field("multiModule", "Z")?;
+        let single = m.branch(FALSE)?;
+        m.get("model", MODEL)?;
+        m.load(1)?;
+        m.cast(ty)?;
+        m.interface(ty, "getQualifiedName", &[], NAME)?;
+        let lookup = if ty == PACKAGE {
+            "getPackageElement"
+        } else {
+            "getTypeElement"
+        };
+        m.call(MODEL, lookup, &[SEQ], ty)?;
+        m.load(1)?;
+        let ambiguous = m.branch(DIFFERENT)?;
+        m.join(&[single])?;
         m.get("typeNames", SET)?;
         m.load(1)?;
         m.cast(ty)?;
@@ -243,6 +261,7 @@ fn reserve(m: &mut Method) -> Result<()> {
             m.append(suffix)?;
         }
         m.change(SET, "add")?;
+        m.join(&[ambiguous])?;
         if ty == TYPE_ELEMENT {
             m.load(1)?;
             m.cast(NODE)?;
@@ -541,6 +560,12 @@ fn generated(m: &mut Method) -> Result<()> {
     m.load(0)?;
     m.call(ENV, "level", &[], STR)?;
     m.change(LIST, "add")?;
+    m.get("preview", "Z")?;
+    let stable = m.branch(FALSE)?;
+    m.load(1)?;
+    m.literal("--enable-preview")?;
+    m.change(LIST, "add")?;
+    m.join(&[stable])?;
     m.model_field("multiModule", "Z")?;
     let single = m.branch(FALSE)?;
     m.load(1)?;

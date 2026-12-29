@@ -55,7 +55,7 @@ use super::{
 
 pub(super) use stream::{StreamMethod, buffer_capacity, check_buffer};
 pub(super) use url::{
-    HTTP_RETRY_FIELDS, HTTP_URL_CONNECTION_FIELDS, URL_CONNECTION_FIELDS, UrlMethod,
+    HTTP_RETRY_FIELDS, HTTP_URL_CONNECTION_FIELDS, HTTP_URL_STATE, URL_CONNECTION_FIELDS, UrlMethod,
     close_jar_stream, connection_field, indexed_url, location_url,
 };
 pub(super) const SYSTEM: u8 = 1;
