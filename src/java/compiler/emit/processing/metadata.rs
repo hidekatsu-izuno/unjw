@@ -134,6 +134,42 @@ fn platform(m: &mut Method) -> Result<()> {
     )?;
     m.put("platformFiles", MANAGER)?;
     m.join(&[ready])?;
+    // PLATFORM_CLASS_PATH has no module qualifier. Search only the
+    // built-in system locations, never project or processor dependencies.
+    m.load(1)?;
+    let qualified = m.branch(NONNULL)?;
+    m.empty_local(3, JAVA)?;
+    m.get("platformFiles", MANAGER)?;
+    m.constant("javax/tools/StandardLocation", "SYSTEM_MODULES")?;
+    m.interface(
+        MANAGER,
+        "listLocationsForModules",
+        &[LOCATION],
+        "java/lang/Iterable",
+    )?;
+    m.for_each(4, |m| {
+        m.next(4)?;
+        m.cast(SET)?;
+        m.for_each(5, |m| {
+            m.get("platformFiles", MANAGER)?;
+            m.next(5)?;
+            m.cast(LOCATION)?;
+            m.load(2)?;
+            platform_class(m)?;
+            m.store(3, JAVA)?;
+            m.load(3)?;
+            let absent = m.branch(NULL)?;
+            m.load(3)?;
+            m.ret(JAVA)?;
+            m.join(&[absent])
+        })?;
+        m.end_scope(5);
+        Ok(())
+    })?;
+    m.null()?;
+    m.ret(JAVA)?;
+    m.end_scope(3);
+    m.join(&[qualified])?;
     m.get("platformFiles", MANAGER)?;
     m.constant("javax/tools/StandardLocation", "SYSTEM_MODULES")?;
     m.load(1)?;
@@ -147,14 +183,17 @@ fn platform(m: &mut Method) -> Result<()> {
     m.join(&[found])?;
     m.get("platformFiles", MANAGER)?;
     m.load_all(&[3, 2])?;
+    platform_class(m)?;
+    m.ret(JAVA)
+}
+fn platform_class(m: &mut Method) -> Result<()> {
     m.constant(FILE_KIND, "CLASS")?;
     m.interface(
         MANAGER,
         "getJavaFileForInput",
         &[LOCATION, STR, FILE_KIND],
         JAVA,
-    )?;
-    m.ret(JAVA)
+    )
 }
 fn file(m: &mut Method) -> Result<()> {
     m.empty_local(2, NODE)?;

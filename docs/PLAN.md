@@ -8970,7 +8970,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ## 58. unjw init・build・test と Maven 依存解決
 
-**主要機能は実装済み。JSR 269 の完全互換は実装中**　`init` から依存解決、Java コンパイル、JAR・Wasm の生成、AOT・native 変換、テスト実行までを `unjw` で行える。依存の追加・削除は `install`・`uninstall`、依存経路の確認は `tree`、更新候補の確認と適用は `outdated`・`update` で行う。
+**実装済み。ビルド時の JSR 269 は本節の比較項目で検証済み**　`init` から依存解決、Java コンパイル、JAR・Wasm の生成、AOT・native 変換、テスト実行までを `unjw` で行える。依存の追加・削除は `install`・`uninstall`、依存経路の確認は `tree`、更新候補の確認と適用は `outdated`・`update` で行う。
 
 ### 外部 JDK を使わないソースビルド
 
@@ -9060,7 +9060,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 `unjw install --build example:codegen:1.0` でビルド用の依存を追加できる。`uninstall`、`outdated`、`update` でも `--build` を指定できる。処理対象のクラスは `processors` で明示したものに限り、`devDependencies` はプロセッサーパスに加えない。プロセッサーと推移依存を `unjw.lock` の `processors` に固定し、コンパイル時だけ専用のプロセッサーパスに渡す。アノテーション定義も同じ JAR にある場合は `scope: "provided"` でコンパイル用クラスパスにも加える。生成ソースの出力先はクラス出力先から分け、生成されたクラスとリソースを配備する。プロセッサー自体は本番・テストの Wasm に含めない。[分離の比較試験](../tests/compare-project-processors.sh) で生成物とツール専用リソースを区別する。
 
-[ビルド専用の実行処理](../src/cli_config/project/builder/processing.rs) は[Rust で起動クラスと処理ラウンドを生成](../src/java/compiler/emit/processing/driver.rs)し、プロセッサーを独立した unjw プロセスの Wasm で実行する。書き込み先は生成用とクラス出力用のディレクトリに限る。`Filer.getResource(CLASS_PATH, ...)` はコンパイル用 JAR の作業用コピーから読み出し、依存キャッシュに書き込まない。プロセッサー用の依存はアプリの JAR に含めない。
+[ビルド専用の実行処理](../src/cli_config/project/builder/processing.rs) は[Rust で起動クラスと処理ラウンドを生成](../src/java/compiler/emit/processing/driver.rs)し、プロセッサーを独立した unjw プロセスの Wasm で実行する。書き込み先は生成ソースとクラスの出力ディレクトリ、および `-h` で明示したヘッダー出力ディレクトリに限る。`Filer.getResource(CLASS_PATH, ...)` はコンパイル用 JAR の作業用コピーから読み出し、依存キャッシュに書き込まない。プロセッサー用の依存はアプリの JAR に含めない。
 
 **処理ラウンドと要素の参照**　[Rust コンパイラー](../src/runtime_cli/archive/compiler/processing.rs) がソースの宣言を登録し、[クラスパスの宣言情報](../src/java/compiler/classpath/processing.rs) から型階層、型引数、メンバー、注釈の既定値と定数を取得する。[Rust で生成する言語モデル](../src/java/compiler/emit/processing/model.rs) が [宣言要素](../src/java/compiler/emit/processing/elements.rs) と [型の関係](../src/java/compiler/emit/processing/relations.rs) を管理し、`Elements`・`Types` を提供する。初回のソースと新しく生成したソースで同じ構文解析・名前解決を使う。各ラウンドのルート要素と注釈付き要素を入れ替え、前のラウンドで登録した型は引き続き名前で参照できる。
 
@@ -9081,9 +9081,9 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 - [型注釈の位置の比較](../tests/compare-project-annotation-paths.sh) では、同じ宣言をソースと依存 JAR の両方から読み取る。外側の型と内部クラスの各段、静的な入れ子クラス、型引数、ワイルドカードとその境界、配列の各次元、基本型について型表示と注釈を比較する。`Types.asMemberOf` による型変数の置換、`Types.erasure` の結果、`Types.isSameType` の判定も照合する。
 - [未解決の注釈の比較](../tests/compare-project-deferred.sh) では、最初のラウンドで `ErrorType` として見えた注釈を生成した後、元の要素を再照会して `DeclaredType` になることを調べる。元の要素は新しいラウンドの検索対象に含めない。単純名と修飾名の宣言注釈、内部クラスと外側の型、型引数、ワイルドカードとその上下限、配列とその要素を対象とし、照会前後の型の可視性も比較する。生成しなかった場合は、未照会の型引数も含む 15 件の診断について順序、行・列、補足行、終了結果を確認する。
 
-**検証手順**　OpenJDK 25 は比較用にだけ用意する。最初に `UNJW_CHECK_SISU=1 tools/low-load bash tests/compare-project-jsr269.sh --no-build` で既存の共有 CLI を使い、全対象の差分を収集する。通常の失敗は最後にまとめて表示し、終了コードを非ゼロにする。ディスク容量不足や割り込みでは直ちに停止する。差分をまとめて修正した後、同じコマンドから `--no-build` を外して一度だけビルドし、全件を再検証する。
+**検証手順**　OpenJDK 25 は比較用にだけ用意する。最初に `UNJW_CHECK_SISU=1 tools/low-load bash tests/compare-project-jsr269.sh --no-build` で既存の共有 CLI を使い、全対象の差分を収集する。通常の失敗は最後にまとめて表示し、終了コードを非ゼロにする。ディスク容量不足や割り込みでは直ちに停止する。差分をまとめて修正してから `tools/low-load cargo build --offline --locked --bin unjw` を一度実行する。再検証は差分が出たケースと変更の影響を受けるケースに絞る。例えばヘッダーの出力先を変えた場合は、各対象リリースで `tests/compare-project-filer-names.sh` と `tests/compare-project-filer-sources.sh` を `tools/low-load --test cli bash` 経由で実行する。
 
-中断に備える場合は `--no-build` の直後に `--report /tmp/unjw-jsr269.report` を指定する。初回は新しいファイル名を使う。再開時は同じ引数で実行すると、完了したケースを飛ばし、以前の失敗も集計する。比較順が異なる場合は停止する。修正後の全件再検証には以前の結果を使わない。
+中断に備える場合は `--no-build` の直後に `--report /tmp/unjw-jsr269.report` を指定する。初回は新しいファイル名を使う。再開時は同じ引数で実行すると、完了したケースを飛ばし、以前の失敗も集計する。比較順が異なる場合は停止する。修正後の再検証には新しい結果ファイルを使う。
 
 [一括試験](../tests/compare-project-jsr269.sh) は 8・11・17・21・25 向けの 128 件とプロジェクト単位の 2 件を実行する。末尾に `17 21` などを指定すると対象を絞れる。モジュール関連は 11 以降、レコード関連は 17 以降で実行する。`UNJW_CHECK_SISU=1` ではローカル Maven キャッシュを使う Eclipse Sisu の比較が加わり、プロジェクト単位の検査も含めて計 135 件になる。Linux・WSL では共有 CLI の更新時刻と inode を記録して比較を順に実行し、90 秒を超えた時点で実行中のケースを終えてから実行枠を返す。
 
@@ -9125,7 +9125,11 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 **Rust 移行後の一括比較**　初回の 135 件中 4 件で、`Filer.getResource` が `ANNOTATION_PROCESSOR_PATH` 上のリソースを読み取れなかった。ビルド用 JAR を独立した検索先に登録し、[入力の比較](../tests/compare-project-filer-inputs.sh) が Java 11・17・21・25 向けで一致した。Java 8 を含む [生成クラスの比較](../tests/compare-project-class-round.sh) でも、アプリケーションとプロセッサーの JAR に同名のファイルを置き、それぞれの内容と対象リリース別の選択を照合した。
 
-**修正後の再検証**　2026 年 12 月 30 日に 135 件すべてが合格した。Sisu を含めて Java 8 向け 23 件、11 向け 26 件、17・21・25 向け各 28 件に加え、[実行時の分離](../tests/compare-project-processors.sh) と [外部 JDK なしの実行](../tests/check-project-no-jdk.sh) を検査した。共有 CLI は比較の合間に更新され、実行ログには 3 ビルドが記録された。
+**修正後の再検証**　2026 年 12 月 30 日に 135 件すべてが合格した。Sisu を含めて Java 8 向け 23 件、11 向け 26 件、17・21・25 向け各 28 件に加え、[実行時の分離](../tests/compare-project-processors.sh) と [外部 JDK なしの実行](../tests/check-project-no-jdk.sh) を検査した。その後、メンバーの隠蔽、継承したメンバーの一覧、最外部の型、ブリッジメソッドの判定と `Messager` の短縮メソッドを比較に加えた。クラスが同名のメンバーインターフェースを隠す場合と、ネストした型の最外部の型の取得に差分があった。両方を修正した後、拡張した 135 件もすべて合格した。比較の合間に共有 CLI が更新されたため、拡張後の結果は 2 ビルドにまたがる。
+
+**ヘッダー出力の再検証**　プロセッサーを使うビルドでは、`-h` で指定したディレクトリを `NATIVE_HEADER_OUTPUT` としてプロセッサーから読み書きできる。[出力の比較](../tests/compare-project-filer-sources.sh) で同名のファイルを `SOURCE_OUTPUT`・`CLASS_OUTPUT`・`NATIVE_HEADER_OUTPUT` に別々に生成し、[ファイル名の比較](../tests/compare-project-filer-names.sh) で `-h` 未指定時の例外を照合した。修正後はこの 2 ケースに絞り、5 リリースで計 10 件が合格した。
+
+**入力先の再検証**　[ファイル名の比較](../tests/compare-project-filer-names.sh) では、`PLATFORM_CLASS_PATH` 上の `java.lang/String.class` が `--release 8` で見つからず、11・17・21・25 で見つかることを確認した。[入力の比較](../tests/compare-project-filer-inputs.sh) では 11 以降でクラスの先頭バイトを読み、未設定の `UPGRADE_MODULE_PATH` と `ANNOTATION_PROCESSOR_MODULE_PATH` に既知のモジュールを指定したときの例外の種類も照合した。修正後に前者 5 件、後者 4 件が合格した。
 
 **ファイル操作の検査**　入力は読み取り専用の `FileObject`、書き込み拒否、存在しないファイルやモジュールの診断を調べる。[出力の比較](../tests/compare-project-filer-sources.sh) では、同じファイルを別の API で開き直す場合、同じオブジェクトでストリームを二度開く場合、存在しない出力ファイルの読み込みを区別する。例外が発生する操作と例外の種類・メッセージを照合する。
 
@@ -9198,3 +9202,39 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 - **比較の単位**　同じ JAR から一つの変更だけを有効にし、現行版と候補の双方を、そのまま AOT にした場合と第24節の `wasm-opt -O2` を経た場合で比べる。実行順を交互にして、キャッシュ作成、初回起動、反復処理の時間を分ける。命令数だけが減り、配布サイズにも AOT 後の性能にも差が残らない変換は見送る。
 - **位置情報と外部参照**　[Java のスタック復元](../src/runtime_cli/archive/stack_trace.rs)は Wasm の関数番号と関数内位置を使う。関数の並べ替えや命令の書き換えでは export、開始関数、要素セクション、Java の行番号表、分岐ヒントを最終配置に合わせる。対応を再構築できない後処理は適用しない。[分割 JAR](../src/wasm/split/emit.rs) は本体の番号を維持するため、単体での試験後に別途検証する。
 - **適用を限定する手法**　[`return_call` は呼び出し元のフレームを残さない](https://v8.dev/blog/wasm-tail-call)ため、Java から観測できるメソッドの一律変換は見送る。[`v128.load`](https://github.com/WebAssembly/simd/blob/main/proposals/simd/SIMD.md) の入力はリニアメモリ上にある。WasmGC 配列を SIMD のためだけに転送する場合は、第46節の Rust 側の一括処理と往復コピー込みで比較する。
+
+<a id="compiler-simd"></a>
+## 60. ホスト CPU の SIMD で Java と Wasm のコンパイル時間を短縮する
+
+**検証したいのは、コンパイラが複数の式や命令を一度に処理できるかである。** GPU やドライバーには依存せず、ホスト CPU の SIMD を使う。[第59節](#wasm-optimization)の生成コードの最適化とは独立に、同じ設定ならホスト CPU によらず同じ class と Wasm を出力する。生成先に Wasm SIMD を要求しない。
+
+### gpucc の実装から分かること
+
+russellklenk/gpucc の [gpuccCreateCompiler](https://github.com/russellklenk/gpucc/blob/992e5b9fe6e10d06aac98dc0edc434aa20303e86/src/win32/gpucc_platform_win32.cc#L109-L159) は DXIL・SPIR-V に DXC、DXBC に FXC、PTX に NVRTC を選ぶ。[コンパイル要求](https://github.com/russellklenk/gpucc/blob/992e5b9fe6e10d06aac98dc0edc434aa20303e86/src/win32/gpucc_platform_win32.cc#L243-L255)は関数ポインターを経由し、例えば [DXC 版](https://github.com/russellklenk/gpucc/blob/992e5b9fe6e10d06aac98dc0edc434aa20303e86/src/win32/gpucc_compiler_dxc_win32.cc#L157-L179) はソースをまとめて外部のコンパイラに渡す。ここから確認できるのはコンパイラの選択と呼び出しまでで、構文解析やコード生成を GPU で並列化する手法や性能の根拠は得られない。
+
+### コンパイラ内部のデータ並列化を試す
+
+木の変換をデータ並列に組み立てた Aaron W. Hsu の研究 [A data parallel compiler hosted on the GPU](https://hdl.handle.net/2022/24749) を別の参考資料とする。以下は unjw 向けの未検証の案である。
+
+- **Java の定数式評価**　[式木](../src/java/compiler/syntax/expression.rs)の `ExprId` を使い、型と両オペランドの値が確定した独立な `int` の加算を集める。左右の値をそれぞれ連続配列に並べ、複数の式を一命令で加算し、元の ID に結果を戻す。親は子の結果がそろってから処理する。短絡評価や文字列連結は既存の評価順を守る。まず各段階で同時に評価できる式の個数を数え、細長い式木でレーンが埋まらない場合は集約を見送る。
+- **Wasm 生成前の命令分類**　[ローワリング](../src/wasm/bytecode/lower.rs)で複数の解析が復号済み命令列を何度走査するか測る。重複が大きければ、復号時に分岐・呼び出し・配列生成などの属性を命令ごとに1バイトにまとめ、複数命令から対象位置のマスクを一度に作る。各解析は候補位置で詳細条件を調べる。比較対象に、復号時に対象位置を直接記録するスカラー版も含める。
+
+一括処理用の配列を作る時間、結果の書き戻し、追加メモリを含めて判断する。例えば対象工程が全体の 10% なら、工程を 4 倍速にしても全体の時間短縮は 7.5% にとどまる。以下の入力走査は独立した比較候補とする。
+
+### Java ソースから class への変換
+
+[Input::translate](../src/java/compiler/input.rs) は UTF-16 を1単位ずつ読み、Unicode エスケープと改行を変換し、診断用に元の位置を記録する。状態が初期値の区間で、バックスラッシュと CR の位置をまとめて調べる。最初の該当位置までをスライスで一括コピーし、そこからは既存の処理でエスケープの可否、変換後の CR と後続の LF、位置の対応を確定する。通常の LF や日本語もそのままコピーできる。短い末尾や特殊文字が続く区間は逐次処理する。
+
+ベクトルの境界前後に連続するバックスラッシュ、Unicode エスケープで生じる改行、CRLF、不正なエスケープを置く。変換結果に加えて診断の種類・順序・元の UTF-16 範囲を現行版と照合する。
+
+### JAR・WAR から WasmGC への変換
+
+[定数プールの読み込み](../src/java/classfile.rs)では、既に `is_ascii()` と `!contains(&0)` で修正 UTF-8 の簡単なケースを選別している。各バイトが 1〜127 に収まるかを1回の走査で判定し、ゼロまたは上位ビットを検出したら既存のデコーダーに渡す。短い名前が多い場合の分岐費用と、後続の `str::from_utf8` や確保を含めて測る。修正 UTF-8 の NUL、サロゲート、途中で切れた列で、保持する符号単位とエラーが一致することを確認する。
+
+Wasm 生成側では、検証・到達可能性解析・命令出力の時間を分ける。集合の併合が支配的なら、密な集合に限ってビット列の OR と変更検出をまとめる案を、変換費用込みで試す。可変長の JVM 命令はオペランドにも命令コードと同じ値が現れるため、未復号のバイト列を一括検索して命令境界を決めない。
+
+### 比較と採否
+
+1. 同じ最適化設定で現行版、一括処理する安全な Rust 版、明示的 SIMD 版の順に比較する。自動ベクトル化で十分ならそこで止める。追加効果がある場合だけ x86-64 の AVX2 や AArch64 の NEON をホストの機能に応じて選ぶ。選択はバイトごとに行わず、未対応 CPU 用のスカラー経路を残す。
+2. `tools/low-load` で小さな単一ソース、大量の生成ソース、実アプリの JAR・WAR を順に測る。入力と依存関係を固定し、成果物キャッシュを使わず実行順を交替する。工程別時間、各変換全体の経過時間の中央値とばらつき、ピーク RSS を記録する。Wasmtime によるネイティブ AOT は別計上する。
+3. 同一入力で class・Wasm のバイト列と不正入力の診断を照合する。対象の変換全体で測定のばらつきを超える短縮が再現し、小入力や非 ASCII 中心の入力で目立つ退行がない場合に採用する。走査の寄与が小さければ、計測で時間を占めた工程を優先する。

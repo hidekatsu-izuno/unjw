@@ -364,7 +364,7 @@ pub(super) fn resolve<R: Read + Seek>(
         W::I32Eqz,
         W::If(BlockType::Empty),
     ]);
-    accept_date(class, parsed, result, temp, key, l, c)?;
+    accept_date(parsed, result, temp, key, l, c)?;
     c.extend([
         W::LocalGet(handle),
         W::RefAsNonNull,
@@ -470,8 +470,6 @@ pub(super) fn resolve<R: Read + Seek>(
         c,
     );
     c.push(W::End);
-    c.extend(application.clone());
-    c.push(W::If(BlockType::Empty));
     // A zoned or local timestamp also resolves a calendar date. Keep the
     // original object for zone and time extraction below.
     c.extend([W::LocalGet(temp), W::LocalSet(other)]);
@@ -502,11 +500,17 @@ pub(super) fn resolve<R: Read + Seek>(
     let date_ty = l.classes.load_builtin(date);
     l.type_test(date_ty, c);
     c.push(W::If(BlockType::Empty));
-    accept_date(class, parsed, result, other, key, l, c)?;
+    c.extend(application.clone());
+    c.push(W::If(BlockType::Empty));
+    accept_date(parsed, result, other, key, l, c)?;
     c.extend([
         W::LocalGet(other),
         W::Call(virtual_call(date, "toEpochDay", "()J", l)?),
         W::LocalSet(initial_day),
+        W::Else,
+    ]);
+    check_chronology(parsed, result, other, key, l, c)?;
+    c.extend([
         W::End,
         W::End,
         W::LocalGet(result),
@@ -770,10 +774,9 @@ pub(super) fn resolve<R: Read + Seek>(
     ])
 }
 
-// Preserve the first resolved date and compare later results in Java,
-// where the provider defines both chronology identity and date equality.
-fn accept_date<R: Read + Seek>(
-    class: u32,
+// Check the effective calendar (parsed chronology, override, or ISO)
+// before reducing a custom date to an epoch day.
+fn check_chronology<R: Read + Seek>(
     parsed: u32,
     result: u32,
     candidate: u32,
@@ -784,9 +787,7 @@ fn accept_date<R: Read + Seek>(
     let equals = virtual_call(Builtin::Object, "equals", "(Ljava/lang/Object;)Z", l)?;
     let string = l.object_to_string()?;
     let error = l.exception(Builtin::DateTimeException);
-    field(parsed, PROVIDER_DATE, result, c);
-    c.extend([W::LocalTee(scratch), W::RefIsNull, W::If(BlockType::Empty)]);
-    field(class, formatters::CHRONOLOGY, 0, c);
+    field(parsed, CALENDAR, result, c);
     c.extend([
         W::LocalGet(candidate),
         W::Call(virtual_call(
@@ -803,15 +804,34 @@ fn accept_date<R: Read + Seek>(
             l,
         )),
     ]);
-    field(class, formatters::CHRONOLOGY, 0, c);
+    field(parsed, CALENDAR, result, c);
     c.extend([
         W::Call(string),
         W::Call(l.concatenate_strings(2)),
         W::LocalSet(scratch),
     ]);
     exceptions::throw_new_with_message(error, W::LocalGet(scratch), c);
+    c.push(W::End);
+    Ok(())
+}
+
+// Preserve the first resolved date and compare later results in Java,
+// where the provider defines both chronology identity and date equality.
+fn accept_date<R: Read + Seek>(
+    parsed: u32,
+    result: u32,
+    candidate: u32,
+    scratch: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let equals = virtual_call(Builtin::Object, "equals", "(Ljava/lang/Object;)Z", l)?;
+    let string = l.object_to_string()?;
+    let error = l.exception(Builtin::DateTimeException);
+    field(parsed, PROVIDER_DATE, result, c);
+    c.extend([W::LocalTee(scratch), W::RefIsNull, W::If(BlockType::Empty)]);
+    check_chronology(parsed, result, candidate, scratch, l, c)?;
     c.extend([
-        W::End,
         W::LocalGet(result),
         cast(parsed),
         W::LocalGet(candidate),

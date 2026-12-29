@@ -17,6 +17,17 @@ public class TemporalBuilderExtensionsProbe {
                     + "/" + ids.parse(name).query(TemporalQueries.chronology()));
         }
         LocalDate day = LocalDate.of(2025, 3, 4);
+        for (SignStyle style : SignStyle.values()) {
+            for (int min : new int[]{1, 2}) {
+                DateTimeFormatter lenient = new DateTimeFormatterBuilder().parseLenient()
+                        .appendValue(ChronoField.DAY_OF_MONTH, min, 2, style).toFormatter(Locale.US);
+                for (String input : new String[]{"+3", "-0", "-4", "123", "+x"}) {
+                    ParsePosition pos = new ParsePosition(0);
+                    TemporalAccessor value = lenient.parseUnresolved(input, pos);
+                    System.out.println(pos + "/" + (value == null ? "invalid" : value.getLong(ChronoField.DAY_OF_MONTH)));
+                }
+            }
+        }
         DateTimeFormatter adjacent = new DateTimeFormatterBuilder()
                 .appendValue(ChronoField.MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL)
                 .appendValueReduced(ChronoField.YEAR, 2, 2, 2000).toFormatter(Locale.US);

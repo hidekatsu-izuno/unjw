@@ -469,12 +469,13 @@ impl Parsed {
         release: i32,
         resolver: Resolver,
     ) -> Result<Resolved, ParseError> {
-        self.resolve_clock(release, resolver)?;
-        self.resolve_time_fields(release)?;
+        // The default midpoint for AM/PM is only valid without other time fields.
+        self.resolve_time_fields(release, resolver)?;
         self.resolve_fraction(resolver)?;
+        self.resolve_clock(release, resolver)?;
         self.resolve_period(resolver)?;
-        let week = self.week.take();
-        if let Some(input) = &week {
+        let mut week = self.week.take();
+        if let Some(input) = &mut week {
             input.prepare(&mut self)?;
         }
         let mut date = if self.calendar == APPLICATION {
@@ -633,47 +634,61 @@ impl Parsed {
         Ok(())
     }
 
-    fn resolve_time_fields(&mut self, release: i32) -> Result<(), ParseError> {
-        for (field, unit) in [
-            (Field::NanoOfDay, 1),
-            (Field::MicroOfDay, 1_000),
-            (Field::MilliOfDay, 1_000_000),
-            (Field::SecondOfDay, NANOS_PER_SECOND),
-            (Field::MinuteOfDay, 60 * NANOS_PER_SECOND),
+    fn resolve_time_fields(&mut self, release: i32, resolver: Resolver) -> Result<(), ParseError> {
+        use Field::{MicroOfDay, MilliOfDay, MinuteOfDay, NanoOfDay, SecondOfDay};
+        for (field, units_per_second) in [
+            (NanoOfDay, NANOS_PER_SECOND),
+            (MicroOfDay, 1_000_000),
+            (MilliOfDay, 1_000),
+            (SecondOfDay, 1),
+            (MinuteOfDay, 1),
         ] {
             let Some(value) = self.unresolved(field) else {
                 continue;
             };
-            let [min, _, _, max] = field.range(release).0;
-            range(field.label(), value, min, max)?;
-            let nanos = value * unit;
-            let seconds = nanos / NANOS_PER_SECOND;
-            set_hour(&mut self.hour, seconds / 3_600, "HourOfDay", field.label())?;
-            set_hour(
-                &mut self.minute,
-                seconds / 60 % 60,
-                "MinuteOfHour",
-                field.label(),
-            )?;
-            if field != Field::MinuteOfDay {
-                set_hour(
-                    &mut self.second,
-                    seconds % 60,
-                    "SecondOfMinute",
-                    field.label(),
-                )?;
+            if resolver != Resolver::Lenient {
+                let [min, _, _, max] = field.range(release).0;
+                range(field.label(), value, min, max)?;
             }
-            if unit < NANOS_PER_SECOND {
-                let mut prior = self.nanos.map(i64::from);
-                set_hour(
-                    &mut prior,
-                    nanos % NANOS_PER_SECOND,
-                    "NanoOfSecond",
-                    field.label(),
-                )?;
-                self.nanos = prior.map(|value| value as i32);
+            // Preserve the precision of the input until resolve_fraction merges
+            // any finer fields. 2 ms is compatible with 2,004 us, for example.
+            let fraction = value % units_per_second;
+            match field {
+                NanoOfDay => {
+                    let mut nanos = self.nanos.map(i64::from);
+                    set_hour(&mut nanos, fraction, "NanoOfSecond", field.label())?;
+                    self.nanos = nanos.map(|n| n as i32);
+                }
+                MicroOfDay | MilliOfDay => {
+                    let target = if field == MicroOfDay {
+                        Field::MicroOfSecond
+                    } else {
+                        Field::MilliOfSecond
+                    };
+                    let mut previous = self.unresolved(target);
+                    if previous.is_some() {
+                        set_hour(&mut previous, fraction, target.label(), field.label())?;
+                    } else {
+                        self.remaining.push((target, fraction));
+                    }
+                }
+                _ => {}
             }
+            let minutes = if field == MinuteOfDay {
+                value
+            } else {
+                let seconds = value / units_per_second;
+                set_hour(&mut self.second, seconds % 60, "SecondOfMinute", field.label())?;
+                seconds / 60
+            };
+            set_hour(&mut self.hour, minutes / 60, "HourOfDay", field.label())?;
+            set_hour(&mut self.minute, minutes % 60, "MinuteOfHour", field.label())?;
         }
+        // Subsequent queries must see the normalized clock, not the raw day
+        // value (which may be negative or include excess days in lenient mode).
+        self.remaining.retain(|&(field, _)| {
+            !matches!(field, NanoOfDay | MicroOfDay | MilliOfDay | SecondOfDay | MinuteOfDay)
+        });
         Ok(())
     }
 
@@ -724,6 +739,53 @@ impl Parsed {
         Ok(())
     }
 
+    fn aligned_date(&mut self, year: i64, resolver: Resolver) -> Result<Option<i64>, ParseError> {
+        use Field::*;
+        for (week_field, day_field, limit) in [
+            (AlignedWeekOfMonth, AlignedDayOfWeekInMonth, 5),
+            (AlignedWeekOfYear, AlignedDayOfWeekInYear, 53),
+        ] {
+            let Some(week) = self.unresolved(week_field) else { continue };
+            let month = if week_field == AlignedWeekOfMonth {
+                let Some(month) = self.month else { continue };
+                month
+            } else {
+                1
+            };
+            let aligned = self.unresolved(day_field);
+            let Some(day) = aligned.or(self.weekday) else { continue };
+            if resolver != Resolver::Lenient {
+                range(week_field.label(), week, 1, limit)?;
+                range(if aligned.is_some() { day_field.label() } else { "DayOfWeek" }, day, 1, 7)?;
+            }
+            let first = resolver.date(year, month, 1)?;
+            // An aligned day counts from the start of the period. An ISO
+            // weekday selects the next matching day in the same seven days.
+            let offset = if aligned.is_some() {
+                i128::from(day) - 1
+            } else {
+                self.weekday = None;
+                let weekday = i128::from(day) - 1;
+                weekday.div_euclid(7) * 7 + (weekday - i128::from(first + 3)).rem_euclid(7)
+            };
+            let epoch = i128::from(first) + (i128::from(week) - 1) * 7 + offset;
+            let epoch = i64::try_from(epoch).map_err(|_| ParseError::invalid("long overflow"))?;
+            range("EpochDay", epoch, epoch_day(-MAX_YEAR, 1, 1), epoch_day(MAX_YEAR, 12, 31))?;
+            let (actual_year, actual_month, _) = civil_date(epoch);
+            if week_field == AlignedWeekOfMonth {
+                if resolver == Resolver::Strict && i64::from(actual_month) != month {
+                    return Err(ParseError::invalid("Strict mode rejected resolved date as it is in a different month"));
+                }
+                self.month = None;
+            } else if resolver == Resolver::Strict && actual_year != year {
+                return Err(ParseError::invalid("Strict mode rejected resolved date as it is in a different year"));
+            }
+            self.remaining.retain(|&(f, _)| f != week_field && f != day_field);
+            return Ok(Some(epoch));
+        }
+        Ok(None)
+    }
+
     fn date(&mut self, resolver: Resolver) -> Result<Option<i64>, ParseError> {
         if let Some(epoch) = self.unresolved(Field::EpochDay) {
             range(
@@ -757,12 +819,22 @@ impl Parsed {
             }
             return Ok(Some(epoch));
         }
+        if let Some(value) = self.unresolved(Field::ProlepticMonth) {
+            if resolver != Resolver::Lenient {
+                range("ProlepticMonth", value, -MAX_YEAR * 12, MAX_YEAR * 12 + 11)?;
+            }
+            set_hour(&mut self.month, value.rem_euclid(12) + 1, "MonthOfYear", "ProlepticMonth")?;
+            set_hour(&mut self.year, value.div_euclid(12), "Year", "ProlepticMonth")?;
+            self.remaining.retain(|&(field, _)| field != Field::ProlepticMonth);
+        }
         self.resolve_year(resolver)?;
         let Some(year) = self.year else {
             return Ok(None);
         };
         let epoch = if let (Some(month), Some(day)) = (self.month, self.day) {
             resolver.date(year, month, day)?
+        } else if let Some(epoch) = self.aligned_date(year, resolver)? {
+            epoch
         } else if let Some(n) = self.ordinal.take() {
             if resolver == Resolver::Lenient {
                 range("Year", year, -MAX_YEAR, MAX_YEAR)?;
@@ -854,11 +926,18 @@ impl Parsed {
             range("HourOfAmPm", hour, 0, 11)?;
         }
         if let Some(half_day) = self.am_pm {
-            range("AmPmOfDay", half_day, 0, 1)?;
+            if resolver != Resolver::Lenient {
+                range("AmPmOfDay", half_day, 0, 1)?;
+            }
+            let hour_of_day = |hour| {
+                half_day.checked_mul(12)
+                    .and_then(|base| base.checked_add(hour))
+                    .ok_or_else(|| ParseError::invalid("long overflow"))
+            };
             if let Some(hour) = self.hour_half {
                 set_hour(
                     &mut self.hour,
-                    half_day * 12 + hour,
+                    hour_of_day(hour)?,
                     "HourOfDay",
                     "AmPmOfDay",
                 )?;
@@ -872,7 +951,7 @@ impl Parsed {
                 && self.second.is_none()
                 && self.nanos.is_none()
             {
-                self.hour = Some(half_day * 12 + 6);
+                self.hour = Some(hour_of_day(6)?);
                 self.am_pm = None;
             }
         }
@@ -915,14 +994,14 @@ impl Parsed {
             (self.minute.is_some() || self.second.is_none() && self.nanos.is_none())
                 && (self.second.is_some() || self.nanos.is_none())
         });
-        let next_day = if resolved.is_some() {
-            seconds.div_euclid(DAY_SECONDS)
-        } else {
-            0
-        };
-        let time =
-            resolved.map(|_| seconds.rem_euclid(DAY_SECONDS) * NANOS_PER_SECOND + i64::from(nanos));
-        Ok((time, next_day))
+        if resolved.is_none() {
+            return Ok((None, 0));
+        }
+        // Include the signed fraction before splitting off excess days.
+        let total = i64::try_from(i128::from(seconds) * i128::from(NANOS_PER_SECOND) + i128::from(nanos))
+            .map_err(|_| ParseError::invalid("long overflow"))?;
+        let day = DAY_SECONDS * NANOS_PER_SECOND;
+        Ok((Some(total.rem_euclid(day)), total.div_euclid(day)))
     }
 }
 

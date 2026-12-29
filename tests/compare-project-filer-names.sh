@@ -59,8 +59,16 @@ public class Check extends AbstractProcessor {
         }
         resource(StandardLocation.CLASS_PATH,"missing/p","x",true);
         resource(StandardLocation.CLASS_PATH,"bad-name","x",true);
+        resource(StandardLocation.PLATFORM_CLASS_PATH,"java.lang","String.class",false);
+        resource(StandardLocation.PLATFORM_CLASS_PATH,"java.lang","Missing.class",false);
         resource(StandardLocation.MODULE_PATH,"bad-name","x",true);
         resource(StandardLocation.MODULE_PATH,"missing/bad-name","x",false);
+        try {
+            processingEnv.getFiler().createResource(StandardLocation.NATIVE_HEADER_OUTPUT,"p","probe.h");
+            System.out.println("NAME header accepted");
+        } catch (Exception e) {
+            System.out.println("NAME header "+e.getClass().getSimpleName());
+        }
         return true;
     }
 }

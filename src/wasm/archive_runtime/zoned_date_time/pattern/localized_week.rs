@@ -134,7 +134,7 @@ impl Input {
             W::WeekBasedYear => self.year,
             W::WeekBased => self.week,
             W::Month => self.month,
-            // Localized day has already been converted to ISO DayOfWeek.
+            W::Day => self.day,
             _ => None,
         }
     }
@@ -152,8 +152,9 @@ impl Input {
         format!("{}[WeekFields[{day},{}]]", field.name(), self.rule.minimum)
     }
 
-    pub(super) fn prepare(&self, parsed: &mut Parsed) -> Result<(), ParseError> {
-        if let Some(n) = self.day {
+    pub(super) fn prepare(&mut self, parsed: &mut Parsed) -> Result<(), ParseError> {
+        // parseUnresolved exposes the localized day until resolution consumes it.
+        if let Some(n) = self.day.take() {
             if !(1..=7).contains(&n) {
                 range(&self.label(W::Day), n, 1, 7)?;
             }

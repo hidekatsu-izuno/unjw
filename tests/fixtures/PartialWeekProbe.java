@@ -29,6 +29,11 @@ public class PartialWeekProbe {
     }
 
     public static void main(String[] args) {
+        DateTimeFormatter compact = DateTimeFormatter.ofPattern("YYYYwwe", Locale.US);
+        TemporalAccessor raw = compact.parseUnresolved("2016121", new java.text.ParsePosition(0));
+        TemporalField localDay = WeekFields.of(Locale.US).dayOfWeek();
+        System.out.println(raw.isSupported(localDay) + "/" + raw.getLong(localDay)
+                + "/" + raw.isSupported(ChronoField.DAY_OF_WEEK));
         LocalDate jan = LocalDate.of(2021, 1, 1);
         for (Chronology cal : new Chronology[] {IsoChronology.INSTANCE, JapaneseChronology.INSTANCE,
                 MinguoChronology.INSTANCE, ThaiBuddhistChronology.INSTANCE, HijrahChronology.INSTANCE}) {

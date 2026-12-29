@@ -23,6 +23,7 @@ use crate::wasm::bytecode::{
         },
     },
     stack_trace,
+    zoned_date_time::Class as TimeClass,
 };
 
 pub(in crate::wasm::bytecode) type Fields = &'static [(&'static str, &'static str)];
@@ -70,6 +71,11 @@ pub(in crate::wasm::bytecode) const RELATION_NOTIFICATION: Builtin =
 
 pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u32> {
     Some(match (builtin, name) {
+        (Builtin::ZonedDateTime(TimeClass::SystemClock | TimeClass::FixedClock), "zone")
+        | (Builtin::ZonedDateTime(TimeClass::OffsetClock), "offset")
+        | (Builtin::ZonedDateTime(TimeClass::TickClock), "tickNanos") => 0,
+        (Builtin::ZonedDateTime(TimeClass::FixedClock), "instant")
+        | (Builtin::ZonedDateTime(TimeClass::TickClock | TimeClass::OffsetClock), "baseClock") => 1,
         (Builtin::Concurrent(Atomic::AtomicBoolean), "value") => 0,
         (Builtin::Concurrent(Atomic::MapSegment), "loadFactor") => 4,
         (Builtin::Concurrent(Atomic::QueuedSynchronizer), "state") => {
@@ -595,6 +601,25 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("archive", "I"), ("bean", "Ljava/lang/String;")],
             false,
         ),
+        ZonedDateTime(TimeClass::SystemClock) => (
+            6740630888130243051, &[("zone", "Ljava/time/ZoneId;")], false,
+        ),
+        ZonedDateTime(TimeClass::FixedClock) => (
+            7430389292664866958,
+            &[("instant", "Ljava/time/Instant;"), ("zone", "Ljava/time/ZoneId;")],
+            false,
+        ),
+        ZonedDateTime(TimeClass::OffsetClock) => (
+            2007484719125426256,
+            &[("baseClock", "Ljava/time/Clock;"), ("offset", "Ljava/time/Duration;")],
+            false,
+        ),
+        ZonedDateTime(TimeClass::TickClock) => (
+            6504659149906368850,
+            &[("tickNanos", "J"), ("baseClock", "Ljava/time/Clock;")],
+            false,
+        ),
+        Serialization(super::Class::ChronoProxy) => (-6103370247208168577, &[], false),
         Serialization(super::Class::TimeProxy) => (-7683839454370182990, &[], false),
         enum_set::PROXY => (
             362491234563181265,

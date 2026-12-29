@@ -54,6 +54,9 @@ public class Check extends AbstractProcessor {
         resource(StandardLocation.MODULE_PATH,"missing/lib.api","data.txt");
         resource(StandardLocation.MODULE_PATH,"lib.api","data.txt");
         resource(StandardLocation.SYSTEM_MODULES,"java.base/java.lang","String.class");
+        resource(StandardLocation.PLATFORM_CLASS_PATH,"java.lang","String.class");
+        resource(StandardLocation.UPGRADE_MODULE_PATH,"library/lib.api","data.txt");
+        resource(StandardLocation.ANNOTATION_PROCESSOR_MODULE_PATH,"library/lib.api","data.txt");
         resource(StandardLocation.CLASS_PATH,"lib.api","data.txt");
         resource(StandardLocation.CLASS_PATH,"","absent.txt");
         resource(StandardLocation.SOURCE_PATH,"lib.api","absent.txt");

@@ -39,6 +39,7 @@ pub(super) fn reader() -> Result<Vec<u8>> {
 
 pub(super) fn emit(b: &mut Binding) -> Result<()> {
     b.field(0, "defaultModule", STR);
+    b.field(0, "headerOutput", "Z");
     b.method(0, "outputPrefix", &[STR, STR, "Z"], STR, prefix)?;
     b.method(STATIC, "checkTypeName", &[STR, "Z"], "V", check_name)?;
     b.method(STATIC, "checkSegment", &[STR, STR], "V", |m| {
@@ -488,6 +489,7 @@ fn resource_prefix(m: &mut Method) -> Result<()> {
     for (name, dir) in [
         ("CLASS_OUTPUT", "/classes/"),
         ("SOURCE_OUTPUT", "/generated/"),
+        ("NATIVE_HEADER_OUTPUT", "/headers/"),
     ] {
         m.load(1)?;
         m.constant(STANDARD, name)?;
@@ -567,6 +569,18 @@ fn resource(m: &mut Method) -> Result<()> {
     m.store(8, STR)?;
     m.load(8)?;
     m.static_call(ENV, "checkRelative", &[STR], "V")?;
+    // Without -h javac has no native header directory. Check this after
+    // package and URI validation, before reserving any output name.
+    m.load(1)?;
+    m.constant(STANDARD, "NATIVE_HEADER_OUTPUT")?;
+    let other = m.branch(DIFFERENT)?;
+    m.get("headerOutput", "Z")?;
+    let configured = m.branch(TRUE)?;
+    m.error(
+        "java/lang/NullPointerException",
+        "Cannot invoke \"java.lang.Iterable.iterator()\" because \"path\" is null",
+    )?;
+    m.join(&[other, configured])?;
     m.load(6)?;
     m.call(STR, "isEmpty", &[], "Z")?;
     let named = m.branch(FALSE)?;
@@ -671,6 +685,9 @@ fn get_resource(m: &mut Method) -> Result<()> {
     m.static_call(ENV, "moduleInput", &[LOCATION], "Z")?;
     let input = m.branch(TRUE)?;
     m.load(1)?;
+    m.constant(STANDARD, "PLATFORM_CLASS_PATH")?;
+    let boot = m.branch(EQUAL)?;
+    m.load(1)?;
     m.interface(LOCATION, "isOutputLocation", &[], "Z")?;
     let output = m.branch(TRUE)?;
     missing_resource(m, 2)?;
@@ -684,8 +701,24 @@ fn get_resource(m: &mut Method) -> Result<()> {
     // Output locations return a handle even if the file does not yet exist.
     // Opening the stream performs the actual existence check.
     file(m, 4, false)?;
-    m.join(&[input])?;
+    m.join(&[input, boot])?;
     split(m, 2, 5, 6)?;
+    let module = "UnjwModule";
+    m.load(1)?;
+    m.constant(STANDARD, "PLATFORM_CLASS_PATH")?;
+    let modular = m.branch(DIFFERENT)?;
+    // With --release 8 javac exposes signatures, not .class resources.
+    m.get("releaseView", "Z")?;
+    let runtime = m.branch(FALSE)?;
+    m.get("version", VERSION)?;
+    m.constant(VERSION, "RELEASE_8")?;
+    let modern = m.branch(DIFFERENT)?;
+    missing_resource(m, 6)?;
+    m.join(&[runtime, modern])?;
+    m.empty_local(7, module)?;
+    let unqualified = m.branch(0xa7)?;
+    m.end_scope(7);
+    m.join(&[modular])?;
     module_or_default(m, 5)?;
     for (location, prefix) in [
         ("MODULE_SOURCE_PATH", "source/"),
@@ -702,7 +735,13 @@ fn get_resource(m: &mut Method) -> Result<()> {
         find_resource(m, 6, 7)?;
         m.join(&[next])?;
     }
-    let module = "UnjwModule";
+    // Project builds use a processor class path and no upgrade path.
+    // javac cannot resolve a module location on either unset path.
+    m.load(1)?;
+    m.constant(STANDARD, "SYSTEM_MODULES")?;
+    let system = m.branch(EQUAL)?;
+    m.error("java/lang/NullPointerException", "location")?;
+    m.join(&[system])?;
     m.model_field("modules", MAP)?;
     m.load(5)?;
     m.interface(MAP, "get", &[OBJ], OBJ)?;
@@ -721,21 +760,21 @@ fn get_resource(m: &mut Method) -> Result<()> {
     let platform = m.branch(FALSE)?;
     m.join(&[absent, library])?;
     m.fail(FILER_ERROR, 5)?;
-    m.join(&[platform])?;
+    m.join(&[platform, unqualified])?;
     m.load(4)?;
     m.substring("/classpath/".len())?;
-    m.store(6, STR)?;
-    m.load(6)?;
+    m.store(8, STR)?;
+    m.load(8)?;
     m.literal(".class")?;
     m.call(STR, "endsWith", &[STR], "Z")?;
     let binary = m.branch(TRUE)?;
-    m.fail(NOT_FOUND, 6)?;
+    missing_resource(m, 6)?;
     m.join(&[binary])?;
     m.get("model", MODEL)?;
     m.load(7)?;
-    m.load(6)?;
+    m.load(8)?;
     m.integer(0)?;
-    m.load(6)?;
+    m.load(8)?;
     m.call(STR, "length", &[], "I")?;
     m.integer(6)?;
     m.op(0x64, 2, 1)?;
@@ -744,15 +783,17 @@ fn get_resource(m: &mut Method) -> Result<()> {
     m.literal(".")?;
     m.call(STR, "replace", &[SEQ, SEQ], STR)?;
     m.call(MODEL, "platformFile", &[module, STR], JAVA)?;
-    m.store(8, JAVA)?;
-    m.load(8)?;
+    m.store(9, JAVA)?;
+    m.load(9)?;
     let found = m.branch(NONNULL)?;
-    m.fail(NOT_FOUND, 6)?;
+    missing_resource(m, 6)?;
     m.join(&[found])?;
+    m.load(7)?;
+    let boot = m.branch(NULL)?;
     m.get("releaseView", "Z")?;
     let runtime = m.branch(FALSE)?;
-    m.fail("java/nio/file/NoSuchFileException", 6)?;
-    m.join(&[runtime])?;
-    m.load(8)?;
+    m.fail("java/nio/file/NoSuchFileException", 8)?;
+    m.join(&[boot, runtime])?;
+    m.load(9)?;
     m.ret(JAVA)
 }

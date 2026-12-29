@@ -183,9 +183,16 @@ pub(super) fn compile_java(
         if let Some(path) = processor_path {
             // Only the processor host consumes Filer defaults and -A keys.
             let mut processor_args = Vec::new();
+            let mut headers = None;
             let mut options = std::mem::take(&mut args).into_iter();
             while let Some(option) = options.next() {
-                if option == "--default-module-for-created-files" {
+                if option == "-h" {
+                    let dir = options.next().context("missing directory for -h")?;
+                    ensure!(!dir.is_empty() && !dir.contains("::"), "invalid directory for -h");
+                    headers = Some(PathBuf::from(dir));
+                    // The processor only needs to know whether the location exists.
+                    processor_args.push(option);
+                } else if option == "--default-module-for-created-files" {
                     let module = options.next().context(
                         "missing value for --default-module-for-created-files",
                     )?;
@@ -206,7 +213,7 @@ pub(super) fn compile_java(
             }
             let model = crate::runtime_cli::project::source_model(&model_args, path)?;
             processing::run(
-                work, &generated_dir, &classes, path, processors, &processor_args, &model,
+                work, &generated_dir, &classes, headers.as_deref(), path, processors, &processor_args, &model,
                 args.iter().any(|arg| arg == "--enable-preview"),
             )?;
             // Include module-specific generated units in the same compilation

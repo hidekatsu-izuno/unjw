@@ -117,6 +117,7 @@ fn environment(
         m.store(1, ENV)?;
         for (field, value) in [
             ("preview", preview),
+            ("headerOutput", options.iter().any(|s| s == "-h")),
             (
                 "releaseView",
                 options

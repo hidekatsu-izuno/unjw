@@ -100,6 +100,17 @@ public class FormatterCustomFieldProbe {
         print(new DateTimeFormatterBuilder().appendFraction(new Trace(100), 1, 2, true).appendValue(next));
     }
     public static void main(String[] args) {
+        invalid(new DateTimeFormatterBuilder().appendValue(new RelativeDay()).toFormatter()
+                .withChronology(java.time.chrono.MinguoChronology.INSTANCE), "2");
+        for (ChronoField field : new ChronoField[]{ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR, ChronoField.DAY_OF_WEEK}) {
+            DateTimeFormatter week = new DateTimeFormatterBuilder().appendValue(ChronoField.YEAR)
+                    .appendLiteral('/').appendValue(ChronoField.ALIGNED_WEEK_OF_YEAR)
+                    .appendLiteral('/').appendValue(field).toFormatter(Locale.US);
+            System.out.println(LocalDate.parse("2012/5/3", week));
+        }
+        DateTimeFormatter month = new DateTimeFormatterBuilder().appendValue(ChronoField.PROLEPTIC_MONTH)
+                .appendLiteral('/').appendValue(ChronoField.DAY_OF_MONTH).toFormatter(Locale.US);
+        System.out.println(LocalDate.parse("-1/25", month));
         order();
         DateTimeFormatterBuilder b = new DateTimeFormatterBuilder().appendValue(A, 3);
         DateTimeFormatter fixed = b.toFormatter();

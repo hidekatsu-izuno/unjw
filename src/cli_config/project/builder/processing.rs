@@ -22,6 +22,7 @@ pub(super) fn run(
     work: &Path,
     generated: &Path,
     classes: &Path,
+    headers: Option<&Path>,
     path: &OsStr,
     processors: &[String],
     options: &[String],
@@ -76,9 +77,14 @@ pub(super) fn run(
         "--allow-outgoing".into(),
         "".into(),
         "--no-aot-cache".into(),
-        jar.into_os_string(),
-        "--".into(),
     ];
+    if let Some(dir) = headers {
+        fs::create_dir_all(dir)?;
+        args.push("--allow-dir".into());
+        args.push(format!("{}::/headers", text(dir)?).into());
+    }
+    args.push(jar.into_os_string());
+    args.push("--".into());
     args.extend(binding.arguments.into_iter().map(OsString::from));
     // Each run installs a process-wide network policy. Keep the build tools
     // independent from one another and from the eventual test launcher.

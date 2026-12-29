@@ -242,8 +242,11 @@ fn constructor<R: Read + Seek>(target: u32, linker: &mut Linker<R>) -> Result<Co
         .classes
         .load_builtin(Builtin::Document(documents::Class::Externalizable));
     let external = linker.classes.is_assignable(target, externalizable);
-    // The public no-arg constructor of java.time.Ser only initializes default fields.
-    if linker.classes.builtin(target) == Some(Builtin::Serialization(serialization::Class::TimeProxy)) {
+    // Time delegates have public no-arg constructors with no side effects.
+    if matches!(
+        linker.classes.builtin(target),
+        Some(Builtin::Serialization(serialization::Class::TimeProxy | serialization::Class::ChronoProxy))
+    ) {
         return Ok(Constructor::Valid(None));
     }
     let mut child = target;

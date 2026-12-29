@@ -98,7 +98,7 @@ impl Kind {
                                 | open_wire::PARAMETER_INFO
                                 | open_wire::OPERATION_INFO
                                 | super::lambda::PROXY
-                                | Builtin::Serialization(super::Class::TimeProxy)
+                                | Builtin::Serialization(super::Class::TimeProxy | super::Class::ChronoProxy)
                                 | enum_set::PROXY
                                 | order::REVERSE_NATURAL
                                 | order::CASE_INSENSITIVE
@@ -314,7 +314,9 @@ impl Dispatch {
         });
         Self {
             time_replacements: if kind == Kind::WriteReplace {
-                super::time::replacements(linker)
+                let mut code = super::time::replacements(linker);
+                super::chrono_time::replacements(linker, &mut code);
+                code
             } else {
                 Vec::new()
             },

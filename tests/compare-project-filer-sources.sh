@@ -66,6 +66,16 @@ public class Check extends AbstractProcessor {
                 }
                 System.out.println("SOURCE timestamp "+(template.getLastModified()>0));
                 checkAccess(f, template);
+                for (StandardLocation location : List.of(StandardLocation.NATIVE_HEADER_OUTPUT,
+                        StandardLocation.CLASS_OUTPUT, StandardLocation.SOURCE_OUTPUT)) {
+                    try {
+                        FileObject header=f.createResource(location,"app","generated.h");
+                        try (Writer writer=header.openWriter()) { writer.write(location.getName()); }
+                        System.out.println("SOURCE header "+location+" "+(header.getLastModified()>0));
+                    } catch (IOException ex) {
+                        System.out.println("SOURCE header "+location+" "+ex.getClass().getSimpleName());
+                    }
+                }
                 for (String name : List.of("index#part", "index?part", "index%20part")) {
                     FileObject resource=f.createResource(StandardLocation.CLASS_OUTPUT,"app",name);
                     var uri=resource.toUri();
@@ -94,9 +104,9 @@ javac -proc:none --release 25 -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 javac -J-Duser.language=en -Xlint:-options --release "$release" -processorpath "$base.jar" \
-    -processor probe.Check -d reference -s generated src/main/java/app/Main.java >ref.log 2>&1 || { cat ref.log; exit 1; }
+    -processor probe.Check -d reference -s generated -h ref-headers src/main/java/app/Main.java >ref.log 2>&1 || { cat ref.log; exit 1; }
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile":["--release","$release","-h","headers"],
  "processors":["probe.Check"],"buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON
@@ -104,6 +114,8 @@ PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline --with-sources >
 grep '^SOURCE ' ref.log >expected
 grep '^SOURCE ' actual.log >actual
 diff -u expected actual
+cmp ref-headers/app/generated.h headers/app/generated.h
+unzip -p build/app.jar app/generated.h | cmp reference/app/generated.h -
 (cd reference && find app -name '*.class' | sort) >expected
 jar tf build/app.jar | grep '\.class$' | sort >actual
 diff -u expected actual

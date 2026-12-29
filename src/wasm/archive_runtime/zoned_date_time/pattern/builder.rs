@@ -200,6 +200,7 @@ impl Number {
                 parse_integer(parser, 2, max, false).ok_or_else(|| ParseError::syntax(start))?
             }
             Self::Value { min, max, sign } => {
+                let fixed = min == max;
                 let adjacent = after_number || matches!(following.first(), Some(Part::Number(_, next))
                     if next.fixed_width(release).is_some());
                 let (min, max) = if parsed.lenient && !(adjacent && self.fixed_width(release).is_some()) {
@@ -210,9 +211,9 @@ impl Number {
                 let positive = parser.take(b'+');
                 let negative = !positive && parser.take(b'-');
                 let allowed = match sign {
-                    Sign::Normal => !positive,
-                    Sign::Always => positive || negative,
-                    Sign::NotNegative | Sign::Never => !positive && !negative,
+                    Sign::Normal => parsed.lenient || !positive,
+                    Sign::Always => parsed.lenient || positive || negative,
+                    Sign::NotNegative | Sign::Never => (!positive && !negative) || (parsed.lenient && !fixed),
                     Sign::ExceedsPad => true,
                 };
                 if !allowed {
@@ -222,10 +223,10 @@ impl Number {
                 let max = reserved_width(parser, following, min, max, release);
                 let value = parse_integer(parser, min, max, negative)
                     .ok_or_else(|| ParseError::syntax(first))?;
-                if (negative && value == 0)
+                if !parsed.lenient && ((negative && value == 0)
                     || (sign == Sign::ExceedsPad
                         && !negative
-                        && positive != (parser.position - first > min))
+                        && positive != (parser.position - first > min)))
                 {
                     return Err(ParseError::syntax(start));
                 }
