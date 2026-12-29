@@ -17,7 +17,7 @@ struct Sequence {
 
 fn random() -> Result<i64> {
     let mut bytes = [0; 8];
-    openssl::rand::rand_bytes(&mut bytes).map_err(|e| wasmtime::format_err!("{e}"))?;
+    crate::runtime_cli::entropy::rand_bytes(&mut bytes).map_err(|e| wasmtime::format_err!("{e}"))?;
     Ok(i64::from_ne_bytes(bytes))
 }
 

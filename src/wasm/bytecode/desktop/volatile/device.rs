@@ -34,6 +34,75 @@ pub(in crate::wasm::bytecode) enum Op {
     WithCaps,
 }
 
+// Offscreen surfaces use unit scale. Only types 1..=11 have a standard
+// model. Binary and indexed images can have different palettes for one type.
+pub(super) fn configuration<R: Read + Seek>(
+    class: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    const COUNT: i32 = 11;
+    let array = l.classes.load("[Ljava/awt/GraphicsConfiguration;")?;
+    let cache = l.builtin_global(
+        "sun/awt/image/BufferedImageGraphicsConfig/standardConfigs",
+        Value::Ref(array),
+    );
+    field(class, 0, 0, c);
+    c.extend([
+        Call(virtual_call(BI, "getType", "()I", l)?),
+        I32Const(1),
+        I32Sub,
+        LocalTee(1),
+        I32Const(COUNT),
+        I32LtU,
+        If(EMPTY),
+        GlobalGet(cache),
+        RefIsNull,
+        If(EMPTY),
+        I32Const(COUNT),
+        ArrayNewDefault(array),
+        GlobalSet(cache),
+        Else,
+        GlobalGet(cache),
+        cast(array),
+        LocalGet(1),
+        ArrayGet(array),
+        LocalTee(2),
+        RefIsNull,
+        I32Eqz,
+        If(EMPTY),
+        LocalGet(2),
+        Return,
+        End,
+        End,
+        End,
+    ]);
+    field(class, 0, 0, c);
+    c.extend([
+        Call(virtual_call(BI, "getColorModel", MODEL, l)?),
+        LocalSet(2),
+        LocalGet(2),
+        RefNull(NULL_REF),
+        StructNew(l.builtin_instance(Builtin::Desktop(BufferConfig))),
+        LocalSet(3),
+        LocalGet(1),
+        I32Const(COUNT),
+        I32LtU,
+        If(EMPTY),
+    ]);
+    l.publish_shared_object(2, c);
+    c.extend([
+        GlobalGet(cache),
+        cast(array),
+        LocalGet(1),
+        LocalGet(3),
+        ArraySet(array),
+        End,
+        LocalGet(3),
+    ]);
+    Ok(vec![ValType::I32, PAYLOAD, PAYLOAD])
+}
+
 pub(super) fn emit<R: Read + Seek>(
     op: Op,
     class: u32,
@@ -139,17 +208,23 @@ pub(super) fn emit<R: Read + Seek>(
         ]),
         Op::DefaultCaps(buffer) => {
             let ty = l.builtin_instance(if buffer { BC } else { CAPS });
-            let cached = l.global(Value::Ref(ty));
+            let cached = l.builtin_global(
+                if buffer {
+                    "java/awt/GraphicsConfiguration/defaultBufferCaps"
+                } else {
+                    "java/awt/GraphicsConfiguration/defaultImageCaps"
+                },
+                Value::Ref(ty),
+            );
             c.extend([GlobalGet(cached), RefIsNull, If(EMPTY)]);
             if buffer {
                 c.extend([
                     LocalGet(0),
                     Call(virtual_call(GC, "getImageCapabilities", CAP, l)?),
-                    LocalTee(1),
-                    LocalGet(1),
-                    RefNull(NULL_REF),
-                    StructNew(ty),
+                    LocalSet(1),
                 ]);
+                l.publish_shared_object(1, c);
+                c.extend([LocalGet(1), LocalGet(1), RefNull(NULL_REF), StructNew(ty)]);
             } else {
                 c.push(StructNewDefault(ty));
             }
@@ -231,7 +306,10 @@ pub(super) fn emit<R: Read + Seek>(
         Op::Screen => {
             let config = l.builtin_instance(Builtin::Desktop(ScreenConfig));
             let device = l.builtin_instance(Builtin::Desktop(ScreenDevice));
-            let cached = l.global(Value::Ref(device));
+            let cached = l.builtin_global(
+                "java/awt/GraphicsEnvironment/defaultScreenDevice",
+                Value::Ref(device),
+            );
             c.extend([
                 Call(static_call(class, ENVIRONMENT, "isHeadless", "()Z", l)?),
                 If(EMPTY),
@@ -543,6 +621,9 @@ pub(super) fn emit<R: Read + Seek>(
                     l,
                 )?),
                 End,
+            ]);
+            l.publish_shared_object(1, c);
+            c.extend([
                 LocalGet(0),
                 cast(class),
                 LocalGet(1),
@@ -556,6 +637,10 @@ pub(super) fn emit<R: Read + Seek>(
                 Else,
                 LocalGet(1),
                 Call(virtual_call(COMP, "getBounds", RECT, l)?),
+                LocalTee(3),
+            ]);
+            l.publish_shared_object(3, c);
+            c.extend([
                 End,
                 set(class, 1),
                 LocalGet(1),

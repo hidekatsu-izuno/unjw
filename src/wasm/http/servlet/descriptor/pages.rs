@@ -144,7 +144,7 @@ pub(super) fn translate<R: Read + Seek>(
         // expression unless an application resolver can affect its value.
         let resolve_items = page.unbound_deferred && scripts.has_resolver(archive)?;
         if resolve_items || !page.deferred_names.is_empty() {
-            scripts.deferred_loop(&path);
+            scripts.deferred_loop();
             page.custom_tags = true;
         }
         let bytecode = servlet(

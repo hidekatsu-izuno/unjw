@@ -1,6 +1,9 @@
 //! Parse classpath mapping documents without loading application classes.
 //! Resolve annotation element types later, against the same classes as the validator.
 use super::*;
+mod combine;
+#[cfg(test)]
+mod definition_tests;
 
 #[derive(Clone, Default, PartialEq)]
 pub(crate) struct Mapping {
@@ -38,7 +41,7 @@ pub(crate) struct Rule {
 }
 
 pub(crate) type Attributes = BTreeMap<String, Vec<Input>>;
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Input {
     Text(String),
     Annotation(Attributes),
@@ -418,12 +421,19 @@ pub(super) fn read<R: Read + Seek>(
 pub struct MappingSet {
     beans: BTreeMap<String, Mapping>,
     definitions: BTreeMap<String, Definition>,
+    choices: DefinitionChoices,
 }
 
-// Only built-in validators can consume the packed integer pairs. A
+// Only built-in validators can consume packed numbers and text ranges. A
 // constraint-definition replacement must still match its linked declaration.
 #[derive(Clone, Copy)]
 pub(crate) struct BoundKinds {
+    flags: bool,
+    inclusive: bool,
+    pattern: bool,
+    email: bool,
+    decimal_min: bool,
+    decimal_max: bool,
     size: bool,
     digits: bool,
     min: bool,
@@ -431,8 +441,29 @@ pub(crate) struct BoundKinds {
 }
 
 impl BoundKinds {
+    // Older modules reserve only Size and Digits. Never insert newer
+    // attributes into that layout or shift any following rule flags.
+    fn for_module(definitions: &BTreeMap<String, Definition>, features: i32) -> Self {
+        let mut kinds = Self::new(definitions);
+        kinds.flags = features & 128 != 0;
+        kinds.inclusive = features & 64 != 0;
+        kinds.min &= features & 2 != 0;
+        kinds.max &= features & 2 != 0;
+        kinds.decimal_min &= features & 16 != 0;
+        kinds.decimal_max &= features & 16 != 0;
+        kinds.pattern &= features & 32 != 0;
+        kinds.email &= features & 32 != 0;
+        kinds
+    }
+
     pub(crate) fn new(definitions: &BTreeMap<String, Definition>) -> Self {
         Self {
+            flags: true,
+            inclusive: true,
+            pattern: !definitions.contains_key("jakarta/validation/constraints/Pattern"),
+            email: !definitions.contains_key("jakarta/validation/constraints/Email"),
+            decimal_min: !definitions.contains_key("jakarta/validation/constraints/DecimalMin"),
+            decimal_max: !definitions.contains_key("jakarta/validation/constraints/DecimalMax"),
             size: !definitions.contains_key("jakarta/validation/constraints/Size"),
             min: !definitions.contains_key("jakarta/validation/constraints/Min"),
             max: !definitions.contains_key("jakarta/validation/constraints/Max"),
@@ -441,10 +472,107 @@ impl BoundKinds {
     }
 }
 
+pub(crate) const PATTERN_FLAGS: &[&str] = &[
+    "UNIX_LINES",
+    "CASE_INSENSITIVE",
+    "COMMENTS",
+    "MULTILINE",
+    "DOTALL",
+    "UNICODE_CASE",
+    "CANON_EQ",
+];
+
+pub(crate) fn pattern_flag(name: &str) -> Option<(u8, u8)> {
+    let ordinal = PATTERN_FLAGS.iter().position(|&s| s == name)? as u8;
+    // Jakarta omits java.util.regex.Pattern.LITERAL.
+    Some((ordinal, 1 << (ordinal + u8::from(ordinal >= 4))))
+}
+
+fn flag_input(input: &Input) -> Option<(u8, u8)> {
+    let Input::Text(name) = input else {
+        return None;
+    };
+    pattern_flag(name.trim())
+}
+
+pub(crate) enum BoundValue<'a> {
+    Pair([i32; 2]),
+    Text {
+        value: &'a str,
+        exclusive: bool,
+        flags: &'a [Input],
+    },
+}
+
+impl BoundValue<'_> {
+    fn pack(self, base: usize, text: &mut Vec<u8>) -> Option<[i32; 2]> {
+        let (value, exclusive, flags) = match self {
+            Self::Pair(pair) => return Some(pair),
+            Self::Text {
+                value,
+                exclusive,
+                flags,
+            } => (value, exclusive, flags),
+        };
+        let header = if flags.is_empty() {
+            0
+        } else {
+            flags.len().checked_add(5)?
+        };
+        let offset = base.checked_add(text.len())?.checked_add(header)?;
+        i32::try_from(offset.checked_add(value.len())?).ok()?;
+        if !flags.is_empty() {
+            // Keep array order and duplicates for flags(). Matching only
+            // reads the combined bits at the byte just before the regexp.
+            let mut mask = 0;
+            for flag in flags {
+                let (ordinal, bit) = flag_input(flag)?;
+                text.push(ordinal);
+                mask |= bit;
+            }
+            text.extend_from_slice(&(flags.len() as i32).to_le_bytes());
+            text.push(mask);
+        }
+        text.extend_from_slice(value.as_bytes());
+        // A Java array length has a spare high bit. The linked rule
+        // determines if it indicates an exclusive limit or a flag header.
+        let marker = if exclusive || !flags.is_empty() {
+            i32::MIN
+        } else {
+            0
+        };
+        Some([offset as i32, value.len() as i32 | marker])
+    }
+}
+
 impl Rule {
     fn keys(&self, kinds: BoundKinds) -> Option<&'static [&'static str]> {
         match self.name.as_str() {
             "jakarta/validation/constraints/Size" if kinds.size => Some(&["min", "max"]),
+            "jakarta/validation/constraints/Pattern" if kinds.pattern => Some(if kinds.flags {
+                &["regexp", "flags"]
+            } else {
+                &["regexp"]
+            }),
+            "jakarta/validation/constraints/Email" if kinds.email => Some(if kinds.flags {
+                &["regexp", "flags"]
+            } else {
+                &["regexp"]
+            }),
+            "jakarta/validation/constraints/DecimalMin" if kinds.decimal_min => {
+                Some(if kinds.inclusive {
+                    &["value", "inclusive"]
+                } else {
+                    &["value"]
+                })
+            }
+            "jakarta/validation/constraints/DecimalMax" if kinds.decimal_max => {
+                Some(if kinds.inclusive {
+                    &["value", "inclusive"]
+                } else {
+                    &["value"]
+                })
+            }
             "jakarta/validation/constraints/Min" if kinds.min => Some(&["value"]),
             "jakarta/validation/constraints/Max" if kinds.max => Some(&["value"]),
             "jakarta/validation/constraints/Digits" if kinds.digits => {
@@ -454,14 +582,56 @@ impl Rule {
         }
     }
 
-    fn bounds(&self, kinds: BoundKinds) -> Option<[i32; 2]> {
+    fn bounds(&self, kinds: BoundKinds) -> Option<BoundValue<'_>> {
         let keys = self.keys(kinds)?;
-        if keys == ["value"] {
+        if keys.first() == Some(&"regexp") {
+            let value = match self.attributes.get("regexp").map(Vec::as_slice) {
+                Some([Input::Text(text)]) => text.as_str(),
+                None if self.name.ends_with("/Email") => ".*",
+                _ => return None,
+            };
+            let flags = self
+                .attributes
+                .get("flags")
+                .filter(|_| kinds.flags)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            if !flags.iter().all(|f| flag_input(f).is_some()) {
+                return None;
+            }
+            return Some(BoundValue::Text {
+                value,
+                exclusive: false,
+                flags,
+            });
+        }
+        if keys.first() == Some(&"value") {
             let [Input::Text(text)] = self.attributes.get("value")?.as_slice() else {
                 return None;
             };
+            if self
+                .name
+                .starts_with("jakarta/validation/constraints/Decimal")
+            {
+                // Keep the original scale and exponent for annotation access.
+                // BigDecimal validates the actual syntax when used.
+                let exclusive = if kinds.inclusive {
+                    match self.attributes.get("inclusive").map(Vec::as_slice) {
+                        None => false,
+                        Some([Input::Text(raw)]) => !raw.trim().parse::<bool>().ok()?,
+                        _ => return None,
+                    }
+                } else {
+                    false
+                };
+                return Some(BoundValue::Text {
+                    value: text,
+                    exclusive,
+                    flags: &[],
+                });
+            }
             let n = text.trim().parse::<i64>().ok()?;
-            return Some([n as i32, (n >> 32) as i32]);
+            return Some(BoundValue::Pair([n as i32, (n >> 32) as i32]));
         }
         let &[a, b] = keys else { return None };
         let number = |key: &str| match self.attributes.get(key).map(Vec::as_slice) {
@@ -472,7 +642,7 @@ impl Rule {
         };
         let x = number(a)?;
         let y = number(b)?;
-        (x >= 0 && y >= 0 && (a != "min" || x <= y)).then_some([x, y])
+        (x >= 0 && y >= 0 && (a != "min" || x <= y)).then_some(BoundValue::Pair([x, y]))
     }
 
     fn matches_bounds(&self, other: &Self, kinds: BoundKinds) -> bool {
@@ -497,6 +667,12 @@ impl Rule {
 }
 
 impl Site {
+    // With inherited annotation handling and no remaining declarations,
+    // selecting the bean and omitting just this member has the same effect.
+    fn redundant(&self, inherited: bool) -> bool {
+        self.ignore == inherited && self.rules.is_empty() && self.containers.is_empty()
+    }
+
     // Keep the same order as declared() uses when resolving type arguments.
     // Only ordinary constraints are optional. A cascade and its conversions
     // stay together. An empty site would also change the descriptor tree.
@@ -505,36 +681,57 @@ impl Site {
         supplied: &Site,
         kinds: BoundKinds,
         partial: bool,
-        mut visit: impl FnMut(Option<usize>, usize, Option<[i32; 2]>, Option<bool>),
+        mut visit: impl FnMut(Option<usize>, usize, Option<BoundValue<'_>>, Option<bool>),
     ) -> bool {
         let mut emit = |site: &Site, input: &Site, target| {
             if site.ignore != input.ignore
                 || site.containers.len() != input.containers.len()
+                || input.rules.len() > site.rules.len()
                 || (site.rules.len() != input.rules.len() && (!partial || input.rules.is_empty()))
             {
                 return false;
             }
-            let mut selected = input.rules.iter().peekable();
-            for (i, rule) in site.rules.iter().enumerate() {
-                let optional = site.rules.len() > 1
-                    && !matches!(
-                        rule.name.as_str(),
-                        "jakarta/validation/Valid" | "jakarta/validation/groups/ConvertGroup"
-                    );
-                let enabled = selected.peek().is_some_and(|other| {
-                    std::ptr::eq(rule, *other) || rule.matches_bounds(other, kinds)
-                });
-                if !enabled && !(partial && optional) {
+            // In-order declarations need no index or per-rule allocations.
+            let mut remaining = input.rules.iter().peekable();
+            let ordered = std::ptr::eq(site, input)
+                || site.rules.iter().all(|rule| {
+                    remaining
+                        .next_if(|other| rule.matches_bounds(other, kinds))
+                        .is_some()
+                        || (partial && !rule.fixed())
+                }) && remaining.next().is_none();
+            let aligned = if !ordered {
+                if !partial || site.rules.len() < 2 {
                     return false;
                 }
-                let value = if enabled {
-                    selected.next().unwrap()
-                } else {
-                    rule
+                let Some(slots) = combine::align(&site.rules, &input.rules, kinds) else {
+                    return false;
                 };
-                visit(target, i, value.bounds(kinds), optional.then_some(enabled));
+                Some(slots)
+            } else {
+                None
+            };
+            let mut selected_rules = input.rules.iter().peekable();
+            for (i, rule) in site.rules.iter().enumerate() {
+                let optional = site.rules.len() > 1 && !rule.fixed();
+                let selected = if let Some(slots) = &aligned {
+                    slots[i]
+                } else {
+                    selected_rules.next_if(|other| {
+                        std::ptr::eq(rule, *other) || rule.matches_bounds(other, kinds)
+                    })
+                };
+                if selected.is_none() && !(partial && optional) {
+                    return false;
+                }
+                visit(
+                    target,
+                    i,
+                    selected.unwrap_or(rule).bounds(kinds),
+                    optional.then_some(selected.is_some()),
+                );
             }
-            selected.next().is_none()
+            true
         };
         if !emit(self, supplied, None) {
             return false;
@@ -563,7 +760,7 @@ impl Site {
     pub(in crate::wasm) fn layout(
         &self,
         kinds: BoundKinds,
-        visit: impl FnMut(Option<usize>, usize, Option<[i32; 2]>, Option<bool>),
+        visit: impl FnMut(Option<usize>, usize, Option<BoundValue<'_>>, Option<bool>),
     ) {
         let valid = self.walk(self, kinds, false, visit);
         debug_assert!(valid);
@@ -689,6 +886,52 @@ impl Executable {
     }
 }
 
+// The primary definition is always choice 1, including deployment defaults.
+// Keep only distinct additional lists in document order. A factory selects
+// exactly one list per annotation, independently of all other annotations.
+#[derive(Default, PartialEq)]
+pub(crate) struct DefinitionChoices(BTreeMap<String, Vec<Definition>>);
+
+impl DefinitionChoices {
+    pub(crate) fn alternatives(&self, key: &str) -> &[Definition] {
+        self.0.get(key).map_or(&[], Vec::as_slice)
+    }
+
+    fn choice(&self, key: &str, primary: &Definition, value: &Definition) -> Option<u8> {
+        if primary == value {
+            return Some(1);
+        }
+        self.alternatives(key)
+            .iter()
+            .position(|d| d == value)
+            .map(|i| (i + 2) as u8)
+    }
+
+    pub(crate) fn merge(
+        &mut self,
+        primary: &mut BTreeMap<String, Definition>,
+        document: BTreeMap<String, Definition>,
+    ) -> bool {
+        // Reject a document before changing any other annotation's choices.
+        if document.iter().any(|(key, value)| {
+            self.alternatives(key).len() >= usize::from(u8::MAX) - 1
+                && self.choice(key, &primary[key], value).is_none()
+        }) {
+            return false;
+        }
+        for (key, value) in document {
+            if let Some(first) = primary.get(&key) {
+                if self.choice(&key, first, &value).is_none() {
+                    self.0.entry(key).or_default().push(value);
+                }
+            } else {
+                primary.insert(key, value);
+            }
+        }
+        true
+    }
+}
+
 impl MappingSet {
     pub fn append(&mut self, bytes: &[u8]) -> bool {
         std::str::from_utf8(bytes)
@@ -704,10 +947,11 @@ impl MappingSet {
         if !document.append(bytes) {
             return false;
         }
-        for (key, value) in document.definitions {
-            if self.definitions.insert(key, value).is_some() {
-                return false;
-            }
+        if !self
+            .choices
+            .merge(&mut self.definitions, document.definitions)
+        {
+            return false;
         }
         for (name, bean) in document.beans {
             if let Some(base) = self.beans.get_mut(&name) {
@@ -725,6 +969,36 @@ impl MappingSet {
     // Byte positions follow the same sorted binary names as the linker.
     // The mask is local to a factory under construction.
     pub fn select(&self, input: &Self, mask: &mut [u8], active: bool, long_bounds: bool) -> bool {
+        let kinds = BoundKinds::for_module(&self.definitions, if long_bounds { 2 } else { 0 });
+        self.select_slots(input, mask, active, kinds, &mut Vec::new())
+    }
+
+    // Parse the module's feature bits only once. Candidate compaction and
+    // selection must agree on the identity and width of every attribute.
+    pub fn select_factory(
+        mut self,
+        input: &Self,
+        mask: &mut [u8],
+        features: i32,
+        text: &mut Vec<u8>,
+    ) -> bool {
+        let kinds = BoundKinds::for_module(&self.definitions, features);
+        if features & 4 != 0 {
+            self.combine_candidates_for(kinds, features & 8 != 0);
+        }
+        text.clear();
+        self.select_slots(input, mask, features & 1 != 0, kinds, text)
+    }
+
+    fn select_slots(
+        &self,
+        input: &Self,
+        mask: &mut [u8],
+        active: bool,
+        kinds: BoundKinds,
+        text: &mut Vec<u8>,
+    ) -> bool {
+        let base = mask.len();
         // A definition applies across beans. Its flag follows the member
         // choices and is keyed by the annotation's binary name.
         let fixed = self.beans.len()
@@ -738,13 +1012,6 @@ impl MappingSet {
             return false;
         }
         let (mask, values) = mask.split_at_mut(fixed);
-        let mut kinds = BoundKinds::new(&self.definitions);
-        // Earlier Wasm modules pack only Size and Digits. Counting a long
-        // there would shift all later values or misread per-rule flags.
-        if !long_bounds {
-            kinds.min = false;
-            kinds.max = false;
-        }
         let dynamic = !values.is_empty();
         let mut bound_bytes = 0;
         let mut rule_bytes = 0;
@@ -769,11 +1036,10 @@ impl MappingSet {
             return false;
         };
         let (mask, definitions) = mask.split_at_mut(split);
-        if (active && !input.definitions.is_empty())
-            || input
-                .definitions
-                .iter()
-                .any(|(name, def)| self.definitions.get(name) != Some(def))
+        if input
+            .definitions
+            .keys()
+            .any(|name| !self.definitions.contains_key(name))
             || mask.len() < self.beans.len()
             || input
                 .beans
@@ -782,9 +1048,17 @@ impl MappingSet {
         {
             return false;
         }
-        if !active {
-            for (flag, name) in definitions.iter_mut().zip(self.definitions.keys()) {
-                *flag = u8::from(input.definitions.contains_key(name));
+        for (flag, (name, primary)) in definitions.iter_mut().zip(&self.definitions) {
+            if let Some(value) = input.definitions.get(name) {
+                let Some(choice) = self.choices.choice(name, primary, value) else {
+                    return false;
+                };
+                if active && *flag != 0 {
+                    return false;
+                }
+                *flag = choice;
+            } else if !active {
+                *flag = 0;
             }
         }
         let mut field = self.beans.len();
@@ -803,6 +1077,7 @@ impl MappingSet {
                         &linked.fields,
                         &linked.alternatives,
                         &bean.fields,
+                        |site| site.redundant(bean.ignore),
                         |a, b, subset| {
                             dynamic && (!subset || partial) && a.matches(b, kinds, subset)
                         },
@@ -812,6 +1087,7 @@ impl MappingSet {
                         &linked.getters,
                         &linked.getter_alternatives,
                         &bean.getters,
+                        |site| site.redundant(bean.ignore),
                         |a, b, subset| {
                             dynamic && (!subset || partial) && a.matches(b, kinds, subset)
                         },
@@ -821,6 +1097,15 @@ impl MappingSet {
                         &linked.methods,
                         &linked.method_alternatives,
                         &bean.methods,
+                        |method| {
+                            method.ignore == bean.ignore
+                                && method
+                                    .parameters
+                                    .iter()
+                                    .chain(&method.cross)
+                                    .chain(&method.result)
+                                    .all(|site| site.redundant(bean.ignore))
+                        },
                         |a, b, subset| {
                             dynamic && (!subset || partial) && a.matches(b, kinds, subset)
                         },
@@ -843,7 +1128,11 @@ impl MappingSet {
                             .and_then(|b| target.site(b, key, 1))
                             .unwrap_or(site);
                         let matched = site.walk(supplied, kinds, partial, |_, _, pair, flag| {
-                            if let Some([first, second]) = pair {
+                            if let Some(value) = pair {
+                                let Some([first, second]) = value.pack(base, text) else {
+                                    complete = false;
+                                    return;
+                                };
                                 if let Some(bytes) = pairs.next() {
                                     bytes[..4].copy_from_slice(&first.to_le_bytes());
                                     bytes[4..].copy_from_slice(&second.to_le_bytes());
@@ -886,6 +1175,7 @@ fn select_members<T: PartialEq>(
     primary: &BTreeMap<String, T>,
     alternatives: &BTreeMap<String, Vec<T>>,
     input: &BTreeMap<String, T>,
+    redundant: impl Fn(&T) -> bool,
     dynamic: impl Fn(&T, &T, bool) -> bool,
 ) -> bool {
     if input.keys().any(|key| !primary.contains_key(key)) {
@@ -898,15 +1188,15 @@ fn select_members<T: PartialEq>(
             Some(site) => {
                 let choices =
                     || std::iter::once(first).chain(alternatives.get(key).into_iter().flatten());
-                let Some(id) = choices()
+                let id = choices()
                     .position(|v| v == site)
                     .or_else(|| choices().position(|v| dynamic(v, site, false)))
-                    .or_else(|| choices().position(|v| dynamic(v, site, true)))
-                    .and_then(|i| u8::try_from(i + 1).ok())
-                else {
-                    return false;
-                };
-                id
+                    .or_else(|| choices().position(|v| dynamic(v, site, true)));
+                match id {
+                    Some(i) if i < usize::from(u8::MAX) => (i + 1) as u8,
+                    None if redundant(site) => 0,
+                    _ => return false,
+                }
             }
         };
     }

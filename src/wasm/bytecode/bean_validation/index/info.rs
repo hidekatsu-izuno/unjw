@@ -37,8 +37,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     match query {
         Query::Describe => {
-            describe(class, l, c)?;
-            return Ok(vec![PAYLOAD; 13]);
+            return describe(class, l, c);
         }
         Query::Type => field(class, 0, 0, c),
         Query::Set(slot) => {
@@ -80,7 +79,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     Ok(Vec::new())
 }
 
-fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
     nonnull_with(1, ILLEGAL, l, c);
     let (registry, _, beans) = plan(l)?;
     registry.check_declarations(1, l, c)?;
@@ -224,7 +223,11 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
     field(l.builtin_instance(B(Engine)), 4, 0, c);
     field(l.builtin_instance(B(Engine)), 6, 0, c);
     c.push(W::StructNew(l.builtin_instance(B(BeanInfoImpl))));
-    Ok(())
+    let mut locals = vec![PAYLOAD; 13];
+    if registry.has_alternatives() {
+        locals.push(ValType::I32);
+    }
+    Ok(locals)
 }
 
 // A shared annotation may be declared on a field and a getter, or again in
@@ -244,8 +247,14 @@ fn descriptor_id<R: Read + Seek>(
     };
     registry.selected(
         rule,
-        source,
-        BlockType::Result(ValType::I32),
+        custom::Selection::Descriptor {
+            source,
+            choice_local: if registry.executable {
+                executable::choice_local(registry)
+            } else {
+                RULE + 1
+            },
+        },
         l,
         c,
         |l, c| {

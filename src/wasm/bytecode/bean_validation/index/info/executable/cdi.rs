@@ -1,18 +1,39 @@
 //! Deployment-only index. Reuse the executable validator's merged signatures
 //! so a bridge, an inherited constraint and an XML mapping agree on the target.
 use super::*;
-use crate::java::classfile::{AnnotationValue, Method, PRIVATE, PROTECTED, SYNTHETIC};
-use crate::wasm::bytecode::classes::package;
-use std::collections::HashMap;
+use crate::java::classfile::{AnnotationValue, Method, PRIVATE, SYNTHETIC};
+use std::collections::{HashMap, HashSet};
+
+struct Declaration {
+    owner: u32,
+    access: u16,
+    mask: u8,
+}
 
 #[derive(Default)]
 pub(in crate::wasm::bytecode) struct MethodChecks {
-    methods: HashMap<String, Vec<(u32, u8)>>,
+    owners: HashSet<u32>,
+    // Borrow both parts directly from Method at each CDI lookup.
+    methods: HashMap<String, HashMap<String, Vec<Declaration>>>,
 }
 
 impl MethodChecks {
-    pub(in crate::wasm::bytecode) fn is_empty(&self) -> bool {
-        self.methods.is_empty()
+    pub(in crate::wasm::bytecode) fn applies_to<R: Read + Seek>(
+        &self,
+        class: u32,
+        l: &Linker<R>,
+    ) -> bool {
+        !self.owners.is_empty()
+            && l.classes
+                .ancestors(class)
+                .chain(l.classes.superinterfaces(class).iter().copied())
+                .any(|owner| self.owners.contains(&owner))
+    }
+
+    pub(in crate::wasm::bytecode) fn contains(&self, method: &Method) -> bool {
+        self.methods
+            .get(&method.name)
+            .is_some_and(|s| s.contains_key(arguments(method)))
     }
 
     pub(in crate::wasm::bytecode) fn collect<R: Read + Seek>(l: &mut Linker<R>) -> Result<Self> {
@@ -44,27 +65,63 @@ impl MethodChecks {
                 continue;
             }
             let owner = l.classes.load(&m.owner)?;
+            out.owners.insert(owner);
+            let name = if m.ctor {
+                "<init>".to_owned()
+            } else {
+                m.name.clone()
+            };
+            let signatures = out.methods.entry(name).or_default();
             for args in m.signatures() {
-                let mut key = format!("{}(", if m.ctor { "<init>" } else { &m.name });
+                let mut key = String::from("(");
                 for arg in args {
                     key.push_str(arg);
                 }
-                out.methods.entry(key).or_default().push((owner, mask));
+                signatures.entry(key).or_default().push(Declaration {
+                    owner,
+                    access: m.access,
+                    mask,
+                });
             }
         }
         Ok(out)
+    }
+
+    // A virtual bridge enters the ordinary intercepted implementation.
+    // An invokespecial bridge calls its superclass directly, so only the
+    // erased entry point can perform validation for that invocation.
+    pub(in crate::wasm::bytecode) fn inherited_checks<R: Read + Seek>(
+        &self,
+        class: u32,
+        file: &crate::java::classfile::ClassFile,
+        bridge: &Method,
+        class_annotations: &[RuntimeAnnotation],
+        l: &mut Linker<R>,
+    ) -> Result<u8> {
+        let Some((declaration, index)) = file.resolve_bridge(bridge, |name| {
+            l.classes.loaded(name).and_then(|id| l.classes.file(id))
+        }) else {
+            return Ok(0);
+        };
+        if declaration.name == file.name {
+            return Ok(0);
+        }
+        let method = &declaration.methods[index];
+        // The target is inherited, so checks reads its annotations from
+        // the CDI view for this bean, not from the forwarding method.
+        self.checks(class, method, None, class_annotations, l)
     }
 
     pub(in crate::wasm::bytecode) fn checks<R: Read + Seek>(
         &self,
         class: u32,
         method: &Method,
-        annotations: &[RuntimeAnnotation],
+        annotations: Option<&[RuntimeAnnotation]>,
         class_annotations: &[RuntimeAnnotation],
         l: &mut Linker<R>,
     ) -> Result<u8> {
         let args = arguments(method);
-        let Some(entries) = self.methods.get(&format!("{}{args}", method.name)) else {
+        let Some(entries) = self.methods.get(&method.name).and_then(|s| s.get(args)) else {
             return Ok(0);
         };
         let constructor = method.name == "<init>";
@@ -83,15 +140,24 @@ impl MethodChecks {
         };
         let default = settings.types.contains(mode);
         let mut mask = 0;
-        for &(owner, checks) in entries {
-            if owner == class || (!constructor && l.classes.is_assignable(class, owner)) {
-                mask |= checks;
+        for entry in entries {
+            if entry.owner == class
+                || (!constructor
+                    && l.classes.is_assignable(class, entry.owner)
+                    && inheritance::accessible(
+                        entry.access,
+                        l.classes.name(entry.owner),
+                        l.classes.name(class),
+                    ))
+            {
+                mask |= entry.mask;
             }
         }
         if mask == 0 {
             return Ok(0);
         }
         if constructor {
+            let annotations = annotations.unwrap_or_default();
             return Ok(if selected(annotations, class_annotations, mode, default) {
                 mask
             } else {
@@ -102,39 +168,64 @@ impl MethodChecks {
         // Constraints and execution settings need not occur on the same
         // declaration. Find the original methods even when only a subclass
         // constrains the return value. Follow javac bridges, not overloads.
-        let mut signatures = vec![args.to_owned()];
-        let mut declarations = Vec::new();
         let parents = std::iter::successors(Some(class), |&id| l.classes.parent(id));
-        for owner in parents.chain(l.classes.superinterfaces(class).iter().copied()) {
-            let Some(file) = l.classes.file(owner) else {
-                continue;
-            };
-            let parent = l.classes.parent(owner).and_then(|id| l.classes.file(id));
+        let files: Vec<_> = parents
+            .chain(l.classes.superinterfaces(class).iter().copied())
+            .filter_map(|owner| Some((owner, l.classes.file(owner)?)))
+            .collect();
+        // Interface IDs reflect load order. Resolve all forwarding edges
+        // before looking for the policy on an erased parent declaration.
+        let mut edges = Vec::new();
+        for (_, file) in &files {
             for bridge in &file.methods {
                 if bridge.name == method.name
-                    && let Some(reference) = file.bridge_reference(bridge)
-                    && let Some(target) = file
-                        .bridge_declaration(&reference)
-                        .or_else(|| parent.as_ref()?.bridge_declaration(&reference))
-                    && target.name == method.name
-                    && signatures.iter().any(|s| s == arguments(target))
+                    && let Some((declaration, index)) = file.resolve_bridge(bridge, |name| {
+                        l.classes.loaded(name).and_then(|id| l.classes.file(id))
+                    })
                 {
-                    signatures.push(arguments(bridge).to_owned());
+                    let actual = arguments(&declaration.methods[index]);
+                    let erased = arguments(bridge);
+                    if actual != erased {
+                        edges.push((actual.to_owned(), erased));
+                    }
                 }
             }
+        }
+        let mut signatures = vec![args];
+        let mut cursor = 0;
+        while cursor < signatures.len() {
+            for (actual, erased) in &edges {
+                if actual == signatures[cursor] && !signatures.contains(erased) {
+                    signatures.push(*erased);
+                }
+            }
+            cursor += 1;
+        }
+        let mut declarations = Vec::new();
+        for &(owner, ref file) in &files {
             let Some(member) = file.methods.iter().find(|candidate| {
                 candidate.name == method.name
                     && candidate.access & (STATIC | SYNTHETIC | PRIVATE) == 0
-                    && (candidate.access & (PUBLIC | PROTECTED) != 0
-                        || package(&file.name) == package(l.classes.name(class)))
-                    && signatures.iter().any(|s| s == arguments(candidate))
+                    && inheritance::accessible(candidate.access, &file.name, l.classes.name(class))
+                    && signatures.contains(&arguments(candidate))
             }) else {
                 continue;
             };
-            let attrs = if owner == class {
-                annotations.to_vec()
+            let attrs = if let Some(known) = annotations
+                && std::ptr::eq(member, method)
+            {
+                // Class layouts share their ClassFile. Only reuse the exact
+                // member already read while assembling this interceptor.
+                std::borrow::Cow::Borrowed(known)
             } else {
-                file.runtime_member_annotations(&member.name, &member.descriptor, false)?
+                // A build compatible extension can enhance an inherited
+                // declaration for just one of the beans that inherit it.
+                std::borrow::Cow::Owned(l.bean_discovery.member_annotations(
+                    class,
+                    file,
+                    &member.name,
+                    &member.descriptor,
+                )?)
             };
             declarations.push((owner, attrs));
         }

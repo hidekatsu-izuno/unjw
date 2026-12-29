@@ -89,7 +89,7 @@ const SELECT: &str = "Ljakarta/validation/executable/ValidateOnExecution;";
 
 pub(super) fn method(
     class: &ClassFile,
-    declaring: &ClassFile,
+    bridges: &[&Method],
     endpoint: &Method,
     ancestors: &[ClassFile],
     result: bool,
@@ -100,7 +100,7 @@ pub(super) fn method(
     // An erased generic interface and a covariant return can have a
     // different descriptor from the method called by the generated servlet.
     let mut signatures = BTreeSet::from([arguments(endpoint)]);
-    signatures.extend(bridges(declaring, endpoint).map(arguments));
+    signatures.extend(bridges.iter().copied().map(arguments));
     let mut declarations = Vec::new();
     for owner in std::iter::once(class).chain(ancestors) {
         for m in &owner.methods {

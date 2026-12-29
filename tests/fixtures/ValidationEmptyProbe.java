@@ -27,7 +27,7 @@ public class ValidationEmptyProbe {
                     for(var failure:v.validateProperty(t,p))
                         System.out.println(p+" "+failure.getMessage());
             }
-            for(Object value:new Object[]{""," ",new StringBuilder(),new Object[0],new int[0],1,Map.of()}) {
+            for(Object value:new Object[]{""," ",new StringBuilder(),new Object[0],new int[0],new int[0][],new String[1],1,Map.of(),Set.of(),Set.of(1)}) {
                 t.other=value;
                 for(var failure:v.validateProperty(t,"other")) System.out.println(failure.getMessage());
             }

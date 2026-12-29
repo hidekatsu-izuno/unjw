@@ -37,6 +37,11 @@ elif [[ ${1:-} == --shared-services ]]; then
     shift
     probe=DefinedSharedServicesProbe
     bodies=(Reader)
+elif [[ ${1:-} == --awt-state ]]; then
+    shift
+    probe=DefinedAwtStateProbe
+    bodies=(Reader)
+    release=8
 elif [[ ${1:-} == --runtime-services ]]; then
     shift
     probe=DefinedRuntimeServicesProbe
@@ -93,6 +98,12 @@ for java in "$@"; do
         awk '/java.specification.version =/ {sub(/^1\./, "", $3); print $3}')
     "$java" -jar "$work/app.jar" > "$work/reference"
     "$cli" run --java-version "$version" --allow-dir "" "$work/app.jar" > "$work/actual"
+    if [[ $probe == DefinedAwtStateProbe ]]; then
+        for rate in off 0 2147483647; do
+            "$java" -jar "$work/app.jar" "$rate" >> "$work/reference"
+            "$cli" run --java-version "$version" --allow-dir "" "$work/app.jar" -- "$rate" >> "$work/actual"
+        done
+    fi
     diff -u "$work/reference" "$work/actual"
     echo "PASS $probe (Java $version)"
 done

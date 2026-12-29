@@ -11,7 +11,7 @@ public class RestSseProbe {
     }
     static void run(WebTarget target, String path, int expectedStatus) throws Exception {
         target=target.path(path);
-        if (path.equals("large")) target.property("unjw.rest.maxEventBytes", 32);
+        if (path.equals("large") || path.equals("exact")) target.property("unjw.rest.maxEventBytes", 32);
         CountDownLatch finished=new CountDownLatch(1);
         List<InboundSseEvent> seen=new ArrayList<>();
         List<Throwable> errors=new ArrayList<>();
@@ -57,6 +57,10 @@ public class RestSseProbe {
                     check(first.readData(String.class).equals(first.readData()),"string");
                     check(Arrays.equals(first.readData(byte[].class),first.readData().getBytes("UTF-8")),"bytes");
                     check(seen.get(1).isEmpty() && !seen.get(1).isReconnectDelaySet(),"empty");
+                } else if (path.equals("split") || path.equals("exact")) {
+                    check(seen.size()==2, path+" event count");
+                    check(seen.get(0).readData().length()==(path.equals("split")?32768:25), path+" data");
+                    check("after".equals(seen.get(1).readData()), path+" second event");
                 } else check(seen.size()==(path.equals("close")?1:0),path+" count");
             }
         }
@@ -80,6 +84,8 @@ public class RestSseProbe {
         try (Client client=ClientBuilder.newClient()) {
             WebTarget target=client.target(args[0]);
             run(target,"events",0);
+            run(target,"split",0);
+            run(target,"exact",0);
             run(target,"empty",0);
             run(target,"wrong",200);
             run(target,"missing",404);

@@ -23,7 +23,7 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use unjw::wasm::archive_runtime::{self as abi, Import, http_proxy, websocket as status};
-use openssl::{base64, rand, sha};
+use openssl::base64;
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::TcpStream,
@@ -50,7 +50,6 @@ use crate::runtime_cli::{
 };
 
 const VERSION: &str = "13";
-const MAGIC: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const ACCEPT: &str = "sec-websocket-accept";
 const EXTENSIONS: &str = "sec-websocket-extensions";
 const KEY: &str = "sec-websocket-key";
@@ -789,9 +788,9 @@ async fn connect_tunnel(
 // the transport-generated Host, Connection or Upgrade fields.
 fn prepare_handshake(options: &mut Options) -> Result<String> {
     let mut bytes = [0; 16];
-    rand::rand_bytes(&mut bytes)?;
+    crate::runtime_cli::entropy::rand_bytes(&mut bytes)?;
     let nonce = base64::encode_block(&bytes);
-    let expected = base64::encode_block(&sha::sha1(format!("{nonce}{MAGIC}").as_bytes()));
+    let expected = crate::runtime_cli::http_upgrade::accept(&nonce);
     options.headers.insert(KEY, nonce.parse()?);
     options
         .headers

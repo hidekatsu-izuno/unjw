@@ -2,9 +2,9 @@
 use super::cookie_value::{Object, new_string, read_string, string_field};
 use super::{array_field, string, struct_like, structure};
 use crate::runtime_cli::archive::object::Payload as _;
-use unjw::wasm::archive_runtime::{self as abi, Import};
 use std::time::Duration;
 use std::time::UNIX_EPOCH;
+use unjw::wasm::archive_runtime::{self as abi, Import};
 use wasmtime::{Caller, Linker, Result, Val};
 
 #[derive(Default)]
@@ -160,7 +160,67 @@ fn render(v: &Cookie, extended: bool) -> Option<String> {
     (!out.contains(['\r', '\n', '\0'])).then_some(out)
 }
 
+// A joined Cookie header may contain multiple fields and multiple cookies
+// per field. Keep quoted delimiters and bind attributes to the preceding pair.
+fn request_cookies(header: &str) -> Vec<String> {
+    let mut result = Vec::new();
+    for line in abi::rest_media::parts(header, ',') {
+        let mut current = String::new();
+        let mut version = "";
+        for part in abi::rest_media::parts(line, ';') {
+            let Some((name, _)) = part.split_once('=') else {
+                continue;
+            };
+            let name = name.trim();
+            if name.eq_ignore_ascii_case("$Version") {
+                version = part;
+            } else if name.starts_with('$') {
+                if !current.is_empty() {
+                    current.push(';');
+                    current.push_str(part);
+                }
+            } else if !name.is_empty() {
+                if !current.is_empty() {
+                    result.push(std::mem::take(&mut current));
+                }
+                if !version.is_empty() {
+                    current.push_str(version);
+                    current.push(';');
+                }
+                current.push_str(part);
+            }
+        }
+        if !current.is_empty() {
+            result.push(current);
+        }
+    }
+    result
+}
+
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    linker.func_wrap(
+        abi::MODULE,
+        Import::RestRequestValues.name(),
+        |mut caller: Caller<'_, T>, kind: i32, source: Object, template: super::GuestArray| {
+            let chars = array_field(&mut caller, &source, 0)?;
+            let text = string(&mut caller, &chars)?;
+            let mut values = Vec::new();
+            let mut push = |s: &str| -> Result<()> {
+                values.push(structure(new_string(&mut caller, &source, &chars, s)?));
+                Ok(())
+            };
+            if kind == 2 {
+                for value in request_cookies(&text) {
+                    push(&value)?;
+                }
+            } else {
+                for value in abi::rest_media::preferences(&text, kind == 1) {
+                    push(value)?;
+                }
+            }
+            super::array(&mut caller, &template, &values)
+        },
+    )?;
     linker.func_wrap(
         abi::MODULE,
         Import::RestCookieParse.name(),
@@ -251,4 +311,23 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         },
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cookie_fields_keep_their_attributes() {
+        let header = r#"$Version=1; key="hello,world"; $Path="/a"; next=2, id=3"#;
+        assert_eq!(
+            request_cookies(header),
+            [
+                r#"$Version=1;key="hello,world";$Path="/a""#,
+                "$Version=1;next=2",
+                "id=3"
+            ]
+        );
+        assert!(request_cookies("").is_empty());
+    }
 }

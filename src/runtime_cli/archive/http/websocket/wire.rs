@@ -1,5 +1,8 @@
 //! RFC 6455 framing shared by HTTP clients and the browser display.
 
+#[cfg(any(feature = "compiler",test))]
+pub(in crate::runtime_cli) mod whole;
+
 use std::{io, str};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -40,7 +43,7 @@ pub(in crate::runtime_cli) enum Incoming {
 }
 
 impl Decoder {
-    #[cfg(feature = "compiler")]
+    #[cfg(any(feature = "compiler",test))]
     pub(in crate::runtime_cli) fn server() -> Self {
         Self {
             server: true,
@@ -294,7 +297,7 @@ pub(in crate::runtime_cli) async fn write_frame(
         return writer.flush().await;
     }
     let mut mask = [0; 4];
-    openssl::rand::rand_bytes(&mut mask).map_err(io::Error::other)?;
+    crate::runtime_cli::entropy::rand_bytes(&mut mask)?;
     header[1] |= 0x80;
     header[mask_at..mask_at + 4].copy_from_slice(&mask);
     for (index, byte) in payload.iter_mut().enumerate() {

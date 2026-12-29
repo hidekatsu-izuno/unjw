@@ -434,6 +434,12 @@ impl Code {
         self.bytes.len()
     }
 
+    pub(super) fn patch_short_branch(&mut self, start: usize) -> Result<()> {
+        let offset = i16::try_from(self.position() - start)?;
+        self.bytes[start + 1..start + 3].copy_from_slice(&offset.to_be_bytes());
+        Ok(())
+    }
+
     pub(super) fn patch_jump(&mut self, start: usize, operand: usize, target: usize) -> Result<()> {
         let displacement = i32::try_from(target as i64 - start as i64)?;
         self.bytes[operand..operand + 4].copy_from_slice(&displacement.to_be_bytes());

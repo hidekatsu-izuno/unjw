@@ -400,7 +400,7 @@ impl Discovery {
 
     // Use the declaring class and JVM descriptor so overloads and hidden fields
     // cannot inherit each other's enhancement markers.
-    pub(in crate::wasm::bytecode::servlet::deployment) fn member_annotations(
+    pub(in crate::wasm::bytecode) fn member_annotations(
         &self,
         bean: u32,
         file: &crate::java::classfile::ClassFile,

@@ -818,7 +818,8 @@ pub(super) struct Linker<R> {
     enum_lookup: Option<enums::Lookup>,
     nest_failure_states: HashMap<String, u32>,
     reflection: Registry,
-    pub(super) rest_injection: Option<Rc<Vec<super::rest::InjectionRoute>>>,
+    pub(super) rest_contracts: Option<super::rest::ContractIndex>,
+    pub(super) rest_injection: Option<Rc<super::rest::InjectionPlan>>,
     pub(super) rest_dispatch: Option<Rc<super::rest::Dispatch>>,
     reflection_permissions: BTreeMap<u32, u32>,
     pub(super) annotation_instances: instances::Instances,
@@ -1066,6 +1067,7 @@ impl<R: Read + Seek> Linker<R> {
             enum_lookup: None,
             nest_failure_states: HashMap::new(),
             reflection: Registry::default(),
+            rest_contracts: None,
             rest_injection: None,
             rest_dispatch: None,
             reflection_permissions: BTreeMap::new(),
@@ -6798,6 +6800,16 @@ impl<R: Read + Seek> Linker<R> {
         // A dynamic initializer can publish descriptors through static fields
         // even when this image never calls their factories.
         if self.classes.shared_builtin_state() {
+            // A date-time or ZoneRules passed between images can carry a zone
+            // whose factory only ran in the other image. ZoneId is abstract.
+            // Retain both concrete targets for getId() and getRules().
+            use super::zoned_date_time::Class::{ZoneId, ZoneOffset, ZoneRegion};
+            if self.classes.builtin(symbolic) == Some(ZoneId.builtin()) {
+                for zone in [ZoneRegion, ZoneOffset] {
+                    let receiver = self.builtin_instance(zone.builtin());
+                    self.callback_receivers.insert(receiver);
+                }
+            }
             use super::class_file::Class::{
                 ClassDesc, ClassSymbol, ConstantDesc, MethodSymbol, MethodTypeDesc, OfField,
                 OfMethod, TypeDescriptor,
@@ -11948,7 +11960,14 @@ impl<R: Read + Seek> Linker<R> {
                         | Builtin::Sasl(super::sasl::Class::AuthConfigFactory
                             | super::sasl::Class::RegistrationContext
                             | super::sasl::Class::RegistrationListener
-                            | super::sasl::Class::AuthConfigProvider)
+                            | super::sasl::Class::AuthConfigProvider
+                            | super::sasl::Class::AuthConfig
+                            | super::sasl::Class::ServerAuthConfig
+                            | super::sasl::Class::ServerAuthContext
+                            | super::sasl::Class::ServerAuthModule
+                            | super::sasl::Class::ServerAuth
+                            | super::sasl::Class::MessageInfo
+                            | super::sasl::Class::CallbackHandler)
                         | Builtin::FileNameMap
                         | Builtin::ContentHandlerFactory
                         | Builtin::ContentHandler

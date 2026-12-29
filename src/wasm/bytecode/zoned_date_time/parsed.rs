@@ -291,7 +291,7 @@ fn parse<R: Read + Seek>(
         W::End,
     ]);
     code.push(W::RefNull(NULL_REF));
-    field(class, formatters::CHRONOLOGY, 0, code);
+    parsed_calendar(handle, index, Some(class), linker, code);
     code.extend([W::RefNull(NULL_REF), W::StructNew(parsed)]);
     let extra = custom_fields::resolve(class, parsed, text, linker, code)?;
     if query {
@@ -301,6 +301,56 @@ fn parse<R: Read + Seek>(
     let mut locals = vec![PAYLOAD, EXTERN, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD];
     locals.extend(extra);
     Ok(locals)
+}
+
+// Text takes precedence over the formatter's override. parseUnresolved
+// only exposes chronology information that was actually parsed.
+pub(super) fn parsed_calendar<R: Read + Seek>(
+    handle: u32,
+    scratch: u32,
+    formatter: Option<u32>,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    use abi::pattern;
+    code.extend([
+        W::LocalGet(handle),
+        W::RefAsNonNull,
+        W::I32Const(2),
+        W::Call(linker.import(Import::ZonedParsedInfo)),
+        W::LocalSet(scratch),
+        W::Block(BlockType::Result(PAYLOAD)),
+    ]);
+    for (mask, owner) in [
+        (0, IsoChronology.builtin()),
+        (pattern::HIJRAH, local_date::Class::HijrahChronology.builtin()),
+        (pattern::JAPANESE, local_date::Class::JapaneseChronology.builtin()),
+        (pattern::MINGUO, local_date::Class::MinguoChronology.builtin()),
+        (pattern::THAI, local_date::Class::ThaiBuddhistChronology.builtin()),
+    ] {
+        let slot = linker.object_constant(owner, "INSTANCE");
+        code.extend([
+            W::LocalGet(scratch),
+            W::I32Const(mask),
+            W::I32Eq,
+            W::If(BlockType::Empty),
+            W::Call(linker.initialize(slot.owner)),
+            W::GlobalGet(slot.index),
+            W::Br(1),
+            W::End,
+        ]);
+    }
+    if let Some(class) = formatter {
+        field(class, formatters::CHRONOLOGY, 0, code);
+        code.extend([W::RefIsNull, W::If(BlockType::Result(PAYLOAD))]);
+        iso(linker, code);
+        code.push(W::Else);
+        field(class, formatters::CHRONOLOGY, 0, code);
+        code.push(W::End);
+    } else {
+        code.push(W::RefNull(NULL_REF));
+    }
+    code.push(W::End);
 }
 
 fn get<R: Read + Seek>(

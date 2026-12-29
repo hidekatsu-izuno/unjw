@@ -1,8 +1,60 @@
 //! Bind an extractor's parameter to the corresponding argument of each
 //! declared subtype. Walk only descendants of known container types.
 use super::*;
+mod standard;
 use crate::java::classfile::signatures::{self, Argument, Type};
+pub(super) use standard::Standard;
 use std::collections::{HashMap, HashSet};
+
+// Both directions must use the same release's type parameters. Cache
+// absent signatures too, especially for raw application subclasses.
+#[derive(Default)]
+struct Signatures(HashMap<String, Option<signatures::ClassSignature>>);
+
+impl Signatures {
+    fn get<R: Read + Seek>(
+        &mut self,
+        name: &str,
+        l: &mut Linker<R>,
+    ) -> Option<&signatures::ClassSignature> {
+        if !self.0.contains_key(name) {
+            let sig = crate::wasm::platform_class_signature(name, l.classes.target_release())
+                .and_then(signatures::class)
+                .or_else(|| {
+                    l.classes
+                        .bean_file(name)
+                        .and_then(|f| signatures::class(f.signature.as_deref()?))
+                });
+            self.0.insert(name.to_owned(), sig);
+        }
+        self.0.get(name)?.as_ref()
+    }
+
+    // Application class files stop at the first SDK superclass. Connect
+    // e.g. ArrayList<E> to List<E> without changing executable inheritance.
+    fn platform_edges(&mut self, release: u16) -> HashMap<String, Vec<String>> {
+        let mut edges = HashMap::<String, Vec<String>>::new();
+        for (child, raw) in crate::wasm::bytecode::declarations::generic_platform_classes(release) {
+            let Some(sig) = signatures::class(raw) else {
+                continue;
+            };
+            for parent in &sig.parents {
+                if let Type::Class {
+                    name, arguments, ..
+                } = parent
+                    && !arguments.is_empty()
+                {
+                    edges
+                        .entry(name.clone())
+                        .or_default()
+                        .push(child.to_owned());
+                }
+            }
+            self.0.insert(child.to_owned(), Some(sig));
+        }
+        edges
+    }
+}
 
 #[derive(Clone)]
 pub(super) struct Binding {
@@ -45,8 +97,17 @@ impl Extractors {
         children: &HashMap<String, Vec<String>>,
         l: &mut Linker<R>,
     ) {
-        self.bind_ancestors(l);
-        let mut signatures = HashMap::new();
+        let mut signatures = Signatures::default();
+        let release = l.classes.target_release();
+        let platform = if self.providers.iter().any(|p| {
+            p.argument.is_some()
+                && crate::wasm::platform_class_signature(&p.container, release).is_some()
+        }) {
+            signatures.platform_edges(release)
+        } else {
+            HashMap::new()
+        };
+        self.bind_ancestors(&mut signatures, l);
         for (slot, provider) in self.providers.iter().enumerate() {
             let root = Binding {
                 slot,
@@ -59,14 +120,14 @@ impl Extractors {
                 if !seen.insert(parent) {
                     continue;
                 }
-                if let Some(names) = children.get(parent) {
-                    for child in names {
-                        let sig = signatures.entry(child).or_insert_with(|| {
-                            let file = l.classes.bean_file(child)?;
-                            signatures::class(file.signature.as_deref()?)
-                        });
-                        pending.push((child, binding.project(parent, sig.as_ref())));
-                    }
+                for child in children
+                    .get(parent)
+                    .into_iter()
+                    .chain(platform.get(parent))
+                    .flatten()
+                {
+                    let sig = signatures.get(child, l);
+                    pending.push((child, binding.project(parent, sig)));
                 }
                 self.bindings
                     .entry(parent.clone())
@@ -81,7 +142,7 @@ impl Extractors {
 // may encounter Special<A,B> extends Box<B> at runtime. Only an extractor
 // for B may then replace the one for T.
 impl Extractors {
-    pub(super) fn bind_ancestors<R: Read + Seek>(&mut self, l: &mut Linker<R>) {
+    fn bind_ancestors<R: Read + Seek>(&mut self, signatures: &mut Signatures, l: &mut Linker<R>) {
         for (slot, provider) in self.providers.iter().enumerate() {
             let Some(argument) = provider.argument else {
                 continue;
@@ -98,23 +159,13 @@ impl Extractors {
                         .or_default()
                         .push((slot, Some(index)));
                 }
-                // SDK classes have no application classfile. Use the same
-                // release-specific signatures as java.lang.reflect.
-                let Some(sig) =
-                    crate::wasm::platform_class_signature(&name, l.classes.target_release())
-                        .and_then(signatures::class)
-                        .or_else(|| {
-                            l.classes
-                                .bean_file(&name)
-                                .and_then(|f| signatures::class(f.signature.as_deref()?))
-                        })
-                else {
+                let Some(sig) = signatures.get(&name, l) else {
                     continue;
                 };
                 let Some(parameter) = sig.parameters.get(index as usize) else {
                     continue;
                 };
-                for parent in sig.parents {
+                for parent in &sig.parents {
                     let Type::Class {
                         name, arguments, ..
                     } = parent

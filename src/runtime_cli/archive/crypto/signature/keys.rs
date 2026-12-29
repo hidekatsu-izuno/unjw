@@ -150,7 +150,7 @@ impl Algorithm {
         valid.then_some(size as u32)
     }
 
-    fn generate(self, config: u32, release: i32) -> std::result::Result<PKey<Private>, ErrorStack> {
+    fn generate(self, config: u32, release: i32) -> std::io::Result<PKey<Private>> {
         let size = if config == 0 {
             self.default_config(release)
         } else {
@@ -164,7 +164,7 @@ impl Algorithm {
                 ctx.set_rsa_keygen_bits(size)?;
                 ctx.keygen()
             }
-            Self::Dh => dh::generate(size),
+            Self::Dh => return dh::generate(size),
             Self::Dsa => PKey::from_dsa(Dsa::generate(size)?),
             Self::Ec => {
                 let curve = match size {
@@ -182,6 +182,7 @@ impl Algorithm {
             Self::Xdh | Self::X448 if size == 448 => PKey::generate_x448(),
             Self::Xdh | Self::X448 => PKey::generate_x25519(),
         }
+        .map_err(Into::into)
     }
 }
 

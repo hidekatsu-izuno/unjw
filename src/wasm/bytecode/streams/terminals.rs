@@ -248,20 +248,9 @@ pub(super) fn finish_traversal<R: Read + Seek>(
     code.push(W::Block(
         result_type.map_or(BlockType::Empty, BlockType::Result),
     ));
-    let mut depth = 0;
-    for instruction in body {
-        match instruction {
-            W::Block(_) | W::Loop(_) | W::If(_) | W::TryTable(_, _) => depth += 1,
-            W::End => depth -= 1,
-            W::Return => {
-                code.push(W::Br(depth));
-                continue;
-            }
-            _ => {}
-        }
-        code.push(instruction);
-    }
-    debug_assert_eq!(depth, 0);
+    let body_start = code.len();
+    code.extend(body);
+    exceptions::redirect_returns(&mut code[body_start..]);
     code.push(W::End);
     if result_type.is_some() {
         code.push(W::LocalSet(result));

@@ -11,6 +11,8 @@ public class ValidationFormatProbe {
     String text = "x";
     @NotNull(message="${formatter.format('(%s)', validatedValue)}")
     String absent;
+    @NotNull(message="${formatter.format('%s/%b/%s', null, null, 'ok')}")
+    String literals;
     static class Invalid {
         @Min(value=8,message="bad ${formatter.format('%s %s', validatedValue)} end")
         int invalid = 1;

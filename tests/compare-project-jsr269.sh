@@ -9,7 +9,7 @@ fi
 cargo build --offline --locked --bin unjw
 if (( $# == 0 )); then set -- 8 11 17 21 25; fi
 for release in "$@"; do
-    tests=(model module-view package-members deferred annotation-paths annotation-values types owner-types method-types visitors class-round errors diagnostics messager element-positions filer-names filer-lifecycle filer-rounds filer-sources rounds round-search)
+    tests=(model module-view package-members deferred annotation-paths annotation-values types type-kinds owner-types method-types visitors class-round errors diagnostics messager element-positions filer-names filer-lifecycle filer-rounds filer-sources rounds round-search)
     if (( release >= 11 )); then tests+=(modules filer-inputs); fi
     if (( release >= 17 )); then tests+=(record-annotations records); fi
     for test in "${tests[@]}"; do

@@ -18,10 +18,12 @@ import javax.lang.model.element.*;
 import javax.tools.Diagnostic;
 @SupportedAnnotationTypes("*")
 @SupportedSourceVersion(SourceVersion.RELEASE_25)
-@SupportedOptions("warn")
+@SupportedOptions({"warn", "class.int"})
 public class Check extends AbstractProcessor {
     public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
         System.out.println("ROUND "+env.processingOver()+" "+env.errorRaised());
+        if (processingEnv.getOptions().containsKey("class.int"))
+            System.out.println("ROUND option " + processingEnv.getOptions().get("class.int"));
         if (!env.processingOver() && processingEnv.getOptions().containsKey("warn"))
             processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,"project warning");
         return true;
@@ -88,4 +90,6 @@ compare userfatal Check '' -Awarn -Werror
 compare legacy Legacy ''
 compare lint Check 'q.Extra e;' -Xlint:none
 compare unknown Check '' -Aunused
+compare inactiveoption Inactive '' -Awarn
+compare keyword Check '' -Aclass.int=first -Aclass.int=second=value
 echo "PASS implicit compilation policy, processor warnings and diagnostic exit status --release $release"

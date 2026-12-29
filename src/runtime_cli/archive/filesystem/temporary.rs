@@ -2,7 +2,7 @@
 
 use std::{fs::File, io};
 
-use openssl::rand::rand_bytes;
+use crate::runtime_cli::entropy::rand_bytes;
 use wasmtime_wasi::{
     filesystem::{Descriptor, Dir},
     p2::bindings::filesystem::types::{DescriptorFlags, HostDescriptor, OpenFlags, PathFlags},
@@ -41,7 +41,7 @@ impl TemporaryDirectory {
 
     pub fn create_file(&self) -> io::Result<File> {
         let mut random = [0; 16];
-        rand_bytes(&mut random).map_err(io::Error::other)?;
+        rand_bytes(&mut random)?;
         let path = format!(".unjw-{:032x}.tmp", u128::from_ne_bytes(random));
         let location = Location {
             dir: self.0.clone(),

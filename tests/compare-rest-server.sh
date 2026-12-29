@@ -44,7 +44,7 @@ JAVA
 fi
 for image in "${images[@]}"; do
 wc -c "$work/$image.wasm"
-python3 -u - "$work" "$image" <<'PYTHON'
+python3 -u - "$work" "$image" "${1:-}" <<'PYTHON'
 import http.client, select, socket, ssl, subprocess, sys, time
 work = sys.argv[1]
 def command(mode, grant):
@@ -68,15 +68,17 @@ for mode in ["http","tls"]:
             result = response.status, response.read(), response.headers
             c.close()
             return result
-        if mode=="http":
-            # A partial POST must not block the next ready connection.
-            with socket.create_connection(("127.0.0.1",port),timeout=5) as slow:
+        if mode=="http" or sys.argv[3]=="--concurrent-https":
+            # Complete TLS before stalling the POST. This probes the body
+            # reception queue independently of parallel TLS handshakes.
+            conn = socket.create_connection(("127.0.0.1",port),timeout=5)
+            with (context.wrap_socket(conn,server_hostname="127.0.0.1") if mode=="tls" else conn) as slow:
                 slow.sendall(b"POST /api/class/message HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\na")
-                other=http.client.HTTPConnection("127.0.0.1",port,timeout=5)
+                other=(http.client.HTTPSConnection("127.0.0.1",port,timeout=5,context=context)
+                       if mode=="tls" else http.client.HTTPConnection("127.0.0.1",port,timeout=5))
                 other.request("GET","/api/class/ping")
                 response=other.getresponse()
-                assert response.status==200,response.status
-                response.read()
+                assert (response.status,response.read())==(200,b"pong")
                 other.close()
                 slow.sendall(b"bcdefgh")
                 response=http.client.HTTPResponse(slow)
@@ -84,7 +86,7 @@ for mode in ["http","tls"]:
                 assert response.status==201,response.status
                 assert response.read()==b"abcdefgh"
                 response.close()
-            print("PASS standalone concurrent HTTP receive")
+            print("PASS",mode,"standalone concurrent receive")
         expected=(200,b"default-method") if sys.argv[2] in ("default","fallback") else (404,b"")
         assert request("class/interface")[:2]==expected
         assert request("class/suppressed")[:2]==(404,b"")

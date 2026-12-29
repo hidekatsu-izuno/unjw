@@ -264,10 +264,10 @@ pub(super) fn select<R: Read + Seek>(
         Block(EMPTY),
     ]);
     let assign = v(CLASS, "isAssignableFrom", "(Ljava/lang/Class;)Z", l)?;
-    for (_, owner, ty) in candidates {
-        let names = media(&owner, reader, l)?;
-        let provider = l.classes.load(&owner)?;
-        let arg = l.classes.load(&ty)?;
+    for (_, owner, ty) in candidates.iter() {
+        let names = media(owner, reader, l)?;
+        let provider = l.classes.load(owner)?;
+        let arg = l.classes.load(ty)?;
         // Match at the last superclass that still implements the contract.
         // A provider with several compatible media types is asked only once.
         c.extend([

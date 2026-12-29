@@ -332,11 +332,6 @@ impl Action {
             }
             EvalEmpty => {
                 // static evalEmpty(Object val) -> Z
-                let is_instance =
-                    virtual_call(Builtin::Class, "isInstance", "(Ljava/lang/Object;)Z", l)?;
-                let objects = l.classes.load("[Ljava/lang/Object;")?;
-                let coll_id = l.classes.load_builtin(Builtin::Collections(C::Collection));
-                let map_id = l.classes.load_builtin(MAP);
                 c.extend([
                     W::LocalGet(0),
                     W::RefIsNull,
@@ -345,48 +340,28 @@ impl Action {
                     W::Return,
                     W::End,
                 ]);
-                is_type(0, STR, l, c);
+                for kind in [STR, Builtin::Collections(C::Collection), MAP] {
+                    let ty = l.classes.load_builtin(kind);
+                    c.push(W::LocalGet(0));
+                    l.type_test(ty, c);
+                    c.extend([
+                        W::If(BlockType::Empty),
+                        W::LocalGet(0),
+                        W::Call(virtual_call(kind, "isEmpty", "()Z", l)?),
+                        W::Return,
+                        W::End,
+                    ]);
+                }
+                // Only reference arrays implement Object[]. Check the
+                // Java type before reading the Wasm array length directly.
+                let objects = l.classes.load("[Ljava/lang/Object;")?;
+                c.push(W::LocalGet(0));
+                l.type_test(objects, c);
                 c.extend([
                     W::If(BlockType::Empty),
                     W::LocalGet(0),
-                    W::Call(virtual_call(STR, "isEmpty", "()Z", l)?),
-                    W::Return,
-                    W::End,
-                    W::Call(l.class_mirror(coll_id).1),
-                    W::LocalGet(0),
-                    W::Call(is_instance),
-                    W::If(BlockType::Empty),
-                    W::LocalGet(0),
-                    W::Call(virtual_call(
-                        Builtin::Collections(C::Collection),
-                        "isEmpty",
-                        "()Z",
-                        l,
-                    )?),
-                    W::Return,
-                    W::End,
-                    W::Call(l.class_mirror(map_id).1),
-                    W::LocalGet(0),
-                    W::Call(is_instance),
-                    W::If(BlockType::Empty),
-                    W::LocalGet(0),
-                    W::Call(virtual_call(MAP, "isEmpty", "()Z", l)?),
-                    W::Return,
-                    W::End,
-                    // Tomcat's standalone EL checks Object[] here. Primitive
-                    // arrays do not implement Object[], even at length zero.
-                    W::Call(l.class_mirror(objects).1),
-                    W::LocalGet(0),
-                    W::Call(is_instance),
-                    W::If(BlockType::Empty),
-                    W::LocalGet(0),
-                    W::Call(static_call(
-                        class,
-                        Builtin::ReflectArray,
-                        "getLength",
-                        "(Ljava/lang/Object;)I",
-                        l,
-                    )?),
+                    W::RefCastNonNull(crate::wasm::bytecode::arrays::ARRAY_HEAP),
+                    W::ArrayLen,
                     W::I32Eqz,
                     W::Return,
                     W::End,

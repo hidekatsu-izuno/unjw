@@ -98,41 +98,58 @@ fn validate(annotations: &[RuntimeAnnotation]) -> Result<()> {
     Ok(())
 }
 
-// Walk declarations from the concrete resource outwards. A bridge shadows
-// the erased parent signature but must never register a second endpoint.
-// javac may also emit a synthetic forwarding method for an inaccessible
-// superclass. That one has no local bridge target, so visit its parent.
+// Associate each erased contract with the exact method javac forwards to.
+// The target can be on the superclass when the subclass introduces an
+// interface but inherits its implementation. Never register the bridge itself.
 fn resource_methods<'a>(
     class: &'a ClassFile,
     ancestors: &'a [ClassFile],
-) -> Vec<(&'a ClassFile, &'a Method)> {
+) -> Vec<(&'a ClassFile, &'a Method, Vec<&'a Method>)> {
     let mut seen = BTreeSet::new();
     let mut methods = Vec::new();
+    let mut aliases = BTreeMap::<_, Vec<&Method>>::new();
     for owner in std::iter::once(class).chain(ancestors) {
         for method in &owner.methods {
             if method.access & (PUBLIC | STATIC) != PUBLIC || method.name == "<init>" {
                 continue;
             }
-            if method.access & SYNTHETIC != 0 && owner.bridge_target(method).is_none() {
+            if method.access & SYNTHETIC != 0 {
+                let Some((target_owner, index)) = owner.resolve_bridge(method, |name| {
+                    if name == owner.name {
+                        Some(owner)
+                    } else {
+                        ancestors.iter().find(|a| a.name == name)
+                    }
+                }) else {
+                    continue;
+                };
+                let target = &target_owner.methods[index];
+                // A visibility bridge must leave the inherited method visible.
+                if target.descriptor == method.descriptor {
+                    continue;
+                }
+                if seen.insert((&method.name, &method.descriptor)) {
+                    aliases
+                        .entry((&target_owner.name, &target.name, &target.descriptor))
+                        .or_default()
+                        .push(method);
+                }
                 continue;
             }
-            if seen.insert((&method.name, &method.descriptor))
-                && method.access & (SYNTHETIC | ABSTRACT) == 0
-            {
+            if seen.insert((&method.name, &method.descriptor)) && method.access & ABSTRACT == 0 {
                 methods.push((owner, method));
             }
         }
     }
     methods
-}
-
-fn bridges<'a>(owner: &'a ClassFile, target: &'a Method) -> impl Iterator<Item = &'a Method> {
-    owner.methods.iter().filter(move |m| {
-        m.name == target.name
-            && owner
-                .bridge_target(m)
-                .is_some_and(|t| t.descriptor == target.descriptor)
-    })
+        .into_iter()
+        .map(|(owner, m)| {
+            let bridges = aliases
+                .remove(&(&owner.name, &m.name, &m.descriptor))
+                .unwrap_or_default();
+            (owner, m, bridges)
+        })
+        .collect()
 }
 
 // REST annotations form a single contract. Even one local parameter
@@ -141,6 +158,7 @@ fn inherit_contract(
     ancestors: &[ClassFile],
     declaring: &ClassFile,
     method: &Method,
+    bridges: &[&Method],
     attrs: &mut Vec<RuntimeAnnotation>,
     parameters: &mut Option<Vec<Vec<RuntimeAnnotation>>>,
 ) -> Result<()> {
@@ -150,7 +168,7 @@ fn inherit_contract(
     }
     let name = &method.name;
     let descriptors = std::iter::once(method)
-        .chain(bridges(declaring, method))
+        .chain(bridges.iter().copied())
         .map(|m| m.descriptor.as_str())
         .collect::<Vec<_>>();
     for owner in ancestors {
@@ -366,12 +384,19 @@ impl Resources {
                     break;
                 }
             }
-            for (declaring, m) in resource_methods(&class, &ancestors) {
+            for (declaring, m, bridges) in resource_methods(&class, &ancestors) {
                 let mut attrs =
                     declaring.runtime_member_annotations(&m.name, &m.descriptor, false)?;
                 let mut parameters =
                     declaring.runtime_parameter_annotations(&m.name, &m.descriptor)?;
-                inherit_contract(&ancestors, declaring, m, &mut attrs, &mut parameters)?;
+                inherit_contract(
+                    &ancestors,
+                    declaring,
+                    m,
+                    &bridges,
+                    &mut attrs,
+                    &mut parameters,
+                )?;
                 let mut verbs = attrs.iter().filter_map(|a| match a.descriptor.as_str() {
                     "Ljakarta/ws/rs/GET;" => Some("doGet"),
                     "Ljakarta/ws/rs/POST;" => Some("doPost"),
@@ -428,7 +453,7 @@ impl Resources {
                 };
                 let executable = constraints::method(
                     &class,
-                    declaring,
+                    &bridges,
                     m,
                     &ancestors,
                     output.is_some(),

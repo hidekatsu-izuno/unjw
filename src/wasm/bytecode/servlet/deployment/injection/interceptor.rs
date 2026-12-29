@@ -337,13 +337,17 @@ pub(in crate::wasm::bytecode) fn around_invoke<R: Read + Seek>(
             let index = crate::wasm::bytecode::bean_validation::MethodChecks::collect(linker)?;
             linker.bean_discovery.validation_methods = Some(Rc::new(index));
         }
-        linker.bean_discovery.validation_methods.clone()
+        linker
+            .bean_discovery
+            .validation_methods
+            .as_ref()
+            .filter(|index| index.applies_to(class, linker))
+            .cloned()
     } else {
         None
     };
-    if linker.bean_discovery.interceptors.is_empty()
-        && checks.as_ref().is_some_and(|index| index.is_empty())
-    {
+    let validation_only = linker.bean_discovery.interceptors.is_empty();
+    if validation_only && checks.is_none() {
         return Ok(Vec::new());
     }
     let mut validated = [vec![], vec![], vec![], vec![]];
@@ -389,7 +393,7 @@ pub(in crate::wasm::bytecode) fn around_invoke<R: Read + Seek>(
             .iter()
             .find(|m| m.name == CONSTRUCTOR && m.descriptor == constructor.descriptor)
     {
-        index.checks(class, method, &annotations, class_annotations, linker)?
+        index.checks(class, method, Some(&annotations), class_annotations, linker)?
     } else {
         0
     };
@@ -409,6 +413,11 @@ pub(in crate::wasm::bytecode) fn around_invoke<R: Read + Seek>(
             if method.access & (STATIC | PRIVATE | ABSTRACT | FINAL) != 0
                 || method.name == CONSTRUCTOR
             {
+                continue;
+            }
+            // With no application interceptors an unconstrained signature
+            // cannot contribute a stage, even through a default method.
+            if validation_only && checks.as_ref().is_none_or(|index| !index.contains(method)) {
                 continue;
             }
             let key = (method.name.clone(), method.descriptor.clone());
@@ -438,10 +447,12 @@ pub(in crate::wasm::bytecode) fn around_invoke<R: Read + Seek>(
                 continue;
             }
             let effective = effective_bindings(&annotations, &common, linker)?;
-            if let Some(checks) = &checks
-                && method.access & crate::java::classfile::SYNTHETIC == 0
-            {
-                let mask = checks.checks(class, method, &annotations, class_annotations, linker)?;
+            if let Some(checks) = &checks {
+                let mask = if method.access & crate::java::classfile::SYNTHETIC != 0 {
+                    checks.inherited_checks(class, &file, method, class_annotations, linker)?
+                } else {
+                    checks.checks(class, method, Some(&annotations), class_annotations, linker)?
+                };
                 if mask != 0 {
                     validated[mask as usize - 1].push(InterceptedMethod {
                         key: (method.name.clone(), method.descriptor.clone()),

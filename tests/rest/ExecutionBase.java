@@ -13,6 +13,13 @@ public abstract class ExecutionBase {
     @ValidateOnExecution(type=NONE)
     public abstract String disabled(@NotNull String q);
 
+    public abstract static class Middle extends ExecutionBase {}
+
+    // javac emits the erased bridge in ValidationHierarchy, which
+    // introduces the generic contract but inherits this implementation.
+    public String forwarded(String q) { return q == null ? "ok" : q; }
+    public String forwarded(Integer unrelated) { throw new AssertionError("overload"); }
+
     @GET @Path("inherited") @Size(min=4)
     public String inherited() { return "ok"; }
 }

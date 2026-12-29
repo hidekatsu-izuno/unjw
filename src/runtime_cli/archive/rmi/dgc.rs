@@ -57,7 +57,7 @@ impl Leases {
             Some(id) => id,
             None => {
                 let mut id = [0; 22];
-                openssl::rand::rand_bytes(&mut id).ok()?;
+                crate::runtime_cli::entropy::rand_bytes(&mut id).ok()?;
                 self.vmid = Some(id);
                 id
             }
@@ -240,7 +240,7 @@ pub(super) fn acquire_stream(token: Vec<u8>, socket: Arc<Socket>) -> Option<Owne
         return None;
     }
     let mut vmid = [0; 22];
-    openssl::rand::rand_bytes(&mut vmid).ok()?;
+    crate::runtime_cli::entropy::rand_bytes(&mut vmid).ok()?;
     Lease {
         token,
         vmid,

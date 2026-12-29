@@ -4,6 +4,8 @@ mod annotations;
 mod anonymous;
 mod assertions;
 mod body;
+mod binding;
+pub mod processing;
 mod bridges;
 mod classfile;
 mod enum_class;

@@ -243,8 +243,7 @@ impl NumberExpr {
         c: &mut Code,
     ) -> Result<bool> {
         if let Self::Bound(bound) = self {
-            bound.emit(l, c)?;
-            c.push(W::Call(l.wrapper_factory(bound.3)));
+            bound.boxed(l, c)?;
             return Ok(true);
         }
         let Some(kind) = self.emit(l, c)? else {
@@ -277,8 +276,10 @@ impl NumberExpr {
     fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<Option<Kind>> {
         let ty = match self {
             Self::Bound(bound) => {
-                bound.emit(l, c)?;
-                if bound.3 == Primitive::Int {
+                let Some(ty) = bound.emit(l, c)? else {
+                    return Ok(Some(Kind::Dynamic));
+                };
+                if matches!(ty, Primitive::Int | Primitive::Boolean) {
                     c.push(W::I64ExtendI32S);
                 }
                 return Ok(Some(Kind::Long));

@@ -1568,14 +1568,23 @@ impl ClassFile {
     }
 
     pub(crate) fn registers_validation_mapping(&self) -> bool {
-        self.pool.entries.iter().any(|entry| {
-            matches!(entry, Constant::AsciiText(s) if &**s == "addMapping")
+        // ServletRegistration.addMapping(String...) does not register
+        // validation metadata. Preserve literal reflective lookups.
+        self.pool.entries.iter().any(|entry| match *entry {
+            Constant::NameAndType(name, desc) => {
+                matches!(self.pool.entry(name), Ok(Constant::AsciiText(s)) if &**s == "addMapping")
+                    && self.pool.text_ref(desc).is_ok_and(|d| d.starts_with("(Ljava/io/InputStream;)"))
+            }
+            Constant::String(name) => {
+                matches!(self.pool.entry(name), Ok(Constant::AsciiText(s)) if &**s == "addMapping")
+            }
+            _ => false,
         })
     }
 
-    // Follow only direct stream suppliers. Scanning every referenced class
-    // would pull unrelated validation documents into the generated module.
-    pub(crate) fn validation_stream_suppliers(&self) -> impl Iterator<Item = String> + '_ {
+    // Seed the validation supplier walk with exact method references,
+    // including handles used by method references and lambda bootstraps.
+    pub(crate) fn validation_stream_suppliers(&self) -> impl Iterator<Item = MethodRef> + '_ {
         self.pool.entries.iter().filter_map(|entry| {
             let (Constant::MethodRef(owner, member) | Constant::InterfaceMethodRef(owner, member)) =
                 *entry
@@ -1591,8 +1600,8 @@ impl ClassFile {
             {
                 return None;
             }
-            let owner = self.pool.class(owner).ok()?;
-            (owner != self.name && !owner.starts_with("java/")).then_some(owner)
+            let target = self.member_ref(owner, member).ok()?;
+            (!target.class.starts_with("java/")).then_some(target)
         })
     }
 
@@ -1745,27 +1754,39 @@ impl ClassFile {
             })
     }
 
-    /// Resolve a javac forwarding bridge without executing it. The REST
-    /// route index and executable validation must use the same overload.
-    pub(crate) fn bridge_target(&self, method: &Method) -> Option<&Method> {
-        let target = self.bridge_reference(method)?;
-        self.bridge_declaration(&target)
-    }
-
-    pub(crate) fn bridge_declaration(&self, target: &MethodRef) -> Option<&Method> {
-        if target.class != self.name {
+    /// Resolve a javac bridge to a declaration without executing it.
+    /// An invokespecial reference can name a superclass which inherits
+    /// the actual method. Never search unrelated interfaces or overloads.
+    pub(crate) fn resolve_bridge<T: std::ops::Deref<Target = Self>>(
+        &self,
+        method: &Method,
+        mut lookup: impl FnMut(&str) -> Option<T>,
+    ) -> Option<(T, usize)> {
+        let (target, inherited) = self.bridge_reference(method)?;
+        if !inherited && target.class != self.name {
             return None;
         }
-        self.methods.iter().find(|m| {
-            m.name == target.name
-                && m.descriptor == target.descriptor
-                && m.access & (PRIVATE | STATIC | SYNTHETIC) == 0
-        })
+        let next = if inherited { self.super_class.as_deref()? } else { &self.name };
+        let mut file = lookup(next)?;
+        let mut seen = std::collections::HashSet::new();
+        let mut reached_owner = false;
+        loop {
+            reached_owner |= file.name == target.class;
+            if let Some(index) = file.methods.iter().position(|m| {
+                m.name == target.name && m.descriptor == target.descriptor
+            }) {
+                let blocked = PRIVATE | STATIC | SYNTHETIC | if inherited { ABSTRACT } else { 0 };
+                return (reached_owner && file.methods[index].access & blocked == 0)
+                    .then_some((file, index));
+            }
+            if !inherited || !seen.insert(file.name.clone()) {
+                return None;
+            }
+            file = lookup(file.super_class.as_deref()?)?;
+        }
     }
 
-    /// A subclass can satisfy an erased interface method by forwarding
-    /// directly to a concrete superclass method via invokespecial.
-    pub(crate) fn bridge_reference(&self, method: &Method) -> Option<MethodRef> {
+    fn bridge_reference(&self, method: &Method) -> Option<(MethodRef, bool)> {
         if method.access & (BRIDGE | SYNTHETIC | STATIC) != BRIDGE | SYNTHETIC {
             return None;
         }
@@ -1790,15 +1811,7 @@ impl ClassFile {
             };
         };
         let (target, interface) = self.method_ref(index).ok()?;
-        let owner = if inherited {
-            if interface {
-                return None;
-            }
-            self.super_class.as_ref()?
-        } else {
-            &self.name
-        };
-        (target.class == *owner && target.name == method.name).then_some(target)
+        (target.name == method.name && !(inherited && interface)).then_some((target, inherited))
     }
 
     pub fn method_ref(&self, index: u16) -> Result<(MethodRef, bool)> {

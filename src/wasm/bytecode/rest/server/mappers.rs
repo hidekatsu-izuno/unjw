@@ -9,6 +9,7 @@ const PUT: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
 const REGISTERED: u32 = 24;
 const SELECTED: u32 = 25;
 pub(super) fn collect<R: Read + Seek>(
+    id: u32,
     single: bool,
     api: &str,
     registered: u32,
@@ -26,25 +27,18 @@ pub(super) fn collect<R: Read + Seek>(
         v(CLASS, "getName", STR, l)?,
     ]);
     if single {
-        c.push(LocalGet(10));
+        c.extend([LocalGet(10), LocalTee(6)]);
     } else {
-        c.extend([
-            LocalGet(6),
-            RefIsNull,
-            If(E),
-            LocalGet(10),
-            v(CLASS, "newInstance", OBJ, l)?,
-            LocalSet(6),
-            End,
-            LocalGet(6),
-        ]);
+        c.extend([LocalGet(6), RefIsNull, If(E)]);
+        shared::construct(id, api, l, c)?;
+        c.extend([LocalSet(6), End, LocalGet(6)]);
     }
     c.extend([v(MAP, "put", PUT, l)?, Drop, End]);
     Ok(())
 }
 
 pub(super) fn select<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    for (_, name, error) in super::super::contracts::candidates(MAPPER, l) {
+    for (_, name, error) in super::super::contracts::candidates(MAPPER, l).iter() {
         c.extend([
             LocalGet(REGISTERED),
             lit(&name.replace('/', "."), l),

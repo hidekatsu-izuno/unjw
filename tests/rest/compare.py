@@ -389,13 +389,21 @@ if modules and modules[0] in ("--validation-hierarchy", "--validation-hierarchy-
     for route, status in [
         ("parent", 400), ("parent?q=ok", 200), ("inherited", 500),
         ("contract-off", 200), ("generic", 400), ("generic?q=ok", 200),
+        ("forwarded", 500),
         ("defaults", 400 if defaults else 200), ("invalid?q=ok", 500),
     ]:
         status = status if enabled else 200
         contract.append((("GET", "/api/hierarchy/" + route, {}, status), b"ok" if status == 200 else None))
 
+    contract.append((("GET", "/api/hierarchy/forwarded?q=valid", {}, 200), b"valid"))
+
 explicit_types = ["MapperTypes$Stock", "MapperTypes$State"] if resource == "example.Books" else []
-expected = probe(["java", "-cp", classpath, "Reference", resource, *explicit_types], requests)
+if classpath == "-" and resource == "example.ValidationHierarchy":
+    # Run the hierarchy checks with just the two Jakarta API jars.
+    expected = [("text/plain", b"ok") if status == 200 else (status, None)
+                for _, _, _, status in requests]
+else:
+    expected = probe(["java", "-cp", classpath, "Reference", resource, *explicit_types], requests)
 if resource == "example.ValidationMapped":
     assert [body for _, body in expected] == [
         b"parameter/1/0", b"bean/1/0", b"result/1/1", b"ok",

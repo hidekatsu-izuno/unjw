@@ -2,6 +2,7 @@
 use super::*;
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 use crate::runtime_cli::http_io::GuestBytes;
+use wasmtime::{ArrayRef, ArrayRefPre, Val};
 
 fn parse_set<T>(
     caller: &mut Caller<'_, T>,
@@ -35,6 +36,16 @@ fn parse_set<T>(
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
+        Import::ValidationQuote.name(),
+        |mut caller: Caller<'_, T>, value: GuestArray, release: i32| -> Result<GuestArray> {
+            let input = units(&mut caller, &value)?;
+            let mut output = Vec::with_capacity(input.len() + 2);
+            abi::append_annotation_literal(&mut output, &input, b'"', release as u16);
+            char_array(&mut caller, &value, output)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::ValidationMappings.name(),
         |mut caller: Caller<'_, T>,
          supplied: GuestArray,
@@ -54,8 +65,20 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let view = GuestBytes::new(&caller, &mask, 0, mask.len(&caller)? as i32)?;
                 let mut flags = vec![0; view.len()];
                 view.copy_to(&mut caller, 0, &mut flags)?;
-                if catalog.select(&input, &mut flags, active & 1 != 0, active & 2 != 0) {
-                    view.copy_from(&mut caller, 0, &flags)?;
+                let mut text = Vec::new();
+                if catalog.select_factory(&input, &mut flags, active, &mut text) {
+                    if text.is_empty() {
+                        view.copy_from(&mut caller, 0, &flags)?;
+                    } else {
+                        // The input array is private scratch space allocated by
+                        // the guest. Only replace a slot after all streams parse.
+                        flags.extend_from_slice(&text);
+                        let ty = mask.ty(&caller)?;
+                        let pre = ArrayRefPre::new(&mut caller, ty);
+                        let result = ArrayRef::new_from_i8_slice(&mut caller, &pre, &flags)?;
+                        supplied.set(&mut caller, 0, Val::AnyRef(Some(result.into())))?;
+                        return Ok(2);
+                    }
                     return Ok(1);
                 }
             }

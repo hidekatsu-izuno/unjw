@@ -21,34 +21,298 @@ fn integer(a: &RuntimeAnnotation, key: &str, default: i32) -> i32 {
     }
 }
 
+pub(super) fn flag_names(a: &RuntimeAnnotation) -> impl Iterator<Item = &str> {
+    let values = match a.elements.get("flags") {
+        Some(A::Array(values)) => values.as_slice(),
+        _ => &[],
+    };
+    values.iter().filter_map(|value| match value {
+        A::Enum { name, .. } => Some(name.as_str()),
+        _ => None,
+    })
+}
+
 fn flags(a: &RuntimeAnnotation) -> i32 {
-    let mut flags = 0;
-    if let Some(A::Array(values)) = a.elements.get("flags") {
-        for value in values {
-            if let A::Enum { name, .. } = value {
-                flags |= match name.as_str() {
-                    "UNIX_LINES" => 1,
-                    "CASE_INSENSITIVE" => 2,
-                    "COMMENTS" => 4,
-                    "MULTILINE" => 8,
-                    "DOTALL" => 32,
-                    "UNICODE_CASE" => 64,
-                    "CANON_EQ" => 128,
-                    _ => 0,
-                };
-            }
-        }
+    flag_names(a)
+        .filter_map(crate::wasm::validation_xml::mappings::pattern_flag)
+        .fold(0, |mask, (_, bit)| mask | i32::from(bit))
+}
+
+// Metadata and interpolation must read the same ordered flag array. A
+// null context still denotes the values from the deployment descriptor.
+pub(super) fn flag_array<'a, R: Read + Seek>(
+    offset: i32,
+    defaults: impl Iterator<Item = &'a str>,
+    context: impl Fn(&mut Linker<R>, &mut Code) -> Result<()>,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    context(l, c)?;
+    c.extend([W::RefIsNull, W::If(BlockType::Result(PAYLOAD))]);
+    let array = l
+        .classes
+        .load("[Ljakarta/validation/constraints/Pattern$Flag;")?;
+    let mut count = 0;
+    for name in defaults {
+        let item = annotation::instances::enum_constant(
+            "Ljakarta/validation/constraints/Pattern$Flag;",
+            name,
+            l,
+            c,
+        )?;
+        c.push(item);
+        count += 1;
     }
-    flags
+    c.extend([
+        W::ArrayNewFixed {
+            array_type_index: array,
+            array_size: count,
+        },
+        W::Else,
+    ]);
+    context(l, c)?;
+    c.extend([
+        W::I32Const(offset),
+        W::Call(static_call(
+            0,
+            B(DescriptorImpl),
+            "unjwXmlFlags",
+            XML_FLAGS,
+            l,
+        )?),
+        W::End,
+    ]);
+    Ok(())
+}
+
+// Both readers take the context and slot byte offset in arguments 0 and 1.
+// Only a marked regexp has a flag header immediately before its UTF-8 bytes.
+fn flag_header<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let read = static_call(0, B(DescriptorImpl), "unjwXmlInteger", XML_INTEGER, l)?;
+    c.extend([
+        W::LocalGet(0),
+        W::LocalGet(1),
+        W::I32Const(4),
+        W::I32Add,
+        W::I32Const(0),
+        W::Call(read),
+        W::I32Const(0),
+        W::I32LtS,
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(0),
+        W::LocalGet(1),
+        W::I32Const(0),
+        W::Call(read),
+        W::Else,
+        W::I32Const(0),
+        W::End,
+    ]);
+    Ok(())
+}
+
+// Only metadata access needs a Java enum array. Preserve XML order, even
+// if a flag occurs more than once, and leave the matcher on its bit mask.
+pub(super) fn xml_flags<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
+    let flag = Builtin::Annotation(annotation::Class::Jakarta(
+        annotation::jakarta::Class::PatternFlag,
+    ));
+    let array = l
+        .classes
+        .load("[Ljakarta/validation/constraints/Pattern$Flag;")?;
+    let bytes = l.classes.load("[B")?;
+    let context = l.classes.load("[Ljava/lang/Object;")?;
+    flag_header(l, c)?;
+    c.extend([
+        W::LocalTee(2),
+        W::I32Eqz,
+        W::If(EMPTY),
+        W::I32Const(0),
+        W::ArrayNewDefault(array),
+        W::Return,
+        W::End,
+        W::LocalGet(0),
+        W::LocalGet(2),
+        W::I32Const(5),
+        W::I32Sub,
+        W::LocalTee(2),
+        W::I32Const(0),
+        W::Call(static_call(
+            0,
+            B(DescriptorImpl),
+            "unjwXmlInteger",
+            XML_INTEGER,
+            l,
+        )?),
+        W::LocalTee(3),
+        W::ArrayNewDefault(array),
+        W::LocalSet(4),
+    ]);
+    crate::wasm::bytecode::enums::values(flag, l, c)?;
+    c.extend([
+        W::LocalSet(5),
+        W::Loop(EMPTY),
+        W::LocalGet(4),
+        cast(array),
+        W::LocalGet(3),
+        W::I32Const(1),
+        W::I32Sub,
+        W::LocalTee(3),
+        W::LocalGet(5),
+        cast(array),
+        W::LocalGet(0),
+        cast(context),
+        W::I32Const(0),
+        W::ArrayGet(context),
+        cast(bytes),
+        W::LocalGet(2),
+        W::I32Const(1),
+        W::I32Sub,
+        W::LocalTee(2),
+        W::ArrayGetU(bytes),
+        W::ArrayGet(array),
+        W::ArraySet(array),
+        W::LocalGet(3),
+        W::BrIf(0),
+        W::End,
+        W::LocalGet(4),
+    ]);
+    Ok(vec![ValType::I32, ValType::I32, PAYLOAD, PAYLOAD])
+}
+
+// A selected XML declaration owns an eight-byte slot. Use its ordinal
+// for a lazy cache in this factory, never in an application-wide global.
+// Arguments: descriptor context, byte offset, slot ordinal.
+pub(super) fn xml_pattern<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
+    let array = l.classes.load("[Ljava/lang/Object;")?;
+    let slots = index::mappings::catalog(l)?.bound_bytes / 8;
+    c.extend([
+        W::LocalGet(0),
+        cast(array),
+        W::I32Const(3),
+        W::ArrayGet(array),
+        W::LocalTee(4),
+        W::RefIsNull,
+        W::If(EMPTY),
+        W::LocalGet(0),
+        cast(array),
+        W::I32Const(3),
+        W::I32Const(slots as i32),
+        W::ArrayNewDefault(array),
+        W::LocalTee(4),
+        W::ArraySet(array),
+        W::Else,
+        W::LocalGet(4),
+        cast(array),
+        W::LocalGet(2),
+        W::ArrayGet(array),
+        W::LocalTee(5),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(EMPTY),
+        W::LocalGet(5),
+        W::Return,
+        W::End,
+        W::End,
+    ]);
+    exceptions::open_catch(c);
+    c.extend([
+        W::LocalGet(4),
+        cast(array),
+        W::LocalGet(2),
+        W::LocalGet(0),
+        W::LocalGet(1),
+        W::RefNull(NULL_REF),
+        W::Call(static_call(
+            0,
+            B(DescriptorImpl),
+            "unjwXmlText",
+            XML_TEXT,
+            l,
+        )?),
+    ]);
+    flag_header(l, c)?;
+    let bytes = l.classes.load("[B")?;
+    c.extend([
+        W::LocalTee(3),
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(0),
+        cast(array),
+        W::I32Const(0),
+        W::ArrayGet(array),
+        cast(bytes),
+        W::LocalGet(3),
+        W::I32Const(1),
+        W::I32Sub,
+        W::ArrayGetU(bytes),
+        W::Else,
+        W::I32Const(0),
+        W::End,
+        W::Call(static_call(
+            0,
+            PATTERN,
+            "compile",
+            "(Ljava/lang/String;I)Ljava/util/regex/Pattern;",
+            l,
+        )?),
+        W::LocalTee(5),
+        W::ArraySet(array),
+        W::LocalGet(5),
+        W::Return,
+    ]);
+    exceptions::close_catch(c);
+    c.push(W::LocalTee(5));
+    let syntax = l.classes.load("java/util/regex/PatternSyntaxException")?;
+    l.type_test(syntax, c);
+    c.extend([
+        W::I32Eqz,
+        W::If(EMPTY),
+        W::LocalGet(5),
+        W::Throw(exceptions::TAG),
+        W::End,
+    ]);
+    c.extend(exceptions::new_throwable(
+        l.exception(ERROR),
+        W::LocalGet(5),
+        W::Call(concat::word("Invalid regular expression in constraint", l)),
+        true,
+    ));
+    c.push(W::Throw(exceptions::TAG));
+    Ok(vec![ValType::I32, PAYLOAD, PAYLOAD])
 }
 
 fn pattern<R: Read + Seek>(
     input: u32,
     flags: i32,
     regexp: &str,
+    offset: Option<i32>,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
+    if let Some(offset) = offset {
+        let catalog = index::mappings::catalog(l)?;
+        let base = catalog.positions.len()
+            + catalog.member_defaults.len()
+            + catalog.definition_defaults.len();
+        let slot = (offset - base as i32) / 8;
+        index::descriptor_context(B(Engine), l, c)?;
+        c.extend([
+            W::LocalTee(TEMP),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Result(PAYLOAD)),
+            W::LocalGet(TEMP),
+            W::I32Const(offset),
+            W::I32Const(slot),
+            W::Call(static_call(
+                0,
+                B(DescriptorImpl),
+                "unjwXmlPattern",
+                XML_PATTERN,
+                l,
+            )?),
+            W::Else,
+        ]);
+    }
     let class = l.classes.load_builtin(PATTERN);
     let cache = l.global(Value::Ref(class));
     c.extend([
@@ -67,6 +331,11 @@ fn pattern<R: Read + Seek>(
         W::GlobalSet(cache),
         W::End,
         W::GlobalGet(cache),
+    ]);
+    if offset.is_some() {
+        c.push(W::End);
+    }
+    c.extend([
         W::LocalGet(input),
         W::Call(virtual_call(
             PATTERN,
@@ -97,6 +366,43 @@ fn decimal<R: Read + Seek>(value: Option<&str>, l: &mut Linker<R>, c: &mut Code)
     }
     c.extend([W::Call(init), W::LocalGet(TEMP)]);
     Ok(())
+}
+
+// A malformed declaration is a configuration error. Keep its conversion
+// separate from the handler that reports bad user input as a violation.
+pub(super) fn decimal_limit<R: Read + Seek>(
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    let (class, init) = collections::constructor(0, DECIMAL, "(Ljava/lang/String;)V", l)?;
+    exceptions::open_catch(c);
+    c.extend([
+        W::StructNewDefault(class),
+        W::LocalTee(1),
+        W::LocalGet(0),
+        W::Call(init),
+        W::LocalGet(1),
+        W::Return,
+    ]);
+    exceptions::close_catch(c);
+    c.push(W::LocalTee(1));
+    let number_format = l.classes.load_builtin(Builtin::NumberFormatException);
+    l.type_test(number_format, c);
+    c.extend([
+        W::I32Eqz,
+        W::If(EMPTY),
+        W::LocalGet(1),
+        W::Throw(exceptions::TAG),
+        W::End,
+    ]);
+    c.extend(exceptions::new_throwable(
+        l.exception(ERROR),
+        W::LocalGet(1),
+        W::Call(concat::word("Invalid decimal constraint limit", l)),
+        true,
+    ));
+    c.push(W::Throw(exceptions::TAG));
+    Ok(vec![PAYLOAD])
 }
 
 fn temporal_type<R: Read + Seek>(ty: &str, class: u32, l: &Linker<R>) -> Option<Builtin> {
@@ -439,14 +745,14 @@ pub(super) fn emit<R: Read + Seek>(
                     l,
                 )?),
             ]);
-            if regexp != ".*" || flags(a) != 0 {
+            if a.bound_offset.is_some() || regexp != ".*" || flags(a) != 0 {
                 c.push(W::If(BlockType::Result(ValType::I32)));
-                pattern(CURRENT, flags(a), &regexp, l, c)?;
+                pattern(CURRENT, flags(a), &regexp, a.bound_offset, l, c)?;
                 c.extend([W::Else, W::I32Const(0), W::End]);
             }
         }
         "Pattern" => {
-            pattern(CURRENT, flags(a), &regexp, l, c)?;
+            pattern(CURRENT, flags(a), &regexp, a.bound_offset, l, c)?;
         }
         "Digits" => {
             if !numeric_text {
@@ -487,7 +793,21 @@ pub(super) fn emit<R: Read + Seek>(
                 if !numeric_text {
                     decimal(None, l, c)?;
                 }
-                if let Some(offset) = a.bound_offset {
+                if kind.starts_with("Decimal") {
+                    if let Some(offset) = a.bound_offset {
+                        index::descriptor_context(B(Engine), l, c)?;
+                        index::text_value(offset, &bound, l, c)?;
+                    } else {
+                        c.push(W::Call(concat::word(&bound, l)));
+                    }
+                    c.push(W::Call(static_call(
+                        0,
+                        B(DescriptorImpl),
+                        "unjwDecimalLimit",
+                        DECIMAL_LIMIT,
+                        l,
+                    )?));
+                } else if let Some(offset) = a.bound_offset {
                     dynamic(offset, l, c)?;
                     c.push(W::Call(static_call(
                         0,
@@ -499,16 +819,32 @@ pub(super) fn emit<R: Read + Seek>(
                 } else {
                     decimal(Some(&bound), l, c)?;
                 }
-                c.extend([
-                    W::Call(virtual_call(
-                        DECIMAL,
-                        "compareTo",
-                        "(Ljava/math/BigDecimal;)I",
-                        l,
-                    )?),
-                    W::I32Const(0),
-                    [W::I32GtS, W::I32GeS, W::I32LtS, W::I32LeS][op].clone(),
-                ]);
+                c.push(W::Call(virtual_call(
+                    DECIMAL,
+                    "compareTo",
+                    "(Ljava/math/BigDecimal;)I",
+                    l,
+                )?));
+                if let Some(offset) = a.bound_offset.filter(|_| kind.starts_with("Decimal")) {
+                    // For an integral comparison result, cmp > -inclusive
+                    // and cmp < inclusive also cover equality without a branch.
+                    let minimum = kind == "DecimalMin";
+                    if minimum {
+                        c.push(W::I32Const(0));
+                    }
+                    index::descriptor_context(B(Engine), l, c)?;
+                    index::inclusive_value(offset, inclusive, l, c)?;
+                    if minimum {
+                        c.extend([W::I32Sub, W::I32GtS]);
+                    } else {
+                        c.push(W::I32LtS);
+                    }
+                } else {
+                    c.extend([
+                        W::I32Const(0),
+                        [W::I32GtS, W::I32GeS, W::I32LtS, W::I32LeS][op].clone(),
+                    ]);
+                }
             } else if matches!(ty, "D" | "F" | "Ljava/lang/Double;" | "Ljava/lang/Float;") {
                 c.extend([
                     W::LocalGet(CURRENT),
@@ -630,7 +966,13 @@ fn attributes(
             ("integer", integer(a, "integer", 0).to_string()),
             ("fraction", integer(a, "fraction", 0).to_string()),
         ],
-        "Pattern" | "Email" => vec![("regexp", regexp)],
+        "Pattern" | "Email" => vec![
+            ("regexp", regexp),
+            (
+                "flags",
+                format!("[{}]", flag_names(a).collect::<Vec<_>>().join(", ")),
+            ),
+        ],
         _ => Vec::new(),
     };
     (params.template, attributes)
@@ -666,6 +1008,12 @@ fn render(
         "PositiveOrZero" => "must be greater than or equal to 0",
         "Negative" => "must be less than 0",
         "NegativeOrZero" => "must be less than or equal to 0",
+        "DecimalMin" if a.bound_offset.is_some() => {
+            "must be greater than ${inclusive ? 'or equal to ' : ''}{value}"
+        }
+        "DecimalMax" if a.bound_offset.is_some() => {
+            "must be less than ${inclusive ? 'or equal to ' : ''}{value}"
+        }
         "DecimalMin" if !inclusive => "must be greater than {value}",
         "DecimalMax" if !inclusive => "must be less than {value}",
         "Min" | "DecimalMin" => "must be greater than or equal to {value}",
@@ -738,7 +1086,7 @@ pub(super) fn email<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<V
     }
     let v6 = format!(r"[iI][pP][vV]6:(?:{})(?:%[a-zA-Z0-9]+)?", forms.join("|"));
     let address = format!(r"{atom}(?:\.{atom})*@(?:{label}(?:\.{label})*|\[(?:{v4}|{v6})\])");
-    pattern(0, 0, &address, l, c)?;
+    pattern(0, 0, &address, None, l, c)?;
     c.extend([W::I32Eqz, W::If(EMPTY), W::I32Const(0), W::Return, W::End]);
     exceptions::open_catch(c);
     c.extend([

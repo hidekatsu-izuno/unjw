@@ -12,7 +12,6 @@ use foreign_types::ForeignTypeRef;
 use openssl::{
     error::ErrorStack,
     ex_data::Index,
-    rand::rand_bytes,
     sha::sha256,
     ssl::{
         Ssl, SslContext, SslContextBuilder, SslOptions, SslRef, SslSession, SslSessionCacheMode,
@@ -90,11 +89,11 @@ struct Connection {
 pub(super) fn install(
     context: &mut SslContextBuilder,
     sessions: &SessionContexts,
-) -> Result<(), ErrorStack> {
+) -> std::io::Result<()> {
     let id = *CONTEXT.as_ref().map_err(Clone::clone)?;
     CONNECTION.as_ref().map_err(Clone::clone)?;
     let mut scope = [0; 32];
-    rand_bytes(&mut scope)?;
+    crate::runtime_cli::entropy::rand_bytes(&mut scope)?;
     context.set_session_id_context(&scope)?;
     context.set_ex_data(
         id,

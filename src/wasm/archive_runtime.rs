@@ -2,6 +2,8 @@
 
 #[doc(hidden)]
 pub use super::validation_xml::mappings::MappingSet as ValidationMappingSet;
+mod annotation_literal;
+pub use annotation_literal::append_annotation_literal;
 pub mod tls_algorithms;
 pub mod numeric;
 pub mod range_kernel;
@@ -294,6 +296,8 @@ pub mod sql_date_time {
     pub const BAD_NUMBER: i32 = 2;
 }
 mod servlet;
+pub mod servlet_path;
+pub mod websocket_routes;
 pub mod stack_trace;
 pub mod rest;
 pub mod uri;
@@ -2617,7 +2621,11 @@ mod import_table {
         RestRegister => "rest-register" : [EXTERN, ARRAY_REF, I32] -> [EXTERN],
         RestRegisterMedia => "rest-register-media" : [EXTERN, ARRAY_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [EXTERN],
         RestRequest => "rest-request" : [EXTERN_REF, ARRAY_REF, I32, EXTERN] -> [EXTERN, NULLABLE_ARRAY],
+        RestPreconditions => "rest-preconditions" : [ARRAY_REF, I32, I64] -> [I32],
+        RestSelectVariant => "rest-select-variant" : [EXTERN_REF, ARRAY_REF] -> [I32],
         RestArgument => "rest-argument" : [EXTERN_REF, I32, ARRAY_REF, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
+        RestMatch => "rest-match" : [EXTERN_REF, EXTERN, ARRAY_REF] -> [NULLABLE_ARRAY],
+        RestRebind => "rest-rebind" : [EXTERN_REF, EXTERN, ARRAY_REF, ARRAY_REF, NULLABLE_ARRAY, I32] -> [I32],
         RestHeader => "rest-header" : [EXTERN_REF, ARRAY_REF, ARRAY_REF] -> [I32],
         RestReceive => "rest-receive" : [EXTERN_REF, ARRAY_REF] -> [EXTERN, NULLABLE_ARRAY],
         RestReply => "rest-reply" : [EXTERN_REF, I32, ARRAY_REF] -> [],
@@ -2733,6 +2741,7 @@ mod import_table {
         RestMultipart => "rest-multipart" : [I32, STRUCT_REF, ARRAY_REF, ARRAY_REF] -> [NULLABLE_ARRAY],
         RestCacheParse => "rest-cache-parse" : [STRUCT_REF, STRUCT_REF, ARRAY_REF] -> [NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY],
         RestCacheText => "rest-cache-text" : [STRUCT_REF, STRUCT_REF, ARRAY_REF, ARRAY_REF, ARRAY_REF, ARRAY_REF] -> [NULLABLE_STRUCT],
+        RestRequestValues => "rest-request-values" : [I32, STRUCT_REF, ARRAY_REF] -> [ARRAY_REF],
         RestCookieParse => "rest-cookie-parse" : [I32, STRUCT_REF, STRUCT_REF, STRUCT_REF, STRUCT_REF, STRUCT_REF, STRUCT_REF] -> [NULLABLE_STRUCT],
         RestCookieText => "rest-cookie-text" : [I32, STRUCT_REF, STRUCT_REF] -> [NULLABLE_STRUCT],
         HttpCookieOperation => "http-cookie-operation" : [I32, NULLABLE_STRUCT, NULLABLE_STRUCT, NULLABLE_ARRAY] -> [I32, NULLABLE_ARRAY, NULLABLE_STRUCT],
@@ -2873,6 +2882,7 @@ mod import_table {
         XmlSchemaCheck => "xml-schema-check" : [EXTERN_REF, EXTERN_REF, I32] -> [EXTERN, I32],
         XmlSchemaDiagnostic => "xml-schema-diagnostic" : [EXTERN_REF, I32, ARRAY_REF] -> [ARRAY_REF],
         XmlSchemaLocation => "xml-schema-location" : [EXTERN_REF, I32, I32] -> [I32],
+        ValidationQuote => "validation-quote" : [ARRAY_REF, I32] -> [ARRAY_REF],
         ValidationMappings => "validation-mappings" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32] -> [I32],
         XmlParseInput => "xml-parse-input" : [EXTERN_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [I32, EXTERN],
         XmlParseResolver => "xml-parse-resolver" : [EXTERN_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY, EQ, STRUCT_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), ARRAY_REF, ARRAY_REF] -> [I32, EXTERN, EQ],

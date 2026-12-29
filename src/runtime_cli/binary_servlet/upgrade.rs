@@ -10,7 +10,7 @@ use http_body_util::BodyExt;
 use hyper::{
     Request, StatusCode, Version,
     body::{Body, Bytes, Frame},
-    header::{self, HeaderMap, HeaderValue},
+    header::{self, HeaderValue},
     upgrade::{OnUpgrade, Upgraded},
 };
 use hyper_util::rt::TokioIo;
@@ -22,6 +22,7 @@ use tokio::{
 use wasmtime::{Caller, EqRef, Linker, OwnedRooted, RootScope, Rooted, TypedFunc};
 use wasmtime_wasi_http::Error;
 
+use crate::runtime_cli::http_upgrade::{protocol,tokens};
 use super::{
     Deployment, Exchange, Host, active,
     asynchronous::take_throwable,
@@ -60,27 +61,6 @@ pub(super) fn offered<B>(request: &mut Request<B>) -> State {
         return State::Offered(hyper::upgrade::on(request));
     }
     State::Unavailable
-}
-
-fn tokens(headers: &HeaderMap, name: header::HeaderName) -> impl Iterator<Item = &str> {
-    headers
-        .get_all(name)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(',').map(str::trim))
-}
-
-fn protocol(value: &str) -> bool {
-    fn token(value: &str) -> bool {
-        !value.is_empty()
-            && value
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte))
-    }
-    value.split_once('/').map_or_else(
-        || token(value),
-        |(name, version)| token(name) && token(version),
-    )
 }
 
 fn selection(exchange: &Exchange) -> Option<HeaderValue> {

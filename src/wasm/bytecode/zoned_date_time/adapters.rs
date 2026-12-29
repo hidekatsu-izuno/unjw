@@ -404,11 +404,7 @@ fn positional<R: Read + Seek>(
         W::End,
         NIL,
     ]);
-    if raw {
-        c.push(NIL)
-    } else {
-        field(class, formatters::CHRONOLOGY, 0, c)
-    }
+    parsed::parsed_calendar(5, 3, (!raw).then_some(class), l, c);
     c.extend([NIL, W::StructNew(l.builtin_instance(Parsed.builtin()))]);
     Ok(vec![
         ValType::I32,

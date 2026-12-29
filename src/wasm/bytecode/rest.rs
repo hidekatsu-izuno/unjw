@@ -5,6 +5,7 @@ mod cookie;
 mod core;
 mod configuration;
 mod contracts;
+pub(super) use contracts::Index as ContractIndex;
 mod delegate;
 mod exceptions;
 mod ext;
@@ -17,7 +18,7 @@ mod response;
 mod shutdown;
 mod server;
 pub(in crate::wasm::bytecode) use server::{converters::servlet_converter, events::servlet_context, readers::servlet_reader};
-pub(super) use server::{direct::Dispatch, injection::Route as InjectionRoute};
+pub(super) use server::{direct::Dispatch, injection::Plan as InjectionPlan};
 mod uri;
 
 pub(super) fn initialize_media_type<R: Read + Seek>(
@@ -157,7 +158,16 @@ impl Class {
             .or_else(|| generic::fields(owner))
             .unwrap_or_else(|| match owner {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
-                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD],
+                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD],
+                _ if server::shared::api(owner).is_some() => &[PAYLOAD],
+                server::contexts::HEADERS => &[PAYLOAD],
+                server::contexts::RESOURCE => &[PAYLOAD;2],
+                server::uri_info::SEGMENT => &[PAYLOAD;2],
+                server::request::CONTEXT => &[PAYLOAD],
+                server::uri_info::CONTEXT => server::uri_info::FIELDS,
+                server::outgoing::CONTEXT => server::outgoing::FIELDS,
+                server::filters::CONTEXT => server::filters::FIELDS,
+                server::filters::SECURITY => &[ValType::I32],
                 server::BOUND | shutdown::HOOK => &[PAYLOAD; 2],
                 configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
                 part::VALUE | part::BUILDER => &[PAYLOAD; 5],
@@ -212,6 +222,22 @@ impl Method {
         let locals = if m.access & ABSTRACT != 0 {
             code.push(W::Unreachable);
             vec![]
+        } else if owner == server::outgoing::CONTEXT {
+            server::outgoing::emit(m.name, m.descriptor, id, l, &mut code)?
+        } else if owner == server::uri_info::SEGMENT {
+            server::uri_info::segment(m.name,id,&mut code)
+        } else if let Some(api) = server::shared::api(owner) {
+            server::shared::emit(api,m.name,m.descriptor,id,l,&mut code)?
+        } else if matches!(owner,server::contexts::HEADERS|server::contexts::RESOURCE) {
+            server::contexts::emit(owner,m.name,m.descriptor,id,l,&mut code)?
+        } else if owner == server::request::CONTEXT {
+            server::request::emit(m.name,m.descriptor,id,l,&mut code)?
+        } else if owner == server::uri_info::CONTEXT {
+            server::uri_info::emit(m.name,m.descriptor,id,l,&mut code)?
+        } else if owner == server::filters::SECURITY {
+            server::filters::security(m.name, id, &mut code)?
+        } else if owner == server::filters::CONTEXT {
+            server::filters::emit(m.name, m.descriptor, id, l, &mut code)?
         } else if server::events::fields(owner).is_some() {
             server::events::emit(owner,m.name,m.descriptor,id,l,&mut code)?
         } else if client::provider::layout(owner).is_some() {

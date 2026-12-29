@@ -3416,6 +3416,21 @@ pub(super) fn suppressed(
     super::Body::new([PAYLOAD, ValType::I32, PAYLOAD], code)
 }
 
+/// Route every explicit return in a balanced instruction sequence through
+/// the immediately enclosing block, preserving its return value for cleanup.
+pub(super) fn redirect_returns(body: &mut [W<'_>]) {
+    let mut depth = 0;
+    for instruction in body {
+        match instruction {
+            W::Block(_) | W::Loop(_) | W::If(_) | W::TryTable(_, _) => depth += 1,
+            W::End => depth -= 1,
+            W::Return => *instruction = W::Br(depth),
+            _ => {}
+        }
+    }
+    debug_assert_eq!(depth, 0);
+}
+
 pub(super) fn open_catch(code: &mut Vec<W<'static>>) {
     code.extend([
         W::Block(BlockType::Result(PAYLOAD)),

@@ -2,6 +2,12 @@
 # Exercise the entire source build without a JDK or external Java utilities.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Standard library and compiler helpers must be implemented in Rust.
+java_source=$(find src -type f -name '*.java' -print -quit)
+if [[ -n $java_source ]]; then
+    echo "Unexpected Java implementation in src: $java_source" >&2
+    exit 1
+fi
 cli=$PWD/target/debug/unjw
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

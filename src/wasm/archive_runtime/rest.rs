@@ -24,6 +24,13 @@ pub(crate) fn injectable(annotations: &[RuntimeAnnotation]) -> bool {
 pub(crate) fn constructor(
     bean: &ClassFile,
 ) -> Result<(&Method, Vec<&str>, Vec<Vec<RuntimeAnnotation>>)> {
+    constructor_with(bean, |_, attrs| injectable(attrs))
+}
+
+pub(crate) fn constructor_with(
+    bean: &ClassFile,
+    accepts: impl Fn(&str, &[RuntimeAnnotation]) -> bool,
+) -> Result<(&Method, Vec<&str>, Vec<Vec<RuntimeAnnotation>>)> {
     let owner = &bean.name;
     // Choose the longest public constructor whose parameters all have
     // injection sources. Retain classfile order for equal arity.
@@ -41,7 +48,7 @@ pub(crate) fn constructor(
         let attrs = bean
             .runtime_parameter_annotations(&ctor.name, &ctor.descriptor)?
             .unwrap_or_default();
-        if attrs.len() == types.len() && attrs.iter().all(|a| injectable(a)) {
+        if attrs.len() == types.len() && types.iter().zip(&attrs).all(|(ty, a)| accepts(ty, a)) {
             arity = types.len();
             selected = Some((ctor, types, attrs));
         }
@@ -136,6 +143,46 @@ fn end_of_variable(text: &str) -> Option<usize> {
         }
     }
     None
+}
+
+/// Match a variable name without treating repetition bounds as variables.
+pub fn has_variable(mut part: &str, name: &str) -> bool {
+    while let Some((_, body)) = part.split_once('{') {
+        let Some(end) = end_of_variable(body) else {
+            return false;
+        };
+        let text = &body[..end];
+        if text.split_once(':').map_or(text, |(key, _)| key).trim() == name {
+            return true;
+        }
+        part = &body[end + 1..];
+    }
+    false
+}
+
+// Split only literal slashes, never slashes inside a variable's regex.
+pub fn template_segments(mut text: &str) -> Option<Vec<String>> {
+    let mut pieces = Vec::new();
+    let mut part = String::new();
+    while let Some(i) = text.find(['/', '{']) {
+        part.push_str(&text[..i]);
+        text = &text[i..];
+        if text.starts_with('/') {
+            if !part.is_empty() {
+                pieces.push(std::mem::take(&mut part));
+            }
+            text = &text[1..];
+        } else {
+            let end = end_of_variable(&text[1..])? + 2;
+            part.push_str(&text[..end]);
+            text = &text[end..];
+        }
+    }
+    part.push_str(text);
+    if !part.is_empty() {
+        pieces.push(part);
+    }
+    Some(pieces)
 }
 
 // Validate with the same UTF-16 parser and release as Pattern.compile.

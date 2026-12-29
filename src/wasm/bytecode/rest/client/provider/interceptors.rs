@@ -4,14 +4,16 @@ use super::*;
 use bodies::{ARGS, READER, SIG, WRITER};
 
 pub(in crate::wasm::bytecode::rest) const READ: &str = "jakarta/ws/rs/ext/ReaderInterceptor";
-pub(super) const WRITE: &str = "jakarta/ws/rs/ext/WriterInterceptor";
+pub(in crate::wasm::bytecode::rest) const WRITE: &str = "jakarta/ws/rs/ext/WriterInterceptor";
 pub(super) const COMMON: &str = "jakarta/ws/rs/ext/InterceptorContext";
 pub(in crate::wasm::bytecode::rest) const IN: &str =
     "jakarta/ws/rs/ext/ReaderInterceptorContext$Unjw";
-pub(super) const OUT: &str = "jakarta/ws/rs/ext/WriterInterceptorContext$Unjw";
+pub(in crate::wasm::bytecode::rest) const OUT: &str =
+    "jakarta/ws/rs/ext/WriterInterceptorContext$Unjw";
 pub(in crate::wasm::bytecode::rest) const IN_API: &str =
     "jakarta/ws/rs/ext/ReaderInterceptorContext";
-pub(super) const OUT_API: &str = "jakarta/ws/rs/ext/WriterInterceptorContext";
+pub(in crate::wasm::bytecode::rest) const OUT_API: &str =
+    "jakarta/ws/rs/ext/WriterInterceptorContext";
 const ITER: &str = "java/util/Iterator";
 const MULTI: &str = "jakarta/ws/rs/core/MultivaluedMap";
 pub(in crate::wasm::bytecode::rest) const PROPERTIES: u32 = 0;
@@ -223,6 +225,19 @@ fn proceed<R: Read + Seek>(
         I32Or,
         I32Eqz,
         If(EMPTY),
+    ]);
+    // Reader contexts have no entity. The server stores the original
+    // parameter class here to distinguish HTTP 415 from a client failure.
+    field(id, VALUE, 0, c);
+    c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
+    let (error, init) = constructor(id, builtin("jakarta/ws/rs/NotSupportedException"), "()V", l)?;
+    c.extend([
+        StructNewDefault(error),
+        LocalTee(3),
+        Call(init),
+        LocalGet(3),
+        Throw(crate::wasm::bytecode::exceptions::TAG),
+        End,
     ]);
     throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
     c.push(End);

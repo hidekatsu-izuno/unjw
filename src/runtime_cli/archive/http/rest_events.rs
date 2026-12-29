@@ -38,70 +38,90 @@ fn append(dest: &mut Option<String>, value: &str) {
 }
 
 impl Parser {
-    fn push(&mut self, bytes: &[u8], limit: usize) -> (Vec<Record>, bool) {
+    fn push(&mut self, mut bytes: &[u8], limit: usize) -> (Vec<Record>, bool) {
         let mut out = Vec::new();
-        for &b in bytes {
-            // Count wire bytes of non-empty lines including their terminators.
-            // The blank separator itself is not part of either event.
-            let split_crlf = std::mem::take(&mut self.cr) && b == b'\n';
-            if !matches!(b, b'\r' | b'\n')
-                || !self.line.is_empty()
-                || (split_crlf && self.size != 0)
-            {
-                if self.size >= limit {
-                    // Deliver preceding events even if the next one overflows
-                    // in the same transport read.
-                    *self = Self::default();
-                    return (out, true);
-                }
-                self.size += 1;
-            }
-            if split_crlf {
-                continue;
-            }
-            if b != b'\r' && b != b'\n' {
-                self.line.push(b);
-                continue;
-            }
-            self.cr = b == b'\r';
-            let line = String::from_utf8_lossy(&self.line);
-            let line = if std::mem::replace(&mut self.started, true) {
-                &*line
-            } else {
-                line.strip_prefix('\u{feff}').unwrap_or(&line)
-            };
-            if line.is_empty() {
-                self.size = 0;
-                if self.data.is_some() || self.id.is_some() || self.retry.is_some() {
-                    out.push([
-                        self.id.take(),
-                        self.name.take(),
-                        self.comment.take(),
-                        self.data.take(),
-                        self.retry.take().map(|n| n.to_string()),
-                    ]);
-                }
-                self.name = None;
-                self.comment = None;
-            } else {
-                let (key, val) = line.split_once(':').unwrap_or((line, ""));
-                let val = val.strip_prefix(' ').unwrap_or(val);
-                match key {
-                    "" => append(&mut self.comment, val),
-                    "event" => self.name = Some(val.to_owned()),
-                    "id" if !val.contains('\0') => self.id = Some(val.to_owned()),
-                    "data" => append(&mut self.data, val),
-                    "retry" if !val.is_empty() && val.bytes().all(|b| b.is_ascii_digit()) => {
-                        if let Ok(delay) = val.parse() {
-                            self.retry = Some(delay);
-                        }
+        while !bytes.is_empty() {
+            // A CR has already completed the line. Count its optional LF
+            // only for non-empty lines, even across two transport reads.
+            if std::mem::take(&mut self.cr) && bytes[0] == b'\n' {
+                if self.size != 0 {
+                    if self.size >= limit {
+                        *self = Self::default();
+                        return (out, true);
                     }
-                    _ => {}
+                    self.size += 1;
+                }
+                bytes = &bytes[1..];
+                continue;
+            }
+            let end = memchr::memchr2(b'\r', b'\n', bytes);
+            let len = end.unwrap_or(bytes.len());
+            let terminator = end.is_some() && (len != 0 || !self.line.is_empty());
+            let count = len + usize::from(terminator);
+            if count > limit.saturating_sub(self.size) {
+                *self = Self::default();
+                return (out, true);
+            }
+            self.size += count;
+            if end.is_none() {
+                self.line.extend_from_slice(bytes);
+                break;
+            }
+            self.cr = bytes[len] == b'\r';
+            if self.line.is_empty() {
+                // Decode complete lines directly from the guest read buffer.
+                self.consume(&bytes[..len], &mut out);
+            } else {
+                let mut pending = std::mem::take(&mut self.line);
+                pending.extend_from_slice(&bytes[..len]);
+                self.consume(&pending, &mut out);
+                // Keep at most one ordinary read buffer between events.
+                if pending.capacity() <= 8192 {
+                    pending.clear();
+                    self.line = pending;
                 }
             }
-            self.line.clear();
+            bytes = &bytes[len + 1..];
         }
         (out, false)
+    }
+
+    fn consume(&mut self, bytes: &[u8], out: &mut Vec<Record>) {
+        let line = String::from_utf8_lossy(bytes);
+        let line = if std::mem::replace(&mut self.started, true) {
+            &*line
+        } else {
+            line.strip_prefix('\u{feff}').unwrap_or(&line)
+        };
+        if line.is_empty() {
+            self.size = 0;
+            if self.data.is_some() || self.id.is_some() || self.retry.is_some() {
+                out.push([
+                    self.id.take(),
+                    self.name.take(),
+                    self.comment.take(),
+                    self.data.take(),
+                    self.retry.take().map(|n| n.to_string()),
+                ]);
+            }
+            self.name = None;
+            self.comment = None;
+        } else {
+            let (key, val) = line.split_once(':').unwrap_or((line, ""));
+            let val = val.strip_prefix(' ').unwrap_or(val);
+            match key {
+                "" => append(&mut self.comment, val),
+                "event" => self.name = Some(val.to_owned()),
+                "id" if !val.contains('\0') => self.id = Some(val.to_owned()),
+                "data" => append(&mut self.data, val),
+                "retry" if !val.is_empty() && val.bytes().all(|b| b.is_ascii_digit()) => {
+                    if let Ok(delay) = val.parse() {
+                        self.retry = Some(delay);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 }
 
@@ -156,6 +176,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     .unwrap_or_else(|e| e.into_inner())
                     .push(slice, limit.max(0) as usize)
             })?;
+            if records.is_empty() && items.len(&caller)? == 0 {
+                return Ok((handle, items, i32::from(exceeded)));
+            }
             let chars = array_field(&mut caller, &source, 0)?;
             let mut result = Vec::with_capacity(records.len() * 5);
             for field in records.into_iter().flatten() {
@@ -172,4 +195,73 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         },
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metadata_and_utf8_survive_every_split() {
+        let body = "\u{feff}: hello\r\nid:42\revent: msg\nretry: 15\r\ndata:東京🚀\r\ndata:two\n\ndata:\r\r".as_bytes();
+        let expected = [
+            [
+                Some("42".into()),
+                Some("msg".into()),
+                Some("hello".into()),
+                Some("東京🚀\ntwo".into()),
+                Some("15".into()),
+            ],
+            [None, None, None, Some(String::new()), None],
+        ];
+        for split in 0..=body.len() {
+            let mut parser = Parser::default();
+            let mut actual = Vec::new();
+            for chunk in [&body[..split], &[], &body[split..]] {
+                let (records, overflow) = parser.push(chunk, body.len());
+                assert!(!overflow);
+                actual.extend(records);
+            }
+            assert_eq!(actual.as_slice(), &expected, "split {split}");
+        }
+    }
+
+    #[test]
+    fn crlf_counts_only_for_content_lines() {
+        let body = b"data:a\r\n\r\ndata:bb\r\n\r\n";
+        for split in 0..=body.len() {
+            let mut parser = Parser::default();
+            let mut actual = Vec::new();
+            let mut overflow = false;
+            for chunk in [&body[..split], &body[split..]] {
+                let (records, exceeded) = parser.push(chunk, 8);
+                actual.extend(records);
+                if exceeded {
+                    overflow = true;
+                    break;
+                }
+            }
+            assert!(overflow, "split {split}");
+            assert_eq!(actual.len(), 1);
+            assert_eq!(actual[0][3].as_deref(), Some("a"));
+        }
+    }
+
+    #[test]
+    fn complete_lines_do_not_fill_scratch_and_oversize_scratch_is_released() {
+        let mut parser = Parser::default();
+        let (records, overflow) = parser.push(b"data:one\n\n", 9);
+        assert!(!overflow);
+        assert_eq!(records.len(), 1);
+        assert_eq!(parser.line.capacity(), 0);
+        for chunk in [b"data:".as_slice(), &[b'x'; 8192], &[b'y'; 8192]] {
+            let (records, overflow) = parser.push(chunk, 20000);
+            assert!(!overflow && records.is_empty());
+        }
+        let (records, overflow) = parser.push(b"\n\ndata:z\n\n", 20000);
+        assert!(!overflow);
+        assert_eq!(records[0][3].as_ref().unwrap().len(), 16384);
+        assert_eq!(records[1][3].as_deref(), Some("z"));
+        assert!(parser.line.capacity() <= 8192);
+    }
 }

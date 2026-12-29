@@ -9,7 +9,7 @@ use unjw::wasm::{
         filesystem::{path_io, temporary as abi},
     },
 };
-use openssl::rand::rand_bytes;
+use crate::runtime_cli::entropy::rand_bytes;
 use wasmtime::{Caller, Linker, Result};
 
 use super::{GuestArray, Location, Runtime, absolute, char_array, cwd, units};

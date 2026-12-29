@@ -80,23 +80,20 @@ impl Executable {
         if parts.clone().any(|part| !part.cases.is_empty()) {
             selection::active(parts, source, l, c)?;
             c.extend([W::I32Eqz, W::BrIf(0)]);
-            return Ok(());
         }
         let Some(mapped) = self.mapped else {
             return Ok(());
         };
-        mapping_flag(&self.owner, source, l, c)?;
         let catalog = mappings::catalog(l)?;
-        if (mapped || !catalog.annotation_suppressed.contains(&self.owner))
-            && let Some(slot) = self.xml_slot(&catalog)
-        {
-            executable_choice(slot, if mapped { self.xml_choice } else { 0 }, source, l, c)?;
-            c.push(W::I32And);
-        }
-        if mapped {
-            c.push(W::I32Eqz);
-        }
-        c.push(W::BrIf(0));
+        executable_active(
+            &self.owner,
+            self.xml_slot(&catalog),
+            if mapped { self.xml_choice } else { 0 },
+            source,
+            l,
+            c,
+        )?;
+        c.extend([W::I32Eqz, W::BrIf(0)]);
         Ok(())
     }
 }
@@ -154,6 +151,11 @@ pub(in crate::wasm::bytecode::bean_validation) fn collect<R: Read + Seek>(
         &Default::default(),
     )?;
     if shared {
+        hierarchy.check(&plain, &[], l, registry)?;
+        if metadata {
+            hierarchy.join_returns(&mut plain, sequences, mappings, l)?;
+            inheritance::merge(&mut plain, l)?;
+        }
         return Ok(plain);
     }
     // Resolve each hierarchy separately. Otherwise one factory could inherit
@@ -162,7 +164,6 @@ pub(in crate::wasm::bytecode::bean_validation) fn collect<R: Read + Seek>(
     owners.extend(mappings.keys().cloned());
     owners.sort_unstable();
     owners.dedup();
-    let invalid = std::mem::take(&mut registry.invalid);
     registry.mapped.set(true);
     let mut configured = collect_variant(
         &mut selection,
@@ -175,8 +176,17 @@ pub(in crate::wasm::bytecode::bean_validation) fn collect<R: Read + Seek>(
         mappings,
     )?;
     registry.mapped.set(false);
-    registry.xml_invalid = Some(std::mem::replace(&mut registry.invalid, invalid));
+    hierarchy.check(&plain, &configured, l, registry)?;
     if metadata {
+        // Check independent choices against the original declarations before
+        // replacing them with the merged plan used by the validator.
+        for methods in [&mut plain, &mut configured] {
+            methods.retain(|m| !selection.applies(m));
+        }
+        hierarchy.join_returns(&mut plain, sequences, &Default::default(), l)?;
+        inheritance::merge(&mut plain, l)?;
+        hierarchy.join_returns(&mut configured, sequences, mappings, l)?;
+        inheritance::merge(&mut configured, l)?;
         let inherited = selection.finish(hierarchy, sequences, l)?;
         // Keep identical methods shared, even in deployments with many libraries.
         let mut by_key = std::collections::HashMap::new();
@@ -337,19 +347,42 @@ fn collect_variant<R: Read + Seek>(
                     targets: Vec::new(),
                 };
                 let mut direct = Vec::new();
-                for a in rules {
-                    if registry.cross_parameter(
-                        &a,
+                // Resolve the member slot only for a declaration error.
+                let invalid = |registry: &mut custom::Registry, definition, l: &mut Linker<R>| {
+                    let catalog = mappings::catalog(l)?;
+                    let member = getter
+                        .as_ref()
+                        .and_then(|key| catalog.getters.get(owner)?.get(key))
+                        .or_else(|| {
+                            let entries = catalog.methods.get(owner)?;
+                            let args = m.descriptor.split_once(')')?.0;
+                            entries.get(&format!("{}{args})", m.name))
+                        });
+                    registry.invalid_executable(
                         owner,
+                        owner,
+                        member.copied(),
+                        xml_choice,
+                        definition,
+                        l,
+                    )
+                };
+                let mut conditional = Vec::new();
+                for a in rules {
+                    use custom::ValidationTarget;
+                    match registry.validation_target(
+                        &a,
                         arity,
                         ctor || !m.descriptor.ends_with(")V"),
                         l,
                     )? {
-                        if !ignore_cross {
-                            cross.rules.push(a);
+                        ValidationTarget::Invalid => invalid(registry, None, l)?,
+                        ValidationTarget::Parameters if !ignore_cross => cross.rules.push(a),
+                        ValidationTarget::Result if !ignore_result => direct.push(a),
+                        ValidationTarget::ByDefinition { slot, choices } => {
+                            conditional.push((a, slot, choices));
                         }
-                    } else if !ignore_result {
-                        direct.push(a);
+                        _ => {}
                     }
                 }
                 if let Some(extra) = site {
@@ -379,6 +412,18 @@ fn collect_variant<R: Read + Seek>(
                 if let Some(extra) = site {
                     extra.merge_targets(registry, &mut result.targets);
                 }
+                for (rule, slot, choices) in conditional {
+                    for (i, target) in choices.into_iter().enumerate() {
+                        match target {
+                            None => invalid(registry, Some((slot, i as u8)), l)?,
+                            Some(true) if !ignore_cross => cross.add_target(&rule, slot, i as u8),
+                            Some(false) if !ignore_result => {
+                                result.add_target(&rule, slot, i as u8)
+                            }
+                            _ => {}
+                        }
+                    }
+                }
                 if !result.constrained()
                     && !cross.constrained()
                     && !params.iter().any(Part::constrained)
@@ -398,26 +443,7 @@ fn collect_variant<R: Read + Seek>(
                     .chain([&result])
                     .any(|part| sequences.invalid_conversions(&part.rules, &part.targets))
                 {
-                    let catalog = mappings::catalog(l)?;
-                    let choice = getter
-                        .as_ref()
-                        .and_then(|key| catalog.getters.get(owner)?.get(key))
-                        .or_else(|| {
-                            let entries = catalog.methods.get(owner)?;
-                            let args = m.descriptor.split_once(')')?.0;
-                            entries.get(&format!("{}{args})", m.name))
-                        });
-                    if let Some(&choice) = choice
-                        && (registry.mapped.get() || !catalog.annotation_suppressed.contains(owner))
-                    {
-                        registry.invalid_members.insert((
-                            owner.clone(),
-                            if registry.mapped.get() { xml_choice } else { 0 },
-                            choice,
-                        ));
-                    } else {
-                        registry.invalid.insert(owner.clone());
-                    }
+                    invalid(registry, None, l)?;
                 }
                 if !metadata && ctor {
                     continue;
@@ -426,11 +452,17 @@ fn collect_variant<R: Read + Seek>(
                     let interface = std::rc::Rc::from(owner.as_str());
                     for part in params.iter_mut().chain([&mut result, &mut cross]) {
                         bind_interface(&interface, &mut part.rules, &mut part.targets);
+                        for case in &mut part.cases {
+                            bind_interface(&interface, &mut case.rules, &mut case.targets);
+                        }
                     }
                 }
                 if metadata {
                     for part in params.iter().chain([&result, &cross]) {
                         registry.register_member(&part.ty, &part.rules, &part.targets);
+                        for case in &part.cases {
+                            registry.register_member(&part.ty, &case.rules, &case.targets);
+                        }
                     }
                 }
                 methods.push(Executable {
@@ -459,14 +491,6 @@ fn collect_variant<R: Read + Seek>(
         selection.record(&methods, registry.mapped.get(), l)?;
     }
     hierarchy.specialize(&mut methods, sequences);
-    hierarchy.check(&methods, l, registry)?;
-    if metadata {
-        // Declaration checks need both complete variants. Merge selected
-        // method families only once, after both sets of gates are known.
-        methods.retain(|m| !selection.applies(m));
-        hierarchy.join_returns(&mut methods, sequences, mappings, l)?;
-        inheritance::merge(&mut methods, l)?;
-    }
     Ok(methods)
 }
 
@@ -481,6 +505,11 @@ const LIST: u32 = 16;
 const FLAGS: u32 = 17;
 const POS: u32 = 18;
 const NAMES: u32 = 19;
+
+pub(super) fn choice_local(registry: &custom::Registry) -> u32 {
+    NAMES + u32::from(registry.custom_names)
+}
+
 fn mirror<R: Read + Seek>(ty: &str, l: &mut Linker<R>) -> Result<u32> {
     if let Some(p) = Primitive::of(ty.as_bytes()[0]) {
         return Ok(l.primitive_mirror(p).1);
@@ -747,6 +776,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     locals.extend([ValType::I32, ValType::I32]);
     if registry.custom_names {
         locals.push(PAYLOAD);
+    }
+    if registry.has_alternatives() {
+        locals.push(ValType::I32);
     }
     Ok(locals)
 }

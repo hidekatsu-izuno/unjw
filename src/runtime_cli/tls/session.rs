@@ -18,7 +18,6 @@ use foreign_types::ForeignTypeRef;
 use hashlink::LinkedHashMap;
 use openssl::{
     error::ErrorStack,
-    rand::rand_bytes,
     ssl::{SslContextBuilder, SslRef, SslSession, SslVersion},
     stack::StackRef,
     x509::X509,
@@ -35,7 +34,7 @@ pub(in crate::runtime_cli) struct SessionContexts {
 }
 
 impl SessionContexts {
-    pub(super) fn install(&self, context: &mut SslContextBuilder) -> Result<(), ErrorStack> {
+    pub(super) fn install(&self, context: &mut SslContextBuilder) -> std::io::Result<()> {
         resumption::install(context, self)
     }
 
@@ -332,7 +331,7 @@ impl Session {
         ssl: &SslRef,
         host: Option<String>,
         port: i32,
-    ) -> Result<Arc<Self>, ErrorStack> {
+    ) -> std::io::Result<Arc<Self>> {
         Self::complete(ssl, host, port, None)
     }
 
@@ -341,14 +340,14 @@ impl Session {
         host: Option<String>,
         port: i32,
         handshake: Option<&Self>,
-    ) -> Result<Arc<Self>, ErrorStack> {
+    ) -> std::io::Result<Arc<Self>> {
         let now = crate::runtime_cli::current_time_millis();
         super::algorithms::verify_dhe(ssl)?;
         let (protocol, cipher) = super::session_names(ssl);
         let application = ssl.selected_alpn_protocol().unwrap_or_default();
         let resumed = resumption::resumed(ssl);
         if resumed.is_none() && resumption::required(ssl) {
-            return Err(ErrorStack::get());
+            return Err(ErrorStack::get().into());
         }
         if let Some(session) = &resumed {
             session
@@ -422,7 +421,7 @@ impl Session {
         host: Option<&str>,
         port: i32,
         previous: Option<&Arc<Self>>,
-    ) -> Result<Option<Arc<Self>>, ErrorStack> {
+    ) -> std::io::Result<Option<Arc<Self>>> {
         let Some(pending) = super::metadata::pending(ssl) else {
             return Ok(previous.cloned());
         };
@@ -585,9 +584,9 @@ impl Session {
     }
 }
 
-fn session_id() -> Result<Vec<u8>, ErrorStack> {
+fn session_id() -> std::io::Result<Vec<u8>> {
     let mut id = vec![0; 32];
-    rand_bytes(&mut id)?;
+    crate::runtime_cli::entropy::rand_bytes(&mut id)?;
     Ok(id)
 }
 

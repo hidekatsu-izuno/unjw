@@ -131,6 +131,37 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
     c.push(W::LocalSet(CURRENT));
     field(context, 1, 2, c);
     c.push(W::LocalSet(4));
+    let bundles = templates(class, true, l, c)?;
+    c.push(W::End);
+    bundles.interpolate(1, l, c)?;
+    Ok(template_locals(4))
+}
+
+// Custom violations interpolate parameters but never evaluate application EL.
+// Only the nested call to the default interpolator needs the full EL engine.
+pub(in crate::wasm::bytecode::bean_validation) fn violation<R: Read + Seek>(
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    let class = l.builtin_instance(B(Engine));
+    c.extend([W::LocalGet(2), W::LocalSet(4)]);
+    templates(class, false, l, c)?;
+    Ok(template_locals(3))
+}
+
+fn template_locals(first: usize) -> Vec<ValType> {
+    let mut locals = vec![PAYLOAD; EL_RIGHT as usize + 1 - first];
+    locals[4 - first] = ValType::I32;
+    locals.extend(dynamic::LOCALS);
+    locals
+}
+
+fn templates<R: Read + Seek>(
+    class: u32,
+    expressions: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Messages> {
     let bundles = Messages::read(l)?;
     let beans = index::plan(l)?.0;
     let methods = executable::plan(l)?.0;
@@ -138,6 +169,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
     for (registry, method) in [(&beans, false), (&methods, true)] {
         for (pos, (a, types)) in registry.annotations().enumerate() {
             let id = if method { !(pos as i32) } else { pos as i32 };
+            if !expressions && !registry.has_application_validator(&a.descriptor) {
+                continue;
+            }
             let params = if registry.contains(&a.descriptor) {
                 custom::parameters(a, l.classes.target_release()).collect::<Vec<_>>()
             } else {
@@ -147,13 +181,18 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
                 let kind = Attribute::read(a, key, &value);
                 let bound = TemplateAnnotation {
                     annotation: a,
-                    bounds: a.bound_offset.map(|offset| (offset, true)),
+                    // Delegation supplies a MessageContext in argument 2.
+                    // A validator-created violation uses its engine directly.
+                    bounds: a.bound_offset.map(|offset| (offset, expressions)),
                 }
                 .bound(key, &value);
                 attributes
                     .entry((key.to_owned(), value, kind, bound))
                     .or_insert_with(Vec::new)
                     .push(id);
+            }
+            if !expressions {
+                continue;
             }
             c.extend([W::LocalGet(4), W::I32Const(id), W::I32Eq, W::If(EMPTY)]);
             for (n, ty) in types.iter().enumerate() {
@@ -189,18 +228,11 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
             c.push(W::End);
         }
     }
-    // Only an explicit call to the default interpolator can reach this
-    // fallback. Custom constraint violations keep their own EL policy.
     dynamic::check_template(l, c)?;
     bundles.interpolate(1, l, c)?;
     c.push(W::LocalSet(1));
-    dynamic::emit(class, attributes, l, c)?;
-    c.push(W::End);
-    bundles.interpolate(1, l, c)?;
-    let mut locals = vec![PAYLOAD; EL_RIGHT as usize + 1 - 4];
-    locals[0] = ValType::I32;
-    locals.extend(dynamic::LOCALS);
-    Ok(locals)
+    dynamic::emit(class, attributes, expressions, l, c)?;
+    Ok(bundles)
 }
 
 mod dynamic;

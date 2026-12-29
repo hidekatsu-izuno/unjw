@@ -15,19 +15,18 @@ pub(super) struct Bridge {
 
 impl Bridge {
     pub(super) fn read<R: Read + Seek>(
-        file: &ClassFile,
+        file: &std::rc::Rc<ClassFile>,
         method: &Method,
         l: &mut Linker<R>,
     ) -> Option<Self> {
-        let target = file.bridge_reference(method)?;
-        let parent;
-        let declaration = if target.class == file.name {
-            file
-        } else {
-            parent = l.classes.bean_file(&target.class)?;
-            parent.as_ref()
-        };
-        let concrete = declaration.bridge_declaration(&target)?;
+        let (declaration, index) = file.resolve_bridge(method, |name| {
+            if name == file.name {
+                Some(file.clone())
+            } else {
+                l.classes.bean_file(name)
+            }
+        })?;
+        let concrete = &declaration.methods[index];
         let args = |d: &str| {
             Some(
                 signatures::method(d)?
@@ -46,7 +45,7 @@ impl Bridge {
             owner: file.name.clone(),
             name: concrete.name.clone(),
             access: concrete.access,
-            inherited: target.class != file.name,
+            inherited: declaration.name != file.name,
             erased,
             actual,
             result: container::descriptor(&signatures::method(&concrete.descriptor)?.result),

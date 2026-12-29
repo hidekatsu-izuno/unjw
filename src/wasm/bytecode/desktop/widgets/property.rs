@@ -40,7 +40,10 @@ impl Op {
         l: &mut Linker<R>,
         c: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
-        let support = if class == l.classes.load_builtin(Builtin::Desktop(KeyboardFocusManager)) {
+        let support = if class
+            == l.classes
+                .load_builtin(Builtin::Desktop(KeyboardFocusManager))
+        {
             9
         } else if class == l.classes.load_builtin(Builtin::Desktop(Toolkit)) {
             2
@@ -308,7 +311,10 @@ fn name_of<R: Read + Seek>(
         .chain(panel)
     {
         let ty = l.classes.load_builtin(kind);
-        let counter = l.global(Value::Int);
+        // Class IDs differ between linked images. Key the lazy counter by
+        // the declaring AWT class, including when getName runs on a subclass.
+        let counter =
+            l.builtin_global(&format!("{}/componentNameCounter", kind.name()), Value::Int);
         c.extend([
             LocalGet(0),
             RefTestNonNull(HeapType::Concrete(ty)),

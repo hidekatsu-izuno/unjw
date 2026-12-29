@@ -1,6 +1,7 @@
 //! Java declarations supplied by the Rust runtime.
 
 mod generic_signatures;
+pub(in crate::wasm::bytecode) use generic_signatures::classes as generic_platform_classes;
 mod literal;
 mod servlet_api;
 mod validation;

@@ -32,10 +32,26 @@ import javax.lang.model.util.*;
 public class Inspect extends AbstractProcessor {
     public Inspect() { System.out.println("ROUND construct Inspect"); }
     private int round;
+    private RoundEnvironment firstRound;
+    private Set<? extends Element> firstRoots;
+    private TypeElement firstMark;
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
         Elements elements = processingEnv.getElementUtils();
         Types types = processingEnv.getTypeUtils();
         round++;
+        System.out.println("ROUND environment " + env);
+        if (firstRound == null) {
+            firstRound = env;
+            firstRoots = env.getRootElements();
+            firstMark = elements.getTypeElement("sample.Mark");
+        } else {
+            System.out.println("ROUND retained " + (firstRound == env)
+                + " " + firstRound.processingOver() + " " + firstRound.errorRaised()
+                + " " + firstRoots + " " + firstRound.getRootElements()
+                + " " + firstRound.getElementsAnnotatedWith(firstMark).size()
+                + " " + firstRound.getElementsAnnotatedWith(Mark.class).size()
+                + " " + firstRound.getElementsAnnotatedWithAny(firstMark).size());
+        }
         System.out.println("ROUND " + round + " " + env.processingOver() + " " + annotations.size()
             + " " + env.getRootElements().size());
         if (env.processingOver()) return true;

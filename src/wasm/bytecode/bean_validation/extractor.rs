@@ -58,6 +58,12 @@ pub(super) struct Extractors {
     pub(super) services: usize,
     subtypes: std::collections::HashMap<String, Vec<(usize, Option<u8>)>>,
     bindings: std::collections::HashMap<String, Vec<projection::Binding>>,
+    standard: RefCell<
+        std::collections::HashMap<
+            &'static str,
+            std::collections::HashMap<String, projection::Standard>,
+        >,
+    >,
     callbacks: RefCell<Vec<Code>>,
 }
 

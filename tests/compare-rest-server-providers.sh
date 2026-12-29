@@ -13,7 +13,8 @@ if [[ ${1:-} == --war ]]; then
     target/debug/unjw wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
     app=$work/app.wasm
 else
-    javac --release 17 -cp "$api" -d "$work/classes" "tests/fixtures/$probe.java" "$params" tests/fixtures/RestInjectionResource.java
+    annotations="$repo/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar"
+    javac --release 17 -cp "$api:$annotations" -d "$work/classes" "tests/fixtures/$probe.java" "$params" tests/fixtures/RestInjectionResource.java
     jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
     app=$work/app.jar
 fi
@@ -41,8 +42,19 @@ try:
         r=c.getresponse()
         data=r.read()
         assert (r.status,data,r.headers["X-Writer"])==(status,expected,writer),(path,r.status,data,r.headers.items())
+        if path=="/variant-choice":
+            assert {v.strip().lower() for v in r.headers["Vary"].split(",")}=={"accept","accept-language","accept-encoding"},r.headers
+        if path=="/conditional":
+            assert r.headers["ETag"]=='"v1"',r.headers
         if media:
             assert r.headers.get_all("Content-Type")==[media],r.headers
+        chain=("fresh" if body is None else "same") if path in ("/chain","/bound/both","/bound/one","/decorated/chain") else None
+        if path=="/filter" and status==200:
+            chain="same"
+        if path=="/filter" and status in (200,403):
+            assert r.headers["X-Guard"]==("GET/403" if body is None else "POST/200"),r.headers
+        assert r.headers["X-Ordered"]==("yes" if path.startswith("/decorated") else None),r.headers
+        assert r.headers["X-Chain"]==chain,(path,r.headers.items())
         if path=="/response":
             assert r.headers["X-Original"]=="intact"
         c.close()
@@ -102,6 +114,34 @@ try:
     request("/variant/item",200,b"\x00\xff",media="application/octet-stream",body=b"\x00\xff",content="application/octet-stream")
     request("/variant/item",415,b"",body=b"x",content="image/png")
     request("/variant/item",406,b"",body=b"x",content="text/plain",accept="application/octet-stream")
+    request("/chain",200,b"[write:prefix:read:test]",body=b"test",content="text/plain")
+    request("/chain",200,b"[write:prefix:new]")
+    request("/bound/both",200,b"[both:write:prefix:inherited]")
+    request("/bound/one",200,b"[write:prefix:one]",cookie="second")
+    request("/extra",200,b"unbound")
+    request("/decorated",202,b"200:ok!",media="text/plain")
+    request("/decorated/chain",202,b"[write:prefix:200:ok]!",media="text/plain")
+    request("/decorated/empty",202,b"204:null!",media="text/plain")
+    request("/decorated/exception",202,b"409:error!",media="text/plain")
+    request("/capture/a%2bb%e3%81%82;v=one%3Btwo;v=a+b",200,"a%2bb%e3%81%82/a+bあ".encode())
+    request("/group/p-a%2bb%e3%81%82-end",200,b"a%2bb%e3%81%82")
+    request("/context/one",200,b"GET:one:one:guest")
+    request("/context/two",200,b"GET:two:two:next",cookie="next")
+    request("/conditional",304,b"")
+    request("/conditional",412,b"",body=b"")
+    request("/dates",412,b"")
+    request("/variant-choice",200,b"selected",media="text/plain")
+    request("/early",403,b"early",media="text/plain")
+    request("/rewrite",200,b"one two",body=b"",content="text/plain")
+    request("/base",200,b"three")
+    request("/filter",403,b"blocked",media="text/plain")
+    request("/filter",200,b"[write:prefix:filtered:passed:read:new:test]",body=b"xtest",content="text/plain")
+    request("/filter",403,b"blocked",media="text/plain")
+    request("/filter",413,b"",body=b"xlarge",content="text/plain")
+    request("/filter",200,b"[write:prefix:filtered:passed:read:new:"+b"a"*1020+b"]",body=b"x"+b"a"*1020,content="text/plain")
+    request("/filter",200,b"[write:prefix:filtered:passed:read:new:again]",body=b"xagain",content="text/plain")
+    request("/chain",200,b"[write:prefix:read:after]",body=b"after",content="text/plain")
+    request("/bound/both",200,b"[both:write:prefix:inherited]")
     request("/latin",200,b"caf\xe9")
     request("/error",500,b"")
     request("/stop",200,b"stopped")

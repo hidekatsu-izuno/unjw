@@ -750,6 +750,31 @@ pub(super) fn render<R: Read + Seek>(
         W::RefIsNull,
         W::I32Eqz,
         W::If(BlockType::Empty),
+    ]);
+    // Converting a partial ISO date into another calendar requires an epoch day.
+    field(class, CHRONOLOGY, 0, code);
+    code.extend([
+        W::RefTestNonNull(HeapType::Concrete(linker.classes.load_builtin(IsoChronology.builtin()))),
+        W::I32Eqz,
+        W::LocalGet(AVAILABLE),
+        W::I32Const(pattern::YEAR_ONLY | pattern::YEAR_MONTH | pattern::MONTH_DAY),
+        W::I32And,
+    ]);
+    for kind in [local_date::Class::Month, local_date::Class::DayOfWeek] {
+        code.extend([
+            W::LocalGet(1),
+            W::RefTestNonNull(HeapType::Concrete(linker.classes.load_builtin(kind.builtin()))),
+            W::I32Or,
+        ]);
+    }
+    code.extend([W::I32Eqz, W::I32Eqz, W::I32And, W::If(BlockType::Empty)]);
+    exceptions::throw_new_with_message(
+        linker.exception(Builtin::DateTimeException),
+        W::Call(concat::word("Unable to apply override chronology to an incomplete date", linker)),
+        code,
+    );
+    code.extend([
+        W::End,
         W::LocalGet(AVAILABLE),
         W::I32Const(!(pattern::CALENDAR | pattern::APPLICATION)),
         W::I32And,
@@ -759,6 +784,24 @@ pub(super) fn render<R: Read + Seek>(
     calendar_mask(class, 0, true, linker, code);
     code.extend([W::I32Or, W::LocalSet(AVAILABLE)]);
     provider_override(class, linker, code)?;
+    // Zero calendar bits can mean ISO or no chronology. An instant with
+    // a zone override has already become a ZonedDateTime above.
+    code.push(W::Else);
+    for owner in [
+        Builtin::Instant,
+        Builtin::LocalTime,
+        OffsetTime.builtin(),
+        ZoneOffset.builtin(),
+        local_date::Class::DayOfWeek.builtin(),
+    ] {
+        code.extend([
+            W::LocalGet(1),
+            W::RefTestNonNull(HeapType::Concrete(linker.classes.load_builtin(owner))),
+            W::If(BlockType::Empty),
+        ]);
+        enable(pattern::NO_CHRONOLOGY, code);
+        code.push(W::End);
+    }
     code.push(W::End);
     if append.is_none() {
         field(class, fields::FORMAT_FIELDS, 0, code);
@@ -1015,12 +1058,37 @@ fn adjust_temporal<R: Read + Seek>(
     let instant = linker.classes.load_builtin(Builtin::Instant);
     let zoned = linker.classes.load_builtin(Zoned.builtin());
     let offset_date = linker.classes.load_builtin(OffsetDateTime.builtin());
+    let offset_time = linker.classes.load_builtin(OffsetTime.builtin());
+    let offset = linker.classes.load_builtin(ZoneOffset.builtin());
     code.extend([
         W::LocalGet(ZONE_LOCAL),
         W::RefIsNull,
         W::I32Eqz,
         W::If(BlockType::Empty),
+        // Without a date, OffsetTime cannot be shifted to a different fixed offset.
+        W::LocalGet(1),
+        W::RefTestNonNull(HeapType::Concrete(offset_time)),
+        W::If(BlockType::Empty),
+        W::LocalGet(ZONE_LOCAL),
+        W::Call(virtual_call(ZoneId.builtin(), "normalized", GET_ZONE, linker)?),
+        W::LocalTee(TEXT),
+        W::RefTestNonNull(HeapType::Concrete(offset)),
+        W::If(BlockType::Empty),
     ]);
+    field(offset, TOTAL_SECONDS, TEXT, code);
+    field(offset_time, offset_values::CLOCK_OFFSET, 1, code);
+    code.extend([
+        cast(offset),
+        W::StructGet { struct_type_index: offset, field_index: TOTAL_SECONDS },
+        W::I32Ne,
+        W::If(BlockType::Empty),
+    ]);
+    exceptions::throw_new_with_message(
+        linker.exception(Builtin::DateTimeException),
+        W::Call(concat::word("Unable to apply override zone with a different offset", linker)),
+        code,
+    );
+    code.extend([W::End, W::End, W::End]);
     code.extend([
         W::LocalGet(1),
         W::RefTestNonNull(HeapType::Concrete(instant)),

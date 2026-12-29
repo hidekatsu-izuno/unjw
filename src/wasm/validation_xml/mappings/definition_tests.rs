@@ -1,0 +1,213 @@
+use super::*;
+
+fn xml(annotation: &str, include: bool) -> String {
+    format!(
+        r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <constraint-definition annotation="example.{annotation}">
+          <validated-by include-existing-validators="{include}"><value>example.Check</value></validated-by>
+        </constraint-definition>
+    </constraint-mappings>"#
+    )
+}
+
+#[test]
+fn definition_order_and_active_defaults() {
+    let mut catalog = MappingSet::default();
+    let first = xml("A", false);
+    let other = xml("A", true);
+    let deployed = xml("Z", false);
+    for document in [&deployed, &first, &first, &other] {
+        assert!(catalog.append_candidate(document.as_bytes()));
+    }
+    let mut input = MappingSet::default();
+    assert!(input.append(other.as_bytes()));
+    let mut mask = [0, 1];
+    assert!(catalog.select(&input, &mut mask, true, true));
+    assert_eq!(mask, [2, 1]);
+    assert!(catalog.select(&input, &mut mask, false, true));
+    assert_eq!(mask, [2, 0]);
+    assert!(!catalog.select(&input, &mut mask, true, true));
+    assert!(!input.append(first.as_bytes()));
+}
+
+#[test]
+fn last_definition_choice_does_not_wrap_to_zero() {
+    let mut primary = BTreeMap::new();
+    let mut choices = DefinitionChoices::default();
+    let declaration = |i: u16| Definition {
+        include: false,
+        validators: vec![format!("example/Check{i}")],
+    };
+    let document = |i| BTreeMap::from([("Z".to_owned(), declaration(i))]);
+    for i in 1..=255 {
+        assert!(choices.merge(&mut primary, document(i)));
+    }
+    assert!(choices.merge(&mut primary, document(255)));
+    let mut overflow = document(256);
+    overflow.insert("A".to_owned(), declaration(1));
+    assert!(!choices.merge(&mut primary, overflow));
+    assert!(!primary.contains_key("A"));
+    assert_eq!(
+        choices.choice("Z", &primary["Z"], &declaration(255)),
+        Some(255)
+    );
+    assert_eq!(choices.choice("Z", &primary["Z"], &declaration(256)), None);
+}
+
+#[test]
+fn decimal_bounds_keep_source_text_and_legacy_layout() {
+    let document = |value: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Bean"><field name="price">
+        <constraint annotation="jakarta.validation.constraints.DecimalMax">
+        <element name="value">{value}</element></constraint>
+        <constraint annotation="jakarta.validation.constraints.Min">
+        <element name="value">-4294967297</element></constraint>
+        </field></bean></constraint-mappings>"#
+        )
+    };
+    let mut catalog = MappingSet::default();
+    assert!(catalog.append_candidate(document("0").as_bytes()));
+    let mut input = MappingSet::default();
+    let value = "+1.234567890123456789000E+9";
+    assert!(input.append(document(value).as_bytes()));
+    let mut old = [0u8; 2 + 8 + 2];
+    assert!(!catalog.select(&input, &mut old, false, true));
+    assert!(catalog.select(&catalog, &mut old, false, true));
+    assert_eq!(&old[2..10], &(-4294967297_i64).to_le_bytes());
+    let mut mask = [0u8; 2 + 16 + 2];
+    let mut text = Vec::new();
+    assert!(catalog.select_factory(&input, &mut mask, 2 | 4 | 16, &mut text));
+    assert_eq!(&mask[..2], &[1, 1]);
+    assert_eq!(&mask[2..6], &(mask.len() as i32).to_le_bytes());
+    assert_eq!(&mask[6..10], &(value.len() as i32).to_le_bytes());
+    assert_eq!(&mask[10..18], &(-4294967297_i64).to_le_bytes());
+    assert_eq!(&mask[18..], &[1, 1]);
+    assert_eq!(text, value.as_bytes());
+}
+
+#[test]
+fn factory_pattern_slot_does_not_change_legacy_selection() {
+    let document = |pattern: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Bean"><field name="mail">
+        <constraint annotation="jakarta.validation.constraints.Email">{pattern}</constraint>
+        </field></bean></constraint-mappings>"#
+        )
+    };
+    let mut catalog = MappingSet::default();
+    assert!(catalog.append_candidate(document("").as_bytes()));
+    let mut input = MappingSet::default();
+    let regexp = r".*@日本\.example";
+    assert!(
+        input.append(document(&format!(r#"<element name="regexp">{regexp}</element>"#)).as_bytes())
+    );
+    let mut mask = [0u8; 10];
+    let mut text = Vec::new();
+    assert!(catalog.select(&catalog, &mut [0; 2], false, true));
+    assert!(!catalog.select(&input, &mut [0; 2], false, true));
+    assert!(catalog.select_factory(&input, &mut mask, 2 | 4 | 16 | 32, &mut text));
+    assert_eq!(text, regexp.as_bytes());
+    assert_eq!(&mask[2..6], &10_i32.to_le_bytes());
+    assert_eq!(&mask[6..], &(regexp.len() as i32).to_le_bytes());
+}
+
+#[test]
+fn decimal_inclusion_requires_module_support() {
+    let document = |flag: &str| {
+        let mut set = MappingSet::default();
+        let xml = format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Bean"><field name="amount">
+        <constraint annotation="jakarta.validation.constraints.DecimalMin">
+        <element name="value">1.000</element>{flag}</constraint>
+        </field></bean></constraint-mappings>"#
+        );
+        assert!(set.append(xml.as_bytes()));
+        set
+    };
+    let open = r#"<element name="inclusive">false</element>"#;
+    let closed = r#"<element name="inclusive">true</element>"#;
+    let legacy = 2 | 4 | 16;
+    let current = legacy | 64;
+    let mut mask = [0; 10];
+    let mut text = Vec::new();
+    assert!(!document("").select_factory(&document(open), &mut mask, legacy, &mut text));
+    for (linked, supplied, expected) in [("", open, i32::MIN | 5), (open, closed, 5), (open, "", 5)]
+    {
+        mask.fill(0);
+        assert!(document(linked).select_factory(
+            &document(supplied),
+            &mut mask,
+            current,
+            &mut text
+        ));
+        assert_eq!(text, b"1.000");
+        assert_eq!(&mask[6..], &expected.to_le_bytes());
+    }
+    let invalid = r#"<element name="inclusive">other</element>"#;
+    assert!(!document(open).select_factory(&document(invalid), &mut [0; 10], current, &mut text));
+}
+
+#[test]
+fn xml_pattern_flags_keep_order_and_mask() {
+    let document = |flags: &str| {
+        let xml = format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Bean"><field name="name">
+        <constraint annotation="jakarta.validation.constraints.Pattern">
+        <element name="regexp">X</element>{flags}</constraint>
+        </field></bean></constraint-mappings>"#
+        );
+        let mut set = MappingSet::default();
+        assert!(set.append(xml.as_bytes()));
+        set
+    };
+    let flags = r#"<element name="flags"><value>CANON_EQ</value><value>CASE_INSENSITIVE</value><value>CANON_EQ</value></element>"#;
+    let input = document(flags);
+    let legacy = 2 | 4 | 32;
+    let current = legacy | 128;
+    let mut text = Vec::new();
+    assert!(!document("").select_factory(&input, &mut [0; 10], legacy, &mut text));
+    let mut mask = [0; 10];
+    assert!(document("").select_factory(&input, &mut mask, current, &mut text));
+    assert_eq!(&mask[2..6], &18i32.to_le_bytes());
+    assert_eq!(&mask[6..], &(i32::MIN | 1).to_le_bytes());
+    assert_eq!(text, [6, 1, 6, 3, 0, 0, 0, 130, b'X']);
+    assert!(document(flags).select_factory(&document(""), &mut [0; 10], current, &mut text));
+    assert_eq!(text, b"X");
+    let invalid = document(r#"<element name="flags">LITERAL</element>"#);
+    assert!(!document("").select_factory(&invalid, &mut [0; 10], current, &mut text));
+}
+
+#[test]
+fn empty_site_uses_omission_only_when_annotation_handling_is_inherited() {
+    let document = |body: &str| {
+        format!(
+            r#"<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+        <bean class="example.Input">{body}</bean></constraint-mappings>"#
+        )
+    };
+    let mut catalog = MappingSet::default();
+    let full = document(
+        r#"<field name="x"><constraint annotation="jakarta.validation.constraints.NotNull"/></field>"#,
+    );
+    assert!(catalog.append_candidate(full.as_bytes()));
+    for (body, ok) in [
+        (r#"<field name="x"/>"#, true),
+        (r#"<field name="x" ignore-annotations="true"/>"#, true),
+        (r#"<field name="x" ignore-annotations="false"/>"#, false),
+        (r#"<field name="y"/>"#, false),
+        (r#"<field name="x"><valid/></field>"#, false),
+    ] {
+        let mut input = MappingSet::default();
+        assert!(input.append(document(body).as_bytes()));
+        let mut mask = [0, 1];
+        assert_eq!(catalog.select(&input, &mut mask, false, true), ok, "{body}");
+        if ok {
+            assert_eq!(mask, [1, 0]);
+        }
+    }
+}

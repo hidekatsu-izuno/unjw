@@ -13,6 +13,7 @@ pub(super) struct Format {
 
 #[derive(PartialEq)]
 enum Arg {
+    Null,
     Current,
     Number(arithmetic::NumberExpr),
     Property(property::Property),
@@ -22,14 +23,7 @@ enum Arg {
     Boolean(bool),
 }
 
-fn quoted(input: &str) -> Option<(&str, &str)> {
-    let quote = input.chars().next()?;
-    if !matches!(quote, '\'' | '"') {
-        return None;
-    }
-    let (text, rest) = input[1..].split_once(quote)?;
-    (!text.contains('\\')).then_some((text, rest.trim_start()))
-}
+use super::quoted::prefix as quoted;
 
 impl Format {
     pub(super) fn parse(
@@ -63,6 +57,7 @@ impl Format {
                 continue;
             }
             let arg = match key {
+                "null" => Arg::Null,
                 "validatedValue" => Arg::Current,
                 "true" | "false" => Arg::Boolean(key == "true"),
                 _ if key.parse::<i64>().is_ok() => Arg::Long(key.parse().ok()?),
@@ -121,6 +116,10 @@ impl Format {
                 }
                 Arg::Property(_) => {
                     property::read(steps.next().unwrap(), l, c)?;
+                    continue;
+                }
+                Arg::Null => {
+                    c.push(W::RefNull(NULL_REF));
                     continue;
                 }
                 Arg::Current => {

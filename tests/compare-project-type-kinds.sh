@@ -54,6 +54,8 @@ public class Check extends AbstractProcessor {
         for (int i=0;i<18;i++) {
             String value;
             try { value=String.valueOf(query(t,i)); }
+            // Helpful NPE detail describes javac internals and varies by VM.
+            catch (NullPointerException ex) { value=ex.getClass().getSimpleName(); }
             catch (RuntimeException ex) { value=ex.getClass().getSimpleName()+" "+ex.getMessage(); }
             System.out.println("KIND "+t.getKind()+" "+t+" "+i+" "+value);
         }

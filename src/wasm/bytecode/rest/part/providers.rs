@@ -17,9 +17,9 @@ fn annotated<R: Read + Seek>(contract: &str, l: &mut Linker<R>) -> Vec<String> {
         return vec![];
     }
     contracts::candidates(contract, l)
-        .into_iter()
+        .iter()
         .filter_map(|(_, name, _)| {
-            let file = l.classes.bean_file(&name)?;
+            let file = l.classes.bean_file(name)?;
             let public = crate::java::classfile::PUBLIC;
             if file.access & public == 0
                 || !file
@@ -32,7 +32,7 @@ fn annotated<R: Read + Seek>(contract: &str, l: &mut Linker<R>) -> Vec<String> {
             let annotations = file
                 .runtime_annotations(|d| d == "Ljakarta/ws/rs/ext/Provider;")
                 .ok()?;
-            (!annotations.is_empty()).then_some(name)
+            (!annotations.is_empty()).then(|| name.clone())
         })
         .collect()
 }

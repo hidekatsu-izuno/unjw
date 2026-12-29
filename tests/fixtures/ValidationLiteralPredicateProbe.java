@@ -21,10 +21,21 @@ public class ValidationLiteralPredicateProbe {
         + "|${'🌳' lt 'Ｘ'}|${'Ｘ' gt validatedValue.text}")
     Entry entry = new Entry();
 
+    static class Escaped {
+        @Null(message="${'it\\'s fine'}|${\"say \\\"yes\\\"\"}|${'a\\'b' == 'a\\'b'}"
+            + "|${validatedValue['can\\'t'] == 'yes' ? 'it\\'s true' : 'no'}"
+            + "|${empty ''}/${empty ' '}/${empty(null)}/${empty 0}/${empty false}"
+            + "|${null ? 'wrong' : 'right'}/${not null}"
+            + "|${formatter.format('it\\'s %s', 'a\\'b')}|${'🌳\\'s' += '!'}")
+        java.util.Map<String,String> escaped = java.util.Map.of("can't", "yes");
+    }
+
     public static void main(String[] args) {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var validator = factory.getValidator();
             var bean = new ValidationLiteralPredicateProbe();
+            for (var violation : validator.validate(new Escaped()))
+                System.out.println(violation.getMessage());
             for (String text : new String[]{null, "", "yes", "no", "🌳"}) {
                 bean.entry.text = text;
                 bean.entry.visible = text == null ? null : Boolean.valueOf(text.equals("yes"));

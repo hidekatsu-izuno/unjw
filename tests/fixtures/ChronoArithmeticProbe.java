@@ -57,6 +57,19 @@ public class ChronoArithmeticProbe {
     }
 
     public static void main(String[] args) {
+        ChronoLocalDate iso = LocalDate.of(2024, 1, 31);
+        TemporalUnit foreign = new Shift() {
+            @Override @SuppressWarnings("unchecked")
+            public <R extends Temporal> R addTo(R t, long n) {
+                return (R) JapaneseDate.from(iso);
+            }
+        };
+        try { iso.plus(1, foreign); throw new AssertionError(); }
+        catch (ClassCastException expected) { System.out.println("plus rejected foreign date"); }
+        for (long amount : new long[]{1, Long.MIN_VALUE}) {
+            try { iso.minus(amount, foreign); throw new AssertionError(); }
+            catch (ClassCastException expected) { System.out.println("minus rejected foreign date"); }
+        }
         ChronoLocalDate date = new Date(LocalDate.of(2024,1,31));
         ChronoLocalDateTime<?> t = date.atTime(LocalTime.of(23,59,59,999999999));
         for (ChronoUnit u : new ChronoUnit[]{ChronoUnit.NANOS, ChronoUnit.MICROS, ChronoUnit.MILLIS,

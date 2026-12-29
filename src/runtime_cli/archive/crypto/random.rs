@@ -2,11 +2,8 @@
 
 use crate::runtime_cli::MutexExt;
 use unjw::wasm::archive_runtime::{Import, MODULE, crypto::cipher as jce};
-use openssl::{
-    error::ErrorStack,
-    rand::rand_bytes,
-    sha::{Sha1, sha1},
-};
+use crate::runtime_cli::entropy::rand_bytes;
+use openssl::sha::{Sha1, sha1};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -45,7 +42,7 @@ impl Sha1Prng {
         }
     }
 
-    fn fill(&mut self, mut output: &mut [u8]) -> std::result::Result<(), ErrorStack> {
+    fn fill(&mut self, mut output: &mut [u8]) -> std::io::Result<()> {
         if self.state.is_none() {
             let mut seed = Zeroizing::new([0; BLOCK]);
             rand_bytes(seed.as_mut_slice())?;

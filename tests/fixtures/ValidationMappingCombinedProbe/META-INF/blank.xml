@@ -1,0 +1,12 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingCombinedProbe$Input">
+    <field name="text"><constraint annotation="jakarta.validation.constraints.NotBlank"><message>blank</message></constraint></field>
+    <field name="list"><container-element-type><constraint annotation="jakarta.validation.constraints.NotBlank"><message>blank</message></constraint></container-element-type></field>
+    <getter name="title"><constraint annotation="jakarta.validation.constraints.NotBlank"><message>blank</message></constraint></getter>
+    <constructor><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.NotBlank"><message>blank</message></constraint></parameter></constructor>
+    <method name="copy">
+      <parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.NotBlank"><message>blank</message></constraint></parameter>
+      <return-value><constraint annotation="jakarta.validation.constraints.NotBlank"><message>blank</message></constraint></return-value>
+    </method>
+  </bean>
+</constraint-mappings>

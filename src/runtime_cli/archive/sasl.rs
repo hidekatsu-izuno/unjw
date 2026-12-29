@@ -2,7 +2,8 @@
 use super::http::{GuestArray, char_array, string, units};
 use crate::runtime_cli::http_io::bytes_array;
 use unjw::wasm::archive_runtime::{self as abi, Import};
-use openssl::{hash::MessageDigest, memcmp, pkey::PKey, rand::rand_bytes, sign::Signer};
+use crate::runtime_cli::entropy::rand_bytes;
+use openssl::{hash::MessageDigest, memcmp, pkey::PKey, sign::Signer};
 use wasmtime::{Caller, Linker, Result};
 use zeroize::Zeroizing;
 

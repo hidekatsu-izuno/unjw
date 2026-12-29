@@ -301,6 +301,27 @@ pub(super) fn bind<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
+    let apis = [
+        REQUEST_FILTER,
+        RESPONSE_FILTER,
+        RX_PROVIDER,
+        features::FEATURE,
+        interceptors::WRITE,
+        interceptors::READ,
+        bodies::WRITER,
+        bodies::READER,
+    ];
+    let (_, excluded) = crate::wasm::bytecode::rest::contracts::registrations(&apis, "SERVER", l)?;
+    for class in excluded {
+        c.extend([
+            LocalGet(CLASS),
+            Call(l.class_mirror(class).1),
+            RefEq,
+            If(EMPTY),
+            Return,
+            End,
+        ]);
+    }
     field(id, CONTRACTS, 0, c);
     c.extend([
         LocalTee(TEMP),
@@ -342,14 +363,9 @@ pub(super) fn bind<R: Read + Seek>(
     ]);
     let (map, init) = constructor(id, builtin("java/util/LinkedHashMap"), "()V", l)?;
     c.extend([StructNewDefault(map), LocalTee(RULES), Call(init)]);
-    select(REQUEST_FILTER, l, c)?;
-    select(RESPONSE_FILTER, l, c)?;
-    select(RX_PROVIDER, l, c)?;
-    select(features::FEATURE, l, c)?;
-    select(interceptors::WRITE, l, c)?;
-    select(interceptors::READ, l, c)?;
-    select(bodies::WRITER, l, c)?;
-    select(bodies::READER, l, c)?;
+    for api in apis {
+        select(api, l, c)?;
+    }
     c.extend([LocalGet(RULES), v(MAP, "isEmpty", "()Z", l)?, If(EMPTY)]);
     throw(Builtin::UnsupportedOperationException, l, c);
     c.push(End);

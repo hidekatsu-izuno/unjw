@@ -28,6 +28,10 @@ public class ValidationMappingSubsetProbe {
             .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).buildValidatorFactory();
     }
     static void metadata(ElementDescriptor descriptor) {
+        if (descriptor == null) {
+            System.out.println("absent");
+            return;
+        }
         var labels = new ArrayList<String>();
         for (var rule : descriptor.getConstraintDescriptors()) labels.add(rule.getMessageTemplate());
         Collections.sort(labels);
@@ -70,10 +74,22 @@ public class ValidationMappingSubsetProbe {
         try (var base = Validation.buildDefaultValidatorFactory();
              var a = build(xml, "first-size", "plain-null", "inner-size", "list-null", "getter-blank", "ctor-size", "param-blank", "result-size");
              var b = build(xml, "digits", "plain-empty", "inner-blank", "list-size", "getter-size", "ctor-blank", "param-size", "result-blank");
-             var c = build(xml, "first-size", "digits")) {
+             var c = build(xml, "first-size", "digits");
+             var empty = build(xml, "first-size", "digits", "last-size", "plain-null", "plain-empty",
+                               "getter-size", "getter-blank", "ctor-size", "ctor-blank", "param-size",
+                               "param-blank", "result-size", "result-blank")) {
             check(base.getValidator());
             check(a.getValidator());
             check(b.usingContext().getValidator());
+            check(c.getValidator());
+            var v = empty.getValidator();
+            var bean = v.getConstraintsForClass(Input.class);
+            metadata(bean.getConstraintsForProperty("text"));
+            metadata(bean.getConstraintsForProperty("plain"));
+            metadata(bean.getConstraintsForProperty("title"));
+            metadata(bean.getConstraintsForConstructor(String.class));
+            metadata(bean.getConstraintsForMethod("apply", String.class));
+            report(v.validate(new Input("")));
             check(c.getValidator());
             check(a.getValidator());
             check(base.getValidator());

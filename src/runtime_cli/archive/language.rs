@@ -143,7 +143,7 @@ pub(super) fn link<T: 'static>(
             initial_seed(
                 setting.map(String::as_str),
                 clock,
-                openssl::rand::rand_bytes,
+                crate::runtime_cli::entropy::rand_bytes,
             )
         },
     )?;
@@ -519,7 +519,7 @@ fn system_property(name: &str, release: i32) -> Option<String> {
 fn initial_seed(
     setting: Option<&str>,
     clock: i64,
-    entropy: impl FnOnce(&mut [u8]) -> std::result::Result<(), openssl::error::ErrorStack>,
+    entropy: impl FnOnce(&mut [u8]) -> std::io::Result<()>,
 ) -> Result<i64> {
     if !setting.is_some_and(|v| v.eq_ignore_ascii_case("true")) {
         return Ok(clock);
@@ -543,5 +543,8 @@ fn splittable_random_seed_setting() {
     })
     .unwrap();
     assert_eq!(seed, 0x0102030405060708);
-    assert!(initial_seed(Some("true"), 42, |_| Err(openssl::error::ErrorStack::get())).is_err());
+    let failed = initial_seed(Some("true"), 42, |_| {
+        Err(std::io::Error::other("entropy unavailable"))
+    });
+    assert!(failed.is_err());
 }

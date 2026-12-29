@@ -1,5 +1,6 @@
 //! Jakarta REST response factories and in-memory outbound responses.
 mod body;
+pub(super) mod request_headers;
 use super::*;
 use crate::wasm::bytecode::{
     collections::constructor,
@@ -31,9 +32,9 @@ const STRING: &str = "()Ljava/lang/String;";
 const OBJ: &str = "()Ljava/lang/Object;";
 const CODE: u32 = 0;
 const REASON: u32 = 1;
-const STATUS: u32 = 0;
-const ENTITY: u32 = 1;
-const HEADERS: u32 = 2;
+pub(super) const STATUS: u32 = 0;
+pub(super) const ENTITY: u32 = 1;
+pub(super) const HEADERS: u32 = 2;
 const CLOSED: u32 = 3;
 const E: BlockType = BlockType::Empty;
 const P: BlockType = BlockType::Result(PAYLOAD);
@@ -468,6 +469,68 @@ fn join<R: Read + Seek>(id: u32, array: bool, l: &mut Linker<R>) -> Result<W<'st
         l,
     )?))
 }
+// Both ResponseBuilder.status and ContainerResponseContext.setStatus
+// validate the code in local 1 and use the same standard status objects.
+pub(super) fn status_value<R: Read + Seek>(
+    id: u32,
+    reason: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    c.extend([
+        LocalGet(1),
+        I32Const(100),
+        I32Sub,
+        I32Const(499),
+        I32GtU,
+        If(E),
+    ]);
+    throw(Builtin::IllegalArgumentException, l, c);
+    c.push(End);
+    let tmp = if reason { 3 } else { 2 };
+    c.extend([LocalGet(1), enum_from_code(id, l)?, LocalSet(tmp)]);
+    if reason {
+        // Preserve the standard Status instance if no custom phrase is supplied.
+        c.extend([
+            LocalGet(tmp),
+            RefIsNull,
+            I32Eqz,
+            If(E),
+            LocalGet(2),
+            RefIsNull,
+            I32Eqz,
+            If(E),
+            LocalGet(tmp),
+            virt(ST, "getReasonPhrase", STRING, l)?,
+            LocalGet(2),
+            Call(l.string_equals()),
+            I32Eqz,
+            If(E),
+            NULL,
+            LocalSet(tmp),
+            End,
+            End,
+            End,
+        ]);
+    }
+    c.extend([
+        LocalGet(tmp),
+        RefIsNull,
+        If(P),
+        LocalGet(1),
+        if reason {
+            LocalGet(2)
+        } else {
+            Call(word("", l))
+        },
+        StructNew(l.builtin_instance(builtin(INFO))),
+        Else,
+        LocalGet(tmp),
+        End,
+    ]);
+    Ok(())
+}
+
 fn builder<R: Read + Seek>(
     name: &str,
     desc: &str,
@@ -477,65 +540,9 @@ fn builder<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     match name {
         "status" => {
-            c.extend([
-                LocalGet(1),
-                I32Const(100),
-                I32Sub,
-                I32Const(499),
-                I32GtU,
-                If(E),
-            ]);
-            throw(Builtin::IllegalArgumentException, l, c);
-            c.push(End);
-            let reason = desc.starts_with("(IL");
-            let tmp = if reason { 3 } else { 2 };
-            c.extend([
-                LocalGet(0),
-                cast(id),
-                LocalGet(1),
-                enum_from_code(id, l)?,
-                LocalSet(tmp),
-            ]);
-            if reason {
-                // Preserve the standard Status instance if no custom phrase is supplied.
-                c.extend([
-                    LocalGet(tmp),
-                    RefIsNull,
-                    I32Eqz,
-                    If(E),
-                    LocalGet(2),
-                    RefIsNull,
-                    I32Eqz,
-                    If(E),
-                    LocalGet(tmp),
-                    virt(ST, "getReasonPhrase", STRING, l)?,
-                    LocalGet(2),
-                    Call(l.string_equals()),
-                    I32Eqz,
-                    If(E),
-                    NULL,
-                    LocalSet(tmp),
-                    End,
-                    End,
-                    End,
-                ]);
-            }
-            c.extend([
-                LocalGet(tmp),
-                RefIsNull,
-                If(P),
-                LocalGet(1),
-                if reason {
-                    LocalGet(2)
-                } else {
-                    Call(word("", l))
-                },
-                StructNew(l.builtin_instance(builtin(INFO))),
-                Else,
-                LocalGet(tmp),
-                End,
-                set(id, STATUS),
-            ]);
+            c.extend([LocalGet(0), cast(id)]);
+            status_value(id, desc.starts_with("(IL"), l, c)?;
+            c.push(set(id, STATUS));
             c.push(LocalGet(0));
             return Ok(vec![PAYLOAD]);
         }

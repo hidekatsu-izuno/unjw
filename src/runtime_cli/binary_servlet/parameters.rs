@@ -230,6 +230,14 @@ pub(in crate::runtime_cli) fn urlencoded_form(
 }
 
 fn decode_component(bytes: &[u8], charset: TextEncoding) -> Option<String> {
+    decode_escaped(bytes, charset, true)
+}
+
+pub(in crate::runtime_cli) fn decode_path_text(input: &str) -> Option<String> {
+    decode_escaped(input.as_bytes(), TextEncoding::Utf8, false)
+}
+
+fn decode_escaped(bytes: &[u8], charset: TextEncoding, plus_as_space: bool) -> Option<String> {
     if !bytes.iter().any(|&byte| matches!(byte, b'+' | b'%')) {
         return charset.decode_strict(bytes).map(Cow::into_owned);
     }
@@ -237,7 +245,7 @@ fn decode_component(bytes: &[u8], charset: TextEncoding) -> Option<String> {
     let mut input = bytes.iter().copied();
     while let Some(byte) = input.next() {
         decoded.push(match byte {
-            b'+' => b' ',
+            b'+' if plus_as_space => b' ',
             b'%' => {
                 ((char::from(input.next()?).to_digit(16)? << 4)
                     | char::from(input.next()?).to_digit(16)?) as u8

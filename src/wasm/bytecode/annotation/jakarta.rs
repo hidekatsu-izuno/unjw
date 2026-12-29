@@ -613,15 +613,7 @@ impl Class {
                 "ALL",
             ]),
             EmbeddableType => Some(&["FLAT", "GROUPING"]),
-            PatternFlag => Some(&[
-                "UNIX_LINES",
-                "CASE_INSENSITIVE",
-                "COMMENTS",
-                "MULTILINE",
-                "DOTALL",
-                "UNICODE_CASE",
-                "CANON_EQ",
-            ]),
+            PatternFlag => Some(crate::wasm::validation_xml::mappings::PATTERN_FLAGS),
             RestSSLClientAuthentication => Some(&["NONE", "OPTIONAL", "MANDATORY"]),
             RestRuntimeType => Some(&["CLIENT", "SERVER"]),
             TxType => Some(&[

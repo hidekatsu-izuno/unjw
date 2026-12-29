@@ -471,6 +471,7 @@ fn run<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<V
         ValType::I32,
         ValType::I64,
         ValType::I32, // event limit exceeded
+        PAYLOAD,      // reusable empty record array
     ]);
     Ok(locals)
 }
@@ -492,6 +493,9 @@ fn receive<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<(
         I32Const(8192),
         ArrayNewDefault(bytes),
         LocalSet(4),
+        I32Const(0),
+        ArrayNewDefault(arr),
+        LocalSet(19),
         RefNull(wasm_encoder::RefType::EXTERNREF.heap_type),
         LocalSet(14),
         Block(EMPTY),
@@ -553,8 +557,8 @@ fn receive<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<(
         LocalGet(16),
         literal("", l),
         cast(l.runtime_string()),
-        I32Const(0),
-        ArrayNewDefault(arr),
+        LocalGet(19),
+        cast(arr),
         Call(l.import(crate::wasm::archive_runtime::Import::RestEvents)),
         LocalSet(18),
         LocalSet(5),
@@ -623,6 +627,14 @@ fn receive<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<(
         Br(0),
         End,
         End,
+        // A subsequent read may block indefinitely. Do not retain the
+        // previous batch or callback argument while waiting for it.
+        NULL,
+        LocalSet(5),
+        NULL,
+        LocalSet(6),
+        NULL,
+        LocalSet(7),
         LocalGet(18),
         If(EMPTY),
     ]);

@@ -7,10 +7,12 @@ pub(super) mod callback;
 pub(super) const EXPLICIT: &str = "(Ljava/lang/String;Ljakarta/validation/MessageInterpolator$Context;Ljava/util/Locale;)Ljava/lang/String;";
 pub(super) const CALLBACK: &str =
     "(Ljava/lang/String;Ljakarta/validation/MessageInterpolator$Context;)Ljava/lang/String;";
+pub(super) const VIOLATION_TEMPLATE: &str = "(Ljava/lang/String;I)Ljava/lang/String;";
 pub(super) const CUSTOM: &str = "(Ljava/lang/String;Ljava/lang/Object;I)Ljava/lang/String;";
 pub(super) const BUNDLE: &str = "(Ljava/util/Locale;)I";
 mod candidates;
 mod formatter;
+mod quoted;
 
 // Keep factory-dependent attributes out of EL constant folding.
 struct TemplateAnnotation<'a> {
@@ -25,58 +27,122 @@ impl std::ops::Deref for TemplateAnnotation<'_> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Bound(i32, i64, bool, Primitive);
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Bound {
+    offset: i32,
+    delegated: bool,
+    default: DefaultBound,
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum DefaultBound {
+    Flags(Vec<String>),
+    Inclusive(bool),
+    Int(i32),
+    Long(i64),
+    Text(String),
+}
 
 impl TemplateAnnotation<'_> {
     fn bound(&self, key: &str, value: &str) -> Option<Bound> {
         let (base, delegated) = self.bounds?;
-        let offset = match key {
-            "value" => return Some(Bound(base, value.parse().ok()?, delegated, Primitive::Long)),
-            "min" | "integer" => base,
-            "max" | "fraction" => base + 4,
+        let (offset, default) = match key {
+            "value"
+                if self
+                    .descriptor
+                    .starts_with("Ljakarta/validation/constraints/Decimal") =>
+            {
+                (base, DefaultBound::Text(value.to_owned()))
+            }
+            "inclusive" => (base, DefaultBound::Inclusive(value.parse().ok()?)),
+            "flags" => (
+                base,
+                DefaultBound::Flags(
+                    rules::flag_names(self.annotation)
+                        .map(str::to_owned)
+                        .collect(),
+                ),
+            ),
+            "regexp" => (base, DefaultBound::Text(value.to_owned())),
+            "value" => (base, DefaultBound::Long(value.parse().ok()?)),
+            "min" | "integer" => (base, DefaultBound::Int(value.parse().ok()?)),
+            "max" | "fraction" => (base + 4, DefaultBound::Int(value.parse().ok()?)),
             _ => return None,
         };
-        Some(Bound(
+        Some(Bound {
             offset,
-            value.parse().ok()?,
             delegated,
-            Primitive::Int,
-        ))
+            default,
+        })
     }
 }
 
 impl Bound {
-    fn text<R: Read + Seek>(self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-        self.emit(l, c)?;
-        c.push(W::Call(static_call(
-            0,
-            Builtin::String,
-            "valueOf",
-            if self.3 == Primitive::Long {
-                "(J)Ljava/lang/String;"
-            } else {
-                "(I)Ljava/lang/String;"
-            },
-            l,
-        )?));
+    fn text<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+        if let Some(ty) = self.emit(l, c)? {
+            c.push(W::Call(static_call(
+                0,
+                Builtin::String,
+                "valueOf",
+                match ty {
+                    Primitive::Long => "(J)Ljava/lang/String;",
+                    Primitive::Boolean => "(Z)Ljava/lang/String;",
+                    _ => "(I)Ljava/lang/String;",
+                },
+                l,
+            )?));
+        } else if matches!(self.default, DefaultBound::Flags(_)) {
+            c.push(W::Call(static_call(
+                0,
+                Builtin::Streams(crate::wasm::bytecode::streams::Class::Arrays),
+                "toString",
+                "([Ljava/lang/Object;)Ljava/lang/String;",
+                l,
+            )?));
+        }
         Ok(())
     }
 
-    fn emit<R: Read + Seek>(self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    fn boxed<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+        if let Some(ty) = self.emit(l, c)? {
+            c.push(W::Call(l.wrapper_factory(ty)));
+        }
+        Ok(())
+    }
+
+    fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<Option<Primitive>> {
         let context = |l: &mut Linker<R>, c: &mut Code| {
-            if self.2 {
+            if self.delegated {
                 field(l.builtin_instance(B(MessageContext)), 2, 2, c);
                 Ok(())
             } else {
                 index::descriptor_context(B(Engine), l, c)
             }
         };
-        if self.3 == Primitive::Long {
-            index::long_value(self.0, self.1, l, c, context)
-        } else {
-            context(l, c)?;
-            index::integer_value(self.0, self.1 as i32, l, c)
+        match &self.default {
+            DefaultBound::Flags(names) => {
+                rules::flag_array(self.offset, names.iter().map(String::as_str), context, l, c)?;
+                Ok(None)
+            }
+            DefaultBound::Inclusive(default) => {
+                context(l, c)?;
+                index::inclusive_value(self.offset, *default, l, c)?;
+                Ok(Some(Primitive::Boolean))
+            }
+            DefaultBound::Long(n) => {
+                index::long_value(self.offset, *n, l, c, context)?;
+                Ok(Some(Primitive::Long))
+            }
+            DefaultBound::Int(n) => {
+                context(l, c)?;
+                index::integer_value(self.offset, *n, l, c)?;
+                Ok(Some(Primitive::Int))
+            }
+            DefaultBound::Text(s) => {
+                context(l, c)?;
+                index::text_value(self.offset, s, l, c)?;
+                Ok(None)
+            }
         }
     }
 }
@@ -457,37 +523,6 @@ impl Bundle {
         out.push_str(input);
         true
     }
-}
-
-// The caller already handled null. Use the actual value, including for
-// properties declared Object. EL tests reference arrays but not int[] etc.
-pub(super) fn empty_value<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    let objects = l.classes.load("[Ljava/lang/Object;")?;
-    c.push(W::LocalGet(0));
-    l.type_test(objects, c);
-    c.extend([
-        W::If(EMPTY),
-        W::LocalGet(0),
-        W::RefCastNonNull(crate::wasm::bytecode::arrays::ARRAY_HEAP),
-        W::ArrayLen,
-        W::I32Eqz,
-        W::Return,
-        W::End,
-    ]);
-    for kind in [Builtin::String, J(C::Collection), J(C::Map)] {
-        let ty = l.classes.load_builtin(kind);
-        c.push(W::LocalGet(0));
-        l.type_test(ty, c);
-        c.extend([
-            W::If(EMPTY),
-            W::LocalGet(0),
-            W::Call(virtual_call(kind, "isEmpty", "()Z", l)?),
-            W::Return,
-            W::End,
-        ]);
-    }
-    c.push(W::I32Const(0));
-    Ok(())
 }
 
 // Linked only for computed subscripts on a list, array or erased receiver.

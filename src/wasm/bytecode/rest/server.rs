@@ -1,13 +1,25 @@
 //! Standalone REST listener. Binding and TLS stay in the guest network stack.
 mod bindings;
+mod chains;
+pub(super) mod contexts;
 pub(super) mod converters;
 pub(in crate::wasm::bytecode) mod direct;
 pub(super) mod events;
+pub(super) mod filters;
 pub(in crate::wasm::bytecode) mod injection;
 mod mappers;
+pub(super) mod outgoing;
 pub(in crate::wasm::bytecode) mod readers;
+pub(super) mod request;
+pub(super) mod shared;
+pub(super) mod uri_info;
 pub(super) mod writers;
+use super::client::provider::interceptors::{READ, WRITE};
 use super::*;
+const WRITE_CHAIN: u32 = 10;
+const READ_CHAIN: u32 = 11;
+const PROPERTIES: u32 = 29;
+const ACTIVE_CHAIN: u32 = 30;
 use crate::wasm::{
     archive_runtime::Import,
     bytecode::{
@@ -47,7 +59,22 @@ fn v<R: Read + Seek>(o: &str, n: &str, d: &str, l: &mut Linker<R>) -> Result<W<'
     Ok(Call(virtual_call(builtin(o), n, d, l)?))
 }
 pub(super) fn register(api: &mut Vec<Interface>) {
-    for (owner, parent) in [(LIVE, shutdown::INSTANCE), (STOP, RESULT), (BOUND, CONFIG)] {
+    for (owner, parent) in [
+        (LIVE, shutdown::INSTANCE),
+        (STOP, RESULT),
+        (BOUND, CONFIG),
+        (filters::CONTEXT, filters::API),
+        (contexts::HEADERS, "jakarta/ws/rs/core/HttpHeaders"),
+        (contexts::RESOURCE, "jakarta/ws/rs/container/ResourceInfo"),
+        (request::CONTEXT, request::API),
+        (uri_info::CONTEXT, uri_info::API),
+        (uri_info::SEGMENT, "jakarta/ws/rs/core/PathSegment"),
+        (filters::SECURITY, "jakarta/ws/rs/core/SecurityContext"),
+        (outgoing::CONTEXT, outgoing::API),
+    ]
+    .into_iter()
+    .chain(shared::VIEWS)
+    {
         let mut methods: Vec<_> = api
             .iter()
             .find(|i| i.owner == parent)
@@ -196,6 +223,10 @@ pub(super) fn start<R: Read + Seek>(
     throw(Builtin::IllegalArgumentException, l, c);
     c.push(End);
     let converters = converters::enabled(l);
+    let requests = l.classes.may_supply_spi(filters::FILTER);
+    let responses = l.classes.may_supply_spi(outgoing::FILTER);
+    let write = l.classes.may_supply_spi(WRITE);
+    let read = l.classes.may_supply_spi(READ);
     routes(id, converters, l, c)?;
     c.extend([
         lit("HTTPS", l),
@@ -311,6 +342,25 @@ pub(super) fn start<R: Read + Seek>(
         LocalGet(26),
         LocalGet(28),
         LocalGet(33),
+        if write { LocalGet(48) } else { NULL },
+        if read { LocalGet(50) } else { NULL },
+        if requests { LocalGet(52) } else { NULL },
+        if responses { LocalGet(54) } else { NULL },
+        if requests {
+            LocalGet(filters::EARLY_LIST)
+        } else {
+            NULL
+        },
+        if direct::context_mask(l)? & contexts::APPLICATION != 0 {
+            LocalGet(1)
+        } else {
+            NULL
+        },
+        if shared::mask(l)? != 0 {
+            LocalGet(shared::SLOT)
+        } else {
+            NULL
+        },
         StructNew(l.builtin_instance(builtin(LIVE))),
         LocalSet(4),
         StructNewDefault(thread),
@@ -358,6 +408,12 @@ pub(super) fn start<R: Read + Seek>(
     } else if converters {
         locals.extend([PAYLOAD; 9]);
     }
+    if write || read || requests || responses {
+        locals.resize(53, PAYLOAD); // start has three arguments, last local is 55.
+    }
+    if shared::mask(l)? != 0 {
+        locals.resize(54, PAYLOAD);
+    }
     Ok(locals)
 }
 
@@ -393,6 +449,18 @@ fn routes<R: Read + Seek>(
         .may_supply_spi(crate::java::compiler::emit::rest::mapper::MAPPER);
     let writers = writers::enabled(l);
     let readers = readers::enabled(l);
+    let chains: Vec<_> = [
+        (WRITE, 47, 48),
+        (READ, 49, 50),
+        (filters::FILTER, 51, 52),
+        (outgoing::FILTER, 53, 54),
+    ]
+    .into_iter()
+    .filter(|(api, _, _)| l.classes.may_supply_spi(api))
+    .collect();
+    for &(_, slot, _) in &chains {
+        c.extend([StructNewDefault(map), LocalTee(slot), Call(init)]);
+    }
     if converters {
         for slot in [31, 33] {
             c.extend([StructNewDefault(map), LocalTee(slot), Call(init)]);
@@ -453,15 +521,25 @@ fn routes<R: Read + Seek>(
                 c.push(v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?);
             }
             c.push(LocalSet(11));
-            if providers_only || (!converters && (mappers || writers || readers)) {
+            if providers_only
+                || (!converters && (mappers || writers || readers || !chains.is_empty()))
+            {
+                let plan = injection::plan(l)?;
+                if !plan.client_only.is_empty() {
+                    c.push(Block(E));
+                    for &class in &plan.client_only {
+                        c.extend([LocalGet(11), Call(l.class_mirror(class).1), RefEq, BrIf(0)]);
+                    }
+                }
                 // One instance for a class implementing multiple provider contracts.
                 c.push(NULL);
                 c.push(LocalSet(6));
                 if converters {
-                    mappers::collect(single, converters::PROVIDER, 31, l, c)?;
+                    mappers::collect(id, single, converters::PROVIDER, 31, l, c)?;
                 }
                 if mappers {
                     mappers::collect(
+                        id,
                         single,
                         crate::java::compiler::emit::rest::mapper::MAPPER,
                         24,
@@ -470,10 +548,17 @@ fn routes<R: Read + Seek>(
                     )?;
                 }
                 if readers {
-                    mappers::collect(single, readers::READER, 29, l, c)?;
+                    mappers::collect(id, single, readers::READER, 29, l, c)?;
                 }
                 if writers {
-                    mappers::collect(single, writers::WRITER, 27, l, c)?;
+                    mappers::collect(id, single, writers::WRITER, 27, l, c)?;
+                }
+                for &(api, slot, _) in &chains {
+                    mappers::collect(id, single, api, slot, l, c)?;
+                }
+                shared::register(id, true, single, l, c)?;
+                if !plan.client_only.is_empty() {
+                    c.push(End);
                 }
             }
             if providers_only {
@@ -496,6 +581,9 @@ fn routes<R: Read + Seek>(
                 concat.clone(),
                 LocalSet(12),
             ]);
+            if single {
+                shared::register(id, false, true, l, c)?;
+            }
             direct::methods(methods, l, c)?;
             c.extend([
                 LocalSet(13),
@@ -618,6 +706,10 @@ fn routes<R: Read + Seek>(
     if readers {
         writers::select(id, readers::READER, 29, 28, l, c)?;
     }
+    for (api, slot, selected) in chains {
+        writers::select(id, api, slot, selected, l, c)?;
+        chains::index(id, api, slot, selected, l, c)?;
+    }
     if mappers {
         mappers::select(l, c)?;
     }
@@ -719,7 +811,20 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     field(socket, 0, 1, c);
     c.extend([End, RefAsNonNull, I32Const(0), ArrayNewDefault(chars)]);
     field(id, 5, 0, c);
+    let early = filters::may_pre_match(l)?;
+    if early {
+        // A null registry defers matching until after the request can be rewritten.
+        field(id, filters::EARLY, 0, c);
+        c.extend([RefIsNull, If(BlockType::Result(bindings::EXT))]);
+    }
     field(id, 4, 0, c);
+    if early {
+        c.extend([
+            Else,
+            RefNull(wasm_encoder::RefType::EXTERNREF.heap_type),
+            End,
+        ]);
+    }
     c.extend([
         Call(l.import(Import::RestRequest)),
         LocalSet(2),
@@ -734,11 +839,24 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     c.extend([v(LISTEN, "isClosed", "()Z", l)?, I32Eqz, If(E)]);
     throw(Builtin::IOException, l, c);
     c.extend([End, End, I32Const(0), Return, End]);
+    let mask = direct::context_mask(l)?;
+    let shared = shared::mask(l)?;
+    let scoped = shared != 0 || contexts::scoped(mask, l);
+    if scoped {
+        c.push(Block(BlockType::Result(ValType::I32)));
+    }
+    let dispatch = c.len();
     // Map only failures before response serialization. A failed response
     // writer must not re-enter exception mapping.
     ex::open_catch(c);
     c.push(Block(E));
     ex::open_catch(c);
+    if shared != 0 {
+        shared::enter(id, l, c)?;
+    }
+    if early {
+        filters::before(id, true, l, c)?;
+    }
     let (missing, init) = constructor(id, builtin("jakarta/ws/rs/NotFoundException"), "()V", l)?;
     c.extend([
         LocalGet(2),
@@ -798,7 +916,13 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     if inject {
         injection::unpack(l, c)?;
     }
+    if shared & contexts::ROUTE != 0 {
+        shared::matched(id, l, c)?;
+    }
     bindings::negotiate(l, c)?;
+    if l.classes.may_supply_spi(filters::FILTER) {
+        filters::before(id, false, l, c)?;
+    }
     bindings::bind_or_throw(id, l, c)?;
     field(id, 3, 0, c);
     c.extend([LocalGet(2), get]);
@@ -822,9 +946,12 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         LocalSet(4),
         End,
     ]);
+    if scoped {
+        uri_info::matched(l, c);
+    }
     direct::invoke(l, c)?;
     c.push(LocalSet(5));
-    if direct::uses_events(l) {
+    if contexts::events(mask) {
         events::finish(false, l, c);
     }
     if l.classes.may_use_rest_multipart() {
@@ -834,7 +961,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     ex::close_catch(c);
     // Method.invoke adds one wrapper. Never unwrap a second exception
     // supplied by the application itself.
-    if direct::uses_events(l) {
+    if contexts::events(mask) {
         events::finish(true, l, c);
     }
     c.push(LocalTee(5));
@@ -867,19 +994,29 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         v(web, "getResponse", "()Ljakarta/ws/rs/core/Response;", l)?,
         LocalSet(5),
         End,
-        LocalGet(5),
-        RefIsNull,
-        If(E),
     ]);
+    if l.classes.may_supply_spi(outgoing::FILTER) {
+        outgoing::after(id, l, c)?;
+    }
+    c.extend([LocalGet(5), RefIsNull, If(E)]);
     reply(204, bytes, l, c);
     c.push(End);
-    if writers::enabled(l) {
+    if writers::handles(l) {
         writers::normalize(id, l, c)?;
     }
     bindings::response(id, l, c)?;
     ex::close_catch(c);
     c.push(Drop);
     reply(500, bytes, l, c);
+    if scoped {
+        ex::redirect_returns(&mut c[dispatch..]);
+        c.push(End);
+        if shared != 0 {
+            shared::leave(id, l, c)?;
+        }
+        filters::finish(l, c);
+        c.push(Return);
+    }
     let mut locals = vec![
         PAYLOAD,
         PAYLOAD,
@@ -902,7 +1039,10 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     locals.extend([ValType::I32, PAYLOAD]);
     if inject {
         locals.extend([PAYLOAD, ValType::I32]);
-        locals.extend(vec![PAYLOAD; depth as usize]);
+        locals.extend(vec![PAYLOAD; 3 + depth as usize]);
+    }
+    if l.classes.may_supply_spi(READ) || l.classes.may_supply_spi(WRITE) || scoped {
+        locals.resize(locals.len().max(31), PAYLOAD);
     }
     Ok(locals)
 }

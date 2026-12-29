@@ -4,6 +4,7 @@ pub(super) use crate::wasm::bytecode::rest::client::provider::bodies::READER;
 use crate::wasm::bytecode::rest::client::provider::{
     SETTINGS,
     bodies::{ARGS, SIG},
+    interceptors,
 };
 const MEDIA: &str = "jakarta/ws/rs/core/MediaType";
 const MULTI: &str = "jakarta/ws/rs/core/MultivaluedMap";
@@ -15,7 +16,6 @@ pub(super) fn enabled<R: Read + Seek>(l: &mut Linker<R>) -> bool {
 
 pub(super) fn decode<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let chars = l.classes.load("[C")?;
-    let objects = l.classes.load("[Ljava/lang/Object;")?;
     let bytes = l.classes.load("[B")?;
     let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
     let input = "java/io/ByteArrayInputStream";
@@ -70,9 +70,15 @@ pub(super) fn decode<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
         Drop,
         Block(E),
     ]);
+    let intercept = l.classes.may_supply_spi(READ);
     field(id, 8, 0, c);
+    c.push(RefIsNull);
+    if intercept {
+        chains::prepare(id, READ_CHAIN, l, c)?;
+        c.push(LocalGet(ACTIVE_CHAIN));
+        c.extend([RefIsNull, I32And]);
+    }
     c.extend([
-        RefIsNull,
         BrIf(0),
         LocalGet(3),
         v(
@@ -86,56 +92,18 @@ pub(super) fn decode<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
         ArrayGet(params),
         LocalSet(22),
     ]);
-    field(id, 8, 0, c);
-    select(id, 22, [18, 19, 20], 21, l, c)?;
-    c.extend([LocalTee(23), RefIsNull, BrIf(0)]);
-    multivalued::header_map(id, 22, l, c)?;
-    c.extend([
-        LocalGet(22),
-        StructNew(l.builtin_instance(builtin(multivalued::HASH))),
-        LocalSet(22),
-        LocalGet(6),
-        RefAsNonNull,
-        I32Const(-2),
-        I32Const(0),
-        ArrayNewDefault(chars),
-        I32Const(0),
-        ArrayNewDefault(objects),
-        Call(l.import(Import::RestArgument)),
-        LocalSet(24),
-        Drop,
-        I32Const(0),
-        LocalSet(15),
-        Block(E),
-        Loop(E),
-        LocalGet(15),
-        LocalGet(24),
-        cast(objects),
-        ArrayLen,
-        I32GeU,
-        BrIf(1),
-        LocalGet(22),
-    ]);
-    for _ in 0..2 {
-        c.extend([
-            LocalGet(24),
-            cast(objects),
-            LocalGet(15),
-            ArrayGet(objects),
-            cast(chars),
-            StructNew(l.runtime_string()),
-            LocalGet(15),
-            I32Const(1),
-            I32Add,
-            LocalSet(15),
-        ]);
+    parameter(22, [18, 19, 20], l, c)?;
+    if intercept {
+        c.push(LocalGet(ACTIVE_CHAIN));
+        c.extend([RefIsNull, If(E)]);
     }
-    c.extend([
-        v(MULTI, "add", "(Ljava/lang/Object;Ljava/lang/Object;)V", l)?,
-        Br(0),
-        End,
-        End,
-    ]);
+    field(id, 8, 0, c);
+    select(id, [18, 19, 20], 21, l, c)?;
+    c.extend([LocalTee(23), RefIsNull, BrIf(u32::from(intercept))]);
+    if intercept {
+        c.push(End);
+    }
+    request_headers(id, l, c)?;
     c.extend([
         I32Const(0),
         LocalSet(15),
@@ -143,6 +111,39 @@ pub(super) fn decode<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
         LocalTee(24),
         LocalGet(10),
         Call(init),
+    ]);
+    if intercept {
+        let (map, create) = constructor(id, builtin("java/util/LinkedHashMap"), "()V", l)?;
+        c.push(LocalGet(ACTIVE_CHAIN));
+        c.extend([
+            RefIsNull,
+            I32Eqz,
+            If(BlockType::Result(PAYLOAD)),
+            LocalGet(PROPERTIES),
+            RefIsNull,
+            If(E),
+            StructNewDefault(map),
+            LocalTee(PROPERTIES),
+            Call(create),
+            End,
+            LocalGet(PROPERTIES),
+            LocalGet(18),
+            LocalGet(19),
+            LocalGet(20),
+            LocalGet(21),
+            LocalGet(22),
+            LocalGet(24),
+            LocalGet(18), // Non-null server marker in the unused reader entity slot.
+        ]);
+        field(id, 8, 0, c);
+        c.push(LocalGet(ACTIVE_CHAIN));
+        c.extend([
+            StructNew(l.builtin_instance(builtin(interceptors::IN))),
+            v(interceptors::IN_API, "proceed", OBJ, l)?,
+            Else,
+        ]);
+    }
+    c.extend([
         LocalGet(23),
         LocalGet(18),
         LocalGet(19),
@@ -156,6 +157,11 @@ pub(super) fn decode<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
             &format!("({ARGS}L{MULTI};Ljava/io/InputStream;)Ljava/lang/Object;"),
             l,
         )?,
+    ]);
+    if intercept {
+        c.push(End);
+    }
+    c.extend([
         LocalSet(10),
         Br(1),
         End,
@@ -180,12 +186,9 @@ pub(super) fn decode<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
     Ok(())
 }
 
-// The registered provider list is already on the Wasm operand stack.
-fn select<R: Read + Seek>(
-    id: u32,
+fn parameter<R: Read + Seek>(
     param: u32,
     [raw, ty, annotations]: [u32; 3],
-    media: u32,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
@@ -197,7 +200,7 @@ fn select<R: Read + Seek>(
         param,
         c,
     );
-    c.push(LocalTee(raw));
+    c.push(LocalSet(raw));
     for (slot, name, desc) in [
         (ty, "getParameterizedType", "()Ljava/lang/reflect/Type;"),
         (
@@ -206,9 +209,23 @@ fn select<R: Read + Seek>(
             "()[Ljava/lang/annotation/Annotation;",
         ),
     ] {
-        c.extend([LocalGet(param), v(PARAM, name, desc, l)?, LocalTee(slot)]);
+        c.extend([LocalGet(param), v(PARAM, name, desc, l)?, LocalSet(slot)]);
     }
+    Ok(())
+}
+
+// The registered provider list is already on the Wasm operand stack.
+fn select<R: Read + Seek>(
+    id: u32,
+    [raw, ty, annotations]: [u32; 3],
+    media: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     c.extend([
+        LocalGet(raw),
+        LocalGet(ty),
+        LocalGet(annotations),
         LocalGet(media),
         Call(static_call(id, builtin(SETTINGS), "findReader", SIG, l)?),
     ]);
@@ -256,7 +273,8 @@ pub(in crate::wasm::bytecode) fn servlet_reader<R: Read + Seek>(
             l,
         )?),
     ]);
-    select(id, 5, [6, 7, 8], 4, l, c)?;
+    parameter(5, [6, 7, 8], l, c)?;
+    select(id, [6, 7, 8], 4, l, c)?;
     c.extend([LocalTee(9), RefIsNull, If(E), NULL, Return, End]);
     multivalued::header_map(id, 10, l, c)?;
     c.extend([
@@ -331,4 +349,76 @@ pub(in crate::wasm::bytecode) fn servlet_reader<R: Read + Seek>(
         },
     ]);
     Ok(vec![PAYLOAD; 10])
+}
+
+pub(super) fn request_headers<R: Read + Seek>(
+    id: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let chars = l.classes.load("[C")?;
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    multivalued::header_map(id, 22, l, c)?;
+    c.extend([
+        LocalGet(22),
+        StructNew(l.builtin_instance(builtin(multivalued::HASH))),
+        LocalSet(22),
+        LocalGet(6),
+        RefAsNonNull,
+        I32Const(-2),
+        I32Const(0),
+        ArrayNewDefault(chars),
+        I32Const(0),
+        ArrayNewDefault(objects),
+        Call(l.import(Import::RestArgument)),
+        LocalSet(24),
+        Drop,
+    ]);
+    append_pairs(22, 24, 15, 0, l, c)
+}
+
+pub(super) fn append_pairs<R: Read + Seek>(
+    map: u32,
+    pairs: u32,
+    index: u32,
+    start: i32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let chars = l.classes.load("[C")?;
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    c.extend([
+        I32Const(start),
+        LocalSet(index),
+        Block(E),
+        Loop(E),
+        LocalGet(index),
+        LocalGet(pairs),
+        cast(objects),
+        ArrayLen,
+        I32GeU,
+        BrIf(1),
+        LocalGet(map),
+    ]);
+    for _ in 0..2 {
+        c.extend([
+            LocalGet(pairs),
+            cast(objects),
+            LocalGet(index),
+            ArrayGet(objects),
+            cast(chars),
+            StructNew(l.runtime_string()),
+            LocalGet(index),
+            I32Const(1),
+            I32Add,
+            LocalSet(index),
+        ]);
+    }
+    c.extend([
+        v(MULTI, "add", "(Ljava/lang/Object;Ljava/lang/Object;)V", l)?,
+        Br(0),
+        End,
+        End,
+    ]);
+    Ok(())
 }

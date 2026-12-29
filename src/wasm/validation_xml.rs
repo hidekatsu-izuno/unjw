@@ -30,6 +30,8 @@ pub(super) struct MappingCatalog {
     pub methods: BTreeMap<String, BTreeMap<String, (i32, bool)>>,
     pub annotation_suppressed: BTreeSet<String>,
     pub member_defaults: Vec<bool>,
+    pub definition_defaults: Vec<bool>,
+    pub definition_choices: mappings::DefinitionChoices,
     pub bound_offsets: BTreeMap<String, Vec<(mappings::BoundTarget, String, i32, i32)>>,
     pub rule_bytes: usize,
     pub bound_bytes: usize,

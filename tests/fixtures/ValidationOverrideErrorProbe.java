@@ -17,6 +17,12 @@ public class ValidationOverrideErrorProbe {
     static class Same implements Required {
         public void change(@NotNull String value) {}
     }
+    interface DefaultLimit {
+        void change(@Size(min=2) String value);
+    }
+    static class ExplicitDefault implements DefaultLimit {
+        public void change(@Size(min=2, max=Integer.MAX_VALUE, groups={}, payload={}) String value) {}
+    }
     static class Parallel implements Base, Required {
         public void change(String value) {}
     }
@@ -44,7 +50,7 @@ public class ValidationOverrideErrorProbe {
     public static void main(String[] args) throws Exception {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Validator v = factory.getValidator();
-            for (Object bean : new Object[]{new Added(), new Changed(), new Same(), new Parallel(), new Cascading(),
+            for (Object bean : new Object[]{new Added(), new Changed(), new Same(), new ExplicitDefault(), new Parallel(), new Cascading(),
                     new AddedGeneric(), new SameGeneric(), new ChangedGeneric()}) {
                 Class<?> type = bean.getClass();
                 System.out.println(type.getSimpleName());

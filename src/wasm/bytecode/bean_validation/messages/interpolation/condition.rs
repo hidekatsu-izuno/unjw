@@ -32,14 +32,7 @@ impl Comparison {
     }
 }
 
-fn quoted(text: &str) -> Option<&str> {
-    let q = text.chars().next()?;
-    if q != '\'' && q != '"' {
-        return None;
-    }
-    let content = text.strip_prefix(q)?.strip_suffix(q)?;
-    (!content.contains(q) && !content.contains('\\')).then_some(content)
-}
+use super::super::quoted::whole as quoted;
 
 use crate::wasm::bytecode::{
     bean_validation::index::{EL_LEFT, EL_RIGHT, TEMP},
@@ -57,6 +50,7 @@ pub(super) struct Choice {
 #[derive(PartialEq)]
 enum Test {
     Constant(bool),
+    Flag(Bound, bool),
     And(Box<Test>, Box<Test>),
     Or(Box<Test>, Box<Test>),
     Not(Box<Test>),
@@ -70,6 +64,7 @@ enum Test {
 #[derive(PartialEq)]
 enum Source {
     Current(String),
+    Attribute(Bound),
     Path(property::Property),
 }
 
@@ -159,6 +154,10 @@ fn source(
 ) -> Option<Source> {
     if key == "validatedValue" {
         Some(Source::Current(ty.into()))
+    } else if let Some((_, value)) = attrs.iter().find(|(name, _)| *name == key)
+        && let Some(bound) = annotation.bound(key, value)
+    {
+        Some(Source::Attribute(bound))
     } else {
         property::Property::parse(key, ty, attrs, annotation).map(Source::Path)
     }
@@ -255,21 +254,40 @@ fn test(
         };
         let rhs = lookup(right).unwrap_or(right);
         if let Some(lhs) = lookup(left) {
+            // XML string attributes are per factory, even when the
+            // candidate used at link time contained a literal default.
+            if let Some(bound) = annotation.bound(left, lhs)
+                && matches!(bound.default, DefaultBound::Text(_))
+                && let Some(text) = quoted(rhs)
+            {
+                return Some(Test::Check(
+                    Source::Attribute(bound),
+                    Predicate::Text(op, text.into_owned()),
+                ));
+            }
+            if left == "inclusive"
+                && matches!(op, Eq | Ne)
+                && let Some(bound) = annotation.bound(left, lhs)
+                && let Ok(expected) = quoted(rhs).as_deref().unwrap_or(rhs).parse::<bool>()
+            {
+                return Some(Test::Flag(bound, expected == (op == Eq)));
+            }
             let result = if matches!(op, Eq | Ne) && matches!(rhs, "true" | "false") {
                 (lhs == rhs) == (op == Eq)
             } else if let Some(s) = quoted(rhs).filter(|_| matches!(op, Eq | Ne)) {
-                (lhs == s) == (op == Eq)
+                (lhs == s.as_ref()) == (op == Eq)
             } else {
                 op.constant(lhs.parse().ok()?, rhs.parse().ok()?)
             };
             return Some(Test::Constant(result));
         }
+        let quoted_rhs = quoted(rhs);
         let p = match rhs {
             "null" if matches!(op, Eq | Ne) => Predicate::Null(op == Eq),
             "true" | "false" if matches!(op, Eq | Ne) => {
                 Predicate::Boolean(op == Eq, rhs == "true")
             }
-            _ if quoted(rhs).is_some() => Predicate::Text(op, quoted(rhs)?.into()),
+            _ if quoted_rhs.is_some() => Predicate::Text(op, quoted_rhs?.into_owned()),
             _ => {
                 let pair = (
                     number(left)?,
@@ -296,14 +314,29 @@ fn test(
             .strip_prefix('(')
             .and_then(|s| s.strip_suffix(')'))
             .unwrap_or(s);
+        let inner = inner.trim();
+        if let Some(value) = quoted(inner) {
+            return Some(Test::Constant(value.is_empty()));
+        }
+        if inner == "null" {
+            return Some(Test::Constant(true));
+        }
+        if matches!(inner, "true" | "false") || inner.parse::<i64>().is_ok() {
+            return Some(Test::Constant(false));
+        }
         return Some(Test::Check(
-            source(inner.trim(), ty, attrs, annotation)?,
+            source(inner, ty, attrs, annotation)?,
             Predicate::Empty,
         ));
     }
+    if text == "inclusive"
+        && let Some(bound) = annotation.bound(text, lookup(text)?)
+    {
+        return Some(Test::Flag(bound, true));
+    }
     match lookup(text).unwrap_or(text) {
         "true" => Some(Test::Constant(true)),
-        "false" => Some(Test::Constant(false)),
+        "false" | "null" => Some(Test::Constant(false)),
         _ => Some(Test::Check(
             source(text, ty, attrs, annotation)?,
             Predicate::Truth,
@@ -409,6 +442,12 @@ impl Test {
     fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<bool> {
         match self {
             Self::Constant(b) => c.push(W::I32Const(i32::from(*b))),
+            Self::Flag(bound, expected) => {
+                bound.emit(l, c)?;
+                if !expected {
+                    c.push(W::I32Eqz);
+                }
+            }
             Self::Not(inner) => {
                 if !inner.emit(l, c)? {
                     return Ok(false);
@@ -525,6 +564,15 @@ impl Test {
                         c.push(W::LocalGet(CURRENT));
                         ty.clone()
                     }
+                    Source::Attribute(bound) => {
+                        bound.boxed(l, c)?;
+                        match bound.default {
+                            DefaultBound::Text(_) => "Ljava/lang/String;",
+                            DefaultBound::Inclusive(_) => "Ljava/lang/Boolean;",
+                            _ => "Ljava/lang/Object;",
+                        }
+                        .to_owned()
+                    }
                     Source::Path(path) => {
                         let Some(steps) = path.resolve(l) else {
                             return Ok(false);
@@ -548,6 +596,19 @@ impl Predicate {
             if !equal {
                 c.push(W::I32Eqz);
             }
+            return Ok(true);
+        }
+        // The shared EL operator handles null itself. Keep the short
+        // String path inline for statically typed operands.
+        if matches!(self, Self::Empty) && ty != "Ljava/lang/String;" {
+            let engine = l.builtin_instance(B(Engine));
+            c.push(W::Call(static_call(
+                engine,
+                Builtin::Servlet(crate::wasm::bytecode::servlet::Class::ElEval),
+                "evalEmpty",
+                "(Ljava/lang/Object;)Z",
+                l,
+            )?));
             return Ok(true);
         }
         let on_null = matches!(
@@ -579,17 +640,21 @@ impl Predicate {
             Self::Empty if ty == "Ljava/lang/String;" => {
                 c.push(W::Call(virtual_call(Builtin::String, "isEmpty", "()Z", l)?))
             }
-            Self::Empty => {
-                let engine = l.builtin_instance(B(Engine));
-                c.push(W::Call(static_call(
-                    engine,
-                    B(Engine),
-                    "unjwEmptyValue",
-                    "(Ljava/lang/Object;)Z",
-                    l,
-                )?));
-            }
-            Self::Text(op, value) if ty == "Ljava/lang/String;" => {
+            Self::Text(op, value)
+                if matches!(
+                    ty,
+                    "Ljava/lang/String;" | "Ljava/lang/Object;" | "Ljava/lang/CharSequence;"
+                ) =>
+            {
+                // Erased Map/List values can still be strings. A failed
+                // type check must go through the term's exception fallback.
+                if ty != "Ljava/lang/String;" {
+                    let string = l.classes.load_builtin(Builtin::String);
+                    l.type_test(string, c);
+                    c.extend([W::I32Eqz, W::If(EMPTY)]);
+                    throw(Builtin::ClassCastException, l, c);
+                    c.extend([W::End, W::LocalGet(TEMP)]);
+                }
                 c.push(W::Call(concat::word(value, l)));
                 if matches!(op, Eq | Ne) {
                     c.push(W::Call(l.string_equals()));

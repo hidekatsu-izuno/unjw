@@ -89,6 +89,8 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
             id,
             writers::ResponseSlots {
                 providers: 12,
+                intercept: false,
+                filtered: false,
                 response: 0,
                 body: BODY,
                 selected: 2,

@@ -62,6 +62,22 @@ pub(super) fn lookup(
         .map(|v| v.signature)
 }
 
+pub(in crate::wasm::bytecode) fn classes(
+    release: u16,
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    SIGNATURES
+        .iter()
+        .filter_map(move |(&(owner, name, descriptor), entries)| {
+            if name != "-" || descriptor != "-" {
+                return None;
+            }
+            let entry = entries
+                .iter()
+                .find(|e| (e.first..=e.last).contains(&release))?;
+            Some((owner, entry.signature))
+        })
+}
+
 #[test]
 fn registered_signatures_parse_for_each_profile() {
     use crate::java::classfile::signatures;

@@ -8,8 +8,49 @@ import java.util.*;
 
 public class TemporalBuilderExtensionsProbe {
     public static void main(String[] args) throws Exception {
+        DateTimeFormatter ids = new DateTimeFormatterBuilder().parseCaseInsensitive()
+                .appendChronologyId().toFormatter(Locale.US).withChronology(IsoChronology.INSTANCE);
+        for (String name : new String[]{"Japanese", "thaibuddhist", "Minguo", "ISO"}) {
+            ParsePosition position = new ParsePosition(0);
+            TemporalAccessor raw = ids.parseUnresolved(name, position);
+            System.out.println(position.getIndex() + "/" + raw.query(TemporalQueries.chronology())
+                    + "/" + ids.parse(name).query(TemporalQueries.chronology()));
+        }
         LocalDate day = LocalDate.of(2025, 3, 4);
+        DateTimeFormatter optionalId = new DateTimeFormatterBuilder().optionalStart()
+                .appendChronologyId().optionalEnd().toFormatter(Locale.US);
+        for (TemporalAccessor value : new TemporalAccessor[]{day, DayOfWeek.MONDAY,
+                LocalTime.NOON, OffsetTime.MIN, Instant.EPOCH}) {
+            System.out.println(optionalId.format(value) + "/"
+                    + optionalId.withChronology(IsoChronology.INSTANCE).format(value));
+        }
+        try {
+            optionalId.withZone(ZoneOffset.UTC).format(OffsetTime.MIN);
+            throw new AssertionError();
+        } catch (DateTimeException expected) {
+            System.out.println("conflicting offset");
+        }
+        try {
+            optionalId.withChronology(java.time.chrono.ThaiBuddhistChronology.INSTANCE)
+                    .format(YearMonth.of(2025, 3));
+            throw new AssertionError();
+        } catch (DateTimeException expected) {
+            System.out.println("incomplete date");
+        }
         DateTimeFormatter date = DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.US);
+        DateTimeFormatter zoneId = new DateTimeFormatterBuilder().parseCaseInsensitive()
+                .appendZoneId().toFormatter(Locale.US);
+        for (String input : new String[]{"Europe/LondonXXX", "utc+02:30XXX", "GMT-03:WW",
+                "Z0", "+01:30XXX", "GMT0", "UTCZ", "America/Bogusville"}) {
+            ParsePosition pos = new ParsePosition(0);
+            TemporalAccessor result = zoneId.parseUnresolved(input, pos);
+            System.out.println(input + "/" + pos.getIndex() + "/" + pos.getErrorIndex()
+                    + "/" + (result == null ? null : result.query(TemporalQueries.zoneId()))
+                    + "/" + (result == null ? null : result.query(TemporalQueries.offset())));
+        }
+        System.out.println(date.parseUnresolved("2025-03-04", new ParsePosition(0))
+                .query(TemporalQueries.chronology()));
+        System.out.println(date.parse("2025-03-04").query(TemporalQueries.chronology()));
         System.out.println(date.toString());
         ParsePosition p = new ParsePosition(2);
         System.out.println(LocalDate.from(date.parse("--2025-03-04!", p)));

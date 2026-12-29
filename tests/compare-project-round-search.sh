@@ -77,6 +77,19 @@ public class Check extends AbstractProcessor {
         names.add(Tag.class); names.add(Other.class); names.add(Tags.class);
         show("classes",env.getElementsAnnotatedWithAny(names));
         show("none",env.getElementsAnnotatedWithAny());
+        TypeElement nonAnnotation=el.getTypeElement("java.lang.String");
+        try {
+            env.getElementsAnnotatedWith(nonAnnotation);
+            throw new AssertionError("non-annotation accepted");
+        } catch (IllegalArgumentException ex) {
+            System.out.println("FIND invalid " + ex.getMessage());
+        }
+        try {
+            env.getElementsAnnotatedWithAny(tag,nonAnnotation);
+            throw new AssertionError("non-annotation accepted in union");
+        } catch (IllegalArgumentException ex) {
+            System.out.println("FIND invalid union " + ex.getMessage());
+        }
         if (env.processingOver()) return true;
         for (Element e : env.getRootElements()) {
             StringBuilder text=new StringBuilder("ROOT ").append(e.getSimpleName());

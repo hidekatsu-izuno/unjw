@@ -9,6 +9,7 @@ public class ValidationLinkedProbe {
     @Constraint(validatedBy = {Generic.class, PrefixCheck.class})
     public @interface Prefix {
         String value() default "A";
+        String alias() default "{value}";
         String message() default "expected {value}";
         Class<?>[] groups() default {};
         Class<? extends Payload>[] payload() default {};
@@ -31,6 +32,13 @@ public class ValidationLinkedProbe {
             }
             if (value.equals("custom")) {
                 context.buildConstraintViolationWithTemplate(value + " expected {value} or {value} {unknown}").addConstraintViolation();
+            }
+            if (value.equals("tokens")) {
+                context.disableDefaultConstraintViolation();
+                context.buildConstraintViolationWithTemplate(
+                    value + " {alias} {value} \\{value\\} ${validatedValue}").addConstraintViolation();
+                context.buildConstraintViolationWithTemplate(
+                    value + " {value} {unfinished").addConstraintViolation();
             }
             if (value.equals("off")) context.disableDefaultConstraintViolation();
             if (!context.getDefaultConstraintMessageTemplate().equals("expected {value}"))
@@ -58,7 +66,7 @@ public class ValidationLinkedProbe {
             Form f = new Form();
             show(validator.validate(f));
             show(validator.validate(f, Extra.class));
-            for (String text : new String[]{"", "custom", "Zorro", "again", null})
+            for (String text : new String[]{"", "custom", "tokens", "Zorro", "again", null})
                 show(validator.validateValue(Form.class, "name", text));
             try { validator.validateValue(Form.class, "name", "off"); }
             catch (ValidationException ex) { System.out.println("no messages"); }

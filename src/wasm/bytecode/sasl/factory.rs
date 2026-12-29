@@ -1,4 +1,6 @@
 //! Jakarta Authentication factory selection, shared by images in one runtime.
+pub(super) mod module;
+pub(super) mod registry;
 use super::*;
 use crate::wasm::bytecode::{Value, instant::static_call, security_domain};
 const FACTORY: Builtin = Builtin::Sasl(AuthConfigFactory);
@@ -52,10 +54,24 @@ pub(super) fn emit<R: Read + Seek>(
         W::LocalTee(NAME),
         W::RefIsNull,
         W::If(BlockType::Empty),
-        NIL,
-        W::Return,
-        W::End,
     ]);
+    // The Servlet profile supplies a factory. Standalone API users still
+    // see null when there is no system property or explicit factory.
+    if l.servlet_deployment().is_some() {
+        c.extend([
+            W::StructNewDefault(ty(AuthFactoryImpl, l)),
+            W::LocalSet(INSTANCE),
+        ]);
+        l.publish_shared_object(INSTANCE, c);
+        c.extend([
+            W::LocalGet(INSTANCE),
+            W::GlobalSet(slot),
+            W::GlobalGet(slot),
+        ]);
+    } else {
+        c.push(NIL);
+    }
+    c.extend([W::Return, W::End]);
 
     let (lookup, create) = l.no_arg_constructor(class, false)?;
     exceptions::open_catch(c);

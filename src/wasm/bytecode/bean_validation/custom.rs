@@ -15,23 +15,31 @@ const TEMPLATE: u32 = 17;
 const USE: &str = "Ljakarta/validation/Constraint;";
 const CHECK_VALUE: &str = "(Ljava/lang/Object;Ljakarta/validation/ConstraintValidatorContext;)Z";
 
+mod comparison;
 mod composition;
+pub(super) use comparison::Condition;
 pub(super) mod generics;
 pub(super) mod metadata;
 struct Definition {
     composition: composition::Composition,
     attributes: BTreeMap<String, String>,
     validators: Vec<String>,
-    mapped_validators: Option<Vec<String>>,
     defaults: Vec<(String, A)>,
 }
+pub(super) enum Selection {
+    Validate,
+    Descriptor { source: Builtin, choice_local: u32 },
+}
+
 #[derive(Default)]
 pub(super) struct Registry {
     definitions: BTreeMap<String, Definition>,
     direct_slots: BTreeMap<String, usize>,
     overridden: BTreeMap<String, std::collections::BTreeSet<usize>>,
-    replacements: BTreeMap<String, Vec<String>>,
-    extended: std::collections::BTreeSet<String>,
+    replacements: BTreeMap<String, Vec<(bool, Vec<String>)>>,
+    variant_counts: Vec<usize>,
+    variant: std::cell::Cell<usize>,
+    selection_depth: std::cell::Cell<u32>,
     pub(super) mapped: std::cell::Cell<bool>,
     catalog: metadata::Catalog,
     pub(super) messages: messages::Messages,
@@ -43,11 +51,19 @@ pub(super) struct Registry {
     pub(super) custom_names: bool,
     pub(super) custom_factory: bool,
     pub(super) cross: bool,
-    pub(super) xml_invalid: Option<std::collections::BTreeSet<String>>,
-    pub(super) invalid: std::collections::BTreeSet<String>,
     // Declaration errors belonging to selectable executables must follow
     // the factory's choice, even when reported by a bean metadata query.
-    pub(super) invalid_members: std::collections::BTreeSet<(String, i32, (i32, bool))>,
+    invalid_members: std::collections::BTreeSet<InvalidExecutable>,
+}
+
+pub(super) type DeclarationChoice = (String, Option<(i32, bool)>, i32);
+
+#[derive(Eq, PartialEq, Ord, PartialOrd)]
+struct InvalidExecutable {
+    receiver: String,
+    declaration: Option<DeclarationChoice>,
+    conflict: Condition,
+    definition: Option<((i32, bool), u8)>,
 }
 
 #[derive(Clone, Copy)]
@@ -79,27 +95,64 @@ impl RuleId<'_> {
     }
 }
 
-impl Definition {
-    fn validators(&self, mapped: bool) -> &[String] {
-        if mapped && let Some(values) = &self.mapped_validators {
-            return values;
-        }
-        &self.validators
-    }
-}
-
 fn internal(desc: &str) -> Option<&str> {
     desc.strip_prefix('L')?.strip_suffix(';')
 }
 
 impl Registry {
+    pub(super) fn invalid_executable<R: Read + Seek>(
+        &mut self,
+        receiver: &str,
+        owner: &str,
+        member: Option<(i32, bool)>,
+        xml_choice: i32,
+        definition: Option<((i32, bool), u8)>,
+        l: &mut Linker<R>,
+    ) -> Result<()> {
+        // An unrelated XML mapping cannot affect an unlisted method unless
+        // its owner suppresses all annotations. Keep only one error in that case.
+        let declaration = if member.is_some()
+            || index::mappings::catalog(l)?
+                .annotation_suppressed
+                .contains(owner)
+        {
+            Some((
+                owner.to_owned(),
+                member,
+                if self.mapped.get() { xml_choice } else { 0 },
+            ))
+        } else {
+            None
+        };
+        self.invalid_override(receiver, declaration, definition, Condition::Fixed(true));
+        Ok(())
+    }
+
+    pub(super) fn invalid_override(
+        &mut self,
+        receiver: &str,
+        declaration: Option<DeclarationChoice>,
+        definition: Option<((i32, bool), u8)>,
+        conflict: Condition,
+    ) {
+        if conflict == Condition::Fixed(false) {
+            return;
+        }
+        self.invalid_members.insert(InvalidExecutable {
+            receiver: receiver.to_owned(),
+            declaration,
+            definition,
+            conflict,
+        });
+    }
+
     pub(super) fn check_declarations<R: Read + Seek>(
         &self,
         slot: u32,
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<()> {
-        for (name, variant, choice) in &self.invalid_members {
+        let applies = |name: &str, l: &mut Linker<R>, c: &mut Code| -> Result<()> {
             let ty = l.classes.load(name)?;
             c.extend([
                 W::Call(l.class_mirror(ty).1),
@@ -111,36 +164,28 @@ impl Registry {
                     l,
                 )?),
             ]);
-            index::mapping_flag(name, B(Engine), l, c)?;
-            index::executable_choice(*choice, *variant, B(Engine), l, c)?;
-            c.push(W::I32And);
-            if *variant == 0 {
-                c.push(W::I32Eqz);
+            Ok(())
+        };
+        for error in &self.invalid_members {
+            applies(&error.receiver, l, c)?;
+            if let Some((owner, member, choice)) = &error.declaration {
+                index::executable_active(owner, *member, *choice, B(Engine), l, c)?;
+                c.push(W::I32And);
             }
-            c.extend([W::I32And, W::If(EMPTY)]);
-            throw(B(DeclarationException), l, c);
-            c.push(W::End);
-        }
-        let sets = std::iter::once((self.xml_invalid.as_ref().map(|_| false), &self.invalid))
-            .chain(self.xml_invalid.as_ref().map(|set| (Some(true), set)));
-        for (mapped, invalid) in sets {
-            for name in invalid {
-                let ty = l.classes.load(name)?;
-                c.extend([
-                    W::Call(l.class_mirror(ty).1),
-                    W::LocalGet(slot),
-                    W::Call(virtual_call(
-                        Builtin::Class,
-                        "isAssignableFrom",
-                        "(Ljava/lang/Class;)Z",
-                        l,
-                    )?),
-                ]);
-                index::select_mapping(mapped, name, l, c)?;
+            if let Some((definition, choice)) = error.definition {
+                index::factory_flag(Some(definition), B(Engine), l, c)?;
+                c.extend([W::I32Const(i32::from(choice)), W::I32Eq, W::I32And]);
+            }
+            c.push(W::If(EMPTY));
+            if error.conflict != Condition::Fixed(true) {
+                error.conflict.emit(l, c)?;
                 c.push(W::If(EMPTY));
-                throw(B(DeclarationException), l, c);
+            }
+            throw(B(DeclarationException), l, c);
+            if error.conflict != Condition::Fixed(true) {
                 c.push(W::End);
             }
+            c.push(W::End);
         }
         Ok(())
     }
@@ -176,39 +221,43 @@ impl Registry {
                         .map(|m| (m.name.clone(), m.descriptor.clone()))
                         .collect(),
                     validators,
-                    mapped_validators: None,
                     defaults,
                 },
             );
         }
         Ok(())
     }
-    pub(super) fn apply_definitions(&mut self, spec: &crate::wasm::validation_xml::Settings) {
-        for (position, (name, settings)) in spec.definitions.iter().enumerate() {
+    pub(super) fn apply_definitions(
+        &mut self,
+        catalog: &crate::wasm::validation_xml::MappingCatalog,
+    ) {
+        for (position, (name, first)) in catalog.additional.definitions.iter().enumerate() {
             let key = format!("L{name};");
-            if key.starts_with(index::PREFIX) {
-                if settings.include {
-                    if settings.validators.is_empty() {
-                        continue;
-                    }
-                    self.extended.insert(key.clone());
-                }
-                self.replacements
-                    .insert(key.clone(), settings.validators.clone());
-                self.overridden.entry(key).or_default().insert(position);
+            let others = catalog.definition_choices.alternatives(name);
+            self.variant_counts.push(1 + others.len());
+            let builtin = key.starts_with(index::PREFIX);
+            let original = self.definitions.get(&key).map(|d| d.validators.as_slice());
+            if !builtin && original.is_none() {
                 continue;
             }
-            let Some(def) = self.definitions.get_mut(&key) else {
-                continue;
-            };
-            let mut names = if settings.include {
-                def.validators.clone()
-            } else {
-                vec![]
-            };
-            names.extend(settings.validators.iter().cloned());
-            if def.validators != names {
-                def.mapped_validators = Some(names);
+            let mut changed = false;
+            let mut lists = Vec::new();
+            for settings in std::iter::once(first).chain(others) {
+                let mut names = if settings.include {
+                    original.unwrap_or_default().to_vec()
+                } else {
+                    Vec::new()
+                };
+                names.extend(settings.validators.iter().cloned());
+                changed |= if builtin {
+                    !settings.include || !names.is_empty()
+                } else {
+                    names != original.unwrap_or_default()
+                };
+                lists.push((builtin && settings.include, names));
+            }
+            if changed {
+                self.replacements.insert(key.clone(), lists);
                 self.overridden.entry(key).or_default().insert(position);
             }
         }
@@ -233,13 +282,16 @@ impl Registry {
             .or_else(|| self.overridden.get(&rule.descriptor)?.first().copied())
     }
 
-    // Emit the two validator paths only for a constraint whose validator
-    // list changes. Metadata uses the same slot as the validation call.
+    pub(super) fn has_alternatives(&self) -> bool {
+        self.variant_counts.iter().any(|&count| count > 1)
+    }
+
+    // Read the selection once. Descriptor IDs for a rule are consecutive,
+    // while validation has to dispatch to the actual validator bodies.
     pub(super) fn selected<R: Read + Seek>(
         &self,
         rule: &index::Rule,
-        source: Builtin,
-        result: BlockType,
+        selection: Selection,
         l: &mut Linker<R>,
         c: &mut Code,
         emit: impl Fn(&mut Linker<R>, &mut Code) -> Result<()>,
@@ -249,14 +301,64 @@ impl Registry {
         };
         let catalog = index::mappings::catalog(l)?;
         let offset = catalog.positions.len() + catalog.member_defaults.len();
-        index::factory_flag(Some(((offset + slot) as i32, true)), source, l, c)?;
-        c.push(W::If(result));
+        let flag = Some(((offset + slot) as i32, catalog.definition_defaults[slot]));
+        let count = self.variant_counts[slot];
         let saved = self.mapped.replace(true);
-        emit(l, c)?;
-        c.push(W::Else);
+        let previous = self.variant.replace(0);
+        let depth = self.selection_depth.replace(1);
+        match selection {
+            Selection::Descriptor {
+                source,
+                choice_local,
+            } => {
+                index::factory_flag(flag, source, l, c)?;
+                if count > 1 {
+                    c.push(W::LocalTee(choice_local));
+                }
+                c.push(W::If(BlockType::Result(ValType::I32)));
+                emit(l, c)?;
+                if count > 1 {
+                    c.extend([
+                        W::LocalGet(choice_local),
+                        W::I32Const(1),
+                        W::I32Sub,
+                        W::I32Add,
+                    ]);
+                }
+                c.push(W::Else);
+            }
+            Selection::Validate if count == 1 => {
+                index::factory_flag(flag, B(Engine), l, c)?;
+                c.push(W::If(EMPTY));
+                emit(l, c)?;
+                c.push(W::Else);
+            }
+            Selection::Validate => {
+                // The outer block exits the whole selection. Each inner
+                // block targets a list, followed by the unmapped fallback.
+                c.extend(std::iter::repeat_n(W::Block(EMPTY), count + 2));
+                index::factory_flag(flag, B(Engine), l, c)?;
+                let count = count as u32;
+                let labels = std::iter::once(count).chain(0..count).collect::<Vec<_>>();
+                c.push(W::BrTable(labels.into(), count));
+                for choice in 0..count {
+                    c.push(W::End);
+                    let remaining = count - choice;
+                    // A suppressed failure skips the exit block as well.
+                    self.selection_depth.set(remaining + 1);
+                    self.variant.set(choice as usize);
+                    emit(l, c)?;
+                    c.push(W::Br(remaining));
+                }
+                c.push(W::End);
+                self.selection_depth.set(1);
+            }
+        }
         self.mapped.set(false);
         emit(l, c)?;
         self.mapped.set(saved);
+        self.variant.set(previous);
+        self.selection_depth.set(depth);
         c.push(W::End);
         Ok(())
     }
@@ -286,6 +388,10 @@ impl Registry {
     pub(super) fn contains(&self, d: &str) -> bool {
         self.definitions.contains_key(d)
     }
+    pub(super) fn has_application_validator(&self, descriptor: &str) -> bool {
+        self.contains(descriptor) || self.replacements.contains_key(descriptor)
+    }
+
     pub(super) fn complete(&self, a: &mut RuntimeAnnotation) {
         if let Some(def) = self.definitions.get(&a.descriptor) {
             for (name, value) in &def.defaults {
@@ -296,15 +402,22 @@ impl Registry {
         }
     }
 
+    fn replacement(&self, a: &RuntimeAnnotation) -> Option<&(bool, Vec<String>)> {
+        if !self.mapped.get() {
+            return None;
+        }
+        self.replacements
+            .get(&a.descriptor)?
+            .get(self.variant.get())
+    }
+
     fn validators(&self, a: &RuntimeAnnotation) -> Option<&[String]> {
-        if self.mapped.get()
-            && let Some(values) = self.replacements.get(&a.descriptor)
-        {
+        if let Some((_, values)) = self.replacement(a) {
             return Some(values);
         }
         self.definitions
             .get(&a.descriptor)
-            .map(|d| d.validators(self.mapped.get()))
+            .map(|d| d.validators.as_slice())
     }
     fn validator<R: Read + Seek>(
         &self,
@@ -444,7 +557,7 @@ impl Registry {
         close_callback(None, l, c);
         c.push(W::I32Eqz);
         if suppressed {
-            c.push(W::BrIf(u32::from(self.definition_slot(a).is_some())));
+            c.push(W::BrIf(self.selection_depth.get()));
             return Ok(());
         }
         c.push(W::If(EMPTY));
@@ -485,19 +598,15 @@ impl Registry {
             l,
             c,
             |l, c| {
-                self.messages.interpolate(TEMPLATE, l, c)?;
-                for (token, replacement) in parameters(a, l.classes.target_release()) {
-                    c.extend([
-                        W::Call(concat::word(&format!("{{{token}}}"), l)),
-                        W::Call(concat::word(&replacement, l)),
-                        W::Call(virtual_call(
-                            Builtin::String,
-                            "replace",
-                            "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;",
-                            l,
-                        )?),
-                    ]);
-                }
+                c.extend([W::LocalGet(0), W::LocalGet(TEMPLATE)]);
+                rule.emit(l, c, |_, c| c.push(W::LocalGet(2)))?;
+                c.push(W::Call(virtual_call_from(
+                    engine,
+                    B(Engine),
+                    "unjwViolationInterpolate",
+                    messages::VIOLATION_TEMPLATE,
+                    l,
+                )?));
                 Ok(())
             },
         )?;
@@ -692,24 +801,40 @@ pub(super) fn parameters(
         if name == "message" {
             return None;
         }
-        let replacement = match value {
-            A::String(s) => String::from_utf16_lossy(s),
-            A::Narrow(b'C', n) => String::from_utf16_lossy(&[*n as u16]),
-            A::Narrow(_, n) | A::Integer(n) => n.to_string(),
-            A::Float(bits) => crate::wasm::archive_runtime::floating_text_for_release(
-                i64::from(*bits),
-                false,
-                release,
-            ),
-            A::Double(bits) => {
-                crate::wasm::archive_runtime::floating_text_for_release(*bits as i64, true, release)
+        Some((name.as_str(), attribute_text(value, release)?))
+    })
+}
+
+// Array-valued parameters use the Java array display convention. Keep
+// component formatting identical to scalar attributes, including -0.0.
+fn attribute_text(value: &A, release: u16) -> Option<String> {
+    Some(match value {
+        A::String(s) => String::from_utf16_lossy(s),
+        A::Narrow(b'C', n) => String::from_utf16_lossy(&[*n as u16]),
+        A::Narrow(_, n) | A::Integer(n) => n.to_string(),
+        A::Float(bits) => crate::wasm::archive_runtime::floating_text_for_release(
+            i64::from(*bits),
+            false,
+            release,
+        ),
+        A::Double(bits) => {
+            crate::wasm::archive_runtime::floating_text_for_release(*bits as i64, true, release)
+        }
+        A::Long(n) => n.to_string(),
+        A::Boolean(b) => b.to_string(),
+        A::Enum { name, .. } => name.clone(),
+        A::Array(items) => {
+            let mut text = String::from("[");
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    text.push_str(", ");
+                }
+                text.push_str(&attribute_text(item, release)?);
             }
-            A::Long(n) => n.to_string(),
-            A::Boolean(b) => b.to_string(),
-            A::Enum { name, .. } => name.clone(),
-            _ => return None,
-        };
-        Some((name.as_str(), replacement))
+            text.push(']');
+            text
+        }
+        _ => return None,
     })
 }
 
@@ -729,44 +854,76 @@ fn targets(file: &ClassFile) -> Result<(bool, bool)> {
     Ok((true, false))
 }
 
+pub(super) enum ValidationTarget {
+    Invalid,
+    Result,
+    Parameters,
+    ByDefinition {
+        slot: (i32, bool),
+        choices: Vec<Option<bool>>,
+    },
+}
+
 impl Registry {
-    pub(super) fn cross_parameter<R: Read + Seek>(
-        &mut self,
+    pub(super) fn validation_target<R: Read + Seek>(
+        &self,
         rule: &RuntimeAnnotation,
-        owner: &str,
         arity: usize,
         has_result: bool,
         l: &mut Linker<R>,
-    ) -> Result<bool> {
-        let Some(validators) = self.validators(rule) else {
-            return Ok(false);
-        };
-        let mut element = validators.is_empty()
-            || (self.mapped.get() && self.extended.contains(&rule.descriptor));
-        let mut parameters = false;
-        for validator in validators {
-            if let Some(file) = l.classes.bean_file(validator) {
-                let (e, p) = targets(&file)?;
-                element |= e;
-                parameters |= p;
-            }
-        }
+    ) -> Result<ValidationTarget> {
         let explicit = match rule.elements.get("validationAppliesTo") {
             Some(A::Enum { name, .. }) if name == "PARAMETERS" => Some(true),
             Some(A::Enum { name, .. }) if name == "RETURN_VALUE" => Some(false),
             _ => None,
         };
-        let cross = match explicit {
-            Some(value) => value,
-            None if element && parameters && arity > 0 && has_result => {
-                self.invalid.insert(owner.to_owned());
-                return Ok(false);
+        let mut resolve = |validators: &[String], builtin: bool| -> Result<Option<bool>> {
+            let mut element = builtin || validators.is_empty();
+            let mut parameters = false;
+            for validator in validators {
+                if let Some(file) = l.classes.bean_file(validator) {
+                    let (e, p) = targets(&file)?;
+                    element |= e;
+                    parameters |= p;
+                }
             }
-            None => parameters && (!element || !has_result),
+            let cross = match explicit {
+                Some(value) => value,
+                None if element && parameters && arity > 0 && has_result => return Ok(None),
+                None => parameters && (!element || !has_result),
+            };
+            let valid = if cross {
+                parameters && arity > 0
+            } else {
+                element && has_result
+            };
+            Ok(valid.then_some(cross))
         };
-        if (cross && (!parameters || arity == 0)) || (!cross && (!element || !has_result)) {
-            self.invalid.insert(owner.to_owned());
+        let original = if let Some(definition) = self.definitions.get(&rule.descriptor) {
+            resolve(&definition.validators, false)?
+        } else {
+            Some(false)
+        };
+        if let Some(lists) = self.replacements.get(&rule.descriptor) {
+            let mut choices = vec![original];
+            for (builtin, validators) in lists {
+                choices.push(resolve(validators, *builtin)?);
+            }
+            if choices.iter().any(|choice| *choice != original) {
+                let position = self.direct_slots[&rule.descriptor];
+                let catalog = index::mappings::catalog(l)?;
+                let offset = catalog.positions.len() + catalog.member_defaults.len();
+                let slot = (
+                    (offset + position) as i32,
+                    catalog.definition_defaults[position],
+                );
+                return Ok(ValidationTarget::ByDefinition { slot, choices });
+            }
         }
-        Ok(cross)
+        Ok(match original {
+            Some(true) => ValidationTarget::Parameters,
+            Some(false) => ValidationTarget::Result,
+            None => ValidationTarget::Invalid,
+        })
     }
 }

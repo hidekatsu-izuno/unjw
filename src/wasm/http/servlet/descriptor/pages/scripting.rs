@@ -853,6 +853,7 @@ impl Page<'_> {
 #[derive(Default)]
 pub(super) struct Sources {
     files: Vec<(String, String, Vec<u16>)>,
+    deferred_loop: bool,
     resolver_registration: Option<bool>,
     resolver_candidates: Vec<usize>,
 }
@@ -888,14 +889,8 @@ impl Sources {
         Ok(false)
     }
 
-    pub(super) fn deferred_loop(&mut self, path: &str) {
-        if !self.files.iter().any(|(_, name, _)| name == "DeferredLoop.java") {
-            self.files.push((
-                path.into(),
-                "DeferredLoop.java".into(),
-                include_str!("DeferredLoop.java").encode_utf16().collect(),
-            ));
-        }
+    pub(super) fn deferred_loop(&mut self) {
+        self.deferred_loop = true;
     }
 
     pub(super) fn add(
@@ -983,22 +978,21 @@ impl Sources {
         archive: &mut BinaryArchive<R>,
         classes: &mut BTreeMap<String, Vec<u8>>,
     ) -> Result<()> {
-        if self.files.is_empty() {
+        if self.files.is_empty() && !self.deferred_loop {
             return Ok(());
         }
         let release = crate::java::JavaVersion::from_release(archive.target_release())
             .context("unsupported JSP Java release")?;
         let mut cp = ClassPath::with_platform(release);
-        let deferred = self.files.iter().position(|(_, name, _)| name == "DeferredLoop.java");
         // Keep the full resolver chain reachable for application registrations,
         // including those in JSP declarations and scriptlets.
-        if deferred.is_some() {
+        if self.deferred_loop {
             self.scan_sources(release);
         }
         for (unit, entry) in super::application_classes(archive).1 {
             let name = archive.units()[unit].entries[entry].name.clone();
             let bytes = archive.read_entry(unit, entry)?;
-            if deferred.is_some()
+            if self.deferred_loop
                 && self.resolver_registration.is_none()
                 && resolver::in_class(&bytes)
             {
@@ -1006,17 +1000,19 @@ impl Sources {
             }
             cp.add_class_directory(&[(name, bytes)], release, false)?;
         }
-        if let Some(index) = deferred {
-            let reference = if self.resolver_registration == Some(true) {
-                include_str!("resolver/DeferredReference.java")
-            } else {
-                include_str!("DeferredReference.java")
-            };
-            self.files.push((
-                self.files[index].0.clone(),
-                "DeferredReference.java".into(),
-                reference.encode_utf16().collect(),
-            ));
+        if self.deferred_loop {
+            for (name, bytes) in emit::jsp::deferred::generate(
+                release.release(),
+                self.resolver_registration == Some(true),
+            )? {
+                if !self.files.is_empty() {
+                    cp.add_class_directory(&[(format!("{name}.class"), bytes.clone())], release, false)?;
+                }
+                ensure!(classes.insert(name.into(), bytes).is_none(), "duplicate JSP class {name}");
+            }
+            if self.files.is_empty() {
+                return Ok(());
+            }
         }
         // Compiler-only declaration. The implementation is a runtime builtin.
         let base:Vec<u16>="package unjw.internal; public abstract class HttpJspBase extends jakarta.servlet.http.HttpServlet implements jakarta.servlet.jsp.HttpJspPage { public void jspInit() {} public void jspDestroy() {} }".encode_utf16().collect();

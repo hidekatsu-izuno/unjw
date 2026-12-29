@@ -35,10 +35,7 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use unjw::wasm::archive_runtime::crypto as jca;
-use openssl::{
-    error::ErrorStack,
-    ssl::{Ssl, SslContext},
-};
+use openssl::ssl::{Ssl, SslContext};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::TcpStream,
@@ -78,8 +75,8 @@ pub(super) async fn until<F: Future>(
 
 const ALPN_HTTP_1_1: &[u8] = b"\x08http/1.1";
 const ALPN_HTTP_2_PREFERRED: &[u8] = b"\x02h2\x08http/1.1";
-static PLATFORM: LazyLock<Result<SslContext, ErrorStack>> =
-    LazyLock::new(|| tls::context(jca::TLS_1_2 | jca::TLS_1_3));
+static PLATFORM: LazyLock<Result<SslContext, Arc<io::Error>>> =
+    LazyLock::new(|| tls::context(jca::TLS_1_2 | jca::TLS_1_3).map_err(Arc::new));
 
 pub(super) type Driver = Pin<Box<dyn Future<Output = Result<(), Error>> + Send>>;
 

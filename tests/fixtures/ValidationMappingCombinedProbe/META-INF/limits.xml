@@ -1,0 +1,34 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingCombinedProbe$Limits">
+    <method name="accept">
+      <parameter type="java.lang.String">
+        <constraint annotation="jakarta.validation.constraints.NotBlank"/>
+        <constraint annotation="jakarta.validation.constraints.Size"><element name="min">2</element></constraint>
+        <constraint annotation="jakarta.validation.constraints.Pattern">
+          <element name="regexp">abc</element>
+          <element name="flags"><value>DOTALL</value><value>COMMENTS</value></element>
+        </constraint>
+        <constraint annotation="jakarta.validation.constraints.DecimalMax">
+          <element name="value">9.00</element><element name="inclusive">true</element>
+        </constraint>
+        <constraint annotation="jakarta.validation.constraints.Min"><element name="value">4294967297</element></constraint>
+      </parameter>
+    </method>
+  </bean>
+  <bean class="example.ValidationMappingCombinedProbe$Narrow">
+    <method name="accept">
+      <parameter type="java.lang.String">
+        <constraint annotation="jakarta.validation.constraints.NotBlank"/>
+        <constraint annotation="jakarta.validation.constraints.Size"><element name="min">3</element></constraint>
+        <constraint annotation="jakarta.validation.constraints.Pattern">
+          <element name="regexp">abc</element>
+          <element name="flags"><value>DOTALL</value><value>COMMENTS</value></element>
+        </constraint>
+        <constraint annotation="jakarta.validation.constraints.DecimalMax">
+          <element name="value">9.00</element><element name="inclusive">true</element>
+        </constraint>
+        <constraint annotation="jakarta.validation.constraints.Min"><element name="value">4294967297</element></constraint>
+      </parameter>
+    </method>
+  </bean>
+</constraint-mappings>

@@ -20,7 +20,7 @@ use unjw::wasm::archive_runtime::{
     self as abi, Import, SessionSettings,
     servlet_context_settings::{DEFAULT_TRACKING, TRACK_COOKIE, TRACK_URL},
 };
-use openssl::rand::rand_bytes;
+use crate::runtime_cli::entropy::rand_bytes;
 use wasmtime::{
     AsContextMut, Caller, EqRef, Extern, Linker, OwnedRooted, RootScope, Rooted, StructRef,
     TypedFunc, Val,

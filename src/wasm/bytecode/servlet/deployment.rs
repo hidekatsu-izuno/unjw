@@ -167,6 +167,9 @@ pub(in crate::wasm::bytecode) struct Plan {
     require_role_references: Option<u32>,
     require_protected_transport: Option<u32>,
     basic_authentication: Option<u32>,
+    // Only linked when the application can register a server module.
+    // Factory and context globals, plus the virtual removal call.
+    pub(in crate::wasm::bytecode) auth_module_stop: Option<(u32, u32, u32)>,
     basic_session: Option<(u32, u32)>,
     startup: Option<StartupOrder>,
     cdi_lifecycle: injection::event::Lifecycle,
@@ -626,6 +629,7 @@ impl Plan {
             require_role_references,
             require_protected_transport,
             basic_authentication,
+            auth_module_stop: None,
             basic_session,
             startup,
             cdi_lifecycle: injection::event::Lifecycle::link(linker)?,
@@ -1034,6 +1038,25 @@ impl Plan {
             code.push(W::Call(close));
         }
         self.listeners.stop(self.context.global, &mut code);
+        if let Some((factory, context, remove)) = self.auth_module_stop {
+            code.extend([
+                W::GlobalGet(factory),
+                W::RefIsNull,
+                W::I32Eqz,
+                W::If(BlockType::Empty),
+            ]);
+            remember_failure(
+                [W::GlobalGet(factory), W::GlobalGet(context), W::Call(remove)],
+                &mut code,
+            );
+            code.extend([
+                W::End,
+                W::RefNull(NULL_REF),
+                W::GlobalSet(factory),
+                W::RefNull(NULL_REF),
+                W::GlobalSet(context),
+            ]);
+        }
         if !self.cdi_lifecycle.stop.is_empty() {
             remember_failure(self.cdi_lifecycle.stop.iter().cloned(), &mut code);
         }

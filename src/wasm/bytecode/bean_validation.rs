@@ -49,6 +49,7 @@ mod sequence;
 mod sequence_default;
 mod violation;
 mod xml;
+mod xml_equal;
 
 use crate::wasm::bytecode::Code;
 
@@ -59,6 +60,11 @@ enum PathName {
 }
 
 const EMPTY: BlockType = BlockType::Empty;
+const DECIMAL_LIMIT: &str = "(Ljava/lang/String;)Ljava/math/BigDecimal;";
+const XML_PATTERN: &str = "(Ljava/lang/Object;II)Ljava/util/regex/Pattern;";
+const XML_FLAGS: &str = "(Ljava/lang/Object;I)[Ljakarta/validation/constraints/Pattern$Flag;";
+const XML_TEXT: &str = "(Ljava/lang/Object;ILjava/lang/String;)Ljava/lang/String;";
+const XML_EQUAL: &str = "(Ljava/lang/Object;IIZZ)Z";
 const XML_INTEGER: &str = "(Ljava/lang/Object;II)I";
 const STRING: &str = "()Ljava/lang/String;";
 const OBJECT: &str = "()Ljava/lang/Object;";
@@ -498,10 +504,10 @@ pub(super) enum Method {
     Configure,
     BuildFactory,
     FactoryInterpolator,
-    EmptyValue,
     Subscript,
     BundleIndex,
     CustomInterpolate,
+    ViolationInterpolate,
     DefaultInterpolate(bool),
     FactoryClock,
     FactoryTraversable,
@@ -514,7 +520,12 @@ pub(super) enum Method {
     Equality(bool),
     GetDescriptor,
     LookupDescriptor(bool),
+    DecimalLimit,
+    XmlFlags,
+    XmlPattern,
+    XmlText,
     XmlInteger,
+    XmlEqual,
     Executable(executable::Query),
     Info(index::info::Query),
     Find(finder::Query),
@@ -601,6 +612,7 @@ impl Method {
         (Interpolator|DefaultInterpolator,"interpolate",CALLBACK)=>Self::DefaultInterpolate(false),
         (Interpolator|DefaultInterpolator,"interpolate",EXPLICIT)=>Self::DefaultInterpolate(true),
         (DefaultInterpolator,"unjwBundle",BUNDLE)=>Self::BundleIndex,
+        (Engine,"unjwViolationInterpolate",messages::VIOLATION_TEMPLATE)=>Self::ViolationInterpolate,
         (Engine,"unjwCustomInterpolate",CUSTOM)=>Self::CustomInterpolate,
         (ConfigurationImpl,"unjwBaseFactory",FACTORY)=>Self::BaseBootstrap,
         (Configuration|ConfigurationImpl,"getBootstrapConfiguration","()Ljakarta/validation/BootstrapConfiguration;")=>Self::ReadBootstrap,
@@ -622,7 +634,12 @@ impl Method {
         (Factory|BuiltinFactory,"getMessageInterpolator","()Ljakarta/validation/MessageInterpolator;")=>Self::FactoryInterpolator,
         (InterpolationContext|MessageContext,"getValidatedValue","()Ljava/lang/Object;")=>Self::Get(MessageContext,0),
         (InterpolationContext|MessageContext|Violation|Failure,"getConstraintDescriptor","()Ljakarta/validation/metadata/ConstraintDescriptor;")=>Self::GetDescriptor,
+        (DescriptorImpl,"unjwDecimalLimit",DECIMAL_LIMIT)=>Self::DecimalLimit,
+        (DescriptorImpl,"unjwXmlFlags",XML_FLAGS)=>Self::XmlFlags,
+        (DescriptorImpl,"unjwXmlPattern",XML_PATTERN)=>Self::XmlPattern,
+        (DescriptorImpl,"unjwXmlText",XML_TEXT)=>Self::XmlText,
         (DescriptorImpl,"unjwXmlInteger",XML_INTEGER)=>Self::XmlInteger,
+        (DescriptorImpl,"unjwXmlEqual",XML_EQUAL)=>Self::XmlEqual,
         (DescriptorImpl,"unjwDescriptor",DESCRIPTOR_LOOKUP)=>Self::LookupDescriptor(false),
         (DescriptorImpl,"unjwExecutableDescriptor",DESCRIPTOR_LOOKUP)=>Self::LookupDescriptor(true),
         (Descriptor|DescriptorImpl,"getAnnotation","()Ljava/lang/annotation/Annotation;")=>Self::Get(DescriptorImpl,0),
@@ -725,7 +742,6 @@ impl Method {
         (MethodNode|MethodSegment|ConstructorNode|ConstructorSegment,"getParameterTypes","()Ljava/util/List;")=>Self::NodeField(3),
         (ParameterNode|ParameterSegment,"getParameterIndex","()I")=>Self::NodeField(3),
         (Engine,"unjwSubscript",SUBSCRIPT)=>Self::Subscript,
-        (Engine,"unjwEmptyValue","(Ljava/lang/Object;)Z")=>Self::EmptyValue,
         (Engine,"unjwEmail",EMAIL)=>Self::EmailAddress,
         (Engine,"unjwCheck",SCAN)=>Self::Scan,
         (Engine,"unjwInterpolate",INTERPOLATE)=>Self::Interpolate,
@@ -775,15 +791,19 @@ impl Method {
     pub(super) fn access(self) -> u16 {
         match self {
             Self::Abstract(args) => PUBLIC | ABSTRACT | if args { VARARGS } else { 0 },
-            Self::EmptyValue
-            | Self::Subscript
+            Self::Subscript
             | Self::ApplyMappings
             | Self::BundleIndex
             | Self::ByProvider
             | Self::ByDefault
             | Self::Bootstrap
             | Self::BaseBootstrap
+            | Self::DecimalLimit
+            | Self::XmlFlags
+            | Self::XmlPattern
+            | Self::XmlText
             | Self::XmlInteger
+            | Self::XmlEqual
             | Self::LookupDescriptor(_)
             | Self::EmailAddress => PUBLIC | STATIC,
             Self::Validate(_)
@@ -927,10 +947,10 @@ impl Method {
                 locals.push(ValType::I32);
                 messages::subscript(class, l, &mut c)?;
             }
-            Self::EmptyValue => messages::empty_value(l, &mut c)?,
             Self::BundleIndex => {
                 messages::Messages::bundle(None, l, &mut c, &mut locals)?;
             }
+            Self::ViolationInterpolate => locals = messages::callback::violation(l, &mut c)?,
             Self::CustomInterpolate => locals = messages::callback::invoke(l, &mut c)?,
             Self::DefaultInterpolate(explicit) => {
                 locals = messages::callback::delegate(explicit, l, &mut c)?
@@ -1006,7 +1026,12 @@ impl Method {
             }
             Self::Find(query) => locals = finder::emit(query, class, l, &mut c)?,
             Self::Info(query) => locals = index::info::emit(query, class, l, &mut c)?,
+            Self::DecimalLimit => locals = rules::decimal_limit(l, &mut c)?,
+            Self::XmlFlags => locals = rules::xml_flags(l, &mut c)?,
+            Self::XmlPattern => locals = rules::xml_pattern(l, &mut c)?,
+            Self::XmlText => locals = index::xml_text(l, &mut c)?,
             Self::XmlInteger => locals = index::xml_integer(l, &mut c)?,
+            Self::XmlEqual => locals = xml_equal::xml_equal(l, &mut c)?,
             Self::LookupDescriptor(exec) => {
                 locals = custom::metadata::emit(class, exec, l, &mut c)?
             }

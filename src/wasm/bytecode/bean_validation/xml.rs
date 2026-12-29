@@ -310,6 +310,38 @@ pub(super) fn apply<R: Read + Seek>(
             c.extend([W::ArraySet(array), W::End]);
         }
     }
+    // A composed descriptor can combine deployment and programmatic
+    // definitions. Its own ID cannot identify the defaults of every child.
+    // Reserve null for deployment defaults and use an explicit empty mask
+    // when ignoreXmlConfiguration disables them all.
+    let catalog = index::mappings::catalog(l)?;
+    if catalog.definition_defaults.contains(&true) && catalog.definition_defaults.contains(&false) {
+        let bytes = l.classes.load("[B")?;
+        let array = l.classes.load("[Ljava/lang/Object;")?;
+        let len = catalog.positions.len()
+            + catalog.member_defaults.len()
+            + catalog.definition_defaults.len()
+            + catalog.bound_bytes
+            + catalog.rule_bytes;
+        c.extend([
+            W::Else,
+            W::LocalGet(1),
+            cast(factory),
+            W::I32Const(len as i32),
+            W::ArrayNewDefault(bytes),
+            W::RefNull(NULL_REF),
+            W::RefNull(NULL_REF),
+            W::RefNull(NULL_REF), // lazy factory-local XML pattern cache
+            W::ArrayNewFixed {
+                array_type_index: array,
+                array_size: 4,
+            },
+            W::StructSet {
+                struct_type_index: factory,
+                field_index: 11,
+            },
+        ]);
+    }
     c.push(W::End);
     Ok(())
 }

@@ -2,6 +2,7 @@
 //! feeds metadata queries and validation, including calls via a base Method.
 use super::*;
 use crate::java::classfile::{PRIVATE, PROTECTED, PUBLIC};
+use custom::Condition;
 
 pub(super) fn merge<R: Read + Seek>(methods: &mut [Executable], l: &mut Linker<R>) -> Result<()> {
     let mut signatures = std::collections::HashMap::new();
@@ -60,9 +61,9 @@ fn visible(parent: &Executable, child: &Executable) -> bool {
     accessible(parent.access, &parent.owner, &child.owner)
 }
 
-fn accessible(access: u16, parent: &str, child: &str) -> bool {
-    access & (PUBLIC | PROTECTED) != 0
-        || parent.rsplit_once('/').map(|p| p.0) == child.rsplit_once('/').map(|p| p.0)
+pub(super) fn accessible(access: u16, parent: &str, child: &str) -> bool {
+    use crate::wasm::bytecode::classes::package;
+    access & (PUBLIC | PROTECTED) != 0 || package(parent) == package(child)
 }
 
 impl Part {
@@ -133,7 +134,7 @@ pub(in crate::wasm::bytecode::bean_validation) struct Hierarchy {
 impl Hierarchy {
     pub(in crate::wasm::bytecode::bean_validation) fn record<R: Read + Seek>(
         &mut self,
-        file: &crate::java::classfile::ClassFile,
+        file: &std::rc::Rc<crate::java::classfile::ClassFile>,
         l: &mut Linker<R>,
     ) {
         self.bridges.extend(
@@ -289,21 +290,35 @@ impl Hierarchy {
 
     pub(super) fn check<R: Read + Seek>(
         &self,
-        methods: &[Executable],
+        plain: &[Executable],
+        configured: &[Executable],
         l: &mut Linker<R>,
         registry: &mut custom::Registry,
     ) -> Result<()> {
+        // Keep one entry per source declaration. An annotation may be
+        // restored independently of an XML choice on a parent or child.
+        let catalog = mappings::catalog(l)?;
         let mut declarations = std::collections::HashMap::new();
-        for m in methods.iter().filter(|m| !m.ctor) {
-            declarations
-                .entry((m.owner.as_str(), m.name.as_str()))
-                .or_insert_with(Vec::new)
-                .push(m);
-        }
-        for m in methods {
-            if m.ctor || m.access & PRIVATE != 0 {
-                continue;
+        let mut candidates = Vec::new();
+        for (methods, xml) in [(plain, false), (configured, true)] {
+            for m in methods {
+                if m.ctor || m.access & PRIVATE != 0 {
+                    continue;
+                }
+                let slot = m.xml_slot(&catalog);
+                if xml && slot.is_none() {
+                    continue;
+                }
+                let gate = (slot.is_some() || catalog.annotation_suppressed.contains(&m.owner))
+                    .then(|| (m.owner.clone(), slot, if xml { m.xml_choice } else { 0 }));
+                declarations
+                    .entry((m.owner.as_str(), m.name.as_str()))
+                    .or_insert_with(Vec::new)
+                    .push(candidates.len());
+                candidates.push((m, gate));
             }
+        }
+        for &(m, ref gate) in &candidates {
             let preconditions = m.cross.constrained() || m.params.iter().any(Part::constrained);
             let cascade = m.result.rules.iter().any(|r| r.descriptor == VALID);
             if !preconditions && !cascade {
@@ -331,20 +346,46 @@ impl Hierarchy {
                     if base && receiver != m.owner {
                         continue;
                     }
-                    let inherited = declarations
+                    let inherited: Vec<_> = declarations
                         .get(&(owner, m.name.as_str()))
                         .into_iter()
                         .flatten()
-                        .find(|n| {
-                            m.signatures()
-                                .any(|args| n.params.iter().map(|p| &p.ty).eq(args))
+                        .map(|&i| &candidates[i])
+                        .filter(|(n, _)| {
+                            base && visible(n, m)
+                                && m.signatures()
+                                    .any(|args| n.params.iter().map(|p| &p.ty).eq(args))
+                        })
+                        .collect();
+                    let mut conflict =
+                        |require_parent: bool,
+                         definition,
+                         matches: &dyn Fn(&Executable) -> Condition| {
+                            // For duplicate cascades a matching parent triggers
+                            // the error. For preconditions it exempts the override.
+                            let matched = Condition::any(inherited.iter().map(|(n, parent)| {
+                                Condition::all([
+                                    parent
+                                        .clone()
+                                        .map_or(Condition::Fixed(true), Condition::Declaration),
+                                    matches(n),
+                                ])
+                            }));
+                            registry.invalid_override(
+                                receiver,
+                                gate.clone(),
+                                definition,
+                                if require_parent {
+                                    matched
+                                } else {
+                                    matched.negate()
+                                },
+                            );
+                        };
+                    if cascade && base {
+                        conflict(true, None, &|n| {
+                            Condition::Fixed(n.result.rules.iter().any(|r| r.descriptor == VALID))
                         });
-                    if cascade
-                        && base
-                        && inherited
-                            .is_some_and(|n| n.result.rules.iter().any(|r| r.descriptor == VALID))
-                    {
-                        registry.invalid.insert(m.owner.clone());
                     }
                     if !preconditions {
                         continue;
@@ -362,14 +403,34 @@ impl Hierarchy {
                     }) {
                         continue;
                     }
-                    if !base
-                        || !inherited.is_some_and(|n| {
-                            n.cross.same_rules(&m.cross)
-                                && n.params.iter().zip(&m.params).all(|(a, b)| a.same_rules(b))
-                        })
-                    {
-                        registry.invalid.insert(receiver.to_owned());
+                    // An override may acquire a precondition only when a
+                    // factory switches a method constraint to PARAMETERS.
+                    // Keep a return-only factory valid for the same class.
+                    for case in &m.cross.cases {
+                        for choice in case.target_choices() {
+                            conflict(false, Some(choice), &|n| {
+                                Condition::Fixed(n.cross.cases.iter().any(|other| {
+                                    other.target_choices().any(|target| target == choice)
+                                        && case.rules.iter().all(|r| {
+                                            other.rules.iter().any(|s| s.annotation == r.annotation)
+                                        })
+                                }))
+                            });
+                        }
                     }
+                    if m.cross.rules.is_empty()
+                        && m.cross.targets.is_empty()
+                        && !m.params.iter().any(Part::constrained)
+                    {
+                        continue;
+                    }
+                    conflict(false, None, &|n| {
+                        Condition::all(
+                            std::iter::once(n.cross.same_rules(&m.cross)).chain(
+                                n.params.iter().zip(&m.params).map(|(a, b)| a.same_rules(b)),
+                            ),
+                        )
+                    });
                 }
             }
         }
@@ -378,21 +439,24 @@ impl Hierarchy {
 }
 
 impl Part {
-    fn same_rules(&self, other: &Self) -> bool {
-        // Override legality compares the annotations as declared, before
-        // inherited interface groups are added for the receiving bean.
-        let same = |left: &[Rule], right: &[Rule]| {
-            left.len() == right.len()
-                && left
-                    .iter()
-                    .all(|r| right.iter().any(|s| s.annotation == r.annotation))
-        };
-        same(&self.rules, &other.rules)
-            && self.targets.len() == other.targets.len()
-            && self.targets.iter().all(|t| {
-                other.targets.iter().any(|u| {
-                    t.steps == u.steps && t.ty == u.ty && same(&t.constraints, &u.constraints)
-                })
-            })
+    fn same_rules(&self, other: &Self) -> Condition {
+        if self.targets.len() != other.targets.len() {
+            return Condition::Fixed(false);
+        }
+        Condition::all(
+            std::iter::once(Condition::same_rules(&self.rules, &other.rules)).chain(
+                self.targets.iter().map(|target| {
+                    Condition::any(
+                        other
+                            .targets
+                            .iter()
+                            .filter(|other| target.steps == other.steps && target.ty == other.ty)
+                            .map(|other| {
+                                Condition::same_rules(&target.constraints, &other.constraints)
+                            }),
+                    )
+                }),
+            ),
+        )
     }
 }

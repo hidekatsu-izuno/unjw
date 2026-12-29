@@ -1,6 +1,7 @@
 package example;
 import jakarta.validation.*;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraintvalidation.*;
 import jakarta.validation.metadata.ConstraintDescriptor;
 import java.lang.annotation.*;
 import java.util.*;
@@ -29,7 +30,47 @@ public class ValidationMappingDefinitionProbe {
         Class<?>[] groups() default {};
         Class<? extends Payload>[] payload() default {};
     }
-    @Composite @Allowed @Size(min=2)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Constraint(validatedBy=Pass.class)
+    public @interface Extra {
+        String message() default "extra";
+        Class<?>[] groups() default {};
+        Class<? extends Payload>[] payload() default {};
+    }
+    public static class Pass implements ConstraintValidator<Extra,String> {
+        public boolean isValid(String s, ConstraintValidatorContext ctx) { return true; }
+    }
+    public static class Fail implements ConstraintValidator<Extra,String> {
+        public boolean isValid(String s, ConstraintValidatorContext ctx) { return false; }
+    }
+    @Extra @ReportAsSingleViolation @Retention(RetentionPolicy.RUNTIME)
+    @Constraint(validatedBy={})
+    public @interface OnlyExtra {
+        String message() default "only";
+        Class<?>[] groups() default {};
+        Class<? extends Payload>[] payload() default {};
+    }
+    public static class Additional {
+        String text = "test";
+    }
+    public static class Methods {
+        @OnlyExtra String grouped = "test";
+        public @Extra String echo(@Extra String input) { return input; }
+    }
+    static void checkAlternatives(Validator v) throws Exception {
+        Methods target = new Methods();
+        var descriptor = v.getConstraintsForClass(Methods.class).getConstraintsForMethod("echo", String.class);
+        System.out.println(names(descriptor.getParameterDescriptors().get(0).getConstraintDescriptors().iterator().next())
+            + "/" + names(descriptor.getReturnValueDescriptor().getConstraintDescriptors().iterator().next()));
+        var method = Methods.class.getMethod("echo", String.class);
+        var exec = v.forExecutables();
+        System.out.println(exec.validateParameters(target, method, new Object[]{"test"}).size()
+            + "/" + exec.validateReturnValue(target, method, "test").size());
+        for (var violation : v.validate(target)) {
+            System.out.println(violation.getMessage() + "/" + tree(violation.getConstraintDescriptor()));
+        }
+    }
+    @Composite @Allowed @Size(min=2) @Extra
     @ReportAsSingleViolation
     @Retention(RetentionPolicy.RUNTIME)
     @Constraint(validatedBy={})
@@ -185,6 +226,177 @@ public class ValidationMappingDefinitionProbe {
             }
         }
     }
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Constraint(validatedBy=CheckOutput.class)
+    public @interface Inspect {
+        String message() default "inspect";
+        Class<?>[] groups() default {};
+        Class<? extends Payload>[] payload() default {};
+    }
+    public static class CheckOutput implements ConstraintValidator<Inspect,Object[]> {
+        public boolean isValid(Object[] values, ConstraintValidatorContext ctx) {
+            return values.length == 2;
+        }
+    }
+    @SupportedValidationTarget(ValidationTarget.PARAMETERS)
+    public static class CheckInputs implements ConstraintValidator<Inspect,Object[]> {
+        public boolean isValid(Object[] values, ConstraintValidatorContext ctx) {
+            return values.length == 2;
+        }
+    }
+    public static class Endpoint {
+        @Inspect public Object[] handle(String value) { throw new AssertionError(); }
+    }
+    public static class BaseEndpoint {
+        public Object[] handle(String value) { throw new AssertionError(); }
+    }
+    public static class OverrideEndpoint extends BaseEndpoint {
+        @Override @Inspect public Object[] handle(String value) { throw new AssertionError(); }
+    }
+    public static class NoInputs {
+        String label;
+        @Inspect public Object[] handle() { throw new AssertionError(); }
+    }
+    static void targetSelection() throws Exception {
+        String xml = """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <default-package>example</default-package>
+              <constraint-definition annotation="ValidationMappingDefinitionProbe$Inspect">
+                <validated-by include-existing-validators="false">
+                  <value>ValidationMappingDefinitionProbe$CheckInputs</value>
+                </validated-by>
+              </constraint-definition>
+            </constraint-mappings>
+            """;
+        String selected = """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <default-package>example</default-package>
+              <bean class="ValidationMappingDefinitionProbe$NoInputs" ignore-annotations="false">
+                <field name="label"><constraint annotation="jakarta.validation.constraints.NotNull"/></field>
+                <method name="handle" ignore-annotations="true">
+                  <return-value><constraint annotation="jakarta.validation.constraints.NotNull"/></return-value>
+                </method>
+              </bean>
+            </constraint-mappings>
+            """;
+        String omitted = selected.substring(0, selected.indexOf("<method")) + selected.substring(selected.indexOf("</bean>"));
+        for (String member : new String[]{selected, omitted, selected}) {
+            try (var factory = Validation.byDefaultProvider().configure()
+                    .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
+                    .addMapping(new ByteArrayInputStream(member.getBytes(StandardCharsets.UTF_8)))
+                    .buildValidatorFactory()) {
+                var v = factory.getValidator();
+                try {
+                    var d = v.getConstraintsForClass(NoInputs.class).getConstraintsForMethod("handle");
+                    System.out.println("selected=" + d.getReturnValueDescriptor().getConstraintDescriptors()
+                        .iterator().next().getAnnotation().annotationType().getSimpleName() + "/"
+                        + v.forExecutables().validateReturnValue(new NoInputs(), NoInputs.class.getMethod("handle"), null).size());
+                } catch (ConstraintDeclarationException expected) {
+                    System.out.println("selected=invalid");
+                }
+            }
+        }
+        try (var normal = Validation.buildDefaultValidatorFactory();
+             var switched = Validation.byDefaultProvider().configure()
+                 .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).buildValidatorFactory()) {
+            var endpoint = new Endpoint();
+            var method = Endpoint.class.getMethod("handle", String.class);
+            for (var factory : new ValidatorFactory[]{normal, switched, normal}) {
+                var v = factory.getValidator();
+                var d = v.getConstraintsForClass(Endpoint.class).getConstraintsForMethod("handle", String.class);
+                System.out.println("targets=" + d.hasConstrainedParameters() + "/" + d.hasConstrainedReturnValue()
+                    + "/" + d.getCrossParameterDescriptor().getConstraintDescriptors().size()
+                    + "/" + d.getReturnValueDescriptor().getConstraintDescriptors().size());
+                report(v.forExecutables().validateParameters(endpoint, method, new Object[]{"x"}));
+                report(v.forExecutables().validateReturnValue(endpoint, method, new Object[]{"x"}));
+                try {
+                    System.out.println("override=" + v.getConstraintsForClass(OverrideEndpoint.class)
+                        .getConstraintsForMethod("handle", String.class).hasConstrainedReturnValue());
+                } catch (ConstraintDeclarationException expected) {
+                    System.out.println("invalid override");
+                }
+                try {
+                    System.out.println("no args=" + v.getConstraintsForClass(NoInputs.class)
+                        .getConstraintsForMethod("handle").hasConstrainedReturnValue());
+                } catch (ConstraintDeclarationException expected) {
+                    System.out.println("invalid target");
+                }
+            }
+        }
+    }
+    static void additional() throws Exception {
+        String xml = """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <default-package>example</default-package>
+              <bean class="ValidationMappingDefinitionProbe$Additional">
+                <field name="text"><constraint annotation="ValidationMappingDefinitionProbe$Extra"/></field>
+              </bean>
+              <constraint-definition annotation="ValidationMappingDefinitionProbe$Extra">
+                <validated-by include-existing-validators="false">
+                  <value>ValidationMappingDefinitionProbe$Fail</value>
+                </validated-by>
+              </constraint-definition>
+            </constraint-mappings>
+            """;
+        String alternative = """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <default-package>example</default-package>
+              <constraint-definition annotation="ValidationMappingDefinitionProbe$Extra">
+                <validated-by include-existing-validators="false">
+                  <value>ValidationMappingDefinitionProbe$Pass</value>
+                </validated-by>
+              </constraint-definition>
+            </constraint-mappings>
+            """;
+        byte[] bytes = xml.getBytes(StandardCharsets.UTF_8);
+        byte[] passing = alternative.getBytes(StandardCharsets.UTF_8);
+        String bean = xml.substring(0, xml.indexOf("<constraint-definition")) + "</constraint-mappings>";
+        try (var failed = Validation.byDefaultProvider().configure()
+                 .addMapping(new ByteArrayInputStream(bytes)).buildValidatorFactory();
+             var passed = Validation.byDefaultProvider().configure()
+                 .addMapping(new ByteArrayInputStream(passing))
+                 .addMapping(new ByteArrayInputStream(bean.getBytes(StandardCharsets.UTF_8))).buildValidatorFactory()) {
+            for (var f : new ValidatorFactory[]{failed, passed, failed}) {
+                var v = f.getValidator();
+                var d = v.getConstraintsForClass(Additional.class).getConstraintsForProperty("text")
+                    .getConstraintDescriptors().iterator().next();
+                System.out.println("alternative=" + names(d) + "/" + v.validate(new Additional()).size());
+                checkAlternatives(v);
+                combined(f);
+            }
+        }
+        try (var f = Validation.byDefaultProvider().configure()
+                .addMapping(new ByteArrayInputStream(bytes))
+                .addMapping(new ByteArrayInputStream(passing)).buildValidatorFactory()) {
+            throw new AssertionError("conflicting validator lists accepted");
+        } catch (ValidationException expected) {
+            System.out.println("alternatives rejected together");
+        }
+        for (boolean ignore : new boolean[]{false, true}) {
+            var config = Validation.byDefaultProvider().configure();
+            if (ignore) config.ignoreXmlConfiguration();
+            config.addMapping(new ByteArrayInputStream(bytes));
+            try (var factory = config.buildValidatorFactory()) {
+                report(factory.getValidator().validate(new Additional()));
+                combined(factory);
+            }
+        }
+        // Supply only the definition, with no bean mapping.
+        String definition = xml.substring(0, xml.indexOf("<bean")) + xml.substring(xml.indexOf("<constraint-definition"));
+        var config = Validation.byDefaultProvider().configure();
+        config.addMapping(new ByteArrayInputStream(definition.getBytes(StandardCharsets.UTF_8)));
+        try (var factory = config.buildValidatorFactory()) {
+            report(factory.getValidator().validate(new Additional()));
+            combined(factory);
+        }
+        config.addMapping(new ByteArrayInputStream(bytes));
+        try (var factory = config.buildValidatorFactory()) {
+            throw new AssertionError("duplicate validator definition accepted");
+        } catch (ValidationException expected) {
+            System.out.println("duplicate rejected");
+        }
+    }
     public static void main(String[] args) throws Exception {
         try (var f=Validation.buildDefaultValidatorFactory();
              var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()) {
@@ -193,6 +405,12 @@ public class ValidationMappingDefinitionProbe {
             combined(f);
             combined(g);
             subsets();
+            additional();
+            targetSelection();
+            checkAlternatives(f.getValidator());
+            checkAlternatives(g.getValidator());
+            report(f.getValidator().validate(new Additional()));
+            report(g.getValidator().validate(new Additional()));
             combined(f);
             combined(g);
             check(f.usingContext().getValidator());

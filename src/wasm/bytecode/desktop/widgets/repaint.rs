@@ -62,10 +62,10 @@ impl Op {
                 ]);
                 full(l, c)?;
                 c.extend([Else, LocalGet(2), I32Const(SOME), I32And, If(E)]);
-                // Cache the incremental image settings per application. An
-                // enabled rate of zero requests immediate repaint.
-                let initialized = l.global(Value::Int);
-                let rate = l.global(Value::Int);
+                // One guest-wide word. Zero is uninitialized, one disables
+                // incremental updates, and !delay encodes every nonnegative
+                // Java int, including immediate repaint and Integer.MAX_VALUE.
+                let rate = l.builtin_global("java/awt/Component/incrementalRepaint", Value::Int);
                 let property = static_call(
                     class,
                     Builtin::System,
@@ -74,7 +74,7 @@ impl Op {
                     l,
                 )?;
                 c.extend([
-                    GlobalGet(initialized),
+                    GlobalGet(rate),
                     I32Eqz,
                     If(E),
                     literal("awt.image.incrementaldraw", l),
@@ -87,7 +87,7 @@ impl Op {
                         "(Ljava/lang/Object;)Z",
                         l,
                     )?),
-                    If(E),
+                    If(BlockType::Result(ValType::I32)),
                     literal("awt.image.redrawrate", l),
                     literal("100", l),
                     Call(property),
@@ -98,27 +98,28 @@ impl Op {
                         "(Ljava/lang/String;)I",
                         l,
                     )?),
+                    // The x coordinate is unused for a full repaint.
+                    LocalTee(3),
+                    I32Const(0),
+                    LocalGet(3),
+                    I32Const(0),
+                    I32GeS,
+                    Select,
+                    I32Const(-1),
+                    I32Xor,
+                    Else,
+                    I32Const(1),
+                    End,
                     GlobalSet(rate),
+                    End,
                     GlobalGet(rate),
                     I32Const(0),
                     I32LtS,
                     If(E),
-                    I32Const(0),
-                    GlobalSet(rate),
-                    End,
-                    Else,
-                    I32Const(-1),
-                    GlobalSet(rate),
-                    End,
-                    I32Const(1),
-                    GlobalSet(initialized),
-                    End,
-                    GlobalGet(rate),
-                    I32Const(0),
-                    I32GeS,
-                    If(E),
                     LocalGet(0),
                     GlobalGet(rate),
+                    I32Const(-1),
+                    I32Xor,
                     I64ExtendI32S,
                 ]);
                 full(l, c)?;

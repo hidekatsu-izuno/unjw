@@ -224,14 +224,7 @@ impl Method {
                 I32Const(i32::MAX),
                 StructNew(l.builtin_instance(Builtin::Desktop(Rectangle))),
             ]),
-            Self::Configuration => {
-                get(0, c);
-                c.extend([
-                    Call(virtual_call(BI, "getColorModel", MODEL, l)?),
-                    RefNull(NULL_REF),
-                    StructNew(l.builtin_instance(Builtin::Desktop(BufferConfig))),
-                ]);
-            }
+            Self::Configuration => return device::configuration(class, l, c),
             Self::Device => {
                 get(1, c);
                 c.extend([

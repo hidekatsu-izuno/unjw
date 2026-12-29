@@ -13,6 +13,7 @@ pub(in crate::wasm::bytecode) struct Resource {
     pub(super) class: u32,
     pub(super) name: String,
     extended_parameters: bool,
+    context_mask: u8,
     pub(super) methods: Vec<(u32, MethodRef)>,
 }
 
@@ -47,7 +48,11 @@ pub(super) fn candidates<R: Read + Seek>(l: &mut Linker<R>, strict: bool) -> Opt
         }
         let class = l.classes.load(&name).ok()?;
         let mut methods = Vec::new();
-        let mut extended_parameters = false;
+        let mut context_mask = 0;
+        let mut extended_parameters = !file
+            .runtime_annotations(|d| d == "Ljakarta/ws/rs/Encoded;")
+            .ok()?
+            .is_empty();
         let mut seen = BTreeSet::new();
         let mut defaults = BTreeSet::new();
         let mut pending = vec![file];
@@ -102,14 +107,20 @@ pub(super) fn candidates<R: Read + Seek>(l: &mut Linker<R>, strict: bool) -> Opt
                 if strict && m.access & (STATIC | ABSTRACT) != 0 {
                     return None;
                 }
+                let params = owner
+                    .runtime_parameter_annotations(&m.name, &m.descriptor)
+                    .ok()?;
+                if let Some(attrs) = &params {
+                    let (types, _) = crate::wasm::dynamic_class::method_signature(&m.descriptor)?;
+                    for (ty, attrs) in types.into_iter().zip(attrs) {
+                        context_mask |= contexts::kind(ty, attrs);
+                    }
+                }
                 if !extended_parameters {
-                    extended_parameters = owner
-                        .runtime_parameter_annotations(&m.name, &m.descriptor)
-                        .ok()?
-                        .into_iter()
-                        .flatten()
-                        .flatten()
-                        .any(|a| {
+                    extended_parameters = annotations
+                        .iter()
+                        .any(|a| a.descriptor == "Ljakarta/ws/rs/Encoded;")
+                        || params.into_iter().flatten().flatten().any(|a| {
                             matches!(
                                 a.descriptor.as_str(),
                                 "Ljakarta/ws/rs/MatrixParam;"
@@ -141,6 +152,7 @@ pub(super) fn candidates<R: Read + Seek>(l: &mut Linker<R>, strict: bool) -> Opt
             class,
             methods,
             extended_parameters,
+            context_mask,
         });
     }
     Some(routes)
@@ -162,14 +174,12 @@ pub(super) fn extended_parameters<R: Read + Seek>(l: &mut Linker<R>) -> bool {
     }
 }
 
-pub(super) fn uses_events<R: Read + Seek>(l: &mut Linker<R>) -> bool {
+pub(super) fn context_mask<R: Read + Seek>(l: &mut Linker<R>) -> Result<u8> {
     match plan(l).as_ref() {
-        Dispatch::Reflect => true,
-        Dispatch::Known(resources) => resources.iter().any(|r| {
-            r.methods
-                .iter()
-                .any(|(_, m)| m.descriptor.contains("/ws/rs/sse/"))
-        }),
+        Dispatch::Reflect => Ok(u8::MAX),
+        Dispatch::Known(resources) => Ok(resources
+            .iter()
+            .fold(injection::context_mask(l)?, |mask, r| mask | r.context_mask)),
     }
 }
 

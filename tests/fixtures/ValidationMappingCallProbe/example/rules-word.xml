@@ -1,0 +1,7 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingCallProbe$First">
+    <field name="resource">
+      <constraint annotation="jakarta.validation.constraints.NotBlank"/>
+    </field>
+  </bean>
+</constraint-mappings>

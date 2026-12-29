@@ -8,9 +8,13 @@ api="$repo/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-ap
 tomcat="$repo/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-javac --release 17 -cp "$weld:$api:$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletValidationHierarchyProbe.java
+javac --release 17 -cp "$weld:$api:$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletValidationHierarchyProbe.java \
+    tests/fixtures/ServletValidationHierarchyProbe/other/PackageBase.java
+services="$work/app/WEB-INF/classes/META-INF/services"
+mkdir -p "$services"
+printf '%s\n' 'probe.ServletValidationHierarchyProbe$Extension' >"$services/jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension"
 jar cf "$work/app.war" -C "$work/app" .
-expected='null/null/violation/null/violation/violation/ValidationException/ValidationException/violation/violation/valid/6'
+expected='null/null/violation/null/violation/violation/ValidationException/ValidationException/violation/violation/valid/violation/violation/overload/valid/null/violation/null/null/violation/violation/violation/violation/null/null/false/6'
 printf '%s\n' "$expected" "$expected" >"$work/expected"
 cli=target/debug/unjw
 for mode in core component; do

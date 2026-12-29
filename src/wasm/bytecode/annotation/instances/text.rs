@@ -66,10 +66,10 @@ impl Instances {
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
         depth: usize,
-        integers: &[(&str, u32)],
+        runtime_values: &[(&str, u32)],
     ) -> Result<()> {
         let mut text = Text::default();
-        if !integers.is_empty() && linker.classes.target_release() >= 21 {
+        if !runtime_values.is_empty() && linker.classes.target_release() >= 21 {
             text.concat = Some(virtual_call(
                 Builtin::String,
                 "concat",
@@ -77,7 +77,7 @@ impl Instances {
                 linker,
             )?);
         }
-        self.annotation_text(owner, annotation, linker, &mut text, depth, integers)?;
+        self.annotation_text(owner, annotation, linker, &mut text, depth, runtime_values)?;
         text.emit(linker, code)
     }
 
@@ -88,7 +88,7 @@ impl Instances {
         linker: &mut Linker<R>,
         text: &mut Text,
         depth: usize,
-        integers: &[(&str, u32)],
+        runtime_values: &[(&str, u32)],
     ) -> Result<()> {
         ensure!(depth < 128, "recursive annotation element defaults");
         let release = linker.classes.target_release();
@@ -104,7 +104,67 @@ impl Instances {
                 text.push(&element.name);
                 text.push("=");
             }
-            if let Some((_, slot)) = integers.iter().find(|(name, _)| *name == element.name) {
+            if let Some((_, slot)) = runtime_values
+                .iter()
+                .find(|(name, _)| *name == element.name)
+            {
+                if element.descriptor == "[Ljakarta/validation/constraints/Pattern$Flag;" {
+                    text.flush(linker);
+                    text.parts.extend([
+                        W::LocalGet(*slot),
+                        W::Call(crate::wasm::bytecode::instant::static_call(
+                            0,
+                            Builtin::Streams(crate::wasm::bytecode::streams::Class::Arrays),
+                            "toString",
+                            "([Ljava/lang/Object;)Ljava/lang/String;",
+                            linker,
+                        )?),
+                    ]);
+                    // Enum names cannot contain brackets.
+                    if release != 8 {
+                        let replace = virtual_call(
+                            Builtin::String,
+                            "replace",
+                            "(CC)Ljava/lang/String;",
+                            linker,
+                        )?;
+                        for (from, to) in [(b'[', b'{'), (b']', b'}')] {
+                            text.parts.extend([
+                                W::I32Const(from.into()),
+                                W::I32Const(to.into()),
+                                W::Call(replace),
+                            ]);
+                        }
+                    }
+                    if let Some(concat) = text.concat {
+                        text.parts.push(W::Call(concat));
+                    }
+                    text.count += 1;
+                    continue;
+                }
+                if element.descriptor == "Ljava/lang/String;" {
+                    text.flush(linker);
+                    text.parts.push(W::LocalGet(*slot));
+                    if release != 8 {
+                        let string = linker.runtime_string();
+                        let chars = linker.classes.load("[C")?;
+                        text.parts.extend(standard::backing(string, chars));
+                        text.parts.extend([
+                            W::I32Const(i32::from(release)),
+                            W::Call(
+                                linker
+                                    .import(crate::wasm::archive_runtime::Import::ValidationQuote),
+                            ),
+                            W::RefCastNonNull(HeapType::Concrete(chars)),
+                            W::StructNew(string),
+                        ]);
+                    }
+                    if let Some(concat) = text.concat {
+                        text.parts.push(W::Call(concat));
+                    }
+                    text.count += 1;
+                    continue;
+                }
                 text.flush(linker);
                 text.parts.extend([
                     W::LocalGet(*slot),
@@ -112,10 +172,10 @@ impl Instances {
                         0,
                         Builtin::String,
                         "valueOf",
-                        if element.descriptor == "J" {
-                            "(J)Ljava/lang/String;"
-                        } else {
-                            "(I)Ljava/lang/String;"
+                        match element.descriptor.as_str() {
+                            "J" => "(J)Ljava/lang/String;",
+                            "Z" => "(Z)Ljava/lang/String;",
+                            _ => "(I)Ljava/lang/String;",
                         },
                         linker,
                     )?),
@@ -360,42 +420,10 @@ fn floating(text: &mut Text, bits: i64, double: bool, release: u16) {
 }
 
 fn quoted(text: &mut Text, units: &[u16], delimiter: u8, release: u16) {
-    if release == 8 {
-        text.chars.extend_from_slice(units);
-        return;
-    }
-    text.chars.push(delimiter.into());
-    for &unit in units {
-        let escape = if release == 11 {
-            match unit {
-                0x22 if delimiter == b'"' => "\\\"",
-                0x27 if delimiter == b'\'' => "\\'",
-                _ => {
-                    text.chars.push(unit);
-                    continue;
-                }
-            }
-        } else {
-            match unit {
-                0x08 => "\\b",
-                0x09 => "\\t",
-                0x0a => "\\n",
-                0x0c => "\\f",
-                0x0d => "\\r",
-                0x22 if release < 25 || delimiter == b'"' => "\\\"",
-                0x27 if release < 25 || delimiter == b'\'' => "\\'",
-                0x5c => "\\\\",
-                0x20..=0x7e => {
-                    text.chars.push(unit);
-                    continue;
-                }
-                _ => {
-                    text.push(&format!("\\u{unit:04x}"));
-                    continue;
-                }
-            }
-        };
-        text.push(escape);
-    }
-    text.chars.push(delimiter.into());
+    crate::wasm::archive_runtime::append_annotation_literal(
+        &mut text.chars,
+        units,
+        delimiter,
+        release,
+    );
 }

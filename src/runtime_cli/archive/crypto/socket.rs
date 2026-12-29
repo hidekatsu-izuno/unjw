@@ -626,7 +626,7 @@ impl Socket {
     fn observe_session(
         &self,
         create: bool,
-    ) -> Result<Option<(i32, Arc<tls::Session>)>, openssl::error::ErrorStack> {
+    ) -> io::Result<Option<(i32, Arc<tls::Session>)>> {
         if let Some(session) = self.session() {
             return Ok((!create).then_some((jca::SESSION_ESTABLISHED, session)));
         }

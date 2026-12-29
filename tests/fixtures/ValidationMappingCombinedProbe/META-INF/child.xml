@@ -1,0 +1,14 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingCombinedProbe$Child">
+    <method name="change">
+      <parameter type="java.lang.String">
+        <constraint annotation="jakarta.validation.constraints.NotNull"/>
+      </parameter>
+    </method>
+  </bean>
+  <bean class="example.ValidationMappingCombinedProbe$Derived">
+    <method name="result">
+      <return-value><valid/></return-value>
+    </method>
+  </bean>
+</constraint-mappings>

@@ -643,20 +643,9 @@ pub(in crate::wasm::bytecode) fn synchronize<R: Read + Seek>(
     ]);
     exceptions::open_catch(code);
     code.push(W::Block(ty.map_or(BlockType::Empty, BlockType::Result)));
-    let mut depth = 0;
-    for instruction in inner {
-        match instruction {
-            W::Block(_) | W::Loop(_) | W::If(_) | W::TryTable(_, _) => depth += 1,
-            W::End => depth -= 1,
-            W::Return => {
-                code.push(W::Br(depth));
-                continue;
-            }
-            _ => {}
-        }
-        code.push(instruction);
-    }
-    debug_assert_eq!(depth, 0);
+    let body_start = code.len();
+    code.extend(inner);
+    exceptions::redirect_returns(&mut code[body_start..]);
     code.push(W::End);
     if ty.is_some() {
         code.push(W::LocalSet(result));

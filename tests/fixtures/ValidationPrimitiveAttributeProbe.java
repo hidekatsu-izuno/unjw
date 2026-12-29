@@ -4,6 +4,7 @@ import java.util.Locale;
 
 public class ValidationPrimitiveAttributeProbe {
     static final String PARAMS = "{tiny}/{small}/{letter}/{ratio}/{limit}/{whole}/{negativeZero}"
+        + "|{truths}/{letters}/{bytes}/{shorts}/{numbers}/{longs}/{floats}/{doubles}/{labels}"
         + "|${tiny + small}|${ratio + limit}|${ letter }";
     @Retention(RetentionPolicy.RUNTIME)
     @Constraint(validatedBy=Reject.class)
@@ -15,6 +16,15 @@ public class ValidationPrimitiveAttributeProbe {
         double limit() default 2.5;
         float whole() default 10000000f;
         double negativeZero() default -0.0;
+        boolean[] truths() default {true, false};
+        char[] letters() default {'a', '中'};
+        byte[] bytes() default {-128, 127};
+        short[] shorts() default {-32768, 32767};
+        int[] numbers() default {-1, 0, 1};
+        long[] longs() default {4294967296L, -4294967297L};
+        float[] floats() default {1.25f, -0.0f};
+        double[] doubles() default {-0.0, 1e-7};
+        String[] labels() default {"a", "日本語", "a"};
         String message() default PARAMS + "|${formatter.format('%x/%x/%c/%.2f/%.1f', tiny,small,letter,ratio,limit)}";
         Class<?>[] groups() default {};
         Class<? extends Payload>[] payload() default {};
@@ -24,7 +34,8 @@ public class ValidationPrimitiveAttributeProbe {
     }
     static class Form {
         @Check String defaults = "default";
-        @Check(tiny=7, small=-12, letter='a', ratio=0.5f, limit=-1.25, whole=3.0f, negativeZero=1e-7)
+        @Check(tiny=7, small=-12, letter='a', ratio=0.5f, limit=-1.25, whole=3.0f, negativeZero=1e-7,
+            truths={}, numbers={42, 42}, labels={"x", "y"})
         String changed = "override";
     }
     static class Delegate implements MessageInterpolator {

@@ -34,6 +34,7 @@ pub const TIME: i32 = 2;
 pub const ZONE: i32 = 4;
 pub const OFFSET: i32 = 8;
 pub const INSTANT: i32 = 1 << 17;
+pub const NO_CHRONOLOGY: i32 = 1 << 18;
 // Partial dates share LocalDate storage, but do not expose the filler fields.
 pub const YEAR_ONLY: i32 = 16;
 pub const YEAR_MONTH: i32 = 32;
@@ -1422,22 +1423,23 @@ impl Part {
                     })
                     .count();
                 let id = String::from_utf16_lossy(&parser.text[first..first + length]);
-                let exact = parse_zone(&id, insensitive);
+                let exact = zone_prefix(&id, insensitive);
                 // VV accepts only IDs. For textual zones, prefer the longest
                 // name, including ambiguous abbreviations such as CET.
                 if letter != b'V'
                     && let Some((used, target, later)) = zone_names::parse(
                         release, names.locale_tag, width < 4, &parser.text[first..], insensitive,
                     )
-                    && (exact.is_none() || used >= length)
+                    && exact.as_ref().is_none_or(|(_, n)| used >= *n)
                 {
                     fields.zone = Some(parse_zone(target, false).ok_or_else(|| ParseError::syntax(first))?);
                     fields.later_offset = later;
                     parser.position += used;
                 } else {
-                    fields.zone = Some(exact.ok_or_else(|| ParseError::syntax(first))?);
+                    let (zone, used) = exact.ok_or_else(|| ParseError::syntax(first))?;
+                    fields.zone = Some(zone);
                     fields.later_offset = false;
-                    parser.position += length;
+                    parser.position += used;
                 }
             }
         }
@@ -1546,6 +1548,52 @@ fn reserved_width(
         .take_while(|&&unit| (u16::from(b'0')..=u16::from(b'9')).contains(&unit))
         .count();
     available.saturating_sub(digits).clamp(min, max)
+}
+
+// A zone may be followed immediately by a literal or the next field.
+// Only ASCII zone characters reach this function, so byte and UTF-16
+// positions agree. Full parses still check for trailing input.
+fn zone_prefix(id: &str, insensitive: bool) -> Option<(Zone, usize)> {
+    let matches = |prefix: &str| {
+        id.get(..prefix.len()).is_some_and(|s| {
+            s == prefix || insensitive && s.eq_ignore_ascii_case(prefix)
+        })
+    };
+    let prefix = ["GMT0", "UTC", "GMT", "UT"]
+        .into_iter()
+        .find(|s| matches(s))
+        .unwrap_or("");
+    let rest = &id[prefix.len()..];
+    if rest.starts_with(['+', '-']) && prefix != "GMT0" {
+        // ZoneId parsers require minutes and accept optional seconds.
+        for width in [9, 6] {
+            if rest.as_bytes().get(3) == Some(&b':')
+                && (width == 6 || rest.as_bytes().get(6) == Some(&b':'))
+                && let Some(candidate) = id.get(..prefix.len() + width)
+                && let Some(zone) = parse_zone(candidate, insensitive)
+            {
+                return Some((zone, candidate.len()));
+            }
+        }
+        if prefix.is_empty() {
+            return None;
+        }
+    }
+    if !prefix.is_empty() {
+        return Some((zone(prefix, false).ok()?, prefix.len()));
+    }
+    if let Some(zone) = parse_zone(id, insensitive) {
+        return Some((zone, id.len()));
+    }
+    // Bound lookups by the length of registered IDs, even for long input.
+    static MAX_ZONE_LEN: OnceLock<usize> = OnceLock::new();
+    let max = *MAX_ZONE_LEN.get_or_init(|| {
+        TimeZoneDatabase::bundled().available().map(|s| s.as_str().len()).max().unwrap_or(0)
+            .max("SystemV/YST9YDT".len())
+    });
+    (1..=max.min(id.len().saturating_sub(1))).rev().find_map(|n| {
+        parse_zone(&id[..n], insensitive).map(|zone| (zone, n))
+    })
 }
 
 fn parse_zone(id: &str, insensitive: bool) -> Option<Zone> {
@@ -1742,6 +1790,7 @@ struct Parsed {
     leap_second: bool,
     reduced: [bool; 2],
     calendar: i32,
+    parsed_chronology: Option<i32>,
     week: Option<localized_week::Input>,
     year: Option<i64>,
     era: Option<i64>,

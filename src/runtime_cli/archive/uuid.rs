@@ -1,7 +1,5 @@
-use openssl::{
-    hash::{MessageDigest, hash},
-    rand::rand_bytes,
-};
+use crate::runtime_cli::entropy::rand_bytes;
+use openssl::hash::{MessageDigest, hash};
 use unjw::wasm::archive_runtime::{self as abi, Import, uuid as op};
 use wasmtime::{Caller, Linker, Result};
 

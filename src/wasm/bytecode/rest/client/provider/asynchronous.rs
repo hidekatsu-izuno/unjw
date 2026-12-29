@@ -127,11 +127,11 @@ fn callback_type<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> 
         LocalSet(2),
         Block(REF),
     ]);
-    for (_, owner, ty) in crate::wasm::bytecode::rest::contracts::candidates(CALLBACK, l) {
-        let Ok(class) = l.classes.load(&owner) else {
+    for (_, owner, ty) in crate::wasm::bytecode::rest::contracts::candidates(CALLBACK, l).iter() {
+        let Ok(class) = l.classes.load(owner) else {
             continue;
         };
-        let Ok(result) = l.classes.load(&ty) else {
+        let Ok(result) = l.classes.load(ty) else {
             continue;
         };
         c.extend([

@@ -20,6 +20,7 @@ pub(crate) use collection::Collection;
 mod comparison;
 mod cookies;
 mod dispatch;
+pub(crate) mod deferred;
 mod element;
 pub(crate) use element::{Element, ElementAttribute};
 mod page_map;

@@ -160,7 +160,7 @@ pub(super) fn property_copy<R: Read + Seek>(
     ]);
     Ok(())
 }
-pub(super) fn property<R: Read + Seek>(
+pub(in crate::wasm::bytecode::rest) fn property<R: Read + Seek>(
     id: u32,
     slot: u32,
     name: &str,
@@ -226,7 +226,7 @@ pub(super) fn property<R: Read + Seek>(
     }
     Ok(vec![PAYLOAD])
 }
-pub(super) fn emit<R: Read + Seek>(
+pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
     owner: &str,
     name: &str,
     desc: &str,
@@ -237,6 +237,7 @@ pub(super) fn emit<R: Read + Seek>(
     let req = owner == IN;
     let header = if req { 1 } else { 0 };
     match name {
+        "containsHeaderString" => return contains(id, header, l, c),
         "getProperty" | "hasProperty" | "getPropertyNames" | "removeProperty" | "setProperty" => {
             return property(id, 6, name, l, c);
         }
@@ -250,6 +251,9 @@ pub(super) fn emit<R: Read + Seek>(
                     field_index: u32::from(name == "getClient"),
                 },
             ]);
+        }
+        "getCookies" | "getAcceptableLanguages" | "getAcceptableMediaTypes" if req => {
+            return response::request_headers::values(id, name, l, c);
         }
         "getUri" => field(id, 4, 0, c),
         "getMethod" => field(id, 2, 0, c),
@@ -407,4 +411,132 @@ pub(super) fn finish<R: Read + Seek>(dest: u32, l: &mut Linker<R>, c: &mut Code)
         LocalSet(dest),
     ]);
     Ok(())
+}
+
+// A header can have several physical values. Preserve their boundaries
+// when the caller disables splitting or chooses a non-comma separator.
+pub(in crate::wasm::bytecode::rest) fn contains<R: Read + Seek>(
+    id: u32,
+    slot: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    const STRING: &str = "java/lang/String";
+    let array = l.classes.load("[Ljava/lang/String;")?;
+    let trim = v(STRING, "trim", "()Ljava/lang/String;", l)?;
+    let test = v(
+        "java/util/function/Predicate",
+        "test",
+        "(Ljava/lang/Object;)Z",
+        l,
+    )?;
+    field(id, slot, 0, c);
+    c.extend([
+        v(
+            RESPONSE,
+            "getHeaders",
+            "()Ljakarta/ws/rs/core/MultivaluedMap;",
+            l,
+        )?,
+        LocalGet(1),
+        v(
+            "java/util/Map",
+            "get",
+            "(Ljava/lang/Object;)Ljava/lang/Object;",
+            l,
+        )?,
+        LocalTee(4),
+        RefIsNull,
+        If(EMPTY),
+        I32Const(0),
+        Return,
+        End,
+        LocalGet(4),
+        v(
+            "java/lang/Iterable",
+            "iterator",
+            "()Ljava/util/Iterator;",
+            l,
+        )?,
+        LocalSet(4),
+        Block(EMPTY),
+        Loop(EMPTY),
+        LocalGet(4),
+        v(ITER, "hasNext", "()Z", l)?,
+        I32Eqz,
+        BrIf(1),
+        LocalGet(4),
+        v(ITER, "next", OBJ, l)?,
+        LocalTee(5),
+        RefIsNull,
+        BrIf(0),
+        LocalGet(3),
+        LocalGet(5),
+        Call(l.object_to_string()?),
+        LocalTee(5),
+        trim.clone(),
+        test.clone(),
+        If(EMPTY),
+        I32Const(1),
+        Return,
+        End,
+        LocalGet(2),
+        RefIsNull,
+        BrIf(0),
+        LocalGet(5),
+        LocalGet(2),
+        v(
+            STRING,
+            "split",
+            "(Ljava/lang/String;)[Ljava/lang/String;",
+            l,
+        )?,
+        LocalTee(6),
+        cast(array),
+        ArrayLen,
+        I32Const(1),
+        I32Eq,
+        If(EMPTY),
+        LocalGet(6),
+        cast(array),
+        I32Const(0),
+        ArrayGet(array),
+        LocalGet(5),
+        Call(l.string_equals()),
+        BrIf(1),
+        End,
+        I32Const(0),
+        LocalSet(7),
+        Block(EMPTY),
+        Loop(EMPTY),
+        LocalGet(7),
+        LocalGet(6),
+        cast(array),
+        ArrayLen,
+        I32GeU,
+        BrIf(1),
+        LocalGet(3),
+        LocalGet(6),
+        cast(array),
+        LocalGet(7),
+        ArrayGet(array),
+        trim,
+        test,
+        If(EMPTY),
+        I32Const(1),
+        Return,
+        End,
+        LocalGet(7),
+        I32Const(1),
+        I32Add,
+        LocalSet(7),
+        Br(0),
+        End,
+        End,
+        Br(0),
+        End,
+        End,
+        I32Const(0),
+    ]);
+    Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
 }

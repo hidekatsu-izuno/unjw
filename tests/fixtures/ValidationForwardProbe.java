@@ -13,6 +13,7 @@ public class ValidationForwardProbe {
     }
     public static class Child extends Parent implements Api<String> {}
     public static class Sibling extends Parent {}
+    public static class Deep extends Sibling implements Api<String> {}
     public static void main(String[] args) throws Exception {
         // Run in fresh VMs with 0, 1, 2, 3 and 17 to expose order-dependent metadata.
         boolean spec = args.length != 0 && args[0].equals("spec");
@@ -21,8 +22,9 @@ public class ValidationForwardProbe {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Validator validator = factory.getValidator();
             var ev = validator.forExecutables();
-            for (Parent bean : new Parent[]{new Child(), new Parent(), new Sibling()}) {
+            for (Parent bean : new Parent[]{new Child(), new Deep(), new Parent(), new Sibling()}) {
                 Class<?> type = bean.getClass();
+                boolean generic = bean instanceof Api<?>;
                 BeanDescriptor info = validator.getConstraintsForClass(type);
                 System.out.println(type.getSimpleName()+" "+info.getConstrainedMethods(MethodType.NON_GETTER).size());
                 Class<?> representative = null;
@@ -35,8 +37,8 @@ public class ValidationForwardProbe {
                     Class<?> element = p.getElementClass();
                     Class<?> result = md.getReturnValueDescriptor().getElementClass();
                     if (count != 0) System.out.println(element.getName()+" "+result.getName());
-                    if (element != String.class && !(type == Child.class && element == Object.class)
-                            || result != String.class && !(type == Child.class && result == Object.class)
+                    if (element != String.class && !(generic && element == Object.class)
+                            || result != String.class && !(generic && result == Object.class)
                             || spec && (element != result || representative != null && representative != element)) {
                         throw new AssertionError("inconsistent descriptor for " + type+" "+element+" "+result);
                     }

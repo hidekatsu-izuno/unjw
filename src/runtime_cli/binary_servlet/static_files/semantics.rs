@@ -11,7 +11,7 @@ use hyper::{
     header::{self, HeaderMap},
 };
 use unjw::wasm::archive_runtime::web::File;
-use openssl::rand::rand_bytes;
+use crate::runtime_cli::entropy::rand_bytes;
 
 const MAX_RANGES: usize = 16;
 

@@ -61,6 +61,28 @@ public class RestWriterProbe {
             return new Payload(new String(stream.readAllBytes(), "UTF-8"));
         }
     }
+    public abstract static class ArrayReader<T> implements MessageBodyReader<T[]> {}
+    @Consumes("application/reply")
+    public static class Lists extends ArrayReader<java.util.List<String>> {
+        private void verify(Class<?> raw, Type type) {
+            if (raw!=java.util.List[].class || !(type instanceof java.lang.reflect.GenericArrayType array)
+                    || !(array.getGenericComponentType() instanceof java.lang.reflect.ParameterizedType element)
+                    || element.getRawType()!=java.util.List.class
+                    || element.getActualTypeArguments()[0]!=String.class)
+                throw new AssertionError("lost array component");
+        }
+        public boolean isReadable(Class<?> raw, Type type, Annotation[] a, MediaType m) {
+            verify(raw,type);
+            return true;
+        }
+        @SuppressWarnings("unchecked")
+        public java.util.List<String>[] readFrom(Class<java.util.List<String>[]> raw, Type type,
+                Annotation[] a, MediaType m, MultivaluedMap<String,String> headers, InputStream stream) throws IOException {
+            verify(raw,type);
+            String value=new String(stream.readAllBytes(),"UTF-8");
+            return (java.util.List<String>[]) new java.util.List<?>[]{java.util.List.of(value)};
+        }
+    }
     static class Wrap implements ClientRequestFilter {
         public void filter(ClientRequestContext request) throws IOException {
             if (request.hasProperty("token")) throw new AssertionError("shared properties");
@@ -108,7 +130,7 @@ public class RestWriterProbe {
             WebTarget target = client.target(args[0]).register(Broad.class, 1)
                 .register(Wild.class, 2).register(Wrong.class, 3)
                 .register(new Exact(), 20).register(Decline.class, 10);
-            target.register(Reader.class);
+            target.register(Reader.class).register(Lists.class);
             target.register(new ClientResponseFilter() {
                 public void filter(ClientRequestContext req, ClientResponseContext res) {
                     res.setStatus(201);
@@ -121,6 +143,8 @@ public class RestWriterProbe {
                 if (response.getStatus() != 201 || !response.bufferEntity()) throw new AssertionError("buffer");
                 if (!"filtered".equals(response.readEntity(new GenericType<Payload>(Payload.class)).text))
                     throw new AssertionError("typed read");
+                var lists=response.readEntity(new GenericType<java.util.List<String>[]>() {});
+                if (lists.length!=1 || !"filtered".equals(lists[0].get(0))) throw new AssertionError("generic array");
                 if (!"filtered".equals(response.readEntity(String.class))) throw new AssertionError("fallback");
             }
             try {

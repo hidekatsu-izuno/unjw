@@ -154,6 +154,7 @@ pub(in crate::wasm::bytecode) fn default_query<R: Read + Seek>(
     guard(query, code);
     for kind in [
         Kind::ZoneId,
+        Kind::Offset,
         Kind::Chronology,
         Kind::Precision,
         Kind::LocalDate,
@@ -184,11 +185,7 @@ pub(in crate::wasm::bytecode) fn default_query<R: Read + Seek>(
                 receiver(Parsed.builtin(), linker, code);
                 let parsed = linker.classes.load_builtin(Parsed.builtin());
                 field(parsed, CALENDAR, 0, code);
-                code.extend([W::RefIsNull, W::If(BlockType::Result(PAYLOAD))]);
-                iso(linker, code);
-                code.push(W::Else);
-                field(parsed, CALENDAR, 0, code);
-                code.extend([W::End, W::Return, W::End]);
+                code.extend([W::Return, W::End]);
                 for owner in [
                     date,
                     local_date::Class::Year.builtin(),
@@ -232,6 +229,21 @@ pub(in crate::wasm::bytecode) fn default_query<R: Read + Seek>(
                         W::End,
                     ]);
                 }
+            }
+            Kind::Offset => {
+                // A numeric zone ID is itself an offset, even before field
+                // resolution. Named fixed zones such as UTC are not offsets.
+                receiver(Parsed.builtin(), linker, code);
+                let parsed = linker.classes.load_builtin(Parsed.builtin());
+                field(parsed, ZONE_ID, 0, code);
+                let offset = linker.classes.load_builtin(ZoneOffset.builtin());
+                code.extend([
+                    W::RefTestNonNull(HeapType::Concrete(offset)),
+                    W::If(BlockType::Empty),
+                ]);
+                field(parsed, ZONE_ID, 0, code);
+                code.extend([W::Return, W::End, W::End, W::End]);
+                continue;
             }
             Kind::LocalDate | Kind::LocalTime => {
                 receiver(

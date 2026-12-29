@@ -321,12 +321,13 @@ pub(super) fn configured<R: Read + Seek>(
 ) -> Result<BTreeMap<String, Bound>> {
     if let Some(spec) = l.classes.validation_xml()?
         && definition_error(&spec, l).is_none()
-        && let Some(mut bindings) = resolve(&spec, l)
     {
         let extra = catalog(l)?;
-        if let Some(additional) =
-            resolve_with_kinds(&extra.additional, BoundKinds::new(&spec.definitions), l)
-        {
+        let kinds = BoundKinds::new(&extra.additional.definitions);
+        let Some(mut bindings) = resolve_with_kinds(&spec, kinds, l) else {
+            return Ok(BTreeMap::new());
+        };
+        if let Some(additional) = resolve_with_kinds(&extra.additional, kinds, l) {
             bindings.extend(additional);
         }
         for (name, slots) in &extra.bound_offsets {
@@ -372,7 +373,7 @@ pub(super) fn configured<R: Read + Seek>(
                 }
             }
         }
-        registry.apply_definitions(&spec);
+        registry.apply_definitions(&extra);
         return Ok(bindings);
     }
     Ok(BTreeMap::new())

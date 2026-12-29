@@ -8,13 +8,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 mkdir -p repo/probe/tools/1 empty src/main/java/app
-echo 'package app; public class Main { public static class Nested {} }' >src/main/java/app/Main.java
+echo 'package app; @interface Marker {} @Marker public class Main { public static class Nested {} }' >src/main/java/app/Main.java
 cat >Check.java <<'JAVA'
 package probe;
 import java.util.*;
 import javax.annotation.processing.*;
 import javax.lang.model.element.*;
 import javax.lang.model.util.*;
+@interface OnlyOnProcessorPath {}
 @SupportedAnnotationTypes("*")
 @SupportedSourceVersion(javax.lang.model.SourceVersion.RELEASE_25)
 public class Check extends AbstractProcessor {
@@ -26,6 +27,13 @@ public class Check extends AbstractProcessor {
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
         if (env.processingOver()) return true;
         Elements el=processingEnv.getElementUtils();
+        System.out.println("VIEW processor-only " + env.getElementsAnnotatedWith(OnlyOnProcessorPath.class).size());
+        try {
+            System.out.println("VIEW processor-only union " +
+                env.getElementsAnnotatedWithAny(Set.of(OnlyOnProcessorPath.class)).size());
+        } catch (NullPointerException ex) {
+            System.out.println("VIEW processor-only union NullPointerException");
+        }
         Set<String> names=new TreeSet<>();
         for (ModuleElement m:el.getAllModuleElements()) names.add(module(m));
         System.out.println("VIEW modules "+names);
@@ -48,15 +56,29 @@ public class Check extends AbstractProcessor {
     }
 }
 JAVA
+cat >Malformed.java <<'JAVA'
+package probe;
+import java.util.*;
+import javax.annotation.processing.*;
+import javax.lang.model.element.*;
+@SupportedSourceVersion(javax.lang.model.SourceVersion.RELEASE_25)
+public class Malformed extends AbstractProcessor {
+    public Set<String> getSupportedAnnotationTypes() { return Set.of("/app.Marker"); }
+    public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
+        System.out.println("VIEW invalid module matched");
+        return false;
+    }
+}
+JAVA
 base=repo/probe/tools/1/tools-1
-javac -proc:none --release 25 -d tools Check.java
+javac -proc:none --release 25 -d tools Check.java Malformed.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac -Xlint:-options --release "$release" -processorpath "$base.jar" -processor probe.Check \
+javac -Xlint:-options --release "$release" -processorpath "$base.jar" -processor probe.Malformed,probe.Check \
     -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
 {"project":{"name":"app"},"compile":["--release","$release"],
- "processors":["probe.Check"],"buildDependencies":{"probe:tools":{"version":"1"}},
+ "processors":["probe.Malformed","probe.Check"],"buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }

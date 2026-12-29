@@ -8,7 +8,7 @@ struct Range<'a> {
     parameters: Vec<&'a str>,
 }
 
-fn parts(value: &str, separator: char) -> impl Iterator<Item = &str> {
+pub fn parts(value: &str, separator: char) -> impl Iterator<Item = &str> {
     let mut quoted = false;
     let mut escape = false;
     value
@@ -143,6 +143,126 @@ fn render(choice: Choice<'_>, encoded: &str) -> Option<String> {
         media.push_str(";charset=UTF-8");
     }
     Some(media)
+}
+
+fn weighted(item: &str, language: bool) -> Option<(&str, u16)> {
+    let mut fields = parts(item, ';');
+    let tag = fields.next()?;
+    if tag != "*"
+        && if language {
+            !tag.split('-').all(|s| {
+                !s.is_empty() && s.len() <= 8 && s.bytes().all(|b| b.is_ascii_alphanumeric())
+            })
+        } else {
+            !token(tag)
+        }
+    {
+        return None;
+    }
+    let q = fields.try_fold(1000, |_, field| {
+        let (key, value) = field.split_once('=')?;
+        if !key.trim().eq_ignore_ascii_case("q") {
+            return None;
+        }
+        quality(value.trim())
+    })?;
+    Some((tag, q))
+}
+
+fn weight(values: &[(&str, u16)], value: &str, language: bool) -> u16 {
+    values
+        .iter()
+        .filter(|(key, _)| {
+            *key == "*"
+                || value.eq_ignore_ascii_case(key)
+                || (language
+                    && value.as_bytes().get(key.len()) == Some(&b'-')
+                    && value[..key.len()].eq_ignore_ascii_case(key))
+        })
+        .map(|(key, q)| (if *key == "*" { 0 } else { key.len() }, *q))
+        .max()
+        .map(|v| v.1)
+        .unwrap_or_else(|| {
+            if !language && value.eq_ignore_ascii_case("identity") {
+                1000
+            } else {
+                0
+            }
+        })
+}
+
+/// Each triple is a Variant's media type, language and content coding.
+/// Use the most specific client range before comparing combined qualities.
+pub fn select_variant(
+    media: Option<&str>,
+    language: Option<&str>,
+    encoding: Option<&str>,
+    variants: &[Option<String>],
+) -> Option<usize> {
+    let ranges = accepted(media.unwrap_or("*/*"));
+    let languages = parts(language.unwrap_or("*"), ',')
+        .filter_map(|v| weighted(v, true))
+        .collect::<Vec<_>>();
+    let codings = parts(encoding.unwrap_or("*"), ',')
+        .filter_map(|v| weighted(v, false))
+        .collect::<Vec<_>>();
+    variants
+        .chunks_exact(3)
+        .enumerate()
+        .filter_map(|(i, values)| {
+            let mut explicit = 0;
+            let mut score = 1u64;
+            if let Some(value) = &values[0] {
+                let offer = Range::parse(value, true)?;
+                let (_, q) = ranges
+                    .iter()
+                    .filter(|r| r.matches(&offer))
+                    .map(|r| (r.specificity(), r.quality))
+                    .max()?;
+                score *= u64::from(q) * u64::from(offer.quality);
+                explicit += offer.specificity();
+            } else {
+                score *= 1_000_000;
+            }
+            if let Some(lang) = &values[1] {
+                let lang = lang.replace('_', "-");
+                score *= u64::from(weight(&languages, &lang, true));
+                explicit += 1;
+            } else {
+                score *= 1000;
+            }
+            let coding = values[2].as_deref().unwrap_or("identity");
+            score *= u64::from(weight(&codings, coding, false));
+            explicit += u8::from(values[2].is_some());
+            (score > 0).then_some((score, explicit, Reverse(i)))
+        })
+        .max()
+        .map(|(_, _, Reverse(index))| index)
+}
+
+/// Request filters see a preference-ordered list. Keep equally ranked entries
+/// in wire order and keep media parameters (including q) for the header delegate.
+pub fn preferences(header: &str, languages: bool) -> Vec<&str> {
+    if header.trim().is_empty() {
+        return vec![if languages { "*" } else { "*/*" }];
+    }
+    let mut values = Vec::new();
+    for item in parts(header, ',') {
+        let (value, q, specificity) = if languages {
+            let Some((tag, q)) = weighted(item, true) else {
+                continue;
+            };
+            (tag, q, u8::from(tag != "*"))
+        } else {
+            let Some(range) = Range::parse(item, false) else {
+                continue;
+            };
+            (item, range.quality, range.specificity())
+        };
+        values.push((Reverse((q, specificity)), value));
+    }
+    values.sort_by_key(|entry| entry.0);
+    values.into_iter().map(|(_, value)| value).collect()
 }
 
 fn accepted(accept: &str) -> Vec<Range<'_>> {
@@ -308,6 +428,49 @@ fn choose<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn variants_honor_specific_exclusions_and_language_fallback() {
+        let offers = [
+            Some("text/plain".into()),
+            Some("ja_JP".into()),
+            None,
+            Some("application/json".into()),
+            Some("fr".into()),
+            Some("gzip".into()),
+        ];
+        assert_eq!(
+            select_variant(None, Some("ja,fr;q=0.5"), None, &offers),
+            Some(0)
+        );
+        assert_eq!(
+            select_variant(Some("*/*,text/plain;q=0"), None, None, &offers),
+            Some(1)
+        );
+        assert_eq!(
+            select_variant(Some("text/plain"), None, Some("gzip,identity;q=0"), &offers),
+            None
+        );
+    }
+
+    #[test]
+    fn request_preferences_preserve_quoted_values_and_ties() {
+        let media = r#"text/*;q=0.8, text/csv;note="a,b";q=0.8, application/json"#;
+        assert_eq!(
+            preferences(media, false),
+            [
+                "application/json",
+                r#"text/csv;note="a,b";q=0.8"#,
+                "text/*;q=0.8"
+            ]
+        );
+        assert_eq!(
+            preferences("en;q=0.2, ja, fr;q=1.0, *;q=0.1", true),
+            ["ja", "fr", "en", "*"]
+        );
+        assert_eq!(preferences("", false), ["*/*"]);
+        assert_eq!(preferences("", true), ["*"]);
+    }
 
     #[test]
     fn representations_share_selection_and_keep_original_index() {

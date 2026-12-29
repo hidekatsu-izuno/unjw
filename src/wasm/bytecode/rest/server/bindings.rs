@@ -17,9 +17,11 @@ pub(super) fn register<R: Read + Seek>(
 ) -> Result<()> {
     let objects = l.classes.load("[Ljava/lang/Object;")?;
     let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
-    let readers = readers::enabled(l);
+    let readers = readers::enabled(l) || l.classes.may_supply_spi(READ);
     let form = readers || l.classes.may_use_rest_multipart();
-    let extended = inject || direct::extended_parameters(l);
+    let mask = direct::context_mask(l)?;
+    let view = contexts::scoped(mask, l);
+    let extended = view || inject || direct::extended_parameters(l);
     let width = if extended {
         9
     } else if form {
@@ -27,7 +29,9 @@ pub(super) fn register<R: Read + Seek>(
     } else {
         5
     };
-    let first = if extended {
+    let first = if view {
+        4
+    } else if extended {
         2
     } else if readers {
         3
@@ -80,15 +84,37 @@ pub(super) fn register<R: Read + Seek>(
             cast(objects),
             I32Const(1),
             lit(
-                if readers {
-                    "@parameters+readers"
-                } else {
-                    "@parameters"
+                match (readers, view) {
+                    (true, true) => "@parameters+readers+uri",
+                    (true, false) => "@parameters+readers",
+                    (false, true) => "@parameters+uri",
+                    (false, false) => "@parameters",
                 },
                 l,
             ),
             ArraySet(objects),
         ]);
+        if view {
+            c.extend([
+                LocalGet(20),
+                cast(objects),
+                I32Const(2),
+                LocalGet(2),
+                v(CONFIG, "rootPath", STR, l)?,
+                ArraySet(objects),
+                LocalGet(20),
+                cast(objects),
+                I32Const(3),
+                LocalGet(12),
+                ArraySet(objects),
+            ]);
+        }
+        // The path has already been added to the route key. Reuse its
+        // temporary for the method/class default, once per registration.
+        annotation(14, METHOD, "jakarta/ws/rs/Encoded", l, c)?;
+        c.extend([LocalTee(6), RefIsNull, If(E)]);
+        annotation(11, CLASS, "jakarta/ws/rs/Encoded", l, c)?;
+        c.extend([LocalSet(6), End]);
     }
     c.extend([
         I32Const(0),
@@ -137,6 +163,9 @@ pub(super) fn register<R: Read + Seek>(
             annotation(19, annotated, "jakarta/ws/rs/Encoded", l, c)?;
             c.extend([
                 RefIsNull,
+                LocalGet(6),
+                RefIsNull,
+                I32And,
                 If(BlockType::Result(PAYLOAD)),
                 NULL,
                 Else,
@@ -144,7 +173,7 @@ pub(super) fn register<R: Read + Seek>(
                 End,
             ]);
         } else if kind.is_empty() {
-            if direct::uses_events(l) {
+            if mask != 0 {
                 annotation(19, annotated, "jakarta/ws/rs/core/Context", l, c)?;
                 c.extend([
                     RefIsNull,
@@ -179,7 +208,7 @@ pub(super) fn register<R: Read + Seek>(
                     v("java/lang/reflect/Type", "getTypeName", STR, l)?,
                 ]);
             }
-            if direct::uses_events(l) {
+            if mask != 0 {
                 c.push(v(
                     STRING,
                     "concat",
@@ -473,7 +502,7 @@ fn arguments<R: Read + Seek>(
         StructNew(l.runtime_string()),
         LocalSet(10),
     ]);
-    if readers::enabled(l) {
+    if readers::enabled(l) || l.classes.may_supply_spi(READ) {
         readers::decode(id, l, c)?;
     }
     if l.classes.may_use_rest_multipart() {
@@ -629,7 +658,9 @@ fn arguments<R: Read + Seek>(
             End,
         ]);
     }
-    if direct::uses_events(l) {
+    let mask = direct::context_mask(l)?;
+    contexts::bind(id, mask, l, c)?;
+    if contexts::events(mask) {
         events::bind(id, l, c);
     }
     c.extend([
@@ -709,7 +740,7 @@ fn named_part<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Resul
     ]);
     Ok(())
 }
-fn iterate<R: Read + Seek>(slot: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+pub(super) fn iterate<R: Read + Seek>(slot: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     c.extend([
         v(
             "java/lang/Iterable",
@@ -794,7 +825,7 @@ pub(super) fn response<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code)
         v(RESPONSE, "getEntity", OBJ, l)?,
         LocalSet(5),
     ]);
-    if writers::enabled(l) {
+    if writers::handles(l) {
         writers::encode(id, l, c)?;
     }
     c.extend([

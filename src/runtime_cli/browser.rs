@@ -18,7 +18,6 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use unjw::wasm::archive_runtime as abi;
-use openssl::{base64, sha};
 use std::{
     convert::Infallible,
     ffi::OsStr,
@@ -197,24 +196,12 @@ async fn respond(
     if host.is_empty() || get("origin") != format!("http://{host}") {
         return Ok(reply(StatusCode::FORBIDDEN, "Invalid origin"));
     }
-    let key = get("sec-websocket-key");
-    if request.version() != hyper::Version::HTTP_11
-        || !get("connection")
-            .split(',')
-            .any(|s| s.trim().eq_ignore_ascii_case("upgrade"))
-        || !get("upgrade").eq_ignore_ascii_case("websocket")
-        || get("sec-websocket-version") != "13"
-        || key.len() != 24
-        || !base64::decode_block(key).is_ok_and(|b| b.len() == 16)
-    {
+    let Some(switching) = super::http_upgrade::websocket(&request, |_| None) else {
         return Ok(reply(StatusCode::BAD_REQUEST, "Expected WebSocket upgrade"));
-    }
+    };
     let Ok(permit) = app.available.clone().try_acquire_owned() else {
         return Ok(reply(StatusCode::CONFLICT, "Display in use"));
     };
-    let accept = base64::encode_block(&sha::sha1(
-        format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes(),
-    ));
     // Clients without a viewport keep the applet's own initial dimensions.
     let viewport = request
         .uri()
@@ -285,13 +272,7 @@ async fn respond(
             }
         }
     });
-    Ok(Response::builder()
-        .status(StatusCode::SWITCHING_PROTOCOLS)
-        .header(header::CONNECTION, "Upgrade")
-        .header(header::UPGRADE, "websocket")
-        .header("Sec-WebSocket-Accept", accept)
-        .body(Full::default())
-        .unwrap())
+    Ok(switching.body(Full::default()).unwrap())
 }
 
 type Frame = (u8, Vec<u8>);
@@ -704,7 +685,7 @@ async fn session(
     use wire::Incoming::*;
     let (mut reader, mut writer) = tokio::io::split(socket);
     let mut decoder = wire::Decoder::server();
-    let mut text = String::new();
+    let mut messages = wire::whole::Whole::default();
     loop {
         // Preserve partial frame reads across concurrent display updates.
         let next = decoder.next(&mut reader);
@@ -721,9 +702,15 @@ async fn session(
                 }
             }
         };
+        let Some(chunk) = message else { break };
+        // One atomic report can include both axes and fractional weights.
+        let message = match messages.push(chunk, Some(384 * 1024), None, false) {
+            Ok(None) => continue,
+            Ok(value) => value,
+            Err(code) => Close(code, String::new()),
+        };
         match message {
-            None => break,
-            Some(Close(code, reason)) => {
+            Close(code, reason) => {
                 wire::write_frame(
                     &mut writer,
                     wire::CLOSE,
@@ -734,20 +721,13 @@ async fn session(
                 .await?;
                 break;
             }
-            Some(Ping(mut data)) => {
+            Ping(mut data) => {
                 wire::write_frame(&mut writer, wire::PONG, true, &mut data, false).await?
             }
-            Some(Pong(_)) => (),
-            Some(Binary(..)) => bail!("expected text input"),
-            Some(Text(chunk, last)) => {
-                text.push_str(&chunk);
-                // Allow one atomic report of both axes, including fractional weights.
-                ensure!(text.len() <= 384 * 1024, "browser message exceeds limit");
-                if !last {
-                    continue;
-                }
+            Pong(_) => (),
+            Binary(..) => bail!("expected text input"),
+            Text(text, _) => {
                 let mut event = browser_event(&text)?;
-                text.clear();
                 if event[1] == 30 {
                     // A position sample is independent of the event loop. It
                     // neither dispatches a Java event nor requests a snapshot.

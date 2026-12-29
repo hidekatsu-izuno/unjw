@@ -7,7 +7,8 @@ use std::rc::Rc;
 
 #[derive(Clone, PartialEq)]
 struct Gate {
-    owner: Rc<str>,
+    owner: Option<Rc<str>>,
+    definition: Option<((i32, bool), u8)>,
     member: Option<(i32, bool)>,
     deployed: bool,
     xml_choice: i32,
@@ -15,13 +16,15 @@ struct Gate {
 
 impl Gate {
     fn emit<R: Read + Seek>(&self, source: Builtin, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-        mapping_flag(&self.owner, source, l, c)?;
-        if let Some(slot) = self.member {
-            executable_choice(slot, self.xml_choice, source, l, c)?;
-            c.push(W::I32And);
+        if let Some(owner) = &self.owner {
+            executable_active(owner, self.member, self.xml_choice, source, l, c)?;
         }
-        if self.xml_choice == 0 {
-            c.push(W::I32Eqz);
+        if let Some((slot, choice)) = self.definition {
+            factory_flag(Some(slot), source, l, c)?;
+            c.extend([W::I32Const(i32::from(choice)), W::I32Eq]);
+            if self.owner.is_some() {
+                c.push(W::I32And);
+            }
         }
         Ok(())
     }
@@ -35,6 +38,11 @@ pub(super) struct Case {
 }
 
 impl Case {
+    // Called on declarations before inheritance and XML member guards.
+    pub(super) fn target_choices(&self) -> impl Iterator<Item = ((i32, bool), u8)> + '_ {
+        self.gates.iter().filter_map(|gate| gate.definition)
+    }
+
     pub(super) fn active<R: Read + Seek>(
         &self,
         source: Builtin,
@@ -77,7 +85,31 @@ impl Part {
         }
     }
 
+    pub(super) fn add_target(&mut self, rule: &Rule, slot: (i32, bool), choice: u8) {
+        self.add_case(Case {
+            gates: vec![Rc::new(Gate {
+                owner: None,
+                definition: Some((slot, choice)),
+                member: None,
+                deployed: choice == u8::from(slot.1),
+                xml_choice: 0,
+            })],
+            rules: vec![rule.clone()],
+            targets: Vec::new(),
+        });
+    }
+
     fn guard(&mut self, gate: &Rc<Gate>) {
+        // The validator target and the declaring member must both be active.
+        for case in &mut self.cases {
+            for existing in &mut case.gates {
+                *existing = Rc::new(Gate {
+                    definition: existing.definition,
+                    deployed: gate.deployed && existing.deployed,
+                    ..(**gate).clone()
+                });
+            }
+        }
         // Direct constraints are independent. Keep cascades together with
         // their group conversions so selecting a site never splits the pair.
         let mut cascade = Vec::new();
@@ -236,12 +268,9 @@ impl Plan {
                 let suppress = catalog.annotation_suppressed.contains(&m.owner);
                 if member.is_some() || suppress {
                     let gate = Rc::new(Gate {
-                        owner: m.owner.as_str().into(),
-                        member: if !configured && suppress {
-                            None
-                        } else {
-                            member
-                        },
+                        owner: Some(m.owner.as_str().into()),
+                        definition: None,
+                        member,
                         deployed: if configured {
                             m.xml_choice == 1 && default && member.is_some_and(|(_, active)| active)
                         } else {

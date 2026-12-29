@@ -361,6 +361,9 @@ impl Directive {
                 out.extend(id.encode_utf16());
             }
             Chronology(text) => {
+                if available & NO_CHRONOLOGY != 0 {
+                    return Err(("Unable to extract chronology from temporal".into(), true));
+                }
                 let name = chronology(available & CALENDAR, *text, names);
                 out.extend(name.encode_utf16());
             }
@@ -521,6 +524,7 @@ impl Directive {
                 }
                 let (used, mask) = best.ok_or_else(|| ParseError::syntax(start))?;
                 fields.calendar = mask;
+                fields.parsed_chronology = Some(mask);
                 parser.position += used;
             }
             Localized(_, _, pat) => {
@@ -609,6 +613,7 @@ impl Pattern {
         };
         let mut kept = Parsed {
             calendar: fields.calendar,
+            parsed_chronology: fields.parsed_chronology,
             zone: fields.zone.clone(),
             leap_second: fields.leap_second,
             ..Parsed::default()

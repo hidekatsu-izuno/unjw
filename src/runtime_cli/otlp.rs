@@ -217,7 +217,7 @@ struct Span {
 impl Span {
     fn record(&self) -> Option<Value> {
         let mut ids = [0; 24];
-        openssl::rand::rand_bytes(&mut ids).ok()?;
+        crate::runtime_cli::entropy::rand_bytes(&mut ids).ok()?;
         let trace = u128::from_be_bytes(ids[..16].try_into().ok()?);
         let span = u64::from_be_bytes(ids[16..].try_into().ok()?);
         if trace == 0 || span == 0 {

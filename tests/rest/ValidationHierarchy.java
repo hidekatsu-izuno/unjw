@@ -8,7 +8,7 @@ import jakarta.ws.rs.*;
 @Path("/hierarchy")
 @Produces("text/plain")
 @ValidateOnExecution(type=NONE)
-public class ValidationHierarchy extends ExecutionBase implements ExecutionChild, ExecutionGeneric<String> {
+public class ValidationHierarchy extends ExecutionBase.Middle implements ExecutionChild, ExecutionGeneric<String> {
     @GET @Path("parent")
     public String parent(@QueryParam("q") String q) { return "ok"; }
 
@@ -48,6 +48,11 @@ interface ExecutionChild extends ExecutionContract {
 }
 
 interface ExecutionGeneric<T> {
+    @GET @Path("forwarded")
+    @jakarta.validation.constraints.Size(min=3)
+    @ValidateOnExecution(type=ALL)
+    String forwarded(@QueryParam("q") T input);
+
     @ValidateOnExecution(type=ALL)
     String generic(@NotNull T q);
 }

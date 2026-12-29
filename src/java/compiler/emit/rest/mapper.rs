@@ -8,8 +8,44 @@ use std::collections::BTreeMap;
 
 pub(crate) const MAPPER: &str = "jakarta/ws/rs/ext/ExceptionMapper";
 
-// Only the erased exception class is needed. Propagate each type variable
-// by position so a superclass may reorder parameters or rename them.
+// The dispatch table uses class names, including JVM array descriptors.
+// Keep an array-valued type variable in descriptor form through inheritance.
+fn erased(
+    ty: &Type,
+    sig: &signatures::ClassSignature,
+    actual: &[Option<String>],
+) -> Option<String> {
+    let mut element = ty;
+    let mut depth = 0;
+    while let Type::Array(inner) = element {
+        depth += 1;
+        element = inner;
+    }
+    let name = match element {
+        Type::Class { name, .. } => name.clone(),
+        Type::Variable(var) => {
+            let index = sig.parameters.iter().position(|p| &p.name == var)?;
+            actual.get(index)?.clone()?
+        }
+        Type::Primitive(code) if depth > 0 && "BCDFIJSZ".contains(*code) => {
+            return Some(format!("{}{code}", "[".repeat(depth)));
+        }
+        _ => return None,
+    };
+    if depth == 0 {
+        return Some(name);
+    }
+    let prefix = "[".repeat(depth);
+    if name.starts_with('[') {
+        if depth + name.bytes().take_while(|&b| b == b'[').count() > 255 {
+            return None;
+        }
+        Some(prefix + &name)
+    } else {
+        Some(format!("{prefix}L{name};"))
+    }
+}
+
 fn parent_arguments(
     signature: Option<&signatures::ClassSignature>,
     parent: &str,
@@ -28,15 +64,7 @@ fn parent_arguments(
         .unwrap_or_default();
     args.iter()
         .map(|arg| match arg {
-            Argument::Exact(Type::Class { name, .. }) => Some(name.clone()),
-            Argument::Exact(Type::Array(item)) if matches!(item.as_ref(), Type::Primitive('B')) => {
-                Some("[B".into())
-            }
-            Argument::Exact(Type::Variable(var)) => sig
-                .parameters
-                .iter()
-                .position(|p| &p.name == var)
-                .and_then(|i| actual.get(i)?.clone()),
+            Argument::Exact(ty) => erased(ty, sig, actual),
             _ => None,
         })
         .collect()
@@ -118,4 +146,30 @@ pub(crate) fn priority(class: &ClassFile) -> Result<i32> {
         },
     };
     Ok(priority)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_array_erasure_preserves_dimensions_and_inherited_arguments() {
+        let sig=signatures::class("<T:Ljava/lang/Object;>Ljava/lang/Object;LReader<[TT;[[I[B[Ljava/util/List<Ljava/lang/String;>;>;").unwrap();
+        let resolve = |actual| parent_arguments(Some(&sig), "Reader", &[actual]);
+        assert_eq!(
+            resolve(Some("[Ljava/lang/String;".into())),
+            vec![
+                Some("[[Ljava/lang/String;".into()),
+                Some("[[I".into()),
+                Some("[B".into()),
+                Some("[Ljava/util/List;".into())
+            ]
+        );
+        assert_eq!(
+            resolve(Some("example/Item".into()))[0].as_deref(),
+            Some("[Lexample/Item;")
+        );
+        assert_eq!(resolve(None)[0], None);
+        assert_eq!(resolve(Some("[".repeat(255) + "I"))[0], None);
+    }
 }

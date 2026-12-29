@@ -15,7 +15,7 @@ pub(super) struct Spool {
 
 pub(super) fn scratch(location: &Location) -> Result<File> {
     let mut random = [0; 16];
-    openssl::rand::rand_bytes(&mut random)?;
+    crate::runtime_cli::entropy::rand_bytes(&mut random)?;
     in_tokio(async {
         let mut fs = Filesystem::default();
         let (dir, path) = fs.location(location.clone())?;

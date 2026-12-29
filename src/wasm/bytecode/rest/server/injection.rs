@@ -29,8 +29,9 @@ enum Value {
     Slot(i32),
     Bean(Object),
 }
-#[derive(Eq, PartialEq, Hash)]
+#[derive(Default, Eq, PartialEq, Hash)]
 struct Layout {
+    context_mask: u8,
     count: i32,
     sites: Vec<(u32, MethodRef, Option<i32>)>,
     receiver: Option<Object>,
@@ -67,6 +68,7 @@ impl Layout {
         if bean(attrs) {
             return Ok(Value::Bean(self.object(owner(ty)?, active, false, l)?));
         }
+        self.context_mask |= contexts::kind(ty, attrs);
         let slot = self.count + self.sites.len() as i32;
         self.sites.push((class, member.clone(), index));
         Ok(Value::Slot(slot))
@@ -95,6 +97,28 @@ impl Layout {
         for (index, (ty, attrs)) in types.iter().zip(&annotations).enumerate() {
             args.push(self.value(class, &target, Some(index as i32), ty, attrs, active, l)?);
         }
+        let members = self.members(name, active, false, l)?;
+        active.remove(name);
+        let constructor = if root && args.is_empty() && members.is_empty() {
+            None
+        } else {
+            let id = l.injection_member_id(class, &target, None)?;
+            Some(l.reflect_adapter(id, reflection::Call::Construct))
+        };
+        Ok(Object {
+            constructor,
+            args,
+            members,
+        })
+    }
+    fn members<R: Read + Seek>(
+        &mut self,
+        name: &str,
+        active: &mut BTreeSet<String>,
+        single: bool,
+        l: &mut Linker<R>,
+    ) -> Result<Vec<(u32, bool, Value)>> {
+        let file = l.classes.bean_file(name).context("missing REST resource")?;
         let mut hierarchy = vec![file];
         while let Some(parent) = hierarchy.last().unwrap().super_class.as_deref() {
             if parent == "java/lang/Object" {
@@ -124,7 +148,12 @@ impl Layout {
                 )
             {
                 let attrs = f.runtime_member_annotations(n, d, is_field)?;
-                if !injectable(&attrs) {
+                if !injectable(&attrs)
+                    || (single
+                        && !attrs
+                            .iter()
+                            .any(|a| a.descriptor == "Ljakarta/ws/rs/core/Context;"))
+                {
                     continue;
                 }
                 ensure!(
@@ -149,7 +178,17 @@ impl Layout {
                     descriptor: d.clone(),
                 };
                 let declaring = l.classes.load(&f.name)?;
-                let value = self.value(declaring, &member, None, ty, &attrs, active, l)?;
+                let value = if single {
+                    let kind = contexts::kind(ty, &attrs);
+                    ensure!(
+                        kind <= contexts::APPLICATION && kind != 0,
+                        "unsupported singleton context"
+                    );
+                    self.context_mask |= kind;
+                    Value::Slot(i32::from(kind))
+                } else {
+                    self.value(declaring, &member, None, ty, &attrs, active, l)?
+                };
                 let id = l.injection_member_id(declaring, &member, None)?;
                 let op = if is_field {
                     reflection::Call::Set(None)
@@ -159,18 +198,7 @@ impl Layout {
                 members.push((l.reflect_adapter(id, op), is_field, value));
             }
         }
-        active.remove(name);
-        let constructor = if root && args.is_empty() && members.is_empty() {
-            None
-        } else {
-            let id = l.injection_member_id(class, &target, None)?;
-            Some(l.reflect_adapter(id, reflection::Call::Construct))
-        };
-        Ok(Object {
-            constructor,
-            args,
-            members,
-        })
+        Ok(members)
     }
     fn new<R: Read + Seek>(
         resource: &str,
@@ -182,6 +210,7 @@ impl Layout {
         let (types, _) = crate::wasm::dynamic_class::method_signature(&m.descriptor)
             .context("invalid resource method")?;
         let mut layout = Self {
+            context_mask: 0,
             count: types.len() as i32,
             sites: vec![],
             receiver: None,
@@ -211,7 +240,29 @@ impl Layout {
     }
 }
 
+pub(super) struct Shared {
+    pub class: u32,
+    pub resource: bool,
+    pub provider: bool,
+    pub members: Option<Vec<(u32, bool, u8)>>,
+}
+pub(super) struct ProviderConstructor {
+    pub class: u32,
+    pub contracts: Vec<&'static str>,
+    pub adapter: u32,
+    pub args: Vec<u8>,
+}
+pub(in crate::wasm::bytecode) struct Plan {
+    pub(super) constructors: Vec<ProviderConstructor>,
+    pub(super) client_only: Vec<u32>,
+    routes: Rc<Vec<Route>>,
+    pub(super) shared: Vec<Shared>,
+    pub(super) shared_mask: u8,
+}
 pub(super) fn routes<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Vec<Route>>> {
+    Ok(plan(l)?.routes.clone())
+}
+pub(super) fn plan<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Plan>> {
     if let Some(routes) = &l.rest_injection {
         return Ok(routes.clone());
     }
@@ -226,6 +277,94 @@ pub(super) fn routes<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Vec<Route>>
             &fallback
         }
     };
+    let mut shared = Vec::new();
+    let mut shared_mask = 0;
+    // A registered class may provide several contracts, and a singleton
+    // may be both a provider and a root resource. Plan its setters once.
+    let apis = [
+        converters::PROVIDER,
+        crate::java::compiler::emit::rest::mapper::MAPPER,
+        readers::READER,
+        writers::WRITER,
+        READ,
+        WRITE,
+        filters::FILTER,
+        outgoing::FILTER,
+    ]
+    .into_iter()
+    .filter(|api| l.classes.may_supply_spi(api))
+    .collect::<Vec<_>>();
+    let (providers, excluded) = contracts::registrations(&apis, "CLIENT", l)?;
+    let mut constructors = Vec::new();
+    for (name, contracts) in &providers {
+        let Some(file) = l.classes.bean_file(name) else {
+            continue;
+        };
+        let Ok((ctor, types, attrs)) =
+            crate::wasm::archive_runtime::rest::constructor_with(&file, |ty, a| {
+                matches!(contexts::kind(ty, a), 1..=contexts::APPLICATION)
+            })
+        else {
+            continue;
+        };
+        if types.is_empty() {
+            continue;
+        }
+        let class = l.classes.load(name)?;
+        let member = MethodRef {
+            class: name.clone(),
+            name: "<init>".into(),
+            descriptor: ctor.descriptor.clone(),
+        };
+        let id = l.injection_member_id(class, &member, None)?;
+        let args = types
+            .iter()
+            .zip(&attrs)
+            .map(|(ty, a)| contexts::kind(ty, a))
+            .collect::<Vec<_>>();
+        for bit in &args {
+            shared_mask |= *bit;
+        }
+        constructors.push(ProviderConstructor {
+            class,
+            contracts: contracts.clone(),
+            adapter: l.reflect_adapter(id, reflection::Call::Construct),
+            args,
+        });
+    }
+    let names: BTreeSet<_> = resources.iter().map(|r| r.name.as_str()).collect();
+    for name in names.iter().copied().chain(
+        providers
+            .keys()
+            .map(String::as_str)
+            .filter(|n| !names.contains(n)),
+    ) {
+        let mut layout = Layout::default();
+        let members = match layout.members(name, &mut BTreeSet::new(), true, l) {
+            Ok(members) if members.is_empty() => continue,
+            Ok(members) => {
+                shared_mask |= layout.context_mask;
+                Some(
+                    members
+                        .into_iter()
+                        .map(|(adapter, field, value)| {
+                            let Value::Slot(bit) = value else {
+                                unreachable!()
+                            };
+                            (adapter, field, bit as u8)
+                        })
+                        .collect(),
+                )
+            }
+            Err(_) => None,
+        };
+        shared.push(Shared {
+            class: l.classes.load(name)?,
+            resource: names.contains(name),
+            provider: providers.contains_key(name),
+            members,
+        });
+    }
     for resource in resources {
         for (declaring, m) in &resource.methods {
             let file = l
@@ -250,9 +389,22 @@ pub(super) fn routes<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Vec<Route>>
             }
         }
     }
-    let routes = Rc::new(routes);
+    let routes = Rc::new(Plan {
+        constructors,
+        client_only: excluded,
+        routes: Rc::new(routes),
+        shared,
+        shared_mask,
+    });
     l.rest_injection = Some(routes.clone());
     Ok(routes)
+}
+
+pub(super) fn context_mask<R: Read + Seek>(l: &mut Linker<R>) -> Result<u8> {
+    Ok(routes(l)?
+        .iter()
+        .filter_map(|r| r.layout.as_ref())
+        .fold(0, |mask, layout| mask | layout.context_mask))
 }
 
 // The registered value is [resource Method, flattened sites, construction ID].
@@ -449,7 +601,7 @@ fn construct(obj: &Object, objects: u32, c: &mut Code, slot: u32) -> u32 {
 }
 pub(super) fn instantiate<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<u32> {
     let objects = l.classes.load("[Ljava/lang/Object;")?;
-    let mut max = 29;
+    let mut max = 32;
     // Many routes use the same receiver and bean layout. Emit each once,
     // in first-use order, and dispatch by the registration ID in one jump.
     let routes = routes(l)?;
@@ -478,16 +630,16 @@ pub(super) fn instantiate<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
     for (index, layout) in layouts.into_iter().enumerate() {
         c.push(End);
         if let Some(receiver) = &layout.receiver {
-            max = max.max(construct(receiver, objects, c, 29));
-            c.extend([LocalGet(29), LocalSet(4)]);
+            max = max.max(construct(receiver, objects, c, 32));
+            c.extend([LocalGet(32), LocalSet(4)]);
         }
         for (pos, bean) in &layout.beans {
-            max = max.max(construct(bean, objects, c, 29));
+            max = max.max(construct(bean, objects, c, 32));
             c.extend([
                 LocalGet(7),
                 cast(objects),
                 I32Const(*pos),
-                LocalGet(29),
+                LocalGet(32),
                 ArraySet(objects),
             ]);
         }
@@ -495,7 +647,7 @@ pub(super) fn instantiate<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
             c.extend([
                 I32Const(layout.count),
                 ArrayNewDefault(objects),
-                LocalTee(29),
+                LocalTee(32),
                 cast(objects),
                 I32Const(0),
                 LocalGet(7),
@@ -506,7 +658,7 @@ pub(super) fn instantiate<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
                     array_type_index_src: objects,
                     array_type_index_dst: objects,
                 },
-                LocalGet(29),
+                LocalGet(32),
                 LocalSet(7),
             ]);
         }
@@ -515,5 +667,5 @@ pub(super) fn instantiate<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
         }
     }
     c.push(End);
-    Ok(max - 29)
+    Ok(max - 32)
 }

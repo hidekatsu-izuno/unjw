@@ -472,12 +472,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ZonedParsedInfo.name(),
-        |caller: Caller<'_, T>, handle: Handle, leap: i32| -> Result<i32> {
+        |caller: Caller<'_, T>, handle: Handle, query: i32| -> Result<i32> {
             let result = parsed(&caller, &handle)?;
-            Ok(if leap != 0 {
-                i32::from(result.leap_second)
-            } else {
-                result.excess_days
+            Ok(match query {
+                0 => result.excess_days,
+                2 => result.parsed_chronology.unwrap_or(-1),
+                _ => i32::from(result.leap_second),
             })
         },
     )?;

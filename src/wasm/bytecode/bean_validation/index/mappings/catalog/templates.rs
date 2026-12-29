@@ -2,24 +2,47 @@
 //! or String.format. Only establish dormant candidates. The actual input
 //! stream must still pass the regular XML parser and declaration checks.
 mod calls;
-use super::{Linker, Read, Seek, Settings, parse, property};
-use crate::java::classfile::{ANNOTATION, ClassFile};
+pub(super) use calls::trace_calls;
+pub(super) mod resources;
+use super::{Linker, Read, Seek, Settings, parse, property, suppliers::Source};
+use crate::java::classfile::{ANNOTATION, ClassFile, Literal};
 use std::collections::BTreeSet;
+
+pub(super) fn recipe(file: &ClassFile, id: u16, release: u16) -> Option<String> {
+    use crate::wasm::bytecode::concat;
+    let site = file.dynamic_call(id).ok()?;
+    if !concat::is_bootstrap(&site, release) || site.bootstrap.name != "makeConcatWithConstants" {
+        return None;
+    }
+    let [index] = site.arguments else { return None };
+    let Literal::String(raw) = file.literal(*index).ok()? else {
+        return None;
+    };
+    String::from_utf16(&raw).ok()
+}
 
 pub(super) fn collect<R: Read + Seek>(
     file: &ClassFile,
-    callers: &BTreeSet<String>,
+    source: &Source,
     out: &mut BTreeSet<String>,
     l: &mut Linker<R>,
-) {
+) -> bool {
     let mut trace = false;
-    for literal in file.validation_strings() {
+    let root = source
+        .root
+        .then(|| file.validation_strings())
+        .into_iter()
+        .flatten();
+    for literal in root.chain(source.literals.iter().cloned()) {
         if literal.ends_with(".xml") {
-            out.insert(literal);
+            if !literal.contains('\u{1}') {
+                out.insert(literal);
+            }
         } else if literal.contains("<constraint-mappings") {
+            // A builder can split a document across several ldc constants.
+            trace |= !literal.contains("</constraint-mappings>");
             if literal.contains(['\u{1}', '%']) {
-                trace |= literal.contains('\u{1}')
-                    && (!callers.is_empty() || literal.matches('\u{1}').count() > 1);
+                trace = true;
                 expand(file, &literal, out, l);
             }
             if !literal.contains('\u{1}') {
@@ -27,16 +50,16 @@ pub(super) fn collect<R: Read + Seek>(
             }
         }
     }
-    if trace {
-        calls::collect(file, callers, out, l);
-    }
+    trace
 }
 
 #[derive(Clone, Copy)]
 enum Name {
     Bean,
     Constraint,
+    ShortConstraint,
     Member,
+    Parameter,
 }
 
 fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
@@ -44,7 +67,8 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
     if !matches!(quote, '"' | '\'') {
         return None;
     }
-    let tag = prefix.rsplit_once('<')?.1;
+    let short = prefix.strip_suffix("jakarta.validation.constraints.");
+    let tag = short.unwrap_or(prefix).rsplit_once('<')?.1;
     let attr = tag
         .strip_suffix(quote)?
         .trim_end()
@@ -52,7 +76,11 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
         .trim_end();
     let tag_name = attr.split_ascii_whitespace().next()?;
     let key = attr.split_ascii_whitespace().last()?;
+    if short.is_some() {
+        return (tag_name == "constraint" && key == "annotation").then_some(Name::ShortConstraint);
+    }
     match (tag_name, key) {
+        ("parameter", "type") => Some(Name::Parameter),
         ("bean", "class") => Some(Name::Bean),
         ("constraint", "annotation") => Some(Name::Constraint),
         ("field" | "getter" | "method", "name") => Some(Name::Member),
@@ -60,35 +88,82 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
     }
 }
 
-fn numeric(prefix: &str, suffix: &str) -> Option<&'static str> {
-    if !suffix.trim_start().starts_with("</element>") {
-        return None;
-    }
-    let start = prefix.trim_end().strip_suffix('>')?.rsplit_once('<')?.1;
-    let key = start
-        .strip_prefix("element")?
+fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
+    let nested = suffix.trim_start().starts_with("</value>");
+    let element = if nested {
+        let (_, child) = prefix
+            .trim_end()
+            .strip_suffix("<value>")?
+            .rsplit_once("<element")?;
+        if child.contains("</element>") {
+            return None;
+        }
+        child.split_once('>')?.0
+    } else {
+        if !suffix.trim_start().starts_with("</element>") {
+            return None;
+        }
+        prefix
+            .trim_end()
+            .strip_suffix('>')?
+            .rsplit_once('<')?
+            .1
+            .strip_prefix("element")?
+    };
+    let key = element
         .trim_start()
         .strip_prefix("name")?
         .trim_start()
         .strip_prefix('=')?
         .trim()
         .trim_matches(['"', '\'']);
-    // Legal placeholders for the linker only. Every active pair is
+    if nested && key != "flags" {
+        return None;
+    }
+    // Legal placeholders for the linker only. Every active slot is
     // overwritten from the caller's document at factory construction.
+    let standard = |names: &[&str]| {
+        let Some((_, body)) = prefix.rsplit_once("<constraint") else {
+            return false;
+        };
+        if !body.starts_with([' ', '\n', '\r', '\t']) {
+            return false;
+        }
+        let Some(tag) = body.split('>').next() else {
+            return false;
+        };
+        let Some((_, value)) = tag.split_once("annotation") else {
+            return false;
+        };
+        let Some(value) = value.trim_start().strip_prefix('=') else {
+            return false;
+        };
+        let value = value.trim_start();
+        let Some(quote @ ('"' | '\'')) = value.chars().next() else {
+            return false;
+        };
+        let Some((name, _)) = value[1..].split_once(quote) else {
+            return false;
+        };
+        if let Some(simple) = name.strip_prefix("jakarta.validation.constraints.") {
+            return names.contains(&simple);
+        }
+        // Only reserve built-in slots for unqualified annotations when
+        // the mapping supplies their package. The XML parser still checks
+        // the effective declaration and any validator overrides.
+        names.contains(&name)
+            && prefix
+                .split_once("<default-package>")
+                .and_then(|(_, tail)| tail.split_once("</default-package>"))
+                .is_some_and(|(package, _)| package.trim() == "jakarta.validation.constraints")
+    };
     match key {
+        "flags" if standard(&["Pattern", "Email"]) => Some("UNIX_LINES"),
+        "regexp" if standard(&["Pattern", "Email"]) => Some(".*"),
         "min" | "integer" | "fraction" => Some("0"),
         "max" => Some("2147483647"),
-        "value"
-            if prefix.rsplit_once("<constraint ").is_some_and(|(_, body)| {
-                ["Min", "Max"].iter().any(|name| {
-                    let qualified = format!("jakarta.validation.constraints.{name}");
-                    body.contains(&format!("annotation=\"{qualified}\""))
-                        || body.contains(&format!("annotation='{qualified}'"))
-                })
-            }) =>
-        {
-            Some("0")
-        }
+        "inclusive" if standard(&["DecimalMin", "DecimalMax"]) => Some("true"),
+        "value" if standard(&["Min", "Max", "DecimalMin", "DecimalMax"]) => Some("0"),
         _ => None,
     }
 }
@@ -165,11 +240,16 @@ fn expand<R: Read + Seek>(
             continue;
         };
         let tail = &rest[marker..];
-        if let Some(number) = numeric(&text, tail) {
-            text.push_str(number);
+        if let Some(value) = placeholder(&text, tail) {
+            text.push_str(value);
         } else if !rest.starts_with("%d")
             && let Some(kind) = attribute(&text, tail)
         {
+            // Do not interpret unrelated string literals as type names or
+            // standard constraints. Use actual arguments at the call site.
+            if matches!(kind, Name::Parameter | Name::ShortConstraint) {
+                return;
+            }
             // Never generate a cross product of possible owners and members.
             if name.replace((kind, text.len())).is_some() {
                 return;
@@ -216,5 +296,33 @@ fn expand<R: Read + Seek>(
         let mut candidate = text.clone();
         candidate.insert_str(position, &value);
         out.insert(candidate);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::placeholder;
+
+    #[test]
+    fn standard_slots_follow_the_mapping_package() {
+        let slot = |package: &str, name: &str| {
+            let prefix = format!(
+                "<default-package>{package}</default-package><constraint\n annotation='{name}'><element name='regexp'>"
+            );
+            placeholder(&prefix, "</element>")
+        };
+        assert_eq!(
+            slot("jakarta.validation.constraints", "Pattern"),
+            Some(".*")
+        );
+        assert_eq!(slot("example", "Pattern"), None);
+        assert_eq!(
+            slot("example", "jakarta.validation.constraints.Pattern"),
+            Some(".*")
+        );
+        assert_eq!(
+            slot("jakarta.validation.constraints", "other.Pattern"),
+            None
+        );
     }
 }

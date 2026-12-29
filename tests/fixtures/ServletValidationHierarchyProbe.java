@@ -1,6 +1,9 @@
 package probe;
 
 import jakarta.enterprise.context.Dependent;
+import jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension;
+import jakarta.enterprise.inject.build.compatible.spi.Enhancement;
+import jakarta.enterprise.inject.build.compatible.spi.MethodConfig;
 import jakarta.inject.Inject;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -25,6 +28,18 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     public interface Generic<T> {
         String generic(@NotNull T input);
     }
+    @ValidateOnExecution(type=ExecutableType.NONE)
+    public interface GenericOff<T> {
+        @NotNull T scoped(T value);
+    }
+    public interface GenericOn<T> {
+        @NotNull T required(T value);
+    }
+    public interface Specialized extends GenericOff<String>, GenericOn<String> {
+        @Override default String scoped(String value) { return value; }
+        @Override default String required(String value) { return value; }
+        @NotNull default String scoped(Integer value) { return null; }
+    }
     public interface Original {
         @NotNull default String inheritedReturn() { throw new AssertionError("parent default"); }
         default String replaced(@NotNull String value) { throw new AssertionError("class override"); }
@@ -39,7 +54,7 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     }
     @Dependent
     @ValidateOnExecution(type=ExecutableType.ALL)
-    public static class Service extends Middle implements Off, Generic<String>, Refined {
+    public static class Service extends Middle implements Off, Generic<String>, Refined, Specialized {
         int calls;
         @Override public String replaced(String value) { calls++; return value; }
         @NotNull public String ignored() { calls++; return null; }
@@ -55,6 +70,39 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
         @NotNull public String checked() { return null; }
         @ValidateOnExecution public String invalid(String input) { throw new AssertionError("invalid override"); }
     }
+    public interface Forward<T> {
+        @NotNull String delegated(T value);
+    }
+    public static class Base extends other.PackageBase {
+        public String separate(String value) { return value; }
+        @Override public String visible(String value) { return value; }
+        public String delegated(String value) { return value; }
+    }
+    public static class Between extends Base {
+        public String delegated(Integer value) { return "overload"; }
+    }
+    @Dependent
+    public static class Deep extends Between implements Forward<String> {}
+
+    @ValidateOnExecution(type=ExecutableType.NONE)
+    public static class PolicyBase {
+        @NotNull public String inherited(String input) { return input; }
+        @NotNull public String inherited() { return null; }
+    }
+    @Dependent public static class Enhanced extends PolicyBase {}
+    @Dependent public static class Sibling extends PolicyBase {}
+
+    public static class Extension implements BuildCompatibleExtension {
+        @Enhancement(types = Enhanced.class)
+        public void enable(MethodConfig method) {
+            if (method.info().name().equals("inherited") && method.parameters().size() == 1)
+                method.addAnnotation(ValidateOnExecution.class);
+        }
+    }
+
+    @Inject Enhanced enhanced;
+    @Inject Sibling sibling;
+    @Inject Deep deep;
     @Inject Service service;
     @Inject Disabled disabled;
 
@@ -71,8 +119,26 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
                 case 7: return disabled.invalid(null);
                 case 8: return ((Original)service).inheritedReturn();
                 case 9: return ((Refined)service).replaced(null);
-                default: return service.replaced("valid");
+                case 10: return service.replaced("valid");
+                case 11: return deep.delegated((String)null);
+                case 12: return ((Forward<String>)deep).delegated(null);
+                case 13: return deep.delegated((Integer)null);
+                case 14: return deep.delegated("valid");
+                case 15: return deep.separate(null);
+                case 16: return deep.visible(null);
+                case 17: return service.scoped((String)null);
+                case 18: return ((GenericOff<String>)service).scoped(null);
+                case 19: return service.required(null);
+                case 20: return ((GenericOn<String>)service).required(null);
+                case 21: return service.scoped((Integer)null);
+                case 22: return enhanced.inherited(null);
+                case 23: return enhanced.inherited();
+                case 24: return sibling.inherited(null);
+                default: return Boolean.toString(PolicyBase.class
+                    .getMethod("inherited", String.class).isAnnotationPresent(ValidateOnExecution.class));
             }
+        } catch (NoSuchMethodException ex) {
+            throw new AssertionError(ex);
         } catch (ConstraintViolationException ex) {
             return "violation";
         } catch (ValidationException ex) {
@@ -83,7 +149,7 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         int before = service.calls;
         String result = "";
-        for (int i = 0; i < 11; i++) result += call(i) + "/";
+        for (int i = 0; i < 26; i++) result += call(i) + "/";
         res.getWriter().println(result + (service.calls - before));
     }
 }

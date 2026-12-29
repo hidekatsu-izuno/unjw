@@ -278,6 +278,7 @@ impl Kind {
     pub(super) fn resolve<R: Read + Seek>(
         name: &str,
         index: u8,
+        extractors: Option<&extractor::Extractors>,
         l: &mut Linker<R>,
     ) -> Result<Option<Self>> {
         if name.starts_with("[L") {
@@ -292,6 +293,20 @@ impl Kind {
         ] {
             let target = l.classes.load_builtin(base);
             if l.classes.is_assignable(owner, target) {
+                if matches!(kind, Key | Value | List | Iterable)
+                    && l.classes.builtin(owner).is_none()
+                    && let Some(extractors) = extractors
+                {
+                    let slots = extractors.standard_slots(name, base.name(), l);
+                    return Ok(
+                        match (slots.key == Some(index), slots.element == Some(index)) {
+                            (true, false) => Some(Key),
+                            (false, true) if matches!(kind, Key | Value) => Some(Value),
+                            (false, true) => Some(kind),
+                            _ => None,
+                        },
+                    );
+                }
                 return Ok(Some(kind));
             }
         }
@@ -302,6 +317,9 @@ impl Kind {
 #[derive(Clone, Copy)]
 pub(super) struct Layer {
     pub kind: Kind,
+    // Position on the declared class, independent of the extractor's
+    // position on List<E> or Map<K,V>.
+    argument: u8,
     pub source: u32,
     pub class: u32,
     pub key: u32,
@@ -409,6 +427,7 @@ impl Layer {
         }
         Ok(Self {
             kind,
+            argument: u8::from(kind == Value),
             source,
             key,
             index,
@@ -431,14 +450,71 @@ impl Layer {
     }
 }
 
-pub(super) fn legacy<R: Read + Seek>(ty: &str, l: &mut Linker<R>) -> Result<Option<(String, u8)>> {
-    if ty.starts_with("[L") {
-        return Ok(Some((ty.to_owned(), 0)));
-    }
-    let Some(name) = ty.strip_prefix('L').and_then(|n| n.strip_suffix(';')) else {
+struct StandardElement<'a> {
+    owner: &'a str,
+    kind: Kind,
+    position: Option<u8>,
+    fixed: Option<String>,
+}
+
+fn standard_element<'a, R: Read + Seek>(
+    ty: &'a str,
+    extractors: &extractor::Extractors,
+    l: &mut Linker<R>,
+) -> Result<Option<StandardElement<'a>>> {
+    let name = if ty.starts_with("[L") {
+        ty
+    } else if let Some(name) = ty.strip_prefix('L').and_then(|n| n.strip_suffix(';')) {
+        name
+    } else {
         return Ok(None);
     };
-    Ok(Kind::resolve(name, 1, l)?.map(|k| (name.into(), if k == Value { 1 } else { 0 })))
+    // Whole-container @Valid selects values, never keys.
+    let Some(kind) = Kind::resolve(name, 1, None, l)? else {
+        return Ok(None);
+    };
+    let base = match kind {
+        Value => Some("java/util/Map"),
+        List => Some("java/util/List"),
+        Iterable => Some("java/lang/Iterable"),
+        _ => None,
+    };
+    if let Some(base) = base {
+        let owner = l.classes.load(name)?;
+        if l.classes.builtin(owner).is_none() {
+            let slots = extractors.standard_slots(name, base, l);
+            return Ok(Some(StandardElement {
+                owner: name,
+                kind,
+                position: slots.element.filter(|i| Some(*i) != slots.key),
+                fixed: slots.fixed,
+            }));
+        }
+    }
+    Ok(Some(StandardElement {
+        owner: name,
+        kind,
+        position: Some(u8::from(kind == Value)),
+        fixed: None,
+    }))
+}
+
+pub(super) fn legacy<R: Read + Seek>(
+    ty: &str,
+    extractors: &extractor::Extractors,
+    l: &mut Linker<R>,
+) -> Result<Option<(String, u8)>> {
+    let Some(element) = standard_element(ty, extractors, l)? else {
+        return Ok(None);
+    };
+    // A fixed element type has no parameter on the declared class.
+    // Address its standard extractor using the declaring interface.
+    Ok(Some(match element.position {
+        Some(i) => (element.owner.to_owned(), i),
+        None if element.kind == Value => ("java/util/Map".to_owned(), 1),
+        None if element.kind == List => ("java/util/List".to_owned(), 0),
+        None => ("java/lang/Iterable".to_owned(), 0),
+    }))
 }
 
 // Reuse the standard loop when an application extractor can override it.
@@ -522,6 +598,7 @@ pub(super) fn enter_custom<R: Read + Seek>(
     )?;
     let layer = Layer {
         kind: Custom(arg, receiver),
+        argument: arg.unwrap_or(0),
         source,
         class: l.classes.load(name)?,
         key: source + 2,
@@ -543,7 +620,8 @@ pub(super) fn enter<R: Read + Seek>(
     let mut resumes = Vec::new();
     for (name, arg) in &rules.steps {
         if let Some(mut provider) = custom.extractors.choices(name, Some(*arg), cascading) {
-            provider.standard = Kind::resolve(name, *arg, l)?.filter(|kind| *kind != Array);
+            provider.standard = Kind::resolve(name, *arg, Some(&custom.extractors), l)?
+                .filter(|kind| *kind != Array);
             if provider.standard.is_some() {
                 // Reserve the next layer for the built-in iterator. The callback
                 // uses a separate frame and can reuse that layer for nested values.
@@ -555,12 +633,13 @@ pub(super) fn enter<R: Read + Seek>(
             layers.push(layer);
             continue;
         }
-        let Some(kind) = Kind::resolve(name, *arg, l)? else {
+        let Some(kind) = Kind::resolve(name, *arg, Some(&custom.extractors), l)? else {
             throw(B(DeclarationException), l, c);
             break;
         };
         let class = l.classes.load(name)?;
         let mut layer = Layer::open(kind, layers.len(), class, l, c)?;
+        layer.argument = *arg;
         if kind == Array {
             layer.class = l.classes.load("[Ljava/lang/Object;")?;
         }
@@ -745,7 +824,7 @@ pub(super) fn path<R: Read + Seek>(
         if layer.kind == Array {
             c.push(W::RefNull(NULL_REF));
         } else {
-            c.extend([W::I32Const(i32::from(layer.kind == Value)), W::Call(boxed)]);
+            c.extend([W::I32Const(i32::from(layer.argument)), W::Call(boxed)]);
         }
         if inherited_kind {
             c.push(W::LocalGet(super::index::INDEX));
@@ -872,8 +951,17 @@ pub(super) fn emit_constraint<'a, R: Read + Seek>(
         }
     }
     let before = layers.len();
-    let value = unwrap_standard(ty, arguments, unwrap, layers, depth, l, c)?;
-    custom.emit(a, value, Some(key), layers, l, c)?;
+    let value = unwrap_standard(
+        ty,
+        arguments,
+        unwrap,
+        &custom.extractors,
+        layers,
+        depth,
+        l,
+        c,
+    )?;
+    custom.emit(a, &value, Some(key), layers, l, c)?;
     if layers.len() > before {
         layers.pop().unwrap().close(c);
     }
@@ -888,11 +976,12 @@ fn unwrap_standard<'a, R: Read + Seek>(
     ty: &'a str,
     arguments: &'a [String],
     unwrap: bool,
+    extractors: &extractor::Extractors,
     layers: &mut Vec<Layer>,
     depth: &mut usize,
     l: &mut Linker<R>,
     c: &mut Code,
-) -> Result<&'a str> {
+) -> Result<std::borrow::Cow<'a, str>> {
     use super::super::streams::Class as S;
     let (kind, get, desc, p, result) = match ty {
         "Ljava/util/OptionalInt;" => (S::OptionalInt, "getAsInt", "()I", Primitive::Int, "I"),
@@ -905,21 +994,27 @@ fn unwrap_standard<'a, R: Read + Seek>(
             "D",
         ),
         _ if unwrap => {
-            if let Some((name, _)) = legacy(ty, l)?
-                && let Some(kind) = Kind::resolve(&name, 0, l)?
-                && kind != Key
+            if let Some(element) = standard_element(ty, extractors, l)?
+                && element.kind != Value
             {
-                let class = l.classes.load(&name)?;
-                layers.push(Layer::open(kind, layers.len(), class, l, c)?);
+                let class = l.classes.load(element.owner)?;
+                let mut layer = Layer::open(element.kind, layers.len(), class, l, c)?;
+                layer.argument = element.position.unwrap_or(0);
+                layers.push(layer);
                 *depth = (*depth).max(layers.len());
-                return Ok(arguments
-                    .first()
-                    .map_or("Ljava/lang/Object;", String::as_str));
+                if let Some(fixed) = element.fixed {
+                    return Ok(fixed.into());
+                }
+                return Ok(element
+                    .position
+                    .and_then(|i| arguments.get(usize::from(i)))
+                    .map_or("Ljava/lang/Object;", String::as_str)
+                    .into());
             }
             throw(B(DeclarationException), l, c);
-            return Ok(ty);
+            return Ok(ty.into());
         }
-        _ => return Ok(ty),
+        _ => return Ok(ty.into()),
     };
     let source = FIRST + 4 * layers.len() as u32;
     let b = Builtin::Streams(kind);
@@ -950,9 +1045,10 @@ fn unwrap_standard<'a, R: Read + Seek>(
         source,
         class: l.classes.load_builtin(b),
         kind: Optional,
+        argument: 0,
         key: source + 2,
         index: source + 3,
     });
     *depth = (*depth).max(layers.len());
-    Ok(result)
+    Ok(result.into())
 }

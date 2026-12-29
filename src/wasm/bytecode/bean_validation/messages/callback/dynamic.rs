@@ -99,6 +99,7 @@ pub(super) fn check_template<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) ->
 pub(super) fn emit<R: Read + Seek>(
     class: u32,
     attributes: Attributes,
+    expressions: bool,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
@@ -175,17 +176,18 @@ pub(super) fn emit<R: Read + Seek>(
         W::Br(3),
         W::End,
         W::End,
-        W::LocalGet(CH),
-        W::I32Const(b'$' as i32),
-        W::I32Eq,
-        W::If(EMPTY),
     ]);
-    c.extend(next);
+    if expressions {
+        c.extend([
+            W::LocalGet(CH),
+            W::I32Const(b'$' as i32),
+            W::I32Eq,
+            W::If(EMPTY),
+        ]);
+        c.extend(next);
+        c.extend([W::I32Const(b'{' as i32), W::I32Eq, W::LocalSet(EL), W::End]);
+    }
     c.extend([
-        W::I32Const(b'{' as i32),
-        W::I32Eq,
-        W::LocalSet(EL),
-        W::End,
         W::End,
         W::LocalGet(CH),
         W::I32Const(b'{' as i32),
@@ -219,9 +221,17 @@ pub(super) fn emit<R: Read + Seek>(
         W::I32Add,
         W::LocalGet(END),
         W::Call(slice),
-        W::LocalTee(KEY),
-        W::Call(virtual_call(Builtin::String, "trim", STRING, l)?),
-        W::LocalSet(TRIMMED),
+    ]);
+    if expressions {
+        c.extend([
+            W::LocalTee(KEY),
+            W::Call(virtual_call(Builtin::String, "trim", STRING, l)?),
+            W::LocalSet(TRIMMED),
+        ]);
+    } else {
+        c.push(W::LocalSet(KEY));
+    }
+    c.extend([
         W::LocalGet(END),
         W::I32Const(1),
         W::I32Add,
@@ -244,9 +254,17 @@ pub(super) fn emit<R: Read + Seek>(
             W::Call(key),
             W::Call(l.string_equals()),
             W::If(EMPTY),
-            W::LocalGet(EL),
-            W::If(BlockType::Result(PAYLOAD)),
         ]);
+        if !expressions {
+            if let Some(bound) = bound {
+                bound.text(l, c)?;
+            } else {
+                c.push(W::Call(concat::word(value, l)));
+            }
+            c.extend([W::Br(2), W::End, W::End]);
+            continue;
+        }
+        c.extend([W::LocalGet(EL), W::If(BlockType::Result(PAYLOAD))]);
         if let Some(bound) = bound {
             c.push(W::Call(concat::word("$", l)));
             bound.text(l, c)?;
@@ -283,35 +301,43 @@ pub(super) fn emit<R: Read + Seek>(
         }
         c.extend([W::Br(2), W::End, W::End]);
     }
+    if expressions {
+        c.extend([
+            W::LocalGet(EL),
+            W::LocalGet(TRIMMED),
+            W::Call(concat::word("validatedValue", l)),
+            W::Call(l.string_equals()),
+            W::I32And,
+            W::If(EMPTY),
+            W::LocalGet(CURRENT),
+            W::RefIsNull,
+            W::If(BlockType::Result(PAYLOAD)),
+            W::Call(concat::word("", l)),
+            W::Else,
+            W::LocalGet(CURRENT),
+            W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
+            W::End,
+            W::Br(1),
+            W::End,
+            W::LocalGet(INPUT),
+            W::LocalGet(POS),
+            W::LocalGet(END),
+            W::Call(slice),
+            W::LocalSet(TOKEN),
+            W::LocalGet(EL),
+            W::If(EMPTY),
+        ]);
+        expression(class, attributes, l, c)?;
+        c.extend([W::End, W::LocalGet(TOKEN)]);
+    } else {
+        c.extend([
+            W::LocalGet(INPUT),
+            W::LocalGet(POS),
+            W::LocalGet(END),
+            W::Call(slice),
+        ]);
+    }
     c.extend([
-        W::LocalGet(EL),
-        W::LocalGet(TRIMMED),
-        W::Call(concat::word("validatedValue", l)),
-        W::Call(l.string_equals()),
-        W::I32And,
-        W::If(EMPTY),
-        W::LocalGet(CURRENT),
-        W::RefIsNull,
-        W::If(BlockType::Result(PAYLOAD)),
-        W::Call(concat::word("", l)),
-        W::Else,
-        W::LocalGet(CURRENT),
-        W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
-        W::End,
-        W::Br(1),
-        W::End,
-        W::LocalGet(INPUT),
-        W::LocalGet(POS),
-        W::LocalGet(END),
-        W::Call(slice),
-        W::LocalSet(TOKEN),
-        W::LocalGet(EL),
-        W::If(EMPTY),
-    ]);
-    expression(class, attributes, l, c)?;
-    c.extend([
-        W::End,
-        W::LocalGet(TOKEN),
         W::End,
         W::Call(append),
         W::Drop,
@@ -368,8 +394,7 @@ fn expression<R: Read + Seek>(
             W::Call(concat::word(&name, l)),
         ]);
         if let Some(bound) = bound {
-            bound.emit(l, c)?;
-            c.push(W::Call(l.wrapper_factory(bound.3)));
+            bound.boxed(l, c)?;
         } else if let Some(attribute) = kind {
             let (constant, ty) = attribute.constant();
             c.extend([

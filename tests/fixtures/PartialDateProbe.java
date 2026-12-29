@@ -39,7 +39,7 @@ public class PartialDateProbe {
             System.out.println(date.isValidYear(1900) + "/" + date.atYear(1900) + "/"
                     + date.atYear(2000) + "/" + date.withMonth(2).withDayOfMonth(1));
         }
-        for (String invalid : new String[]{"--02-30", "--04-31", "--13-01", "--1-01"}) {
+        for (String invalid : new String[]{"", "-", "-00", "--02-30", "--04-31", "--13-01", "--1-01"}) {
             try { MonthDay.parse(invalid); throw new AssertionError(); }
             catch (DateTimeParseException e) { System.out.println(e.getParsedString() + "/" + e.getErrorIndex()); }
         }

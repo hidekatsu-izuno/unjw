@@ -20,6 +20,8 @@ impl Remaining {
 
 #[derive(Clone)]
 pub struct Resolved {
+    // An explicit ISO ID (zero) must override a non-ISO formatter.
+    pub parsed_chronology: Option<i32>,
     pub leap_second: bool,
     pub excess_days: i32,
     reduced: [bool; 2],
@@ -38,6 +40,7 @@ impl Resolved {
     pub fn from_instant(instant: crate::wasm::archive_runtime::instant::Instant) -> Self {
         let nanos = i64::from(instant.nanos);
         Self {
+            parsed_chronology: None,
             leap_second: false,
             excess_days: 0,
             reduced: [false; 2],
@@ -63,6 +66,7 @@ impl Resolved {
 
     pub(super) fn fixed_local(day: i64, time: Option<i64>) -> Self {
         Self {
+            parsed_chronology: None,
             leap_second: false,
             excess_days: 0,
             reduced: [false; 2],
@@ -102,6 +106,7 @@ impl Resolved {
             .zone
             .or_else(|| override_zone.and_then(|id| zone(id, false).ok()));
         let mut value = Self {
+            parsed_chronology: None,
             leap_second: false,
             excess_days: 0,
             reduced: [false; 2],
@@ -267,6 +272,7 @@ impl Resolved {
         resolver: Resolver,
     ) -> Result<Self, ParseError> {
         let mut pending = Parsed {
+            parsed_chronology: self.parsed_chronology,
             leap_second: self.leap_second,
             quarter: self.remaining.quarter,
             // Provider weeks are resolved as canonical WeekFields keys in
@@ -416,6 +422,7 @@ impl Parsed {
             .filter_map(|(f, v)| Some((f, v?))),
         );
         Resolved {
+            parsed_chronology: self.parsed_chronology,
             leap_second: self.leap_second,
             excess_days: 0,
             reduced: self.reduced,
@@ -532,6 +539,7 @@ impl Parsed {
             );
         }
         let mut result = Resolved {
+            parsed_chronology: self.parsed_chronology,
             leap_second: self.leap_second,
             excess_days: if date.is_none() { next_day as i32 } else { 0 },
             reduced: [false; 2],

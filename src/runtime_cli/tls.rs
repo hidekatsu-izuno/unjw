@@ -47,7 +47,7 @@ pub(super) use options::{ApplicationProtocols, CipherSuites};
 pub(super) use resumption::{prepare_client, prepare_server, require_resumption};
 pub(super) use session::{Session, SessionContext, SessionContexts};
 
-pub(super) fn context(protocols: i32) -> Result<SslContext, ErrorStack> {
+pub(super) fn context(protocols: i32) -> io::Result<SslContext> {
     context_with_sessions(protocols, None, &[], None)
 }
 
@@ -56,7 +56,7 @@ pub(super) fn context_with_managers(
     protocols: i32,
     anchors: Option<&[X509]>,
     identities: &[Identity],
-) -> Result<SslContext, ErrorStack> {
+) -> io::Result<SslContext> {
     context_with_sessions(
         protocols,
         anchors,
@@ -70,7 +70,7 @@ pub(super) fn context_with_sessions(
     anchors: Option<&[X509]>,
     identities: &[Identity],
     sessions: Option<&SessionContexts>,
-) -> Result<SslContext, ErrorStack> {
+) -> io::Result<SslContext> {
     build_context(
         protocols,
         anchors,
@@ -84,7 +84,7 @@ pub(super) fn context_with_java_keys(
     protocols: i32,
     anchors: Option<&[X509]>,
     sessions: &SessionContexts,
-) -> Result<SslContext, ErrorStack> {
+) -> io::Result<SslContext> {
     build_context(
         protocols,
         anchors,
@@ -99,7 +99,7 @@ pub(super) fn context_with_java_trust(
     identities: Option<&[Identity]>,
     sessions: &SessionContexts,
     roles: verification::Roles,
-) -> Result<SslContext, ErrorStack> {
+) -> io::Result<SslContext> {
     let identities = identities.map_or(identity::Source::Java, identity::Source::Native);
     build_context(protocols, None, identities, Some(sessions), Some(roles))
 }
@@ -110,7 +110,7 @@ fn build_context(
     identities: identity::Source<'_>,
     sessions: Option<&SessionContexts>,
     java_trust: Option<verification::Roles>,
-) -> Result<SslContext, ErrorStack> {
+) -> io::Result<SslContext> {
     let mut context = SslContextBuilder::new(SslMethod::tls())?;
     context.set_options(SslOptions::NO_COMPRESSION | SslOptions::NO_RENEGOTIATION);
     let (min, max) = versions(protocols);

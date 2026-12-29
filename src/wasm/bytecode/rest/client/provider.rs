@@ -5,7 +5,7 @@ use crate::wasm::bytecode::documents::{cast, field, nonnull_with};
 mod asynchronous;
 pub(in crate::wasm::bytecode::rest) mod bodies;
 mod features;
-mod filters;
+pub(in crate::wasm::bytecode::rest) mod filters;
 pub(in crate::wasm::bytecode::rest) mod interceptors;
 pub(in crate::wasm::bytecode::rest) mod multipart;
 mod registry;

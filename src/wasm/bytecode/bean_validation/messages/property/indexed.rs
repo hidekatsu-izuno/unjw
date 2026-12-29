@@ -38,13 +38,13 @@ pub(super) fn parse(
             rest = &tail[end..];
         } else {
             let tail = rest.strip_prefix('[')?.trim_start();
-            let key = if let Some(quote @ ('\'' | '"')) = tail.chars().next() {
-                let (name, after) = tail[1..].split_once(quote)?;
-                if name.contains('\\') || name == "class" {
+            let key = if tail.starts_with(['\'', '"']) {
+                let (name, after) = super::super::quoted::prefix(tail)?;
+                if name == "class" {
                     return None;
                 }
-                rest = after.trim_start().strip_prefix(']')?;
-                Key::Name(name.into())
+                rest = after.strip_prefix(']')?;
+                Key::Name(name.into_owned())
             } else {
                 // Ignore closing brackets inside nested subscripts and quotes.
                 let end = interpolation::condition::top(tail)

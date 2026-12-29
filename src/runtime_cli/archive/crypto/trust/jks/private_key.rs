@@ -1,9 +1,9 @@
 //! Decode and encode the JKS EncryptedPrivateKeyInfo wrapper.
 
+use crate::runtime_cli::entropy::rand_bytes;
 use openssl::{
     memcmp,
     pkey::{PKey, Private},
-    rand::rand_bytes,
     sha::Sha1,
 };
 use zeroize::Zeroizing;

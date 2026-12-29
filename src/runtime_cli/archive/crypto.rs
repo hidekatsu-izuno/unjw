@@ -236,7 +236,7 @@ struct Tls {
     prefer_local_cipher_order: bool,
 }
 
-fn status(result: std::result::Result<(), ErrorStack>) -> i32 {
+fn status<E>(result: std::result::Result<(), E>) -> i32 {
     match result {
         Ok(()) => jca::OK,
         Err(_) => jca::FAILED,

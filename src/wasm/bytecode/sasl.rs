@@ -11,11 +11,11 @@ use super::{
     link::Linker,
 };
 use crate::java::classfile::{ABSTRACT, FINAL, INTERFACE, MethodRef, PUBLIC, STATIC};
+use crate::wasm::bytecode::NIL;
 use Class::*;
 use anyhow::Result;
 use std::io::{Read, Seek};
 use wasm_encoder::{BlockType, Instruction as W, ValType};
-use crate::wasm::bytecode::NIL;
 const INT: ValType = ValType::I32;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Class {
@@ -77,6 +77,13 @@ pub(super) enum Class {
     FactoryImpl,
     ServerImpl,
     ServerFactoryImpl,
+    AuthFactoryImpl,
+    AuthRegistration,
+    AuthWatch,
+    ModuleProvider,
+    ModuleConfig,
+    ModuleContext,
+    SenderPolicy,
 }
 impl Class {
     pub(super) const ALL: &[Self] = &[
@@ -138,9 +145,23 @@ impl Class {
         FactoryImpl,
         ServerImpl,
         ServerFactoryImpl,
+        AuthFactoryImpl,
+        AuthRegistration,
+        AuthWatch,
+        ModuleProvider,
+        ModuleConfig,
+        ModuleContext,
+        SenderPolicy,
     ];
     pub(super) fn name(self) -> &'static str {
         match self {
+            ModuleProvider => "unjw/internal/ServerModuleProvider",
+            ModuleConfig => "unjw/internal/ServerModuleConfig",
+            ModuleContext => "unjw/internal/ServerModuleContext",
+            SenderPolicy => "unjw/internal/SenderPolicy",
+            AuthFactoryImpl => "unjw/internal/AuthConfigFactory",
+            AuthRegistration => "unjw/internal/AuthRegistration",
+            AuthWatch => "unjw/internal/AuthWatch",
             AuthStatus => "jakarta/security/auth/message/AuthStatus",
             AuthException => "jakarta/security/auth/message/AuthException",
             ClientAuth => "jakarta/security/auth/message/ClientAuth",
@@ -225,6 +246,9 @@ impl Class {
     }
     pub(super) fn access(self) -> u16 {
         match self {
+            AuthFactoryImpl => PUBLIC | FINAL,
+            AuthWatch | AuthRegistration | ModuleProvider | ModuleConfig | ModuleContext
+            | SenderPolicy => FINAL,
             AuthConfigFactory => PUBLIC | ABSTRACT,
             RegistrationContext | ClientAuth | ServerAuth | ClientAuthModule | ServerAuthModule
             | AuthConfig | AuthConfigProvider | ClientAuthConfig | ServerAuthConfig
@@ -238,6 +262,7 @@ impl Class {
     }
     pub(super) fn parent(self) -> Builtin {
         match self {
+            AuthFactoryImpl => Builtin::Sasl(AuthConfigFactory),
             AuthException => Builtin::Login(super::login::Class::LoginException),
             RealmCallback => Builtin::Sasl(TextInputCallback),
             RealmChoiceCallback => Builtin::Sasl(ChoiceCallback),
@@ -249,6 +274,11 @@ impl Class {
     }
     pub(super) fn interfaces(self) -> &'static [Builtin] {
         match self {
+            AuthRegistration => &[Builtin::Sasl(RegistrationContext)],
+            ModuleProvider => &[Builtin::Sasl(AuthConfigProvider)],
+            ModuleConfig => &[Builtin::Sasl(ServerAuthConfig)],
+            ModuleContext => &[Builtin::Sasl(ServerAuthContext)],
+            SenderPolicy => &[Builtin::Sasl(ProtectionPolicy)],
             ClientAuthModule | ClientAuthContext => &[Builtin::Sasl(ClientAuth)],
             ServerAuthModule | ServerAuthContext => &[Builtin::Sasl(ServerAuth)],
             ClientAuthConfig | ServerAuthConfig => &[Builtin::Sasl(AuthConfig)],
@@ -279,6 +309,12 @@ impl Class {
     }
     pub(super) fn fields(self) -> &'static [ValType] {
         match self {
+            AuthFactoryImpl => &[PAYLOAD, PAYLOAD, ValType::I64],
+            AuthRegistration => &[PAYLOAD; 6],
+            AuthWatch => &[PAYLOAD; 5],
+            ModuleProvider => &[PAYLOAD; 3],
+            ModuleConfig => &[PAYLOAD; 4],
+            ModuleContext => &[PAYLOAD],
             AuthStatus => &[PAYLOAD],
             MessagePolicy => &[PAYLOAD, INT],
             TargetPolicy | DigestRequest | IssuerSerialNumRequest | SecretKeyCallback => {
@@ -309,7 +345,17 @@ pub(super) struct Method {
 }
 impl Method {
     pub(super) fn signatures(owner: Class) -> impl Iterator<Item = (&'static str, &'static str)> {
-        api::entries(owner).iter().copied()
+        api::entries(owner)
+            .iter()
+            .chain(if owner == ModuleConfig {
+                api::entries(AuthConfig)
+            } else {
+                &[]
+            })
+            .copied()
+            .filter(move |(name, _)| {
+                owner != AuthFactoryImpl || !matches!(*name, "getFactory" | "setFactory")
+            })
     }
     pub(super) fn find(owner: Class, name: &str, desc: &str) -> Option<Self> {
         let (name, desc) = Self::signatures(owner).find(|&(n, d)| (n, d) == (name, desc))?;
@@ -323,6 +369,8 @@ impl Method {
                     "<init>" => 0,
                     _ => ABSTRACT,
                 }
+            } else if self.owner == AuthFactoryImpl && self.name != "<init>" {
+                crate::java::classfile::SYNCHRONIZED
             } else if self.owner == Sasl {
                 STATIC
             } else if matches!(
@@ -354,6 +402,10 @@ impl Method {
             match self.owner {
                 Sasl | ClientImpl | FactoryImpl | ServerImpl | ServerFactoryImpl => {
                     client::emit(self, class, l, c)?
+                }
+                AuthFactoryImpl | AuthRegistration => factory::registry::emit(self, class, l, c)?,
+                ModuleProvider | ModuleConfig | ModuleContext | SenderPolicy => {
+                    factory::module::emit(self, class, l, c)?
                 }
                 AuthConfigFactory => factory::emit(self, class, l, c)?,
                 AuthStatus

@@ -71,13 +71,13 @@ impl Parameters {
     fn generate(
         &self,
         supplied: Option<&mut [u8]>,
-    ) -> std::result::Result<Option<PKey<Private>>, ErrorStack> {
+    ) -> std::io::Result<Option<PKey<Private>>> {
         let n = (self.bits as usize).div_ceil(8);
         let mut local = Zeroizing::new(Vec::new());
         let custom = supplied.is_some();
         let bytes = match supplied {
             Some(data) if data.len() == n => data,
-            Some(_) => return Err(ErrorStack::get()),
+            Some(_) => return Err(ErrorStack::get().into()),
             None => {
                 local.resize(n, 0);
                 &mut local[..]
@@ -86,14 +86,14 @@ impl Parameters {
         let mut upper = self.p.to_owned()?;
         upper.sub_word(2)?;
         if upper.num_bits() < self.bits {
-            return Err(ErrorStack::get());
+            return Err(ErrorStack::get().into());
         }
         let mut x = BigNum::new_secure()?;
         // Match BigInteger(bitLength, random): mask unused bits and draw
         // again for a shorter exponent or a value above p - 2.
         for _ in 0..256 {
             if !custom {
-                openssl::rand::rand_priv_bytes(bytes)?;
+                crate::runtime_cli::entropy::private_bytes(bytes)?;
             }
             bytes[0] &= 0xff >> (8 * n - self.bits as usize);
             x.copy_from_slice(bytes)?;
@@ -110,18 +110,18 @@ impl Parameters {
             let dh = Dh::from_pqg(self.p.to_owned()?, None, self.g.to_owned()?)?.set_key(y, x)?;
             // SAFETY: This owned DH is not shared with an EVP_PKEY until after the update.
             if unsafe { DH_set_length(dh.as_ptr(), self.bits.into()) } != 1 {
-                return Err(ErrorStack::get());
+                return Err(ErrorStack::get().into());
             }
-            return PKey::from_dh(dh).map(Some);
+            return Ok(Some(PKey::from_dh(dh)?));
         }
-        Err(ErrorStack::get())
+        Err(ErrorStack::get().into())
     }
 }
 
-pub(super) fn generate(size: u32) -> std::result::Result<PKey<Private>, ErrorStack> {
+pub(super) fn generate(size: u32) -> std::io::Result<PKey<Private>> {
     Parameters::standard(size)?
         .generate(None)?
-        .ok_or_else(ErrorStack::get)
+        .ok_or_else(|| ErrorStack::get().into())
 }
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {

@@ -78,8 +78,12 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
     // Compare against the actual packaged resources. Do not embed a second
     // copy in the generated code. Never enable a plan that failed to link.
     let catalog = index::mappings::catalog(l)?;
-    if let Some(spec) = l.classes.validation_xml()?
-        && (!spec.mappings.is_empty() || !catalog.positions.is_empty())
+    let settings = l.classes.validation_xml()?;
+    let preserve_defaults = settings.as_ref().is_some_and(|s| !s.mappings.is_empty());
+    if let Some(spec) = settings
+        && (!spec.mappings.is_empty()
+            || !catalog.positions.is_empty()
+            || !catalog.definition_defaults.is_empty())
         && index::mappings::definition_error(&spec, l).is_none()
         && index::mappings::resolve(&spec, l).is_some()
     {
@@ -92,7 +96,7 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             .values()
             .map(|&(_, active)| active)
             .chain(catalog.member_defaults.iter().copied())
-            .chain(std::iter::repeat_n(true, spec.definitions.len()))
+            .chain(catalog.definition_defaults.iter().copied())
             .chain(std::iter::repeat_n(
                 false,
                 catalog.bound_bytes + catalog.rule_bytes,
@@ -171,11 +175,28 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
     ]);
     field(factory, 9, 1, c);
     c.extend([
-        // Bit 1 distinguishes modules that reserve slots for Min and Max.
-        W::I32Const(2),
+        // Bit 1 reserves long bounds, bit 2 combines declarations, bit 3
+        // preserves primary choices for default XML mappings.
+        // Bits 4 and 5 append decimal and pattern text to the mask.
+        // Bit 6 stores the decimal inclusion policy in the length word.
+        // Bit 7 adds ordered Pattern.Flag values to the text area.
+        W::I32Const(2 | 4 | 16 | 32 | 64 | 128 | if preserve_defaults { 8 } else { 0 }),
         W::I32Or,
         W::Call(l.import(Import::ValidationMappings)),
         W::LocalTee(5),
+        W::I32Const(2),
+        W::I32Eq,
+        W::If(EMPTY),
+        W::LocalGet(3),
+        cast(array),
+        W::I32Const(0),
+        W::ArrayGet(array),
+        cast(bytes),
+        W::LocalSet(9),
+        W::I32Const(1),
+        W::LocalSet(5),
+        W::End,
+        W::LocalGet(5),
         W::I32Const(1),
         W::I32Eq,
         W::If(EMPTY),
@@ -191,9 +212,10 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         c.extend([
             W::RefNull(NULL_REF),
             W::RefNull(NULL_REF),
+            W::RefNull(NULL_REF), // lazy factory-local XML pattern cache
             W::ArrayNewFixed {
                 array_type_index: array,
-                array_size: 3,
+                array_size: 4,
             },
         ]);
     }

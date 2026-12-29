@@ -125,7 +125,7 @@ impl HttpEngine {
         &self,
         ssl: &SslRef,
         error: ErrorCode,
-    ) -> Result<bool, ErrorStack> {
+    ) -> io::Result<bool> {
         let (trust, keys) = if verification::paused(error) {
             (verification::claim(ssl), None)
         } else if tls::identity::paused(error) {
@@ -166,10 +166,10 @@ impl HttpEngine {
     pub(in crate::runtime_cli) fn complete(
         &self,
         ssl: &SslRef,
-    ) -> Result<Arc<tls::Session>, ErrorStack> {
+    ) -> io::Result<Arc<tls::Session>> {
         let mut engine = self.0.lock_unpoisoned();
         if engine.failed || engine.pending_key.is_some() {
-            return Err(ErrorStack::get());
+            return Err(ErrorStack::get().into());
         }
         let session = tls::Session::complete(
             ssl,
@@ -758,7 +758,7 @@ impl Engine {
     fn observe_session(
         &mut self,
         create: bool,
-    ) -> Result<Option<(i32, Arc<tls::Session>)>, openssl::error::ErrorStack> {
+    ) -> io::Result<Option<(i32, Arc<tls::Session>)>> {
         if self.failed || self.closing || create && !self.handshaking {
             return Ok(None);
         }

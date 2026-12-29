@@ -22,7 +22,7 @@ pub(super) fn entries(kind: Class) -> &'static [(&'static str, &'static str)] {
                 "(Ljakarta/security/auth/message/MessageInfo;Ljavax/security/auth/Subject;)V",
             ),
         ],
-        ServerAuth => &[
+        ServerAuth | ModuleContext => &[
             (
                 "validateRequest",
                 "(Ljakarta/security/auth/message/MessageInfo;Ljavax/security/auth/Subject;Ljavax/security/auth/Subject;)Ljakarta/security/auth/message/AuthStatus;",
@@ -43,7 +43,8 @@ pub(super) fn entries(kind: Class) -> &'static [(&'static str, &'static str)] {
             ),
             ("getSupportedMessageTypes", "()[Ljava/lang/Class;"),
         ],
-        AuthConfigFactory => &[
+        AuthWatch => &[],
+        AuthConfigFactory | AuthFactoryImpl => &[
             ("<init>", "()V"),
             (
                 "getFactory",
@@ -85,7 +86,7 @@ pub(super) fn entries(kind: Class) -> &'static [(&'static str, &'static str)] {
             ),
             ("refresh", "()V"),
         ],
-        RegistrationContext => &[
+        RegistrationContext | AuthRegistration => &[
             ("getMessageLayer", "()Ljava/lang/String;"),
             ("getAppContext", "()Ljava/lang/String;"),
             ("getDescription", "()Ljava/lang/String;"),
@@ -101,7 +102,7 @@ pub(super) fn entries(kind: Class) -> &'static [(&'static str, &'static str)] {
             ("refresh", "()V"),
             ("isProtected", "()Z"),
         ],
-        AuthConfigProvider => &[
+        AuthConfigProvider | ModuleProvider => &[
             (
                 "getClientAuthConfig",
                 "(Ljava/lang/String;Ljava/lang/String;Ljavax/security/auth/callback/CallbackHandler;)Ljakarta/security/auth/message/config/ClientAuthConfig;",
@@ -116,7 +117,7 @@ pub(super) fn entries(kind: Class) -> &'static [(&'static str, &'static str)] {
             "getAuthContext",
             "(Ljava/lang/String;Ljavax/security/auth/Subject;Ljava/util/Map;)Ljakarta/security/auth/message/config/ClientAuthContext;",
         )],
-        ServerAuthConfig => &[(
+        ServerAuthConfig | ModuleConfig => &[(
             "getAuthContext",
             "(Ljava/lang/String;Ljavax/security/auth/Subject;Ljava/util/Map;)Ljakarta/security/auth/message/config/ServerAuthContext;",
         )],
@@ -146,7 +147,7 @@ pub(super) fn entries(kind: Class) -> &'static [(&'static str, &'static str)] {
                 "()Ljakarta/security/auth/message/MessagePolicy$ProtectionPolicy;",
             ),
         ],
-        ProtectionPolicy => &[("getID", "()Ljava/lang/String;")],
+        ProtectionPolicy | SenderPolicy => &[("getID", "()Ljava/lang/String;")],
         PolicyTarget => &[
             (
                 "get",

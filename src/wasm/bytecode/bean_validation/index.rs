@@ -53,10 +53,8 @@ pub(super) fn mapping_flag<R: Read + Seek>(
 
 // Retain only the mask and lazy descriptor caches, not the factory.
 pub(super) fn uses_descriptor_context<R: Read + Seek>(l: &mut Linker<R>) -> Result<bool> {
-    Ok(l.classes
-        .validation_xml()?
-        .is_some_and(|s| s.definitions.len() > 1)
-        || mappings::catalog(l)?.bound_bytes > 0)
+    let catalog = mappings::catalog(l)?;
+    Ok(catalog.definition_defaults.len() > 1 || catalog.bound_bytes > 0)
 }
 
 pub(super) fn descriptor_context<R: Read + Seek>(
@@ -112,6 +110,84 @@ pub(super) fn xml_integer<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
         }
     }
     Ok(vec![PAYLOAD])
+}
+
+// A text slot stores a UTF-8 range in the factory mask. Read the original
+// decimal spelling or regular expression without normalization.
+pub(super) fn xml_text<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
+    let array = l.classes.load("[Ljava/lang/Object;")?;
+    let (string, init) =
+        collections::constructor(0, Builtin::String, "([BIILjava/lang/String;)V", l)?;
+    let read = static_call(
+        l.builtin_instance(B(Engine)),
+        B(DescriptorImpl),
+        "unjwXmlInteger",
+        XML_INTEGER,
+        l,
+    )?;
+    c.extend([
+        W::LocalGet(0),
+        W::RefIsNull,
+        W::If(EMPTY),
+        W::LocalGet(2),
+        W::Return,
+        W::End,
+        W::StructNewDefault(string),
+        W::LocalTee(3),
+        W::LocalGet(0),
+        cast(array),
+        W::I32Const(0),
+        W::ArrayGet(array),
+        W::LocalGet(0),
+        W::LocalGet(1),
+        W::I32Const(0),
+        W::Call(read),
+        W::LocalGet(0),
+        W::LocalGet(1),
+        W::I32Const(4),
+        W::I32Add,
+        W::I32Const(0),
+        W::Call(read),
+        W::I32Const(i32::MAX),
+        W::I32And,
+        W::Call(concat::word("UTF-8", l)),
+        W::Call(init),
+        W::LocalGet(3),
+    ]);
+    Ok(vec![PAYLOAD])
+}
+
+// The high bit of a decimal's byte length means an exclusive limit.
+// As for the numeric readers, a null context uses the linked default.
+pub(super) fn inclusive_value<R: Read + Seek>(
+    offset: i32,
+    default: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    integer_value(offset + 4, if default { 0 } else { i32::MIN }, l, c)?;
+    c.extend([W::I32Const(0), W::I32GeS]);
+    Ok(())
+}
+
+pub(super) fn text_value<R: Read + Seek>(
+    offset: i32,
+    default: &str,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    c.extend([
+        W::I32Const(offset),
+        W::Call(concat::word(default, l)),
+        W::Call(static_call(
+            l.builtin_instance(B(Engine)),
+            B(DescriptorImpl),
+            "unjwXmlText",
+            XML_TEXT,
+            l,
+        )?),
+    ]);
+    Ok(())
 }
 
 pub(super) fn integer_value<R: Read + Seek>(
@@ -229,16 +305,26 @@ fn guard_member<R: Read + Seek>(
 
 // For annotation fallback, any nonzero XML choice suppresses the
 // original declaration. For XML, only the exact declaration is active.
-pub(super) fn executable_choice<R: Read + Seek>(
-    slot: (i32, bool),
+pub(super) fn executable_active<R: Read + Seek>(
+    owner: &str,
+    slot: Option<(i32, bool)>,
     choice: i32,
     source: Builtin,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    member_choice(slot, source, l, c)?;
-    c.push(W::I32Const(choice));
-    c.push(if choice == 0 { W::I32Ne } else { W::I32Eq });
+    mapping_flag(owner, source, l, c)?;
+    if let Some(slot) = slot
+        && (choice != 0 || !mappings::catalog(l)?.annotation_suppressed.contains(owner))
+    {
+        member_choice(slot, source, l, c)?;
+        c.push(W::I32Const(choice));
+        c.push(if choice == 0 { W::I32Ne } else { W::I32Eq });
+        c.push(W::I32And);
+    }
+    if choice == 0 {
+        c.push(W::I32Eqz);
+    }
     Ok(())
 }
 
@@ -1037,7 +1123,7 @@ fn validate_member<R: Read + Seek>(
         constraints: Vec::new(),
     };
     let legacy = if member.constraints.iter().any(|a| a.descriptor == VALID) {
-        let builtin = container::legacy(&member.ty, l)?;
+        let builtin = container::legacy(&member.ty, &custom.extractors, l)?;
         if builtin.is_none() {
             wrappers = custom.extractors.cascade(&member.ty, l, c)?;
         }

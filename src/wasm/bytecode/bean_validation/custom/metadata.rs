@@ -24,6 +24,7 @@ pub(super) struct Catalog {
     types: Vec<Vec<String>>,
     by_type: BTreeMap<String, Vec<u32>>,
     mapped_ids: BTreeMap<u32, u32>,
+    mapped_choices: Vec<usize>,
 }
 
 impl Registry {
@@ -87,14 +88,17 @@ impl Registry {
         if !self.has_overrides() {
             return;
         }
-        let catalog = &mut self.catalog;
-        for id in 0..catalog.rules.len() {
-            if self.overridden.contains_key(&catalog.rules[id].descriptor) {
+        for id in 0..self.catalog.rules.len() {
+            if let Some(slot) = self.definition_slot(&self.catalog.rules[id]) {
+                let catalog = &mut self.catalog;
                 catalog
                     .mapped_ids
                     .insert(id as u32, catalog.rules.len() as u32);
-                catalog.rules.push(catalog.rules[id].clone());
-                catalog.types.push(catalog.types[id].clone());
+                for choice in 0..self.variant_counts[slot] {
+                    catalog.mapped_choices.push(choice);
+                    catalog.rules.push(catalog.rules[id].clone());
+                    catalog.types.push(catalog.types[id].clone());
+                }
             }
         }
     }
@@ -109,7 +113,15 @@ impl Registry {
     pub(in crate::wasm::bytecode::bean_validation) fn id(&self, a: &index::Rule) -> u32 {
         let id = self.lookup(a).expect("registered constraint");
         if self.mapped.get() {
-            self.catalog.mapped_ids.get(&id).copied().unwrap_or(id)
+            if let Some(&base) = self.catalog.mapped_ids.get(&id) {
+                let slot = self.definition_slot(a).expect("mapped definition");
+                let variant = self.variant.get();
+                if variant < self.variant_counts[slot] {
+                    return base + variant as u32;
+                }
+                return base;
+            }
+            id
         } else {
             id
         }
@@ -195,7 +207,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         l,
     )?;
     let wrap = Builtin::by_name("jakarta/validation/metadata/ValidateUnwrappedValue").unwrap();
-    let mapped_start = registry.catalog.rules.len() - registry.catalog.mapped_ids.len();
+    let mapped_start = registry.catalog.rules.len() - registry.catalog.mapped_choices.len();
     // Only descriptors with multiple independently chosen definitions need
     // local storage. The two catalogs have separate ID spaces.
     let mixed = |a: &index::Rule| {
@@ -207,6 +219,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     };
     let count = registry.catalog.rules.iter().filter(|a| mixed(a)).count();
     let mut next = 0;
+    let mut uses_choice = false;
     let cache_slot = if executable { 2 } else { 1 };
     let arrays = if count > 0 {
         Some((
@@ -218,6 +231,11 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     };
     for (id, a) in registry.catalog.rules.iter().enumerate() {
         registry.mapped.set(id >= mapped_start);
+        registry.variant.set(if id >= mapped_start {
+            registry.catalog.mapped_choices[id - mapped_start]
+        } else {
+            0
+        });
         let cache = l.global(Value::Ref(class));
         c.extend([
             W::LocalGet(0),
@@ -261,7 +279,44 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         c.extend([W::RefIsNull, W::If(EMPTY)]);
         let name = internal(&a.descriptor).unwrap();
         let ty = l.classes.load(name)?;
-        let integers: &[(&str, u32)] = if let (Some(offset), Some(A::Long(value))) =
+        let values: &[(&str, u32)] = if let Some(offset) = a.bound_offset.filter(|_| {
+            matches!(
+                a.descriptor.as_str(),
+                "Ljakarta/validation/constraints/Pattern;"
+                    | "Ljakarta/validation/constraints/Email;"
+            )
+        }) {
+            let regexp = match a.elements.get("regexp") {
+                Some(A::String(value)) => String::from_utf16_lossy(value),
+                _ => ".*".to_owned(),
+            };
+            c.push(W::LocalGet(CONTEXT));
+            index::text_value(offset, &regexp, l, c)?;
+            c.push(W::LocalSet(ITEM));
+            rules::flag_array(
+                offset,
+                rules::flag_names(a),
+                |_, c| {
+                    c.push(W::LocalGet(CONTEXT));
+                    Ok(())
+                },
+                l,
+                c,
+            )?;
+            c.push(W::LocalSet(GROUPS));
+            &[("regexp", ITEM), ("flags", GROUPS)]
+        } else if let (Some(offset), Some(A::String(value))) =
+            (a.bound_offset, a.elements.get("value"))
+        {
+            c.push(W::LocalGet(CONTEXT));
+            index::text_value(offset, &String::from_utf16_lossy(value), l, c)?;
+            c.push(W::LocalSet(ITEM));
+            c.push(W::LocalGet(CONTEXT));
+            let default = !matches!(a.elements.get("inclusive"), Some(A::Boolean(false)));
+            index::inclusive_value(offset, default, l, c)?;
+            c.push(W::LocalSet(MIN));
+            &[("value", ITEM), ("inclusive", MIN)]
+        } else if let (Some(offset), Some(A::Long(value))) =
             (a.bound_offset, a.elements.get("value"))
         {
             index::long_value(offset, *value, l, c, |_, c| {
@@ -295,7 +350,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
             &[]
         };
         let mut instances = std::mem::take(&mut l.annotation_instances);
-        let result = instances.emit_with_integers(ty, a, integers, l, c);
+        let result = instances.emit_with_values(ty, a, values, l, c);
         l.annotation_instances = instances;
         result?;
         c.push(W::LocalSet(ANN));
@@ -329,14 +384,31 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
                             catalog.positions.len() + catalog.member_defaults.len() + slot;
                         let plain = registry.lookup(&child).expect("registered child");
                         let mapped = registry.catalog.mapped_ids[&plain];
+                        // With mixed defaults, ignored XML has an explicit
+                        // empty mask. Null therefore means deployment settings.
+                        let default = if catalog.definition_defaults.contains(&false) {
+                            if catalog.definition_defaults[slot] {
+                                mapped as i32
+                            } else {
+                                plain as i32
+                            }
+                        } else {
+                            default
+                        };
                         c.extend([
                             W::LocalGet(CONTEXT),
                             W::RefIsNull,
                             W::If(BlockType::Result(ValType::I32)),
                             W::I32Const(default),
                             W::Else,
-                            W::I32Const(mapped as i32),
-                            W::I32Const(plain as i32),
+                        ]);
+                        let multiple = registry.variant_counts[slot] > 1;
+                        if multiple {
+                            c.push(W::I32Const(mapped as i32 - 1));
+                        } else {
+                            c.extend([W::I32Const(mapped as i32), W::I32Const(plain as i32)]);
+                        }
+                        c.extend([
                             W::LocalGet(CONTEXT),
                             cast(array),
                             W::I32Const(0),
@@ -344,9 +416,19 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
                             cast(bytes),
                             W::I32Const(position as i32),
                             W::ArrayGetU(bytes),
-                            W::Select,
-                            W::End,
                         ]);
+                        if multiple {
+                            // Numeric annotation arguments have already been
+                            // copied into the proxy, so MIN is free here.
+                            uses_choice = true;
+                            c.extend([
+                                W::LocalTee(MIN),
+                                W::I32Add,
+                                W::I32Const(plain as i32),
+                                W::LocalGet(MIN),
+                            ]);
+                        }
+                        c.extend([W::Select, W::End]);
                     } else {
                         c.push(W::I32Const(default));
                     }
@@ -466,6 +548,8 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         .any(|a| a.bound_offset.is_some())
     {
         locals.extend([ValType::I32, ValType::I32, ValType::I64]);
+    } else if uses_choice {
+        locals.push(ValType::I32);
     }
     Ok(locals)
 }

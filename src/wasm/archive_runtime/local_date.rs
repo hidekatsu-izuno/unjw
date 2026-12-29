@@ -445,7 +445,8 @@ pub fn parse_iso(input: &[u16], kind: Iso) -> Result<i64, ParseFailure> {
         )
     };
     let year = if kind == Iso::MonthDay {
-        if input.first() != Some(&45) {
+        // MonthDay's formatter matches "--" as a single literal at index zero.
+        if !input.starts_with(&[45, 45]) {
             return Err(lexical(0));
         }
         index = 1;

@@ -5,6 +5,11 @@ import java.net.URI;
 import java.util.Map;
 
 public class RestFilterProbe {
+    @jakarta.ws.rs.ConstrainedTo(RuntimeType.SERVER)
+    public static class ServerOnly implements jakarta.ws.rs.ext.WriterInterceptor {
+        public ServerOnly() { throw new AssertionError("server provider constructed by client"); }
+        public void aroundWriteTo(jakarta.ws.rs.ext.WriterInterceptorContext c) { throw new AssertionError(); }
+    }
     static String calls = "";
     static void check(boolean value, String label) {
         if (!value) throw new AssertionError(label + " / " + calls);
@@ -16,6 +21,18 @@ public class RestFilterProbe {
             calls += "a";
             check("start".equals(req.getProperty("token")), "property");
             check(req.getHeaders().getFirst("X-Order") == null, "request reused");
+            req.getHeaders().putSingle("Accept", "text/plain;q=0.2,application/json");
+            req.getHeaders().putSingle("Accept-Language", "en-US;q=0.2, ja-JP");
+            req.getHeaders().putSingle("Cookie", "first=one; second=\"two\"");
+            check(req.getAcceptableMediaTypes().get(0).getSubtype().equals("json"),"media order");
+            check(req.getAcceptableLanguages().get(0).getLanguage().equals("ja"),"languages");
+            check("two".equals(req.getCookies().get("second").getValue()),"cookie");
+            req.getHeaders().putSingle("Cookie","first=changed");
+            check(req.getCookies().size()==1 && "changed".equals(req.getCookies().get("first").getValue()),"updated cookie");
+            req.getHeaders().remove("Cookie");
+            req.getHeaders().remove("Accept-Language");
+            req.getHeaders().remove("Accept");
+            check(req.getCookies().isEmpty(),"removed cookie");
             req.setProperty("token", "changed");
             req.getHeaders().add("X-Order", "a");
             check("GET".equals(req.getMethod()), "method");
@@ -115,6 +132,7 @@ public class RestFilterProbe {
         var second = new Second();
         var builder = ClientBuilder.newBuilder().register(second, Map.of(
             ClientRequestFilter.class, 100, ClientResponseFilter.class, 200));
+        builder.register(ServerOnly.class);
         builder.register(First.class);
         builder.register(new Second(), 1);
         var config = builder.getConfiguration();

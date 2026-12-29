@@ -290,15 +290,15 @@ impl Instances {
 
     // Some runtime-created annotations carry values supplied by the application.
     // Their accessors and the captured printable form must use the same locals.
-    pub(in crate::wasm::bytecode) fn emit_with_integers<R: Read + Seek>(
+    pub(in crate::wasm::bytecode) fn emit_with_values<R: Read + Seek>(
         &mut self,
         owner: u32,
         annotation: &RuntimeAnnotation,
-        integers: &[(&str, u32)],
+        runtime_values: &[(&str, u32)],
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
     ) -> Result<()> {
-        self.instance(owner, annotation, linker, code, 0, integers)
+        self.instance(owner, annotation, linker, code, 0, runtime_values)
     }
 
     fn instance<R: Read + Seek>(
@@ -308,7 +308,7 @@ impl Instances {
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
         depth: usize,
-        integers: &[(&str, u32)],
+        runtime_values: &[(&str, u32)],
     ) -> Result<()> {
         ensure!(depth < 128, "recursive annotation element defaults");
         let proxy = self.ensure_proxy(owner, linker)?;
@@ -317,10 +317,19 @@ impl Instances {
         // free of per-access tests and exception constructors.
         let mut missing = Vec::new();
         for (index, element) in proxy.elements.iter().enumerate() {
-            if let Some((_, slot)) = integers.iter().find(|(name, _)| *name == element.name) {
+            if let Some((_, slot)) = runtime_values
+                .iter()
+                .find(|(name, _)| *name == element.name)
+            {
                 ensure!(
-                    matches!(element.descriptor.as_str(), "I" | "J"),
-                    "expected integer annotation member"
+                    matches!(
+                        element.descriptor.as_str(),
+                        "I" | "J"
+                            | "Z"
+                            | "Ljava/lang/String;"
+                            | "[Ljakarta/validation/constraints/Pattern$Flag;"
+                    ),
+                    "unexpected runtime annotation member"
                 );
                 code.push(W::LocalGet(*slot));
                 continue;
@@ -342,7 +351,7 @@ impl Instances {
                 depth,
             )?;
         }
-        self.render_text(owner, annotation, linker, code, depth, integers)?;
+        self.render_text(owner, annotation, linker, code, depth, runtime_values)?;
         let class = if missing.is_empty() {
             proxy.class
         } else {

@@ -265,23 +265,16 @@ pub(in crate::wasm::bytecode) fn custom<R: Read + Seek>(
         Method::Plus(false, _) => ("addTo", ADJUST_INTO, Some(W::LocalGet(1))),
         Method::Until => ("between", BETWEEN, Some(W::LocalGet(1))),
         Method::Plus(true, _) => {
-            let add = virtual_call(UNIT, "addTo", ADJUST_INTO, linker)?;
-            code.extend([
-                W::LocalGet(1),
-                W::I64Const(i64::MIN),
-                W::I64Eq,
-                W::If(BlockType::Empty),
-                W::LocalGet(2),
-                W::LocalGet(2),
-                W::LocalGet(0),
-                W::I64Const(i64::MAX),
-                W::Call(add),
-                W::I64Const(1),
-                W::Call(add),
-                W::Return,
-                W::End,
-            ]);
-            ("addTo", ADJUST_INTO, None)
+            // Delegate both additions for Long.MIN_VALUE to plus so the
+            // intermediate result also undergoes the concrete type check.
+            let plus = virtual_call(
+                Builtin::Temporal(super::temporal::Class::Temporal),
+                "plus",
+                PLUS,
+                linker,
+            )?;
+            super::temporal::subtract_unit(plus, code);
+            return Ok(());
         }
     };
     if matches!(method, Method::Get(true)) {
@@ -298,9 +291,6 @@ pub(in crate::wasm::bytecode) fn custom<R: Read + Seek>(
     }
     code.extend([W::LocalGet(selector), W::LocalGet(0)]);
     code.extend(last);
-    if matches!(method, Method::Plus(true, _)) {
-        code.extend([W::I64Const(0), W::LocalGet(1), W::I64Sub]);
-    }
     code.push(W::Call(virtual_call(owner, name, descriptor, linker)?));
     if matches!(method, Method::Get(true)) {
         code.extend([
@@ -388,11 +378,9 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         W::If(BlockType::Empty),
     ]);
     custom(method, selector, linker, &mut code)?;
-    if matches!(
-        builtin,
-        YEAR | YEAR_MONTH | MINGUO | THAI | JAPANESE | HIJRAH
-    ) && matches!(method, Method::With(_) | Method::Plus(..))
-    {
+    // Custom units and fields return Temporal. Concrete implementations
+    // must enforce their covariant return type, including bridge calls.
+    if matches!(method, Method::With(_) | Method::Plus(..)) {
         let class = linker.classes.load_builtin(builtin);
         linker.checked_cast(class, selector, &mut code);
     }

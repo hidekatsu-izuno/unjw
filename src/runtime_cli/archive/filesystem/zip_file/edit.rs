@@ -273,7 +273,7 @@ fn commit(zip: &Archive) -> Result<()> {
         _ => wasmtime::bail!("not a local archive"),
     };
     let mut random = [0u8; 16];
-    openssl::rand::rand_bytes(&mut random)?;
+    crate::runtime_cli::entropy::rand_bytes(&mut random)?;
     let edits = entries.edits.take().context("missing ZIP edits")?;
     in_tokio(async {
         let mut fs = Filesystem::default();
