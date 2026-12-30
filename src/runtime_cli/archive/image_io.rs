@@ -16,6 +16,8 @@ mod png_output;
 mod png_text;
 mod reader;
 mod tiff;
+mod transfer;
+use transfer::Transfer;
 use super::http::{GuestArray, string};
 use crate::runtime_cli::http_io::bytes_array;
 use unjw::wasm::archive_runtime::{Import, MODULE};
@@ -281,6 +283,7 @@ fn encode<T>(
         RGB16, RGBA16, GRAY_ALPHA8, GRAY_ALPHA16, GRAY_AUX8, GRAY_AUX16,
         GRAY_ALPHA_PRE8, GRAY_ALPHA_PRE16,
     };
+    let (kind, transfer) = Transfer::decode(kind);
     let opaque = !matches!(kind, 2 | 3 | 6 | 7 | RGBA16);
     let tiff = release >= 9 && matches!(name.as_str(), "tiff" | "TIFF" | "TIF" | "tif");
     let jpeg_name = matches!(name.as_str(), "jpeg" | "jpg" | "JPEG" | "JPG");
@@ -357,7 +360,7 @@ fn encode<T>(
         return Ok((template, -1));
     }
     let tiff_raw = wide_rgb || pair_input || tiff && single_kind != 0
-        || (tiff && matches!(kind, 1..=7) && bands.is_some() && orientation > 0);
+        || (tiff && matches!(kind, 1..=7) && (bands.is_some() || !transfer.packed()) && orientation > 0);
     let associated = tiff_raw && matches!(kind, 3 | 7 | GRAY_ALPHA_PRE8 | GRAY_ALPHA_PRE16);
     let bmp_raw = format == Some(ImageFormat::Bmp) && tile_width > 0;
     let raw =
@@ -373,7 +376,10 @@ fn encode<T>(
     };
     let end = i64::from(base) + i64::from(height - 1) * i64::from(stride) + i64::from(width);
     let words = if wide_rgb { 2 } else { 1 };
-    let len = pixels.len(&caller)? / words;
+    if !raw && !transfer.packed() {
+        return Ok((template, -1));
+    }
+    let len = pixels.len(&caller)? / words / transfer.channels();
     if stride < width
         || base < 0
         || end > i64::from(len.min(i32::MAX as u32))
@@ -465,7 +471,7 @@ fn encode<T>(
         if !colors.is_empty() && !matches!(kind, 12 | 13 | GRAY2 | GRAY4) {
             return Ok((template, -1));
         }
-        let bytes = output.encode(&mut caller, pixels, &colors)?;
+        let bytes = output.encode(&mut caller, pixels, transfer, &colors)?;
         return Ok((bytes_array(&mut caller, &template, &bytes)?, 1));
     }
     let components = match color {
@@ -483,8 +489,9 @@ fn encode<T>(
             let capacity = (packed.len() / words as usize) as i32;
             let n = count.min(1 + (capacity - 1) / dx);
             let span = ((n - 1) * dx + 1) as usize;
-            pixels.copy_i32_range_to_slice(
+            transfer.read(
                 &mut caller,
+                pixels,
                 (base + offset) as u32 * words,
                 &mut packed[..span * words as usize],
             )?;

@@ -53,8 +53,15 @@ fn platform_property(name: Option<&str>, _: i32, property: Property) -> io::Resu
     let name = name
         .filter(|name| name.len() < libc::IFNAMSIZ && !name.is_empty())
         .ok_or(io::ErrorKind::InvalidInput)?;
-    // SAFETY: A zero-filled ifreq initially has an empty name and an unused payload.
-    let mut request: libc::ifreq = unsafe { std::mem::zeroed() };
+    let mut request = libc::ifreq {
+        ifr_name: [0; libc::IFNAMSIZ],
+        ifr_ifru: libc::__c_anonymous_ifr_ifru {
+            ifru_hwaddr: libc::sockaddr {
+                sa_family: 0,
+                sa_data: [0; 14],
+            },
+        },
+    };
     for (destination, byte) in request.ifr_name.iter_mut().zip(name.bytes()) {
         *destination = byte as libc::c_char;
     }

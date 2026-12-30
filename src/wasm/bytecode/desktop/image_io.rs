@@ -895,6 +895,17 @@ fn write<R: Read + Seek>(
     // components as sRGB. Use getRGB for the whole image unless the caller
     // explicitly selected raster bands (JDK-6508138, JDK-6508158).
     let converted = text + u32::from(options);
+    let components = converted + 1;
+    let raster = virtual_call(IMAGE, "getRaster", "()Ljava/awt/image/WritableRaster;", linker)?;
+    let elements = virtual_call(Builtin::Desktop(Raster), "getDataElements",
+        "(IIIILjava/lang/Object;)Ljava/lang/Object;", linker)?;
+    let transfer_elements = |code: &mut Vec<W<'static>>| {
+        code.extend([
+            W::LocalGet(0), W::Call(raster),
+            W::I32Const(0), W::I32Const(0), W::LocalGet(width), W::LocalGet(height),
+            W::RefNull(NULL_REF), W::Call(elements),
+        ]);
+    };
     let model = Builtin::Desktop(ColorModel);
     let get_model = virtual_call(IMAGE, "getColorModel", "()Ljava/awt/image/ColorModel;", linker)?;
     code.extend([W::LocalGet(0), W::Call(image_type), W::I32Eqz]);
@@ -945,17 +956,22 @@ fn write<R: Read + Seek>(
         code.extend([W::LocalGet(status), W::I32Or]);
     }
     // Reuse status for the logical component layout (5 RGB, 6 RGBA,
-    // 7 associated RGBA), or zero for the normal packed path.
+    // 7 associated RGBA, 10/11 byte/short gray), or zero for the normal packed path.
     use crate::wasm::archive_runtime::image_storage::{PNG_COMPONENTS, RGB8, XYZ_ALPHA8};
     field(image, 2, 0, code);
     code.extend([
         W::LocalTee(status),
         W::I32Const(5), W::I32Sub, W::I32Const(3), W::I32LtU,
+        W::LocalGet(status), W::I32Const(10), W::I32Sub, W::I32Const(2), W::I32LtU, W::I32Or,
         W::If(BlockType::Result(ValType::I32)),
         W::LocalGet(status), W::I32Const(0),
-        W::LocalGet(0), W::Call(image_type), W::I32Eqz, W::Select,
+        W::LocalGet(0), W::Call(image_type), W::I32Eqz,
+    ]);
+    field(image, 3, 0, code);
+    code.extend([
+        W::RefTestNonNull(ints), W::I32Eqz, W::I32Or, W::Select,
         W::Else, W::I32Const(0), W::End,
-        W::LocalTee(status), W::I32Or,
+        W::LocalTee(components), W::LocalTee(status), W::I32Or,
         W::If(BlockType::Empty),
     ]);
     code.extend(name.clone());
@@ -1011,14 +1027,9 @@ fn write<R: Read + Seek>(
     // custom rasters transfer elements in band order before unpremultiplying.
     code.extend([
         W::LocalGet(status), W::If(BlockType::Result(PAYLOAD)),
-        W::LocalGet(0),
-        W::Call(virtual_call(IMAGE, "getRaster", "()Ljava/awt/image/WritableRaster;", linker)?),
-        W::I32Const(0), W::I32Const(0), W::LocalGet(width), W::LocalGet(height),
-        W::RefNull(NULL_REF),
-        W::Call(virtual_call(Builtin::Desktop(Raster), "getDataElements",
-            "(IIIILjava/lang/Object;)Ljava/lang/Object;", linker)?),
-        W::Else,
     ]);
+    transfer_elements(code);
+    code.push(W::Else);
     field(image, 3, 0, code);
     code.extend([
         W::End, W::RefCastNonNull(RefType::ARRAYREF.heap_type),
@@ -1126,7 +1137,9 @@ fn write<R: Read + Seek>(
                 W::I32Or,
             ]);
         }
-        code.push(W::If(BlockType::Empty));
+        // Custom TIFF components must preserve premultiplication even
+        // without a source-band selection.
+        code.extend([W::LocalGet(components), W::I32Or, W::If(BlockType::Empty)]);
         named(&["tiff", "tif", "TIFF", "TIF"], linker, code);
         code.extend([
             W::If(BlockType::Empty),
@@ -1233,20 +1246,29 @@ fn write<R: Read + Seek>(
             W::I32Ne,
             W::Select,
         ]);
+        // getDataElements returns a dense, zero-based raster.
+        code.push(if slot == 4 { W::LocalGet(width) } else { W::I32Const(0) });
         field(image, slot, 0, code);
-        code.push(W::ArraySet(array));
+        code.extend([W::LocalGet(components), W::Select, W::ArraySet(array)]);
     }
     code.push(W::End);
     code.extend(name);
-    code.extend([W::LocalGet(status), W::If(BlockType::Result(PAYLOAD))]);
-    field(image, 3, 0, code);
+    code.extend([W::LocalGet(status), W::If(BlockType::Result(PAYLOAD)),
+        W::LocalGet(components), W::If(BlockType::Result(PAYLOAD))]);
+    transfer_elements(code);
     code.push(W::Else);
+    field(image, 3, 0, code);
+    code.extend([W::End, W::Else]);
     read_rgb(code);
     code.extend([
         W::End,
-        cast(array),
+        W::RefCastNonNull(RefType::ARRAYREF.heap_type),
         W::LocalGet(width),
         W::LocalGet(height),
+        W::LocalGet(status), W::LocalGet(components), W::I32Mul,
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(components), W::I32Const(PNG_COMPONENTS), W::I32Or,
+        W::Else,
         W::LocalGet(status),
         W::I32Const(2),
         W::I32GeU,
@@ -1260,7 +1282,7 @@ fn write<R: Read + Seek>(
         W::Call(image_type),
         W::LocalGet(converted),
         W::Select,
-        W::End,
+        W::End, W::End,
         W::I32Const(i32::from(linker.classes.target_release())),
     ]);
     emit_options(code);
@@ -1425,7 +1447,7 @@ fn write<R: Read + Seek>(
     if options {
         locals.push(ValType::Ref(RefType::EXTERNREF));
     }
-    locals.push(ValType::I32);
+    locals.extend([ValType::I32; 2]);
     Ok(locals)
 }
 

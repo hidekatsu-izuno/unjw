@@ -103,6 +103,8 @@ pub(in crate::runtime_cli) fn prepare_server(ssl: &mut SslRef) -> Result<(), Err
     Ok(())
 }
 
+/// # Safety
+/// OpenSSL must lend a non-null SSL exclusively to this synchronous callback.
 unsafe extern "C" fn select_certificate(raw: *mut ffi::SSL, _argument: *mut c_void) -> c_int {
     if raw.is_null() {
         return 0;

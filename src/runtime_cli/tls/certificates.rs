@@ -395,7 +395,7 @@ pub(in crate::runtime_cli) struct JarLimits {
 // Snapshot the date once per verification, including for long-running
 // applications which remain alive across a denyAfter boundary.
 pub(in crate::runtime_cli) struct JarVerification<'a> {
-    checks: &'a Checks,
+    limits: &'a JarLimits,
     now: i64,
     denied_hashes: u8,
 }
@@ -408,7 +408,10 @@ impl JarLimits {
     }
 
     pub fn verification(&self) -> JarVerification<'_> {
-        let now = jiff::Timestamp::now().as_millisecond();
+        self.at(jiff::Timestamp::now().as_millisecond())
+    }
+
+    fn at(&self, now: i64) -> JarVerification<'_> {
         let mut denied_hashes = 0;
         for rule in &self.checks.rules {
             if rule.applies_to_jar(now)
@@ -420,7 +423,7 @@ impl JarLimits {
             }
         }
         JarVerification {
-            checks: &self.checks,
+            limits: self,
             now,
             denied_hashes,
         }
@@ -443,20 +446,57 @@ impl JarLimits {
         }
         if self.active() {
             let verification = self.verification();
-            plan.restrict(
-                |proof| verification.allows(proof),
-                verification.denied_hashes,
-            );
+            // An archive commonly has one token shared by thousands of entries.
+            let mut cache = std::collections::HashMap::new();
+            plan.restrict(|proof| {
+                let Some(data) = &proof.1 else {
+                    return verification.mask(proof.0);
+                };
+                let dated = cache
+                    .entry(data.clone())
+                    .or_insert_with(|| verification.dated(data));
+                dated.as_ref().unwrap_or(&verification).mask(proof.0)
+            });
         }
         Ok(())
     }
 }
 
-impl JarVerification<'_> {
-    pub fn allows(&self, proof: unjw::java::jar_signing::Proof) -> bool {
+impl<'a> JarVerification<'a> {
+    fn dated(&self, evidence: &[u8]) -> Option<JarVerification<'a>> {
+        if !self
+            .limits
+            .checks
+            .rules
+            .iter()
+            .any(|r| r.after.is_some() && r.applies_to_jar(self.now))
+        {
+            return None;
+        }
+        let time = super::timestamp::verified_time(evidence)?;
+        (time <= self.now).then(|| self.limits.at(time))
+    }
+
+    pub fn permitted_hashes(&self, proof: [u8; 9], evidence: Option<&[u8]>) -> u8 {
+        evidence
+            .and_then(|e| self.dated(e))
+            .as_ref()
+            .unwrap_or(self)
+            .mask(proof)
+    }
+
+    fn mask(&self, proof: [u8; 9]) -> u8 {
+        if self.allows(proof) {
+            proof[3] & !self.denied_hashes
+        } else {
+            0
+        }
+    }
+
+    fn allows(&self, proof: [u8; 9]) -> bool {
         use unjw::java::jar_signing::{HASHES, KEY_NAMES};
-        let [signature, manifest, section, entry, kind, a, b, c, d] = proof.0;
-        if self.checks.invalid
+        let [signature, manifest, section, entry, kind, a, b, c, d] = proof;
+        if self.limits.checks.invalid
             || !signature.is_power_of_two()
             || entry == 0
             || (manifest | section) == 0
@@ -470,7 +510,7 @@ impl JarVerification<'_> {
             return false;
         }
         let key = if kind & 0x80 != 0 {
-            if !self.checks.permits_curve(Some(kind & 0x7f)) {
+            if !self.limits.checks.permits_curve(Some(kind & 0x7f)) {
                 return false;
             }
             "EC"
@@ -481,7 +521,7 @@ impl JarVerification<'_> {
         };
         let hash = HASHES[signature.trailing_zeros() as usize];
         let size = u32::from_le_bytes([a, b, c, d]);
-        !self.checks.rules.iter().any(|r| {
+        !self.limits.checks.rules.iter().any(|r| {
             if !r.applies_to_jar(self.now) {
                 return false;
             }
@@ -499,5 +539,52 @@ impl Rule {
         !self.platform_only
             && (self.usage == 0 || self.usage & 8 != 0)
             && self.after.is_none_or(|date| now >= date)
+    }
+}
+
+#[cfg(test)]
+mod jar_timestamp_tests {
+    use super::*;
+    const PROOF: [u8; 9] = [2, 2, 0, 2, 1, 0, 8, 0, 0];
+
+    #[test]
+    fn jar_timestamp_cutoff_and_fallback() {
+        let limits = JarLimits::parse(
+            &"SHA256 denyAfter 2030-01-01"
+                .encode_utf16()
+                .collect::<Vec<_>>(),
+        );
+        let cutoff = 1_893_456_000_000;
+        assert_eq!(limits.at(cutoff - 1).permitted_hashes(PROOF, None), 2);
+        assert_eq!(limits.at(cutoff).permitted_hashes(PROOF, None), 0);
+        for invalid in [&[][..], &[1, 0, 0, 0, 1], &[255, 255, 255, 255]] {
+            assert_eq!(limits.at(cutoff).permitted_hashes(PROOF, Some(invalid)), 0);
+        }
+    }
+
+    #[test]
+    #[ignore = "run via tests/check-jar-timestamp.sh with a private OpenSSL trust store"]
+    fn jar_timestamp_fixture() {
+        let dir = std::path::PathBuf::from(std::env::var_os("UNJW_TEST_TIMESTAMP").unwrap());
+        let signature = std::fs::read(dir.join("signature")).unwrap();
+        let mut data = (signature.len() as u32).to_le_bytes().to_vec();
+        data.extend(signature);
+        data.extend(std::fs::read(dir.join("token")).unwrap());
+        let trusted = std::env::var("UNJW_TEST_TRUST").unwrap() == "yes";
+        let limits = JarLimits::parse(
+            &"SHA256 denyAfter 2100-01-01"
+                .encode_utf16()
+                .collect::<Vec<_>>(),
+        );
+        let at = limits.at(4_102_444_800_000);
+        assert_eq!(
+            at.permitted_hashes(PROOF, Some(&data)),
+            if trusted { 2 } else { 0 }
+        );
+        data[4] ^= 1;
+        assert_eq!(at.permitted_hashes(PROOF, Some(&data)), 0);
+        data[4] ^= 1;
+        *data.last_mut().unwrap() ^= 1;
+        assert_eq!(at.permitted_hashes(PROOF, Some(&data)), 0);
     }
 }

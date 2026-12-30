@@ -281,6 +281,9 @@ fn verify(
     })
 }
 
+/// # Safety
+/// OpenSSL must pass a live verification context whose APP_DATA points to the
+/// borrowed ExternalAnchor installed for this verification.
 unsafe extern "C" fn check_external_anchor(ok: i32, context: *mut ffi::X509_STORE_CTX) -> i32 {
     if ok != 0 {
         return ok;
@@ -388,10 +391,11 @@ fn check_ordered_path<'a>(
         if weak_signature || small_key(&key) || small_key(&issuer_key) {
             return Ok(Some((status::ALGORITHM_CONSTRAINED, index as i32)));
         }
-        // SAFETY: cert is a live OpenSSL certificate. OpenSSL owns any cached
-        // extension data and does not transfer a reference to us.
-        let usage = unsafe { ffi::X509_get_key_usage(cert.as_ptr()) };
-        if usage & 0xfe == 0 || index != 0 && usage & ffi::X509v3_KU_KEY_CERT_SIGN == 0 {
+        // An absent extension permits all uses. Invalid extensions remain empty.
+        if cert.key_usage().is_some_and(|usage| {
+            usage.bits() & 0xfe == 0
+                || index != 0 && usage.bits() & ffi::X509v3_KU_KEY_CERT_SIGN == 0
+        }) {
             return Ok(Some((status::INVALID_KEY_USAGE, index as i32)));
         }
         if index != 0 {

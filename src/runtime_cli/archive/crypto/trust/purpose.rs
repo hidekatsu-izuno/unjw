@@ -39,17 +39,16 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 ffi::X509_PURPOSE_SSL_SERVER
             };
             // SAFETY: The reference remains alive for OpenSSL's extension queries.
-            let allowed = unsafe {
+            let valid = unsafe {
                 let pointer = leaf.as_ptr();
                 let flags = ffi::X509_get_extension_flags(pointer);
                 flags & ffi::EXFLAG_INVALID == 0
-                    && (flags & ffi::EXFLAG_KUSAGE == 0
-                        || ffi::X509_get_key_usage(pointer) & usage != 0)
-                    && (flags & ffi::EXFLAG_XKUSAGE == 0
-                        || ffi::X509_get_extended_key_usage(pointer) & allowed_extended != 0)
                     && (flags & ffi::EXFLAG_NSCERT == 0
                         || X509_check_purpose(pointer, purpose, 0) == 1)
             };
+            let allowed = valid
+                && leaf.key_usage().is_none_or(|bits| bits.bits() & usage != 0)
+                && leaf.extended_key_usage().is_none_or(|bits| bits.bits() & allowed_extended != 0);
             Ok(i32::from(!allowed))
         },
     )?;

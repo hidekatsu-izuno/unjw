@@ -139,6 +139,9 @@ fn policy_is_critical(cert: &X509) -> bool {
     }
 }
 
+/// # Safety
+/// A non-null stack must belong to a live policy tree and contain only valid
+/// POLICYQUALINFO objects that remain unchanged during both encoding passes.
 unsafe fn encode_qualifiers(
     stack: *const ffi::OPENSSL_STACK,
 ) -> std::result::Result<Vec<Vec<u8>>, ErrorStack> {

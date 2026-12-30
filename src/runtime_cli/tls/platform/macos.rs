@@ -4,6 +4,7 @@ use std::{ffi::c_void, ptr, slice};
 type Ref = *const c_void;
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
+    fn CFDateCreate(allocator: Ref, seconds: f64) -> Ref;
     fn CFRelease(value: Ref);
     fn CFDataCreate(allocator: Ref, bytes: *const u8, length: isize) -> Ref;
     fn CFDataGetLength(data: Ref) -> isize;
@@ -17,6 +18,8 @@ unsafe extern "C" {
 unsafe extern "C" {
     fn SecCertificateCreateWithData(allocator: Ref, data: Ref) -> Ref;
     fn SecCertificateCopyData(cert: Ref) -> Ref;
+    fn SecPolicyCreateBasicX509() -> Ref;
+    fn SecTrustSetVerifyDate(trust: Ref, date: Ref) -> i32;
     fn SecPolicyCreateSSL(server: u8, hostname: Ref) -> Ref;
     fn SecTrustCreateWithCertificates(certs: Ref, policy: Ref, trust: *mut Ref) -> i32;
     fn SecTrustSetNetworkFetchAllowed(trust: Ref, allowed: u8) -> i32;
@@ -40,6 +43,8 @@ impl Drop for Owned {
     }
 }
 
+/// # Safety
+/// The argument must be a live SecCertificateRef for the duration of the copy.
 unsafe fn der(cert: Ref) -> Option<Vec<u8>> {
     if cert.is_null() {
         return None;
@@ -75,6 +80,14 @@ pub(super) fn issuers() -> Option<Vec<Vec<u8>>> {
 }
 
 pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> {
+    evaluate_at(input, client, None)
+}
+
+pub(super) fn evaluate_at(
+    input: &[Vec<u8>],
+    client: bool,
+    timestamp: Option<i64>,
+) -> Option<Vec<Vec<u8>>> {
     if input.is_empty() {
         return None;
     }
@@ -102,12 +115,22 @@ pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> 
             ptr::null(),
         ))?;
         // Endpoint identification remains subject to JSSE's SSLParameters.
-        let policy = Owned::new(SecPolicyCreateSSL(u8::from(!client), ptr::null()))?;
+        let policy = Owned::new(if timestamp.is_some() {
+            SecPolicyCreateBasicX509()
+        } else {
+            SecPolicyCreateSSL(u8::from(!client), ptr::null())
+        })?;
         let mut trust = ptr::null();
         if SecTrustCreateWithCertificates(array.0, policy.0, &mut trust) != 0 {
             return None;
         }
         let trust = Owned::new(trust)?;
+        if let Some(seconds) = timestamp {
+            let date = Owned::new(CFDateCreate(ptr::null(), seconds as f64 - 978307200.0))?;
+            if SecTrustSetVerifyDate(trust.0, date.0) != 0 {
+                return None;
+            }
+        }
         if SecTrustSetNetworkFetchAllowed(trust.0, 0) != 0
             || !SecTrustEvaluateWithError(trust.0, ptr::null_mut())
         {

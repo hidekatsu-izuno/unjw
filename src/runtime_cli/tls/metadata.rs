@@ -294,6 +294,9 @@ pub(super) fn shared_schemes(ssl: &SslRef) -> Vec<u16> {
     schemes
 }
 
+/// # Safety
+/// OpenSSL must keep the SSL and the complete message buffer live and readable
+/// for the duration of the callback.
 unsafe extern "C" fn message(
     write: c_int,
     version: c_int,

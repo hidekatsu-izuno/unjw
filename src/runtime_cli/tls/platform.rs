@@ -40,20 +40,21 @@ pub(super) fn install(builder: &mut SslContextBuilder) {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
+/// # Safety
+/// The callback requires exclusive access to the live OpenSSL store context
+/// and its SSL association until verification returns.
 unsafe extern "C" fn verify(raw: *mut ffi::X509_STORE_CTX, _: *mut c_void) -> c_int {
-    // SAFETY: Both pointers are owned by libssl for this handshake.
-    unsafe {
-        let index = ffi::SSL_get_ex_data_X509_STORE_CTX_idx();
-        if index >= 0 {
-            let ssl = ffi::X509_STORE_CTX_get_ex_data(raw, index);
-            if !ssl.is_null() {
-                let client = SslRef::from_ptr(ssl.cast()).is_server();
-                return c_int::from(check(X509StoreContextRef::from_ptr_mut(raw), client));
-            }
-        }
-        ffi::X509_STORE_CTX_set_error(raw, ffi::X509_V_ERR_APPLICATION_VERIFICATION);
-        0
+    if raw.is_null() {
+        return 0;
     }
+    // SAFETY: libssl lends the non-null context exclusively to this callback.
+    let ctx = unsafe { X509StoreContextRef::from_ptr_mut(raw) };
+    if let Some(client) = handshake(ctx).map(|ssl| ssl.is_server()) {
+        return c_int::from(check(ctx, client));
+    }
+    // SAFETY: this code is a valid OpenSSL verification result.
+    ctx.set_error(unsafe { X509VerifyResult::from_raw(ffi::X509_V_ERR_APPLICATION_VERIFICATION) });
+    0
 }
 
 #[cfg(any(windows, target_os = "macos"))]
@@ -80,13 +81,7 @@ fn verify_path(
     evaluate: impl FnOnce(&[Vec<u8>]) -> Option<Vec<Vec<u8>>>,
 ) -> Option<bool> {
     let raw = ctx.as_ptr();
-    // SAFETY: The context owns the borrowed leaf for the entire query.
-    let leaf = unsafe { X509_STORE_CTX_get0_cert(raw) };
-    if leaf.is_null() {
-        return None;
-    }
-    // SAFETY: The checked leaf and its chain are still owned by ctx.
-    let peer = unsafe { certificate_chain(raw, X509Ref::from_ptr(leaf)) };
+    let peer = certificate_chain(ctx, peer_leaf(ctx)?);
     let input = peer
         .iter()
         .map(|cert| cert.to_der())
@@ -201,4 +196,29 @@ mod tests {
             assert!(os::evaluate(std::slice::from_ref(&cert), client).is_none());
         }
     }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) fn timestamp_anchor(
+    token: &openssl::pkcs7::Pkcs7,
+    seconds: i64,
+    store: &mut X509StoreBuilder,
+) -> Option<()> {
+    let empty = Stack::new().ok()?;
+    let signers = token
+        .signers(&empty, openssl::pkcs7::Pkcs7Flags::empty())
+        .ok()?;
+    if signers.len() != 1 {
+        return None;
+    }
+    let mut input = vec![signers[0].to_der().ok()?];
+    for cert in token.signed()?.certificates()? {
+        let der = cert.to_der().ok()?;
+        if der != input[0] {
+            input.push(der);
+        }
+    }
+    let path = os::evaluate_at(&input, false, Some(seconds))?;
+    let root = X509::from_der(path.last()?).ok()?;
+    store.add_cert(root).ok()
 }

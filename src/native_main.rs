@@ -1,3 +1,4 @@
+#![deny(unsafe_op_in_unsafe_fn, unused_unsafe)]
 //! Only the app-specific data and selected entry points are linked per deployment.
 #![cfg_attr(all(windows, unjw_desktop), windows_subsystem = "windows")]
 

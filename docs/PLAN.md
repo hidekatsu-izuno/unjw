@@ -22,9 +22,9 @@
 <a id="rust-unsafe"></a>
 ### Rust の `unsafe` の使用を必要最小限にする
 
-**[残課題](#todo-rust-unsafe)**　unjw が保守する Rust コードを対象に、安全な API で実現できる処理から `unsafe` を取り除く。`third_party/` の依存ライブラリは集計から除き、Java の `sun.misc.Unsafe` の提供範囲は維持する。
+**[残課題](#todo-rust-unsafe)**　unjw が保守する Rust コードを対象に、安全な API で実現できる処理はすべて安全な実装に置き換える。`unsafe` は代替手段がない場合に限り、必要な範囲に絞る。`third_party/` の依存ライブラリは集計から除き、Java の `sun.misc.Unsafe` の提供範囲は維持する。
 
-**集計方法**　[tools/audit-unsafe.py](../tools/audit-unsafe.py) で、ビルド対象外の OS を含めてソース上の記述をファイル別に集計する。`--rev 38d1aa67` で移行前、`--locations` で各行を表示する。文字列やコメントを含み得る行単位の検索なので、該当行も確認する。マクロ展開後の件数ではない。初回の移行前後でブロックは 312 → 269、関数 13 → 12、外部宣言 20 → 19、関数ポインター型 6、トレイト 0、トレイト実装 1。CNG の乱数取得追加時の再集計ではブロック 277、関数 13、外部宣言 19、関数ポインター型 6、トレイト 0、トレイト実装 1。`--check` はブロックと実装の直前 4 行に `// SAFETY:` があるか検査する。記述の妥当性は別途レビューする。
+**集計方法**　[tools/audit-unsafe.py](../tools/audit-unsafe.py) で、ビルド対象外の OS を含めてソース上の記述をファイル別に集計する。`--rev 38d1aa67` で移行前、`--locations` で各行を表示する。文字列やコメントを含み得る行単位の検索なので、該当行も確認する。マクロ展開後の件数ではない。初回の移行前後でブロックは 312 → 269、関数 13 → 12、外部宣言 20 → 19、関数ポインター型 6、トレイト 0、トレイト実装 1。CNG の乱数取得追加時の再集計ではブロック 277、関数 13、外部宣言 19、関数ポインター型 6、トレイト 0、トレイト実装 1。`--check` はブロックと実装の直前 4 行に `// SAFETY:` があるか検査する。さらに `unsafe fn` の直前の文書に `# Safety` と呼び出し側が保証する条件があるか検査する。記述の妥当性は別途レビューする。
 
 **OS 情報とファイル操作**　Unix の OS 名・版、Linux の物理メモリとスワップの統計、ファイル名の長さ上限、OFD ロックはロックファイルにある `nix` 0.32 の安全な API を使う。メモリ統計は取得失敗を区別し、バイト単位への換算後に従来の cgroup 上限を適用する。macOS の OFD ロックは `nix` が対象外のため直接呼び出す。Windows のファイル識別子は初期化済みの `BY_HANDLE_FILE_INFORMATION` で受け取る。変更後の監査で `unsafe` ブロックは全 OS 合計 268 件。Linux で [OS 情報](../tests/fixtures/PlatformPropertiesProbe.java)、[メモリ・スワップ統計と範囲ロックの再取得](../tests/fixtures/PlatformResourcesProbe.java) が Java 25 と一致した。ファイル名上限と別々に開いたファイルのロック競合を含む Rust 単体テスト、Windows・macOS の実機検証は未実施。
 
@@ -45,6 +45,10 @@
 **証明書の識別子**　代替名とポリシーの DER 変換を [principal.rs](../src/runtime_cli/archive/crypto/trust/principal.rs) にまとめた。OpenSSL が返したオブジェクトを所有型に移し、入力を最後まで消費したことを確認する。検証済みポリシーツリーの識別子は所有者から借用し、X.500 と同じ長さ検査付きの数値表記変換を使う。
 
 **Linux の AOT キャッシュ**　同じ OS ユーザーと専用ディレクトリに書き込める全プロセスを信頼してプロセス間で再利用する。公開したファイルはマッピング中に削除した後も内容を変更しない。所有者と権限の検査では生成元は認証できない。[キャッシュ](../src/runtime_cli/aot_cache/linux.rs) は開いたディレクトリを再検査し、所有者だけが読める単一リンクの空でない通常ファイルを開いて検査した後に限り Wasmtime に渡す。既存の名前には上書きせず、競合時は先に公開されたファイルを検査して使う。Linux の単体試験 6 件で、リンク・権限の検査、競合、無効な項目の保持、読み取り専用ディレクトリ、モジュールとコンポーネントの再利用を確認した。
+
+**安全な API への移行**　AVX2 の読み出しとレーン変換は固定長の配列と `bytemuck::cast` に統一し、CPU 判定後の呼び出しだけに `unsafe` を残す。Unix のホスト名取得とシグナル設定の構築には nix、Windows の標準入力ハンドルには標準ライブラリを使う。Linux・Android の `ifreq` は名前と共用体を直接初期化する。Tokio 1.55 の `AsyncFd::with_interest` は I/O 安全性の問題で非推奨のため、所有する記述子を `register_with_interest` に渡す。署名時刻の OpenSSL TS API は Rust の openssl クレートに対応する検証 API がなく、専用モジュールで所有権を管理する。
+
+**コンパイル時の確認**　ライブラリ、CLI、native 起動部、SIMD 用クレートでは `unused_unsafe` と `unsafe_op_in_unsafe_fn` をエラーとして扱う。[TLS の検証](../src/runtime_cli/tls/verification.rs) は `X509StoreContext::ssl_idx` と `ex_data` で接続を取得する。相手の証明書は検証コンテキストの生存中だけ借用する。鍵用途と拡張鍵用途は openssl の型付き API で取得する。鍵用途の拡張がない場合と解析に失敗した場合を区別する。
 
 **残る作業**　Windows・macOS 固有の処理は対象 OS で検証する。残る各操作について安全な API で代替できない理由と安全性の根拠を確認し、境界値と失敗時の後始末のテストを補う。
 
@@ -474,7 +478,7 @@ Linux で Java 8・11・17・21・25 の 5 版を検査した。ログ 15、プ�
 
 **署名済みクラスと JAR**　変換時に [署名を検証](../src/java/jar_signing.rs)し、証明書チェーンに加えて検証済みの署名方式・鍵長・識別できた EC 曲線・署名とマニフェストとエントリーのハッシュ方式を記録する。クラス本体は保持しない。変換済みクラスの保護ドメイン生成時と `JarFile`・`JarInputStream` の検証時に、禁止条件に該当する署名を除外する。独立した別の署名が許可されていれば残し、すべて除外された場合は未署名扱いとする。[署名の試験](../tests/compare-jar-limits.sh)では RSA 二重署名の片方だけを除外する場合、ECDSA の曲線を指定する場合、クラス取得後に設定を変更して新しい JAR を開く場合を確認する。既存の保護ドメインや検証済みのエントリーは変更しない。OpenJDK 21・25 で各 15 条件を比較し、Java 8・11・17・21・25 向けの既定設定でも ECDSA 署名を保持することを確認した。
 
-**署名時刻の扱い**　[OpenJDK 25 の設定](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/conf/security/java.security#L565-L576)では、期限前の有効な署名タイムスタンプがある場合に例外を認める。unjw は現状、タイムスタンプを検証しないため、検証時の UTC 日付で `denyAfter` を適用する。ZIP 更新日時や未検証の署名日時は使わない。
+**署名時刻の扱い**　[OpenJDK 25 の設定](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/conf/security/java.security#L565-L576)では、期限前の有効な署名タイムスタンプがある場合に例外を認める。unjw は署名値と [RFC 3161](https://www.rfc-editor.org/rfc/rfc3161.html) のトークンを保持し、変換後も実行環境の OS 既定ストアで時刻認証局の経路と署名値への対応を検証する。メッセージインプリントは SHA-256・384・512 を対象とする。未検証・未来時刻・旧形式の証拠では検証時の UTC 日付を使う。実装後の比較は未完了。ZIP 更新日時や未検証の署名日時は使わない。
 
 **プロバイダーの登録と選択**　`SUN`、`SunRsaSign`、`SunEC`、`SunJSSE`、`SunJCE` は unjw の組み込み実装を Java API から選択するための互換名である。OpenJDK のプロバイダー本体を同梱せず、全サービスの実装を意味しない。たとえば [SunJSSE の登録](../src/wasm/bytecode/security_domain/platform_provider/jsse.rs) と [JSSE の実装選択](../src/wasm/bytecode/crypto/jsse_provider.rs) は Java 側の互換性を扱い、[TLS 処理](../src/runtime_cli/tls.rs) は現在 Windows を含めて Rust から OpenSSL を呼ぶ。[Windows 版の移行](#scope-windows-cng) 後も Java のプロバイダー名とネイティブの実装名は分ける。
 
@@ -2792,7 +2796,7 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **OS 共通の監視試験**　[比較スクリプト](../tests/compare-native-watch.py)はネイティブの JDK と unjw を別々の空ディレクトリーで実行し、修飾子の挙動を照合する。[遅延の試験](../tests/fixtures/WatchLatencyProbe.java)の旧版では HIGH を指定し、作成・削除をそれぞれ待った。Linux で `tools/low-load python3 tests/compare-native-watch.py <Java 21 実行ファイル> <Java 25 実行ファイル>` を実行したところ、両版で修飾子が一致し、短時間の作成・削除も双方で検出した。unjw で観測した作成・削除通知は Java 21 向けが 661・383 µs、25 向けが 152・431 µs。各 1 回の観測値で、性能差の判定には使わない。Windows・macOS は各 OS 用の CLI と JDK で実行する。
 
-**実機比較の拡張**　同じサービスに既定・HIGH・MEDIUM・LOW の 4 ディレクトリーを登録し、各キーで作成・更新・削除の通知と相対パスを確認する。作成直後に削除したファイルの両通知、同じ長さで上書きして更新時刻を戻したファイルの更新通知は、走査のタイミングに左右されるため有無を記録する。各 OS のローカルディスク上で `python3 tests/compare-native-watch.py --cli <unjw> <java> ...`（Windows では `python` と各 `.exe`）を実行する。PATH 上の `javac` と `jar` で共通の試験 JAR を作る。Java 8・11・17・21・25 ごとに OS、JDK のビルド、4 条件の遅延（µs）、短時間変更の検出結果、修飾子比較の結果を残す。LOW の走査間隔が 30 秒の環境では作成・削除で計 2 回の走査を待つ。Windows・macOS での実測は未完了。
+**実機比較の拡張**　Linux で OpenJDK 21・25 と比較し、4 条件で修飾子の比較に合格した。作成直後の削除、更新時刻を戻した変更もこの試行で検出した。同じサービスに既定・HIGH・MEDIUM・LOW の 4 ディレクトリーを登録し、各キーで作成・更新・削除の通知と相対パスを確認する。作成直後に削除したファイルの両通知、同じ長さで上書きして更新時刻を戻したファイルの更新通知は、走査のタイミングに左右されるため有無を記録する。各 OS のローカルディスク上で `python3 tests/compare-native-watch.py --cli <unjw> <java> ...`（Windows では `python` と各 `.exe`）を実行する。PATH 上の `javac` と `jar` で共通の試験 JAR を作る。Java 8・11・17・21・25 ごとに OS、JDK のビルド、4 条件の遅延（µs）、短時間変更の検出結果、修飾子比較の結果を残す。LOW の走査間隔が 30 秒の環境では作成・削除で計 2 回の走査を待つ。Windows・macOS での実測は未完了。
 
 **終了後の修飾子検査**　[OpenJDK のポーリング実装](https://github.com/openjdk/jdk17u/blob/master/src/java.base/share/classes/sun/nio/fs/PollingWatchService.java)に合わせ、新規変換する Wasm では Linux・Windows 以外で不正な修飾子をサービス終了より先に検出する。正しい修飾子なら登録時に終了を検出する。Linux・Windows は終了の検査を先に行う。[比較試験](../tests/fixtures/ExtendedWatchProbe.java)では両方の例外順を出力して各 OS の JDK と照合する。Windows で[単体試験](../src/runtime_cli/archive/filesystem/watch/polling.rs)をコンパイルできるよう、再帰監視の Unix 用リンク作成を Unix に限定した。
 

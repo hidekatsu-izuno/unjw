@@ -18,8 +18,9 @@ use super::http_host::HostState;
 
 mod access;
 pub(in crate::runtime_cli) use access::{
-    Access, accept, allowed, bind_addresses, bind_http, check_http_target, configure_nio, configure_wasi, endpoint, endpoints, filters_incoming, listen, permits,
-    permits_host, unrestricted,
+    Access, accept, allowed, bind_addresses, bind_http, check_http_target, configure_nio,
+    configure_wasi, endpoint, endpoints, filters_incoming, listen, permits, permits_host,
+    unrestricted,
 };
 
 pub(super) const CORE_MODULE: &str = "unjw:runtime/network";
@@ -188,18 +189,9 @@ pub(super) fn local_hostname() -> Option<String> {
 
 #[cfg(unix)]
 fn platform_hostname() -> Option<String> {
-    let mut name = [0u8; 1025];
-    // SAFETY: gethostname receives the complete writable buffer. It can omit the
-    // terminator on truncation, so decoding stays inside the buffer.
-    let status = unsafe { libc::gethostname(name.as_mut_ptr().cast(), name.len()) };
-    if status != 0 {
-        return None;
-    }
-    let length = name
-        .iter()
-        .position(|&byte| byte == 0)
-        .unwrap_or(name.len());
-    Some(String::from_utf8_lossy(&name[..length]).into_owned())
+    nix::unistd::gethostname()
+        .ok()
+        .map(|s| s.to_string_lossy().into_owned())
 }
 
 #[cfg(windows)]

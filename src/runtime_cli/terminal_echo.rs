@@ -83,19 +83,18 @@ fn set_stdin_echo(on: bool) -> io::Result<bool> {
 
 #[cfg(windows)]
 fn set_stdin_echo(on: bool) -> io::Result<bool> {
-    use windows_sys::Win32::System::Console::{
-        ENABLE_ECHO_INPUT, GetConsoleMode, GetStdHandle, STD_INPUT_HANDLE, SetConsoleMode,
-    };
+    use windows_sys::Win32::System::Console::{ENABLE_ECHO_INPUT, GetConsoleMode, SetConsoleMode};
 
-    // SAFETY: This queries the borrowed standard handle without taking ownership.
-    let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+    use std::os::windows::io::AsRawHandle;
+    let stdin = io::stdin();
+    let handle = stdin.as_raw_handle();
     let mut mode = 0;
     // SAFETY: mode is writable and the API reports an invalid handle as failure.
     if unsafe { GetConsoleMode(handle, &mut mode) } == 0 {
         return Err(io::Error::last_os_error());
     }
     let previous = mode & ENABLE_ECHO_INPUT != 0;
-    // SAFETY: The handle comes from GetStdHandle and only the echo flag changes.
+    // SAFETY: The handle is borrowed from stdin and only the echo flag changes.
     if previous != on && unsafe { SetConsoleMode(handle, mode ^ ENABLE_ECHO_INPUT) } == 0 {
         return Err(io::Error::last_os_error());
     }

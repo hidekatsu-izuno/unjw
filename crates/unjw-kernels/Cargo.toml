@@ -5,4 +5,5 @@ edition = "2024"
 license = "GPL-2.0-only WITH Classpath-exception-2.0"
 
 [dependencies]
+bytemuck = "1.25"
 wide = "1.8"

@@ -361,14 +361,15 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |caller: Caller<'_, T>, handle: Handle| {
             let cert = object::<X509, _>(&caller, &handle)?;
             // SAFETY: The extension is borrowed from the rooted certificate while OpenSSL inspects it.
-            let permitted = unsafe {
+            let unrestricted = unsafe {
                 let cert = cert.as_ptr();
                 let index = ffi::X509_get_ext_by_NID(cert, ffi::NID_key_usage, -1);
                 let key_usage = ffi::X509_get_ext(cert, index);
                 key_usage.is_null()
                     || ffi::X509_EXTENSION_get_critical(key_usage) == 0
-                    || ffi::X509_get_key_usage(cert) & ffi::X509v3_KU_DIGITAL_SIGNATURE != 0
             };
+            let permitted = unrestricted || cert.key_usage().is_none_or(|bits|
+                bits.bits() & ffi::X509v3_KU_DIGITAL_SIGNATURE != 0);
             Ok(i32::from(permitted))
         },
     )?;

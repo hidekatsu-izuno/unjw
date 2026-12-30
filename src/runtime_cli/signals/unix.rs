@@ -143,21 +143,19 @@ impl Drop for Process {
 }
 
 fn set_action(number: libc::c_int, disposition: u8) -> Result<(), ()> {
-    // SAFETY: Zeroed sigaction has no mask or restorer and we set its handler before use.
-    let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
-    action.sa_sigaction = match disposition {
-        JAVA => receive as *const () as libc::sighandler_t,
-        IGNORE => libc::SIG_IGN,
-        _ => libc::SIG_DFL,
+    use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
+    let signal = Signal::try_from(number).map_err(|_| ())?;
+    let handler = match disposition {
+        JAVA => SigHandler::Handler(receive),
+        IGNORE => SigHandler::SigIgn,
+        _ => SigHandler::SigDfl,
     };
-    action.sa_flags = libc::SA_RESTART;
-    // SAFETY: Initialize the mask before passing the complete action to sigaction.
-    if unsafe { libc::sigemptyset(&mut action.sa_mask) } != 0
-        || unsafe { libc::sigaction(number, &action, ptr::null_mut()) } != 0
-    {
-        return Err(());
-    }
-    Ok(())
+    let action = SigAction::new(handler, SaFlags::SA_RESTART, SigSet::empty());
+    // SAFETY: receive only updates static lock-free atomics. Process::claim
+    // serializes ownership and Drop restores the previous disposition.
+    unsafe { sigaction(signal, &action) }
+        .map(|_| ())
+        .map_err(|_| ())
 }
 
 fn host_number(name: &str) -> Option<libc::c_int> {

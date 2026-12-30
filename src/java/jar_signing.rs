@@ -88,7 +88,9 @@ pub struct Proof(pub [u8; 9], pub Option<Arc<[u8]>>);
 impl Proof {
     pub fn encode(proofs: &[Self]) -> Option<Vec<u8>> {
         let count = u32::try_from(proofs.len()).ok()?;
-        if count >= 1 << 31 { return None; }
+        if count >= 1 << 31 {
+            return None;
+        }
         let timed = proofs.iter().any(|p| p.1.is_some());
         let mut bytes = (count | (u32::from(timed) << 31)).to_le_bytes().to_vec();
         for proof in proofs {
@@ -102,7 +104,10 @@ impl Proof {
         Some(bytes)
     }
 
-    pub fn any_allowed(input: &mut &[u8], mut allows: impl FnMut([u8; 9], Option<&[u8]>) -> bool) -> Option<bool> {
+    pub fn any_allowed(
+        input: &mut &[u8],
+        mut allows: impl FnMut([u8; 9], Option<&[u8]>) -> bool,
+    ) -> Option<bool> {
         let (header, mut rest) = input.split_first_chunk::<4>()?;
         let count = u32::from_le_bytes(*header);
         let timed = count >> 31 != 0;
@@ -371,17 +376,20 @@ impl Plan {
                         });
                 for signer in &signers {
                     let [a, b, c, d] = signer.bits.to_le_bytes();
-                    let proof = Proof([
-                        signer.hash,
-                        full | main,
-                        section,
-                        content,
-                        signer.key,
-                        a,
-                        b,
-                        c,
-                        d,
-                    ], signer.timestamp.clone());
+                    let proof = Proof(
+                        [
+                            signer.hash,
+                            full | main,
+                            section,
+                            content,
+                            signer.key,
+                            a,
+                            b,
+                            c,
+                            d,
+                        ],
+                        signer.timestamp.clone(),
+                    );
                     if let Some(current) = authenticated
                         .signers
                         .iter_mut()
@@ -657,24 +665,37 @@ fn timestamp_evidence(info: &openssl_sys::PKCS7_SIGNER_INFO) -> Option<Arc<[u8]>
     use openssl::asn1::{Asn1OctetStringRef, Asn1StringRef};
     use openssl_sys as ffi;
     let attrs = info.unauth_attr.cast::<ffi::OPENSSL_STACK>();
-    if attrs.is_null() || info.enc_digest.is_null() { return None; }
+    if attrs.is_null() || info.enc_digest.is_null() {
+        return None;
+    }
     // SAFETY: the signer, attribute stack and ASN.1 values are borrowed
     // from the live PKCS#7 block. get0_data checks the type before access.
     unsafe {
         let mut found = None;
         for i in 0..ffi::OPENSSL_sk_num(attrs) {
             let attr = ffi::OPENSSL_sk_value(attrs, i).cast::<ffi::X509_ATTRIBUTE>();
-            if attr.is_null() { return None; }
+            if attr.is_null() {
+                return None;
+            }
             let oid = ffi::X509_ATTRIBUTE_get0_object(attr);
-            if oid.is_null() || ffi::OBJ_obj2nid(oid) != ffi::NID_id_smime_aa_timeStampToken { continue; }
-            if found.is_some() || ffi::X509_ATTRIBUTE_count(attr) != 1 { return None; }
-            let data = ffi::X509_ATTRIBUTE_get0_data(attr, 0, ffi::V_ASN1_SEQUENCE, std::ptr::null_mut());
-            if data.is_null() { return None; }
+            if oid.is_null() || ffi::OBJ_obj2nid(oid) != ffi::NID_id_smime_aa_timeStampToken {
+                continue;
+            }
+            if found.is_some() || ffi::X509_ATTRIBUTE_count(attr) != 1 {
+                return None;
+            }
+            let data =
+                ffi::X509_ATTRIBUTE_get0_data(attr, 0, ffi::V_ASN1_SEQUENCE, std::ptr::null_mut());
+            if data.is_null() {
+                return None;
+            }
             found = Some(Asn1StringRef::from_ptr(data.cast()).as_slice());
         }
         let token = found?;
         let signature = Asn1OctetStringRef::from_ptr(info.enc_digest).as_slice();
-        if token.is_empty() || signature.is_empty() { return None; }
+        if token.is_empty() || signature.is_empty() {
+            return None;
+        }
         let mut buf = u32::try_from(signature.len()).ok()?.to_le_bytes().to_vec();
         buf.extend_from_slice(signature);
         buf.extend_from_slice(token);
@@ -729,9 +750,39 @@ fn supported_signer_digests(
             if signature_oid.is_null() {
                 return Err(Error::Metadata);
             }
-            algorithms.push((hash, ffi::OBJ_obj2nid(signature_oid) == ffi::NID_rsassaPss,
-                timestamp_evidence(&*info.cast::<ffi::PKCS7_SIGNER_INFO>())));
+            algorithms.push((
+                hash,
+                ffi::OBJ_obj2nid(signature_oid) == ffi::NID_rsassaPss,
+                timestamp_evidence(&*info.cast::<ffi::PKCS7_SIGNER_INFO>()),
+            ));
         }
         Ok(Some(algorithms))
+    }
+}
+
+#[cfg(test)]
+mod proof_tests {
+    use super::Proof;
+    #[test]
+    fn old_and_timed_signers_share_one_buffer() {
+        let old = Proof([1; 9], None);
+        let timed = Proof([2; 9], Some(vec![3, 4, 5].into()));
+        let mut bytes = Proof::encode(std::slice::from_ref(&old)).unwrap();
+        assert_eq!(bytes.len(), 13);
+        bytes.extend(Proof::encode(&[old, timed]).unwrap());
+        let mut input = bytes.as_slice();
+        assert_eq!(
+            Proof::any_allowed(&mut input, |p, t| p == [1; 9] && t.is_none()),
+            Some(true)
+        );
+        for len in 0..input.len() {
+            // Even if the first proof passes, every record must be framed.
+            assert_eq!(Proof::any_allowed(&mut &input[..len], |_, _| true), None);
+        }
+        assert_eq!(
+            Proof::any_allowed(&mut input, |p, t| p == [2; 9] && t == Some(&[3, 4, 5])),
+            Some(true)
+        );
+        assert!(input.is_empty());
     }
 }

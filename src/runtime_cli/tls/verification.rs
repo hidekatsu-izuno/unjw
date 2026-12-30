@@ -18,7 +18,7 @@ use openssl::{
     ex_data::Index,
     ssl::{ErrorCode, NameType, Ssl, SslContext, SslContextBuilder, SslRef},
     stack::StackRef,
-    x509::{X509, X509Ref},
+    x509::{X509, X509Ref, X509StoreContext, X509StoreContextRef},
 };
 use openssl_sys as ffi;
 
@@ -276,44 +276,47 @@ impl Task {
     }
 }
 
+/// # Safety
+/// OpenSSL must supply a live verification context with its SSL association
+/// and permit the result to be written before this callback returns.
 unsafe extern "C" fn verify(store: *mut ffi::X509_STORE_CTX, _: *mut c_void) -> c_int {
     if store.is_null() {
         return 0;
     }
     // SAFETY: OpenSSL owns the store context and its SSL object for the duration of this callback.
-    let result = unsafe { verify_peer(store) };
+    let result = verify_peer(unsafe { X509StoreContextRef::from_ptr(store) });
     // SAFETY: The callback still holds the live store context.
     unsafe { ffi::X509_STORE_CTX_set_error(store, result) };
     c_int::from(result == ffi::X509_V_OK)
 }
 
-unsafe fn verify_peer(store: *mut ffi::X509_STORE_CTX) -> c_int {
+pub(super) fn handshake(store: &X509StoreContextRef) -> Option<&SslRef> {
+    store.ex_data(X509StoreContext::ssl_idx().ok()?)
+}
+
+pub(super) fn peer_leaf(store: &X509StoreContextRef) -> Option<&X509Ref> {
+    // SAFETY: get0_cert borrows the certificate from this live context.
+    // current_cert() instead refers to the current chain verification step.
+    unsafe {
+        let leaf = X509_STORE_CTX_get0_cert(store.as_ptr());
+        (!leaf.is_null()).then(|| X509Ref::from_ptr(leaf))
+    }
+}
+
+fn verify_peer(store: &X509StoreContextRef) -> c_int {
     const REJECTED: c_int = ffi::X509_V_ERR_APPLICATION_VERIFICATION;
-    // SAFETY: This OpenSSL accessor takes no pointers.
-    let index = unsafe { ffi::SSL_get_ex_data_X509_STORE_CTX_idx() };
-    if index < 0 {
+    let Some(ssl) = handshake(store) else {
         return REJECTED;
-    }
-    // SAFETY: The index is valid and the store belongs to this verification.
-    let raw = unsafe { ffi::X509_STORE_CTX_get_ex_data(store, index) };
-    if raw.is_null() {
-        return REJECTED;
-    }
-    // SAFETY: The checked SSL slot points to this handshake's live SSL.
-    let ssl = unsafe { SslRef::from_ptr(raw.cast()) };
+    };
     if !ssl.is_server() && super::resumption::required(ssl) {
         return REJECTED;
     }
     let Some(gate) = gate(ssl) else {
         return REJECTED;
     };
-    // SAFETY: The store owns the leaf during verification.
-    let leaf = unsafe { X509_STORE_CTX_get0_cert(store) };
-    if leaf.is_null() {
+    let Some(leaf) = peer_leaf(store) else {
         return REJECTED;
-    }
-    // SAFETY: The leaf is non-null and borrowed only within this callback.
-    let leaf = unsafe { X509Ref::from_ptr(leaf) };
+    };
     if let Some(server) = &gate.server {
         let authentication = leaf
             .public_key()
@@ -322,8 +325,7 @@ unsafe fn verify_peer(store: *mut ffi::X509_STORE_CTX) -> c_int {
             .filter(|kind| *kind != "EdDSA")
             .unwrap_or("UNKNOWN");
         let request = Request::Peer {
-            // SAFETY: The live store owns this leaf and the untrusted chain.
-            chain: unsafe { certificate_chain(store, leaf) },
+            chain: certificate_chain(store, leaf),
             authentication,
         };
         return if server.verify(gate, ssl, request) {
@@ -351,8 +353,7 @@ unsafe fn verify_peer(store: *mut ffi::X509_STORE_CTX) -> c_int {
         }
         State::New => {
             *state = State::Pending(Request::Peer {
-                // SAFETY: The live store owns this leaf and the untrusted chain.
-                chain: unsafe { certificate_chain(store, leaf) },
+                chain: certificate_chain(store, leaf),
                 authentication: authentication(ssl),
             });
         }
@@ -402,13 +403,10 @@ pub(in crate::runtime_cli) fn matches_endpoint(
     .matches(certificate)
 }
 
-pub(super) unsafe fn certificate_chain(
-    store: *mut ffi::X509_STORE_CTX,
-    leaf: &X509Ref,
-) -> Vec<X509> {
+pub(super) fn certificate_chain(store: &X509StoreContextRef, leaf: &X509Ref) -> Vec<X509> {
     let mut chain = vec![leaf.to_owned()];
     // SAFETY: The caller keeps the verification context alive.
-    let untrusted = unsafe { X509_STORE_CTX_get0_untrusted(store) };
+    let untrusted = unsafe { X509_STORE_CTX_get0_untrusted(store.as_ptr()) };
     if !untrusted.is_null() {
         // SAFETY: The checked chain remains owned by the context.
         let untrusted = unsafe { StackRef::<X509>::from_ptr(untrusted) };

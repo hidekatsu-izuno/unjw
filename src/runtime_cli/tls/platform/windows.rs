@@ -31,6 +31,9 @@ impl Drop for Chain {
     }
 }
 
+/// # Safety
+/// The encoding buffer must remain readable for cbCertEncoded bytes while
+/// the certificate context is borrowed.
 unsafe fn der(cert: &CERT_CONTEXT) -> Option<Vec<u8>> {
     let length = cert.cbCertEncoded as usize;
     if cert.pbCertEncoded.is_null() || length == 0 || length > isize::MAX as usize {
@@ -75,6 +78,14 @@ pub(super) fn issuers() -> Option<Vec<Vec<u8>>> {
 }
 
 pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> {
+    evaluate_at(input, client, None)
+}
+
+pub(super) fn evaluate_at(
+    input: &[Vec<u8>],
+    client: bool,
+    timestamp: Option<i64>,
+) -> Option<Vec<Vec<u8>>> {
     let (first, rest) = input.split_first()?;
     // SAFETY: All input lengths are checked. Store, leaf and chain owners
     // outlive queries and all nested accesses use validated counts.
@@ -106,7 +117,9 @@ pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> 
             return None;
         }
         let leaf = Cert(leaf);
-        let mut usage = if client {
+        let mut usage = if timestamp.is_some() {
+            szOID_PKIX_KP_TIMESTAMP_SIGNING
+        } else if client {
             szOID_PKIX_KP_CLIENT_AUTH
         } else {
             szOID_PKIX_KP_SERVER_AUTH
@@ -123,11 +136,22 @@ pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> 
             },
             ..Default::default()
         };
+        let when = if let Some(seconds) = timestamp {
+            let ticks = u64::try_from(seconds.checked_add(11644473600)?)
+                .ok()?
+                .checked_mul(10_000_000)?;
+            Some(windows_sys::Win32::Foundation::FILETIME {
+                dwLowDateTime: ticks as u32,
+                dwHighDateTime: (ticks >> 32) as u32,
+            })
+        } else {
+            None
+        };
         let mut chain = ptr::null_mut();
         if CertGetCertificateChain(
             ptr::null_mut(),
             leaf.0,
-            ptr::null(),
+            when.as_ref().map_or(ptr::null(), ptr::from_ref),
             store.0,
             &params,
             CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL | CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE,
@@ -152,15 +176,27 @@ pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> 
         };
         let policy = CERT_CHAIN_POLICY_PARA {
             cbSize: size_of::<CERT_CHAIN_POLICY_PARA>() as u32,
-            pvExtraPolicyPara: ptr::from_mut(&mut ssl).cast(),
+            pvExtraPolicyPara: if timestamp.is_some() {
+                ptr::null_mut()
+            } else {
+                ptr::from_mut(&mut ssl).cast()
+            },
             ..Default::default()
         };
         let mut status = CERT_CHAIN_POLICY_STATUS {
             cbSize: size_of::<CERT_CHAIN_POLICY_STATUS>() as u32,
             ..Default::default()
         };
-        if CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL, chain.0, &policy, &mut status)
-            == 0
+        if CertVerifyCertificateChainPolicy(
+            if timestamp.is_some() {
+                CERT_CHAIN_POLICY_BASE
+            } else {
+                CERT_CHAIN_POLICY_SSL
+            },
+            chain.0,
+            &policy,
+            &mut status,
+        ) == 0
             || status.dwError != 0
             || (*chain.0).cChain == 0
         {

@@ -1,5 +1,5 @@
 //! Slice operations shared by the CLI and embedded runtimes.
-#![deny(unsafe_op_in_unsafe_fn)]
+#![deny(unsafe_op_in_unsafe_fn, unused_unsafe)]
 
 mod stride;
 pub use stride::fill_strided;
@@ -64,7 +64,7 @@ fn portable<const POS: bool>(data: &[u8]) -> (u64, u64) {
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-unsafe fn avx2<const POS: bool>(data: &[u8]) -> (u64, u64) {
+fn avx2<const POS: bool>(data: &[u8]) -> (u64, u64) {
     use std::arch::x86_64::*;
     let (blocks, tail) = data.as_chunks::<512>();
     let mut count = 0;
@@ -83,8 +83,7 @@ unsafe fn avx2<const POS: bool>(data: &[u8]) -> (u64, u64) {
             if POS {
                 rows = _mm256_add_epi8(rows, matches);
             }
-            // SAFETY: row contains exactly 32 readable bytes. No alignment required.
-            let v = unsafe { _mm256_loadu_si256(row.as_ptr().cast()) };
+            let v: __m256i = bytemuck::cast(*row);
             matches = _mm256_sub_epi8(matches, _mm256_cmpeq_epi8(v, zero));
         }
         let n = four_lanes(_mm256_sad_epu8(matches, zero));
@@ -93,8 +92,7 @@ unsafe fn avx2<const POS: bool>(data: &[u8]) -> (u64, u64) {
             // Adjacent pairs sum to at most (30 + 31) * 16, below i16::MAX.
             let pairs = _mm256_maddubs_epi16(matches, lanes);
             let offsets = _mm256_madd_epi16(pairs, _mm256_set1_epi16(1));
-            // SAFETY: all bit patterns are valid for eight u32 lanes.
-            let offsets: [u32; 8] = unsafe { std::mem::transmute(offsets) };
+            let offsets: [u32; 8] = bytemuck::cast(offsets);
             sum += block as u64 * 512 * n
                 + four_lanes(_mm256_sad_epu8(rows, zero)) * 32
                 + u64::from(offsets.iter().sum::<u32>());
@@ -110,8 +108,7 @@ unsafe fn avx2<const POS: bool>(data: &[u8]) -> (u64, u64) {
 #[cfg(target_arch = "x86_64")]
 #[inline]
 fn four_lanes(value: std::arch::x86_64::__m256i) -> u64 {
-    // SAFETY: all bit patterns are valid for four u64 lanes.
-    let words: [u64; 4] = unsafe { std::mem::transmute(value) };
+    let words: [u64; 4] = bytemuck::cast(value);
     words.iter().sum()
 }
 

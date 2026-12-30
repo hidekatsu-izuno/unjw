@@ -37,6 +37,7 @@ pub(super) mod policy;
 pub(super) mod platform;
 mod resumption;
 mod session;
+mod timestamp;
 pub(super) mod verification;
 pub(super) use algorithms::HandshakeAlgorithms;
 pub(super) use exporter::ExportError;

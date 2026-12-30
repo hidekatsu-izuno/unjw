@@ -39,8 +39,9 @@ impl<T> Table<T> {
         Ok(Self(table))
     }
 
-    // The caller provides the count and first element of the flexible array
-    // that IP Helper allocated in this table.
+    /// # Safety
+    /// The caller must supply an aligned, initialized array of count rows of R
+    /// allocated by IP Helper in this table, fitting in isize::MAX bytes.
     unsafe fn rows<R>(&self, count: u32, first: *const R) -> &[R] {
         // SAFETY: The caller guarantees an IP Helper array of count rows owned by self.
         unsafe { slice::from_raw_parts(first, count as usize) }

@@ -40,7 +40,7 @@ def inventory(revision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rev", help="compare against a git revision by running once per revision")
-    parser.add_argument("--check", action="store_true", help="check for nearby SAFETY comments in the working tree")
+    parser.add_argument("--check", action="store_true", help="check block justifications and unsafe function contracts")
     parser.add_argument("--locations", action="store_true", help="print each location")
     args = parser.parse_args()
     if args.check and args.rev:
@@ -50,12 +50,20 @@ def main():
     current = None
     for path, line, kind in inventory(args.rev):
         files[path][kind] += 1
-        if args.check and kind in ("block", "impl"):
+        if args.check and kind in ("block", "impl", "fn"):
             if current != path:
                 current = path
                 lines = (ROOT / path).read_text().splitlines()
             start = int(line) - 1
-            if not any(s.lstrip().startswith("// SAFETY:") for s in lines[max(0, start - 4):start]):
+            if kind == "fn":
+                docs = []
+                for source in reversed(lines[:start]):
+                    if not source.lstrip().startswith("///"):
+                        break
+                    docs.append(source.lstrip()[3:].strip())
+                if "# Safety" not in docs or not any(docs[:docs.index("# Safety")]):
+                    missing.append(f"{path}:{line}: missing # Safety contract")
+            elif not any(s.lstrip().startswith("// SAFETY:") for s in lines[max(0, start - 4):start]):
                 missing.append(f"{path}:{line}: missing // SAFETY: for {kind}")
         if args.locations:
             print(f"{path}:{line}: {kind}")

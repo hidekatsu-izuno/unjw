@@ -345,6 +345,7 @@ impl Output {
         &self,
         c: &mut Caller<'_, T>,
         pixels: GuestArray,
+        transfer: Transfer,
         palette: &[i32],
     ) -> Result<Vec<u8>> {
         use unjw::wasm::archive_runtime::image_storage::{GRAY_INDEXED, GRAY2};
@@ -429,8 +430,9 @@ impl Output {
             let base = self.base + y * self.dy * self.stride;
             for first in (0..width).step_by(count) {
                 let span = 1 + ((width - first).min(count) - 1) * step;
-                pixels.copy_i32_range_to_slice(
+                transfer.read(
                     &mut *c,
+                    pixels,
                     (base as usize + first * step) as u32,
                     &mut samples[..span],
                 )?;
