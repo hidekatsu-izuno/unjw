@@ -78,6 +78,8 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
     // Compare against the actual packaged resources. Do not embed a second
     // copy in the generated code. Never enable a plan that failed to link.
     let catalog = index::mappings::catalog(l)?;
+    let scalar_schema = (!catalog.scalars.is_empty())
+        .then(|| crate::wasm::validation_xml::mappings::scalars::encode(&catalog.scalars));
     let settings = l.classes.validation_xml()?;
     let preserve_defaults = settings.as_ref().is_some_and(|s| !s.mappings.is_empty());
     if let Some(spec) = settings
@@ -127,7 +129,9 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         }
         c.extend([
             W::LocalSet(9),
-            W::I32Const((count + catalog.literals.len()) as i32),
+            W::I32Const(
+                (count + catalog.literals.len() + usize::from(scalar_schema.is_some())) as i32,
+            ),
             W::ArrayNewDefault(array),
             W::LocalSet(7),
         ]);
@@ -148,7 +152,12 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
                 W::Call(virtual_call(Builtin::InputStream, "close", "()V", l)?),
             ]);
         }
-        for (i, xml) in catalog.literals.iter().enumerate() {
+        for (i, xml) in catalog
+            .literals
+            .iter()
+            .chain(scalar_schema.iter())
+            .enumerate()
+        {
             c.extend([
                 W::LocalGet(7),
                 cast(array),
@@ -197,6 +206,11 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
                 | 512
                 | 1024
                 | crate::wasm::validation_xml::mappings::VALIDATOR_BOUNDS
+                | if scalar_schema.is_some() {
+                    crate::wasm::validation_xml::mappings::CUSTOM_SCALARS
+                } else {
+                    0
+                }
                 | if preserve_defaults { 8 } else { 0 },
         ),
         W::I32Or,

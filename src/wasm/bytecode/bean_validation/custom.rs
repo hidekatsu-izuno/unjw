@@ -556,9 +556,13 @@ impl Registry {
         ]);
         let (template, message) = if a.descriptor.starts_with(index::PREFIX) {
             rules::message(a, declared_type, &self.messages, false)
-        } else if let Some(pair) =
-            message(a, &self.messages, declared_type, l.classes.target_release())
-        {
+        } else if let Some(pair) = message(
+            a,
+            &self.messages,
+            declared_type,
+            l.classes.target_release(),
+            false,
+        ) {
             pair
         } else {
             throw(B(DefinitionException), l, c);
@@ -824,10 +828,11 @@ pub(super) fn add<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) {
 }
 
 pub(super) fn message(
-    a: &RuntimeAnnotation,
+    a: &index::Rule,
     bundle: &messages::Messages,
     ty: &str,
     release: u16,
+    delegated: bool,
 ) -> Option<(String, messages::Text)> {
     let A::String(units) = a.elements.get("message")? else {
         return None;
@@ -835,7 +840,13 @@ pub(super) fn message(
     let template = String::from_utf16_lossy(units);
     let attributes: Vec<_> = parameters(a, release).collect();
     let message = bundle.resolve(&template, |message| {
-        messages::Template::compile(&message, &attributes, ty, a, None)
+        messages::Template::compile(
+            &message,
+            &attributes,
+            ty,
+            a,
+            a.bound_offset.map(|offset| (offset, delegated)),
+        )
     });
     Some((template, message))
 }

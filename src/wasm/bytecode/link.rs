@@ -11728,6 +11728,10 @@ impl<R: Read + Seek> Linker<R> {
                         // scheduler alive even after the last user thread exits.
                         Builtin::Concurrent(
                             concurrent::Class::TimerWorker
+                                // The privileged factory wraps a worker or
+                                // user Runnable and sets the current thread's
+                                // context loader before invoking it.
+                                | concurrent::Class::LoaderRunnable
                                 | concurrent::Class::Pool(
                                     concurrent::thread_pool::Kind::Worker
                                         | concurrent::thread_pool::Kind::ScheduledTask

@@ -293,7 +293,7 @@ pub(super) fn compile(
             for (locations, message) in [
                 (if arguments.lint_dep_ann && !arguments.quiet { parsed.missing_deprecated() } else { &[][..] },
                     "[dep-ann] deprecated item is not annotated with @Deprecated"),
-                (parsed.unchecked_casts(), "[unchecked] unchecked cast"),
+                (parsed.unchecked_conversions(), "[unchecked] unchecked conversion"),
                 (parsed.redundant_casts(), "[cast] redundant cast"),
                 (parsed.raw_types(), "[rawtypes] found raw type, missing type arguments"),
             ] {

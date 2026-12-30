@@ -3,7 +3,9 @@
 #[doc(hidden)]
 pub use super::deployment_xml::declaration_label;
 #[doc(hidden)]
-pub use super::validation_xml::mappings::{MappingSet as ValidationMappingSet, CUSTOM_SCALARS as VALIDATION_CUSTOM_SCALARS};
+pub use super::validation_xml::mappings::{
+    MappingSet as ValidationMappingSet, CUSTOM_SCALARS as VALIDATION_CUSTOM_SCALARS,
+};
 mod annotation_literal;
 pub use annotation_literal::append_annotation_literal;
 pub mod tls_algorithms;

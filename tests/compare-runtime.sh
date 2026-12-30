@@ -2061,6 +2061,7 @@ if [[ ${1:-} == --linked-queue-serialization ]]; then
     release="$version" compare_probe PriorityBlockingQueueStreamProbe
     release="$version" compare_probe SynchronousQueueStreamProbe
     release="$version" compare_probe SemaphoreStreamProbe
+    release="$version" compare_probe AtomicStreamProbe
     release="$version" compare_probe SkipListStreamProbe
     release="$version" compare_probe TreeMapRangeStreamProbe
     release="$version" compare_probe ArrayBlockingQueueStreamProbe

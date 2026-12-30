@@ -523,7 +523,9 @@ pub(crate) const VALIDATOR_BOUNDS: i32 = 1 << 11;
 
 impl<'a> BoundKinds<'a> {
     pub(crate) fn with_scalars(mut self, schema: &'a Scalars) -> Self {
-        if !schema.is_empty() { self.scalars = Some(schema); }
+        if !schema.is_empty() {
+            self.scalars = Some(schema);
+        }
         self
     }
     // Older modules reserve only Size and Digits. Never insert newer
@@ -678,9 +680,6 @@ impl Rule {
     }
 
     fn bounds(&self, kinds: BoundKinds) -> Option<BoundValue<'_>> {
-        if let Some(pair) = self.scalar_pair(kinds) {
-            return Some(BoundValue::Pair(pair));
-        }
         let keys = self.keys(kinds)?;
         if keys.first() == Some(&"regexp") {
             let value = match self.attributes.get("regexp").map(Vec::as_slice) {
@@ -747,18 +746,30 @@ impl Rule {
         if self == other {
             return true;
         }
-        self.name == other.name
-            && self.package == other.package
-            && self.bounds(kinds).is_some()
+        if self.name != other.name || self.package != other.package {
+            return false;
+        }
+        if let Some(fields) = kinds.scalars.and_then(|types| types.get(&self.name)) {
+            return self.attributes.keys().eq(other.attributes.keys())
+                && self.scalar_values(kinds).is_some()
+                && other.scalar_values(kinds).is_some()
+                && self.attributes.iter().all(|(key, value)| {
+                    fields.members.contains_key(key) || other.attributes.get(key) == Some(value)
+                });
+        }
+        let Some(keys) = self.keys(kinds) else {
+            return false;
+        };
+        self.bounds(kinds).is_some()
             && other.bounds(kinds).is_some()
             && self
                 .attributes
                 .iter()
-                .filter(|(k, _)| !self.variable_key(kinds,k))
+                .filter(|(k, _)| !keys.contains(&k.as_str()))
                 .eq(other
                     .attributes
                     .iter()
-                    .filter(|(k, _)| !self.variable_key(kinds,k)))
+                    .filter(|(k, _)| !keys.contains(&k.as_str())))
     }
 }
 
@@ -826,12 +837,15 @@ impl Site {
                 if selected.is_none() && !(partial && optional) {
                     return false;
                 }
-                visit(
-                    target,
-                    i,
-                    selected.unwrap_or(rule).bounds(kinds),
-                    optional.then_some(selected.is_some()),
-                );
+                let value = selected.unwrap_or(rule);
+                let mut flag = optional.then_some(selected.is_some());
+                if let Some(pairs) = value.scalar_values(kinds) {
+                    for pair in pairs {
+                        visit(target, i, Some(pair), flag.take());
+                    }
+                } else {
+                    visit(target, i, value.bounds(kinds), flag);
+                }
             }
             true
         };

@@ -16,7 +16,9 @@ fn parse_set<T>(
     // across documents without exposing the tail of a longer previous XML.
     let mut data = Vec::new();
     let len = array.len(&*caller)?;
-    if schema && len == 0 { return Ok(None); }
+    if schema && len == 0 {
+        return Ok(None);
+    }
     for i in 0..len {
         let value = array.get(&mut *caller, i)?;
         let Some(reference) = value.anyref().flatten() else {
@@ -32,7 +34,9 @@ fn parse_set<T>(
         let data = &mut data[..view.len()];
         view.copy_to(&mut *caller, 0, data)?;
         if schema && i + 1 == len {
-            if !set.set_scalar_schema(data) { return Ok(None); }
+            if !set.set_scalar_schema(data) {
+                return Ok(None);
+            }
         } else if !set.append_for_release(data, release, candidates) {
             return Ok(None);
         }
@@ -72,7 +76,13 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 return Ok(0);
             }
             if let (Some(linked), Some(mask)) = (linked, mask)
-                && let Some(mut catalog) = parse_set(&mut caller, &linked, true, active & abi::VALIDATION_CUSTOM_SCALARS != 0, release)?
+                && let Some(mut catalog) = parse_set(
+                    &mut caller,
+                    &linked,
+                    true,
+                    active & abi::VALIDATION_CUSTOM_SCALARS != 0,
+                    release,
+                )?
             {
                 input.normalize_extended_sites(active);
                 let view = GuestBytes::new(&caller, &mask, 0, mask.len(&caller)? as i32)?;

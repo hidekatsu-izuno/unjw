@@ -41,7 +41,7 @@ impl Template {
         mut text: &str,
         attributes: &[(&str, String)],
         ty: &str,
-        annotation: &crate::java::classfile::RuntimeAnnotation,
+        annotation: &index::Rule,
         bounds: Option<(i32, bool)>,
     ) -> Self {
         let annotation = &TemplateAnnotation { annotation, bounds };

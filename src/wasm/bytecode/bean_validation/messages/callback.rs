@@ -197,7 +197,7 @@ fn templates<R: Read + Seek>(
             c.extend([W::LocalGet(4), W::I32Const(id), W::I32Eq, W::If(EMPTY)]);
             for (n, ty) in types.iter().enumerate() {
                 let plan = if registry.contains(&a.descriptor) {
-                    custom::message(a, &bundles, ty, l.classes.target_release())
+                    custom::message(a, &bundles, ty, l.classes.target_release(), true)
                 } else {
                     Some(rules::message(a, ty, &bundles, true))
                 };

@@ -298,7 +298,12 @@ fn test(
             use arithmetic::NumberExpr as N;
             let numeric = match &lhs {
                 N::Bound(bound) => {
-                    matches!(bound.default, DefaultBound::Int(_) | DefaultBound::Long(_))
+                    matches!(
+                        bound.default,
+                        DefaultBound::Narrow(b'B' | b'S', _)
+                            | DefaultBound::Int(_)
+                            | DefaultBound::Long(_)
+                    )
                 }
                 N::Current(ty) => !matches!(
                     ty.as_str(),
@@ -326,9 +331,12 @@ fn test(
                     Predicate::Text(op, text.into_owned()),
                 ));
             }
-            if left == "inclusive"
-                && matches!(op, Eq | Ne)
+            if matches!(op, Eq | Ne)
                 && let Some(bound) = annotation.bound(left, lhs)
+                && matches!(
+                    bound.default,
+                    DefaultBound::Boolean(_) | DefaultBound::Inclusive(_)
+                )
                 && let Ok(expected) = quoted(rhs).as_deref().unwrap_or(rhs).parse::<bool>()
             {
                 return Some(Test::Flag(bound, expected == (op == Eq)));
@@ -401,8 +409,12 @@ fn test(
             Predicate::Empty,
         ));
     }
-    if text == "inclusive"
-        && let Some(bound) = annotation.bound(text, lookup(text)?)
+    if let Some(value) = lookup(text)
+        && let Some(bound) = annotation.bound(text, value)
+        && matches!(
+            bound.default,
+            DefaultBound::Boolean(_) | DefaultBound::Inclusive(_)
+        )
     {
         return Some(Test::Flag(bound, true));
     }
@@ -677,7 +689,9 @@ impl Test {
                         bound.boxed(l, c)?;
                         match bound.default {
                             DefaultBound::Text(_) => "Ljava/lang/String;",
-                            DefaultBound::Inclusive(_) => "Ljava/lang/Boolean;",
+                            DefaultBound::Inclusive(_) | DefaultBound::Boolean(_) => {
+                                "Ljava/lang/Boolean;"
+                            }
                             _ => "Ljava/lang/Object;",
                         }
                         .to_owned()

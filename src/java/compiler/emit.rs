@@ -181,7 +181,7 @@ pub struct ParsedSources {
     units: Vec<(String, syntax::CompilationUnit)>,
     missing_deprecated: Vec<(usize, super::Span)>,
     raw_types: Option<Vec<(usize, super::Span)>>,
-    unchecked_casts: Option<Vec<(usize, super::Span)>>,
+    unchecked_conversions: Option<Vec<(usize, super::Span)>>,
     redundant_casts: Option<Vec<(usize, super::Span)>>,
 }
 
@@ -199,7 +199,7 @@ impl ParsedSources {
             units: Vec::new(),
             missing_deprecated: Vec::new(),
             raw_types: None,
-            unchecked_casts: None,
+            unchecked_conversions: None,
             redundant_casts: None,
         })
     }
@@ -238,11 +238,11 @@ impl ParsedSources {
     }
 
     pub fn enable_unchecked_warnings(&mut self) {
-        self.unchecked_casts = Some(Vec::new());
+        self.unchecked_conversions = Some(Vec::new());
     }
 
-    pub fn unchecked_casts(&self) -> &[(usize, super::Span)] {
-        self.unchecked_casts.as_deref().unwrap_or_default()
+    pub fn unchecked_conversions(&self) -> &[(usize, super::Span)] {
+        self.unchecked_conversions.as_deref().unwrap_or_default()
     }
 
     pub fn enable_cast_warnings(&mut self) {
@@ -288,7 +288,7 @@ impl ParsedSources {
             })
             .collect();
         emit_sources(
-            &sources, self.source, self.release, classpath, self.options, self.raw_types.as_mut(), self.unchecked_casts.as_mut(), self.redundant_casts.as_mut(),
+            &sources, self.source, self.release, classpath, self.options, self.raw_types.as_mut(), self.unchecked_conversions.as_mut(), self.redundant_casts.as_mut(),
         )
     }
 }
@@ -300,7 +300,7 @@ fn emit_sources(
     classpath: &ClassPath,
     options: Options,
     raw_types: Option<&mut Vec<(usize, super::Span)>>,
-    unchecked_casts: Option<&mut Vec<(usize, super::Span)>>,
+    unchecked_conversions: Option<&mut Vec<(usize, super::Span)>>,
     redundant_casts: Option<&mut Vec<(usize, super::Span)>>,
 ) -> Result<Vec<ClassOutput>> {
     let declarations = enter::enter(sources, source);
@@ -433,7 +433,7 @@ fn emit_sources(
                 let name = ty.binary_name.replace('.', "/");
                 let class = ClassEmitter {
                     resolver: &resolver,
-                    unchecked: unchecked_casts.as_ref().map(|_| &unchecked),
+                    unchecked: unchecked_conversions.as_ref().map(|_| &unchecked),
                     casts: redundant_casts.as_ref().map(|_| &casts),
                     source_annotations: &source_annotations,
                     owner,
@@ -517,7 +517,7 @@ fn emit_sources(
         warnings.clear();
         lint::collect(&declarations, &resolver, "rawtypes", warnings);
     }
-    if let Some(warnings) = unchecked_casts {
+    if let Some(warnings) = unchecked_conversions {
         *warnings = unchecked.into_inner();
         lint::collect(&declarations, &resolver, "unchecked", warnings);
     }

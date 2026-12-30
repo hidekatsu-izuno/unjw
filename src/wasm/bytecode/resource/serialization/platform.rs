@@ -84,7 +84,10 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
         | (Builtin::ZonedDateTime(TimeClass::TickClock), "tickNanos") => 0,
         (Builtin::ZonedDateTime(TimeClass::FixedClock), "instant")
         | (Builtin::ZonedDateTime(TimeClass::TickClock | TimeClass::OffsetClock), "baseClock") => 1,
-        (Builtin::Concurrent(Atomic::AtomicBoolean | Atomic::AtomicInteger), "value") => 0,
+        (Builtin::Concurrent(Atomic::AtomicBoolean | Atomic::AtomicInteger
+            | Atomic::AtomicLong | Atomic::AtomicReference), "value") => 0,
+        (Builtin::Concurrent(Atomic::AtomicIntegerArray | Atomic::AtomicLongArray
+            | Atomic::AtomicReferenceArray), "array") => 0,
         (Builtin::Concurrent(Atomic::LinkedBlockingQueue), "capacity") => {
             crate::wasm::bytecode::concurrent::blocking_queue::CAPACITY
         }
@@ -624,6 +627,19 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
         ),
         lambda::PROXY => (8025925345765570181, lambda::FIELDS, false),
         Concurrent(Atomic::AtomicInteger) => (6214790243416807050, &[("value", "I")], false),
+        Concurrent(Atomic::AtomicLong) => (1927816293512124184, &[("value", "J")], false),
+        Concurrent(Atomic::AtomicReference) => (
+            -1848883965231344442,
+            &[("value", "Ljava/lang/Object;")],
+            false,
+        ),
+        Concurrent(Atomic::AtomicIntegerArray) => (2862133569453604235, &[("array", "[I")], false),
+        Concurrent(Atomic::AtomicLongArray) => (-2308431214976778248, &[("array", "[J")], false),
+        Concurrent(Atomic::AtomicReferenceArray) => (
+            -6209656149925076980,
+            &[("array", "[Ljava/lang/Object;")],
+            false,
+        ),
         Concurrent(Atomic::SyncWaitQueue) => (-858510627080488182, &[], false),
         Concurrent(Atomic::SyncFifoWaitQueue) => (-3623113410248163686, &[], false),
         Concurrent(Atomic::SyncLifoWaitQueue) => (-3633113410248163686, &[], false),

@@ -324,7 +324,10 @@ impl Instances {
                 ensure!(
                     matches!(
                         element.descriptor.as_str(),
-                        "I" | "J"
+                        "B" | "S"
+                            | "C"
+                            | "I"
+                            | "J"
                             | "Z"
                             | "Ljava/lang/String;"
                             | "[Ljakarta/validation/constraints/Pattern$Flag;"

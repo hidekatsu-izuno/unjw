@@ -2,7 +2,7 @@
 //! declarations of a member. Both the linker and the runtime use this order.
 use super::*;
 
-type Identity<'a> = (&'a str, &'a str, bool, Vec<(&'a str, &'a [Input])>);
+type Identity<'a> = (&'a str, &'a str, bool, Vec<(&'a str, Option<&'a [Input]>)>);
 
 impl Rule {
     pub(super) fn fixed(&self) -> bool {
@@ -15,15 +15,24 @@ impl Rule {
     // Variable attributes are supplied by the factory. All other attributes,
     // including messages, groups and payload, identify distinct declarations.
     fn identity(&self, kinds: BoundKinds) -> Identity<'_> {
-        let variable = self.bounds(kinds).is_some();
+        let builtin = self.keys(kinds).filter(|_| self.bounds(kinds).is_some());
+        let custom = kinds
+            .scalars
+            .and_then(|schema| schema.get(&self.name))
+            .filter(|_| self.scalar_values(kinds).is_some());
         (
             &self.name,
             &self.package,
-            variable,
+            builtin.is_some() || custom.is_some(),
             self.attributes
                 .iter()
-                .filter(|(name, _)| !variable || !self.variable_key(kinds,name))
-                .map(|(name, value)| (name.as_str(), value.as_slice()))
+                .filter(|(name, _)| !builtin.is_some_and(|keys| keys.contains(&name.as_str())))
+                .map(|(name, value)| {
+                    // An omitted custom attribute keeps its Java default. Its
+                    // presence, but not its dynamic value, identifies the rule.
+                    let dynamic = custom.is_some_and(|fields| fields.members.contains_key(name));
+                    (name.as_str(), (!dynamic).then_some(value.as_slice()))
+                })
                 .collect(),
         )
     }

@@ -113,6 +113,7 @@ impl Registry {
                 // the annotation identity. Reuse the registered descriptor.
                 let rule = &self.catalog.rules[i as usize];
                 rule.bound_offset == a.bound_offset
+                    && rule.custom_offsets == a.custom_offsets
                     && rule.flag_offset == a.flag_offset
                     && rule.implicit == a.implicit
                     && rule.annotation == a.annotation
@@ -228,6 +229,8 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     let count = registry.catalog.rules.iter().filter(|a| mixed(a)).count();
     let mut next = 0;
     let mut uses_choice = false;
+    let mut extra_locals = Vec::new();
+    let mut slots = [vec![MIN, MAX], vec![LONG], vec![ITEM, GROUPS]];
     let cache_slot = if executable { 2 } else { 1 };
     let arrays = if count > 0 {
         Some((
@@ -287,7 +290,47 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         c.extend([W::RefIsNull, W::If(EMPTY)]);
         let name = internal(&a.descriptor).unwrap();
         let ty = l.classes.load(name)?;
-        let values: &[(&str, u32)] = if let Some(offset) = a.bound_offset.filter(|_| {
+        let mut custom_values = Vec::new();
+        let values: &[(&str, u32)] = if let Some(fields) = &a.custom_offsets {
+            // Reuse scratch locals of the same Wasm type across descriptors.
+            let mut used = [0usize; 3];
+            for (key, &offset) in fields.iter() {
+                let (kind, ty) = match &a.elements[key] {
+                    A::Integer(n) | A::Narrow(_, n) => {
+                        c.push(W::LocalGet(CONTEXT));
+                        index::integer_value(offset, *n, l, c)?;
+                        (0, ValType::I32)
+                    }
+                    A::Boolean(b) => {
+                        c.push(W::LocalGet(CONTEXT));
+                        index::integer_value(offset, i32::from(*b), l, c)?;
+                        (0, ValType::I32)
+                    }
+                    A::Long(n) => {
+                        index::long_value(offset, *n, l, c, |_, c| {
+                            c.push(W::LocalGet(CONTEXT));
+                            Ok(())
+                        })?;
+                        (1, ValType::I64)
+                    }
+                    A::String(s) => {
+                        c.push(W::LocalGet(CONTEXT));
+                        index::text_value(offset, &String::from_utf16_lossy(s), l, c)?;
+                        (2, PAYLOAD)
+                    }
+                    _ => unreachable!("invalid XML scalar type"),
+                };
+                if used[kind] == slots[kind].len() {
+                    slots[kind].push(LONG + 1 + extra_locals.len() as u32);
+                    extra_locals.push(ty);
+                }
+                let slot = slots[kind][used[kind]];
+                used[kind] += 1;
+                c.push(W::LocalSet(slot));
+                custom_values.push((key.as_str(), slot));
+            }
+            &custom_values
+        } else if let Some(offset) = a.bound_offset.filter(|_| {
             matches!(
                 a.descriptor.as_str(),
                 "Ljakarta/validation/constraints/Pattern;"
@@ -556,6 +599,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         .any(|a| a.bound_offset.is_some())
     {
         locals.extend([ValType::I32, ValType::I32, ValType::I64]);
+        locals.extend(extra_locals);
     } else if uses_choice {
         locals.push(ValType::I32);
     }

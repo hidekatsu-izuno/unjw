@@ -3648,6 +3648,17 @@ fn instantiates_generic_calls_and_rejects_an_incompatible_bound() {
     }"#,
     )
     .unwrap();
+    let future = r#"import java.util.concurrent.*;
+        class Example {
+            static String read() {
+                CompletableFuture<String> f = CompletableFuture.completedFuture("ok");
+                CompletionStage<String> stage = f;
+                Future<String> future = f;
+                return f.join();
+            }
+        }"#;
+    compile_text(future).unwrap();
+    assert!(compile_text(&future.replace("Future<String> future", "Future<Integer> future")).is_err());
     let consumers = r#"class Example {
         static class Box<T> {}
         static <T> void consume(T value, Box<? super T> box) {}

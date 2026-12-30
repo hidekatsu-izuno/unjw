@@ -16,7 +16,7 @@ mod quoted;
 
 // Keep factory-dependent attributes out of EL constant folding.
 struct TemplateAnnotation<'a> {
-    annotation: &'a crate::java::classfile::RuntimeAnnotation,
+    annotation: &'a index::Rule,
     bounds: Option<(i32, bool)>,
 }
 
@@ -38,6 +38,8 @@ struct Bound {
 enum DefaultBound {
     Flags(Vec<String>),
     Inclusive(bool),
+    Boolean(bool),
+    Narrow(u8, i32),
     Int(i32),
     Long(i64),
     Text(String),
@@ -46,6 +48,26 @@ enum DefaultBound {
 impl TemplateAnnotation<'_> {
     fn bound(&self, key: &str, value: &str) -> Option<Bound> {
         let (base, delegated) = self.bounds?;
+        if !self.descriptor.starts_with(index::PREFIX) {
+            let offset = *self.annotation.custom_offsets.as_ref()?.get(key)?;
+            let default = match self.elements.get(key)? {
+                crate::java::classfile::AnnotationValue::Boolean(b) => DefaultBound::Boolean(*b),
+                crate::java::classfile::AnnotationValue::Narrow(ty, n) => {
+                    DefaultBound::Narrow(*ty, *n)
+                }
+                crate::java::classfile::AnnotationValue::Integer(n) => DefaultBound::Int(*n),
+                crate::java::classfile::AnnotationValue::Long(n) => DefaultBound::Long(*n),
+                crate::java::classfile::AnnotationValue::String(s) => {
+                    DefaultBound::Text(String::from_utf16_lossy(s))
+                }
+                _ => return None,
+            };
+            return Some(Bound {
+                offset,
+                delegated,
+                default,
+            });
+        }
         let (offset, default) = match key {
             "value"
                 if self
@@ -87,6 +109,7 @@ impl Bound {
                 match ty {
                     Primitive::Long => "(J)Ljava/lang/String;",
                     Primitive::Boolean => "(Z)Ljava/lang/String;",
+                    Primitive::Char => "(C)Ljava/lang/String;",
                     _ => "(I)Ljava/lang/String;",
                 },
                 l,
@@ -124,6 +147,11 @@ impl Bound {
                 rules::flag_array(self.offset, names.iter().map(String::as_str), context, l, c)?;
                 Ok(None)
             }
+            DefaultBound::Boolean(default) => {
+                context(l, c)?;
+                index::integer_value(self.offset, i32::from(*default), l, c)?;
+                Ok(Some(Primitive::Boolean))
+            }
             DefaultBound::Inclusive(default) => {
                 context(l, c)?;
                 index::inclusive_value(self.offset, *default, l, c)?;
@@ -132,6 +160,16 @@ impl Bound {
             DefaultBound::Long(n) => {
                 index::long_value(self.offset, *n, l, c, context)?;
                 Ok(Some(Primitive::Long))
+            }
+            DefaultBound::Narrow(ty, n) => {
+                context(l, c)?;
+                index::integer_value(self.offset, *n, l, c)?;
+                Ok(Some(match *ty {
+                    b'B' => Primitive::Byte,
+                    b'S' => Primitive::Short,
+                    b'C' => Primitive::Char,
+                    _ => unreachable!("invalid narrow annotation member"),
+                }))
             }
             DefaultBound::Int(n) => {
                 context(l, c)?;

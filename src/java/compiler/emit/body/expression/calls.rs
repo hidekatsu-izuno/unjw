@@ -26,6 +26,7 @@ use super::{
 
 struct Call<'tree> {
     receiver: Receiver,
+    span: crate::java::compiler::Span,
     name: String,
     explicit: Vec<InvocationTypeArgument>,
     arguments: PreparedArguments<'tree>,
@@ -118,6 +119,7 @@ impl BoundArgument {
 
 struct BoundCall {
     method: MethodBinding,
+    unchecked: bool,
     result: InvocationValue,
     poly: bool,
     arguments: Vec<Option<Rc<BoundArgument>>>,
@@ -195,6 +197,7 @@ impl BodyEmitter<'_, '_, '_> {
         let arguments = self.prepare_arguments(get, arguments)?;
         Ok(Call {
             receiver,
+            span: get.expression(target).span,
             name: name.clone(),
             explicit,
             arguments,
@@ -841,13 +844,26 @@ impl Call<'_> {
                     .iter()
                     .any(|parameter| signature.result.mentions_variable(&parameter.name))
             });
-        let result = emitter.invocation_result(
+        let mut result = emitter.invocation_result(
             &self.receiver,
             &method,
             declared.map(|signature| signature.result),
         )?;
+        let unchecked = if let Some(invocation) = &method.instantiation {
+            resolver.unchecked_invocation(emitter.class.source, invocation, &values)?
+        } else {
+            false
+        };
+        if unchecked {
+            let (_, erased) = super::method_signature(&method.descriptor).unwrap();
+            result = InvocationValue {
+                descriptor: erased.into(),
+                generic_type: None,
+            };
+        }
         Ok(BoundCall {
             method,
+            unchecked,
             result,
             poly,
             arguments,
@@ -855,6 +871,13 @@ impl Call<'_> {
     }
 
     fn emit(self, emitter: &mut BodyEmitter<'_, '_, '_>, bound: &BoundCall) -> Result<Value> {
+        if bound.unchecked
+            && let Some(warnings) = emitter.class.unchecked
+        {
+            warnings
+                .borrow_mut()
+                .push((emitter.class.source, self.span));
+        }
         let arguments = self.arguments.emit(emitter, &bound.arguments)?;
         emitter.emit_invocation(
             self.receiver,

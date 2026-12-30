@@ -313,6 +313,7 @@ impl Site<'_> {
                 &self.registry.messages,
                 self.ty,
                 l.classes.target_release(),
+                false,
             ) {
                 self.registry
                     .selected(a, Selection::Validate, l, c, |l, c| {

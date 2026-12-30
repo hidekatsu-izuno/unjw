@@ -27,6 +27,7 @@ pub(super) use vectors::read as read_vector;
 
 use super::*;
 use crate::java::classfile::MethodRef;
+use crate::wasm::bytecode::concurrent::Class as Concurrent;
 use crate::wasm::bytecode::desktop::{font, numeric};
 use crate::wasm::bytecode::language::management::rmi::wire::Projection;
 use crate::wasm::bytecode::{collections::Class as Collection, resource::serialization::platform};
@@ -185,7 +186,20 @@ pub(super) fn apply<R: Read + Seek>(class: u32, linker: &mut Linker<R>) -> Resul
         } else if builtin == platform::DESIGN_METRICS && name != "font" {
             apply_design_metrics(class, name, linker, &mut code);
         } else if let Some(slot) = platform::slot(builtin, name) {
-            if matches!(builtin, platform::component::LABEL | platform::component::BUTTON
+            if builtin == Builtin::Concurrent(Concurrent::AtomicReferenceArray) {
+                let array = linker.classes.load(OBJECT_ARRAY)?;
+                code.push(W::LocalGet(VALUE));
+                linker.type_test(array, &mut code);
+                code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+                exceptions::throw_new_with_message(
+                    linker.exception(INVALID_OBJECT),
+                    W::Call(concat::word("Not array type", linker)),
+                    &mut code,
+                );
+                code.push(W::End);
+            }
+            if matches!(builtin, Builtin::Concurrent(Concurrent::AtomicIntegerArray | Concurrent::AtomicLongArray)
+                | platform::component::LABEL | platform::component::BUTTON
                 | platform::component::CHECKBOX | platform::component::GROUP
                 | platform::component::BASE_CLASS | platform::component::CONTAINER | platform::layout::CELL | platform::layout::BORDER
                 | platform::POLYGON | platform::FONT | platform::FONT_METRICS | platform::DESIGN_METRICS | platform::TRANSFORM_ATTRIBUTE | platform::CHARACTER_ATTRIBUTE | numeric::CLASS

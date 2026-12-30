@@ -1797,11 +1797,6 @@ fn instantiate_image<T: 'static>(
     wasi: super::WasiAccess<T>,
     wasm: &[u8],
 ) -> anyhow::Result<Instance> {
-    if std::env::var_os("UNJW_TRACE_EXECUTORS_32").is_some() {
-        static NEXT_IMAGE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let index = NEXT_IMAGE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        std::fs::write(format!("/tmp/unjw-all/trace32/image-{index}.wasm"), wasm)?;
-    }
     // Reuse only native code. Link against the current loader and store on every load.
     let engine = caller.engine().clone();
     let cache = state(caller.data_mut()).aot_cache.as_ref();

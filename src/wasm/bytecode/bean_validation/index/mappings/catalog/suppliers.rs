@@ -332,7 +332,11 @@ fn role_literals<R: Read + Seek>(
     names
 }
 
-pub(super) fn collect<R: Read + Seek>(l: &mut Linker<R>, out: &mut BTreeSet<String>) -> bool {
+pub(super) fn collect<R: Read + Seek>(
+    l: &mut Linker<R>,
+    out: &mut BTreeSet<String>,
+    scalars: &mut Scalars,
+) -> bool {
     let mut constants = ClassConstants::default();
     let mut sources = BTreeMap::<String, Source>::new();
     let mut files = BTreeMap::<String, Rc<ClassFile>>::new();
@@ -466,7 +470,7 @@ pub(super) fn collect<R: Read + Seek>(l: &mut Linker<R>, out: &mut BTreeSet<Stri
         }
     }
     for (name, file) in &files {
-        trace |= templates::collect(file, &sources[name], out, l);
+        trace |= templates::collect(file, &sources[name], out, l, scalars);
     }
     if trace {
         templates::trace_calls(&files, &sources, l, &mut constants, out);

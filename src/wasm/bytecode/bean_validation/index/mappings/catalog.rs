@@ -1,5 +1,6 @@
 //! Additional XML named by application code remains dormant until addMapping.
 use super::*;
+use crate::wasm::validation_xml::mappings::scalars::Scalars;
 mod suppliers;
 mod templates;
 use crate::wasm::validation_xml::{MappingCatalog, decode_descriptor, mappings::parse};
@@ -34,7 +35,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
         // Only deployment definitions are active before addMapping.
         result.additional.definitions.clone_from(&spec.definitions);
         let mut references = BTreeSet::new();
-        let programmatic = suppliers::collect(l, &mut references);
+        let programmatic = suppliers::collect(l, &mut references, &mut result.scalars);
         // Both path recipes and XML declarations use javac's argument marker.
         // Only expand member names in actual documents. Resource patterns
         // need their markers intact for the archive lookup below.
@@ -44,7 +45,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             if !mapping_literal(&value) {
                 paths.insert(value);
             } else if value.contains('\u{1}') {
-                templates::expand_declaration(&value, &mut literals, l);
+                templates::expand_declaration(&value, &mut literals, l, &mut result.scalars);
             } else {
                 literals.insert(value);
             }
@@ -159,7 +160,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             .keys()
             .map(|name| spec.definitions.contains_key(name))
             .collect();
-        let kinds = BoundKinds::new();
+        let kinds = BoundKinds::new().with_scalars(&result.scalars);
         if let Some(beans) = &mut result.additional.beans {
             for bean in beans.values_mut() {
                 bean.combine(kinds, !spec.mappings.is_empty());

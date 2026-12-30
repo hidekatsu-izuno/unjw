@@ -128,6 +128,60 @@ impl Condition {
         if fixed && a.annotation == b.annotation {
             return Self::Fixed(true);
         }
+        if !fixed && !a.descriptor.starts_with(index::PREFIX) {
+            if a.elements.len() != b.elements.len() {
+                return Self::Fixed(false);
+            }
+            let mut comparisons = Vec::new();
+            for (key, x) in &a.elements {
+                let Some(y) = b.elements.get(key) else {
+                    return Self::Fixed(false);
+                };
+                let left = a
+                    .custom_offsets
+                    .as_ref()
+                    .and_then(|fields| fields.get(key))
+                    .copied();
+                let right = b
+                    .custom_offsets
+                    .as_ref()
+                    .and_then(|fields| fields.get(key))
+                    .copied();
+                if left.is_none() && right.is_none() {
+                    if x != y {
+                        return Self::Fixed(false);
+                    }
+                    continue;
+                }
+                let mut compare = |delta, x, y| {
+                    let x = Operand(left.map(|offset| offset + delta), x);
+                    let y = Operand(right.map(|offset| offset + delta), y);
+                    if x != y {
+                        comparisons.push(Self::Equal(Box::new((x, y))));
+                    }
+                };
+                use DefaultValue::{Integer, Text};
+                match (x, y) {
+                    (A::Narrow(_, x), A::Narrow(_, y)) | (A::Integer(x), A::Integer(y)) => {
+                        compare(0, Integer(*x), Integer(*y))
+                    }
+                    (A::Boolean(x), A::Boolean(y)) => {
+                        compare(0, Integer(i32::from(*x)), Integer(i32::from(*y)))
+                    }
+                    (A::String(x), A::String(y)) => compare(
+                        0,
+                        Text(String::from_utf16_lossy(x)),
+                        Text(String::from_utf16_lossy(y)),
+                    ),
+                    (A::Long(x), A::Long(y)) => {
+                        compare(0, Integer(*x as i32), Integer(*y as i32));
+                        compare(4, Integer((*x >> 32) as i32), Integer((*y >> 32) as i32));
+                    }
+                    _ => return Self::Fixed(false),
+                }
+            }
+            return Self::all(comparisons);
+        }
         let keys: &[&str] = match a.descriptor.strip_prefix(index::PREFIX) {
             Some("Size;") => &["min", "max"],
             Some("Digits;") => &["integer", "fraction"],
@@ -337,6 +391,7 @@ mod tests {
                 elements: [(key.into(), A::String(text.encode_utf16().collect()))].into(),
             },
             bound_offset: Some(offset),
+            custom_offsets: None,
             flag_offset: None,
             implicit: None,
             declared_type: None,

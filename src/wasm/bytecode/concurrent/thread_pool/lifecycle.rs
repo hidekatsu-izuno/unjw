@@ -4,6 +4,7 @@ use wasm_encoder::HeapType;
 
 use super::*;
 use crate::wasm::bytecode::{
+    Value,
     concurrent::future_task::clock,
     exceptions::{self, TAG},
     link::NULL_REF,
@@ -27,6 +28,16 @@ pub(super) fn work<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let pool = linker.classes.load_builtin(builtin(Pool));
+    // A thread factory may run this worker in a different image from
+    // the one that constructed its owner. Keep the executor hooks and
+    // queue operations reachable in that image.
+    if linker.classes.shared_mirrors() {
+        linker.retain_callback_receiver(Value::Ref(pool));
+        let scheduled = linker.classes.load_builtin(builtin(ScheduledPool));
+        linker.retain_callback_receiver(Value::Ref(scheduled));
+        let queue = linker.classes.load_builtin(LINKED_QUEUE);
+        linker.retain_callback_receiver(Value::Ref(queue));
+    }
     field(worker, OWNER, 0, code);
     code.push(W::LocalSet(POOL_LOCAL));
     field(worker, FIRST_TASK, 0, code);

@@ -283,6 +283,11 @@ fn close<R: Read + Seek>(
 
 pub(in crate::wasm::bytecode) fn class_signature(owner: &str) -> Option<&'static str> {
     match owner {
+        "java/util/concurrent/CompletableFuture" => Some(
+            "<T:Ljava/lang/Object;>Ljava/lang/Object;Ljava/util/concurrent/Future<TT;>;Ljava/util/concurrent/CompletionStage<TT;>;",
+        ),
+        "java/util/concurrent/CompletionStage" => Some("<T:Ljava/lang/Object;>Ljava/lang/Object;"),
+        "java/util/concurrent/Future" => Some("<V:Ljava/lang/Object;>Ljava/lang/Object;"),
         "java/util/concurrent/FutureTask" => Some(
             "<V:Ljava/lang/Object;>Ljava/lang/Object;Ljava/util/concurrent/RunnableFuture<TV;>;",
         ),
@@ -298,6 +303,23 @@ pub(in crate::wasm::bytecode) fn signature(
     name: &str,
     descriptor: &str,
 ) -> Option<&'static str> {
+    if owner == "java/util/concurrent/CompletableFuture" {
+        return match (name, descriptor) {
+            ("completedFuture", "(Ljava/lang/Object;)Ljava/util/concurrent/CompletableFuture;") => {
+                Some("<U:Ljava/lang/Object;>(TU;)Ljava/util/concurrent/CompletableFuture<TU;>;")
+            }
+            ("get" | "join" | "resultNow", "()Ljava/lang/Object;") => Some("()TT;"),
+            ("get", "(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;") => {
+                Some("(JLjava/util/concurrent/TimeUnit;)TT;")
+            }
+            ("getNow", "(Ljava/lang/Object;)Ljava/lang/Object;") => Some("(TT;)TT;"),
+            ("complete", "(Ljava/lang/Object;)Z") => Some("(TT;)Z"),
+            ("toCompletableFuture" | "copy", "()Ljava/util/concurrent/CompletableFuture;") => {
+                Some("()Ljava/util/concurrent/CompletableFuture<TT;>;")
+            }
+            _ => None,
+        };
+    }
     if owner == "java/util/concurrent/FutureTask" {
         return match (name, descriptor) {
             ("<init>", super::future_task::CALLABLE_CTOR) => {

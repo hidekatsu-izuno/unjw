@@ -406,6 +406,9 @@ fn cast_warnings_exclude_unboxing_and_suppressed_casts() {
     let source = r#"class Example {
         static class A<T> {}
         static class B<S,T> extends A<T> {}
+        A<Integer> convert(Class<String> type) { return null; }
+        void accept(A<String> value) {}
+        void rawInvocation(Class raw) { accept(convert(raw)); }
         Object safe(A<String> a) { return (B<?, String>) a; }
         Object raw(A a) { return (A<String>) a; }
         Object unsafe(A<String> a) { return (B<String, String>) a; }
@@ -434,13 +437,14 @@ fn cast_warnings_exclude_unboxing_and_suppressed_casts() {
         .collect();
     assert_eq!(starts, [source.rfind("(int)x").unwrap() + 1]);
     let unchecked: Vec<_> = parsed
-        .unchecked_casts()
+        .unchecked_conversions()
         .iter()
         .map(|(_, span)| span.start)
         .collect();
     assert_eq!(
         unchecked,
         [
+            source.find("convert(raw)").unwrap(),
             source.find("(A<String>) a").unwrap() + 1,
             source.find("(B<String, String>) a").unwrap() + 1
         ]

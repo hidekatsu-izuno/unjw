@@ -352,12 +352,39 @@ pub(super) fn member_choice<R: Read + Seek>(
     Ok(())
 }
 
+// Capture explicit attributes before Java defaults are filled in. The
+// factory never supplies omitted fields, even if another mapping does.
+type Offsets = std::rc::Rc<std::collections::BTreeMap<String, i32>>;
+fn custom_offsets(a: &RuntimeAnnotation, base: i32) -> Offsets {
+    use crate::wasm::validation_xml::mappings::scalars::{Kind, layout};
+    let fields = a.elements.iter().filter_map(|(key, value)| {
+        let ty = match value {
+            A::Narrow(b'B', _) => Kind::Byte,
+            A::Narrow(b'S', _) => Kind::Short,
+            A::Narrow(b'C', _) => Kind::Char,
+            A::Integer(_) => Kind::Int,
+            A::Boolean(_) => Kind::Boolean,
+            A::Long(_) => Kind::Long,
+            A::String(_) if key != "message" => Kind::Text,
+            _ => return None,
+        };
+        Some((key.as_str(), ty))
+    });
+    std::rc::Rc::new(
+        layout(fields)
+            .into_iter()
+            .map(|(key, _, offset)| (key.to_owned(), base + offset as i32))
+            .collect(),
+    )
+}
+
 // Group membership is contextual. Keep the original annotation intact for
 // getAnnotation(), getAttributes() and ConstraintValidator.initialize().
 #[derive(Clone, Eq, PartialEq)]
 pub(super) struct Rule {
     pub(super) annotation: RuntimeAnnotation,
     pub(super) bound_offset: Option<i32>,
+    pub(super) custom_offsets: Option<Offsets>,
     pub(super) flag_offset: Option<i32>,
     pub(super) implicit: Option<std::rc::Rc<str>>,
     // Only inherited constraints whose declaration differs from
@@ -387,6 +414,7 @@ impl Rule {
                 other.implicit.is_some()
                     && other.flag_offset == self.flag_offset
                     && other.bound_offset == self.bound_offset
+                    && other.custom_offsets == self.custom_offsets
                     && other.annotation == self.annotation
             })
             .unwrap_or(self)
@@ -396,6 +424,7 @@ impl Rule {
         Self {
             annotation: self.annotation.clone(),
             bound_offset: self.bound_offset,
+            custom_offsets: self.custom_offsets.clone(),
             flag_offset: self.flag_offset,
             implicit: None,
             declared_type: None,
@@ -461,8 +490,18 @@ fn flatten_with_offsets(
     mut offset: impl FnMut(usize) -> (Option<i32>, Option<i32>),
 ) -> Vec<Rule> {
     let mut result = Vec::new();
-    let mut push = |annotation, (bound_offset, flag_offset)| {
+    let mut push = |mut annotation: RuntimeAnnotation,
+                    (bound_offset, flag_offset): (Option<i32>, Option<i32>),
+                    complete: bool| {
+        let custom_offsets = if complete {
+            let positions = bound_offset.map(|base| custom_offsets(&annotation, base));
+            custom.complete(&mut annotation);
+            positions
+        } else {
+            None
+        };
         result.push(Rule {
+            custom_offsets,
             annotation,
             bound_offset,
             flag_offset,
@@ -473,8 +512,7 @@ fn flatten_with_offsets(
     for (i, mut a) in items.into_iter().enumerate() {
         let slots = offset(i);
         if custom.contains(&a.descriptor) {
-            custom.complete(&mut a);
-            push(a, slots);
+            push(a, slots, true);
             continue;
         }
         if !matches!(a.descriptor.as_str(), VALID | CONVERT | CONVERT_LIST)
@@ -482,11 +520,10 @@ fn flatten_with_offsets(
         {
             if let Some(A::Array(values)) = a.elements.shift_remove("value") {
                 for value in values {
-                    if let A::Annotation(mut inner) = value
+                    if let A::Annotation(inner) = value
                         && custom.contains(&inner.descriptor)
                     {
-                        custom.complete(&mut inner);
-                        push(inner, (None, slots.1));
+                        push(inner, (None, slots.1), true);
                     }
                 }
             }
@@ -496,12 +533,12 @@ fn flatten_with_offsets(
             if let Some(A::Array(values)) = a.elements.shift_remove("value") {
                 for value in values {
                     if let A::Annotation(inner) = value {
-                        push(inner, (None, slots.1));
+                        push(inner, (None, slots.1), false);
                     }
                 }
             }
         } else {
-            push(a, slots);
+            push(a, slots, false);
         }
     }
     result

@@ -109,6 +109,51 @@ fn argument_capture<'a>(
 }
 
 impl Resolver<'_, '_> {
+    // JLS 15.12.2.6: an unchecked raw argument erases the invocation's
+    // return type. A non-generic subclass can still fix all type arguments,
+    // so inspect the projected supertype before treating a value as raw.
+    pub(in crate::java::compiler) fn unchecked_invocation(
+        &self,
+        source: usize,
+        invocation: &Instantiation,
+        values: &[super::InvocationValue],
+    ) -> anyhow::Result<bool> {
+        for (value, formal) in values.iter().zip(&invocation.formals) {
+            let Some(Type::Class {
+                name, arguments, ..
+            }) = formal
+            else {
+                continue;
+            };
+            if arguments.iter().all(|arg| matches!(arg, Argument::Any)) {
+                continue;
+            }
+            let erased;
+            let actual = if let Some(actual) = &value.generic_type {
+                actual
+            } else {
+                erased = signature::field(&value.descriptor);
+                let Some(actual) = &erased else { continue };
+                actual
+            };
+            if let Type::Class {
+                name: from,
+                arguments: supplied,
+                ..
+            } = actual
+                && supplied.is_empty()
+                && let Some(from) = self.class_from_descriptor(source, from)
+                && let Some(to) = self.class_from_descriptor(source, name)
+                && self
+                    .project_arguments(from, supplied, to)?
+                    .is_some_and(|args| args.is_empty())
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub(in crate::java::compiler::resolve) fn instantiate_candidates(
         &self,
         source: usize,

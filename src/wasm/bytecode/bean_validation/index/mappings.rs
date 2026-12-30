@@ -57,7 +57,10 @@ impl Declared {
                     return None;
                 }
                 let offset = base + 8 * next as i32;
-                next += 1;
+                // All contiguous words for one annotation share its base.
+                while self.bounds.get(next) == Some(&(target, i)) {
+                    next += 1;
+                }
                 Some(offset)
             })();
             (bound, selected)
@@ -175,22 +178,18 @@ fn scalar<R: Read + Seek>(ty: &str, input: &Input, package: &str, l: &mut Linker
             }
             A::Class(format!("L{name};"))
         }
-        "B" => A::Narrow(b'B', i32::from(value.parse::<i8>().ok()?)),
-        "S" => A::Narrow(b'S', i32::from(value.parse::<i16>().ok()?)),
-        "C" => {
-            let mut chars = raw.encode_utf16();
-            let ch = chars.next()?;
-            if chars.next().is_some() {
-                return None;
+        "B" | "S" | "C" | "I" | "Z" => {
+            use crate::wasm::validation_xml::mappings::scalars::Kind;
+            let n = Kind::descriptor(ty)?.narrow(raw)?;
+            match ty {
+                "I" => A::Integer(n),
+                "Z" => A::Boolean(n != 0),
+                _ => A::Narrow(ty.as_bytes()[0], n),
             }
-            A::Narrow(b'C', i32::from(ch))
         }
-        "I" => A::Integer(value.parse().ok()?),
         "J" => A::Long(value.parse().ok()?),
         "F" => A::Float(value.parse::<f32>().ok()?.to_bits()),
         "D" => A::Double(value.parse::<f64>().ok()?.to_bits()),
-        // Jakarta Validation 3.1 §9.1.3 delegates to Boolean.parseBoolean.
-        "Z" => A::Boolean(value.eq_ignore_ascii_case("true")),
         _ if ty.starts_with('L') && ty.ends_with(';') => {
             let name = &ty[1..ty.len() - 1];
             let valid = if let Some(Builtin::Annotation(annotation::Class::Jakarta(kind))) =
@@ -320,7 +319,7 @@ pub(super) fn configured<R: Read + Seek>(
         && definition_error(&spec, l).is_none()
     {
         let extra = catalog(l)?;
-        let kinds = BoundKinds::new();
+        let kinds = BoundKinds::new().with_scalars(&extra.scalars);
         let Some(mut bindings) = resolve_with_kinds(&spec, kinds, l) else {
             return Ok(BTreeMap::new());
         };

@@ -2,7 +2,7 @@
 //! constraint from the union of declarations on a given member.
 use super::*;
 use crate::java::classfile::ENUM;
-use crate::wasm::validation_xml::mappings::qualify;
+use crate::wasm::validation_xml::mappings::{qualify, scalars::Kind};
 
 fn slot(prefix: &str, suffix: &str) -> Option<(usize, String, String)> {
     let prefix = local_tags(prefix);
@@ -24,7 +24,12 @@ fn slot(prefix: &str, suffix: &str) -> Option<(usize, String, String)> {
     Some((before.len(), owner, key.to_owned()))
 }
 
-fn values<R: Read + Seek>(owner: &str, key: &str, l: &mut Linker<R>) -> Option<Vec<String>> {
+fn values<R: Read + Seek>(
+    owner: &str,
+    key: &str,
+    l: &mut Linker<R>,
+    scalars: &mut Scalars,
+) -> Option<Vec<String>> {
     let annotation = l.classes.bean_file(owner)?;
     if annotation.access & ANNOTATION == 0 {
         return None;
@@ -35,6 +40,44 @@ fn values<R: Read + Seek>(owner: &str, key: &str, l: &mut Linker<R>) -> Option<V
         .find(|m| m.name == key)?
         .descriptor
         .strip_prefix("()")?;
+    // Only plain constraints can use direct values. Composed constraints
+    // also have to forward overridden members to their child annotations.
+    if let Some(kind) = Kind::descriptor(ty)
+        && !owner.starts_with("jakarta/validation/")
+        && !matches!(key, "message" | "groups" | "payload")
+        && annotation
+            .runtime_annotations(|d| {
+                !d.starts_with("Ljava/lang/annotation/") && d != "Ljakarta/validation/Constraint;"
+            })
+            .ok()?
+            .is_empty()
+    {
+        scalars.entry(owner.into()).or_insert_with(|| {
+            let members = annotation
+                .methods
+                .iter()
+                .filter(|m| m.access & (STATIC | SYNTHETIC) == 0 && m.name != "message")
+                .filter_map(|m| {
+                    Some((
+                        m.name.clone(),
+                        Kind::descriptor(m.descriptor.strip_prefix("()")?)?,
+                    ))
+                })
+                .collect();
+            crate::wasm::validation_xml::mappings::scalars::Fields {
+                members,
+                required: false,
+            }
+        });
+        return Some(vec![
+            match kind {
+                Kind::Boolean => "false",
+                Kind::Int | Kind::Long | Kind::Byte | Kind::Short | Kind::Char => "0",
+                Kind::Text => "",
+            }
+            .to_owned(),
+        ]);
+    }
     if ty == "Z" {
         return Some(vec!["true".into(), "false".into()]);
     }
@@ -77,12 +120,14 @@ fn candidates(
             continue;
         }
         let (constraint, owner, key) = slot(&base, tail)?;
-        if last_constraint == Some(constraint) {
-            // Two attributes of one annotation cannot be selected independently.
-            return None;
-        }
-        last_constraint = Some(constraint);
         let mut options = resolve(&owner, &key)?.into_iter();
+        if options.len() > 1 {
+            if last_constraint == Some(constraint) {
+                // Two independent enum selections would require a product.
+                return None;
+            }
+            last_constraint = Some(constraint);
+        }
         let begin = base.len();
         base.push_str(&options.next()?);
         variants.push((begin..base.len(), options));
@@ -103,13 +148,19 @@ pub(super) fn expand_member<R: Read + Seek>(
     xml: &str,
     out: &mut BTreeSet<String>,
     l: &mut Linker<R>,
+    scalars: &mut Scalars,
 ) {
-    candidates(xml, |owner, key| values(owner, key, l), out);
+    candidates(xml, |owner, key| values(owner, key, l, scalars), out);
 }
 
-pub(super) fn expand<R: Read + Seek>(xml: &str, out: &mut BTreeSet<String>, l: &mut Linker<R>) {
+pub(super) fn expand<R: Read + Seek>(
+    xml: &str,
+    out: &mut BTreeSet<String>,
+    l: &mut Linker<R>,
+    scalars: &mut Scalars,
+) {
     if xml.contains("element") {
-        declarations::each(xml, |part| expand_member(part, out, l));
+        declarations::each(xml, |part| expand_member(part, out, l, scalars));
     }
 }
 

@@ -7,7 +7,9 @@ mod finite;
 mod parameters;
 pub(super) use calls::trace_calls;
 pub(super) mod resources;
-use super::{Linker, Read, Seek, Settings, mapping_literal, parse, property, suppliers::Source};
+use super::{
+    Scalars, Linker, Read, Seek, Settings, mapping_literal, parse, property, suppliers::Source,
+};
 use crate::java::classfile::{ANNOTATION, ClassFile, Literal, STATIC, SYNTHETIC};
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
@@ -30,6 +32,7 @@ pub(super) fn collect<R: Read + Seek>(
     source: &Source,
     out: &mut BTreeSet<String>,
     l: &mut Linker<R>,
+    scalars: &mut Scalars,
 ) -> bool {
     let mut trace = false;
     let names = OnceCell::new();
@@ -51,7 +54,9 @@ pub(super) fn collect<R: Read + Seek>(
                 let recipe = calls::formatted::candidate_recipe(&literal);
                 let xml = recipe.as_deref().unwrap_or(&literal);
                 let roles = source.roles.get(&literal);
-                declarations::recipes(xml, |part| expand(file, &names, part, roles, out, l));
+                declarations::recipes(xml, |part| {
+                    expand(file, &names, part, roles, out, l, scalars)
+                });
             }
             if !literal.contains('\u{1}') {
                 out.insert(literal);
@@ -407,6 +412,7 @@ pub(super) fn expand_declaration<R: Read + Seek>(
     xml: &str,
     out: &mut BTreeSet<String>,
     l: &mut Linker<R>,
+    scalars: &mut Scalars,
 ) {
     declarations::each(xml, |xml| {
         if let Some((prefix, suffix)) = xml.split_once('\u{1}')
@@ -417,7 +423,7 @@ pub(super) fn expand_declaration<R: Read + Seek>(
         } else if let Some((prefix, suffix)) = xml.split_once('\u{1}')
             && element_key(&local_tags(prefix), &local_tags(suffix)).is_some()
         {
-            finite::expand_member(xml, out, l);
+            finite::expand_member(xml, out, l, scalars);
         } else {
             parameters::expand(xml, out, l);
         }
@@ -648,6 +654,7 @@ fn expand<R: Read + Seek>(
     roles: Option<&BTreeSet<String>>,
     out: &mut BTreeSet<String>,
     l: &mut Linker<R>,
+    scalars: &mut Scalars,
 ) {
     let mut text = String::with_capacity(literal.len());
     let encoded = literal.contains('\u{1}');
@@ -657,8 +664,8 @@ fn expand<R: Read + Seek>(
             out.insert(text);
             return;
         }
-        Some(Expansion::Declaration) => return expand_declaration(&text, out, l),
-        None if encoded => return finite::expand(literal, out, l),
+        Some(Expansion::Declaration) => return expand_declaration(&text, out, l, scalars),
+        None if encoded => return finite::expand(literal, out, l, scalars),
         _ => return,
     };
     if matches!(kind, Name::IncludeValidators | Name::Validator) {
