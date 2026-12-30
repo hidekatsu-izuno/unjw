@@ -54,14 +54,14 @@ pub(super) fn resize<R: Read + Seek>(
         W::I32Const(0),
         if core { W::I32LtS } else { W::I32LeS },
     ]);
+    reject_invalid(if core { NEGATIVE_CORE } else { INVALID_MAX }, linker, code);
     if !core || linker.classes.target_release() >= 11 {
         code.push(W::LocalGet(1));
         field(pool, if core { MAXIMUM } else { CORE }, 0, code);
-        code.extend([if core { W::I32GtS } else { W::I32LtS }, W::I32Or]);
+        code.push(if core { W::I32GtS } else { W::I32LtS });
+        let message = if core { "corePoolSize must be less than or equal to maximumPoolSize" } else { SMALL_MAX };
+        reject_invalid(message, linker, code);
     }
-    code.push(W::If(BlockType::Empty));
-    throw(Builtin::IllegalArgumentException, linker, code);
-    code.push(W::End);
     if core {
         code.push(W::LocalGet(1));
         field(pool, CORE, 0, code);

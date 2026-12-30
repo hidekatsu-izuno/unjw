@@ -8,6 +8,7 @@ mod hash_maps;
 mod hash_sets;
 mod hashtables;
 mod identity_maps;
+pub(in crate::wasm::bytecode) mod linked_queues;
 mod priority_queues;
 mod trees;
 mod vectors;

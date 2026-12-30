@@ -6,7 +6,7 @@ use wasmtime::{Caller, Linker, Result};
 
 use super::{
     GuestArray, bytes_array,
-    cert_algorithm::oid_string,
+    cert_algorithm::checked_oid,
     cert_path::{der, next_element},
 };
 use crate::runtime_cli::archive::{
@@ -250,17 +250,7 @@ fn decode(
 }
 
 fn decode_oid(oid: &[u8]) -> Option<String> {
-    if oid.is_empty() || oid.len() > OID_LIMIT {
-        return None;
-    }
-    let mut start = true;
-    for &byte in oid {
-        if start && byte == 0x80 {
-            return None;
-        }
-        start = byte < 0x80;
-    }
-    oid_string(oid).ok()
+    checked_oid(oid, OID_LIMIT)
 }
 
 fn decode_value(

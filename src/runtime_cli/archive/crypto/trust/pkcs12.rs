@@ -55,7 +55,6 @@ unsafe extern "C" {
     fn i2d_PKCS12_SAFEBAG(bag: *const RawBag, out: *mut *mut u8) -> c_int;
     fn d2i_PKCS12_SAFEBAG(bag: *mut *mut RawBag, input: *mut *const u8, len: c_long)
     -> *mut RawBag;
-    fn PKCS12_SAFEBAG_get0_p8inf(bag: *const RawBag) -> *const ffi::PKCS8_PRIV_KEY_INFO;
     fn PKCS12_decrypt_skey(
         bag: *const RawBag,
         pass: *const c_char,
@@ -71,6 +70,11 @@ foreign_type! {
 }
 
 impl BagRef {
+    fn to_der(&self) -> Result<Vec<u8>, ErrorStack> {
+        // SAFETY: The bag is borrowed unchanged for the size query and write.
+        metadata::der_output(|output| unsafe { i2d_PKCS12_SAFEBAG(self.as_ptr(), output) })
+    }
+
     fn nid(&self) -> c_int {
         // SAFETY: The borrowed bag remains live for the type query.
         unsafe { PKCS12_SAFEBAG_get_nid(self.as_ptr()) }
@@ -92,7 +96,10 @@ impl Stackable for Safe {
     type StackType = ffi::OPENSSL_STACK;
 }
 
-pub(super) struct ProtectedKey(Zeroizing<Vec<u8>>);
+pub(super) enum ProtectedKey {
+    Plain(Zeroizing<Vec<u8>>),
+    Shrouded(Zeroizing<Vec<u8>>),
+}
 
 impl ProtectedKey {
     // Preserve the caller's encrypted PKCS#8 bytes inside a shrouded key bag.
@@ -104,31 +111,25 @@ impl ProtectedKey {
             return None;
         }
         // pkcs8ShroudedKeyBag, 1.2.840.113549.1.12.10.1.2
-        let mut body = der(6, &[0x2a,0x86,0x48,0x86,0xf7,0x0d,1,12,10,1,2]);
+        let mut body = der(6, &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 12, 10, 1, 2]);
         body.extend(der(0xa0, encoded));
-        let key = Self(Zeroizing::new(der(0x30, &body)));
-        key.bag().ok()?;
-        Some(key)
+        let encoded = Zeroizing::new(der(0x30, &body));
+        Self::decode_bag(&encoded).ok()?;
+        Some(Self::Shrouded(encoded))
     }
 
     fn from_bag(bag: &BagRef) -> Result<Self, ErrorStack> {
-        // SAFETY: A null output requests the DER size of the borrowed bag.
-        let len = unsafe { i2d_PKCS12_SAFEBAG(bag.as_ptr(), ptr::null_mut()) };
-        if len <= 0 {
-            return Err(ErrorStack::get());
+        let encoded = Zeroizing::new(bag.to_der()?);
+        match bag.nid() {
+            ffi::NID_keyBag => Ok(Self::Plain(encoded)),
+            ffi::NID_pkcs8ShroudedKeyBag => Ok(Self::Shrouded(encoded)),
+            _ => Err(ErrorStack::get()),
         }
-        let mut bytes = Zeroizing::new(vec![0; len as usize]);
-        let mut output = bytes.as_mut_ptr();
-        // SAFETY: The bag is unchanged and the output has the queried capacity.
-        if unsafe { i2d_PKCS12_SAFEBAG(bag.as_ptr(), &mut output) } != len {
-            return Err(ErrorStack::get());
-        }
-        Ok(Self(bytes))
     }
 
-    fn bag(&self) -> Result<Bag, ErrorStack> {
-        let length = c_long::try_from(self.0.len()).map_err(|_| ErrorStack::get())?;
-        let mut input = self.0.as_ptr();
+    fn decode_bag(encoded: &[u8]) -> Result<Bag, ErrorStack> {
+        let length = c_long::try_from(encoded.len()).map_err(|_| ErrorStack::get())?;
+        let mut input = encoded.as_ptr();
         // SAFETY: The checked input length covers exactly the borrowed DER.
         let bag = unsafe { d2i_PKCS12_SAFEBAG(ptr::null_mut(), &mut input, length) };
         if bag.is_null() {
@@ -139,17 +140,25 @@ impl ProtectedKey {
     }
 
     pub(super) fn recover(&self, password: Option<&str>) -> Result<PKey<Private>, ErrorStack> {
-        let bag = self.bag()?;
-        let key = if bag.nid() == ffi::NID_keyBag {
-            // SAFETY: The keyBag check selects the PKCS#8 member of this live bag.
-            let p8 = unsafe { PKCS12_SAFEBAG_get0_p8inf(bag.as_ptr()) };
-            if p8.is_null() {
-                return Err(ErrorStack::get());
+        let bag = match self {
+            Self::Plain(encoded) => {
+                // OpenSSL encoded this keyBag. Borrow the explicit bagValue
+                // directly, without decoding the attributes or copying the key.
+                use super::cert_path::next_element;
+                let Some((0x30, mut body)) = next_element(&mut encoded.as_slice()) else {
+                    return Err(ErrorStack::get());
+                };
+                let Some((0x06, _)) = next_element(&mut body) else {
+                    return Err(ErrorStack::get());
+                };
+                let Some((0xa0, pkcs8)) = next_element(&mut body) else {
+                    return Err(ErrorStack::get());
+                };
+                return PKey::private_key_from_pkcs8(pkcs8);
             }
-            // The decoded bag owns the unencrypted PKCS#8 value.
-            // SAFETY: The checked pointer belongs to the borrowed bag.
-            unsafe { ffi::EVP_PKCS82PKEY(p8) }
-        } else {
+            Self::Shrouded(encoded) => Self::decode_bag(encoded)?,
+        };
+        let key = {
             let (pass, len) = Password::new(password.unwrap_or_default())?.parts();
             // SAFETY: The live bag and checked password cover the entire call.
             let mut p8 = unsafe { PKCS12_decrypt_skey(bag.as_ptr(), pass, len) };
@@ -260,7 +269,7 @@ pub(super) fn entries(
                     let certificate = unsafe { X509::from_ptr(pointer) };
                     let alias = alias(bag);
                     let local_id = local_key_id(bag);
-                    let metadata = if trusted_certificate(bag, &trusted) {
+                    let metadata = if metadata::trusted_certificate(bag, trusted.as_slice()) {
                         let id = local_id
                             .clone()
                             .or_else(|| (index == 0 && keys.len() == 1).then(|| b"01".to_vec()));
@@ -403,11 +412,17 @@ struct Password<'a> {
 }
 
 impl<'a> Password<'a> {
-    const NULL: Self = Self { value: None, length: 0 };
+    const NULL: Self = Self {
+        value: None,
+        length: 0,
+    };
 
     fn new(value: &'a str) -> Result<Self, ErrorStack> {
         let length = c_int::try_from(value.len()).map_err(|_| ErrorStack::get())?;
-        Ok(Self { value: Some(value), length })
+        Ok(Self {
+            value: Some(value),
+            length,
+        })
     }
 
     fn parts(self) -> (*const c_char, c_int) {
@@ -473,25 +488,6 @@ fn certificate_chain(leaf: &CertificateBag, certificates: &[CertificateBag]) -> 
     chain
 }
 
-fn trusted_certificate(bag: &BagRef, oid: &Asn1ObjectRef) -> bool {
-    // SAFETY: The bag owns the borrowed attribute stack.
-    let attrs = unsafe { PKCS12_SAFEBAG_get0_attrs(bag.as_ptr()) };
-    if attrs.is_null() {
-        return false;
-    }
-    // SAFETY: The attribute stack, its entries and their object identifiers are borrowed from the bag.
-    unsafe {
-        (0..ffi::OPENSSL_sk_num(attrs)).any(|index| {
-            let attribute = ffi::OPENSSL_sk_value(attrs, index).cast::<ffi::X509_ATTRIBUTE>();
-            if attribute.is_null() {
-                return false;
-            }
-            let object = ffi::X509_ATTRIBUTE_get0_object(attribute);
-            !object.is_null() && ffi::OBJ_cmp(object, oid.as_ptr()) == 0
-        })
-    }
-}
-
 fn alias(bag: &BagRef) -> Option<String> {
     // SAFETY: This call borrows a live bag and returns an owned string.
     let pointer = unsafe { PKCS12_get_friendlyname(bag.as_ptr()) };
@@ -502,13 +498,42 @@ fn alias(bag: &BagRef) -> Option<String> {
     // by OpenSSL. Its guard frees the original even during conversion failure.
     let name = unsafe { openssl::string::OpensslString::from_ptr(pointer) };
     // SAFETY: Borrow the terminated bytes only while the OpenSSL guard lives.
-    Some(unsafe { CStr::from_ptr(name.as_ptr()) }.to_string_lossy().into_owned())
+    Some(
+        unsafe { CStr::from_ptr(name.as_ptr()) }
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::runtime_cli::tls::test_contexts;
+
+    #[test]
+    fn plain_key_bag_recovery_ignores_attributes_and_store_password() {
+        use super::super::cert_path::der;
+        let (_, server) = test_contexts();
+        let key = server.private_key().unwrap();
+        let pkcs8 = Zeroizing::new(key.private_key_to_pkcs8().unwrap());
+        let mut body = Zeroizing::new(der(
+            6,
+            &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 12, 10, 1, 1],
+        ));
+        body.extend(Zeroizing::new(der(0xa0, &pkcs8)).iter().copied());
+        body.extend(der(
+            0x31,
+            &Metadata::private("alias".into(), 42)
+                .attributes_der(None)
+                .unwrap(),
+        ));
+        let encoded = Zeroizing::new(der(0x30, &body));
+        let bag = ProtectedKey::decode_bag(&encoded).unwrap();
+        let stored = ProtectedKey::from_bag(&bag).unwrap();
+        assert!(matches!(stored, ProtectedKey::Plain(_)));
+        assert!(stored.recover(Some("unused")).unwrap().public_eq(key));
+        assert!(stored.recover(None).unwrap().public_eq(key));
+    }
 
     #[test]
     fn password_bytes_distinguish_absent_empty_and_embedded_nul() {

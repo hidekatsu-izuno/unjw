@@ -1023,7 +1023,7 @@ fn write<R: Read + Seek>(
         W::I32Const(5), W::I32Add, W::LocalSet(status),
         W::End, W::End, W::End,
     ]);
-    // The existing array parameter accepts both byte[] and int[]. For
+    // The array parameter accepts byte[], short[] and int[]. For
     // custom rasters transfer elements in band order before unpremultiplying.
     code.extend([
         W::LocalGet(status), W::If(BlockType::Result(PAYLOAD)),
@@ -1251,7 +1251,7 @@ fn write<R: Read + Seek>(
         field(image, slot, 0, code);
         code.extend([W::LocalGet(components), W::Select, W::ArraySet(array)]);
     }
-    code.push(W::End);
+    code.extend([W::Else, W::I32Const(0), W::LocalSet(components), W::End]);
     code.extend(name);
     code.extend([W::LocalGet(status), W::If(BlockType::Result(PAYLOAD)),
         W::LocalGet(components), W::If(BlockType::Result(PAYLOAD))]);
@@ -1265,7 +1265,7 @@ fn write<R: Read + Seek>(
         W::RefCastNonNull(RefType::ARRAYREF.heap_type),
         W::LocalGet(width),
         W::LocalGet(height),
-        W::LocalGet(status), W::LocalGet(components), W::I32Mul,
+        W::LocalGet(components),
         W::If(BlockType::Result(ValType::I32)),
         W::LocalGet(components), W::I32Const(PNG_COMPONENTS), W::I32Or,
         W::Else,

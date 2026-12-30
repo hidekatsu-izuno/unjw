@@ -1,14 +1,11 @@
 //! SUN AlgorithmParameters backed by OpenSSL DSA domains.
 use super::*;
+use crate::runtime_cli::archive::crypto::der;
 use foreign_types::ForeignType;
 use openssl::pkey::Params;
-use std::{
-    ffi::{c_char, c_long},
-    ptr,
-};
+use std::ffi::c_char;
 
-// openssl-rs exposes key encodings, but not the parameter-only sequence or
-// the EVP subprime length control.
+// openssl-rs does not expose the subprime length control or parameter check.
 unsafe extern "C" {
     fn EVP_PKEY_CTX_ctrl_str(
         ctx: *mut ffi::EVP_PKEY_CTX,
@@ -16,8 +13,6 @@ unsafe extern "C" {
         value: *const c_char,
     ) -> i32;
     fn EVP_PKEY_param_check(ctx: *mut ffi::EVP_PKEY_CTX) -> i32;
-    fn i2d_DSAparams(dsa: *const ffi::DSA, out: *mut *mut u8) -> i32;
-    fn d2i_DSAparams(out: *mut *mut ffi::DSA, bytes: *mut *const u8, len: c_long) -> *mut ffi::DSA;
 }
 
 fn generate(bits: i32, qbits: i32) -> Option<Dsa<Params>> {
@@ -51,34 +46,26 @@ fn generate(bits: i32, qbits: i32) -> Option<Dsa<Params>> {
     (domain.p().num_bits() == bits && domain.q().num_bits() == qbits).then_some(domain)
 }
 
-fn der(domain: &Dsa<Params>) -> Option<Vec<u8>> {
-    // SAFETY: Query the encoded size first. The domain cannot change between calls.
-    let len = unsafe { i2d_DSAparams(domain.as_ptr(), ptr::null_mut()) };
-    if len <= 0 {
-        let _ = ErrorStack::get();
-        return None;
-    }
-    let mut bytes = vec![0; len as usize];
-    let mut cursor = bytes.as_mut_ptr();
-    // SAFETY: The unchanged domain fits the buffer sized by the preceding query.
-    if unsafe { i2d_DSAparams(domain.as_ptr(), &mut cursor) } != len {
-        let _ = ErrorStack::get();
-        return None;
-    }
-    Some(bytes)
-}
-
 fn decode(bytes: &[u8]) -> Option<Dsa<Params>> {
-    let mut cursor = bytes.as_ptr();
-    // SAFETY: A null output slot requests a new, owned DSA object.
-    let raw = unsafe { d2i_DSAparams(ptr::null_mut(), &mut cursor, bytes.len().try_into().ok()?) };
-    if raw.is_null() {
-        let _ = ErrorStack::get();
+    let mut tail = bytes;
+    let mut body = der::canonical_field(&mut tail, 0x30)?;
+    if !tail.is_empty() {
         return None;
     }
-    // SAFETY: The non-null decoder result transfers ownership to Dsa.
-    let domain = unsafe { Dsa::<Params>::from_ptr(raw) };
-    (der(&domain)? == bytes).then_some(domain)
+    let mut integer = || {
+        let value = der::canonical_field(&mut body, 2)?;
+        // Match OpenSSL's unsigned BIGNUM fields, including the mandatory
+        // sign octet for values whose most significant bit is set.
+        if *value.first()? >= 128 || (value.len() > 1 && value[0] == 0 && value[1] < 128) {
+            return None;
+        }
+        BigNum::from_slice(value).ok()
+    };
+    let (p, q, g) = (integer()?, integer()?, integer()?);
+    if !body.is_empty() {
+        return None;
+    }
+    Dsa::from_pqg(p, q, g).ok()
 }
 
 fn domain(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<Dsa<Params>> {
@@ -92,7 +79,14 @@ fn domain(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<Dsa<Params>> {
 }
 
 fn encode(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<Vec<u8>> {
-    der(&domain(p, q, g)?)
+    let mut body = Vec::new();
+    for value in [p, q, g] {
+        // One leading zero for zero itself or an octet-aligned magnitude.
+        let width = value.num_bits() / 8 + 1;
+        let bytes = value.to_vec_padded(width).ok()?;
+        der::append(2, &bytes, &mut body);
+    }
+    Some(der::der(0x30, &body))
 }
 
 fn configure(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<PKey<Params>> {
@@ -199,4 +193,36 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         },
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dsa_parameter_der_preserves_unsigned_fields_and_requires_exact_encoding() {
+        let bytes = [0x30, 10, 2, 2, 0, 128, 2, 1, 0, 2, 1, 127];
+        let numbers = [128, 0, 127].map(|n| BigNum::from_u32(n).unwrap());
+        assert_eq!(
+            encode(&numbers[0], &numbers[1], &numbers[2]).unwrap(),
+            bytes
+        );
+        let domain = decode(&bytes).unwrap();
+        assert_eq!(domain.p().to_vec(), [128]);
+        assert_eq!(domain.q().num_bits(), 0);
+        assert_eq!(domain.g().to_vec(), [127]);
+        for n in 0..bytes.len() {
+            assert!(decode(&bytes[..n]).is_none());
+        }
+        let mut trailing = bytes.to_vec();
+        trailing.push(0);
+        assert!(decode(&trailing).is_none());
+        let mut nonminimal = bytes.to_vec();
+        nonminimal.insert(1, 0x81);
+        assert!(decode(&nonminimal).is_none());
+        let mut redundant = bytes;
+        redundant[5] = 127;
+        assert!(decode(&redundant).is_none());
+        assert!(decode(&[0x30, 9, 2, 1, 128, 2, 1, 0, 2, 1, 127]).is_none());
+    }
 }

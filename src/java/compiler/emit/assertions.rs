@@ -120,6 +120,7 @@ pub(super) fn write_holder(
     let bytes = classfile::write(
         pool,
         ClassHeader {
+            source_file: None,
             name: &name,
             superclass: Some("java/lang/Object"),
             interfaces: &[],

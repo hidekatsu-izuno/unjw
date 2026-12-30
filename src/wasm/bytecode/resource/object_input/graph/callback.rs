@@ -160,7 +160,11 @@ pub(super) fn slots<R: Read + Seek>(
         (BIG_INTEGER, Helper::ReadBigNumber(false)),
         (BIG_DECIMAL, Helper::ReadBigNumber(true)),
     ];
-    for (class, read) in collections.chain(numbers) {
+    use super::platform::linked_queues::Kind;
+    let queues = [Kind::Deque, Kind::BlockingDeque, Kind::Queue, Kind::Transfer, Kind::BlockingQueue]
+        .into_iter()
+        .map(|kind| (kind.builtin(), Helper::ReadLinkedQueue(kind)));
+    for (class, read) in collections.chain(numbers).chain(queues) {
         if class == Builtin::Collections(Collection::CollSer) && linker.classes.target_release() < 9 {
             continue;
         }
@@ -185,6 +189,7 @@ pub(super) fn slots<R: Read + Seek>(
                 | Helper::ReadBitSet
                 | Helper::ReadPriorityQueue
                 | Helper::ReadCollSer
+                | Helper::ReadLinkedQueue(_)
                 | Helper::ReadArrayDeque
                 | Helper::ReadHashSet
                 | Helper::ReadVector

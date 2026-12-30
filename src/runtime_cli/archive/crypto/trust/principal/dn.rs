@@ -3,6 +3,7 @@
 use openssl::{asn1::Asn1Object, x509::X509Name};
 
 use super::tlv;
+use crate::runtime_cli::archive::crypto::der::append as der;
 
 pub(super) fn read(text: &str) -> Option<X509Name> {
     read_mapped(text, &super::Aliases::default())
@@ -186,19 +187,6 @@ fn read_value(keyword: &str, text: &str, der_value: &mut Vec<u8>) -> Option<()> 
     }
     der(tag, value.as_bytes(), der_value);
     Some(())
-}
-
-fn der(tag: u8, content: &[u8], output: &mut Vec<u8>) {
-    output.push(tag);
-    if content.len() < 128 {
-        output.push(content.len() as u8);
-    } else {
-        let length = content.len().to_be_bytes();
-        let width = length.len() - length.iter().take_while(|&&byte| byte == 0).count();
-        output.push(0x80 | width as u8);
-        output.extend_from_slice(&length[length.len() - width..]);
-    }
-    output.extend_from_slice(content);
 }
 
 #[cfg(test)]

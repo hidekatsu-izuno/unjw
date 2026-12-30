@@ -50,9 +50,17 @@ pub(super) fn schedule<R: Read + Seek>(
     if !existing {
         code.extend([W::StructNewDefault(class), W::LocalSet(target)]);
     }
+    // The executor may run this task in a different image. Only the
+    // submitting image necessarily knows the callback's concrete class.
+    let dispatch = if task == AsyncSupply {
+        method("java/util/function/Supplier", "get", "()Ljava/lang/Object;", true, linker)?
+    } else {
+        method("java/lang/Runnable", "run", "()V", true, linker)?
+    };
     code.extend([
         W::LocalGet(target),
         W::LocalGet(action),
+        W::RefFunc(dispatch),
         W::StructNew(linker.builtin_instance(Builtin::Concurrent(task))),
         W::Call(method(
             "java/util/concurrent/Executor",
@@ -117,19 +125,14 @@ pub(super) fn run<R: Read + Seek>(
     ]);
     exceptions::open_catch(code);
     code.push(W::LocalGet(2));
-    if supply {
-        code.push(W::Call(method(
-            "java/util/function/Supplier",
-            "get",
-            "()Ljava/lang/Object;",
-            true,
-            linker,
-        )?));
-    } else {
-        code.extend([
-            W::Call(method("java/lang/Runnable", "run", "()V", true, linker)?),
-            W::RefNull(NULL_REF),
-        ]);
+    let signature = if supply { super::super::body::SUPPLIER_CALL } else { super::super::body::RUNNABLE_CALL };
+    code.extend(get(class, 2, 0));
+    code.extend([
+        W::RefCastNonNull(HeapType::Concrete(signature)),
+        W::CallRef(signature),
+    ]);
+    if !supply {
+        code.push(W::RefNull(NULL_REF));
     }
     code.extend([
         W::LocalSet(2),

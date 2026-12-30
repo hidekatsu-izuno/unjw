@@ -19,7 +19,7 @@ public final class DefinedRuntimeServicesProbe extends ClassLoader {
                 ChronoZonedDateTime.timeLineOrder(),
                 IIOMetadataFormatImpl.getStandardFormatInstance(),
                 DOMImplementationRegistry.newInstance().getDOMImplementation("LS"),
-                Cleaner.create()
+                Cleaner.create(), System.lineSeparator()
             };
         }
     }
@@ -38,7 +38,7 @@ public final class DefinedRuntimeServicesProbe extends ClassLoader {
             ChronoZonedDateTime.timeLineOrder(),
             IIOMetadataFormatImpl.getStandardFormatInstance(),
             DOMImplementationRegistry.newInstance().getDOMImplementation("LS"),
-            Cleaner.create()
+            Cleaner.create(), System.lineSeparator()
         };
         Class<?> type = new DefinedRuntimeServicesProbe().reader();
         Object[] local = (Object[])type.getMethod("values").invoke(null);

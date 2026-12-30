@@ -12,6 +12,7 @@ use std::{
 use openssl::{pkcs7::Pkcs7, x509::X509};
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef};
 
+pub(super) use super::super::der::{der, element, next_element};
 use super::super::read_bytes;
 use super::{GuestArray, Handle, Import, abi, bytes_array, certificate_array, certificates, state};
 use block::Block;
@@ -140,27 +141,6 @@ fn sequence(bytes: &[u8]) -> Option<(usize, usize)> {
     (tag == 0x30).then_some((start, end))
 }
 
-pub(super) fn element(bytes: &[u8]) -> Option<(u8, usize, usize)> {
-    let [tag, head, rest @ ..] = bytes else {
-        return None;
-    };
-    let (start, length) = if *head < 128 {
-        (2, usize::from(*head))
-    } else {
-        let octets = usize::from(*head & 127);
-        if octets == 0 || octets > std::mem::size_of::<usize>() {
-            return None;
-        }
-        let length = rest
-            .get(..octets)?
-            .iter()
-            .fold(0usize, |acc, &byte| (acc << 8) | usize::from(byte));
-        (2 + octets, length)
-    };
-    let end = start.checked_add(length)?;
-    (end <= bytes.len()).then_some((*tag, start, end))
-}
-
 pub(super) fn basic_constraints(certificate: &X509) -> i32 {
     let Ok(encoded) = certificate.to_der() else {
         return -1;
@@ -208,28 +188,4 @@ fn constraints(encoded: &[u8]) -> Option<i32> {
         }
     }
     None
-}
-
-pub(super) fn next_element<'a>(tail: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
-    let (tag, start, end) = element(tail)?;
-    let value = &tail[start..end];
-    *tail = &tail[end..];
-    Some((tag, value))
-}
-
-pub(super) fn der(tag: u8, body: &[u8]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(2 + body.len());
-    bytes.push(tag);
-    if let Ok(length) = u8::try_from(body.len())
-        && length < 128
-    {
-        bytes.push(length);
-    } else {
-        let length = body.len().to_be_bytes();
-        let start = length.iter().position(|&byte| byte != 0).unwrap();
-        bytes.push(128 + (length.len() - start) as u8);
-        bytes.extend(&length[start..]);
-    }
-    bytes.extend(body);
-    bytes
 }

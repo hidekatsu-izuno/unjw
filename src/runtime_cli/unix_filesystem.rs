@@ -184,7 +184,6 @@ fn platform_query(dir: &File, path: &str, query: Query) -> i64 {
 #[cfg(target_os = "linux")]
 fn set_mode(target: &std::os::fd::OwnedFd, access: i32, enable: bool, owner_only: bool) -> bool {
     use rustix::fs::{Mode, fstat};
-    use std::os::fd::AsRawFd;
 
     let Ok(stat) = fstat(target) else {
         return false;
@@ -201,28 +200,37 @@ fn set_mode(target: &std::os::fd::OwnedFd, access: i32, enable: bool, owner_only
     } else {
         current & !mask
     };
-    // SAFETY: chmodat2 with an empty path updates the same inode that supplied the mode.
-    retry_on_interrupt(|| unsafe {
-        libc::syscall(
-            libc::SYS_fchmodat2,
-            target.as_raw_fd(),
-            c"".as_ptr(),
-            mode,
-            libc::AT_EMPTY_PATH,
-        )
-    })
+    chmod_descriptor(target, mode).is_ok()
 }
 
+// rustix 1.1 chmodat rejects AT_EMPTY_PATH. Reopening by name could target
+// a replacement file, so keep both java.io and NIO on the pinned descriptor.
 #[cfg(target_os = "linux")]
-fn retry_on_interrupt(call: impl Fn() -> libc::c_long) -> bool {
-    loop {
-        if call() == 0 {
-            return true;
+pub(super) fn chmod_descriptor(
+    target: &std::os::fd::OwnedFd,
+    mode: libc::mode_t,
+) -> rustix::io::Result<()> {
+    use std::os::fd::AsRawFd;
+
+    rustix::io::retry_on_intr(|| {
+        // SAFETY: The borrowed descriptor pins the inode and the empty C path is static.
+        let result = unsafe {
+            libc::syscall(
+                libc::SYS_fchmodat2,
+                target.as_raw_fd(),
+                c"".as_ptr(),
+                mode,
+                libc::AT_EMPTY_PATH,
+            )
+        };
+        if result == 0 {
+            Ok(())
+        } else {
+            Err(rustix::io::Errno::from_raw_os_error(
+                nix::errno::Errno::last_raw(),
+            ))
         }
-        if std::io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
-            return false;
-        }
-    }
+    })
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -242,5 +250,26 @@ fn name_limit_matches_the_opened_filesystem() -> std::io::Result<()> {
         limit as i64
     );
     assert_eq!(platform_query(&root, "missing", Query::NameLimit), 0);
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn chmod_targets_original_inode_after_replacement() -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = tempfile::tempdir()?;
+    let root = File::open(directory.path())?;
+    let path = directory.path().join("entry");
+    let original = File::create(&path)?;
+    let target = open_target(&root, "entry")?;
+    std::fs::rename(&path, directory.path().join("moved"))?;
+    let replacement = File::create(&path)?;
+    let before = replacement.metadata()?.permissions().mode();
+    match chmod_descriptor(&target, 0o400) {
+        Err(rustix::io::Errno::NOSYS) => return Ok(()),
+        result => result?,
+    }
+    assert_eq!(original.metadata()?.permissions().mode() & 0o777, 0o400);
+    assert_eq!(replacement.metadata()?.permissions().mode(), before);
     Ok(())
 }

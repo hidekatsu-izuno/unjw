@@ -4,7 +4,7 @@ use crate::runtime_cli::MutexExt;
 #[cfg(unix)]
 mod unix;
 #[cfg(target_os = "linux")]
-pub(super) use unix::{SocketFile, poll_socket, status};
+pub(super) use unix::{SocketFile, SocketRegistration, poll_socket, status};
 
 use std::collections::HashMap;
 
@@ -124,7 +124,9 @@ impl NativeSockets {
     fn duplicate(&self, fd: i32) -> Option<Descriptor> {
         if fd == 0 {
             #[cfg(unix)]
-            if crate::runtime_cli::network::unrestricted() && let Some(socket) = self.command.socket() {
+            if crate::runtime_cli::network::unrestricted()
+                && let Some(socket) = self.command.socket()
+            {
                 return Some(Descriptor::Socket(socket));
             }
             return Some(Descriptor::Stdin);

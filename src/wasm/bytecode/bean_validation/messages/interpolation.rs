@@ -9,6 +9,7 @@ pub(in crate::wasm::bytecode::bean_validation) struct Template(Vec<Term>);
 
 #[derive(PartialEq)]
 enum Term {
+    Expression(String, Box<Term>),
     Literal(String),
     Bound(Bound),
     Concat(Template),
@@ -84,7 +85,12 @@ impl Template {
                         if !literal.is_empty() {
                             out.push(Term::Literal(std::mem::take(&mut literal)));
                         }
-                        out.push(part);
+                        // Only the whole EL expression owns a recovery boundary.
+                        // Preserve its spelling even after folding a constant branch.
+                        out.push(match part {
+                            Term::Literal(_) | Term::Bound(_) => part,
+                            _ => Term::Expression(text[..=end].to_owned(), Box::new(part)),
+                        });
                     } else {
                         literal.push_str(&text[..=end]);
                     }
@@ -120,7 +126,7 @@ impl Template {
     }
 }
 
-pub(super) fn fallback<R: Read + Seek>(original: &str, l: &mut Linker<R>, c: &mut Code) {
+fn fallback<R: Read + Seek>(original: &str, l: &mut Linker<R>, c: &mut Code) {
     use crate::wasm::bytecode::{bean_validation::index::TEMP, exceptions};
     exceptions::close_catch(c);
     // Preserve just this term on an evaluation error. Java Errors propagate.
@@ -138,27 +144,62 @@ pub(super) fn fallback<R: Read + Seek>(original: &str, l: &mut Linker<R>, c: &mu
     ]);
 }
 
+// The value is on the stack and also available in local. Use the
+// same EL null conversion for compiled and replacement templates.
+pub(super) fn coerce_text<R: Read + Seek>(
+    local: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    c.extend([
+        W::RefIsNull,
+        W::If(BlockType::Result(PAYLOAD)),
+        W::Call(concat::word("", l)),
+        W::Else,
+        W::LocalGet(local),
+        W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
+        W::End,
+    ]);
+    Ok(())
+}
+
 impl Term {
     fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+        let start = c.len();
+        if !self.try_emit(l, c)? {
+            // An unresolved operand in a branch must fail only if selected.
+            c.truncate(start);
+            throw(ILLEGAL, l, c);
+        }
+        Ok(())
+    }
+
+    fn try_emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<bool> {
         match self {
+            Term::Expression(original, body) => {
+                let start = c.len();
+                c.push(W::Block(BlockType::Result(PAYLOAD)));
+                crate::wasm::bytecode::exceptions::open_catch(c);
+                if body.try_emit(l, c)? {
+                    c.push(W::Br(2));
+                    fallback(original, l, c);
+                } else {
+                    c.truncate(start);
+                    c.push(W::Call(concat::word(original, l)));
+                }
+            }
             Term::Literal(text) => c.push(W::Call(concat::word(text, l))),
             Term::Bound(bound) => bound.text(l, c)?,
             Term::Concat(parts) => parts.emit(l, c)?,
-            Term::Property(property) => property.emit(l, c)?,
-            Term::Format(format) => format.emit(l, c)?,
-            Term::Value => c.extend([
-                W::LocalGet(CURRENT),
-                W::RefIsNull,
-                W::If(BlockType::Result(PAYLOAD)),
-                W::Call(concat::word("", l)),
-                W::Else,
-                W::LocalGet(CURRENT),
-                W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
-                W::End,
-            ]),
-            Term::Choice(choice) => choice.emit(l, c)?,
-            Term::Arithmetic(expr) => expr.emit(l, c)?,
+            Term::Property(property) => return property.emit(l, c),
+            Term::Format(format) => return format.emit_call(l, c),
+            Term::Value => {
+                c.push(W::LocalGet(CURRENT));
+                coerce_text(CURRENT, l, c)?;
+            }
+            Term::Choice(choice) => return choice.emit(l, c),
+            Term::Arithmetic(expr) => return expr.emit(l, c),
         }
-        Ok(())
+        Ok(true)
     }
 }

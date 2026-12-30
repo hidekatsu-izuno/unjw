@@ -9,6 +9,8 @@ use std::{
 type Key = (Instant, u64);
 
 struct Timer {
+    // The image polling the store may have no delayed tasks of its own.
+    fire: TypedFunc<(i32, Ref, Ref), ()>,
     target: OwnedRooted<StructRef>,
     value: Option<OwnedRooted<EqRef>>,
     kind: i32,
@@ -66,6 +68,7 @@ impl<T: 'static> Machine<'_, '_, T> {
             Some(self.identity(target)?)
         };
         let timer = Timer {
+            fire: self.exports.timer.clone().context("missing future timer callback")?,
             target: target.to_owned_rooted(&mut self.store)?,
             value: value
                 .map(|v| v.to_owned_rooted(&mut self.store))
@@ -116,17 +119,12 @@ impl<T: 'static> Machine<'_, '_, T> {
         let now = Instant::now();
         let mut delivered = false;
         while let Some(timer) = self.stages().deadlines.pop_due(now) {
-            let fire = self
-                .exports
-                .timer
-                .as_ref()
-                .context("missing future timer callback")?;
             self.stages().deadlines.firing = true;
             let result = {
                 let mut scope = RootScope::new(&mut self.store);
                 let target = timer.target.to_rooted(&mut scope).to_eqref();
                 let value = timer.value.map(|v| v.to_rooted(&mut scope));
-                fire.call(&mut scope, (timer.kind, Some(target), value))
+                timer.fire.call(&mut scope, (timer.kind, Some(target), value))
             };
             self.stages().deadlines.firing = nested;
             if let Err(error) = result {

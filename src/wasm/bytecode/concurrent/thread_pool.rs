@@ -517,7 +517,7 @@ impl Method {
                 Ok(Vec::new())
             }
             Self::Set(slot) => {
-                nonnull(1, linker, code);
+                require_argument(1, if slot == FACTORY { "threadFactory" } else { "handler" }, linker, code);
                 store(class, 0, slot, W::LocalGet(1), code);
                 Ok(Vec::new())
             }
@@ -547,6 +547,45 @@ impl Method {
     }
 }
 
+const NEGATIVE_CORE: &str = "corePoolSize must be non-negative";
+const INVALID_MAX: &str = "maximumPoolSize must be positive";
+const SMALL_MAX: &str = "maximumPoolSize must be greater than or equal to corePoolSize";
+
+fn reject_invalid<R: Read + Seek>(
+    message: &str,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    code.push(W::If(BlockType::Empty));
+    argument_exception(Builtin::IllegalArgumentException, message, linker, code);
+    code.push(W::End);
+}
+
+pub(super) fn require_argument<R: Read + Seek>(
+    local: u32,
+    name: &str,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    code.extend([W::LocalGet(local), W::RefIsNull, W::If(BlockType::Empty)]);
+    argument_exception(Builtin::NullPointerException, name, linker, code);
+    code.push(W::End);
+}
+
+fn argument_exception<R: Read + Seek>(
+    kind: Builtin,
+    message: &str,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    if linker.classes.target_release() >= 25 {
+        let text = crate::wasm::bytecode::concat::word(message, linker);
+        crate::wasm::bytecode::exceptions::throw_new_with_message(linker.exception(kind), W::Call(text), code);
+    } else {
+        throw(kind, linker, code);
+    }
+}
+
 fn init<R: Read + Seek>(
     class: u32,
     has_factory: bool,
@@ -554,28 +593,22 @@ fn init<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    code.extend([
-        W::LocalGet(1),
-        W::I32Const(0),
-        W::I32LtS,
-        W::LocalGet(2),
-        W::I32Const(0),
-        W::I32LeS,
-        W::I32Or,
-        W::LocalGet(1),
-        W::LocalGet(2),
-        W::I32GtS,
-        W::I32Or,
-        W::LocalGet(3),
-        W::I64Const(0),
-        W::I64LtS,
-        W::I32Or,
-        W::If(BlockType::Empty),
-    ]);
-    throw(Builtin::IllegalArgumentException, linker, code);
-    code.push(W::End);
-    for parameter in 4..(6 + u32::from(has_factory) + u32::from(has_handler)) {
-        nonnull(parameter, linker, code);
+    for (left, right, compare, message) in [
+        (1, W::I32Const(0), W::I32LtS, NEGATIVE_CORE),
+        (2, W::I32Const(0), W::I32LeS, INVALID_MAX),
+        (2, W::LocalGet(1), W::I32LtS, SMALL_MAX),
+        (3, W::I64Const(0), W::I64LtS, "keepAliveTime must be non-negative"),
+    ] {
+        code.extend([W::LocalGet(left), right, compare]);
+        reject_invalid(message, linker, code);
+    }
+    require_argument(4, "unit", linker, code);
+    require_argument(5, "workQueue", linker, code);
+    if has_factory {
+        require_argument(6, "threadFactory", linker, code);
+    }
+    if has_handler {
+        require_argument(6 + u32::from(has_factory), "handler", linker, code);
     }
     let lock = linker.builtin_instance(Builtin::Object);
     let (workers, workers_init) = construct(class, ARRAY_LIST, "()V", linker)?;

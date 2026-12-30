@@ -170,22 +170,46 @@ fn contention(error: &io::Error) -> bool {
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn change_lock(file: &File, range: Range, mode: Mode) -> io::Result<()> {
-    // SAFETY: flock holds integers only. Zero also sets the required OFD pid.
-    let mut request: libc::flock = unsafe { std::mem::zeroed() };
-    request.l_whence = libc::SEEK_SET as _;
-    request.l_start = range
+    let l_start = range
         .start
         .try_into()
         .map_err(|_| io::ErrorKind::InvalidInput)?;
-    request.l_len = range
+    let l_len = range
         .length
         .try_into()
         .map_err(|_| io::ErrorKind::InvalidInput)?;
-    request.l_type = match mode {
+    let l_type = match mode {
         Mode::Shared => libc::F_RDLCK,
         Mode::Exclusive => libc::F_WRLCK,
         Mode::Unlock => libc::F_UNLCK,
     } as _;
+    // OFD locks require l_pid == 0. Only 32-bit MIPS glibc/uClibc
+    // layouts can contain private reserved fields.
+    #[cfg(not(all(
+        any(target_arch = "mips", target_arch = "mips32r6"),
+        not(target_env = "musl")
+    )))]
+    let request = libc::flock {
+        l_type,
+        l_whence: libc::SEEK_SET as _,
+        l_start,
+        l_len,
+        l_pid: 0,
+    };
+    #[cfg(all(
+        any(target_arch = "mips", target_arch = "mips32r6"),
+        not(target_env = "musl")
+    ))]
+    let request = {
+        // SAFETY: flock consists of integer fields and padding; zero
+        // initializes the reserved fields, sysid and the required OFD pid.
+        let mut request: libc::flock = unsafe { std::mem::zeroed() };
+        request.l_whence = libc::SEEK_SET as _;
+        request.l_type = l_type;
+        request.l_start = l_start;
+        request.l_len = l_len;
+        request
+    };
     // OFD locks conflict with native process locks and isolate distinct opens
     // of the same file within the Wasmtime host process.
     #[cfg(target_os = "linux")]
@@ -197,6 +221,7 @@ fn change_lock(file: &File, range: Range, mode: Mode) -> io::Result<()> {
     #[cfg(target_os = "macos")]
     {
         use std::os::fd::AsRawFd;
+        let mut request = request;
         // SAFETY: fcntl reads the initialized flock only for the duration of the call.
         if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &raw mut request) } < 0 {
             Err(io::Error::last_os_error())

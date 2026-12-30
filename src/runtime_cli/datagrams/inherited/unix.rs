@@ -2,7 +2,10 @@ use crate::runtime_cli::MutexExt;
 use std::{
     io::{self, ErrorKind},
     net::SocketAddr,
-    os::{fd::AsFd, unix::ffi::OsStrExt},
+    os::{
+        fd::{AsFd, BorrowedFd, OwnedFd},
+        unix::ffi::OsStrExt,
+    },
     pin::Pin,
     sync::{
         Arc, Mutex,
@@ -15,7 +18,10 @@ use std::{
 #[cfg(not(target_os = "linux"))]
 use socket2::SockAddr;
 use socket2::{Domain, Socket, Type};
-use tokio::io::{AsyncRead, AsyncWrite, Interest, ReadBuf, unix::AsyncFd};
+use tokio::io::{
+    AsyncRead, AsyncWrite, Interest, ReadBuf,
+    unix::{AsyncFd, AsyncFdReadyGuard},
+};
 use wasmtime_wasi::{
     WasiCtxBuilder,
     cli::{IsTerminal, StdinStream, StdoutStream},
@@ -424,13 +430,18 @@ impl SocketFile {
             .attempt(Interest::READABLE, wait, || {
                 use rustix::net::{RecvFlags, recv, recvfrom};
                 if self.is_datagram() && crate::runtime_cli::network::filters_incoming() {
-                    let local = self.socket.local_addr()?.as_socket().ok_or(ErrorKind::InvalidData)?;
+                    let local = self
+                        .socket
+                        .local_addr()?
+                        .as_socket()
+                        .ok_or(ErrorKind::InvalidData)?;
                     loop {
                         data.clear();
                         let out = rustix::buffer::spare_capacity(&mut data);
                         let (len, _, addr) = recvfrom(&self.socket, out, RecvFlags::DONTWAIT)?;
                         if let Some(peer) = addr.and_then(|a| SocketAddr::try_from(a).ok())
-                            && crate::runtime_cli::network::accept(peer, local.port()) {
+                            && crate::runtime_cli::network::accept(peer, local.port())
+                        {
                             return Ok((len, (sender != 0).then_some(peer)));
                         }
                     }
@@ -523,15 +534,45 @@ impl SocketFile {
             Err(error) if error.kind() == ErrorKind::WouldBlock && wait && self.can_block() => {}
             result => return result,
         }
-        let duplicate = self.socket.as_fd().try_clone_to_owned()?;
-        // SAFETY: AsyncFd owns this stable descriptor for the life of the registration.
-        let fd = unsafe { AsyncFd::register_with_interest(duplicate, interest) }?;
+        let fd = SocketRegistration::new(&self.socket, interest)?;
         loop {
-            let mut ready = fd.ready(interest).await?;
+            let mut ready = fd.ready().await?;
             if let Ok(result) = ready.try_io(|_| io()) {
                 return result;
             }
         }
+    }
+}
+
+// Keep the registered file descriptor private. Neither a selector nor a
+// pending read/write can replace it while Tokio is observing it.
+pub(in crate::runtime_cli::datagrams) struct SocketRegistration {
+    fd: AsyncFd<OwnedFd>,
+    interest: Interest,
+}
+
+impl SocketRegistration {
+    pub(in crate::runtime_cli::datagrams) fn new(
+        socket: &Socket,
+        interest: Interest,
+    ) -> io::Result<Self> {
+        let duplicate = socket.as_fd().try_clone_to_owned()?;
+        // SAFETY: OwnedFd keeps the duplicate open and stable until
+        // deregistration. This wrapper exposes only shared borrows.
+        let fd = unsafe { AsyncFd::register_with_interest(duplicate, interest) }?;
+        Ok(Self { fd, interest })
+    }
+
+    pub(in crate::runtime_cli::datagrams) async fn ready(
+        &self,
+    ) -> io::Result<AsyncFdReadyGuard<'_, OwnedFd>> {
+        self.fd.ready(self.interest).await
+    }
+}
+
+impl AsFd for SocketRegistration {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.fd.get_ref().as_fd()
     }
 }
 

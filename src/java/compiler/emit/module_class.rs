@@ -23,6 +23,7 @@ pub(super) fn emit(
     declarations: &Declarations<'_>,
     resolver: &Resolver<'_, '_>,
     annotations: &annotations::Declarations,
+    source_file: bool,
 ) -> Result<ClassOutput> {
     let name = joined(&module.name, ".");
     let mut pool = Pool::default();
@@ -68,6 +69,7 @@ pub(super) fn emit(
             &[],
             None,
             annotations,
+            source_file,
         )?,
     })
 }
@@ -121,6 +123,7 @@ pub(crate) fn write_platform_module(module: &ModuleDescriptor, release: u16) -> 
         &packages,
         module.file.main_class.as_deref(),
         &annotations::Declarations::default(),
+        true,
     )
 }
 

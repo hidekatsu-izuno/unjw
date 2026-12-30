@@ -132,11 +132,7 @@ impl NativeTree {
 }
 
 fn policy_is_critical(cert: &X509) -> bool {
-    // SAFETY: the extension pointer is borrowed from the live certificate.
-    unsafe {
-        let index = ffi::X509_get_ext_by_NID(cert.as_ptr(), Nid::CERTIFICATE_POLICIES.as_raw(), -1);
-        index >= 0 && ffi::X509_EXTENSION_get_critical(ffi::X509_get_ext(cert.as_ptr(), index)) != 0
-    }
+    super::super::extension_is_critical(cert, Nid::CERTIFICATE_POLICIES.as_raw())
 }
 
 /// # Safety
@@ -322,13 +318,10 @@ fn parse_qualifier(mut bytes: &[u8]) -> Option<(String, &[u8])> {
 }
 
 fn parse_oid(value: &mut &[u8]) -> Option<String> {
-    let oid = *value;
-    let (tag, _) = cert_path::next_element(value)?;
-    if tag != 6 {
+    let (6, body) = cert_path::next_element(value)? else {
         return None;
-    }
-    let length = oid.len() - value.len();
-    principal::der_oid(&oid[..length])
+    };
+    principal::oid_content(body)
 }
 
 fn build_guest<T>(
@@ -460,19 +453,9 @@ impl PolicyTree {
 
 fn policy_mappings(cert: &X509) -> HashMap<String, Vec<String>> {
     let mut mappings = HashMap::<String, Vec<String>>::new();
-    // SAFETY: the data is borrowed from the extension in the live certificate.
-    let mut encoded = unsafe {
-        let index = ffi::X509_get_ext_by_NID(cert.as_ptr(), ffi::NID_policy_mappings, -1);
-        if index < 0 {
-            return mappings;
-        }
-        let extension = ffi::X509_get_ext(cert.as_ptr(), index);
-        let octets = ffi::X509_EXTENSION_get_data(extension);
-        let length = ffi::ASN1_STRING_length(octets.cast());
-        if length <= 0 {
-            return mappings;
-        }
-        std::slice::from_raw_parts(ffi::ASN1_STRING_get0_data(octets.cast()), length as usize)
+    let Some(mut encoded) = super::super::cert_details::extension(cert, ffi::NID_policy_mappings)
+    else {
+        return mappings;
     };
     let Some((0x30, mut body)) = cert_path::next_element(&mut encoded) else {
         return mappings;

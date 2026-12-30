@@ -3,7 +3,6 @@
 use std::{ffi::CString, io, net::IpAddr, ptr};
 
 use foreign_types::ForeignTypeRef;
-use unjw::wasm::archive_runtime::crypto as jca;
 use openssl::{
     error::ErrorStack,
     ssl::{
@@ -16,6 +15,7 @@ use openssl::{
     },
 };
 use openssl_sys as ffi;
+use unjw::wasm::archive_runtime::crypto as jca;
 
 type OptionBits = <SslOptions as bitflags::Flags>::Bits;
 
@@ -25,16 +25,16 @@ unsafe extern "C" {
 }
 
 mod algorithms;
-pub(super) mod certificates;
 pub(super) mod alpn;
+pub(super) mod certificates;
 mod exporter;
 pub(super) mod identity;
 pub(super) mod matcher;
 mod metadata;
 mod options;
-pub(super) mod policy;
 #[cfg(any(windows, target_os = "macos", test))]
 pub(super) mod platform;
+pub(super) mod policy;
 mod resumption;
 mod session;
 mod timestamp;
@@ -309,6 +309,11 @@ fn set_server_names(ssl: &mut SslRef, names: &[ServerName]) -> io::Result<()> {
     }
 }
 
+fn hostname_mismatch() -> X509VerifyResult {
+    // SAFETY: This is a defined OpenSSL error without a typed constant in openssl.
+    unsafe { X509VerifyResult::from_raw(ffi::X509_V_ERR_HOSTNAME_MISMATCH) }
+}
+
 fn verify_client_name(
     ssl: &mut SslRef,
     host: Option<&str>,
@@ -334,10 +339,7 @@ fn verify_client_name(
                     || certificate_name(certificate, &peer, address)
             });
             if !matched {
-                // SAFETY: This is an OpenSSL-defined X509 verification error.
-                context.set_error(unsafe {
-                    X509VerifyResult::from_raw(ffi::X509_V_ERR_HOSTNAME_MISMATCH)
-                });
+                context.set_error(hostname_mismatch());
             }
             matched
         });

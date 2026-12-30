@@ -8,7 +8,7 @@ use wasm_encoder::{BlockType, HeapType, Instruction as W, ValType};
 use crate::{
     java::classfile::{ABSTRACT, MethodRef, PROTECTED, PUBLIC},
     wasm::bytecode::{
-        documents::{nonnull, virtual_call},
+        documents::virtual_call,
         exceptions::{self, Builtin, PAYLOAD, TAG},
         link::Linker,
     },
@@ -163,7 +163,7 @@ fn submit<R: Read + Seek>(
     } else {
         2
     };
-    nonnull(1, linker, code);
+    super::thread_pool::require_argument(1, "task", linker, code);
     let descriptor = if matches!(kind, Submit::Callable) {
         TASK_FROM_CALLABLE
     } else {

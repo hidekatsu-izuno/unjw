@@ -2055,6 +2055,21 @@ if [[ ${1:-} == --type-descriptor ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --linked-queue-serialization ]]; then
+    release="$version" compare_probe LinkedQueueSerializationProbe
+    release="$version" compare_probe LinkedQueueIteratorProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --cross-image-completion ]]; then
+    release="$version" compare_probe CrossImageCompletionProbe CompletionInitializer complete
+    release="$version" compare_probe CrossImageAsyncProbe AsyncInitializer async
+    if (( version >= 25 )); then
+        release="$version" compare_probe FutureFailureMessageProbe
+    fi
+    exit 0
+fi
+
 if [[ ${1:-} == --cross-image-descriptors ]]; then
     release="$version" compare_probe CrossImageDescriptorsProbe DescriptorInitializer hidden
     exit 0

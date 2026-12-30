@@ -1,7 +1,7 @@
 //! Compile EL keys and indexes at link time. Read one element
 //! directly from Java array storage or dispatch through List/Map on demand.
 use super::*;
-use crate::java::classfile::AnnotationValue as A;
+use interpolation::arithmetic::NumberExpr;
 use crate::wasm::bytecode::arrays::Component;
 
 #[derive(Clone, PartialEq)]
@@ -9,7 +9,7 @@ pub(super) enum Key {
     Name(String),
     Number(i64),
     Int(i32),
-    Computed(Rc<NumberExpr>),
+    Computed(Rc<Arg>),
 }
 
 pub(super) fn parse(
@@ -38,51 +38,22 @@ pub(super) fn parse(
             rest = &tail[end..];
         } else {
             let tail = rest.strip_prefix('[')?.trim_start();
-            let key = if tail.starts_with(['\'', '"']) {
-                let (name, after) = super::super::quoted::prefix(tail)?;
-                if name == "class" {
-                    return None;
-                }
-                rest = after.strip_prefix(']')?;
-                Key::Name(name.into_owned())
-            } else {
-                // Ignore closing brackets inside nested subscripts and quotes.
-                let end = interpolation::condition::top(tail)
-                    .find(|&(_, ch)| ch == ']')?
-                    .0;
-                let number = &tail[..end];
-                rest = &tail[end + 1..];
-                // EL integer literals are Long. An int annotation member
-                // remains Integer, which matters for Map.get(Object).
-                let key = number.trim();
-                if let Ok(n) = key.parse() {
-                    Key::Number(n)
-                } else if let Some((_, text)) = attrs.iter().find(|(name, _)| *name == key) {
-                    match annotation.elements.get(key) {
-                        _ if annotation.bound(key, text).is_some() => {
-                            Key::Computed(Rc::new(interpolation::arithmetic::number(
-                                key,
-                                attrs,
-                                annotation,
-                                ty,
-                                depth + 1,
-                            )?))
-                        }
-                        Some(A::Integer(n)) => Key::Int(*n),
-                        Some(A::Long(n)) => Key::Number(*n),
-                        Some(A::String(_)) if text != "class" => Key::Name(text.clone()),
-                        None if matches!(key, "min" | "max" | "integer" | "fraction") => {
-                            Key::Int(text.parse().ok()?)
-                        }
-                        _ => return None,
-                    }
-                } else {
-                    match interpolation::arithmetic::number(key, attrs, annotation, ty, depth + 1)?
-                    {
-                        NumberExpr::Constant(n) => Key::Number(n),
-                        expr => Key::Computed(Rc::new(expr)),
-                    }
-                }
+            // Find the matching bracket even when the first operand
+            // is a quoted string followed by an operator.
+            let end = interpolation::condition::top(tail)
+                .find(|&(_, ch)| ch == ']')?
+                .0;
+            let expr = tail[..end].trim();
+            rest = &tail[end + 1..];
+            // A literal is Long while an int annotation member is Integer.
+            // Keep the fixed-key code path for both, including constant choices.
+            let key = match Arg::parse(expr, attrs, annotation, ty, false, depth + 1)? {
+                Arg::Text(name) if name == "class" => return None,
+                Arg::Text(name) => Key::Name(name),
+                Arg::Number(NumberExpr::Constant(n)) => Key::Number(n),
+                Arg::Attribute(Attribute(Primitive::Long, n)) => Key::Number(n),
+                Arg::Attribute(Attribute(Primitive::Int, n)) => Key::Int(n as i32),
+                value => Key::Computed(Rc::new(value)),
             };
             path.push(key);
         }

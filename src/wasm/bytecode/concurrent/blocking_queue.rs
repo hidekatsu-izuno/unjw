@@ -17,12 +17,13 @@ use crate::{
 
 use super::{Class, future_task};
 
-const DEQUE: Builtin = Builtin::Collections(CollectionClass::ArrayDeque);
+// Iterator traversal must tolerate concurrent unlinks and retain one prefetched item.
+const DEQUE: Builtin = Builtin::Concurrent(Class::ConcurrentLinkedDeque);
 const COLLECTION: Builtin = Builtin::Collections(CollectionClass::Collection);
 const QUEUE: Builtin = Builtin::Collections(CollectionClass::Queue);
 const UNIT: Builtin = Builtin::Concurrent(Class::TimeUnit);
-const ITEMS: u32 = 0;
-const CAPACITY: u32 = 1;
+pub(in crate::wasm::bytecode) const ITEMS: u32 = 0;
+pub(in crate::wasm::bytecode) const CAPACITY: u32 = 1;
 const LOCK: u32 = 2;
 const INSERT: &str = "(Ljava/lang/Object;)Z";
 const PUT: &str = "(Ljava/lang/Object;)V";
@@ -206,7 +207,7 @@ fn init<R: Read + Seek>(
             deque,
             deque,
         )?
-        .expect("ArrayDeque constructor");
+        .expect("ConcurrentLinkedDeque constructor");
     let local = if matches!(initial, Initial::Default) {
         1
     } else {

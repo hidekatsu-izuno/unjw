@@ -911,8 +911,11 @@ pub(super) fn message(
     a: &index::Rule,
     ty: &str,
     bundle: &messages::Messages,
+    delegated: bool,
 ) -> (String, messages::Text) {
-    render(a, ty, bundle, true, parameters(a))
+    // Only a call through MessageInterpolator has a MessageContext in
+    // argument 2. Direct violations read XML bounds from the engine.
+    render(a, ty, bundle, delegated, parameters(a))
 }
 
 pub(super) fn message_attributes(a: &RuntimeAnnotation) -> Vec<(&'static str, String)> {

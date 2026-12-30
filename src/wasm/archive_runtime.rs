@@ -192,8 +192,8 @@ pub mod image_storage {
     pub const SPARSE_SAMPLE:i32=257;
     // The host updated the supplied destination array directly.
     pub const BANDS_WRITTEN: i32 = 258;
-    // PNG pixel array is a byte[] holding ComponentSampleModel transfer elements
-    // in logical order. The low bits retain the RGB/ABGR storage kind.
+    // Shared by PNG and other image writers. ComponentSampleModel transfer
+    // elements use logical band order in byte[] or short[] (16-bit gray).
     pub const PNG_COMPONENTS: i32 = 512;
     // Returned in the image kind, or the width alongside a null reader handle.
     pub const PROFILE_EOF: i32 = -6;
@@ -4231,6 +4231,7 @@ pub mod future {
     pub const TARGET: u32 = 2;
     pub const ACTION: u32 = 3;
     pub const KIND: u32 = 4;
+    pub const LISTENER_EXPORTS: u32 = 5;
 
     pub const APPLY: i32 = 0;
     pub const ACCEPT: i32 = 1;

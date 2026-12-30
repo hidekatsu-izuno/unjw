@@ -128,6 +128,7 @@ impl Binding {
         classfile::write(
             self.pool,
             ClassHeader {
+                source_file: None,
                 name: self.name,
                 superclass: Some(self.parent),
                 interfaces: &self.interfaces,

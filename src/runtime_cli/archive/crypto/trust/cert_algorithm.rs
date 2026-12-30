@@ -52,31 +52,55 @@ pub(super) fn algorithm(mut encoded: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((oid, signature))
 }
 
-pub(super) fn oid_string(bytes: &[u8]) -> Result<String> {
-    let mut oid = String::new();
-    let mut part = BigNum::new()?;
-    let mut complete = false;
-    for &byte in bytes {
-        part.mul_word(128)?;
-        part.add_word(u32::from(byte & 0x7f))?;
-        complete = byte < 128;
-        if !complete {
-            continue;
-        }
-        if oid.is_empty() {
-            let first = if part.num_bits() > 7 {
-                2
-            } else {
-                u32::from(part.to_vec().first().copied().unwrap_or(0) / 40).min(2)
-            };
-            oid.push(char::from(b'0' + first as u8));
-            part.sub_word(first * 40)?;
-        }
-        oid.push('.');
-        oid.push_str(&part.to_dec_str()?);
-        part = BigNum::new()?;
+// Callers have already removed the DER tag and length. Reject redundant
+// base-128 groups before converting an arbitrary-width component.
+pub(super) fn checked_oid(bytes: &[u8], limit: usize) -> Option<String> {
+    if bytes.len() > limit
+        || bytes.first() == Some(&0x80)
+        || bytes.windows(2).any(|w| w[0] < 128 && w[1] == 0x80)
+    {
+        return None;
     }
-    wasmtime::ensure!(complete, "unterminated signature algorithm OID");
+    oid_string(bytes).ok()
+}
+
+pub(super) fn oid_string(bytes: &[u8]) -> Result<String> {
+    use std::fmt::Write;
+    wasmtime::ensure!(
+        bytes.last().is_some_and(|b| *b < 128),
+        "unterminated signature algorithm OID"
+    );
+    let mut oid = String::with_capacity(bytes.len().saturating_mul(2));
+    for arc in bytes.split_inclusive(|byte| *byte < 128) {
+        // Nine base-128 groups fit in 63 bits. Most OIDs therefore need
+        // only the output string and no per-component OpenSSL allocations.
+        if arc.len() <= 9 {
+            let mut part = arc.iter().fold(0u64, |n, b| (n << 7) | u64::from(b & 127));
+            if oid.is_empty() {
+                let first = (part / 40).min(2);
+                oid.push(char::from(b'0' + first as u8));
+                part -= first * 40;
+            }
+            write!(oid, ".{part}")?;
+        } else {
+            let mut part = BigNum::new()?;
+            for &byte in arc {
+                part.mul_word(128)?;
+                part.add_word(u32::from(byte & 127))?;
+            }
+            if oid.is_empty() {
+                let first = if part.num_bits() > 7 {
+                    2
+                } else {
+                    u32::from(part.to_vec().first().copied().unwrap_or(0) / 40).min(2)
+                };
+                oid.push(char::from(b'0' + first as u8));
+                part.sub_word(first * 40)?;
+            }
+            oid.push('.');
+            oid.push_str(&part.to_dec_str()?);
+        }
+    }
     Ok(oid)
 }
 

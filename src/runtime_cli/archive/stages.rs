@@ -3,7 +3,7 @@
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 mod deadlines;
 
-use crate::runtime_cli::archive::object::Payload as _;
+use crate::runtime_cli::archive::object::{Payload as _, PayloadType as _};
 
 use std::{
     collections::HashMap,
@@ -60,6 +60,7 @@ struct Watch {
     completed: Arc<AtomicBool>,
 }
 
+#[derive(Clone)]
 struct Exports {
     timer: Option<TypedFunc<(i32, Ref, Ref), ()>>,
     poll: Option<TypedFunc<(Ref, i64), ()>>,
@@ -262,6 +263,17 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
         Import::FutureAttach.name(),
         move |mut caller: Caller<'_, T>, node: Object| {
             let exports = Exports::new(&mut caller)?;
+            // The producer may complete in a different linked image. Keep the
+            // registering image's dispatch functions alive with the listener.
+            // Earlier archives have only the original five listener fields.
+            if node.ty(&caller)?.payload_field(LISTENER_EXPORTS as usize).is_some() {
+                let owner = ExternRef::new(&mut caller, exports.clone())?;
+                node.set_payload_field(
+                    &mut caller,
+                    LISTENER_EXPORTS as usize,
+                    Val::ExternRef(Some(owner.into())),
+                )?;
+            }
             let mut machine = Machine {
                 store: caller.as_context_mut(),
                 exports: &exports,
@@ -756,6 +768,24 @@ impl<T: 'static> Machine<'_, '_, T> {
     }
 
     fn step(&mut self, node: Object, resumed: Ref) -> Result<()> {
+        if node.ty(&self.store)?.payload_field(LISTENER_EXPORTS as usize).is_some() {
+            let field = node.payload_field(&mut self.store, LISTENER_EXPORTS as usize)?;
+            let owner = field.externref().flatten().context("missing stage owner")?;
+            let owner = owner.to_rooted(&mut self.store)?;
+            let exports = owner.data(&self.store)?
+                .and_then(|value| value.downcast_ref::<Exports>())
+                .context("invalid stage owner")?
+                .clone();
+            return Machine {
+                store: self.store.as_context_mut(),
+                exports: &exports,
+                runtime: self.runtime,
+            }.step_in_owner(node, resumed);
+        }
+        self.step_in_owner(node, resumed)
+    }
+
+    fn step_in_owner(&mut self, node: Object, resumed: Ref) -> Result<()> {
         let target = self
             .object(node, TARGET)?
             .context("missing dependent stage")?;

@@ -120,6 +120,7 @@ pub(crate) fn write_platform_class(class: PlatformClass, release: u16) -> Result
     write(
         pool,
         ClassHeader {
+            source_file: None,
             name: class.name,
             superclass,
             interfaces: &interfaces,

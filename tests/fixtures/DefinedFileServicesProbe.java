@@ -1,4 +1,5 @@
 import java.io.ByteArrayOutputStream;
+import java.io.FilePermission;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
@@ -26,6 +27,7 @@ public final class DefinedFileServicesProbe extends ClassLoader {
 
     public static final class Reader {
         public static void visit() throws Exception {
+            System.out.println("permission " + new FilePermission("probe", "read").getActions());
             System.out.println("versions " + (VERSION == Runtime.version()) + " "
                     + (BASE == JarFile.baseVersion()) + " " + (RELEASE == JarFile.runtimeVersion()));
             System.out.println("providers " + (FileSystemProvider.installedProviders() == PROVIDERS));
@@ -47,7 +49,16 @@ public final class DefinedFileServicesProbe extends ClassLoader {
 
     public static void main(String[] args) throws Exception {
         System.out.println(Files.probeContentType(Paths.get("probe")));
-        new DefinedFileServicesProbe().reader().getMethod("visit").invoke(null);
+        // FilePermission reads this setting only once, including across loaders.
+        System.out.println("initial " + new FilePermission("probe", "write").getActions());
+        String key = "jdk.io.permissionsUseCanonicalPath";
+        String previous = System.setProperty(key, "invalid-after-initialization");
+        try {
+            new DefinedFileServicesProbe().reader().getMethod("visit").invoke(null);
+        } finally {
+            if (previous == null) System.clearProperty(key);
+            else System.setProperty(key, previous);
+        }
         System.out.println(Files.probeContentType(Paths.get("probe")));
         System.out.println("instances " + instances);
     }

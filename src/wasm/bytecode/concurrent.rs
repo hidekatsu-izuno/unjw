@@ -20,11 +20,12 @@ pub(super) mod field_updater;
 pub(super) mod future_state;
 mod future_task;
 mod future_display;
-mod linked_blocking_deque;
+pub(in crate::wasm::bytecode) mod linked_blocking_deque;
 pub(super) mod locks;
 mod phaser;
 mod priority_blocking_queue;
 mod queue_bulk;
+mod stage_defaults;
 pub(super) mod stages;
 pub(super) mod structured;
 mod synchronous_queue;
@@ -191,6 +192,7 @@ pub(super) enum Class {
     PriorityBlockingQueue,
     PriorityBlockingIterator,
     PriorityBlockingSpliterator,
+    RecoveryHandler,
     Pool(thread_pool::Kind),
 }
 
@@ -365,6 +367,7 @@ impl Class {
         Pool(thread_pool::Kind::ScheduledPool),
         Pool(thread_pool::Kind::ScheduledTask),
         Pool(thread_pool::Kind::DelayedWorkQueue),
+        RecoveryHandler,
     ];
 
     pub fn name(self) -> &'static str {
@@ -390,6 +393,7 @@ impl Class {
             MinimalHttpFuture => "jdk/internal/net/http/common/MinimalFuture",
             HttpFuture => "unjw/internal/ArchiveHttpFuture",
             HandledHttpFuture => "unjw/internal/HandledHttpFuture",
+            RecoveryHandler => "unjw/internal/StageRecoveryHandler",
             Listener => "unjw/internal/FutureListener",
             StagePair => "unjw/internal/StagePair",
             TimeUnit => "java/util/concurrent/TimeUnit",
@@ -577,6 +581,7 @@ impl Class {
                 Builtin::Concurrent(Subtask),
                 Builtin::Sam(super::sam::RUNNABLE),
             ],
+            RecoveryHandler => &[Builtin::Sam(super::sam::BI_FUNCTION)],
             JoinerImpl => &[Builtin::Concurrent(Joiner)],
             AsyncSupply | AsyncRun | AsyncStage => &[
                 Builtin::Sam(super::sam::RUNNABLE),
@@ -712,6 +717,7 @@ impl Class {
             HttpFuture
             | HandledHttpFuture
             | MinimalStage
+            | RecoveryHandler
             | Listener
             | StagePair
             | LockQueue
@@ -755,7 +761,10 @@ impl Class {
             HandledHttpFuture => &[PAYLOAD],
             DelayedExecutor => &[PAYLOAD, ValType::I64],
             StagePair | AsyncStage => &[PAYLOAD, PAYLOAD, PAYLOAD],
-            Listener => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32],
+            RecoveryHandler => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32],
+            Listener => &[
+                PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, ValType::Ref(RefType::EXTERNREF),
+            ],
             AtomicBoolean | AtomicInteger => &[ValType::I32],
             IntegerFieldUpdaterImpl | LongFieldUpdaterImpl => field_updater::FIELDS,
             ReferenceFieldUpdaterImpl => &[PAYLOAD; 4],
@@ -768,7 +777,7 @@ impl Class {
                 &[PAYLOAD]
             }
             TimeUnit => &[ValType::I64],
-            ReentrantLock => &[PAYLOAD, PAYLOAD, ValType::I32, ValType::I32],
+            ReentrantLock => &[PAYLOAD, PAYLOAD, ValType::I32, ValType::I32, PAYLOAD],
             MapSegment => &[ValType::F32],
             ReentrantReadWriteLock => locks::READ_WRITE_FIELDS,
             ReadLock | WriteLock => locks::READ_WRITE_VIEW_FIELDS,
@@ -799,7 +808,8 @@ impl Class {
             SubmissionPublisher => publisher::FIELDS,
             PublisherSubscription => publisher::SUB_FIELDS,
             PublisherConsumer => &[PAYLOAD, PAYLOAD, PAYLOAD],
-            AsyncSupply | AsyncRun | QueueingFuture => &[PAYLOAD, PAYLOAD],
+            AsyncSupply | AsyncRun => &[PAYLOAD, PAYLOAD, ValType::Ref(RefType::FUNCREF)],
+            QueueingFuture => &[PAYLOAD, PAYLOAD],
             LinkedBlockingQueue => blocking_queue::FIELDS,
             LinkedBlockingDeque => linked_blocking_deque::FIELDS,
             ConcurrentLinkedDeque => linked_blocking_deque::unbounded::FIELDS,
@@ -875,6 +885,7 @@ enum Operation {
     RunAsync(bool),
     SubmitStage(i32, bool),
     ResumeStage,
+    ApplyRecovery,
     Timeout(bool),
     Delayed(bool),
     ExecuteDelayed,
@@ -966,6 +977,7 @@ impl Method {
             (Completable, "delayedExecutor", "(JLjava/util/concurrent/TimeUnit;)Ljava/util/concurrent/Executor;") => Op::Delayed(false),
             (Completable, "delayedExecutor", "(JLjava/util/concurrent/TimeUnit;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/Executor;") => Op::Delayed(true),
             (DelayedExecutor, "execute", "(Ljava/lang/Runnable;)V") => Op::ExecuteDelayed,
+            (RecoveryHandler, "apply", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;") => Op::ApplyRecovery,
             (AsyncStage, "run", "()V") => Op::ResumeStage,
             (AsyncSupply, "run", "()V") => Op::RunAsync(true),
             (AsyncRun, "run", "()V") => Op::RunAsync(false),
@@ -1134,7 +1146,10 @@ impl Method {
             .or_else(|| thread_pool::Method::find(class, name, descriptor).map(Op::ThreadPool))?;
         let flags = if matches!(operation, Op::Adder(method) if method.is_serialization_hook()) {
             PRIVATE
-        } else if matches!(operation, Op::Inspect(..)) {
+        } else if matches!(operation, Op::Inspect(..))
+            || (class == Stage && matches!(operation,
+                Op::Stage(RECOVER_COMPOSE) | Op::SubmitStage(RECOVER | RECOVER_COMPOSE, _)))
+        {
             PUBLIC
         } else if matches!(class, Future | Stage | Lock | ReadWriteLock | Condition) {
             PUBLIC | ABSTRACT
@@ -1450,6 +1465,13 @@ impl Method {
                 cast(class),
                 W::Call(linker.import(Import::FutureResume)),
             ]),
+            Op::ApplyRecovery => stage_defaults::apply(class, linker, &mut code)?,
+            Op::SubmitStage(kind, explicit) if linker.classes.builtin(class) == Some(Builtin::Concurrent(Stage)) => {
+                stage_defaults::recover(class, kind == RECOVER_COMPOSE, true, explicit, linker, &mut code)?;
+            }
+            Op::Stage(RECOVER_COMPOSE) if linker.classes.builtin(class) == Some(Builtin::Concurrent(Stage)) => {
+                stage_defaults::recover(class, true, false, false, linker, &mut code)?;
+            }
             Op::SubmitStage(kind, explicit) => {
                 async_task::prepare(class, kind, explicit, linker, &mut code)?;
                 if is_pair(kind) {
@@ -1743,14 +1765,13 @@ impl Method {
             code.extend(get(throwable, CAUSE_FIELD, scratch));
             code.extend([W::LocalSet(scratch), W::End]);
         }
-        let wrapper = if join {
-            completion
-        } else {
-            linker.exception(Builtin::ExecutionException)
-        };
-        code.push(W::End);
-        exceptions::wrap_cause(wrapper, scratch, linker, code)?;
-        code.push(W::Throw(TAG));
+        let wrap = if join { stages::Support::Wrap } else { stages::Support::WrapExecution };
+        code.extend([
+            W::End,
+            W::LocalGet(scratch),
+            W::Call(linker.future_support(wrap)),
+            W::Throw(TAG),
+        ]);
         Ok(())
     }
 }

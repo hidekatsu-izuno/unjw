@@ -26,11 +26,11 @@ use wasm_encoder::{BlockType, Instruction as W, ValType};
 
 const FIRST: u32 = 0;
 const LAST: u32 = 1;
-const MUTEX: u32 = 2;
-const NOT_EMPTY: u32 = 3;
-const NOT_FULL: u32 = 4;
+pub(in crate::wasm::bytecode) const MUTEX: u32 = 2;
+pub(in crate::wasm::bytecode) const NOT_EMPTY: u32 = 3;
+pub(in crate::wasm::bytecode) const NOT_FULL: u32 = 4;
 const SIZE: u32 = 5;
-const CAPACITY: u32 = 6;
+pub(in crate::wasm::bytecode) const CAPACITY: u32 = 6;
 
 pub(super) const FIELDS: &[ValType] = &[
     PAYLOAD,

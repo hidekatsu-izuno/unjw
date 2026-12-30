@@ -72,6 +72,7 @@ fn schema(
     classfile::write(
         pool,
         ClassHeader {
+            source_file: None,
             name,
             superclass: Some(parent),
             interfaces,

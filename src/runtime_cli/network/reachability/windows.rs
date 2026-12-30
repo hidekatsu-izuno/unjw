@@ -9,8 +9,8 @@ use std::{
 use socket2::Socket;
 use windows_sys::Win32::{
     Foundation::{
-        ERROR_ACCESS_DENIED, ERROR_HOST_UNREACHABLE, ERROR_NETWORK_UNREACHABLE, GetLastError,
-        HANDLE, INVALID_HANDLE_VALUE,
+        ERROR_ACCESS_DENIED, ERROR_HOST_UNREACHABLE, ERROR_NETWORK_UNREACHABLE, HANDLE,
+        INVALID_HANDLE_VALUE,
     },
     NetworkManagement::IpHelper::{
         ICMP_ECHO_REPLY, ICMPV6_ECHO_REPLY_LH, IP_DEST_HOST_UNREACHABLE, IP_DEST_NET_UNREACHABLE,
@@ -44,14 +44,37 @@ pub(super) fn echo(request: Request) -> Option<ResultCode> {
         }
     };
     if handle == INVALID_HANDLE_VALUE {
-        // SAFETY: Read the current thread error immediately after create failed.
-        let code = unsafe { GetLastError() };
+        let code = last_error();
         if code == ERROR_ACCESS_DENIED {
             return None;
         }
         return Some(failed(code));
     }
     Some(send(&IcmpHandle(handle), request))
+}
+
+fn last_error() -> u32 {
+    io::Error::last_os_error()
+        .raw_os_error()
+        .unwrap_or_default() as u32
+}
+
+// The synchronous IP Helper APIs write a native header followed by the
+// echoed data, error data and (for IPv6) an IO_STATUS_BLOCK. Keep a typed
+// first header so reading Status and RoundTripTime needs no pointer cast.
+#[repr(C, align(8))]
+struct Reply<T> {
+    header: T,
+    extra: [u8; 256],
+}
+
+impl<T: Default> Reply<T> {
+    fn new() -> Self {
+        Self {
+            header: T::default(),
+            extra: [0; 256],
+        }
+    }
 }
 
 fn send(handle: &IcmpHandle, request: Request) -> ResultCode {
@@ -68,18 +91,16 @@ fn send(handle: &IcmpHandle, request: Request) -> ResultCode {
         &raw const options
     };
     let data = [0_u8; 16];
-    // An aligned buffer with room for either header, the echoed data,
-    // error data and the IO_STATUS_BLOCK used by the IPv6 API.
-    let mut reply = [0_u64; 32];
     let timeout = request.timeout.as_millis() as u32;
-    let buffer = reply.as_mut_ptr().cast();
-    let capacity = size_of_val(&reply) as u32;
     let size = data.len() as u16;
 
     // These are synchronous ICMP API calls. The request data, options and
     // writable reply buffer stay valid until each call returns.
     match request.destination {
         SocketAddr::V4(destination) => {
+            let mut reply = Reply::<ICMP_ECHO_REPLY>::new();
+            let capacity = size_of_val(&reply) as u32;
+            let buffer = (&raw mut reply).cast();
             let dest = u32::from_ne_bytes(destination.ip().octets());
             let count = match request.source {
                 // SAFETY: The synchronous call borrows live data and a bounded reply buffer.
@@ -114,14 +135,14 @@ fn send(handle: &IcmpHandle, request: Request) -> ResultCode {
                 },
             };
             if count == 0 {
-                // SAFETY: Read the current thread error after a failed send.
-                return failed(unsafe { GetLastError() });
+                return failed(last_error());
             }
-            // SAFETY: A nonzero count guarantees a reply header in the aligned buffer.
-            let reply = unsafe { &*reply.as_ptr().cast::<ICMP_ECHO_REPLY>() };
-            acknowledge(reply.Status, reply.RoundTripTime, timeout)
+            acknowledge(reply.header.Status, reply.header.RoundTripTime, timeout)
         }
         SocketAddr::V6(destination) => {
+            let mut reply = Reply::<ICMPV6_ECHO_REPLY_LH>::new();
+            let capacity = size_of_val(&reply) as u32;
+            let buffer = (&raw mut reply).cast();
             let source = match request.source {
                 Some(SocketAddr::V6(source)) => source,
                 _ => SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, 0, 0, 0),
@@ -144,12 +165,9 @@ fn send(handle: &IcmpHandle, request: Request) -> ResultCode {
                 )
             };
             if count == 0 {
-                // SAFETY: Read the current thread error after a failed send.
-                return failed(unsafe { GetLastError() });
+                return failed(last_error());
             }
-            // SAFETY: A nonzero count guarantees a reply header in the aligned buffer.
-            let reply = unsafe { &*reply.as_ptr().cast::<ICMPV6_ECHO_REPLY_LH>() };
-            acknowledge(reply.Status, reply.RoundTripTime, timeout)
+            acknowledge(reply.header.Status, reply.header.RoundTripTime, timeout)
         }
     }
 }

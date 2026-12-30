@@ -79,9 +79,9 @@ pub(super) fn invoke_all<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     let locals = Locals::new(if timed { 4 } else { 2 });
     let legacy = linker.classes.target_release() == 8;
-    nonnull(1, linker, code);
+    super::thread_pool::require_argument(1, "tasks", linker, code);
     if timed {
-        nonnull(3, linker, code);
+        super::thread_pool::require_argument(3, "unit", linker, code);
         let nanos = virtual_call(UNIT, "toNanos", "(J)J", linker)?;
         code.extend([
             W::LocalGet(3),
@@ -403,7 +403,7 @@ pub(super) fn invoke_any<R: Read + Seek>(
             W::LocalSet(locals.duration),
         ]);
     }
-    nonnull(1, linker, code);
+    super::thread_pool::require_argument(1, "tasks", linker, code);
     let count = virtual_call(COLLECTION, "size", "()I", linker)?;
     code.extend([
         W::LocalGet(1),
@@ -620,7 +620,7 @@ fn enqueue<R: Read + Seek>(
     code.extend([W::LocalGet(0), W::LocalGet(locals.iterator), W::Call(next)]);
     let callable = linker.classes.load_builtin(Builtin::Sam(sam::CALLABLE));
     linker.checked_cast(callable, locals.future, code);
-    nonnull(locals.future, linker, code);
+    super::thread_pool::require_argument(locals.future, "task", linker, code);
     code.extend([
         W::Call(task),
         W::LocalSet(locals.future),

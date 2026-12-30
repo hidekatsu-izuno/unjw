@@ -577,6 +577,20 @@ mod jar_timestamp_tests {
                 .collect::<Vec<_>>(),
         );
         let at = limits.at(4_102_444_800_000);
+        let file = std::fs::File::open(dir.join("fixture.jar")).unwrap();
+        let mut archive = zip::ZipArchive::new(file).unwrap();
+        let plan = unjw::java::jar_signing::Plan::load(&mut archive, 25).unwrap();
+        let entry = plan.entry("payload").unwrap();
+        let proofs = &entry.signers[0].proofs;
+        assert_eq!(proofs.len(), 1);
+        assert!(proofs[0].1.is_some());
+        let encoded = unjw::java::jar_signing::Proof::encode(proofs).unwrap();
+        let mut input = encoded.as_slice();
+        let allowed = unjw::java::jar_signing::Proof::any_allowed(&mut input, |proof, token| {
+            at.permitted_hashes(proof, token) != 0
+        });
+        assert_eq!(allowed, Some(trusted));
+        assert!(input.is_empty());
         assert_eq!(
             at.permitted_hashes(PROOF, Some(&data)),
             if trusted { 2 } else { 0 }

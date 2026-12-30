@@ -3,15 +3,12 @@
 //! guard each call by the actual receiver type.
 use super::*;
 use crate::java::classfile::{INTERFACE, MethodRef, SYNTHETIC};
-use crate::wasm::bytecode::{
-    bean_validation::index::{self, CURRENT, TEMP},
-    exceptions,
-};
+use crate::wasm::bytecode::bean_validation::index::{self, CURRENT, TEMP};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 mod indexed;
 use indexed::{Indexed, Key};
-use interpolation::arithmetic::NumberExpr;
+use formatter::Arg;
 
 // Only built for paths missing an accessor on their declared type. Keep
 // classfile edges and method references on the linker side, never in Wasm.
@@ -122,7 +119,6 @@ impl GetterIndex {
 
 #[derive(PartialEq)]
 pub(super) struct Property {
-    original: String,
     root: String,
     path: Vec<Key>,
 }
@@ -140,18 +136,20 @@ enum Step {
 
 enum Operand {
     Property(Path),
-    Current,
-    Arithmetic(Rc<NumberExpr>),
+    Expression(Rc<Arg>),
 }
 
 impl Property {
-    pub(super) fn parse(
-        expr: &str,
-        ty: &str,
-        attrs: &[(&str, String)],
-        annotation: &TemplateAnnotation<'_>,
-    ) -> Option<Self> {
-        Self::parse_at(expr, ty, attrs, annotation, 0)
+    // Check the outer expression before descending into a computed key.
+    // A rejected nested path must not be parsed again as both arithmetic
+    // and a predicate at each enclosing level.
+    pub(super) fn is_path(text: &str) -> bool {
+        let Some(tail) = text.strip_prefix("validatedValue") else {
+            return false;
+        };
+        tail.starts_with(['.', '['])
+            && interpolation::condition::top(tail)
+                .all(|(_, ch)| ch.is_alphanumeric() || matches!(ch, '.' | '_' | '$'))
     }
 
     pub(super) fn parse_at(
@@ -169,7 +167,6 @@ impl Property {
             depth,
         )?;
         Some(Self {
-            original: format!("${{{expr}}}"),
             root: ty.to_owned(),
             path,
         })
@@ -183,9 +180,8 @@ impl Property {
                 // A bare property retains its boxed type. Arithmetic promotes
                 // integers to Long, which matters when the receiver is a Map.
                 let key = match expr.as_ref() {
-                    NumberExpr::Property(path) => Operand::Property(path.resolve(l)?),
-                    NumberExpr::Current(_) => Operand::Current,
-                    _ => Operand::Arithmetic(expr.clone()),
+                    Arg::Property(path) => Operand::Property(path.resolve(l)?),
+                    _ => Operand::Expression(expr.clone()),
                 };
                 let ty = (types.len() == 1).then(|| types.first().unwrap().as_str());
                 let map = ty.is_some_and(|ty| ty == "Ljava/util/Map;");
@@ -259,27 +255,14 @@ impl Property {
         Some(Path { steps, result })
     }
 
-    pub(super) fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    pub(super) fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<bool> {
         let Some(steps) = self.resolve(l) else {
-            c.push(W::Call(concat::word(&self.original, l)));
-            return Ok(());
+            return Ok(false);
         };
-        c.push(W::Block(BlockType::Result(PAYLOAD)));
-        exceptions::open_catch(c);
         read(steps, l, c)?;
-        c.extend([
-            W::LocalTee(TEMP),
-            W::RefIsNull,
-            W::If(BlockType::Result(PAYLOAD)),
-            W::Call(concat::word("", l)),
-            W::Else,
-            W::LocalGet(TEMP),
-            W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
-            W::End,
-            W::Br(2),
-        ]);
-        super::interpolation::fallback(&self.original, l, c);
-        Ok(())
+        c.push(W::LocalTee(TEMP));
+        interpolation::coerce_text(TEMP, l, c)?;
+        Ok(true)
     }
 }
 
@@ -309,10 +292,9 @@ pub(super) fn read<R: Read + Seek>(path: Path, l: &mut Linker<R>, c: &mut Code) 
                 c.push(W::LocalGet(TEMP));
                 match key {
                     Operand::Property(path) => read(path, l, c)?,
-                    Operand::Current => c.push(W::LocalGet(CURRENT)),
-                    Operand::Arithmetic(expr) => {
+                    Operand::Expression(expr) => {
                         let start = c.len();
-                        if !expr.boxed(l, c)? {
+                        if !expr.emit(l, c)? {
                             c.truncate(start);
                             throw(ILLEGAL, l, c);
                         }
@@ -458,4 +440,23 @@ fn getter<R: Read + Seek>(
         pending.extend(file.super_class.iter().chain(&file.interfaces).cloned());
     }
     None
+}
+
+#[test]
+fn classify_outer_expression_before_parsing_subscripts() {
+    assert!(Property::is_path(
+        "validatedValue.items[validatedValue.count + 1].name"
+    ));
+    assert!(Property::is_path(
+        "validatedValue.names['key]' += validatedValue.slot]"
+    ));
+    for expr in [
+        "validatedValue",
+        "validatedValue.count > 1",
+        "validatedValue.items[0] + 1",
+        "validatedValue.name += 'suffix'",
+        "validatedValue.value eq 'a'",
+    ] {
+        assert!(!Property::is_path(expr));
+    }
 }

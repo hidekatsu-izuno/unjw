@@ -4,7 +4,7 @@ use super::*;
 use crate::runtime_cli::archive::crypto::trust::{
     cert_algorithm::oid_string,
     cert_path::{der, next_element},
-    pkcs12_attribute,
+    pkcs12_attribute, principal,
 };
 
 const FRIENDLY_NAME: &str = "1.2.840.113549.1.9.20";
@@ -56,19 +56,8 @@ impl Metadata {
             usage: None,
             extra: Vec::new(),
         };
-        // SAFETY: The borrowed bag owns the attribute stack for this traversal.
-        let attrs = unsafe { PKCS12_SAFEBAG_get0_attrs(bag.as_ptr()) };
-        if attrs.is_null() {
-            return Ok(metadata);
-        }
-        // SAFETY: The stack was checked for null.
-        for index in 0..unsafe { ffi::OPENSSL_sk_num(attrs) } {
-            let attribute =
-                // SAFETY: This index is below the unchanged stack length.
-                unsafe { ffi::OPENSSL_sk_value(attrs, index) }.cast::<ffi::X509_ATTRIBUTE>();
-            if attribute.is_null() {
-                return Err(ErrorStack::get());
-            }
+        for attribute in attributes(bag) {
+            let attribute = attribute.ok_or_else(ErrorStack::get)?;
             let (name, identifier, set) = attribute_fields(attribute)?;
             match name.as_str() {
                 FRIENDLY_NAME | KEY_ID => {}
@@ -122,15 +111,52 @@ fn attribute_der(name: &str, set: &[u8]) -> Result<Vec<u8>, ErrorStack> {
     Ok(der(0x30, &attribute))
 }
 
+// Both fields borrow the same bag. Do not serialize a complete attribute
+// just to discover its OID: encoding its SET would also sort its members.
+struct Attribute<'a> {
+    oid: &'a [u8],
+    raw: *mut ffi::X509_ATTRIBUTE,
+}
+
+fn attributes(bag: &BagRef) -> impl Iterator<Item = Option<Attribute<'_>>> {
+    // SAFETY: The immutable bag owns its optional attribute stack.
+    let (attrs, count) = unsafe {
+        let attrs = PKCS12_SAFEBAG_get0_attrs(bag.as_ptr());
+        let count = if attrs.is_null() {
+            0
+        } else {
+            ffi::OPENSSL_sk_num(attrs)
+        };
+        (attrs, count)
+    };
+    (0..count).map(move |index| {
+        // SAFETY: Each index is below the unchanged stack length. The OID
+        // and its attribute are borrowed only while the bag is alive.
+        unsafe {
+            let raw = ffi::OPENSSL_sk_value(attrs, index).cast::<ffi::X509_ATTRIBUTE>();
+            if raw.is_null() {
+                return None;
+            }
+            let object = ffi::X509_ATTRIBUTE_get0_object(raw);
+            if object.is_null() {
+                return None;
+            }
+            let oid = principal::object_bytes(Asn1ObjectRef::from_ptr(object))?;
+            Some(Attribute { oid, raw })
+        }
+    })
+}
+
+pub(super) fn trusted_certificate(bag: &BagRef, trusted: &[u8]) -> bool {
+    attributes(bag).flatten().any(|a| a.oid == trusted)
+}
+
 fn attribute_fields(
-    attribute: *mut ffi::X509_ATTRIBUTE,
+    Attribute {
+        oid,
+        raw: attribute,
+    }: Attribute<'_>,
 ) -> Result<(String, Vec<u8>, Vec<u8>), ErrorStack> {
-    // SAFETY: The borrowed attribute is stable for the size query and write.
-    let encoded = der_output(|output| unsafe { ffi::i2d_X509_ATTRIBUTE(attribute, output) })?;
-    let body = next_element(&mut encoded.as_slice())
-        .ok_or_else(ErrorStack::get)?
-        .1;
-    let (tag, oid) = next_element(&mut &*body).ok_or_else(ErrorStack::get)?;
     let name = oid_string(oid).map_err(|_| ErrorStack::get())?;
     if matches!(name.as_str(), FRIENDLY_NAME | KEY_ID) {
         return Ok((name, Vec::new(), Vec::new()));
@@ -150,7 +176,7 @@ fn attribute_fields(
             ffi::i2d_ASN1_TYPE(member, output)
         })?);
     }
-    Ok((name, der(tag, oid), der(0x31, &members)))
+    Ok((name, der(0x06, oid), der(0x31, &members)))
 }
 
 fn usage_names(encoded: &[u8]) -> Result<String, ErrorStack> {
@@ -173,10 +199,10 @@ pub(super) fn der_output(encode: impl Fn(*mut *mut u8) -> c_int) -> Result<Vec<u
     if length <= 0 {
         return Err(ErrorStack::get());
     }
-    let mut bytes = vec![0; length as usize];
+    let mut bytes = Zeroizing::new(vec![0; length as usize]);
     let mut output = bytes.as_mut_ptr();
     if encode(&mut output) != length {
         return Err(ErrorStack::get());
     }
-    Ok(bytes)
+    Ok(std::mem::take(&mut *bytes))
 }

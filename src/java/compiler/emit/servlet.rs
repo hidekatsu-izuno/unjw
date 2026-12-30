@@ -64,6 +64,7 @@ pub(super) fn finish_class(
     write(
         pool,
         ClassHeader {
+            source_file: None,
             name,
             superclass: Some(superclass),
             interfaces: &[],

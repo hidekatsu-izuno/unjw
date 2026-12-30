@@ -18,7 +18,7 @@ use openssl::{
     ex_data::Index,
     ssl::{ErrorCode, NameType, Ssl, SslContext, SslContextBuilder, SslRef},
     stack::StackRef,
-    x509::{X509, X509Ref, X509StoreContext, X509StoreContextRef},
+    x509::{X509, X509Ref, X509StoreContext, X509StoreContextRef, X509VerifyResult},
 };
 use openssl_sys as ffi;
 
@@ -283,11 +283,11 @@ unsafe extern "C" fn verify(store: *mut ffi::X509_STORE_CTX, _: *mut c_void) -> 
     if store.is_null() {
         return 0;
     }
-    // SAFETY: OpenSSL owns the store context and its SSL object for the duration of this callback.
-    let result = verify_peer(unsafe { X509StoreContextRef::from_ptr(store) });
-    // SAFETY: The callback still holds the live store context.
-    unsafe { ffi::X509_STORE_CTX_set_error(store, result) };
-    c_int::from(result == ffi::X509_V_OK)
+    // SAFETY: libssl lends the non-null context exclusively to this callback.
+    let store = unsafe { X509StoreContextRef::from_ptr_mut(store) };
+    let result = verify_peer(store);
+    store.set_error(result);
+    c_int::from(result == X509VerifyResult::OK)
 }
 
 pub(super) fn handshake(store: &X509StoreContextRef) -> Option<&SslRef> {
@@ -303,8 +303,8 @@ pub(super) fn peer_leaf(store: &X509StoreContextRef) -> Option<&X509Ref> {
     }
 }
 
-fn verify_peer(store: &X509StoreContextRef) -> c_int {
-    const REJECTED: c_int = ffi::X509_V_ERR_APPLICATION_VERIFICATION;
+fn verify_peer(store: &X509StoreContextRef) -> X509VerifyResult {
+    const REJECTED: X509VerifyResult = X509VerifyResult::APPLICATION_VERIFICATION;
     let Some(ssl) = handshake(store) else {
         return REJECTED;
     };
@@ -329,7 +329,7 @@ fn verify_peer(store: &X509StoreContextRef) -> c_int {
             authentication,
         };
         return if server.verify(gate, ssl, request) {
-            ffi::X509_V_OK
+            X509VerifyResult::OK
         } else {
             REJECTED
         };
@@ -346,9 +346,9 @@ fn verify_peer(store: &X509StoreContextRef) -> c_int {
                         .as_ref()
                         .is_some_and(|endpoint| !endpoint.matches(leaf)) =>
                 {
-                    ffi::X509_V_ERR_HOSTNAME_MISMATCH
+                    super::hostname_mismatch()
                 }
-                Verdict::Accept | Verdict::AcceptVerified => ffi::X509_V_OK,
+                Verdict::Accept | Verdict::AcceptVerified => X509VerifyResult::OK,
             };
         }
         State::New => {
@@ -362,7 +362,7 @@ fn verify_peer(store: &X509StoreContextRef) -> c_int {
     }
     // SAFETY: This control takes no pointer argument and ssl is live.
     if unsafe { ffi::SSL_ctrl(ssl.as_ptr(), SET_RETRY_VERIFY, 0, ptr::null_mut()) } > 0 {
-        ffi::X509_V_OK
+        X509VerifyResult::OK
     } else {
         *state = State::Decided {
             verdict: Verdict::Reject,

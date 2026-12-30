@@ -494,8 +494,8 @@ pub struct MappingSet {
     choices: DefinitionChoices,
 }
 
-// Only built-in validators can consume packed numbers and text ranges. A
-// constraint-definition replacement must still match its linked declaration.
+// New modules also pass packed attributes to replacement validators via
+// factory-specific descriptors. Keep the original layout for older modules.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct BoundKinds {
     optional_class: bool,

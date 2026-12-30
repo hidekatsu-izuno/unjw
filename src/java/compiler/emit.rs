@@ -77,6 +77,8 @@ pub struct Options {
     pub compiler_release: JavaVersion,
     /// Retain formal parameter names in the classfile, as with `-parameters`.
     pub parameter_names: bool,
+    /// Include the SourceFile attribute unless debug information is disabled.
+    pub source_file: bool,
 }
 
 /// Preserve a name's position through the body emitter's error contexts.
@@ -129,6 +131,7 @@ pub fn compile(
         Options {
             compiler_release: release,
             parameter_names: false,
+            source_file: true,
         },
     )
 }
@@ -311,6 +314,7 @@ fn emit_sources(
                     &declarations,
                     &resolver,
                     &annotations,
+                    options.source_file,
                 )?);
             }
             UnitDeclaration::Ordinary {
@@ -337,7 +341,12 @@ fn emit_sources(
                     AnnotationTarget::Package,
                 )?;
                 let internal_name = format!("{}/package-info", name.replace('.', "/"));
-                let bytes = classfile::write_package(&internal_name, release, &annotations)?;
+                let bytes = classfile::write_package(
+                    &internal_name,
+                    release,
+                    &annotations,
+                    options.source_file,
+                )?;
                 output.push(ClassOutput {
                     internal_name,
                     source_index: source_id,
@@ -430,6 +439,7 @@ fn emit_sources(
                 &nests,
                 &private_access,
                 release,
+                options,
                 sources,
                 &mut output,
             )?;
@@ -460,6 +470,7 @@ fn write_nest(
     nests: &nesting::Nests,
     private_access: &private_access::PrivateAccess,
     release: JavaVersion,
+    options: Options,
     sources: &[Source<'_>],
     output: &mut Vec<ClassOutput>,
 ) -> Result<()> {
@@ -488,6 +499,9 @@ fn write_nest(
             }
             class.write(
                 release,
+                options.source_file.then(|| {
+                    sources[source].file_name.rsplit(['/', '\\']).next().unwrap()
+                }),
                 nest_host,
                 extended_members.as_deref().unwrap_or(nest_members),
             )
@@ -549,12 +563,14 @@ impl CompiledClass {
     fn write(
         self,
         release: JavaVersion,
+        source_file: Option<&str>,
         nest_host: Option<&str>,
         nest_members: &[String],
     ) -> Result<ClassOutput> {
         let bytes = classfile::write(
             self.pool,
             ClassHeader {
+                source_file,
                 name: &self.name,
                 superclass: Some(&self.superclass),
                 interfaces: &self.interfaces,

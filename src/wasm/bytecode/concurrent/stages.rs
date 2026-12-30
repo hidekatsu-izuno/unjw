@@ -25,6 +25,7 @@ pub(in crate::wasm::bytecode) enum Support {
     Watch,
     Invoke,
     Wrap,
+    WrapExecution,
     Cancel,
     CancelReading,
     Tick,
@@ -127,17 +128,29 @@ impl Support {
                     Some(reference),
                 )
             }
-            Self::Wrap => {
-                let exception = linker.exception(Builtin::CompletionException);
-                code.extend([
-                    W::LocalGet(0),
-                    W::RefTestNonNull(HeapType::Concrete(exception)),
-                    W::If(BlockType::Empty),
-                    W::LocalGet(0),
-                    W::Return,
-                    W::End,
-                ]);
-                exceptions::wrap_cause(exception, 0, linker, &mut code)?;
+            Self::Wrap | Self::WrapExecution => {
+                let completion = self == Self::Wrap;
+                let exception = linker.exception(if completion {
+                    Builtin::CompletionException
+                } else {
+                    Builtin::ExecutionException
+                });
+                if completion {
+                    code.extend([
+                        W::LocalGet(0),
+                        W::RefTestNonNull(HeapType::Concrete(exception)),
+                        W::If(BlockType::Empty),
+                        W::LocalGet(0),
+                        W::Return,
+                        W::End,
+                    ]);
+                }
+                if linker.classes.target_release() >= 25 {
+                    locals.extend([PAYLOAD, PAYLOAD]);
+                    wrap_failure(exception, linker, &mut code)?;
+                } else {
+                    exceptions::wrap_cause(exception, 0, linker, &mut code)?;
+                }
                 (vec![reference], Some(reference))
             }
             Self::CancelReading => {
@@ -213,6 +226,52 @@ impl Support {
         code.push(W::End);
         Ok((Signature { params, result }, Body::new(locals, code)))
     }
+}
+
+// CompletableFuture must still publish the original failure if formatting
+// its message throws. This does not change the public exception constructors.
+fn wrap_failure<R: Read + Seek>(
+    class: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let (message, suppressed) = (1, 2);
+    let text = method("java/lang/Throwable", "toString", "()Ljava/lang/String;", false, linker)?;
+    let add = method("java/lang/Throwable", "addSuppressed", "(Ljava/lang/Throwable;)V", false, linker)?;
+    code.extend([
+        W::LocalGet(0),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::StructNewDefault(class),
+        W::Call(linker.stack_capture(crate::wasm::bytecode::stack_trace::Capture::Ensure)),
+        W::Return,
+        W::End,
+        W::Block(BlockType::Empty),
+    ]);
+    exceptions::open_catch(code);
+    code.extend([W::LocalGet(0), W::Call(text), W::LocalSet(message), W::Br(2)]);
+    exceptions::close_catch(code);
+    code.extend([
+        W::LocalSet(suppressed),
+        W::Call(crate::wasm::bytecode::concat::word("", linker)),
+        W::LocalSet(message),
+        W::End,
+    ]);
+    code.extend(exceptions::new_throwable(class, W::LocalGet(0), W::LocalGet(message), true));
+    code.extend([
+        W::Call(linker.stack_capture(crate::wasm::bytecode::stack_trace::Capture::Ensure)),
+        W::LocalSet(0),
+        W::LocalGet(suppressed),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::LocalGet(suppressed),
+        W::Call(add),
+        W::End,
+        W::LocalGet(0),
+    ]);
+    Ok(())
 }
 
 // Some OpenJDK paths submit a task even to propagate an exception. Capture
@@ -308,6 +367,7 @@ pub(super) fn attach_to<R: Read + Seek>(
     ]);
     listener_kind(kind, target, linker.classes.target_release(), code);
     code.extend([
+        W::RefNull(super::EXTERN_HEAP),
         W::StructNew(node),
         W::Call(linker.import(Import::FutureAttach)),
         W::LocalGet(2),
@@ -363,7 +423,11 @@ pub(in crate::wasm::bytecode) fn attach_http_handler<R: Read + Seek>(
         } else {
             code.extend([W::LocalGet(handler), W::I32Const(HTTP_HANDLER)]);
         }
-        code.extend([W::StructNew(listener), W::LocalSet(exchange)]);
+        code.extend([
+            W::RefNull(super::EXTERN_HEAP),
+            W::StructNew(listener),
+            W::LocalSet(exchange),
+        ]);
     }
     code.extend([W::End, W::LocalGet(exchange), cast(listener)]);
     code.extend(get(listener, TARGET, exchange));
@@ -524,6 +588,7 @@ pub(super) fn pair<R: Read + Seek>(
         ]);
         listener_kind(kind, future, linker.classes.target_release(), code);
         code.extend([
+            W::RefNull(super::EXTERN_HEAP),
             W::StructNew(node),
             W::Call(linker.import(Import::FutureAttach)),
         ]);
@@ -638,6 +703,7 @@ pub(super) fn aggregate<R: Read + Seek>(
             W::LocalGet(target),
             W::LocalGet(work),
             W::I32Const(ANY_OF),
+            W::RefNull(super::EXTERN_HEAP),
             W::StructNew(node),
             W::Call(linker.import(Import::FutureAttach)),
             W::LocalGet(index),
@@ -658,6 +724,7 @@ pub(super) fn aggregate<R: Read + Seek>(
             W::LocalGet(target),
             W::RefNull(NULL_REF),
             W::I32Const(RELAY),
+            W::RefNull(super::EXTERN_HEAP),
             W::StructNew(node),
             W::Call(linker.import(Import::FutureAttach)),
             W::End,
@@ -713,6 +780,7 @@ pub(super) fn aggregate<R: Read + Seek>(
             W::LocalGet(target),
             W::LocalGet(sibling),
             W::I32Const(kind),
+            W::RefNull(super::EXTERN_HEAP),
             W::StructNew(node),
             W::Call(linker.import(Import::FutureAttach)),
         ]);

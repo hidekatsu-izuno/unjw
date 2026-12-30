@@ -15,7 +15,7 @@ pub(super) fn submit<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    nonnull(1, linker, code);
+    require_argument(1, "command", linker, code);
     let add = private_call(pool, "addWorker", ADD_WORKER, linker)?;
     let offer = virtual_call(BLOCKING_QUEUE, "offer", INSERT, linker)?;
     let remove = virtual_call(BLOCKING_QUEUE, "remove", INSERT, linker)?;

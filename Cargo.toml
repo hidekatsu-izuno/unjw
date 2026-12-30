@@ -27,6 +27,7 @@ test = false
 default = ["compiler"]
 compiler = ["wasmtime/cranelift"]
 native-runtime = []
+native-access = ["dep:unjw-native-access"]
 trace-imports = ["wasmtime/call-hook"]
 
 # A development CLI also compiles application Wasm at startup.
@@ -125,6 +126,7 @@ tokio-util = "0.7"
 unicode-bidi = "0.3.18"
 unicode-general-category = "1"
 unjw-kernels = { path = "crates/unjw-kernels" }
+unjw-native-access = { path = "crates/unjw-native-access", optional = true }
 url = "2.5"
 wasm-encoder = { version = "0.264", features = ["wasmparser"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }
@@ -143,7 +145,7 @@ zlib-rs = { version = "=0.6.9", default-features = false, features = ["std", "__
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-nix = { version = "0.32", default-features = false, features = ["feature", "fs", "hostname", "signal"] }
+nix = { version = "0.32", default-features = false, features = ["feature", "fs", "hostname", "resource", "signal"] }
 rustix = { version = "1.1", features = ["event", "fs", "net", "param", "process", "termios", "thread", "time"] }
 
 [target.'cfg(windows)'.dependencies]

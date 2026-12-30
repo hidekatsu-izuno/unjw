@@ -7,6 +7,7 @@ use crate::runtime_cli::archive::object::{Payload as _, PayloadAllocator, Payloa
 mod anchor;
 mod cert_algorithm;
 mod cert_details;
+pub(super) use cert_details::extension_is_critical;
 mod cert_path;
 mod cert_verify;
 mod crl;

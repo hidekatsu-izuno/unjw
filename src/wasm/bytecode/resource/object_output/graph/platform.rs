@@ -9,6 +9,7 @@ mod hash_maps;
 mod hash_sets;
 mod hashtables;
 mod identity_maps;
+mod linked_queues;
 mod lists;
 mod priority_queues;
 mod trees;
@@ -55,28 +56,24 @@ pub(super) fn fields<R: Read + Seek>(
     if builtin == numeric::CLASS {
         numeric::prepare_stream(target, 1, code);
     }
+    let blocking = builtin == Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::LinkedBlockingDeque);
+    if blocking {
+        // Hold the same lock across defaultWriteObject and the element sequence.
+        use crate::wasm::bytecode::concurrent::linked_blocking_deque::MUTEX;
+        field(target, MUTEX, 1, code);
+        code.extend([
+            W::LocalTee(3),
+            W::Call(virtual_call(platform::REENTRANT_LOCK, "lock", "()V", linker)?),
+        ]);
+        exceptions::open_catch(code);
+    }
     match builtin {
+        Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::LinkedBlockingQueue) => {
+            linked_queues::blocking_queue(stream, target, linker, code)
+        }
         platform::BIG_INTEGER => big_numbers::write_integer(stream, target, linker, code),
-        platform::REENTRANT_LOCK => {
-            use crate::wasm::bytecode::concurrent::{Class as Lock, locks};
-            // Keep the live lock compact. Recreate its sync object only for
-            // serialization so replacement hooks and handles see its real type.
-            let fair = linker.builtin_instance(Builtin::Concurrent(Lock::LockFairSync));
-            let nonfair = linker.builtin_instance(Builtin::Concurrent(Lock::LockNonfairSync));
-            let mut sync = Vec::new();
-            field(target, locks::FAIR, 1, &mut sync);
-            sync.push(W::If(BlockType::Result(PAYLOAD)));
-            for class in [fair, nonfair] {
-                if class == nonfair {
-                    sync.push(W::Else);
-                }
-                sync.extend([W::RefNull(crate::wasm::bytecode::link::NULL_REF), W::RefNull(crate::wasm::bytecode::link::NULL_REF)]);
-                field(target, locks::DEPTH, 1, &mut sync);
-                sync.push(W::StructNew(class));
-            }
-            sync.push(W::End);
-            write_member(sync, linker, code);
-            Ok(vec![])
+        platform::REENTRANT_LOCK | Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::LockCondition) => {
+            linked_queues::synchronizer(builtin, target, linker, code)
         }
         platform::ICC_PROFILE => {
             use crate::wasm::bytecode::{concat,link::NULL_REF};
@@ -199,6 +196,19 @@ pub(super) fn fields<R: Read + Seek>(
                 write_component(target, builtin, linker, code)?;
                 tag(stream, TC_ENDBLOCKDATA, linker, code)?;
                 return Ok(vec![PAYLOAD]);
+            }
+            use crate::wasm::bytecode::concurrent::Class as Concurrent;
+            if matches!(builtin, Builtin::Concurrent(Concurrent::LinkedBlockingDeque | Concurrent::ConcurrentLinkedDeque | Concurrent::LinkedTransferQueue)
+                | Builtin::Collections(Collection::ConcurrentLinkedQueue)) {
+                let mut locals = linked_queues::entries(stream, builtin, target, linker, code)?;
+                if blocking {
+                    let release = virtual_call(platform::REENTRANT_LOCK, "unlock", "()V", linker)?;
+                    locals.push(PAYLOAD);
+                    code.extend([W::LocalGet(3), W::Call(release), W::Return]);
+                    exceptions::close_catch(code);
+                    code.extend([W::LocalGet(3), W::Call(release), W::Throw(exceptions::TAG)]);
+                }
+                return Ok(locals);
             }
             // A writeObject that only calls defaultWriteObject still
             // terminates its custom data, even when the block is empty.

@@ -54,6 +54,11 @@ elif [[ ${1:-} == --collection-state ]]; then
     shift
     probe=DefinedCollectionStateProbe
     bodies=(Reader)
+elif [[ ${1:-} == --gatherer-state ]]; then
+    shift
+    probe=DefinedGathererStateProbe
+    bodies=(Reader)
+    release=25
 elif [[ ${1:-} == --class-file-state ]]; then
     shift
     probe=DefinedClassFileStateProbe

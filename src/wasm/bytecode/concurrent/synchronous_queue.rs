@@ -231,19 +231,25 @@ fn init<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let scratch = if fair { 2 } else { 1 };
-    let deque = linker.builtin_instance(ARRAY_DEQUE);
+    // Buffered transfers expose weakly consistent iterators over waiter nodes.
+    let storage = if buffered {
+        Builtin::Concurrent(Class::ConcurrentLinkedDeque)
+    } else {
+        ARRAY_DEQUE
+    };
+    let deque = linker.builtin_instance(storage);
     let init = linker
         .construct(
             queue,
             &MethodRef {
-                class: ARRAY_DEQUE.name().into(),
+                class: storage.name().into(),
                 name: "<init>".into(),
                 descriptor: "()V".into(),
             },
             deque,
             deque,
         )?
-        .expect("ArrayDeque constructor");
+        .expect("waiter deque constructor");
     for index in [PUTTERS, TAKERS] {
         code.extend([
             W::LocalGet(0),
@@ -688,16 +694,17 @@ fn inspect<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     const ITER: Builtin = Builtin::Collections(Collections::Iterator);
     let remove = matches!(op, Method::RemoveTransfer);
-    let snapshot = matches!(op, Method::TransferIterator);
     let cursor = if remove { 2 } else { 1 };
     let node = cursor + 1;
-    let copy = cursor + 2;
     let waiter = linker.builtin_instance(WAITER);
     let iter = virtual_call(COLLECTION, "iterator", "()Ljava/util/Iterator;", linker)?;
-    if snapshot {
-        let (deque, init) =
-            crate::wasm::bytecode::collections::constructor(class, ARRAY_DEQUE, "()V", linker)?;
-        code.extend([W::StructNewDefault(deque), W::LocalTee(copy), W::Call(init)]);
+    if matches!(op, Method::TransferIterator) {
+        field(class, PUTTERS, 0, code);
+        field(class, PUTTERS, 0, code);
+        code.extend([W::Call(iter), W::RefNull(NULL_REF)]);
+        field(class, LOCK, 0, code);
+        code.push(W::StructNew(linker.builtin_instance(Builtin::Concurrent(Class::TransferIterator))));
+        return Ok(vec![]);
     }
     if remove {
         code.extend([
@@ -723,46 +730,32 @@ fn inspect<R: Read + Seek>(
         W::Call(virtual_call(ITER, "next", TAKE, linker)?),
         W::LocalSet(node),
     ]);
-    if snapshot {
-        code.extend([W::LocalGet(copy), W::LocalGet(node)]);
+    if remove {
+        code.push(W::LocalGet(1));
+        field(waiter, ELEMENT, node, code);
         code.extend([
-            W::Call(virtual_call(COLLECTION, "add", OFFER, linker)?),
+            W::Call(virtual_call(Builtin::Object, "equals", OFFER, linker)?),
+            W::I32Eqz,
+            W::BrIf(0),
+        ]);
+        field(class, PUTTERS, 0, code);
+        code.extend([
+            W::LocalGet(node),
+            W::Call(virtual_call(COLLECTION, "remove", OFFER, linker)?),
             W::Drop,
         ]);
-    } else {
-        if remove {
-            code.push(W::LocalGet(1));
-            field(waiter, ELEMENT, node, code);
-            code.extend([
-                W::Call(virtual_call(Builtin::Object, "equals", OFFER, linker)?),
-                W::I32Eqz,
-                W::BrIf(0),
-            ]);
-            field(class, PUTTERS, 0, code);
-            code.extend([
-                W::LocalGet(node),
-                W::Call(virtual_call(COLLECTION, "remove", OFFER, linker)?),
-                W::Drop,
-            ]);
-        }
-        set(waiter, node, DELIVERED, W::I32Const(1), code);
-        if remove {
-            field(class, LOCK, 0, code);
-            code.extend([
-                W::Call(virtual_call(Builtin::Object, "notifyAll", "()V", linker)?),
-                W::I32Const(1),
-                W::Return,
-            ]);
-        }
+    }
+    set(waiter, node, DELIVERED, W::I32Const(1), code);
+    if remove {
+        field(class, LOCK, 0, code);
+        code.extend([
+            W::Call(virtual_call(Builtin::Object, "notifyAll", "()V", linker)?),
+            W::I32Const(1),
+            W::Return,
+        ]);
     }
     code.extend([W::Br(0), W::End, W::End]);
-    if snapshot {
-        // Snapshot waiter identities, not their possibly equal values.
-        field(class, PUTTERS, 0, code);
-        code.extend([W::LocalGet(copy), W::Call(iter), W::RefNull(NULL_REF)]);
-        field(class, LOCK, 0, code);
-        code.push(W::StructNew(linker.builtin_instance(Builtin::Concurrent(Class::TransferIterator))));
-    } else if remove {
+    if remove {
         code.push(W::I32Const(0));
     } else {
         field(class, PUTTERS, 0, code);
@@ -775,11 +768,11 @@ fn inspect<R: Read + Seek>(
             linker,
         )?));
     }
-    Ok(vec![PAYLOAD; if snapshot { 3 } else { 2 }])
+    Ok(vec![PAYLOAD; 2])
 }
 
-// The iterator shares the queue monitor at LOCK. Its snapshot keeps iteration
-// stable if a consumer takes an item after next() and before remove().
+// The iterator shares the queue monitor at LOCK. Retain the last waiter for
+// identity-based removal even if a consumer has taken its item.
 fn iterator_method<R: Read + Seek>(
     method: Method,
     class: u32,

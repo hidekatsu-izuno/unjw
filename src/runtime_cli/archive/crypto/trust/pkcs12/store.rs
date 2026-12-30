@@ -77,7 +77,7 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn encode(
                 } else {
                     friendly_name(&bag, name)?;
                     trusted(&bag)?;
-                    bag_der(&bag)?
+                    bag.to_der()?
                 };
                 cert_bags.extend(encoded);
             }
@@ -85,13 +85,15 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn encode(
                 let super::super::ProtectedKey::Pkcs12(key) = key else {
                     return Err(ErrorStack::get());
                 };
-                let bag = key.bag()?;
-                let bag = if bag.nid() == ffi::NID_keyBag {
-                    encrypted_key(&key.recover(None)?, password.unwrap_or_default())?
-                } else {
-                    bag
+                let bag = match key {
+                    ProtectedKey::Plain(_) => {
+                        encrypted_key(&key.recover(None)?, password.unwrap_or_default())?
+                    }
+                    ProtectedKey::Shrouded(encoded) => ProtectedKey::decode_bag(encoded)?,
                 };
-                let id = if let Some(existing) = local_key_id(&bag) {
+                let local_id = local_key_id(&bag);
+                let missing_id = local_id.is_none();
+                let id = if let Some(existing) = local_id {
                     existing
                 } else {
                     let id = entry
@@ -107,10 +109,10 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn encode(
                     if alias(&bag).is_none() {
                         friendly_name(&bag, name)?;
                     }
-                    if local_key_id(&bag).is_none() {
+                    if missing_id {
                         key_id(&bag, &id)?;
                     }
-                    bag_der(&bag)?
+                    bag.to_der()?
                 };
                 if let Some((leaf, chain)) = chain.split_first() {
                     let leaf_bag = certificate(leaf)?;
@@ -119,11 +121,11 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn encode(
                         entry.bag.as_ref().map_or(name.as_str(), |bag| &bag.alias),
                     )?;
                     key_id(&leaf_bag, &id)?;
-                    cert_bags.extend(bag_der(&leaf_bag)?);
+                    cert_bags.extend(leaf_bag.to_der()?);
                     for cert in chain {
                         if issuer_certs.insert(cert.to_der()?) {
                             let issuer = certificate(cert)?;
-                            cert_bags.extend(bag_der(&issuer)?);
+                            cert_bags.extend(issuer.to_der()?);
                         }
                     }
                 }
@@ -165,17 +167,12 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn encode(
     file.to_der()
 }
 
-fn bag_der(bag: &BagRef) -> Result<Vec<u8>, ErrorStack> {
-    // SAFETY: The bag is stable for the size query and exact-size write.
-    metadata::der_output(|output| unsafe { i2d_PKCS12_SAFEBAG(bag.as_ptr(), output) })
-}
-
 fn ordered_bag(
     bag: &BagRef,
     metadata: &Metadata,
     key_id: Option<&[u8]>,
 ) -> Result<Vec<u8>, ErrorStack> {
-    let encoded = bag_der(bag)?;
+    let encoded = bag.to_der()?;
     let (_, body) = next_element(&mut encoded.as_slice()).ok_or_else(ErrorStack::get)?;
     let mut rest = body;
     next_element(&mut rest).ok_or_else(ErrorStack::get)?;
@@ -261,7 +258,11 @@ fn replace_encrypted_contents(
     // The encrypted data packing function initialized this union arm and both fields.
     // SAFETY: The encrypted packer initialized this arm. Check each nested pointer.
     let content = unsafe {
-        let encrypted = (*safe.as_ptr()).d.encrypted.as_ref().ok_or_else(ErrorStack::get)?;
+        let encrypted = (*safe.as_ptr())
+            .d
+            .encrypted
+            .as_ref()
+            .ok_or_else(ErrorStack::get)?;
         encrypted.enc_data.as_ref().ok_or_else(ErrorStack::get)?
     };
     if content.algorithm.is_null() || content.enc_data.is_null() {

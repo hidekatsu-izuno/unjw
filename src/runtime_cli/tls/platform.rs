@@ -52,8 +52,7 @@ unsafe extern "C" fn verify(raw: *mut ffi::X509_STORE_CTX, _: *mut c_void) -> c_
     if let Some(client) = handshake(ctx).map(|ssl| ssl.is_server()) {
         return c_int::from(check(ctx, client));
     }
-    // SAFETY: this code is a valid OpenSSL verification result.
-    ctx.set_error(unsafe { X509VerifyResult::from_raw(ffi::X509_V_ERR_APPLICATION_VERIFICATION) });
+    ctx.set_error(X509VerifyResult::APPLICATION_VERIFICATION);
     0
 }
 
@@ -68,10 +67,7 @@ fn check_with(
 ) -> bool {
     let result = verify_path(ctx, evaluate);
     if result.is_none() {
-        // SAFETY: The constant is an OpenSSL-defined verification result.
-        ctx.set_error(unsafe {
-            X509VerifyResult::from_raw(ffi::X509_V_ERR_APPLICATION_VERIFICATION)
-        });
+        ctx.set_error(X509VerifyResult::APPLICATION_VERIFICATION);
     }
     result == Some(true)
 }

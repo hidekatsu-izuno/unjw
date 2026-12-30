@@ -1,5 +1,6 @@
 //! Resolve XML operands within a basic block. Only immutable parameters
 //! and names stored once in a fresh local can survive a control-flow merge.
+//! A guard with a single incoming edge needs no merge.
 use super::*;
 
 pub(super) struct Locals {
@@ -9,6 +10,8 @@ pub(super) struct Locals {
     stable: BTreeMap<u16, Binding>,
     single_store: HashSet<u16>,
     entries: HashSet<usize>,
+    guards: HashSet<usize>,
+    pending: HashMap<usize, BTreeMap<u16, Binding>>,
     block: usize,
 }
 
@@ -23,10 +26,17 @@ impl Locals {
         }
         let mut stable = current.clone();
         let mut entries = HashSet::new();
+        let mut guards = HashSet::new();
         let mut assigned = HashSet::new();
         let mut single_store = HashSet::new();
-        for (_, op) in ops {
-            entries.extend(op.targets());
+        for (pc, op) in ops {
+            for target in op.targets() {
+                if !entries.insert(target) {
+                    guards.remove(&target);
+                } else if target > *pc && matches!(op, Op::Branch { .. }) {
+                    guards.insert(target);
+                }
+            }
             if let Op::Store(_, index) | Op::Increment(index, _) = op {
                 stable.remove(index);
                 // A parameter slot can retain its initial value on another path.
@@ -39,7 +49,16 @@ impl Locals {
                 }
             }
         }
-        entries.extend(method.code.as_ref()?.handlers.iter().map(|h| h.target));
+        for handler in &method.code.as_ref()?.handlers {
+            entries.insert(handler.target);
+            guards.remove(&handler.target);
+        }
+        // Only the branch reaches this instruction. In particular, a
+        // preceding throw/return cannot supply another value for a reused slot.
+        guards.retain(|target| {
+            let i = ops.partition_point(|(pc, _)| pc < target);
+            i > 0 && matches!(ops[i - 1].1, Op::Throw | Op::Return(_))
+        });
         Some(Self {
             arity: current.len(),
             constants: HashMap::new(),
@@ -47,6 +66,8 @@ impl Locals {
             stable,
             single_store,
             entries,
+            guards,
+            pending: HashMap::new(),
             block: 0,
         })
     }
@@ -84,11 +105,16 @@ impl Locals {
     pub(super) fn before<'a>(&mut self, ops: &'a [(usize, Op)], i: usize) -> &'a [(usize, Op)] {
         let (pc, op) = &ops[i];
         if self.entries.contains(pc) || (i > 0 && ops[i - 1].1.ends_block()) {
-            self.current.clear();
+            self.current = self.pending.remove(pc).unwrap_or_default();
             self.block = i;
         }
         let before = &ops[self.block..i];
         match op {
+            Op::Branch { target, .. } if self.guards.contains(target) => {
+                // The next instruction starts a fresh block in either case.
+                self.pending
+                    .insert(*target, std::mem::take(&mut self.current));
+            }
             Op::Store(_, slot) => {
                 let mut stack = before;
                 let value = match before.last() {

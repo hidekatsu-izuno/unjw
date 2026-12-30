@@ -750,6 +750,7 @@ pub(super) struct InnerClass {
 }
 
 pub(super) struct ClassHeader<'a> {
+    pub(super) source_file: Option<&'a str>,
     pub(super) name: &'a str,
     pub(super) superclass: Option<&'a str>,
     pub(super) interfaces: &'a [String],
@@ -911,7 +912,8 @@ pub(super) fn write(
     let deprecated = is_deprecated(class.visible_annotations);
     put(
         &mut header,
-        u16::from(class.signature.is_some())
+        u16::from(class.source_file.is_some())
+            + u16::from(class.signature.is_some())
             + u16::from(class.record.is_some())
             + u16::from(class.permits.is_some())
             + u16::from(!class.inner_classes.is_empty())
@@ -927,6 +929,9 @@ pub(super) fn write(
             + class.type_annotations.map_or(0, type_annotation_count)
             + u16::from(!pool.bootstraps.is_empty()),
     );
+    if let Some(name) = class.source_file {
+        write_source_file(&mut header, &mut pool, name)?;
+    }
     write_declaration_attributes(
         &mut header,
         &mut pool,
@@ -1061,6 +1066,7 @@ pub(super) fn write_package(
     name: &str,
     release: super::JavaVersion,
     annotations: &Declarations,
+    source_file: bool,
 ) -> Result<Vec<u8>> {
     use crate::java::classfile::{ABSTRACT, INTERFACE, SYNTHETIC};
 
@@ -1073,9 +1079,12 @@ pub(super) fn write_package(
     header.extend([0; 6]);
     put(
         &mut header,
-        1 + declaration_attribute_count(&annotations.visible, &annotations.invisible, false),
+        u16::from(source_file)
+            + declaration_attribute_count(&annotations.visible, &annotations.invisible, false),
     );
-    write_source_file(&mut header, &mut pool, "package-info.java")?;
+    if source_file {
+        write_source_file(&mut header, &mut pool, "package-info.java")?;
+    }
     write_declaration_attributes(
         &mut header,
         &mut pool,
@@ -1093,6 +1102,7 @@ pub(super) fn write_module(
     packages: &[u16],
     main_class: Option<&str>,
     annotations: &Declarations,
+    source_file: bool,
 ) -> Result<Vec<u8>> {
     let mut header = Vec::new();
     put(&mut header, crate::java::classfile::MODULE);
@@ -1101,11 +1111,14 @@ pub(super) fn write_module(
     header.extend([0; 8]);
     put(
         &mut header,
-        2 + u16::from(!packages.is_empty())
+        1 + u16::from(source_file)
+            + u16::from(!packages.is_empty())
             + u16::from(main_class.is_some())
             + declaration_attribute_count(&annotations.visible, &annotations.invisible, false),
     );
-    write_source_file(&mut header, &mut pool, "module-info.java")?;
+    if source_file {
+        write_source_file(&mut header, &mut pool, "module-info.java")?;
+    }
     write_declaration_attributes(
         &mut header,
         &mut pool,

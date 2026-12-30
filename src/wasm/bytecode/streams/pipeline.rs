@@ -222,7 +222,7 @@ impl Helper {
             Self::GatherComposition => return gatherer::compose(linker),
             Self::GatherSingleton(kind) => {
                 let class = instance(kind, linker);
-                let global = linker.global(Value::Ref(class));
+                let global = linker.builtin_global(kind.name(), Value::Ref(class));
                 return Ok((
                     Signature { params: vec![], result: Some(Value::Ref(class)) },
                     super::super::resource::singleton(class, global, []),

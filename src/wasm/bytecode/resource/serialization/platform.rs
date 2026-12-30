@@ -80,8 +80,22 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
         | (Builtin::ZonedDateTime(TimeClass::TickClock), "tickNanos") => 0,
         (Builtin::ZonedDateTime(TimeClass::FixedClock), "instant")
         | (Builtin::ZonedDateTime(TimeClass::TickClock | TimeClass::OffsetClock), "baseClock") => 1,
-        (Builtin::Concurrent(Atomic::AtomicBoolean), "value") => 0,
-        (Builtin::Concurrent(Atomic::MapSegment), "loadFactor") => 4,
+        (Builtin::Concurrent(Atomic::AtomicBoolean | Atomic::AtomicInteger), "value") => 0,
+        (Builtin::Concurrent(Atomic::LinkedBlockingQueue), "capacity") => {
+            crate::wasm::bytecode::concurrent::blocking_queue::CAPACITY
+        }
+        (Builtin::Concurrent(Atomic::MapSegment), "loadFactor") => 5,
+        (Builtin::Concurrent(Atomic::LockCondition), "this$0") => 0,
+        (Builtin::Concurrent(Atomic::LinkedBlockingDeque), field) => {
+            use crate::wasm::bytecode::concurrent::linked_blocking_deque as deque;
+            match field {
+                "capacity" => deque::CAPACITY,
+                "lock" => deque::MUTEX,
+                "notEmpty" => deque::NOT_EMPTY,
+                "notFull" => deque::NOT_FULL,
+                _ => return None,
+            }
+        }
         (Builtin::Concurrent(Atomic::QueuedSynchronizer), "state") => {
             crate::wasm::bytecode::concurrent::locks::DEPTH
         }
@@ -596,6 +610,37 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             true,
         ),
         lambda::PROXY => (8025925345765570181, lambda::FIELDS, false),
+        Concurrent(Atomic::AtomicInteger) => (6214790243416807050, &[("value", "I")], false),
+        Concurrent(Atomic::LinkedBlockingQueue) => (
+            -6903933977591709194,
+            &[
+                ("capacity", "I"),
+                ("count", "Ljava/util/concurrent/atomic/AtomicInteger;"),
+                ("notEmpty", "Ljava/util/concurrent/locks/Condition;"),
+                ("notFull", "Ljava/util/concurrent/locks/Condition;"),
+                ("putLock", "Ljava/util/concurrent/locks/ReentrantLock;"),
+                ("takeLock", "Ljava/util/concurrent/locks/ReentrantLock;"),
+            ],
+            true,
+        ),
+        Concurrent(Atomic::LinkedBlockingDeque) => (
+            -387911632671998426,
+            &[
+                ("capacity", "I"),
+                ("lock", "Ljava/util/concurrent/locks/ReentrantLock;"),
+                ("notEmpty", "Ljava/util/concurrent/locks/Condition;"),
+                ("notFull", "Ljava/util/concurrent/locks/Condition;"),
+            ],
+            true,
+        ),
+        Concurrent(Atomic::LockCondition) => (
+            1173984872572414699,
+            &[("this$0", "Ljava/util/concurrent/locks/AbstractQueuedSynchronizer;")],
+            false,
+        ),
+        Concurrent(Atomic::LinkedTransferQueue) => (-3223113410248163686, &[], true),
+        Concurrent(Atomic::ConcurrentLinkedDeque) => (876323262645176354, &[], true),
+        Collections(Collection::ConcurrentLinkedQueue) => (196745693267521676, &[], true),
         Concurrent(Atomic::AtomicBoolean) => (4654671469794556979, &[("value", "I")], false),
         Concurrent(Atomic::LongAccumulatorProxy) => (
             7249069246863182397,

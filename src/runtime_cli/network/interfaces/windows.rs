@@ -13,12 +13,14 @@ use windows_sys::Win32::{
         IpHelper::{
             ConvertInterfaceLuidToNameW, FreeMibTable, GetAnycastIpAddressTable, GetIfEntry2,
             GetIfTable2, GetUnicastIpAddressTable, IF_TYPE_SOFTWARE_LOOPBACK,
-            MIB_ANYCASTIPADDRESS_TABLE, MIB_IF_ROW2, MIB_IF_TABLE2, MIB_UNICASTIPADDRESS_TABLE,
+            MIB_ANYCASTIPADDRESS_ROW, MIB_ANYCASTIPADDRESS_TABLE, MIB_IF_ROW2, MIB_IF_TABLE2,
+            MIB_UNICASTIPADDRESS_ROW, MIB_UNICASTIPADDRESS_TABLE,
         },
-        Ndis::{IfOperStatusUp, NET_IF_ACCESS_POINT_TO_POINT, NET_IF_ADMIN_STATUS_UP},
+        Ndis::{IfOperStatusUp, NET_IF_ACCESS_POINT_TO_POINT, NET_IF_ADMIN_STATUS_UP, NET_LUID_LH},
     },
     Networking::WinSock::{
-        AF_INET, AF_INET6, AF_UNSPEC, IpDadStateDeprecated, IpDadStatePreferred, SOCKADDR_INET,
+        ADDRESS_FAMILY, AF_INET, AF_INET6, AF_UNSPEC, IpDadStateDeprecated, IpDadStatePreferred,
+        SOCKADDR_INET,
     },
 };
 
@@ -29,23 +31,57 @@ use super::{
 
 struct Table<T>(*mut T);
 
-impl<T> Table<T> {
-    fn load(fetch: impl FnOnce(*mut *mut T) -> u32) -> io::Result<Self> {
-        let mut table = ptr::null_mut();
-        status(fetch(&mut table))?;
-        if table.is_null() {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        Ok(Self(table))
-    }
+// Keep each IP Helper getter, table type and row layout together. Callers
+// cannot mix a length from one allocation with a pointer into another.
+macro_rules! ip_table {
+    ($table:ty, $row:ty, $get:ident $(, $family:ident)?) => {
+        impl Table<$table> {
+            fn load($($family: ADDRESS_FAMILY)?) -> io::Result<Self> {
+                let mut table: *mut $table = ptr::null_mut();
+                // SAFETY: The getter receives its own matching out pointer.
+                status(unsafe { $get($($family,)? &mut table) })?;
+                if table.is_null() {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                Ok(Self(table))
+            }
 
-    /// # Safety
-    /// The caller must supply an aligned, initialized array of count rows of R
-    /// allocated by IP Helper in this table, fitting in isize::MAX bytes.
-    unsafe fn rows<R>(&self, count: u32, first: *const R) -> &[R] {
-        // SAFETY: The caller guarantees an IP Helper array of count rows owned by self.
-        unsafe { slice::from_raw_parts(first, count as usize) }
-    }
+            fn rows(&self) -> io::Result<&[$row]> {
+                // SAFETY: IP Helper owns a header and NumEntries initialized
+                // rows in a single allocation, released only by Table::drop.
+                unsafe {
+                    let count = (*self.0).NumEntries as usize;
+                    if count == 0 {
+                        return Ok(&[]);
+                    }
+                    if count > isize::MAX as usize / size_of::<$row>() {
+                        return Err(io::ErrorKind::InvalidData.into());
+                    }
+                    let first: *const [$row; 1] = &raw const (*self.0).Table;
+                    Ok(slice::from_raw_parts(first.cast::<$row>(), count))
+                }
+            }
+        }
+    };
+}
+
+ip_table!(MIB_IF_TABLE2, MIB_IF_ROW2, GetIfTable2);
+ip_table!(
+    MIB_UNICASTIPADDRESS_TABLE,
+    MIB_UNICASTIPADDRESS_ROW,
+    GetUnicastIpAddressTable,
+    family
+);
+ip_table!(
+    MIB_ANYCASTIPADDRESS_TABLE,
+    MIB_ANYCASTIPADDRESS_ROW,
+    GetAnycastIpAddressTable,
+    family
+);
+
+fn luid(id: &NET_LUID_LH) -> u64 {
+    // SAFETY: Both union representations contain one initialized u64.
+    unsafe { id.Value }
 }
 
 impl<T> Drop for Table<T> {
@@ -65,46 +101,30 @@ fn status(code: u32) -> io::Result<()> {
 
 pub(super) fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
     let family = if ipv4_only { AF_INET } else { AF_UNSPEC };
-    // SAFETY: load supplies writable storage for a MIB_IF_TABLE2 pointer.
-    let adapters = Table::<MIB_IF_TABLE2>::load(|table| unsafe { GetIfTable2(table) })?;
-    // SAFETY: load supplies the matching out pointer and family is valid.
-    let unicast = Table::<MIB_UNICASTIPADDRESS_TABLE>::load(|table| unsafe {
-        GetUnicastIpAddressTable(family, table)
-    })?;
-    // SAFETY: load supplies the matching out pointer and family is valid.
-    let anycast = Table::<MIB_ANYCASTIPADDRESS_TABLE>::load(|table| unsafe {
-        GetAnycastIpAddressTable(family, table)
-    })?;
+    let adapters = Table::<MIB_IF_TABLE2>::load()?;
+    let unicast = Table::<MIB_UNICASTIPADDRESS_TABLE>::load(family)?;
+    let anycast = Table::<MIB_ANYCASTIPADDRESS_TABLE>::load(family)?;
     let mut addresses = HashMap::<u64, Vec<Binding>>::new();
-    // SAFETY: The table wrappers retain the backing memory for all row slices.
-    let unicast_rows =
-        unsafe { unicast.rows((*unicast.0).NumEntries, &raw const (*unicast.0).Table[0]) };
-    for entry in unicast_rows {
+    for entry in unicast.rows()? {
         if entry.DadState == IpDadStatePreferred || entry.DadState == IpDadStateDeprecated {
             let address = binding(&entry.Address, Some(entry.OnLinkPrefixLength))?;
             addresses
-                // SAFETY: The table initializes all 64 bits of the LUID union.
-                .entry(unsafe { entry.InterfaceLuid.Value })
+                .entry(luid(&entry.InterfaceLuid))
                 .or_default()
                 .push(address);
         }
     }
-    // SAFETY: Both fields come from the same live anycast allocation.
-    let anycast_rows =
-        unsafe { anycast.rows((*anycast.0).NumEntries, &raw const (*anycast.0).Table[0]) };
-    for entry in anycast_rows {
+    for entry in anycast.rows()? {
         let address = binding(&entry.Address, None)?;
         addresses
-            // SAFETY: The table initializes all 64 bits of the LUID union.
-            .entry(unsafe { entry.InterfaceLuid.Value })
+            .entry(luid(&entry.InterfaceLuid))
             .or_default()
             .push(address);
     }
 
-    // SAFETY: Both fields come from the same live adapter allocation.
-    let rows =
-        unsafe { adapters.rows((*adapters.0).NumEntries, &raw const (*adapters.0).Table[0]) };
-    rows.iter()
+    adapters
+        .rows()?
+        .iter()
         .map(|row| {
             let mut name = row.Description;
             name.fill(0);
@@ -113,8 +133,7 @@ pub(super) fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>>
                 ConvertInterfaceLuidToNameW(&row.InterfaceLuid, name.as_mut_ptr(), name.len())
             })?;
             let mut bindings = addresses
-                // SAFETY: This adapter row contains an initialized 64-bit LUID.
-                .remove(&unsafe { row.InterfaceLuid.Value })
+                .remove(&luid(&row.InterfaceLuid))
                 .unwrap_or_default();
             // OpenJDK inserts the address-table entries at the head of the list.
             bindings.reverse();

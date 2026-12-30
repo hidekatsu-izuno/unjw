@@ -199,7 +199,7 @@ fn templates<R: Read + Seek>(
                 let plan = if registry.contains(&a.descriptor) {
                     custom::message(a, &bundles, ty, l.classes.target_release())
                 } else {
-                    Some(rules::message(a, ty, &bundles))
+                    Some(rules::message(a, ty, &bundles, true))
                 };
                 let Some((raw, text)) = plan else { continue };
                 c.extend([

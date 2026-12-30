@@ -3345,7 +3345,7 @@ impl Method {
             Self::LineSeparator => {
                 let string = linker.runtime_string();
                 let chars = linker.classes.load("[C")?;
-                let value = linker.global(Value::Ref(string));
+                let value = linker.builtin_global("java/lang/System/lineSeparator", Value::Ref(string));
                 code.extend([
                     W::GlobalGet(value),
                     W::RefIsNull,

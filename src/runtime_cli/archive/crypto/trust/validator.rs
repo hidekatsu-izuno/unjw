@@ -62,16 +62,19 @@ unsafe extern "C" {
     fn X509_policy_tree_free(tree: *mut c_void);
 }
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime) -> Result<()> {
+pub(super) fn link<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::CertificatePathValidateAnchors.name(),
         move |mut caller: Caller<'_, T>,
-         path: GuestArray,
-         anchors: GuestArray,
-         named: GuestArray,
-         millis: i64,
-         revocation: i32| {
+              path: GuestArray,
+              anchors: GuestArray,
+              named: GuestArray,
+              millis: i64,
+              revocation: i32| {
             let rules = super::restrictions(runtime(caller.data_mut()));
             validate_guest(
                 &mut caller,
@@ -127,7 +130,12 @@ fn validate_guest<T>(
     }
     if let Some(rules) = rules {
         for (index, cert) in certificates.iter().enumerate().rev() {
-            if !rules.certificates.permits(cert, millis, super::tls::certificates::Usage::Generic, false) {
+            if !rules.certificates.permits(
+                cert,
+                millis,
+                super::tls::certificates::Usage::Generic,
+                false,
+            ) {
                 return Ok((status::ALGORITHM_CONSTRAINED, index as i32, -1, None));
             }
         }
@@ -288,22 +296,19 @@ unsafe extern "C" fn check_external_anchor(ok: i32, context: *mut ffi::X509_STOR
     if ok != 0 {
         return ok;
     }
-    // SAFETY: OpenSSL invokes this callback on the live context configured above.
-    // Its ex-data slot contains a pointer to the borrowed anchor state.
-    let Some(external) = (unsafe {
-        ffi::X509_STORE_CTX_get_ex_data(context, APP_DATA)
-            .cast::<ExternalAnchor>()
-            .as_ref()
-    }) else {
-        return 0;
-    };
-    // SAFETY: the callback context is live for all of these read-only queries.
-    let (depth, error) = unsafe {
+    // SAFETY: The private verification context is live and APP_DATA
+    // was set to its ExternalAnchor before the callback was installed.
+    let (context, index) = unsafe {
         (
-            ffi::X509_STORE_CTX_get_error_depth(context),
-            ffi::X509_STORE_CTX_get_error(context),
+            openssl::x509::X509StoreContextRef::from_ptr(context),
+            openssl::ex_data::Index::<X509StoreContext, ExternalAnchor>::from_raw(APP_DATA),
         )
     };
+    let Some(external) = context.ex_data(index) else {
+        return 0;
+    };
+    let depth = context.error_depth() as i32;
+    let error = context.error().as_raw();
     // Java obtains the external anchor's name and verification key out of band.
     // Apply certificate constraints from the supplied path itself.
     let anchor_constraints = depth == external.depth
@@ -324,10 +329,7 @@ unsafe extern "C" fn check_external_anchor(ok: i32, context: *mut ffi::X509_STOR
 }
 
 fn has_name_constraints(certificate: &X509Ref) -> bool {
-    // SAFETY: the certificate is live and this call only searches its extensions.
-    unsafe {
-        ffi::X509_get_ext_by_NID(certificate.as_ptr(), Nid::NAME_CONSTRAINTS.as_raw(), -1) >= 0
-    }
+    super::cert_details::extension_index(certificate, Nid::NAME_CONSTRAINTS.as_raw()) >= 0
 }
 
 fn check_collapsed_policy(

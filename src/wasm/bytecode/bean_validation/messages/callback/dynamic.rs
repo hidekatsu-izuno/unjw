@@ -310,13 +310,9 @@ pub(super) fn emit<R: Read + Seek>(
             W::I32And,
             W::If(EMPTY),
             W::LocalGet(CURRENT),
-            W::RefIsNull,
-            W::If(BlockType::Result(PAYLOAD)),
-            W::Call(concat::word("", l)),
-            W::Else,
-            W::LocalGet(CURRENT),
-            W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
-            W::End,
+        ]);
+        super::super::interpolation::coerce_text(CURRENT, l, c)?;
+        c.extend([
             W::Br(1),
             W::End,
             W::LocalGet(INPUT),
@@ -448,15 +444,9 @@ fn expression<R: Read + Seek>(
             l,
         )?),
         W::LocalTee(TMP),
-        W::RefIsNull,
-        W::If(BlockType::Result(PAYLOAD)),
-        W::Call(concat::word("", l)),
-        W::Else,
-        W::LocalGet(TMP),
-        W::Call(virtual_call(Builtin::Object, "toString", STRING, l)?),
-        W::End,
-        W::Br(3),
     ]);
+    super::super::interpolation::coerce_text(TMP, l, c)?;
+    c.push(W::Br(3));
     exceptions::close_catch(c);
     c.push(W::LocalTee(TMP));
     let runtime = l.classes.load_builtin(Builtin::RuntimeException);

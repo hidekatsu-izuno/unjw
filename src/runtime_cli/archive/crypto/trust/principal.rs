@@ -5,7 +5,6 @@ type Aliases = std::collections::HashMap<String, String>;
 type AliasTable = std::sync::Mutex<Aliases>;
 
 use std::{
-    ffi::c_char,
     fmt::Write,
     sync::{Arc, OnceLock},
 };
@@ -292,55 +291,29 @@ fn tlv<'a>(input: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
     Some((tag, data))
 }
 
-pub(super) fn der_oid(value: &[u8]) -> Option<String> {
-    use foreign_types::ForeignType;
-    use openssl::asn1::Asn1Object;
-    use openssl_sys as ffi;
-    use std::{ffi::c_long, ptr};
+pub(super) fn oid_content(value: &[u8]) -> Option<String> {
+    // Preserve the OBJ_obj2txt limit for certificate names and policies.
+    super::cert_algorithm::checked_oid(value, 586)
+}
 
-    unsafe extern "C" {
-        fn d2i_ASN1_OBJECT(
-            output: *mut *mut ffi::ASN1_OBJECT,
-            input: *mut *const u8,
-            length: c_long,
-        ) -> *mut ffi::ASN1_OBJECT;
+// openssl provides as_slice only on owned Asn1Object, not Asn1ObjectRef.
+pub(super) fn object_bytes(oid: &Asn1ObjectRef) -> Option<&[u8]> {
+    // SAFETY: OBJ_get0_data and OBJ_length refer to the same immutable
+    // object. The returned slice cannot outlive the borrowed identifier.
+    unsafe {
+        let len = openssl_sys::OBJ_length(oid.as_ptr());
+        let data = openssl_sys::OBJ_get0_data(oid.as_ptr());
+        if len == 0 || len > isize::MAX as usize || data.is_null() {
+            return None;
+        }
+        Some(std::slice::from_raw_parts(data, len))
     }
-    let len = c_long::try_from(value.len()).ok()?;
-    let mut input = value.as_ptr();
-    // SAFETY: the pointer and length describe a complete, readable DER value.
-    let object = unsafe { d2i_ASN1_OBJECT(ptr::null_mut(), &mut input, len) };
-    if object.is_null() {
-        let _ = openssl::error::ErrorStack::get();
-        return None;
-    }
-    // SAFETY: OpenSSL transferred ownership of this object.
-    let object = unsafe { Asn1Object::from_ptr(object) };
-    if input != value.as_ptr().wrapping_add(value.len()) {
-        return None;
-    }
-    numeric_oid(&object).ok()
 }
 
 pub(super) fn numeric_oid(oid: &Asn1ObjectRef) -> Result<String> {
-    // SAFETY: First ask OpenSSL for the full length of the dotted representation.
-    let length = unsafe { openssl_sys::OBJ_obj2txt(std::ptr::null_mut(), 0, oid.as_ptr(), 1) };
-    wasmtime::ensure!(length > 0, "invalid X.500 attribute OID");
-    let capacity = length
-        .checked_add(1)
-        .context("X.500 attribute OID is too long")?;
-    let mut bytes = vec![0; capacity as usize];
-    // SAFETY: The writable buffer includes space for the terminator.
-    let written = unsafe {
-        openssl_sys::OBJ_obj2txt(
-            bytes.as_mut_ptr().cast::<c_char>(),
-            capacity,
-            oid.as_ptr(),
-            1,
-        )
-    };
-    wasmtime::ensure!(written == length, "invalid X.500 attribute OID length");
-    bytes.pop();
-    Ok(String::from_utf8(bytes)?)
+    object_bytes(oid)
+        .and_then(oid_content)
+        .context("invalid X.500 attribute OID")
 }
 
 pub(in crate::runtime_cli::archive) fn validate_dn(text: &str) -> bool {
@@ -557,6 +530,15 @@ mod tests {
 
     #[test]
     fn der_oid_requires_one_complete_numeric_identifier() {
+        fn der_oid(mut value: &[u8]) -> Option<String> {
+            let (6, body) = super::super::cert_path::next_element(&mut value)? else {
+                return None;
+            };
+            if !value.is_empty() {
+                return None;
+            }
+            oid_content(body)
+        }
         let cn = [6, 3, 0x55, 4, 3];
         assert_eq!(der_oid(&cn).as_deref(), Some("2.5.4.3"));
         assert_eq!(der_oid(&[6, 2, 0x81, 0x34]).as_deref(), Some("2.100"));
@@ -567,6 +549,21 @@ mod tests {
         assert!(der_oid(&[6, 1, 0x81]).is_none());
         assert!(der_oid(&[6, 1, 42, 0]).is_none());
         assert!(der_oid(&[4, 1, 42]).is_none());
+        assert!(oid_content(&[0x80, 0]).is_none());
+        assert!(oid_content(&[42, 0x80, 0]).is_none());
+        assert!(oid_content(&[42; 586]).is_some());
+        assert!(oid_content(&[42; 587]).is_none());
+        for (first, expected) in [
+            (0, "0.0"),
+            (39, "0.39"),
+            (40, "1.0"),
+            (79, "1.39"),
+            (80, "2.0"),
+        ] {
+            assert_eq!(oid_content(&[first]).as_deref(), Some(expected));
+        }
+        let wide = [0x81, 128, 128, 128, 128, 128, 128, 128, 128, 0];
+        assert_eq!(oid_content(&wide).as_deref(), Some("2.9223372036854775728"));
         // A failed decode must not poison later operations on this thread.
         assert!(openssl::error::ErrorStack::get().errors().is_empty());
     }

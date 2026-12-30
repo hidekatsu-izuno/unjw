@@ -9,6 +9,20 @@ enum Comparison {
     Ge,
 }
 use Comparison::*;
+const COMPARISONS: &[(&str, Comparison)] = &[
+    ("==", Eq),
+    ("!=", Ne),
+    ("<=", Le),
+    (">=", Ge),
+    ("<", Lt),
+    (">", Gt),
+    ("eq", Eq),
+    ("ne", Ne),
+    ("lt", Lt),
+    ("le", Le),
+    ("gt", Gt),
+    ("ge", Ge),
+];
 impl Comparison {
     fn constant(self, left: i64, right: i64) -> bool {
         match self {
@@ -34,14 +48,10 @@ impl Comparison {
 
 use super::super::quoted::whole as quoted;
 
-use crate::wasm::bytecode::{
-    bean_validation::index::{EL_LEFT, EL_RIGHT, TEMP},
-    exceptions,
-};
+use crate::wasm::bytecode::bean_validation::index::{EL_LEFT, EL_RIGHT, TEMP};
 
 #[derive(PartialEq)]
 pub(super) struct Choice {
-    original: String,
     test: Test,
     yes: Term,
     no: Term,
@@ -66,6 +76,8 @@ enum Source {
     Current(String),
     Attribute(Bound),
     Path(property::Property),
+    Concatenated(Template),
+    Formatted(formatter::Format),
 }
 
 #[derive(PartialEq)]
@@ -126,6 +138,36 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn conditional(
     None
 }
 
+// Share token boundaries with formatter arguments. Quoted text, nested
+// choices and property subscripts may themselves contain +=.
+pub(in crate::wasm::bytecode::bean_validation::messages) fn concat_operands(
+    text: &str,
+) -> Option<Vec<&str>> {
+    if !text.contains("+=") {
+        return None;
+    }
+    let mut parts = Vec::new();
+    let mut start = 0;
+    for (i, ch) in top(text) {
+        if ch == '+' && text[i..].starts_with("+=") {
+            parts.push(&text[start..i]);
+            start = i + 2;
+        }
+    }
+    if start == 0 {
+        return None;
+    }
+    // Relational and logical operators have lower precedence. Leave
+    // them to the predicate parser, which can recurse on either side.
+    if split(text, COMPARISONS).is_some()
+        || split(text, &[("||", ()), ("&&", ()), ("or", ()), ("and", ())]).is_some()
+    {
+        return None;
+    }
+    parts.push(&text[start..]);
+    Some(parts)
+}
+
 fn split<'a, T: Copy>(text: &'a str, ops: &[(&str, T)]) -> Option<(&'a str, T, &'a str)> {
     for (i, _) in top(text) {
         let (left, tail) = text.split_at(i);
@@ -153,15 +195,18 @@ fn source(
     ty: &str,
     attrs: &[(&str, String)],
     annotation: &TemplateAnnotation<'_>,
+    depth: u8,
 ) -> Option<Source> {
     if key == "validatedValue" {
         Some(Source::Current(ty.into()))
+    } else if let Some(call) = formatter::Format::parse(key, attrs, annotation, ty, depth + 1) {
+        Some(Source::Formatted(call))
     } else if let Some((_, value)) = attrs.iter().find(|(name, _)| *name == key)
         && let Some(bound) = annotation.bound(key, value)
     {
         Some(Source::Attribute(bound))
     } else {
-        property::Property::parse(key, ty, attrs, annotation).map(Source::Path)
+        property::Property::parse_at(key, ty, attrs, annotation, depth).map(Source::Path)
     }
 }
 
@@ -199,23 +244,7 @@ fn test(
             .find(|(name, _)| *name == key)
             .map(|(_, s)| s.as_str())
     };
-    if let Some((left, op, right)) = split(
-        text,
-        &[
-            ("==", Eq),
-            ("!=", Ne),
-            ("<=", Le),
-            (">=", Ge),
-            ("<", Lt),
-            (">", Gt),
-            ("eq", Eq),
-            ("ne", Ne),
-            ("lt", Lt),
-            ("le", Le),
-            ("gt", Gt),
-            ("ge", Ge),
-        ],
-    ) {
+    if let Some((left, op, right)) = split(text, COMPARISONS) {
         let number = |key: &str| arithmetic::number(key, attrs, annotation, ty, depth + 1);
         if let (Some(a), Some(b)) = (number(left), number(right)) {
             if let (arithmetic::NumberExpr::Constant(a), arithmetic::NumberExpr::Constant(b)) =
@@ -328,7 +357,14 @@ fn test(
                 return Some(Test::Numeric(op, Box::new(pair)));
             }
         };
-        return Some(Test::Check(source(left, ty, attrs, annotation)?, p));
+        let input = if left.contains("+=")
+            && let Some(Term::Concat(parts)) = parse(left, attrs, annotation, ty, depth + 1)
+        {
+            Source::Concatenated(parts)
+        } else {
+            source(left, ty, attrs, annotation, depth)?
+        };
+        return Some(Test::Check(input, p));
     }
     if let Some(inner) = text.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
         return test(inner, attrs, annotation, ty, depth + 1);
@@ -361,7 +397,7 @@ fn test(
             return Some(Test::Constant(false));
         }
         return Some(Test::Check(
-            source(inner, ty, attrs, annotation)?,
+            source(inner, ty, attrs, annotation, depth)?,
             Predicate::Empty,
         ));
     }
@@ -374,7 +410,7 @@ fn test(
         "true" => Some(Test::Constant(true)),
         "false" | "null" => Some(Test::Constant(false)),
         _ => Some(Test::Check(
-            source(text, ty, attrs, annotation)?,
+            source(text, ty, attrs, annotation, depth)?,
             Predicate::Truth,
         )),
     }
@@ -405,8 +441,9 @@ pub(super) fn parse(
     if let Some(s) = quoted(text) {
         return Some(Term::Literal(s.into()));
     }
-    if let Some(path) = property::Property::parse(text, ty, attrs, annotation) {
-        return Some(Term::Property(path));
+    if property::Property::is_path(text) {
+        return property::Property::parse_at(text, ty, attrs, annotation, depth)
+            .map(Term::Property);
     }
     if let Some(call) = formatter::Format::parse(text, attrs, annotation, ty, depth + 1) {
         return Some(Term::Format(call));
@@ -420,16 +457,11 @@ pub(super) fn parse(
         // EL string concatenation binds less tightly than arithmetic.
         // Parse all operands before emitting code, so an unknown operand
         // leaves the complete expression intact without calling getters.
-        let mut start = 0;
-        let mut parts = Template::default();
-        for (i, ch) in top(text) {
-            if ch == '+' && text[i..].starts_with("+=") {
-                parts.push(branch(&text[start..i])?);
-                start = i + 2;
+        if let Some(operands) = concat_operands(text) {
+            let mut parts = Template::default();
+            for operand in operands {
+                parts.push(branch(operand)?);
             }
-        }
-        if start != 0 {
-            parts.push(branch(&text[start..])?);
             return Some(Term::Concat(parts));
         }
         if text == "null" {
@@ -447,7 +479,6 @@ pub(super) fn parse(
         return branch(if value { yes } else { no });
     }
     Some(Term::Choice(Box::new(Choice {
-        original: format!("${{{expr}}}"),
         test: predicate,
         yes: branch(yes)?,
         no: branch(no)?,
@@ -487,22 +518,16 @@ impl ArgumentTest {
 }
 
 impl Choice {
-    pub(super) fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-        let mut condition = Code::new();
-        if !self.test.emit(l, &mut condition)? {
-            c.push(W::Call(concat::word(&self.original, l)));
-            return Ok(());
+    pub(super) fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<bool> {
+        if !self.test.emit(l, c)? {
+            return Ok(false);
         }
-        c.push(W::Block(BlockType::Result(PAYLOAD)));
-        exceptions::open_catch(c);
-        c.append(&mut condition);
         c.push(W::If(BlockType::Result(PAYLOAD)));
         self.yes.emit(l, c)?;
         c.push(W::Else);
         self.no.emit(l, c)?;
-        c.extend([W::End, W::Br(2)]);
-        fallback(&self.original, l, c);
-        Ok(())
+        c.push(W::End);
+        Ok(true)
     }
 }
 
@@ -657,6 +682,16 @@ impl Test {
                         }
                         .to_owned()
                     }
+                    Source::Formatted(call) => {
+                        if !call.emit_call(l, c)? {
+                            return Ok(false);
+                        }
+                        "Ljava/lang/String;".to_owned()
+                    }
+                    Source::Concatenated(parts) => {
+                        parts.emit(l, c)?;
+                        "Ljava/lang/String;".to_owned()
+                    }
                     Source::Path(path) => {
                         let Some(steps) = path.resolve(l) else {
                             return Ok(false);
@@ -763,5 +798,16 @@ impl Predicate {
         }
         c.push(W::End);
         Ok(true)
+    }
+}
+
+#[test]
+fn concat_respects_quotes_groups_and_lower_precedence() {
+    assert_eq!(
+        concat_operands("'a+=b' += (x == y ? 'a' : 'b')").unwrap(),
+        ["'a+=b' ", " (x == y ? 'a' : 'b')"]
+    );
+    for text in ["a += b eq c", "x != y += z", "a += b && c", "list['+=']"] {
+        assert_eq!(concat_operands(text), None);
     }
 }

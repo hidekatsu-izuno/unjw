@@ -78,20 +78,25 @@ public class ImageComponentTransferProbe {
 
     public static void main(String[] args) throws Exception {
         ImageIO.setUseCache(false);
+        boolean reference = args[0].equals("reference");
+        boolean read = args[0].equals("read");
         int count = 0;
         for (String format : new String[]{"tiff", "bmp", "jpeg", "png", "gif"}) {
-            if (!ImageIO.getImageWritersByFormatName(format).hasNext()) continue;
+            // OpenJDK writers can reject these BMP layouts or lose GIF samples.
+            // Validate those guest files using only OpenJDK's readers.
+            if (reference && (format.equals("bmp") || format.equals("gif"))) continue;
+            if (format.equals("tiff") && System.getProperty("java.specification.version").equals("1.8")) continue;
             for (int mode = 0; mode < 5; mode++) {
                 if (mode == 1 && !(format.equals("tiff") || format.equals("png"))) continue;
                 if (mode >= 3 && !format.equals("tiff")) continue;
                 if (mode != 0 && format.equals("gif")) continue;
                 for (int layout = 0; layout < 3; layout++) {
-                    BufferedImage input = source(mode, layout);
+                    BufferedImage input = read ? null : source(mode, layout);
                     int variants = mode >= 2 && !format.equals("bmp") ? 3 : 2;
                     for (int variant = 0; variant < variants; variant++) {
                         File file = new File("component-" + mode + "-" + layout + "-" + variant + "." + format);
-                        if (args.length == 0) write(file, format, input, variant);
-                        check(file, format, mode, variant);
+                        if (!read) write(file, format, input, variant);
+                        if (reference || read) check(file, format, mode, variant);
                         count++;
                     }
                 }

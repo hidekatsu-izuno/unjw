@@ -1,17 +1,16 @@
 use std::{
     io,
     net::{Ipv6Addr, SocketAddr},
-    os::fd::{AsFd, OwnedFd},
     sync::atomic::Ordering::Relaxed,
 };
 
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
-use tokio::io::{Interest, unix::AsyncFd};
+use tokio::io::Interest;
 use wasmtime_wasi::{async_trait, p2::Pollable};
 
 use super::super::{
     Datagrams, Result, abi,
-    inherited::{SocketFile, poll_socket, status},
+    inherited::{SocketFile, SocketRegistration, poll_socket, status},
     selector::{ERROR, HANGUP, PRIORITY, READ, WRITE},
 };
 
@@ -64,7 +63,11 @@ impl SocketFile {
     pub(in crate::runtime_cli::datagrams) fn listen_host_tcp(&self, backlog: i32) -> i32 {
         // Linux listen() can implicitly bind an unbound socket to all interfaces.
         if crate::runtime_cli::network::filters_incoming()
-            && self.socket.local_addr().ok().and_then(|a| a.as_socket())
+            && self
+                .socket
+                .local_addr()
+                .ok()
+                .and_then(|a| a.as_socket())
                 .is_none_or(|a| !crate::runtime_cli::network::listen(a.port()))
         {
             return abi::FAILED;
@@ -80,13 +83,20 @@ impl SocketFile {
     ) -> io::Result<Self> {
         self.attempt(Interest::READABLE, block, || {
             loop {
-            let (socket, peer) = self.socket.accept()?;
-            let port = socket.local_addr()?.as_socket().ok_or(io::ErrorKind::InvalidData)?.port();
-            if peer.as_socket().is_none_or(|addr| !crate::runtime_cli::network::accept(addr, port)) {
-                continue;
-            }
-            socket.set_nonblocking(true)?;
-            return Ok(Self::new(socket, Type::STREAM));
+                let (socket, peer) = self.socket.accept()?;
+                let port = socket
+                    .local_addr()?
+                    .as_socket()
+                    .ok_or(io::ErrorKind::InvalidData)?
+                    .port();
+                if peer
+                    .as_socket()
+                    .is_none_or(|addr| !crate::runtime_cli::network::accept(addr, port))
+                {
+                    continue;
+                }
+                socket.set_nonblocking(true)?;
+                return Ok(Self::new(socket, Type::STREAM));
             }
         })
         .await
@@ -191,12 +201,8 @@ impl SocketFile {
         if mask & PRIORITY != 0 {
             interest |= Interest::PRIORITY;
         }
-        let descriptor = self.socket.as_fd().try_clone_to_owned()?;
-        // SAFETY: The readiness registration owns its descriptor until deregistration.
-        let socket = unsafe { AsyncFd::register_with_interest(descriptor, interest) }?;
         Ok(SocketPoll {
-            socket,
-            interest,
+            socket: SocketRegistration::new(&self.socket, interest)?,
             mask,
         })
     }
@@ -211,8 +217,7 @@ fn connect_status(error: io::Error) -> i32 {
 }
 
 pub(in crate::runtime_cli::datagrams) struct SocketPoll {
-    socket: AsyncFd<OwnedFd>,
-    interest: Interest,
+    socket: SocketRegistration,
     mask: i32,
 }
 
@@ -220,7 +225,7 @@ pub(in crate::runtime_cli::datagrams) struct SocketPoll {
 impl Pollable for SocketPoll {
     async fn ready(&mut self) {
         while poll_socket(&self.socket, self.mask, 0) == 0 {
-            let Ok(mut ready) = self.socket.ready(self.interest).await else {
+            let Ok(mut ready) = self.socket.ready().await else {
                 return;
             };
             // An event can be consumed between the wakeup and the next poll.

@@ -555,7 +555,7 @@ impl Registry {
             W::End,
         ]);
         let (template, message) = if a.descriptor.starts_with(index::PREFIX) {
-            rules::message(a, declared_type, &self.messages)
+            rules::message(a, declared_type, &self.messages, false)
         } else if let Some(pair) =
             message(a, &self.messages, declared_type, l.classes.target_release())
         {

@@ -9,6 +9,11 @@ use super::{exceptions, identity, threads::scheduler};
 mod catches;
 pub(super) use catches::Effect;
 
+// Function types follow the GC layouts. Resolve these symbolic indices
+// when emitting bodies, after the set of reachable classes is known.
+pub(super) const RUNNABLE_CALL: u32 = u32::MAX - 3;
+pub(super) const SUPPLIER_CALL: u32 = u32::MAX - 4;
+
 pub(super) struct Body {
     locals: Vec<ValType>,
     code: Instructions,
@@ -59,6 +64,8 @@ pub(super) struct Emission<'a> {
     pub imported_references: &'a std::collections::BTreeMap<u32, (i32, u32)>,
     pub ticks: [Option<(u32, Option<u32>)>; 2],
     pub thread_types: Option<u32>,
+    pub runnable_call: Option<u32>,
+    pub supplier_call: Option<u32>,
     pub local_mirror_index: Option<(u32, u32)>,
     pub trace_on_throw: Option<u32>,
     pub trace_on_suspend: Option<u32>,
@@ -274,6 +281,8 @@ fn retains_instruction(instruction: &W<'_>) -> bool {
         // a Java throw that may need a stack trace call.
         W::Call(_)
         | W::RefFunc(_)
+        | W::CallRef(RUNNABLE_CALL | SUPPLIER_CALL)
+        | W::RefCastNonNull(HeapType::Concrete(RUNNABLE_CALL | SUPPLIER_CALL))
         | W::I64Const(_) // Includes the table keys emitted by resource::Segment.
         | W::GlobalGet(_)
         | W::GlobalSet(_)
@@ -454,6 +463,14 @@ impl Writer<'_> {
                 W::Call(target.index)
             }
             W::RefFunc(logical) => W::RefFunc(self.emission.targets[logical as usize].direct()),
+            W::CallRef(RUNNABLE_CALL) => W::CallRef(self.emission.runnable_call.unwrap()),
+            W::CallRef(SUPPLIER_CALL) => W::CallRef(self.emission.supplier_call.unwrap()),
+            W::RefCastNonNull(HeapType::Concrete(RUNNABLE_CALL)) => {
+                W::RefCastNonNull(HeapType::Concrete(self.emission.runnable_call.unwrap()))
+            }
+            W::RefCastNonNull(HeapType::Concrete(SUPPLIER_CALL)) => {
+                W::RefCastNonNull(HeapType::Concrete(self.emission.supplier_call.unwrap()))
+            }
             W::GlobalGet(logical) | W::GlobalSet(logical) => {
                 let index = self
                     .emission
@@ -580,6 +597,8 @@ mod tests {
                     enabled.then_some((4, Some(0))),
                 ],
                 thread_types: enabled.then_some(1024),
+                runnable_call: None,
+                supplier_call: None,
                 local_mirror_index: enabled.then_some((1, 100)),
                 trace_on_throw: enabled.then_some(5),
                 trace_on_suspend: enabled.then_some(5),

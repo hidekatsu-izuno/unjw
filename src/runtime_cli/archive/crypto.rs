@@ -6,6 +6,7 @@ use crate::runtime_cli::archive::object::Payload as _;
 
 mod alpn;
 mod cipher;
+mod der;
 pub(in crate::runtime_cli) mod engine;
 mod key_selection;
 mod random;

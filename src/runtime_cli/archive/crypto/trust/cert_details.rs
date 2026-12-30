@@ -8,6 +8,8 @@ use super::{GuestArray, Handle, Import, abi, bytes_array, object};
 mod alternate_names;
 mod selector;
 mod usage;
+pub(super) use usage::{extension, extension_index};
+pub(in crate::runtime_cli::archive::crypto) use usage::extension_is_critical;
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(

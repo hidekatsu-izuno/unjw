@@ -48,7 +48,7 @@ pub(super) fn link<T: 'static>(
         Import::JavaCompilerOption.name(),
         |mut caller: Caller<'_, T>, option: GuestArray, release: i32| {
             let option = String::from_utf16_lossy(&units(&mut caller, &option)?);
-            let count = if matches!(option.as_str(), "-proc:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none")
+            let count = if matches!(option.as_str(), "-proc:none" | "-g:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none")
                 || (release >= 12 && option == "--enable-preview")
             {
                 0
@@ -531,6 +531,7 @@ impl<'a> Arguments<'a> {
             options: emit::Options {
                 compiler_release: release,
                 parameter_names: false,
+                source_file: true,
             },
             destination: None,
             class_path: None,
@@ -548,6 +549,7 @@ impl<'a> Arguments<'a> {
         };
         let mut explicit_release = false;
         let mut explicit_levels = false;
+        let mut source_paths = std::collections::HashSet::new();
         let mut args = args.iter().map(String::as_str);
         while let Some(arg) = args.next() {
             let (option, inline) = if arg.starts_with("--") {
@@ -638,9 +640,14 @@ impl<'a> Arguments<'a> {
                 "-nowarn" => arguments.quiet = true,
                 "-Xlint:none" => {}
                 "-Werror" => arguments.warnings_as_errors = true,
+                "-g:none" => arguments.options.source_file = false,
                 "-parameters" => arguments.options.parameter_names = true,
                 _ if command && arg.ends_with(".java") && !arg.starts_with('-') => {
-                    arguments.sources.push(arg)
+                    // javac enters a repeated command-line path once. Distinct
+                    // files defining the same type still reach attribution.
+                    if source_paths.insert(arg) {
+                        arguments.sources.push(arg);
+                    }
                 }
                 _ => return Err(Failure::usage(format!("invalid flag: {arg}"))),
             }

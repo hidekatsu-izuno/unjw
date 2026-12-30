@@ -130,14 +130,7 @@ fn message_format<R: Read + Seek>(
         W::Call(get_arg),
         W::LocalGet(1),
         W::Call(recurse),
-        W::LocalTee(6),
-    ]);
-    let string = l.classes.load_builtin(STR);
-    l.type_test(string, c);
-    c.extend([W::I32Eqz, W::If(empty)]);
-    throw(Builtin::Servlet(ElException), l, c);
-    c.extend([
-        W::End,
+        W::LocalSet(6),
         W::LocalGet(2),
         W::ArrayNewDefault(array),
         W::LocalSet(4),
@@ -163,6 +156,14 @@ fn message_format<R: Read + Seek>(
         W::End,
         W::End,
     ]);
+    // Evaluate all arguments before checking the pattern, including
+    // nested calls and getters with observable side effects.
+    let string = l.classes.load_builtin(STR);
+    c.push(W::LocalGet(6));
+    l.type_test(string, c);
+    c.extend([W::I32Eqz, W::If(empty)]);
+    throw(Builtin::Servlet(ElException), l, c);
+    c.push(W::End);
     let standard = l.classes.load_builtin(Builtin::Servlet(ElStandardContext));
     c.extend(get(standard, 1, 1));
     c.extend([

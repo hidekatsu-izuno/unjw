@@ -246,7 +246,7 @@ fn canonical_mode<R: Read + Seek>(
         },
         false,
     )?;
-    let choice = linker.global(Value::Int);
+    let choice = linker.builtin_global("java/io/FilePermission/canonicalMode", Value::Int);
     let equals = linker.string_equals();
     code.extend([W::GlobalGet(choice), W::I32Eqz, W::If(BlockType::Empty)]);
     code.extend([

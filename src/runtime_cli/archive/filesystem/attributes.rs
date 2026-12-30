@@ -54,7 +54,7 @@ pub(super) fn dos_snapshot(
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::os::fd::OwnedFd;
 
     use rustix::{
         fs::{Mode, OFlags, ResolveFlags, XattrFlags, fgetxattr, fsetxattr, fstat, openat2},
@@ -62,6 +62,7 @@ mod platform {
     };
 
     use super::{Location, abi, path_io};
+    use crate::runtime_cli::unix_filesystem::chmod_descriptor;
 
     const DOS: &std::ffi::CStr = c"user.DOSATTRIB";
 
@@ -80,14 +81,14 @@ mod platform {
         match op {
             abi::GET_MODE => Ok(fstat(&fd).map_err(status)?.st_mode as i32),
             abi::SET_MODE => {
-                set_mode(&fd, value).map_err(status)?;
+                chmod_descriptor(&fd, value as libc::mode_t).map_err(status)?;
                 Ok(0)
             }
             abi::UPDATE_MODE => {
                 let old = fstat(&fd).map_err(status)?.st_mode as i32 & 0o7777;
                 let mask = (value.unsigned_abs() & 0o777) as i32;
                 let mode = if value < 0 { old & !mask } else { old | mask };
-                set_mode(&fd, mode).map_err(status)?;
+                chmod_descriptor(&fd, mode as libc::mode_t).map_err(status)?;
                 Ok(0)
             }
             abi::GET_DOS => dos_value(&fd),
@@ -140,32 +141,6 @@ mod platform {
             .and_then(|hex| i32::from_str_radix(hex, 16).ok())
             .filter(|&value| value >= 0)
             .ok_or(path_io::INVALID_DOS)
-    }
-
-    fn set_mode(fd: &OwnedFd, value: i32) -> Result<(), Errno> {
-        loop {
-            // SAFETY: The owned fd pins the inode and the empty C path is static.
-            let result = unsafe {
-                libc::syscall(
-                    libc::SYS_fchmodat2,
-                    fd.as_raw_fd(),
-                    c"".as_ptr(),
-                    value as libc::mode_t,
-                    libc::AT_EMPTY_PATH,
-                )
-            };
-            if result == 0 {
-                return Ok(());
-            }
-            let last = std::io::Error::last_os_error();
-            let error = last
-                .raw_os_error()
-                .map(Errno::from_raw_os_error)
-                .unwrap_or(Errno::IO);
-            if error != Errno::INTR {
-                return Err(error);
-            }
-        }
     }
 
     pub(super) fn status(error: Errno) -> i32 {

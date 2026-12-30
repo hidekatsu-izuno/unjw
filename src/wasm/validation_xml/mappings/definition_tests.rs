@@ -78,17 +78,18 @@ fn validator_overrides_only_reserve_bounds_for_new_modules() {
     let mut input = MappingSet::default();
     assert!(input.append(document(3).as_bytes()));
     let mut text = Vec::new();
-    // Bean, field, definition, rule flag. Legacy modules keep exact values.
-    let mut legacy = [0; 4];
+    // Bean, field and definition. A field with just one constraint
+    // has no per-rule flag. Legacy modules keep exact values.
+    let mut legacy = [0; 3];
     assert!(catalog().select_factory(&catalog(), &mut legacy, 4, &mut text));
-    assert_eq!(legacy, [1, 1, 1, 1]);
+    assert_eq!(legacy, [1, 1, 1]);
+    legacy.fill(0);
     assert!(!catalog().select_factory(&input, &mut legacy, 4, &mut text));
-    let mut current = [0; 12];
+    let mut current = [0; 11];
     assert!(catalog().select_factory(&input, &mut current, 4 | VALIDATOR_BOUNDS, &mut text));
     assert_eq!(&current[..3], &[1, 1, 1]);
     assert_eq!(&current[3..7], &3_i32.to_le_bytes());
-    assert_eq!(&current[7..11], &i32::MAX.to_le_bytes());
-    assert_eq!(current[11], 1);
+    assert_eq!(&current[7..], &i32::MAX.to_le_bytes());
     assert!(text.is_empty());
 }
 

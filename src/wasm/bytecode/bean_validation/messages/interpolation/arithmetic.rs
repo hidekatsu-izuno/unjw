@@ -5,14 +5,13 @@ mod numeric;
 use crate::java::classfile::AnnotationValue as A;
 use crate::wasm::bytecode::Value;
 use crate::wasm::bytecode::servlet::{Class::ElEval, arithmetic_opcode};
-use crate::wasm::bytecode::{bean_validation::index::TEMP, exceptions};
+use crate::wasm::bytecode::bean_validation::index::TEMP;
 pub(super) use numeric::Kind;
 
 const EVAL: Builtin = Builtin::Servlet(ElEval);
 
 #[derive(PartialEq)]
 pub(super) struct Expression {
-    original: String,
     value: NumberExpr,
 }
 
@@ -41,10 +40,7 @@ pub(super) fn parse(
     match value {
         NumberExpr::Constant(n) => Some(Term::Literal(n.to_string())),
         NumberExpr::Binary(..) | NumberExpr::Double(_) | NumberExpr::Negate(_) => {
-            Some(Term::Arithmetic(Box::new(Expression {
-                original: format!("${{{expr}}}"),
-                value,
-            })))
+            Some(Term::Arithmetic(Box::new(Expression { value })))
         }
         _ => None,
     }
@@ -492,31 +488,22 @@ impl NumberExpr {
 }
 
 impl Expression {
-    pub(super) fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-        let mut body = Code::new();
-        let Some(kind) = self.value.emit(l, &mut body)? else {
-            c.push(W::Call(concat::word(&self.original, l)));
-            return Ok(());
+    pub(super) fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<bool> {
+        let Some(kind) = self.value.emit(l, c)? else {
+            return Ok(false);
         };
-        c.push(W::Block(BlockType::Result(PAYLOAD)));
-        exceptions::open_catch(c);
-        c.append(&mut body);
         let engine = l.builtin_instance(B(Engine));
-        c.extend([
-            W::Call(static_call(
-                engine,
-                Builtin::String,
-                "valueOf",
-                match kind {
-                    Kind::Double => "(D)Ljava/lang/String;",
-                    Kind::Long => "(J)Ljava/lang/String;",
-                    _ => "(Ljava/lang/Object;)Ljava/lang/String;",
-                },
-                l,
-            )?),
-            W::Br(2),
-        ]);
-        fallback(&self.original, l, c);
-        Ok(())
+        c.push(W::Call(static_call(
+            engine,
+            Builtin::String,
+            "valueOf",
+            match kind {
+                Kind::Double => "(D)Ljava/lang/String;",
+                Kind::Long => "(J)Ljava/lang/String;",
+                _ => "(Ljava/lang/Object;)Ljava/lang/String;",
+            },
+            l,
+        )?));
+        Ok(true)
     }
 }

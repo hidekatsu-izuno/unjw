@@ -10,6 +10,20 @@ unsafe extern "C" {
     fn DH_get_length(dh: *const ffi::DH) -> c_long;
 }
 
+fn exponent_length<T>(dh: &Dh<T>) -> c_long {
+    // SAFETY: The owner keeps the OpenSSL handle live during this query.
+    unsafe { DH_get_length(dh.as_ptr()) }
+}
+
+fn set_exponent_length<T>(dh: &mut Dh<T>, bits: i32) -> Result<(), ErrorStack> {
+    // SAFETY: Both callers own a newly constructed DH, before sharing it
+    // with any EVP_PKEY. OpenSSL copies the integer and keeps no borrow.
+    if unsafe { DH_set_length(dh.as_ptr(), bits.into()) } != 1 {
+        return Err(ErrorStack::get());
+    }
+    Ok(())
+}
+
 struct Parameters {
     p: BigNum,
     g: BigNum,
@@ -68,10 +82,7 @@ impl Parameters {
         }))
     }
 
-    fn generate(
-        &self,
-        supplied: Option<&mut [u8]>,
-    ) -> std::io::Result<Option<PKey<Private>>> {
+    fn generate(&self, supplied: Option<&mut [u8]>) -> std::io::Result<Option<PKey<Private>>> {
         let n = (self.bits as usize).div_ceil(8);
         let mut local = Zeroizing::new(Vec::new());
         let custom = supplied.is_some();
@@ -107,11 +118,9 @@ impl Parameters {
             let mut y = BigNum::new()?;
             let mut ctx = BigNumContext::new_secure()?;
             y.mod_exp(&self.g, &x, &self.p, &mut ctx)?;
-            let dh = Dh::from_pqg(self.p.to_owned()?, None, self.g.to_owned()?)?.set_key(y, x)?;
-            // SAFETY: This owned DH is not shared with an EVP_PKEY until after the update.
-            if unsafe { DH_set_length(dh.as_ptr(), self.bits.into()) } != 1 {
-                return Err(ErrorStack::get().into());
-            }
+            let mut dh =
+                Dh::from_pqg(self.p.to_owned()?, None, self.g.to_owned()?)?.set_key(y, x)?;
+            set_exponent_length(&mut dh, self.bits)?;
             return Ok(Some(PKey::from_dh(dh)?));
         }
         Err(ErrorStack::get().into())
@@ -180,12 +189,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             // The DH handle owns a live reference for the whole accessor call.
             let length = if private != 0 {
                 let dh = object::<PKey<Private>, _>(&caller, &key)?.dh()?;
-                // SAFETY: The local DH reference remains live during the query.
-                unsafe { DH_get_length(dh.as_ptr()) }
+                exponent_length(&dh)
             } else {
                 let dh = object::<PKey<Public>, _>(&caller, &key)?.dh()?;
-                // SAFETY: The local DH reference remains live during the query.
-                unsafe { DH_get_length(dh.as_ptr()) }
+                exponent_length(&dh)
             };
             Ok(length as i32)
         },

@@ -536,7 +536,7 @@ pub(super) fn keep_alive<R: Read + Seek>(
             W::I64LtS,
             W::If(BlockType::Empty),
         ]);
-        throw(Builtin::IllegalArgumentException, linker, code);
+        argument_exception(Builtin::IllegalArgumentException, "time must be non-negative", linker, code);
         code.extend([W::End, W::LocalGet(1), W::I64Eqz]);
         field(pool, CORE_TIMEOUT, 0, code);
         code.extend([W::I32And, W::If(BlockType::Empty)]);
@@ -547,7 +547,7 @@ pub(super) fn keep_alive<R: Read + Seek>(
         );
         exceptions::throw_new_with_message(error, W::Call(text), code);
         code.push(W::End);
-        nonnull(2, linker, code);
+        require_argument(2, "unit", linker, code);
         let nanos = virtual_call(UNIT, "toNanos", "(J)J", linker)?;
         code.extend([
             W::LocalGet(2),

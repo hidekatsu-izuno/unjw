@@ -6820,6 +6820,15 @@ impl<R: Read + Seek> Linker<R> {
         // A dynamic initializer can publish descriptors through static fields
         // even when this image never calls their factories.
         if self.classes.shared_builtin_state() {
+            // A foreign executor can receive these tasks without having
+            // called any CompletableFuture factory in its own image.
+            if target.class == "java/lang/Runnable" && target.name == "run" {
+                use concurrent::Class::{AsyncRun, AsyncStage, AsyncSupply};
+                for task in [AsyncRun, AsyncSupply, AsyncStage] {
+                    let receiver = self.builtin_instance(Builtin::Concurrent(task));
+                    self.callback_receivers.insert(receiver);
+                }
+            }
             // A loader-defined factory can return a pipeline to an image that
             // has never constructed one. Retain only the corresponding stream
             // family, including the views held by a concatenated source.
@@ -17957,6 +17966,10 @@ fn emit_with_archive<R: Read + Seek>(
             thread_tick.map(|tick| (tick, thread_tick_guard)),
         ],
         thread_types,
+        runnable_call: linker.classes.loaded(concurrent::Class::AsyncRun.name())
+            .map(|_| types.intern([ValType::Ref(RefType::EQREF)], [])),
+        supplier_call: linker.classes.loaded(concurrent::Class::AsyncSupply.name())
+            .map(|_| types.intern([ValType::Ref(RefType::EQREF)], [ValType::Ref(RefType::EQREF)])),
         local_mirror_index,
         trace_on_throw,
         trace_on_suspend: linker

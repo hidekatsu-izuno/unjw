@@ -36,6 +36,9 @@ const WAITERS: u32 = 1;
 pub(in crate::wasm::bytecode) const DEPTH: u32 = 2;
 pub(in crate::wasm::bytecode) const FAIR: u32 = 3;
 
+// Lazily materialized for ObjectOutputStream and shared by the lock and its conditions.
+pub(in crate::wasm::bytecode) const WIRE_SYNC: u32 = 4;
+
 const TIMED: &str = "(JLjava/util/concurrent/TimeUnit;)Z";
 const CONDITION: &str = "()Ljava/util/concurrent/locks/Condition;";
 const COLLECTION: &str = "()Ljava/util/Collection;";

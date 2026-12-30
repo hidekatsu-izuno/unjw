@@ -92,10 +92,34 @@ fn bit_string(value: &[u8], minimum: usize) -> Option<Vec<u8>> {
     Some(result)
 }
 
-pub(super) fn extension(cert: &X509Ref, nid: i32) -> Option<&[u8]> {
+pub(in crate::runtime_cli::archive::crypto::trust) fn extension_index(
+    cert: &X509Ref,
+    nid: i32,
+) -> i32 {
     // SAFETY: certificate points to a live X509 object.
-    let index = unsafe { ffi::X509_get_ext_by_NID(cert.as_ptr(), nid, -1) };
-    extension_at(cert, index)
+    unsafe { ffi::X509_get_ext_by_NID(cert.as_ptr(), nid, -1) }
+}
+
+pub(in crate::runtime_cli::archive::crypto) fn extension_is_critical(
+    cert: &X509Ref,
+    nid: i32,
+) -> bool {
+    let index = extension_index(cert, nid);
+    if index < 0 {
+        return false;
+    }
+    // SAFETY: The extension at this index is borrowed from the same live certificate.
+    unsafe {
+        let ext = ffi::X509_get_ext(cert.as_ptr(), index);
+        !ext.is_null() && ffi::X509_EXTENSION_get_critical(ext) != 0
+    }
+}
+
+pub(in crate::runtime_cli::archive::crypto::trust) fn extension(
+    cert: &X509Ref,
+    nid: i32,
+) -> Option<&[u8]> {
+    extension_at(cert, extension_index(cert, nid))
 }
 
 pub(super) fn extension_at(cert: &X509Ref, index: i32) -> Option<&[u8]> {

@@ -13,6 +13,34 @@ fn compile_demo(text: &str, release: JavaVersion) -> Result<Vec<ClassOutput>> {
 }
 
 #[test]
+fn source_file_attribute_obeys_debug_option() {
+    let release = JavaVersion::Java25;
+    let text = "class Example { static class Inner {} }".encode_utf16().collect::<Vec<_>>();
+    let classpath = ClassPath::with_platform(release);
+    for source_file in [true, false] {
+        let output = compile_with_options(
+            &[SourceFile {
+                file_name: "src/Example.java",
+                text: &text,
+            }],
+            release,
+            &classpath,
+            Options {
+                compiler_release: release,
+                parameter_names: false,
+                source_file,
+            },
+        )
+        .unwrap();
+        assert_eq!(output.len(), 2);
+        for class in output {
+            let file = ClassFile::read(&class.bytes, release, false).unwrap();
+            assert_eq!(file.source_file.as_deref(), source_file.then_some("Example.java"));
+        }
+    }
+}
+
+#[test]
 fn emits_local_classes_with_the_exact_enclosing_method() {
     let text: Vec<u16> = r#"
         public class Example {
@@ -4043,6 +4071,7 @@ fn appended_sources_resolve_again_without_reparsing_prior_units() {
         Options {
             compiler_release: version,
             parameter_names: false,
+            source_file: true,
         },
     )
     .unwrap();

@@ -19,7 +19,7 @@ use crate::runtime_cli::{
 
 use super::super::{
     cert_path::{self, der},
-    principal::{self, der_oid as oid},
+    principal::{self, oid_content as oid},
 };
 use super::{GuestArray, Handle, Import, abi, object, usage};
 
@@ -291,7 +291,7 @@ fn name(tag: u8, value: &[u8], release: i32) -> std::result::Result<Name, String
         0xa4 => Value::Text(principal::rfc2253_der(value).map_err(|error| error.to_string())?),
         0xa5 => Value::Der(edi(value)?),
         0x87 => Value::Text(ip(value).ok_or("Invalid IPAddressName")?),
-        0x88 => Value::Text(oid(&der(6, value)).ok_or("Invalid OID name")?),
+        0x88 => Value::Text(oid(value).ok_or("Invalid OID name")?),
         _ => return Err(format!("Unrecognized GeneralName tag, ({})", tag & 0x1f)),
     };
     Ok(Name {
@@ -303,12 +303,12 @@ fn name(tag: u8, value: &[u8], release: i32) -> std::result::Result<Name, String
 
 fn other_name(value: &[u8], modern: bool) -> std::result::Result<Name, String> {
     let mut input = value;
-    let (6, _) = cert_path::next_element(&mut input).ok_or("Invalid encoding of Other-Name")?
+    let (6, body) = cert_path::next_element(&mut input).ok_or("Invalid encoding of Other-Name")?
     else {
         return Err("Invalid encoding of Other-Name".into());
     };
     let encoded_oid = &value[..value.len() - input.len()];
-    let identity = oid(encoded_oid).ok_or("Invalid OtherName OID")?;
+    let identity = oid(body).ok_or("Invalid OtherName OID")?;
     let explicit = input;
     let (0xa0, unwrapped) =
         cert_path::next_element(&mut input).ok_or("Invalid encoding of Other-Name")?
@@ -483,11 +483,10 @@ fn eku(mut bytes: &[u8]) -> Option<Vec<String>> {
         return None;
     }
     while !seq.is_empty() {
-        let before = seq;
-        let (6, _) = cert_path::next_element(&mut seq)? else {
+        let (6, body) = cert_path::next_element(&mut seq)? else {
             return None;
         };
-        result.push(oid(&before[..before.len() - seq.len()])?);
+        result.push(oid(body)?);
     }
     Some(result)
 }
