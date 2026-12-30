@@ -1,4 +1,4 @@
-//! Split independent XML member slots before binding them to the class file.
+//! Split independent XML members and validator definitions before linking.
 //! The host already selects each member separately. Keep a method and all
 //! its parameters together so only declared overloads can become candidates.
 use quick_xml::{Reader, events::Event};
@@ -17,13 +17,12 @@ fn groups(xml: &str) -> Option<Vec<Range<usize>>> {
         let end = reader.buffer_position() as usize;
         match event {
             Event::Start(ref tag) | Event::Empty(ref tag) => {
-                if depth == 2
-                    && matches!(
-                        tag.local_name().as_ref(),
-                        "field" | "getter" | "method" | "constructor"
-                    )
-                {
-                    start = Some(before);
+                if matches!(
+                    (depth, tag.local_name().as_ref()),
+                    (1, "constraint-definition")
+                        | (2, "field" | "getter" | "method" | "constructor")
+                ) {
+                    start = Some((depth, before));
                 }
                 if matches!(event, Event::Start(_)) {
                     depth += 1;
@@ -35,8 +34,8 @@ fn groups(xml: &str) -> Option<Vec<Range<usize>>> {
             Event::Eof | Event::DocType(_) => return None,
             _ => continue,
         }
-        if depth == 2
-            && let Some(begin) = start.take()
+        if start.is_some_and(|(level, _)| level == depth)
+            && let Some((_, begin)) = start.take()
             && xml.get(begin..end)?.contains('\u{1}')
         {
             ranges.push(begin..end);
@@ -50,6 +49,17 @@ fn groups(xml: &str) -> Option<Vec<Range<usize>>> {
 // single candidate and avoid extra catalogue entries.
 pub(super) fn recipes(xml: &str, mut emit: impl FnMut(&str)) {
     use super::{Name, attribute};
+    // Each definition has its own runtime selection slot. Keep its policy
+    // and validator names together, independent of other definitions.
+    if xml.contains("validated-by")
+        && xml.match_indices('\u{1}').any(|(i, _)| {
+            let (prefix, tail) = (&xml[..i], &xml[i + 1..]);
+            matches!(attribute(prefix, tail), Some(Name::IncludeValidators))
+                || matches!(super::class_value(prefix, tail), Some(Name::Validator))
+        })
+    {
+        return each(xml, emit);
+    }
     let mut constraint = false;
     let mut declarations = 0;
     for (i, _) in xml.match_indices('\u{1}') {
@@ -143,6 +153,20 @@ mod tests {
         parts.clear();
         super::recipes(&scalar, |s| parts.push(s.to_owned()));
         assert_eq!(parts, [scalar]);
+    }
+
+    #[test]
+    fn split_definitions_without_separating_their_policies() {
+        let first = "<m:constraint-definition annotation='A'><m:validated-by include-existing-validators='\x01'><m:value>\x01</m:value></m:validated-by></m:constraint-definition>";
+        let second = "<m:constraint-definition annotation='B'><m:validated-by><m:value>\x01</m:value></m:validated-by></m:constraint-definition>";
+        let mut parts = Vec::new();
+        super::recipes(&format!("<m>{first}{second}</m>"), |s| {
+            parts.push(s.to_owned())
+        });
+        assert_eq!(
+            parts,
+            [format!("<m>{first}</m>"), format!("<m>{second}</m>")]
+        );
     }
 
     #[test]

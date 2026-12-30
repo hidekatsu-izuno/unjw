@@ -31,20 +31,23 @@ client() {
     wait "$server" || true
     server=
 }
-if [[ ${1:-all} != swing ]]; then
-    bash java/build.sh remote-rmi
-    javac --release 11 -cp target/java/unjw-remote-rmi.jar -d "$work/leases" tests/fixtures/OptionalJmxLeases.java
-    java -cp "$work/leases:target/java/unjw-remote-rmi.jar" unjw.management.OptionalJmxLeases
-    make_app OptionalJmxServer remote-rmi tests/fixtures/SslRmiHandshakeProbe.java
-    mkdir "$work/classes"
+if [[ ${1:-swing} == remote-rmi || ${1:-swing} == all || ${1:-swing} == remote-rmi-disabled ]]; then
+    javac --release 11 -d "$work/classes" crates/unjw-remote-rmi/java/unjw/management/RemoteJmxServer.java \
+        tests/fixtures/{OptionalJmxServer,SslRmiHandshakeProbe}.java
+    if [[ $1 == remote-rmi-disabled ]]; then
+        jar cfe "$work/app.jar" OptionalJmxServer -C "$work/classes" .
+        if "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/server.wasm" 2>"$work/error"; then
+            echo "default build accepted RemoteJmxServer" >&2
+            exit 1
+        fi
+        grep -F 'requires a build with --features remote-rmi' "$work/error"
+        exit
+    fi
     bash tests/rmi-test-keys.sh "$work"
-    jar uf "$work/OptionalJmxServer.jar" -C "$work/classes" server.p12 -C "$work/classes" trust.p12
+    jar cfe "$work/OptionalJmxServer.jar" OptionalJmxServer -C "$work/classes" .
     javac --release 11 -d "$work/client" tests/fixtures/{OptionalJmxClient,SslRmiHandshakeProbe}.java
     cp "$work/classes/"{client,trust}.p12 "$work/client/"
-    client java -jar "$work/OptionalJmxServer.jar"
-    tls=tls client java -jar "$work/OptionalJmxServer.jar" tls
     "$cli" wasm --java-version 25 "$work/OptionalJmxServer.jar" -o "$work/server.wasm"
-    mv "$work/unjw-remote-rmi.jar" "$work/hidden.jar"
     client "$cli" run "$work/server.wasm"
     tls=tls client "$cli" run "$work/server.wasm" -- tls
 fi

@@ -76,6 +76,8 @@ pub(super) fn run(
         "".into(),
         "--allow-outgoing".into(),
         "".into(),
+        "--allow-process".into(),
+        "".into(),
         "--no-aot-cache".into(),
     ];
     if let Some(dir) = headers {

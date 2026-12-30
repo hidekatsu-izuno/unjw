@@ -211,6 +211,8 @@ pub(super) struct Runtime {
     cookies: http::cookies::Cookies,
     url_auth_cache: std::sync::Arc<http::UrlAuthCache>,
     tls_bindings: crypto::session::Bindings,
+    #[cfg(feature = "remote-rmi")]
+    remote_rmi: unjw_remote_rmi::Servers,
     rmi_leases: rmi::Leases,
     rmi_registries: rmi::Registries,
     traces: stack_trace::Traces,

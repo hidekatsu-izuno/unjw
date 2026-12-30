@@ -38,6 +38,8 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
         |l, _, _, _| object_name::link(l),
         |l, _, _, _| permission::link(l),
         |l, _, _, _| service_url::link(l),
+        #[cfg(feature = "remote-rmi")]
+        |l, r, _, _| rmi::remote(l, r),
         |l, _, _, _| rmi::link(l),
         |l, _, _, _| trace::link(l),
         |l, _, _, _| baggage::link(l),

@@ -255,7 +255,7 @@ fn constructor<R: Read + Seek>(target: u32, linker: &mut Linker<R>) -> Result<Co
     // Time delegates have public no-arg constructors with no side effects.
     if matches!(
         linker.classes.builtin(target),
-        Some(Builtin::Serialization(serialization::Class::TimeProxy | serialization::Class::ChronoProxy))
+        Some(Builtin::Serialization(serialization::Class::TimeProxy | serialization::Class::ChronoProxy | serialization::Class::ZoneProxy))
     ) {
         return Ok(Constructor::Valid(None));
     }

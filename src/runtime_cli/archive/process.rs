@@ -26,6 +26,8 @@ use crate::runtime_cli::archive::Handle;
 
 #[derive(Clone, Default)]
 pub(in crate::runtime_cli) struct Capabilities {
+    // Only the command launcher opts into unrestricted execution on omission.
+    pub(crate) unrestricted: bool,
     pub(crate) programs: HashMap<String, PathBuf>,
     pub(crate) directory: Option<PathBuf>,
 }
@@ -459,12 +461,16 @@ fn spawn(
     redirects: Redirects,
 ) -> std::io::Result<Arc<HostProcess>> {
     use std::io::{Error, ErrorKind};
-    let program = runtime.processes.programs.get(name).ok_or_else(|| {
-        Error::new(
-            ErrorKind::PermissionDenied,
-            "subprocess capability not granted",
-        )
-    })?;
+    let program = if runtime.processes.unrestricted {
+        std::path::Path::new(name)
+    } else {
+        runtime.processes.programs.get(name).ok_or_else(|| {
+            Error::new(
+                ErrorKind::PermissionDenied,
+                "subprocess capability not granted",
+            )
+        })?.as_path()
+    };
     let authorized = child_environment(runtime);
     let env = if let Some(env) = &env {
         let pairs = env.chunks_exact(2);

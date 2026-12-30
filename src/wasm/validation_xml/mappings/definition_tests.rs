@@ -186,8 +186,16 @@ fn decimal_inclusion_requires_module_support() {
         assert_eq!(text, b"1.000");
         assert_eq!(&mask[6..], &expected.to_le_bytes());
     }
-    let invalid = r#"<element name="inclusive">other</element>"#;
-    assert!(!document(open).select_factory(&document(invalid), &mut [0; 10], current, &mut text));
+    for (value, expected) in [
+        ("TrUe", 5),
+        ("FALSE", i32::MIN | 5),
+        ("other", i32::MIN | 5),
+    ] {
+        let supplied = format!(r#"<element name="inclusive">{value}</element>"#);
+        mask.fill(0);
+        assert!(document(open).select_factory(&document(&supplied), &mut mask, current, &mut text));
+        assert_eq!(&mask[6..], &expected.to_le_bytes());
+    }
 }
 
 #[test]

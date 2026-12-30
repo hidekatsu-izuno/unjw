@@ -57,9 +57,16 @@ fn direct_input_only_borrows_for_bounded_searches() {
     for expression in ["[0-9]+", "id=(?<num>[0-9]+)", "猫([a-z]*)"] {
         let p = program(expression);
         assert!(p.can_borrow_input(abi::FIND), "{expression}");
-        assert!(!p.can_borrow_input(abi::MATCHES), "{expression}");
+        assert!(p.can_borrow_input(abi::MATCHES), "{expression}");
     }
-    for expression in ["(?i)ab", "ab|cd", "a+b", "a{2,}", "(?=ab)", "(a)\\1", "💻"] {
+    for expression in ["a{2,}", "id=(([0-9]{3,7}))"] {
+        let p = program(expression);
+        assert!(p.can_borrow_input(abi::MATCHES), "{expression}");
+        assert!(p.can_borrow_input(abi::LOOKING_AT), "{expression}");
+        assert!(!p.can_borrow_input(abi::FIND), "{expression}");
+        assert!(!p.can_borrow_input(abi::FIND_AT), "{expression}");
+    }
+    for expression in ["(?i)ab", "ab|cd", "a+b", "a+b+", "(?=ab)", "(a)\\1", "💻"] {
         assert!(
             !program(expression).can_borrow_input(abi::FIND),
             "{expression}"
@@ -100,6 +107,28 @@ fn run(
         groups.clear();
     }
     (matched, ends.hit, ends.required)
+}
+
+#[test]
+fn terminal_run_needs_no_shorter_candidates() {
+    let p = program("id=(([0-9]+))");
+    let mut input = format!("id={}x", "4".repeat(65537));
+    for matches in [false, true] {
+        let wide: Vec<_> = input.encode_utf16().collect();
+        for text in [Text::Latin1(input.as_bytes()), Text::Utf16(&wide)] {
+            let mut work = Workspace::default();
+            let mut groups = Vec::new();
+            assert_eq!(
+                run(&p, text, &mut work, &mut groups, false),
+                (matches, matches, false)
+            );
+            assert_eq!(work.outer.as_ref().unwrap().choices.capacity(), 0);
+            if matches {
+                assert_eq!(groups, [0, 65540, 3, 65540, 3, 65540]);
+            }
+        }
+        input.pop();
+    }
 }
 
 #[test]

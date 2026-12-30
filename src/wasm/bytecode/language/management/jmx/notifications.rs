@@ -12,7 +12,6 @@ use wasm_encoder::{BlockType, Instruction as W, ValType};
 use crate::{
     java::classfile::{ABSTRACT, PROTECTED, PUBLIC, VARARGS},
     wasm::bytecode::{
-        Value,
         documents::{cast, field},
         exceptions::PAYLOAD,
         link::Linker,
@@ -227,7 +226,6 @@ fn array_or_empty<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) {
-    let empty = linker.global(Value::Ref(ty));
     code.extend([W::LocalGet(argument), W::RefIsNull]);
     if shared_empty {
         code.extend([
@@ -241,18 +239,14 @@ fn array_or_empty<R: Read + Seek>(
             W::End,
         ]);
     }
+    code.push(W::If(BlockType::Result(PAYLOAD)));
+    let empty = if shared_empty {
+        super::EmptyArray::Types
+    } else {
+        super::EmptyArray::Notifications
+    };
+    empty.emit(ty, linker, code);
     code.extend([
-        W::If(BlockType::Result(PAYLOAD)),
-        W::GlobalGet(empty),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::ArrayNewFixed {
-            array_type_index: ty,
-            array_size: 0,
-        },
-        W::GlobalSet(empty),
-        W::End,
-        W::GlobalGet(empty),
         W::Else,
         W::LocalGet(argument),
         W::Call(linker.object_clone()),

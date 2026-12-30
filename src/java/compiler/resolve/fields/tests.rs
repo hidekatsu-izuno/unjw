@@ -169,6 +169,31 @@ fn protected_instance_selection_requires_a_receiver_of_the_accessing_subclass() 
 }
 
 #[test]
+fn inaccessible_protected_instance_does_not_hide_static_interface_field() {
+    let release = JavaVersion::Java25;
+    let parent = parsed(
+        "package p; class Base { protected int value; }
+         interface Constants { int value = 1; }
+         public class Parent extends Base implements Constants {}",
+        release,
+    );
+    let child = parsed("package q; class Child extends p.Parent {}", release);
+    let sources = [source("Parent.java", &parent), source("Child.java", &child)];
+    let declarations = enter(&sources, release);
+    let classpath = ClassPath::default();
+    let resolver = Resolver::new(&sources, &declarations, &classpath);
+    let parent = Class::Source(declarations.sources()[0].top_level_types[2]);
+    let child = declarations.sources()[1].top_level_types[0];
+    let field = resolver
+        .resolve_field(child, FieldQualifier::Type(parent), "value")
+        .unwrap();
+    assert_eq!(
+        field.field.declaring_class,
+        Class::Source(declarations.sources()[0].top_level_types[1])
+    );
+}
+
+#[test]
 fn fields_in_diamonds_are_deduplicated_and_hidden_fields_follow_the_qualifier() {
     let release = JavaVersion::Java25;
     let tree = parsed(

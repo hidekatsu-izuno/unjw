@@ -23,6 +23,7 @@ public class SubmissionPublisherProbe {
     public static void main(String[] args) {
         Executor direct = Runnable::run;
         SubmissionPublisher<String> p = new SubmissionPublisher<>(direct, 2);
+        System.out.println(p.submit("empty") + ":" + p.offer("empty", null));
         Sink sink = new Sink();
         p.subscribe(sink);
         System.out.println(p.getNumberOfSubscribers() + ":" + p.isSubscribed(sink)

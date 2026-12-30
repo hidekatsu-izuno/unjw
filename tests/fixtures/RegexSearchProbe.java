@@ -32,6 +32,29 @@ public class RegexSearchProbe {
         }
     }
 
+    private static void terminalRanges() {
+        char[] units = new char[65537];
+        java.util.Arrays.fill(units, '3');
+        String digits = new String(units);
+        for (String expression : new String[]{"id=(([0-9]+))", "id=(([0-9]{2,}))",
+                "id=(([0-9]{1,65536}))"}) {
+            Pattern pattern = Pattern.compile(expression);
+            for (String suffix : new String[]{"", "x", "\ud800"}) {
+                Matcher m = pattern.matcher("id=" + digits + suffix);
+                for (int end : new int[]{3 + digits.length() + suffix.length(), 3 + 65536, 4, 3}) {
+                    m.region(0, end);
+                    boolean ok = m.matches();
+                    System.out.println(ok + "/" + (ok ? m.start(1) + ":" + m.end(2) : "-")
+                            + "/" + m.hitEnd() + "/" + m.requireEnd());
+                }
+            }
+        }
+        // A lookbehind can consume past its required end before backtracking.
+        Matcher behind = Pattern.compile("(?<=([0-9]{1,4}))3").matcher("1234");
+        if (!behind.find()) throw new AssertionError();
+        System.out.println(behind.start() + "/" + behind.group(1));
+    }
+
     private static void largeCaptures() {
         char[] body = new char[65537];
         java.util.Arrays.fill(body, 'x');
@@ -126,6 +149,7 @@ public class RegexSearchProbe {
         compactInput();
         largeLiteral();
         largeCaptures();
+        terminalRanges();
         cachedWidths();
         for (String regex : new String[]{"(?<=ABC)X", "(?<!ABC)X", "(?<=東京)X",
                 "日本語[0-9]+", "([a-z]+)ab", "([a-z]{1,5})(a+)b",

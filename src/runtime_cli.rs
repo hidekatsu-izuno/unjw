@@ -146,7 +146,10 @@ pub fn run_with_launch_path(
     let mut guest_env = None;
     let mut directories = Vec::new();
     let mut environment = Vec::new();
-    let mut processes = archive::process::Capabilities::default();
+    let mut processes = archive::process::Capabilities {
+        unrestricted: true,
+        ..Default::default()
+    };
     let mut vm_arguments = Vec::new();
     let mut assertion_arguments = Vec::new();
     let mut trailing = Vec::new();
@@ -265,6 +268,11 @@ pub fn run_with_launch_path(
                 let spec = args
                     .next()
                     .ok_or("--allow-process requires NAME=ABSOLUTE_PATH")?;
+                processes.unrestricted = false;
+                if spec.is_empty() {
+                    processes.programs.clear();
+                    continue;
+                }
                 let (name, executable) = spec
                     .to_str()
                     .and_then(|text| text.split_once('='))

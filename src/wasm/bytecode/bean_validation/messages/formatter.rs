@@ -95,7 +95,7 @@ impl Arg {
             "validatedValue" => return Some(Self::Current),
             _ => {}
         }
-        if key.starts_with("formatter.format") {
+        if key.starts_with("formatter") {
             return Format::parse(key, attributes, annotation, ty, depth + 1)
                 .map(|call| Self::Format(Box::new(call)));
         }
@@ -196,7 +196,19 @@ impl Format {
         depth: u8,
     ) -> Option<Self> {
         // A closing parenthesis may belong to a second top-level call.
-        let suffix = expr.trim().strip_prefix("formatter.format")?.trim_start();
+        let access = expr.trim().strip_prefix("formatter")?.trim_start();
+        let suffix = if let Some(property) = access.strip_prefix('.') {
+            property.trim_start().strip_prefix("format")?
+        } else {
+            // EL method suffixes accept the equivalent quoted subscript.
+            // Keep the same literal-only restriction as the runtime evaluator.
+            let (method, tail) = quoted::prefix(access.strip_prefix('[')?.trim_start())?;
+            if method != "format" {
+                return None;
+            }
+            tail.strip_prefix(']')?
+        }
+        .trim_start();
         if condition::top(suffix).any(|(_, ch)| !ch.is_whitespace()) {
             return None;
         }

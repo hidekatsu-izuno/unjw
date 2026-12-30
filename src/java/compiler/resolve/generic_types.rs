@@ -584,6 +584,11 @@ impl Resolver<'_, '_> {
         actual: &Type,
         target: &Type,
     ) -> Result<bool> {
+        if actual == target
+            || matches!(actual, Type::Variable(_)) && *target == Type::class("java/lang/Object")
+        {
+            return Ok(true);
+        }
         let compatible =
             if matches!(actual, Type::Intersection(_)) || matches!(target, Type::Intersection(_)) {
                 true // The component conversions are checked in generic_assignment.
@@ -596,6 +601,85 @@ impl Resolver<'_, '_> {
                 }
             };
         Ok(compatible && self.generic_assignment(source, actual, target)?)
+    }
+
+    pub(in crate::java::compiler) fn unchecked_cast(
+        &self,
+        owner: TypeId,
+        parameters: &[TypeParameter],
+        actual: &Type,
+        target: &Type,
+    ) -> Result<bool> {
+        if actual == target {
+            return Ok(false);
+        }
+        if let Type::Array(component) = target {
+            let actual = if let Type::Array(element) = actual {
+                element
+            } else {
+                actual
+            };
+            return self.unchecked_cast(owner, parameters, actual, component);
+        }
+        if matches!(target, Type::Variable(_)) {
+            let mut pending = vec![actual.clone()];
+            let mut seen = HashSet::new();
+            while let Some(ty) = pending.pop() {
+                if &ty == target {
+                    return Ok(false);
+                }
+                if seen.insert(ty.clone()) {
+                    pending.extend(self.declared_bounds(owner, parameters, Some(&ty))?);
+                }
+            }
+            return Ok(true);
+        }
+        let Type::Class {
+            name, arguments, ..
+        } = target
+        else {
+            return Ok(false);
+        };
+        if arguments.iter().all(|a| matches!(a, Argument::Any)) {
+            return Ok(false);
+        }
+        let Type::Class {
+            name: from,
+            arguments: supplied,
+            ..
+        } = actual
+        else {
+            return Ok(true);
+        };
+        let source = self.declarations.ty(owner).source;
+        let (Some(from), Some(to)) = (
+            self.class_from_descriptor(source, from),
+            self.class_from_descriptor(source, name),
+        ) else {
+            return Ok(true);
+        };
+        if let Some(projected) = self.project_arguments(from, supplied, to)? {
+            return Ok(projected.is_empty() || !self.generic_assignment(source, actual, target)?);
+        }
+        // For a narrowing cast, the source must determine every non-wildcard
+        // argument of the target. Project each parameter separately to avoid
+        // mistaking two equal concrete arguments for the same constraint.
+        let Some(projected) = self.project_arguments(to, arguments, from)? else {
+            return Ok(true);
+        };
+        if &projected != supplied {
+            return Ok(true);
+        }
+        for (index, arg) in arguments.iter().enumerate() {
+            if !matches!(arg, Argument::Any) {
+                let mut varied = arguments.clone();
+                varied[index] = Argument::Any;
+                if self.project_arguments(to, &varied, from)?.as_ref() == Some(supplied) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     pub(super) fn project_arguments(

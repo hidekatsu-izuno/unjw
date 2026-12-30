@@ -19,7 +19,7 @@ pub(super) fn emit<R: Read + Seek>(
     let random = Builtin::Collections(Class::Random);
     if matches!(method, Method::Shuffle) {
         let (ty, init) = constructor(class, random, "()V", linker)?;
-        let cached = linker.global(Value::Ref(ty));
+        let cached = linker.builtin_global("java/util/Collections/shuffleRandom", Value::Ref(ty));
         code.extend([
             W::GlobalGet(cached),
             W::RefIsNull,

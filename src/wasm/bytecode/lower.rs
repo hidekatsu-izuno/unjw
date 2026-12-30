@@ -2933,6 +2933,12 @@ fn emit<'a, R: Read + Seek>(
                 frame.describe(path);
             }
             let slot = slot.unwrap();
+            // A callback compiled in another image can capture a concrete
+            // builtin in an instance field. Its constructor ran in the
+            // originating image, just like those of callback arguments.
+            if !write && !is_static && link.classes.defined_identity(slot.owner).is_some() {
+                link.retain_callback_receiver(slot.kind);
+            }
             if let Some(check) = slot.constraint {
                 code.push(W::Call(check));
             }

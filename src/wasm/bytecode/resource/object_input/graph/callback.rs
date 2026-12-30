@@ -412,7 +412,12 @@ pub(super) fn slots<R: Read + Seek>(
     for kind in open_wire::RESTORE
         .into_iter()
         .chain(REMOTE_NOTIFICATIONS)
-        .chain([PRINCIPAL, SERVICE_URL, serialization::platform::RELATION_NOTIFICATION])
+        .chain([
+            Builtin::ValueRange,
+            PRINCIPAL,
+            SERVICE_URL,
+            serialization::platform::RELATION_NOTIFICATION,
+        ])
     {
         let Some(class) = linker.classes.loaded(kind.name()) else {
             continue;
@@ -432,7 +437,29 @@ pub(super) fn slots<R: Read + Seek>(
             commit(slot_value, 2, linker, &mut code);
             code.extend([null(), W::LocalSet(slot_value), W::End]);
         }
-        if kind == PRINCIPAL {
+        if kind == Builtin::ValueRange {
+            // ValueRange.readObject checks the three original invariants,
+            // including on releases where the factory applies stricter checks.
+            for (left, right, message) in [
+                (
+                    0,
+                    1,
+                    "Smallest minimum value must be less than largest minimum value",
+                ),
+                (
+                    2,
+                    3,
+                    "Smallest maximum value must be less than largest maximum value",
+                ),
+                (1, 3, "Minimum value must be less than maximum value"),
+            ] {
+                field(class, left, 2, &mut code);
+                field(class, right, 2, &mut code);
+                code.extend([W::I64GtS, W::If(BlockType::Empty)]);
+                fail(INVALID_OBJECT, message, linker, &mut code);
+                code.push(W::End);
+            }
+        } else if kind == PRINCIPAL {
             field(class, 0, 2, &mut code);
             code.extend([W::RefIsNull, W::If(BlockType::Empty)]);
             fail(INVALID_OBJECT, "illegal null input", linker, &mut code);

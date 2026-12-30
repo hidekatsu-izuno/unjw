@@ -28,11 +28,12 @@ public class RegexDfaProbe {
             System.out.println(match(s));
         }
         StringBuilder b = new StringBuilder();
-        for (int i = 1; i <= 2049; i++) {
+        for (int i = 1; i <= 4097; i++) {
             b.append('a');
-            if (i >= 511 && i <= 513 || i == 2049) {
+            if (i >= 511 && i <= 513 || i == 2049 || i >= 4095) {
                 String text = b.toString();
                 System.out.println(text.matches("[a-zA-Z0-9_]+"));
+                System.out.println((text + "\ud800").matches("[a-zA-Z0-9_]+"));
                 System.out.println((text + "é").matches("[a-zA-Z0-9_]+"));
             }
         }

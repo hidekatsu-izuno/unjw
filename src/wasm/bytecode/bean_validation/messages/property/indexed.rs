@@ -12,6 +12,43 @@ pub(super) enum Key {
     Computed(Rc<Arg>),
 }
 
+enum Segment<'a> {
+    Name(&'a str),
+    Subscript(&'a str),
+}
+
+// Recognize the outer path without evaluating or recursively parsing keys.
+// Whitespace is valid around a suffix, never inside an identifier.
+fn segment(rest: &str) -> Option<(Segment<'_>, &str)> {
+    if let Some(tail) = rest.strip_prefix('.') {
+        let tail = tail.trim_start();
+        let end = tail
+            .find(|ch: char| !ch.is_alphanumeric() && !matches!(ch, '_' | '$'))
+            .unwrap_or(tail.len());
+        return (end != 0).then(|| (Segment::Name(&tail[..end]), tail[end..].trim_start()));
+    }
+    let tail = rest.strip_prefix('[')?;
+    let end = interpolation::condition::top(tail)
+        .find(|&(_, ch)| ch == ']')?
+        .0;
+    let key = tail[..end].trim();
+    (!key.is_empty()).then(|| (Segment::Subscript(key), tail[end + 1..].trim_start()))
+}
+
+pub(super) fn is_path(tail: &str) -> bool {
+    let mut rest = tail.trim_start();
+    if rest.is_empty() {
+        return false;
+    }
+    while !rest.is_empty() {
+        let Some((_, next)) = segment(rest) else {
+            return false;
+        };
+        rest = next;
+    }
+    true
+}
+
 pub(super) fn parse(
     mut rest: &str,
     attrs: &[(&str, String)],
@@ -20,45 +57,28 @@ pub(super) fn parse(
     depth: u8,
 ) -> Option<Vec<Key>> {
     let mut path = vec![];
-    while rest.starts_with(['.', '[']) {
-        if let Some(tail) = rest.strip_prefix('.') {
-            let end = tail
-                .find(|ch: char| matches!(ch, '.' | '[' | ']') || ch.is_whitespace())
-                .unwrap_or(tail.len());
-            let name = &tail[..end];
-            if name.is_empty()
-                || name == "class"
-                || !name
-                    .chars()
-                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | '$'))
-            {
-                return None;
+    rest = rest.trim_start();
+    while !rest.is_empty() {
+        let (part, next) = segment(rest)?;
+        rest = next;
+        path.push(match part {
+            Segment::Name("class") => return None,
+            Segment::Name(name) => Key::Name(name.into()),
+            Segment::Subscript(expr) => {
+                // A literal is Long while an int annotation member is Integer.
+                // Keep the fixed-key code path for both, including constant choices.
+                match Arg::parse(expr, attrs, annotation, ty, false, depth + 1)? {
+                    Arg::Text(name) if name == "class" => return None,
+                    Arg::Text(name) => Key::Name(name),
+                    Arg::Number(NumberExpr::Constant(n)) => Key::Number(n),
+                    Arg::Attribute(Attribute(Primitive::Long, n)) => Key::Number(n),
+                    Arg::Attribute(Attribute(Primitive::Int, n)) => Key::Int(n as i32),
+                    value => Key::Computed(Rc::new(value)),
+                }
             }
-            path.push(Key::Name(name.into()));
-            rest = &tail[end..];
-        } else {
-            let tail = rest.strip_prefix('[')?.trim_start();
-            // Find the matching bracket even when the first operand
-            // is a quoted string followed by an operator.
-            let end = interpolation::condition::top(tail)
-                .find(|&(_, ch)| ch == ']')?
-                .0;
-            let expr = tail[..end].trim();
-            rest = &tail[end + 1..];
-            // A literal is Long while an int annotation member is Integer.
-            // Keep the fixed-key code path for both, including constant choices.
-            let key = match Arg::parse(expr, attrs, annotation, ty, false, depth + 1)? {
-                Arg::Text(name) if name == "class" => return None,
-                Arg::Text(name) => Key::Name(name),
-                Arg::Number(NumberExpr::Constant(n)) => Key::Number(n),
-                Arg::Attribute(Attribute(Primitive::Long, n)) => Key::Number(n),
-                Arg::Attribute(Attribute(Primitive::Int, n)) => Key::Int(n as i32),
-                value => Key::Computed(Rc::new(value)),
-            };
-            path.push(key);
-        }
+        });
     }
-    (!path.is_empty() && rest.is_empty()).then_some(path)
+    (!path.is_empty()).then_some(path)
 }
 
 pub(super) enum Indexed {

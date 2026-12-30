@@ -432,32 +432,67 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
     ]
 }
 
+// Only unaligned or big-endian UTF-16 needs scratch space. The first
+// chunk must cover every fixed run and the variable prefix.
+const MATCH_CHUNK: usize = 4096;
+const _: () = assert!(MATCH_CHUNK >= abi::compact::LIMIT);
+
+fn scan_string<T: 'static>(
+    store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    len: usize,
+    mut check: impl FnMut(Text<'_>, bool) -> bool,
+) -> Result<bool> {
+    input.with_packed_bytes_and_data(store, 0, len, |ty, bytes, _| {
+        if matches!(ty, wasmtime::StorageType::I8) {
+            return check(Text::Latin1(bytes), true);
+        }
+        #[cfg(target_endian = "little")]
+        if let Ok(units) = bytemuck::try_cast_slice(bytes) {
+            return check(Text::Utf16(units), true);
+        }
+        scan_unaligned(bytes, check)
+    })
+}
+
+#[cold]
+fn scan_unaligned(bytes: &[u8], mut check: impl FnMut(Text<'_>, bool) -> bool) -> bool {
+    let mut units = [0; MATCH_CHUNK];
+    for (i, chunk) in bytes.chunks(2 * MATCH_CHUNK).enumerate() {
+        let pairs = chunk.as_chunks::<2>().0;
+        for (dst, &pair) in units.iter_mut().zip(pairs) {
+            *dst = u16::from_le_bytes(pair);
+        }
+        if !check(Text::Utf16(&units[..pairs.len()]), i == 0) {
+            return false;
+        }
+    }
+    true
+}
+
+fn compact_input<T: 'static>(
+    store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    words: [i64; 3],
+) -> Result<bool> {
+    let len = input.len(store.as_context())? as usize;
+    if len == 0 || (len > abi::compact::LIMIT && !abi::compact::variable(words[0])) {
+        return Ok(false);
+    }
+    scan_string(store, input, len, |part, first| match (part, first) {
+        (Text::Latin1(bytes), true) => abi::compact::matches(words, bytes),
+        (Text::Utf16(units), true) => abi::compact::matches(words, units),
+        (Text::Latin1(bytes), false) => abi::compact::matches_tail(words[0], bytes),
+        (Text::Utf16(units), false) => abi::compact::matches_tail(words[0], units),
+    })
+}
+
 fn compact_match<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::RegexCompactMatch.name(),
-        |mut caller: Caller<'_, T>, input: GuestArray, a: i64, b: i64, c: i64| -> Result<i32> {
-            let len = input.len(&caller)? as usize;
-            if len > abi::compact::LIMIT && !abi::compact::variable(a) {
-                return Ok(0);
-            }
-            let mut buffer = [0; abi::compact::LIMIT];
-            let mut offset = 0;
-            while offset < len {
-                let count = (len - offset).min(buffer.len());
-                let text = &mut buffer[..count];
-                input.copy_i16_range_to_slice(&mut caller, offset as u32, text)?;
-                let matched = if offset == 0 {
-                    abi::compact::matches([a, b, c], text)
-                } else {
-                    abi::compact::matches_tail(a, text)
-                };
-                if !matched {
-                    return Ok(0);
-                }
-                offset += count;
-            }
-            Ok(i32::from(len != 0))
+        |caller: Caller<'_, T>, input: GuestArray, a: i64, b: i64, c: i64| -> Result<i32> {
+            compact_input(caller, &input, [a, b, c]).map(i32::from)
         },
     )?;
     Ok(())

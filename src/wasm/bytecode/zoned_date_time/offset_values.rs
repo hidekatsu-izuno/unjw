@@ -187,6 +187,7 @@ impl Method {
                     W::LocalGet(0),
                     W::Call(nano),
                     W::LocalGet(1),
+                    W::LocalGet(0),
                     W::StructNew(linker.builtin_instance(OFFSET_DATE)),
                 ]);
             }

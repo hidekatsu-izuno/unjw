@@ -81,53 +81,121 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         MODULE,
         Import::RegexDfaMatch.name(),
-        move |mut caller: Caller<'_, T>,
-              input: GuestArray,
-              source: GuestArray,
-              release: i32|
-              -> Result<i32> {
-            let n = source.len(&caller)? as usize;
-            if n > MAX_LEN {
-                return Ok(-1);
-            }
-            let mut key = [0; MAX_LEN];
-            source.copy_i16_range_to_slice(&mut caller, 0, &mut key[..n])?;
-            let Some(table) = runtime(caller.data_mut())
-                .regex_tables
-                .by_release
-                .get(&release)
-                .and_then(|map| map.get(&key[..n]))
-                .cloned()
-            else {
-                return Ok(-1);
-            };
-            let Ok(mut state) = table.start_state_forward(&Input::new(b"")) else {
-                return Ok(-1);
-            };
-            let len = input.len(&caller)? as usize;
-            let mut buffer = [0; 512];
-            for offset in (0..len).step_by(buffer.len()) {
-                let size = buffer.len().min(len - offset);
-                input.copy_i16_range_to_slice(&mut caller, offset as u32, &mut buffer[..size])?;
-                for &unit in &buffer[..size] {
-                    if unit >= 128 {
-                        return Ok(0);
-                    }
-                    state = table.next_state(state, unit as u8);
-                    if table.is_dead_state(state) {
-                        return Ok(0);
-                    }
-                }
-            }
-            Ok(i32::from(table.is_match_state(table.next_eoi_state(state))))
+        move |caller: Caller<'_, T>, input: GuestArray, source: GuestArray, release: i32| {
+            match_input(caller, &input, &source, release, |data| {
+                &runtime(data).regex_tables
+            })
         },
     )?;
     Ok(())
 }
 
+fn match_input<T: 'static>(
+    mut store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    source: &GuestArray,
+    release: i32,
+    tables: impl FnOnce(&mut T) -> &Tables,
+) -> Result<i32> {
+    let n = source.len(store.as_context())? as usize;
+    if n > MAX_LEN {
+        return Ok(-1);
+    }
+    let lookup =
+        |key: &[u16], data: &mut T| tables(data).by_release.get(&release)?.get(key).cloned();
+    let table =
+        source.with_packed_bytes_and_data(store.as_context_mut(), 0, n, |ty, bytes, data| {
+            let mut key = [0; MAX_LEN];
+            if matches!(ty, wasmtime::StorageType::I8) {
+                for (dst, &byte) in key.iter_mut().zip(bytes) {
+                    *dst = u16::from(byte);
+                }
+            } else {
+                #[cfg(target_endian = "little")]
+                if let Ok(units) = bytemuck::try_cast_slice(bytes) {
+                    return lookup(units, data);
+                }
+                for (dst, &pair) in key.iter_mut().zip(bytes.as_chunks::<2>().0) {
+                    *dst = u16::from_le_bytes(pair);
+                }
+            }
+            lookup(&key[..n], data)
+        })?;
+    let Some(table) = table else {
+        return Ok(-1);
+    };
+    let Ok(mut state) = table.start_state_forward(&Input::new(b"")) else {
+        return Ok(-1);
+    };
+    let len = input.len(store.as_context())? as usize;
+    if !scan_string(store, input, len, |part, _| match part {
+        Text::Latin1(bytes) => advance(&table, &mut state, bytes),
+        Text::Utf16(units) => advance(&table, &mut state, units),
+    })? {
+        return Ok(0);
+    }
+    Ok(i32::from(table.is_match_state(table.next_eoi_state(state))))
+}
+
+fn advance<U: Copy + Into<u16>>(
+    table: &Table,
+    state: &mut regex_automata::util::primitives::StateID,
+    text: &[U],
+) -> bool {
+    for &unit in text {
+        let unit = unit.into();
+        if unit >= 128 {
+            return false;
+        }
+        *state = table.next_state(*state, unit as u8);
+        if table.is_dead_state(*state) {
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod measure;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pattern_and_input_widths_are_independent() -> Result<()> {
+        use wasmtime::{ArrayType, Config, Engine, FieldType, Mutability, StorageType, Store};
+        let expr = "(?:red|blue)/[0-9]+";
+        let mut candidates = abi::dfa::Candidates::default();
+        assert!(candidates.add(&expr.encode_utf16().collect::<Vec<_>>(), 25));
+        let mut tables = Tables::default();
+        tables.add(&candidates.encode(25).unwrap());
+        let engine = Engine::new(Config::new().wasm_gc(true))?;
+        let mut store = Store::new(&engine, tables);
+        let ty = |kind| ArrayType::new(&engine, FieldType::new(Mutability::Var, kind));
+        let bytes = ArrayRefPre::new(&mut store, ty(StorageType::I8));
+        let chars = ArrayRefPre::new(&mut store, ty(StorageType::I16));
+        let arrays = |store: &mut Store<Tables>, text: &str| -> Result<_> {
+            let utf16: Vec<_> = text.encode_utf16().collect();
+            let latin: Vec<_> = utf16.iter().map(|&x| u8::try_from(x).unwrap()).collect();
+            Ok([
+                ArrayRef::new_from_i8_slice(&mut *store, &bytes, &latin)?,
+                ArrayRef::new_from_i16_slice(store, &chars, &utf16)?,
+            ])
+        };
+        for source in arrays(&mut store, expr)? {
+            for (text, expected) in [("red/42", 1), ("blue/", 0), ("red/1ÿ", 0), ("", 0)] {
+                for input in arrays(&mut store, text)? {
+                    assert_eq!(
+                        match_input(&mut store, &input, &source, 25, |t| t)?,
+                        expected
+                    );
+                    assert_eq!(match_input(&mut store, &input, &source, 21, |t| t)?, -1);
+                }
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn deployment_dfa_budget_and_java_fallback() {

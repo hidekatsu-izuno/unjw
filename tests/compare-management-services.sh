@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the optional Java listener and the OpenTelemetry provider independently.
+# Exercise the optional Rust listener and the OpenTelemetry provider independently.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=${UNJW_CLI:-target/debug/unjw}
@@ -14,13 +14,11 @@ jar cf "$web/lib/provider.jar" -C "$work/api" .
 javac --release 11 -cp "$work/api" -d "$web/classes" "$src"/{ProviderProbe,ManagementProbe}.java
 java -cp "$web/classes:$work/api" ProviderProbe >"$work/application"
 printf '%s\n' true 0 direct true reflective 0 >"$work/runtime"
-bash java/build.sh remote-rmi
-javac --release 11 -cp target/java/unjw-remote-rmi.jar -d "$work/endpoint" \
+javac --release 11 crates/unjw-remote-rmi/java/unjw/management/RemoteJmxServer.java -d "$work/endpoint" \
     tests/fixtures/{OptionalJmxServer,SslRmiHandshakeProbe}.java
 javac --release 11 -d "$work/client" tests/fixtures/{OptionalJmxClient,SslRmiHandshakeProbe}.java
 for listener in local linked; do
     if [[ $listener == linked ]]; then
-        cp target/java/unjw-remote-rmi.jar "$web/lib/"
         jar cf "$web/lib/endpoint.jar" -C "$work/endpoint" .
     fi
     jar cfe "$work/app.war" ManagementProbe -C "$work/war" .

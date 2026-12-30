@@ -47,6 +47,7 @@ struct Code {
 enum Op {
     Rune(Atom),
     GreedyRange {
+        terminal: bool,
         low: u16,
         high: u16,
         min: usize,
@@ -129,11 +130,10 @@ impl Program {
     pub fn can_borrow_input(&self, operation: i32) -> bool {
         match self.direct {
             DirectInput::Never => false,
-            DirectInput::Fixed => true,
-            // A full match may need to revisit shorter repetitions.
-            DirectInput::TerminalRange => {
-                matches!(operation, abi::FIND | abi::FIND_AT | abi::LOOKING_AT)
-            }
+            DirectInput::Bounded => true,
+            // A minimum above one can rescan a long partial run at every
+            // search start. Only borrow when there is a single start.
+            DirectInput::Anchored => matches!(operation, abi::MATCHES | abi::LOOKING_AT),
         }
     }
 
@@ -315,8 +315,8 @@ fn literal_unit(op: &Op) -> Option<u16> {
 #[derive(Clone, Copy)]
 enum DirectInput {
     Never,
-    Fixed,
-    TerminalRange,
+    Bounded,
+    Anchored,
 }
 
 impl Code {
@@ -331,22 +331,25 @@ impl Code {
         if body.is_empty() || body.len() > 128 {
             return DirectInput::Never;
         }
-        let mut terminal = false;
         for op in body {
             match op {
-                Op::CloseGroup(_) => {}
-                _ if terminal => return DirectInput::Never,
-                Op::OpenGroup(_) => {}
+                Op::OpenGroup(_) | Op::CloseGroup(_) => {}
                 Op::Rune(Atom::Rune(set)) if unit_range(set).is_some() => {}
-                Op::GreedyRange { min: 0 | 1, .. } => terminal = true,
+                Op::GreedyRange {
+                    terminal: true,
+                    min,
+                    ..
+                } => {
+                    return if *min <= 1 {
+                        DirectInput::Bounded
+                    } else {
+                        DirectInput::Anchored
+                    };
+                }
                 _ => return DirectInput::Never,
             }
         }
-        if terminal {
-            DirectInput::TerminalRange
-        } else {
-            DirectInput::Fixed
-        }
+        DirectInput::Bounded
     }
 
     fn literal_prefix(&self) -> Option<Box<Finder<'static>>> {
@@ -367,6 +370,16 @@ impl Code {
     fn compile(node: Node) -> Self {
         let mut code = Self::default();
         code.emit(node);
+        // Only closing captures may follow the run. They cannot reject a
+        // match or consume more input. Classify once, outside the VM loop.
+        if let Some(Op::GreedyRange { terminal, .. }) = code
+            .ops
+            .iter_mut()
+            .rev()
+            .find(|op| !matches!(op, Op::CloseGroup(_)))
+        {
+            *terminal = true;
+        }
         code.ops.push(Op::Accept);
         code
     }
@@ -417,6 +430,7 @@ impl Code {
                     && let Some((low, high)) = unit_range(set)
                 {
                     self.ops.push(Op::GreedyRange {
+                        terminal: false,
                         low,
                         high,
                         min,
@@ -699,6 +713,7 @@ impl Context<'_> {
                     matched == *positive
                 }
                 Op::GreedyRange {
+                    terminal,
                     low,
                     high,
                     min,
@@ -711,7 +726,11 @@ impl Context<'_> {
                     if position == self.bounds.to && count < *max {
                         ends.hit = true;
                     }
-                    if count > *min {
+                    // Shortening a terminal run cannot reach an end farther
+                    // right. Lookbehind may require an earlier end, however.
+                    if count > *min
+                        && (!*terminal || required_end.is_some_and(|end| end < position))
+                    {
                         state.fork_range(pc + 1, position - 1, start + min);
                     }
                     count >= *min

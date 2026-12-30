@@ -13,7 +13,7 @@ pub(in crate::java::compiler::resolve) struct Matched<T> {
 }
 
 impl Resolver<'_, '_> {
-    pub(in crate::java::compiler) fn resolve_nested_invocation<T>(
+    pub(in crate::java::compiler) fn resolve_nested_invocation<T: super::PolyArgument>(
         &self,
         context: TypeId,
         (qualifier, name): (MethodQualifier, &str),
@@ -61,7 +61,7 @@ impl Resolver<'_, '_> {
         Ok((binding, matched.nested))
     }
 
-    pub(in crate::java::compiler::resolve) fn select_nested_overload<'a, T>(
+    pub(in crate::java::compiler::resolve) fn select_nested_overload<'a, T: super::PolyArgument>(
         &self,
         source: usize,
         candidates: Vec<Candidate<'a>>,
@@ -85,6 +85,16 @@ impl Resolver<'_, '_> {
         let unconstrained = omit_poly(&standalone, poly);
         let mut alternatives = Vec::with_capacity(candidates.len());
         for candidate in candidates {
+            // JLS 15.12.2.1: an overload of the wrong arity cannot
+            // participate in applicability or prevent target inference
+            // for the only remaining declaration.
+            let (formals, _) =
+                method_signature(candidate.invocation_descriptor()).expect("validated descriptor");
+            if baseline.len() != formals.len()
+                && (candidate.access & VARARGS == 0 || baseline.len() + 1 < formals.len())
+            {
+                continue;
+            }
             let mut primary = vec![candidate.clone()];
             self.instantiate_candidates(source, &mut primary, &standalone, types)?;
             if types.explicit.is_empty() && candidate.generic {
@@ -126,8 +136,25 @@ impl Resolver<'_, '_> {
                 continue;
             }
             let applicable: Vec<_> = (0..candidates.len()).collect();
-            let chosen =
-                self.most_specific(source, &candidates, &applicable, baseline.len(), phase)?;
+            let chosen = self.most_specific(
+                source,
+                &candidates,
+                &applicable,
+                baseline.len(),
+                phase,
+                |left, right, index| {
+                    let argument = |candidate: usize| {
+                        matches[candidate]
+                            .nested
+                            .get(index)
+                            .and_then(Option::as_ref)
+                    };
+                    match (argument(left), argument(right)) {
+                        (Some(a), Some(b)) => a.more_specific_than(b),
+                        _ => false,
+                    }
+                },
+            )?;
             return Ok((
                 candidates.swap_remove(chosen),
                 phase,

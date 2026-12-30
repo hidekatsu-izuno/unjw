@@ -49,6 +49,7 @@ pub(super) fn link<T: 'static>(
         |mut caller: Caller<'_, T>, option: GuestArray, release: i32| {
             let option = String::from_utf16_lossy(&units(&mut caller, &option)?);
             let count = if matches!(option.as_str(), "-proc:none" | "-g:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none")
+                || matches!(option.as_str(), "-Xlint:options" | "-Xlint:-options" | "-Xlint:dep-ann" | "-Xlint:-dep-ann" | "-Xlint:rawtypes" | "-Xlint:-rawtypes" | "-Xlint:cast" | "-Xlint:-cast" | "-Xlint:unchecked" | "-Xlint:-unchecked")
                 || (release >= 12 && option == "--enable-preview")
             {
                 0
@@ -497,6 +498,11 @@ struct Arguments<'a> {
     source_path: Option<&'a str>,
     implicit_classes: Option<bool>,
     quiet: bool,
+    lint_options: bool,
+    lint_dep_ann: bool,
+    lint_raw_types: bool,
+    lint_cast: bool,
+    lint_unchecked: bool,
     preview: bool,
     warnings_as_errors: bool,
     module_path: Option<&'a str>,
@@ -508,6 +514,26 @@ struct Arguments<'a> {
 }
 
 impl<'a> Arguments<'a> {
+    fn check_obsolete_levels(&self) -> std::result::Result<(), Failure> {
+        if self.quiet || !self.lint_options || self.options.compiler_release < JavaVersion::Java21 {
+            return Ok(());
+        }
+        let mut warned = false;
+        for (name, level) in [("source", self.source), ("target", self.target)] {
+            if level == JavaVersion::Java8 {
+                eprintln!("warning: [options] {name} value 8 is obsolete and will be removed in a future release");
+                warned = true;
+            }
+        }
+        if warned {
+            eprintln!("warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.");
+            if self.warnings_as_errors {
+                return Err(Failure::compilation("warnings found and -Werror specified"));
+            }
+        }
+        Ok(())
+    }
+
     fn validate_levels(&self) -> std::result::Result<(), Failure> {
         if self.source > self.target {
             return Err(Failure::usage(format!(
@@ -538,6 +564,11 @@ impl<'a> Arguments<'a> {
             source_path: None,
             implicit_classes: None,
             quiet: false,
+            lint_options: true,
+            lint_dep_ann: release >= JavaVersion::Java11,
+            lint_raw_types: false,
+            lint_cast: false,
+            lint_unchecked: false,
             preview: false,
             warnings_as_errors: false,
             module_path: None,
@@ -638,7 +669,23 @@ impl<'a> Arguments<'a> {
                 "-implicit:none" => arguments.implicit_classes = Some(false),
                 "-implicit:class" => arguments.implicit_classes = Some(true),
                 "-nowarn" => arguments.quiet = true,
-                "-Xlint:none" => {}
+                "-Xlint:none" => {
+                    arguments.lint_options = false;
+                    arguments.lint_dep_ann = false;
+                    arguments.lint_raw_types = false;
+                    arguments.lint_cast = false;
+                    arguments.lint_unchecked = false;
+                }
+                "-Xlint:-options" => arguments.lint_options = false,
+                "-Xlint:options" => arguments.lint_options = true,
+                "-Xlint:unchecked" => arguments.lint_unchecked = true,
+                "-Xlint:-unchecked" => arguments.lint_unchecked = false,
+                "-Xlint:cast" => arguments.lint_cast = true,
+                "-Xlint:-cast" => arguments.lint_cast = false,
+                "-Xlint:rawtypes" => arguments.lint_raw_types = true,
+                "-Xlint:-rawtypes" => arguments.lint_raw_types = false,
+                "-Xlint:dep-ann" => arguments.lint_dep_ann = true,
+                "-Xlint:-dep-ann" => arguments.lint_dep_ann = false,
                 "-Werror" => arguments.warnings_as_errors = true,
                 "-g:none" => arguments.options.source_file = false,
                 "-parameters" => arguments.options.parameter_names = true,
@@ -760,6 +807,7 @@ fn run(
             .map_err(|error| Failure::compilation(format!("{error:#}")));
     }
     let arguments = Arguments::parse(release, args, true)?;
+    arguments.check_obsolete_levels()?;
     let release = i32::from(release.release());
     check_destination(runtime, release, arguments.destination)?;
     let read = |path: &str| read_bytes(runtime, &path.encode_utf16().collect::<Vec<_>>(), release);
@@ -841,6 +889,7 @@ fn compile_task(
 ) -> anyhow::Result<Option<implicit::Batch>> {
     let mut arguments = Arguments::parse(version, options, false)
         .map_err(|error| anyhow::anyhow!(error.message))?;
+    arguments.check_obsolete_levels().map_err(|error| anyhow::anyhow!(error.message))?;
     let release = i32::from(version.release());
     if let Some(name) = locations.encoding {
         arguments.encoding = source_encoding(name)?;
@@ -1127,4 +1176,23 @@ fn write_outputs(
 
 fn file_name(path: &str) -> &str {
     path.rsplit('/').next().expect("path has a last component")
+}
+
+#[cfg(test)]
+#[test]
+fn obsolete_release_respects_options_lint_and_werror() {
+    let check = |flags: &[&str]| {
+        let args = ["--release", "8", "-Werror"]
+            .into_iter()
+            .chain(flags.iter().copied())
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        Arguments::parse(JavaVersion::Java25, &args, false)
+            .unwrap_or_else(|error| panic!("{}", error.message))
+            .check_obsolete_levels()
+    };
+    assert!(check(&[]).is_err());
+    assert!(check(&["-Xlint:-options"]).is_ok());
+    assert!(check(&["-Xlint:-options", "-Xlint:options"]).is_err());
+    assert!(check(&["-Xlint:none"]).is_ok());
 }

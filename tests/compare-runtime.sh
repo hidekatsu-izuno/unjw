@@ -3381,6 +3381,7 @@ fi
 if [[ ${1:-} == --chrono-zone-math ]]; then
     release=8
     compare_probe ChronoZoneMathProbe
+    compare_probe ChronoZoneCallbackProbe
     exit 0
 fi
 
@@ -3521,6 +3522,21 @@ fi
 if [[ ${1:-} == --partial-date-format ]]; then
     release=8
     compare_probe PartialDateFormatProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --offset-values ]]; then
+    release="$version" compare_probe OffsetValuesProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --zone-rules-serialization ]]; then
+    release="$version" compare_probe ZoneRulesStreamProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --value-range-serialization ]]; then
+    release="$version" compare_probe ValueRangeStreamProbe
     exit 0
 fi
 

@@ -37,6 +37,7 @@ pub use methods::{
 };
 pub(super) use methods::{
     FunctionalMethod, InvocationScope, InvocationTypeArgument, InvocationTypes, InvocationValue,
+    PolyArgument,
 };
 pub(super) use methods::{WRAPPERS, method_signature};
 use modules::Modules;

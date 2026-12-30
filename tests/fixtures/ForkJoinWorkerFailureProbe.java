@@ -25,8 +25,10 @@ public class ForkJoinWorkerFailureProbe {
         AtomicInteger calls = new AtomicInteger();
         ForkJoinPool pool = new ForkJoinPool(1,
             p -> calls.getAndIncrement() == 0 ? new Worker(p) : null,
-            (worker, error) -> {
-                if (worker instanceof Worker && error instanceof FailedStart) handled.countDown();
+            new Thread.UncaughtExceptionHandler() {
+                public void uncaughtException(Thread worker, Throwable error) {
+                    if (worker instanceof Worker && error instanceof FailedStart) handled.countDown();
+                }
             }, false);
         try {
             pool.execute(() -> { throw new AssertionError(); });

@@ -238,6 +238,112 @@ pub(super) fn valid<Rd: Read + Seek>(
     Ok(())
 }
 
+// A region ID is not part of the Java ZoneRules value. Expand its two
+// timelines when comparing, hashing or serializing the complete rule set.
+pub(in crate::wasm::bytecode) fn materialize<Rd: Read + Seek>(
+    owner: u32,
+    value: u32,
+    scratch: u32,
+    l: &mut Linker<Rd>,
+    c: &mut Code,
+) -> Result<[ValType; 5]> {
+    let class = l.builtin_instance(RULES_CLASS);
+    let [base, before, changes, epoch, after] = std::array::from_fn(|n| scratch + n as u32);
+    let start = -62_135_596_800; // Same lower bound as getTransitions().
+    let instant = instant::static_call(
+        owner,
+        Builtin::Instant,
+        "ofEpochSecond",
+        "(J)Ljava/time/Instant;",
+        l,
+    )?;
+    let list = Builtin::Collections(collections::Class::ArrayList);
+    let (array, init) = collections::constructor(owner, list, "()V", l)?;
+    field(class, STD, value, c);
+    c.extend([
+        W::RefIsNull,
+        W::If(E),
+        Get(value),
+        W::I64Const(start),
+        Call(instant),
+        Call(virtual_call(
+            RULES_CLASS,
+            "getStandardOffset",
+            OFFSET_AT,
+            l,
+        )?),
+        Tee(base),
+        Set(before),
+        W::StructNewDefault(array),
+        Tee(changes),
+        Call(init),
+        W::I64Const(start),
+        Set(epoch),
+        W::Block(E),
+        W::Loop(E),
+    ]);
+    field(class, RULE_ZONE, value, c);
+    zone_text(l, c)?;
+    c.extend([
+        Get(epoch),
+        W::I32Const(0),
+        W::I32Const(abi::TRANSITION_STANDARD),
+        Call(l.import(Import::ZonedTransition)),
+        Set(after),
+        W::Drop,
+        Set(epoch),
+        W::I32Eqz,
+        W::BrIf(1),
+        Get(changes),
+        Get(epoch),
+        Get(epoch),
+        W::I32Const(0),
+        Get(before),
+        Call(instant::static_call(
+            owner,
+            Builtin::LocalDateTime,
+            "ofEpochSecond",
+            "(JILjava/time/ZoneOffset;)Ljava/time/LocalDateTime;",
+            l,
+        )?),
+        Get(before),
+    ]);
+    new_offset(after, l, c)?;
+    c.extend([
+        Tee(before),
+        W::StructNew(l.builtin_instance(T)),
+        Call(virtual_call(list, "add", "(Ljava/lang/Object;)Z", l)?),
+        W::Drop,
+        W::Br(0),
+        W::End,
+        W::End,
+        Get(value),
+        W::I64Const(start),
+        Call(instant),
+        Call(virtual_call(RULES_CLASS, "getOffset", OFFSET_AT, l)?),
+        Get(base),
+        Get(changes),
+        Get(value),
+        Call(virtual_call(
+            RULES_CLASS,
+            "getTransitions",
+            "()Ljava/util/List;",
+            l,
+        )?),
+        Get(value),
+        Call(virtual_call(
+            RULES_CLASS,
+            "getTransitionRules",
+            "()Ljava/util/List;",
+            l,
+        )?),
+        W::StructNew(class),
+        Set(value),
+        W::End,
+    ]);
+    Ok([PAYLOAD, PAYLOAD, PAYLOAD, ValType::I64, ValType::I32])
+}
+
 // Arrays.hashCode on the separate epoch and offset arrays used by ZoneRules.
 fn hash<Rd: Read + Seek>(class: u32, l: &mut Linker<Rd>, c: &mut Code) -> Result<Vec<ValType>> {
     c.extend([
@@ -248,7 +354,7 @@ fn hash<Rd: Read + Seek>(class: u32, l: &mut Linker<Rd>, c: &mut Code) -> Result
         W::Return,
         W::End,
     ]);
-    begin(class, c);
+    let scratch = materialize(class, 0, 7, l, c)?;
     field(class, LAST, 0, c);
     c.extend([Call(virtual_call(LIST, "hashCode", "()I", l)?), Set(1)]);
     for (base, slot) in [(STD, STANDARDS), (RULE_ZONE, WALLS)] {
@@ -312,17 +418,17 @@ fn hash<Rd: Read + Seek>(class: u32, l: &mut Linker<Rd>, c: &mut Code) -> Result
             Set(1),
         ]);
     }
-    c.extend([Get(1), W::Return, W::End]);
-    field(class, RULE_ZONE, 0, c);
-    c.push(Call(virtual_call(ZoneId.builtin(), "hashCode", "()I", l)?));
-    Ok(vec![
+    c.push(Get(1));
+    let mut locals = vec![
         ValType::I32,
         ValType::I32,
         ValType::I32,
         ValType::I32,
         PAYLOAD,
         ValType::I64,
-    ])
+    ];
+    locals.extend(scratch);
+    Ok(locals)
 }
 
 pub(super) fn value<Rd: Read + Seek>(
@@ -363,6 +469,8 @@ pub(super) fn value<Rd: Read + Seek>(
             W::Return,
             W::End,
         ]);
+        let scratch = materialize(class, 0, 2, l, c)?;
+        materialize(class, 1, 2, l, c)?;
         for i in RULE_ZONE..=LAST {
             field(class, i, 0, c);
             field(class, i, 1, c);
@@ -377,7 +485,7 @@ pub(super) fn value<Rd: Read + Seek>(
                 c.push(W::I32And);
             }
         }
-        return Ok(vec![]);
+        return Ok(scratch.to_vec());
     }
     c.push(Call(concat::word("ZoneRules[currentStandardOffset=", l)));
     field(class, STD, 0, c);

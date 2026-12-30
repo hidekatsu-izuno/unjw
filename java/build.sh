@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 if (( $# == 0 )); then
-    echo 'Usage: java/build.sh remote-rmi|swing|swing-models [...]' >&2
+    echo 'Usage: java/build.sh swing|swing-models [...]' >&2
     exit 2
 fi
 out=../target/java
@@ -15,7 +15,6 @@ for lib in "$@"; do
     case "$lib" in
         swing) options=(--patch-module java.desktop=swing/src/main/java) ;;
         swing-models) options=(--release 8); sources=swing/swing-models.list ;;
-        remote-rmi) options=(--release 11) ;;
         *) echo "Unknown library: $lib" >&2; exit 2 ;;
     esac
     if [[ $lib != swing-models ]]; then

@@ -50,6 +50,15 @@ elif [[ ${1:-} == --descriptor-state ]]; then
     shift
     probe=DefinedDescriptorStateProbe
     bodies=(Reader)
+elif [[ ${1:-} == --jmx-arrays ]]; then
+    shift
+    probe=DefinedJmxArraysProbe
+    bodies=(Reader)
+    release=8
+elif [[ ${1:-} == --random-state ]]; then
+    shift
+    probe=DefinedRandomStateProbe
+    bodies=(Reader)
 elif [[ ${1:-} == --collection-state ]]; then
     shift
     probe=DefinedCollectionStateProbe
@@ -119,7 +128,19 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ {sub(/^1\./, "", $3); print $3}')
     "$java" -jar "$work/app.jar" > "$work/reference"
-    if [[ $probe == DefinedAwtStateProbe ]]; then
+    if [[ $probe == DefinedRandomStateProbe ]]; then
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        # Random values are intentionally unpredictable. Verify the storage
+        # keys as well as behavior across the two class definitions.
+        for key in java/util/Collections/shuffleRandom java/util/SplittableRandom/defaultSeed \
+                   Xoshiro256PlusPlus/defaultSeed L64X128MixRandom/defaultSeed; do
+            grep -aFq "$key"$'\x03' "$work/app.wasm"
+            if [[ $key == */defaultSeed ]]; then
+                grep -aFq "${key}Initialized"$'\x03' "$work/app.wasm"
+            fi
+        done
+        "$cli" run --allow-dir "" "$work/app.wasm" > "$work/actual"
+    elif [[ $probe == DefinedAwtStateProbe ]]; then
         # Exercise fresh guest state for every setting while reusing the same
         # compiled module and, on Linux, its process-independent native code.
         "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"

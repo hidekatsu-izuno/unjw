@@ -126,7 +126,7 @@ default = [
     "wit-parser",
 ]
 demangle = ["wasmtime-environ/demangle"]
-gc = ["wasmtime-environ/gc"]
+gc = ["wasmtime-environ/gc", "dep:bytemuck"]
 gc-copying = [
     "gc",
     "wasmtime-environ/gc-copying",
@@ -274,6 +274,11 @@ version = "2.9.4"
 [dependencies.bumpalo]
 version = "3.20.4"
 optional = true
+
+[dependencies.bytemuck]
+version = "1.25"
+optional = true
+default-features = false
 
 [dependencies.bytes]
 version = "1.11.1"

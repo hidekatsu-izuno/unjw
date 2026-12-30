@@ -245,6 +245,34 @@ fn interface_mirrors<T>(
     Ok(Some((interfaces, mirrors)))
 }
 
+// Keep the small, common case allocation-free. For longer lists, compute
+// only the first duplicate position, never a rejection ahead of validation.
+// The copying collector can change ref_hash during a guest visibility call.
+// Hold only a shared borrow of the store for the whole hash pass.
+const LINEAR_LIMIT: usize = 8;
+
+fn repeated<T>(caller: &Caller<'_, T>, mirrors: &[Object], index: usize) -> Result<bool> {
+    for previous in &mirrors[..index] {
+        if Rooted::ref_eq(caller, previous, &mirrors[index])? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn first_duplicate<T>(caller: &Caller<'_, T>, mirrors: &[Object]) -> Result<Option<usize>> {
+    let mut seen = std::collections::HashSet::with_capacity(mirrors.len());
+    for (index, mirror) in mirrors.iter().enumerate() {
+        // Hash collisions alone do not establish Java class identity.
+        if !seen.insert(array_classes::key(caller, &mirror.to_anyref())?)
+            && repeated(caller, mirrors, index)?
+        {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
+}
+
 fn validate<T>(
     caller: &mut Caller<'_, T>,
     state: fn(&mut T) -> &mut Runtime,
@@ -256,6 +284,7 @@ fn validate<T>(
     let mut interfaces = Vec::with_capacity(mirrors.len());
     let mut private_package: Option<(String, Object)> = None;
     let mut inaccessible = false;
+    let mut duplicate = None;
     for (index, &mirror) in mirrors.iter().enumerate() {
         let flags = mirror
             .payload_field(&mut *caller, MIRROR_FLAGS as usize)?
@@ -294,10 +323,11 @@ fn validate<T>(
         if flags & i32::from(INTERFACE_ACCESS) == 0 {
             return reject_interface(Reason::NotInterface);
         }
-        for previous in &mirrors[..index] {
-            if Rooted::ref_eq(&*caller, previous, &mirror)? {
-                return reject_interface(Reason::Duplicate);
-            }
+        if index == LINEAR_LIMIT {
+            duplicate = first_duplicate(caller, mirrors)?;
+        }
+        if duplicate == Some(index) || (index < LINEAR_LIMIT && repeated(caller, mirrors, index)?) {
+            return reject_interface(Reason::Duplicate);
         }
         let name = mirror.payload_field(&mut *caller, MIRROR_NAME as usize)?;
         let name = string_units(caller, name)?.context("missing proxy interface name")?;

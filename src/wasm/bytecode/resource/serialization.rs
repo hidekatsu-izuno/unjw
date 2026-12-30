@@ -14,6 +14,7 @@ pub(in crate::wasm::bytecode) mod platform;
 mod uid;
 mod time;
 mod chrono_time;
+mod zone_time;
 
 use std::{
     borrow::Cow,
@@ -176,6 +177,7 @@ pub(in crate::wasm::bytecode) enum Class {
     PutValues,
     TimeProxy,
     ChronoProxy,
+    ZoneProxy,
     EnumSetProxy,
     CdiClient,
     Lambda,
@@ -183,7 +185,7 @@ pub(in crate::wasm::bytecode) enum Class {
 }
 
 impl Class {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Constants,
         Self::Validation,
         Self::ValidationNode,
@@ -207,6 +209,7 @@ impl Class {
         Self::PutValues,
         Self::TimeProxy,
         Self::ChronoProxy,
+        Self::ZoneProxy,
         Self::EnumSetProxy,
         Self::CdiClient,
         Self::Lambda,
@@ -241,6 +244,7 @@ impl Class {
             Self::Lambda => "java/lang/invoke/SerializedLambda",
             Self::TimeProxy => "java/time/Ser",
             Self::ChronoProxy => "java/time/chrono/Ser",
+            Self::ZoneProxy => "java/time/zone/Ser",
             Self::EnumSetProxy => "java/util/EnumSet$SerializationProxy",
         }
     }
@@ -256,7 +260,7 @@ impl Class {
             Self::FilterStatus => PUBLIC | FINAL | crate::java::classfile::ENUM,
             Self::FilterConfig | Self::Descriptor | Self::Lambda => PUBLIC | FINAL,
             Self::Field => PUBLIC,
-            Self::TimeProxy | Self::ChronoProxy => FINAL,
+            Self::TimeProxy | Self::ChronoProxy | Self::ZoneProxy => FINAL,
             Self::EnumSetProxy => 0,
             Self::GetField | Self::PutField => PUBLIC | ABSTRACT,
             Self::Wire | Self::WireValues | Self::UnsharedHandle | Self::PutValues => FINAL,
@@ -284,7 +288,7 @@ impl Class {
             | Self::StrictFilter
             | Self::PatternFilter => &[Builtin::Serialization(Self::Filter)],
             Self::ComponentInfo | Self::FilterValues => &[Builtin::Serialization(Self::FilterInfo)],
-            Self::TimeProxy | Self::ChronoProxy => &[EXTERNALIZABLE],
+            Self::TimeProxy | Self::ChronoProxy | Self::ZoneProxy => &[EXTERNALIZABLE],
             Self::Descriptor | Self::Lambda | Self::EnumSetProxy | Self::CdiClient => {
                 &[Builtin::Serializable]
             }
@@ -328,7 +332,7 @@ impl Class {
             Self::Wire => super::object_input::graph::WIRE_FIELDS,
             Self::WireValues => super::object_input::graph::fields::VALUE_FIELDS,
             Self::PutValues => named::PUT_FIELDS,
-            Self::TimeProxy | Self::ChronoProxy => &[PAYLOAD],
+            Self::TimeProxy | Self::ChronoProxy | Self::ZoneProxy => &[PAYLOAD],
             Self::EnumSetProxy => &[PAYLOAD; 2],
             Self::CdiClient => &[ValType::I32, PAYLOAD],
             Self::Lambda => &[
@@ -380,6 +384,8 @@ pub(in crate::wasm::bytecode) enum Method {
     TimeRead,
     ChronoRead,
     ChronoWrite,
+    ZoneWrite,
+    ZoneRead,
     TimeWrite,
     TimeResolve,
     EnumSetResolve,
@@ -438,12 +444,14 @@ impl Method {
         (Class::Descriptor, "getFields", "()[Ljava/io/ObjectStreamField;") => Self::Fields,
         (Class::Descriptor, "getField", "(Ljava/lang/String;)Ljava/io/ObjectStreamField;") => Self::Field,
         (Class::Descriptor, "toString", STRING) => Self::Text,
-        (Class::TimeProxy | Class::ChronoProxy, "<init>", "()V") => Self::TimeInit,
+        (Class::TimeProxy | Class::ChronoProxy | Class::ZoneProxy, "<init>", "()V") => Self::TimeInit,
+        (Class::ZoneProxy, "writeExternal", "(Ljava/io/ObjectOutput;)V") => Self::ZoneWrite,
+        (Class::ZoneProxy, "readExternal", "(Ljava/io/ObjectInput;)V") => Self::ZoneRead,
         (Class::ChronoProxy, "writeExternal", "(Ljava/io/ObjectOutput;)V") => Self::ChronoWrite,
         (Class::ChronoProxy, "readExternal", "(Ljava/io/ObjectInput;)V") => Self::ChronoRead,
         (Class::TimeProxy, "writeExternal", "(Ljava/io/ObjectOutput;)V") => Self::TimeWrite,
         (Class::TimeProxy, "readExternal", "(Ljava/io/ObjectInput;)V") => Self::TimeRead,
-        (Class::TimeProxy | Class::ChronoProxy, "readResolve", "()Ljava/lang/Object;") => Self::TimeResolve,
+        (Class::TimeProxy | Class::ChronoProxy | Class::ZoneProxy, "readResolve", "()Ljava/lang/Object;") => Self::TimeResolve,
         (Class::EnumSetProxy, "readResolve", "()Ljava/lang/Object;") => Self::EnumSetResolve,
     }
 
@@ -625,6 +633,8 @@ impl Method {
             Self::Named(method, _) => method.emit(class, linker, &mut code)?,
             Self::Lambda(method) => method.emit(class, linker, &mut code)?,
             Self::TimeInit => vec![],
+            Self::ZoneWrite => zone_time::write(class, linker, &mut code)?,
+            Self::ZoneRead => zone_time::read(class, linker, &mut code)?,
             Self::ChronoWrite => chrono_time::write(class, linker, &mut code)?,
             Self::ChronoRead => chrono_time::read(class, linker, &mut code)?,
             Self::TimeWrite => time::write(class, linker, &mut code)?,

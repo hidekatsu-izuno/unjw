@@ -8,13 +8,16 @@ fn parse_set<T>(
     caller: &mut Caller<'_, T>,
     array: &GuestArray,
     candidates: bool,
+    schema: bool,
     release: u16,
 ) -> Result<Option<abi::ValidationMappingSet>> {
     let mut set = abi::ValidationMappingSet::default();
     // The parser owns the decoded declarations. Reuse the transfer buffer
     // across documents without exposing the tail of a longer previous XML.
     let mut data = Vec::new();
-    for i in 0..array.len(&*caller)? {
+    let len = array.len(&*caller)?;
+    if schema && len == 0 { return Ok(None); }
+    for i in 0..len {
         let value = array.get(&mut *caller, i)?;
         let Some(reference) = value.anyref().flatten() else {
             return Ok(None);
@@ -28,7 +31,9 @@ fn parse_set<T>(
         }
         let data = &mut data[..view.len()];
         view.copy_to(&mut *caller, 0, data)?;
-        if !set.append_for_release(data, release, candidates) {
+        if schema && i + 1 == len {
+            if !set.set_scalar_schema(data) { return Ok(None); }
+        } else if !set.append_for_release(data, release, candidates) {
             return Ok(None);
         }
     }
@@ -60,14 +65,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 version => version,
             };
             let active = active & 0xffff;
-            let Some(mut input) = parse_set(&mut caller, &supplied, false, release)? else {
+            let Some(mut input) = parse_set(&mut caller, &supplied, false, false, release)? else {
                 return Ok(-1);
             };
             if input.is_empty() {
                 return Ok(0);
             }
             if let (Some(linked), Some(mask)) = (linked, mask)
-                && let Some(mut catalog) = parse_set(&mut caller, &linked, true, release)?
+                && let Some(mut catalog) = parse_set(&mut caller, &linked, true, active & abi::VALIDATION_CUSTOM_SCALARS != 0, release)?
             {
                 input.normalize_extended_sites(active);
                 let view = GuestBytes::new(&caller, &mask, 0, mask.len(&caller)? as i32)?;

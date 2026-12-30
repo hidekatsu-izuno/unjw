@@ -38,6 +38,46 @@ use crate::{
 
 use super::{Class as Management, LanguageClass};
 
+// Only the JDK's named empty arrays are shared. Nonempty metadata
+// remains defensively copied and explicit broadcaster arrays stay distinct.
+#[derive(Clone, Copy)]
+enum EmptyArray {
+    Parameters,
+    Types,
+    Notifications,
+}
+
+impl EmptyArray {
+    fn emit<R: Read + Seek>(self, ty: u32, l: &mut Linker<R>, code: &mut Vec<W<'static>>) {
+        use crate::wasm::bytecode::Value;
+        let slot = self as usize;
+        let global = l.jmx_empty_arrays[slot].unwrap_or_else(|| {
+            let name = match self {
+                Self::Parameters => "javax/management/MBeanParameterInfo/NO_PARAMS",
+                Self::Types => "javax/management/MBeanNotificationInfo/NO_TYPES",
+                Self::Notifications => {
+                    "javax/management/NotificationBroadcasterSupport/NO_NOTIFICATION_INFO"
+                }
+            };
+            let id = l.builtin_global(name, Value::Ref(ty));
+            l.jmx_empty_arrays[slot] = Some(id);
+            id
+        });
+        code.extend([
+            W::GlobalGet(global),
+            W::RefIsNull,
+            W::If(wasm_encoder::BlockType::Empty),
+            W::ArrayNewFixed {
+                array_type_index: ty,
+                array_size: 0,
+            },
+            W::GlobalSet(global),
+            W::End,
+            W::GlobalGet(global),
+        ]);
+    }
+}
+
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(in crate::wasm::bytecode) enum Class {
     Open(openmbean::Class),

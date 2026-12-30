@@ -29,7 +29,9 @@ public class FixedRegexProbe {
         System.out.println(repeated.matches("[0-9]{255}"));
         System.out.println((repeated + "0").matches("[0-9]{256}"));
         System.out.println((repeated + "0").matches("[0-9]{255}"));
-        for (String input : new String[]{"WARN:0", "ERROR:123456789", "INFO:12", "INFO:",
+        String boundary = "INFO:" + new String(new char[4091]).replace('\0', '1');
+        for (String input : new String[]{boundary, boundary + "2", boundary + "ÿ",
+                boundary + "\ud800", "WARN:0", "ERROR:123456789", "INFO:12", "INFO:",
                 "INFO:１", "INFO:1\n", "INFO:1:2", "error:1", "WAR:99", "INFO:" + repeated,
                 "WARN:" + repeated + repeated + "x", "INFO:" + repeated + repeated + "9",
                 "WARN:" + repeated.substring(5), "INFO:" + repeated.substring(6) + "x"}) {

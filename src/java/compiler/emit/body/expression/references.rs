@@ -135,7 +135,8 @@ impl Reference {
     ) -> Result<BoundReference> {
         let resolver = emitter.class.resolver;
         let owner = emitter.class.owner;
-        let function = resolver.functional_method(owner, target, emitter.invocation_scope())?;
+        let function =
+            resolver.functional_method(owner, target, emitter.invocation_scope(), &[])?;
         let types = InvocationTypes {
             explicit: &self.explicit,
             scope: Some(emitter.invocation_scope()),

@@ -73,6 +73,10 @@ pub(in crate::wasm::bytecode) const RELATION_NOTIFICATION: Builtin =
 
 pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u32> {
     Some(match (builtin, name) {
+        (Builtin::ValueRange, "minSmallest") => 0,
+        (Builtin::ValueRange, "minLargest") => 1,
+        (Builtin::ValueRange, "maxSmallest") => 2,
+        (Builtin::ValueRange, "maxLargest") => 3,
         (Builtin::WeekFields, "firstDayOfWeek") => 0,
         (Builtin::WeekFields, "minimalDays") => 1,
         (Builtin::ZonedDateTime(TimeClass::SystemClock | TimeClass::FixedClock), "zone")
@@ -709,6 +713,16 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("archive", "I"), ("bean", "Ljava/lang/String;")],
             false,
         ),
+        ValueRange => (
+            -7317881728594519368,
+            &[
+                ("maxLargest", "J"),
+                ("maxSmallest", "J"),
+                ("minLargest", "J"),
+                ("minSmallest", "J"),
+            ],
+            false,
+        ),
         WeekFields => (
             -1177360819670808121,
             &[("minimalDays", "I"), ("firstDayOfWeek", "Ljava/time/DayOfWeek;")],
@@ -732,6 +746,7 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("tickNanos", "J"), ("baseClock", "Ljava/time/Clock;")],
             false,
         ),
+        Serialization(super::Class::ZoneProxy) => (-8885321777449118786, &[], false),
         Serialization(super::Class::ChronoProxy) => (-6103370247208168577, &[], false),
         Serialization(super::Class::TimeProxy) => (-7683839454370182990, &[], false),
         enum_set::PROXY => (

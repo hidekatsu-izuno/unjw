@@ -7,8 +7,7 @@ tools/low-load mvn -f java/pom.xml clean verify
 tools/low-load mvn -f java/pom.xml -pl openjdk,jakartaeetcl test
 ```
 
-The reactor builds `remote-rmi/target/unjw-remote-rmi.jar` and
-`swing/target/unjw-swing.jar`. The `openjdk` and `jakartaeetcl` modules
+The reactor builds `swing/target/unjw-swing.jar`. The `openjdk` and `jakartaeetcl` modules
 bind test compilation and JUnit Jupiter execution to the Maven test lifecycle.
 Neither module produces a library JAR.
 
@@ -26,7 +25,6 @@ tools/low-load mvn -f java/pom.xml -pl openjdk clean test \
 
 | Module | License and notices |
 | --- | --- |
-| remote-rmi | [LICENSE](remote-rmi/LICENSE) |
 | swing | [LICENSE](swing/LICENSE), [additional information](swing/ADDITIONAL_LICENSE_INFO) |
 | openjdk | [LICENSE](openjdk/LICENSE), [additional information](openjdk/ADDITIONAL_LICENSE_INFO), [assembly exception](openjdk/ASSEMBLY_EXCEPTION), [Apache 2.0](openjdk/LICENSE-APACHE-2.0) |
 | jakartaeetcl | [LICENSE](jakartaeetcl/LICENSE), [NOTICE](jakartaeetcl/NOTICE), [Apache 2.0](jakartaeetcl/LICENSE-APACHE-2.0) |
@@ -130,12 +128,11 @@ APIs and have no private Wasm imports. Build the selected libraries from the che
 root with a JDK that supports the selected release targets.
 
 ```sh
-tools/low-load bash java/build.sh remote-rmi swing
+tools/low-load bash java/build.sh swing
 ```
 
 | Argument | Output | Class file target |
 | --- | --- | --- |
-| `remote-rmi` | `target/java/unjw-remote-rmi.jar` | Java 11 |
 | `swing` | `target/java/unjw-swing.jar` | JDK 25 |
 | `swing-models` | `target/java/unjw-swing-models.jar` | Java 8 |
 
@@ -144,52 +141,7 @@ put the dependency beside it and add its relative path to the manifest.
 For a WAR, put it in `WEB-INF/lib/`. The default Wasm build links the
 dependency into the application. No dependency JAR is needed at runtime.
 
-```sh
-# From the checkout root after building remote-rmi
-mkdir -p target/java/app
-javac --release 11 -cp target/java/unjw-remote-rmi.jar \
-    -d target/java/app tests/fixtures/OptionalJmxServer.java tests/fixtures/SslRmiHandshakeProbe.java
-printf 'Main-Class: OptionalJmxServer\nClass-Path: unjw-remote-rmi.jar\n\n' > target/java/app.mf
-jar cfm target/java/app.jar target/java/app.mf -C target/java/app .
-target/debug/unjw wasm --java-version 25 target/java/app.jar -o target/java/app.wasm
-```
-
-## JMX over RMI
-
-The built-in registry uses a Wasm-local namespace, including for loopback
-addresses. To accept connections, explicitly construct
-`unjw.management.RemoteJmxServer` with a concrete address, port,
-MBean server connection and JMX authenticator. The constructor opens the
-socket. Call `serve()` on an application-owned thread, or call `serveOnce()`
-in a loop. Close the server when finished. Merely adding the JAR opens no
-ports.
-
-The registry and connector share one port. The client URL is
-`service:jmx:rmi:///jndi/rmi://127.0.0.1:PORT/jmxrmi` for IPv4 loopback.
-The [server fixture](../tests/fixtures/OptionalJmxServer.java) and
-[OpenJDK client](../tests/fixtures/OptionalJmxClient.java) use disposable
-test credentials.
-
-This is a partial JRMP implementation. It supports authentication, connection
-IDs, domain and MBean discovery, metadata and attribute reads. It does not
-implement the full OpenJDK management agent, remote writes, operation
-invocation, notification forwarding, arbitrary query objects, or JFR.
-
-The server tracks JRMP leases for its exported JMX connections. Explicit
-close and release of the last remote reference remove the connection.
-The accept loop also expires unregistered or unrenewed connections after
-ten minutes. Keep calling `serveOnce()` if managing the loop yourself.
-
-**Use only on a trusted test network.** The four-argument constructor uses
-plaintext TCP. Credentials and responses are unencrypted in this mode.
-Pass an initialized `SSLContext` as the fifth argument for mutual TLS on
-both the registry and the connector. The client must supply a certificate,
-configure its default TLS context and set `com.sun.jndi.rmi.factory.socket`
-to an `SslRMIClientSocketFactory`. JMX authentication is still required.
-Every authenticated client gets
-the same access to the supplied MBean server connection. Supply a restricted
-view if necessary. The server does not provide per-user authorization.
-Do not expose it to an untrusted network.
+For external JMX over RMI, see the [optional Rust crate](../crates/unjw-remote-rmi/).
 
 ## Swing
 
@@ -260,5 +212,4 @@ the Classpath Exception.
 ```sh
 tools/low-load bash tests/compare-rmi-registry-host.sh 8 25
 tools/low-load bash tests/compare-optional-java.sh swing
-tools/low-load bash tests/compare-optional-java.sh remote-rmi
 ```

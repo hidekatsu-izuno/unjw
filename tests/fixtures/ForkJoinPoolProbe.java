@@ -24,6 +24,12 @@ public class ForkJoinPoolProbe {
         });
         System.out.println("worker " + result.get(10, TimeUnit.SECONDS) + "/" + result.isDone());
         System.out.println(pool.submit(() -> {}, "joined").join());
+        System.out.println("local join " + pool.submit(() -> {
+            Thread owner = Thread.currentThread();
+            ForkJoinTask<Thread> child = ForkJoinTask.adapt(() -> Thread.currentThread());
+            child.fork();
+            return child.join() == owner;
+        }).join());
         pool.shutdown();
         System.out.println("closed " + pool.isShutdown() + "/" + pool.awaitTermination(10, TimeUnit.SECONDS)
                 + "/" + pool.isTerminated());

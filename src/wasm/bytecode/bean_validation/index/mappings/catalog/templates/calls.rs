@@ -522,6 +522,14 @@ impl Template {
                     // placeholders only after that slot is known.
                     if let Some(number) = placeholder(&xml, suffix) {
                         xml.push_str(number);
+                    } else if from_call
+                        && matches!(values[(*param)?], Binding::Unknown | Binding::Result(_))
+                        && element_key(&local_tags(&xml), &local_tags(suffix)).is_some()
+                    {
+                        // Preserve literals supplied together at this call site.
+                        // The annotation's return type determines the remaining
+                        // choices. Forwarded parameters still need their caller.
+                        xml.push('\u{1}');
                     } else {
                         // Keep literal message and element text verbatim. As
                         // with markup fragments, parse the completed document.

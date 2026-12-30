@@ -152,16 +152,19 @@ impl Operation {
     }
 }
 
-// Each no-argument constructor has its own seed sequence. Zero is a
-// legitimate seed. Track initialization independently from the counter.
+// One sequence per generator class, including calls from dynamically
+// defined classes in the same guest. Zero is a legitimate seed.
 pub(super) fn default_seed<R: Read + Seek>(
     class: u32,
     stride: i64,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
-    let counter = linker.global(Value::Long);
-    let initialized = linker.global(Value::Int);
+    let owner = linker.classes.name(class);
+    let counter_name = format!("{owner}/defaultSeed");
+    let initialized_name = format!("{owner}/defaultSeedInitialized");
+    let counter = linker.builtin_global(&counter_name, Value::Long);
+    let initialized = linker.builtin_global(&initialized_name, Value::Int);
     let now = static_call(class, Builtin::System, "nanoTime", "()J", linker)?;
     code.extend([
         W::GlobalGet(initialized),

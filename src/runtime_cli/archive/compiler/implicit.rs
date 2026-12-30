@@ -239,6 +239,15 @@ pub(super) fn compile(
     )?;
     let mut parsed =
         emit::ParsedSources::new(arguments.source, arguments.target, arguments.options)?;
+    if arguments.lint_unchecked && !arguments.quiet {
+        parsed.enable_unchecked_warnings();
+    }
+    if arguments.lint_cast && !arguments.quiet {
+        parsed.enable_cast_warnings();
+    }
+    if arguments.lint_raw_types && !arguments.quiet {
+        parsed.enable_raw_type_warnings();
+    }
     let mut first_new = 0;
     // Resolution can discover another dependency in an implicitly loaded
     // source. Each indexed candidate is requested at most once.
@@ -280,6 +289,22 @@ pub(super) fn compile(
                     location,
                 })
             })?;
+            let mut warned = false;
+            for (locations, message) in [
+                (if arguments.lint_dep_ann && !arguments.quiet { parsed.missing_deprecated() } else { &[][..] },
+                    "[dep-ann] deprecated item is not annotated with @Deprecated"),
+                (parsed.unchecked_casts(), "[unchecked] unchecked cast"),
+                (parsed.redundant_casts(), "[cast] redundant cast"),
+                (parsed.raw_types(), "[rawtypes] found raw type, missing type arguments"),
+            ] {
+                for &(index, span) in locations {
+                    let file = &files[index];
+                    let line = 1 + file.text[..span.start].iter().filter(|&&c| c == 10).count();
+                    eprintln!("{}:{line}: warning: {message}", file.file_name);
+                    warned = true;
+                }
+            }
+            anyhow::ensure!(!warned || !arguments.warnings_as_errors, "warnings found and -Werror specified");
             // Resolve implicit dependencies normally even when the user
             // only wants output files for the original compilation units.
             if arguments.implicit_classes == Some(false) {

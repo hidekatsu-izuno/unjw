@@ -85,7 +85,8 @@ pub(super) fn emit<R: Read + Seek>(
     }
     if name == "getReflectionFactory" {
         let factory = l.builtin_instance(Builtin::Unsupported(super::Class::Factory));
-        let cache = l.global(Value::Ref(factory));
+        let cache =
+            l.builtin_global("sun/reflect/ReflectionFactory/soleInstance", Value::Ref(factory));
         return Ok(resource::singleton(factory, cache, []));
     }
     let c = &mut code;

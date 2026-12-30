@@ -147,9 +147,7 @@ impl Property {
         let Some(tail) = text.strip_prefix("validatedValue") else {
             return false;
         };
-        tail.starts_with(['.', '['])
-            && interpolation::condition::top(tail)
-                .all(|(_, ch)| ch.is_alphanumeric() || matches!(ch, '.' | '_' | '$'))
+        indexed::is_path(tail)
     }
 
     pub(super) fn parse_at(
@@ -450,7 +448,11 @@ fn classify_outer_expression_before_parsing_subscripts() {
     assert!(Property::is_path(
         "validatedValue.names['key]' += validatedValue.slot]"
     ));
+    assert!(Property::is_path("validatedValue . items [ 0 ] . name"));
     for expr in [
+        "validatedValue . it ems",
+        "validatedValue . items [ 0 ] eq 2",
+        "validatedValue . items [ ]",
         "validatedValue",
         "validatedValue.count > 1",
         "validatedValue.items[0] + 1",

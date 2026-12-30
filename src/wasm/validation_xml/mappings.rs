@@ -2,6 +2,9 @@
 //! Resolve annotation element types later, against the same classes as the validator.
 use super::*;
 mod combine;
+pub(crate) mod scalars;
+pub use scalars::CUSTOM_SCALARS;
+use scalars::Scalars;
 #[cfg(test)]
 mod definition_tests;
 
@@ -489,6 +492,7 @@ pub(super) fn read<R: Read + Seek>(
 /// caller discards the entire batch on failure, including duplicate beans.
 #[derive(Default, PartialEq)]
 pub struct MappingSet {
+    scalars: Scalars,
     beans: BTreeMap<String, Mapping>,
     definitions: BTreeMap<String, Definition>,
     choices: DefinitionChoices,
@@ -497,7 +501,8 @@ pub struct MappingSet {
 // New modules also pass packed attributes to replacement validators via
 // factory-specific descriptors. Keep the original layout for older modules.
 #[derive(Clone, Copy, Default)]
-pub(crate) struct BoundKinds {
+pub(crate) struct BoundKinds<'a> {
+    scalars: Option<&'a Scalars>,
     optional_class: bool,
     extended_sites: bool,
     flags: bool,
@@ -516,7 +521,11 @@ pub(crate) struct BoundKinds {
 // annotation whose validator list is supplied by a constraint-definition.
 pub(crate) const VALIDATOR_BOUNDS: i32 = 1 << 11;
 
-impl BoundKinds {
+impl<'a> BoundKinds<'a> {
+    pub(crate) fn with_scalars(mut self, schema: &'a Scalars) -> Self {
+        if !schema.is_empty() { self.scalars = Some(schema); }
+        self
+    }
     // Older modules reserve only Size and Digits. Never insert newer
     // attributes into that layout or shift any following rule flags.
     fn for_module(definitions: &BTreeMap<String, Definition>, features: i32) -> Self {
@@ -541,6 +550,7 @@ impl BoundKinds {
     fn layout(legacy: Option<&BTreeMap<String, Definition>>) -> Self {
         let enabled = |name: &str| legacy.is_none_or(|definitions| !definitions.contains_key(name));
         Self {
+            scalars: None,
             optional_class: true,
             extended_sites: true,
             flags: true,
@@ -668,6 +678,9 @@ impl Rule {
     }
 
     fn bounds(&self, kinds: BoundKinds) -> Option<BoundValue<'_>> {
+        if let Some(pair) = self.scalar_pair(kinds) {
+            return Some(BoundValue::Pair(pair));
+        }
         let keys = self.keys(kinds)?;
         if keys.first() == Some(&"regexp") {
             let value = match self.attributes.get("regexp").map(Vec::as_slice) {
@@ -703,7 +716,7 @@ impl Rule {
                 let exclusive = if kinds.inclusive {
                     match self.attributes.get("inclusive").map(Vec::as_slice) {
                         None => false,
-                        Some([Input::Text(raw)]) => !raw.trim().parse::<bool>().ok()?,
+                        Some([Input::Text(raw)]) => !raw.trim().eq_ignore_ascii_case("true"),
                         _ => return None,
                     }
                 } else {
@@ -734,9 +747,6 @@ impl Rule {
         if self == other {
             return true;
         }
-        let Some(keys) = self.keys(kinds) else {
-            return false;
-        };
         self.name == other.name
             && self.package == other.package
             && self.bounds(kinds).is_some()
@@ -744,11 +754,11 @@ impl Rule {
             && self
                 .attributes
                 .iter()
-                .filter(|(k, _)| !keys.contains(&k.as_str()))
+                .filter(|(k, _)| !self.variable_key(kinds,k))
                 .eq(other
                     .attributes
                     .iter()
-                    .filter(|(k, _)| !keys.contains(&k.as_str())))
+                    .filter(|(k, _)| !self.variable_key(kinds,k)))
     }
 }
 
@@ -1177,9 +1187,14 @@ impl MappingSet {
         features: i32,
         text: &mut Vec<u8>,
     ) -> bool {
-        let kinds = BoundKinds::for_module(&self.definitions, features);
+        let mut kinds = BoundKinds::for_module(&self.definitions, features);
+        if features & CUSTOM_SCALARS != 0 {
+            kinds = kinds.with_scalars(&self.scalars);
+        }
         if features & 4 != 0 {
-            self.combine_candidates_for(kinds, features & 8 != 0);
+            for bean in self.beans.values_mut() {
+                bean.combine(kinds, features & 8 != 0);
+            }
         }
         text.clear();
         self.select_slots(input, mask, features & 1 != 0, kinds, text)

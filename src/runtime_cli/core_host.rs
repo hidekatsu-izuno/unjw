@@ -232,6 +232,21 @@ pub(super) fn host(
 }
 
 #[cfg(feature = "compiler")]
+fn imports_process_start(bytes: &[u8]) -> bool {
+    use unjw::wasm::archive_runtime::{Import, MODULE};
+    wasmparser::Parser::new(0).parse_all(bytes).any(|payload| {
+        let Ok(wasmparser::Payload::ImportSection(section)) = payload else {
+            return false;
+        };
+        section.into_imports().flatten().any(|item| {
+            item.module == MODULE
+                && (item.name == Import::ProcessStartRedirected.name()
+                    || item.name == Import::ProcessStartStage.name())
+        })
+    })
+}
+
+#[cfg(feature = "compiler")]
 pub(super) fn run(
     bytes: &[u8],
     path: &Path,
@@ -272,6 +287,13 @@ pub(super) fn run(
     for (_, preload) in &preloads {
         flags.include(preload);
     }
+    // A host subprocess can write outside guest mounts, including the AOT cache.
+    let cache = cache.filter(|_| {
+        !processes.unrestricted || !std::iter::once(bytes)
+            .chain(preloads.iter().map(|(_, b)| b.as_slice()))
+            .chain(libraries.modules.iter().map(|(_, b)| b.as_slice()))
+            .any(imports_process_start)
+    });
     let engine = super::archive_engine(flags.scheduler, flags.traces)?;
     let (module, compilation) = super::archive::compile_module(&engine, bytes, cache);
     let module = module?;

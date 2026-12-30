@@ -1493,13 +1493,22 @@ pub(super) fn text(local: u32, string: u32, chars: u32) -> [W<'static>; 4] {
 }
 
 pub(super) fn backing(string: u32, chars: u32) -> [W<'static>; 3] {
+    backing_as(string, HeapType::Concrete(chars))
+}
+
+pub(super) fn string_storage(local: u32, string: u32) -> [W<'static>; 4] {
+    let [cast, get, array] = backing_as(string, arrays::ARRAY_HEAP);
+    [W::LocalGet(local), cast, get, array]
+}
+
+fn backing_as(string: u32, storage: HeapType) -> [W<'static>; 3] {
     [
         W::RefCastNonNull(HeapType::Concrete(string)),
         W::StructGet {
             struct_type_index: string,
             field_index: VALUE,
         },
-        W::RefCastNonNull(HeapType::Concrete(chars)),
+        W::RefCastNonNull(storage),
     ]
 }
 

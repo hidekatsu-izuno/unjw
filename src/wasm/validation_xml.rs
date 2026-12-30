@@ -25,6 +25,7 @@ const TYPES: [&str; 3] = ["CONSTRUCTORS", "NON_GETTER_METHODS", "GETTER_METHODS"
 
 #[derive(Default)]
 pub(super) struct MappingCatalog {
+    pub scalars: mappings::scalars::Scalars,
     pub positions: BTreeMap<String, (i32, bool)>,
     pub fields: BTreeMap<String, BTreeMap<String, (i32, bool)>>,
     pub getters: BTreeMap<String, BTreeMap<String, (i32, bool)>>,

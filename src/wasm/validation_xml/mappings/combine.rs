@@ -15,17 +15,14 @@ impl Rule {
     // Variable attributes are supplied by the factory. All other attributes,
     // including messages, groups and payload, identify distinct declarations.
     fn identity(&self, kinds: BoundKinds) -> Identity<'_> {
-        let keys = self
-            .keys(kinds)
-            .filter(|_| self.bounds(kinds).is_some())
-            .unwrap_or_default();
+        let variable = self.bounds(kinds).is_some();
         (
             &self.name,
             &self.package,
-            !keys.is_empty(),
+            variable,
             self.attributes
                 .iter()
-                .filter(|(name, _)| !keys.contains(&name.as_str()))
+                .filter(|(name, _)| !variable || !self.variable_key(kinds,name))
                 .map(|(name, value)| (name.as_str(), value.as_slice()))
                 .collect(),
         )

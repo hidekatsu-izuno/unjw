@@ -761,6 +761,7 @@ pub(super) struct Linker<R> {
     default_locale: Option<u32>,
     empty_http_headers: Option<u32>,
     pub(super) jmx_query_server: Option<u32>,
+    pub(super) jmx_empty_arrays: [Option<u32>; 3],
     pub(super) jndi_builders: [Option<u32>; 2],
     pub(super) rowbase_globals: Option<super::rowbase::Globals>,
     pub(super) auth_config_factory: Option<u32>,
@@ -1015,6 +1016,7 @@ impl<R: Read + Seek> Linker<R> {
             default_locale: None,
             empty_http_headers: None,
             jmx_query_server: None,
+            jmx_empty_arrays: [None; 3],
             jndi_builders: [None; 2],
             rowbase_globals: None,
             auth_config_factory: None,
@@ -6297,15 +6299,19 @@ impl<R: Read + Seek> Linker<R> {
     // Retain virtual targets even when there is no local constructor call.
     fn retain_callback_receivers(&mut self, signature: &Signature) {
         for &param in &signature.params {
-            if let Value::Ref(ty) = param
-                && self.classes.builtin(ty).is_some()
-                && self.classes.access(ty) & (ABSTRACT | INTERFACE) == 0
-            {
-                if self.classes.shared_mirrors() && ty != OBJECT {
-                    self.callback_receivers.insert(ty);
-                }
-                self.allocated.insert(ty);
+            self.retain_callback_receiver(param);
+        }
+    }
+
+    pub(super) fn retain_callback_receiver(&mut self, value: Value) {
+        if let Value::Ref(ty) = value
+            && self.classes.builtin(ty).is_some()
+            && self.classes.access(ty) & (ABSTRACT | INTERFACE) == 0
+        {
+            if self.classes.shared_mirrors() && ty != OBJECT {
+                self.callback_receivers.insert(ty);
             }
+            self.allocated.insert(ty);
         }
     }
 
@@ -7693,6 +7699,31 @@ impl<R: Read + Seek> Linker<R> {
     /// up with the exact parameter list [String.class].
     pub(super) fn invoke_string_constructor(&mut self, from: u32) -> Result<u32> {
         self.scoped_construct(from)
+    }
+
+    // ForkJoinTask copies exceptions only with public () or (Throwable)
+    // constructors of the thrown class. Avoid linking unrelated constructors.
+    pub(super) fn fork_exception_constructor(&mut self, caller: u32) -> Result<(u32, u32)> {
+        self.reflection.provider_construct = true;
+        let create = self.scoped_construct(caller)?;
+        let throwable = self.classes.load_builtin(Builtin::Throwable);
+        for parameters in ["()", "(Ljava/lang/Throwable;)"] {
+            self.reflection.query_subclasses(
+                MemberKind::Constructor,
+                throwable,
+                false,
+                false,
+                None,
+                Some(parameters.to_owned()),
+                None,
+            );
+        }
+        let lookup = self.request(Task::ScopedReflectLookup(MethodRef {
+            class: Builtin::Class.name().into(),
+            name: "getConstructor".into(),
+            descriptor: "([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;".into(),
+        }));
+        Ok((lookup, create))
     }
 
     // Provider.Service uses getConstructor or (on Java 8) getConstructors.
@@ -14722,7 +14753,6 @@ fn emit_with_archive<R: Read + Seek>(
                 }
                 Task::DfaMatch(slow) => {
                     let string = linker.runtime_string();
-                    let chars = linker.classes.load("[C")?;
                     let pattern = linker
                         .classes
                         .load_builtin(Builtin::Text(super::text::Class::RegexPattern));
@@ -14730,8 +14760,8 @@ fn emit_with_archive<R: Read + Seek>(
                     super::documents::nonnull(0, &mut linker, &mut code);
                     code.push(W::Call(linker.initialize(pattern)));
                     super::documents::nonnull(1, &mut linker, &mut code);
-                    code.extend(standard::text(0, string, chars));
-                    code.extend(standard::text(1, string, chars));
+                    code.extend(standard::string_storage(0, string));
+                    code.extend(standard::string_storage(1, string));
                     code.extend([
                         W::I32Const(i32::from(linker.classes.target_release())),
                         W::Call(linker.import(Import::RegexDfaMatch)),
@@ -14757,7 +14787,6 @@ fn emit_with_archive<R: Read + Seek>(
                 }
                 Task::CompactMatch(plan) => {
                     let string = linker.runtime_string();
-                    let chars = linker.classes.load("[C")?;
                     let pattern = linker
                         .classes
                         .load_builtin(Builtin::Text(super::text::Class::RegexPattern));
@@ -14765,7 +14794,7 @@ fn emit_with_archive<R: Read + Seek>(
                     super::documents::nonnull(0, &mut linker, &mut code);
                     code.push(W::Call(linker.initialize(pattern)));
                     super::documents::nonnull(1, &mut linker, &mut code);
-                    code.extend(standard::text(0, string, chars));
+                    code.extend(standard::string_storage(0, string));
                     code.extend(plan.map(W::I64Const));
                     code.extend([W::Call(linker.import(Import::RegexCompactMatch)), W::End]);
                     Definition::Method(
@@ -20886,6 +20915,24 @@ fn compile_method<R: Read + Seek>(
             && let Some(body) = deployment::session_store::native(requested, class, linker)?
         {
             return Ok(Definition::Method(signature, body));
+        }
+        if is_static && file.name == "unjw/management/RemoteJmxServer"
+            && requested.name == "request" && requested.descriptor == "(JI[B[B)J"
+        {
+            #[cfg(not(feature = "remote-rmi"))]
+            bail!("RemoteJmxServer requires a build with --features remote-rmi");
+            #[cfg(feature = "remote-rmi")]
+            {
+                let bytes = linker.classes.load("[B")?;
+                let mut code = Vec::from_iter(initializer.map(W::Call));
+                code.extend([
+                    W::LocalGet(0), W::LocalGet(1),
+                    W::LocalGet(2), super::documents::cast(bytes),
+                    W::LocalGet(3), super::documents::cast(bytes),
+                    W::Call(linker.import(Import::RemoteRmi)), W::End,
+                ]);
+                return Ok(Definition::Method(signature, Body::new([], code)));
+            }
         }
         let body = unresolved_native(linker, requested, &file, method.access, initializer)?;
         return Ok(Definition::Method(signature, body));

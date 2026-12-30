@@ -94,3 +94,36 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     )?;
     Ok(())
 }
+
+#[cfg(feature = "remote-rmi")]
+pub(super) fn remote<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    use crate::runtime_cli::http_io::GuestBytes;
+    linker.func_wrap(
+        MODULE,
+        Import::RemoteRmi.name(),
+        move |mut caller: Caller<'_, T>,
+              handle: i64,
+              event: i32,
+              input: GuestArray,
+              output: GuestArray|
+              -> Result<i64> {
+            let len = input.len(&caller)?;
+            wasmtime::ensure!(len <= 1_048_576, "oversized remote-rmi request");
+            let mut data = vec![0; len as usize];
+            GuestBytes::new(&caller, &input, 0, len as i32)?.copy_to(&mut caller, 0, &mut data)?;
+            let (result, reply) = runtime(caller.data_mut())
+                .remote_rmi
+                .request(handle, event, &data);
+            GuestBytes::new(&caller, &output, 0, reply.len() as i32)?.copy_from(
+                &mut caller,
+                0,
+                &reply,
+            )?;
+            Ok(result)
+        },
+    )?;
+    Ok(())
+}

@@ -293,6 +293,13 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
     } else {
         Command::new("cargo")
     };
+    let mut features = vec!["native-runtime"];
+    if cfg!(feature = "native-access") {
+        features.push("native-access");
+    }
+    if cfg!(feature = "remote-rmi") {
+        features.push("remote-rmi");
+    }
     cargo
         .current_dir(root)
         .env("UNJW_NATIVE_CODE", &code)
@@ -305,11 +312,7 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
             "--offline",
             "--no-default-features",
             "--features",
-            if cfg!(feature = "native-access") {
-                "native-runtime,native-access"
-            } else {
-                "native-runtime"
-            },
+            &features.join(","),
             "--bin",
             "unjw-native",
             "--",

@@ -40,6 +40,7 @@ impl Resolver<'_, '_> {
         context: TypeId,
         target: &InvocationTypeArgument,
         scope: InvocationScope<'_>,
+        explicit: &[Option<InvocationTypeArgument>],
     ) -> Result<FunctionalMethod> {
         let source = self.declarations.ty(context).source;
         let bounds = match &target.ty {
@@ -48,7 +49,10 @@ impl Resolver<'_, '_> {
         };
         let mut interfaces = Vec::new();
         for bound in bounds {
-            let GenericType::Class { name, arguments, .. } = bound else {
+            let GenericType::Class {
+                name, arguments, ..
+            } = bound
+            else {
                 anyhow::bail!("functional expression target requires an interface type");
             };
             if bounds.len() > 1 && name == "java/lang/Object" {
@@ -74,15 +78,18 @@ impl Resolver<'_, '_> {
                     })
                     .collect(),
             };
-            interfaces.push((class, ground));
+            interfaces.push((class, ground, bound));
         }
         // A superinterface of another bound is already implemented through that bound.
         let implemented = |class| {
             interfaces
                 .iter()
-                .any(|&(other, _)| other != class && self.is_subclass(other, class))
+                .any(|&(other, _, _)| other != class && self.is_subclass(other, class))
         };
-        for &(class, _) in interfaces.iter().filter(|(class, _)| !implemented(*class)) {
+        for &(class, _, _) in interfaces
+            .iter()
+            .filter(|(class, _, _)| !implemented(*class))
+        {
             let sealed = match class {
                 Class::Source(id) => self
                     .source_permitted_subclasses(id)
@@ -93,7 +100,7 @@ impl Resolver<'_, '_> {
             ensure!(!sealed, "sealed interfaces cannot be functional interfaces");
         }
         let mut declarations = Vec::new();
-        for (interface, ground) in &interfaces {
+        for (interface, ground, original) in &interfaces {
             let interface = *interface;
             for (declaring, names) in self.interface_method_names(interface) {
                 for name in names {
@@ -120,6 +127,28 @@ impl Resolver<'_, '_> {
                         let (erased, result) = method_signature(&method.descriptor)
                             .expect("validated method descriptor");
                         let signature = self.method_generic_signature(method.method)?;
+                        let inferred;
+                        let ground = if method.access & ABSTRACT != 0
+                            && explicit.iter().any(Option::is_some)
+                            && let Some(signature) = &signature
+                            && let GenericType::Class { arguments, .. } = original
+                            && arguments
+                                .iter()
+                                .any(|arg| !matches!(arg, Argument::Exact(_)))
+                        {
+                            inferred = self.lambda_ground_type(
+                                source,
+                                interface,
+                                owner,
+                                original,
+                                ground,
+                                &signature.formals,
+                                explicit,
+                            )?;
+                            &inferred
+                        } else {
+                            ground
+                        };
                         let specialize = |ty: Option<&GenericType>, erased: &str| {
                             let specialized = ty
                                 .map(|ty| {
@@ -234,14 +263,14 @@ impl Resolver<'_, '_> {
         );
         let primary = interfaces
             .iter()
-            .map(|(class, _)| *class)
+            .map(|(class, _, _)| *class)
             .find(|&class| !implemented(class) && self.is_subclass(class, method.owner))
             .context(
                 "functional expression requires an interface that declares its abstract method",
             )?;
         let additional_interfaces = interfaces
             .iter()
-            .map(|(class, _)| *class)
+            .map(|(class, _, _)| *class)
             .filter(|&class| class != primary && !implemented(class))
             .map(|class| self.binary_name(class).replace('.', "/"))
             .collect();
@@ -256,6 +285,72 @@ impl Resolver<'_, '_> {
             result: method.result.clone(),
             exceptions,
         })
+    }
+
+    // JLS 18.5.3: an explicit parameter can constrain an otherwise
+    // wildcard argument of the target functional interface.
+    fn lambda_ground_type(
+        &self,
+        source: usize,
+        interface: Class,
+        declaring: Class,
+        original: &GenericType,
+        ground: &GenericType,
+        formals: &[GenericType],
+        explicit: &[Option<InvocationTypeArgument>],
+    ) -> Result<GenericType> {
+        let GenericType::Class { arguments, .. } = original else {
+            unreachable!()
+        };
+        let mut symbolic = original.clone();
+        let GenericType::Class {
+            arguments: slots, ..
+        } = &mut symbolic
+        else {
+            unreachable!()
+        };
+        for (index, slot) in slots.iter_mut().enumerate() {
+            if !matches!(slot, Argument::Exact(_)) {
+                *slot = Argument::Exact(GenericType::Variable(format!("#wildcard{index}")));
+            }
+        }
+        let mut inferred = ground.clone();
+        let GenericType::Class {
+            arguments: results, ..
+        } = &mut inferred
+        else {
+            unreachable!()
+        };
+        for (formal, parameter) in formals.iter().zip(explicit) {
+            let Some(parameter) = parameter else { continue };
+            let Some(GenericType::Variable(name)) =
+                self.specialize_member_type(interface, Some(&symbolic), declaring, formal.clone())?
+            else {
+                continue;
+            };
+            let Some(index) = name
+                .strip_prefix("#wildcard")
+                .and_then(|n| n.parse::<usize>().ok())
+            else {
+                continue;
+            };
+            ensure!(
+                parameter.erasure.starts_with(['L', '[']),
+                "lambda type argument must be a reference"
+            );
+            let compatible = match &arguments[index] {
+                Argument::Extends(upper) => self.generic_bound(source, &parameter.ty, upper)?,
+                Argument::Super(lower) => self.generic_bound(source, lower, &parameter.ty)?,
+                Argument::Any => true,
+                Argument::Exact(_) => false,
+            };
+            ensure!(
+                compatible,
+                "explicit lambda parameter outside wildcard bounds"
+            );
+            results[index] = Argument::Exact(parameter.ty.clone());
+        }
+        Ok(inferred)
     }
 
     fn interface_method_names(&self, interface: Class) -> Vec<(Class, BTreeSet<String>)> {

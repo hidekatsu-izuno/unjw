@@ -384,7 +384,9 @@ impl Resolver<'_, '_> {
                 if !self.accessible(class, source, Some(context)) {
                     return Err(FieldLookupError::InaccessibleQualifier(class));
                 }
-                let receiver = matches!(qualifier, FieldQualifier::Expression(_)).then_some(class);
+                // Protected instance access depends on the qualifying type
+                // even for Type.name. Static fields ignore it in find_fields.
+                let receiver = Some(class);
                 let declaration = single(self.find_fields(
                     class,
                     name,

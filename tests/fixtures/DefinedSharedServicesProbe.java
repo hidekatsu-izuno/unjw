@@ -12,7 +12,7 @@ public final class DefinedSharedServicesProbe extends ClassLoader {
                 return new Object[] {
                     ManagementFactory.getRuntimeMXBean().getInputArguments(),
                     socket.supportedOptions(), server.supportedOptions(),
-                    String.class.getPackage()
+                    String.class.getPackage(), sun.reflect.ReflectionFactory.getReflectionFactory()
                 };
             }
         }
@@ -32,7 +32,7 @@ public final class DefinedSharedServicesProbe extends ClassLoader {
             Object[] main = {
                 ManagementFactory.getRuntimeMXBean().getInputArguments(),
                 socket.supportedOptions(), server.supportedOptions(),
-                String.class.getPackage()
+                String.class.getPackage(), sun.reflect.ReflectionFactory.getReflectionFactory()
             };
             Object[] other = new DefinedSharedServicesProbe().read();
             for (int i = 0; i < main.length; i++) {

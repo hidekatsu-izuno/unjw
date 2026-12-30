@@ -441,7 +441,8 @@ pub(super) fn collect<R: Read + Seek>(l: &mut Linker<R>, out: &mut BTreeSet<Stri
                         // candidates scoped to this method and this XML literal.
                         if (text.contains("groups>")
                             || text.contains("payload>")
-                            || text.contains("convert-group"))
+                            || text.contains("convert-group")
+                            || text.contains("validated-by"))
                             && text.contains(['%', '\u{1}'])
                         {
                             let names =

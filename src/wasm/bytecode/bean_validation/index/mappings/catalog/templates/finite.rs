@@ -1,0 +1,189 @@
+//! Link finite annotation attributes independently. The factory selects each
+//! constraint from the union of declarations on a given member.
+use super::*;
+use crate::java::classfile::ENUM;
+use crate::wasm::validation_xml::mappings::qualify;
+
+fn slot(prefix: &str, suffix: &str) -> Option<(usize, String, String)> {
+    let prefix = local_tags(prefix);
+    let key = element_key(&prefix, &local_tags(suffix))?;
+    let name = annotation_name(&prefix)?;
+    let package = prefix
+        .split_once("<default-package>")
+        .and_then(|(_, tail)| tail.split_once("</default-package>"))
+        .map_or("", |(package, _)| package.trim());
+    let owner = qualify(package, name);
+    // Nested annotation elements are declared by another annotation type.
+    let (before, body) = prefix.rsplit_once("<constraint")?;
+    if owner.starts_with("jakarta/validation/constraints/")
+        || body.rfind("<annotation>") > body.rfind("</annotation>")
+        || !valid_name(&owner.replace('/', "."))
+    {
+        return None;
+    }
+    Some((before.len(), owner, key.to_owned()))
+}
+
+fn values<R: Read + Seek>(owner: &str, key: &str, l: &mut Linker<R>) -> Option<Vec<String>> {
+    let annotation = l.classes.bean_file(owner)?;
+    if annotation.access & ANNOTATION == 0 {
+        return None;
+    }
+    let ty = annotation
+        .methods
+        .iter()
+        .find(|m| m.name == key)?
+        .descriptor
+        .strip_prefix("()")?;
+    if ty == "Z" {
+        return Some(vec!["true".into(), "false".into()]);
+    }
+    let class = l
+        .classes
+        .bean_file(ty.strip_prefix('L')?.strip_suffix(';')?)?;
+    if class.access & ENUM == 0 {
+        return None;
+    }
+    Some(
+        class
+            .fields
+            .iter()
+            .filter(|field| {
+                field.access & ENUM != 0 && field.descriptor == ty && valid_name(&field.name)
+            })
+            .map(|field| field.name.clone())
+            .collect(),
+    )
+}
+
+// Fill every slot once, then vary one constraint at a time. The host merges
+// matching sites by constraint identity. Retain the surrounding declarations
+// so that executable signatures and container structure stay identical.
+fn candidates(
+    part: &str,
+    mut resolve: impl FnMut(&str, &str) -> Option<Vec<String>>,
+    out: &mut BTreeSet<String>,
+) -> Option<()> {
+    let mut base = String::with_capacity(part.len());
+    let mut variants = Vec::new();
+    let mut start = 0;
+    let mut last_constraint = None;
+    for (at, _) in part.match_indices('\u{1}') {
+        base.push_str(&part[start..at]);
+        start = at + 1;
+        let tail = &part[start..];
+        if let Some(default) = placeholder(&base, tail) {
+            base.push_str(default);
+            continue;
+        }
+        let (constraint, owner, key) = slot(&base, tail)?;
+        if last_constraint == Some(constraint) {
+            // Two attributes of one annotation cannot be selected independently.
+            return None;
+        }
+        last_constraint = Some(constraint);
+        let mut options = resolve(&owner, &key)?.into_iter();
+        let begin = base.len();
+        base.push_str(&options.next()?);
+        variants.push((begin..base.len(), options));
+    }
+    base.push_str(&part[start..]);
+    for (range, options) in variants {
+        for value in options {
+            let mut xml = base.clone();
+            xml.replace_range(range.clone(), &value);
+            out.insert(xml);
+        }
+    }
+    out.insert(base);
+    Some(())
+}
+
+pub(super) fn expand_member<R: Read + Seek>(
+    xml: &str,
+    out: &mut BTreeSet<String>,
+    l: &mut Linker<R>,
+) {
+    candidates(xml, |owner, key| values(owner, key, l), out);
+}
+
+pub(super) fn expand<R: Read + Seek>(xml: &str, out: &mut BTreeSet<String>, l: &mut Linker<R>) {
+    if xml.contains("element") {
+        declarations::each(xml, |part| expand_member(part, out, l));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::slot;
+
+    #[test]
+    fn element_belongs_to_the_constraint() {
+        let start =
+            "<v:default-package>example</v:default-package><v:constraint annotation='Rule'>";
+        let key = "<v:element name='mode'><v:value>";
+        let tail = "</v:value></v:element>";
+        assert_eq!(
+            slot(&format!("{start}{key}"), tail),
+            Some((
+                "<default-package>example</default-package>".len(),
+                "example/Rule".into(),
+                "mode".into()
+            ))
+        );
+        assert!(slot(&format!("{start}<v:annotation>{key}"), tail).is_none());
+        assert!(
+            slot(
+                &format!("{start}{key}"),
+                "</v:value><v:value>B</v:value></v:element>"
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn separate_rules_grow_by_sum_and_preserve_siblings() {
+        let xml = "<v:constraint annotation='A'><v:element name='mode'>\x01</v:element></v:constraint>\
+                   <v:constraint annotation='jakarta.validation.constraints.Size'><v:element name='min'>\x01</v:element></v:constraint>\
+                   <v:constraint annotation='A'><v:element name='required'>\x01</v:element></v:constraint>";
+        let mut out = super::BTreeSet::new();
+        super::candidates(
+            xml,
+            |owner, key| {
+                assert_eq!(owner, "A");
+                match key {
+                    "mode" => Some(vec!["X".into(), "LONG".into(), "短".into()]),
+                    "required" => Some(vec!["true".into(), "false".into()]),
+                    _ => None,
+                }
+            },
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(out.len(), 1 + 2 + 1);
+        for (mode, flag) in [
+            ("X", "true"),
+            ("LONG", "true"),
+            ("短", "true"),
+            ("X", "false"),
+        ] {
+            assert!(
+                out.contains(
+                    &xml.replacen('\x01', mode, 1)
+                        .replacen('\x01', "0", 1)
+                        .replace('\x01', flag)
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn unresolved_sibling_attributes_do_not_create_partial_candidates() {
+        let xml = "<constraint annotation='Rule'><element name='mode'>\x01</element><element name='required'>\x01</element></constraint>";
+        let mut out = super::BTreeSet::new();
+        assert!(
+            super::candidates(xml, |_, _| Some(vec!["A".into(), "B".into()]), &mut out).is_none()
+        );
+        assert!(out.is_empty());
+    }
+}

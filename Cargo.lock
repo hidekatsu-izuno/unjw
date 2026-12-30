@@ -2645,6 +2645,7 @@ dependencies = [
  "unicode-general-category",
  "unjw-kernels",
  "unjw-native-access",
+ "unjw-remote-rmi",
  "url",
  "wasm-compose",
  "wasm-encoder",
@@ -2679,6 +2680,10 @@ dependencies = [
  "libffi",
  "libloading",
 ]
+
+[[package]]
+name = "unjw-remote-rmi"
+version = "0.1.0"
 
 [[package]]
 name = "url"
@@ -2861,6 +2866,7 @@ dependencies = [
  "async-trait",
  "bitflags",
  "bumpalo",
+ "bytemuck",
  "encoding_rs",
  "foldhash",
  "futures",

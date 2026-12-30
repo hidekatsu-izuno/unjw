@@ -11,6 +11,103 @@ use super::{
 
 mod target;
 
+// For a receiver Q<? super L>, a value passed to a parameter T or
+// Box<? extends T> must fit the lower bound L of the capture. Reading
+// T still uses its upper bound. Invariant arguments retain their capture.
+fn input_type(formal: &Type, bindings: &[(&str, &Argument)]) -> Option<Type> {
+    let lower = |ty: &Type| {
+        let Type::Variable(name) = ty else {
+            return None;
+        };
+        match bindings.iter().find(|(key, _)| *key == name)?.1 {
+            Argument::Super(bound) => Some(bound.clone()),
+            _ => None,
+        }
+    };
+    if let Some(bound) = lower(formal) {
+        return Some(bound);
+    }
+    let mut result = formal.substitute(bindings)?;
+    if let (
+        Type::Class { arguments, .. },
+        Type::Class {
+            arguments: actual, ..
+        },
+    ) = (formal, &mut result)
+    {
+        for (original, substituted) in arguments.iter().zip(actual) {
+            if let Argument::Extends(variable) = original
+                && let Some(bound) = lower(variable)
+            {
+                *substituted = Argument::Extends(bound);
+            }
+        }
+    }
+    Some(result)
+}
+
+struct ArgumentBounds {
+    lower: Vec<Vec<Type>>,
+    upper: Vec<Vec<Type>>,
+}
+
+// An invariant parameter such as List<T> fixes T to the capture of
+// List<? super E>, not to E. Retain that capture during substitution.
+// Distinct invariant positions cannot share a fresh capture. Other input
+// positions must be safe for its variance, even when their erasures agree.
+fn argument_capture<'a>(
+    variable: &str,
+    formals: &[Type],
+    actuals: &'a [Option<&Type>],
+) -> Option<&'a Argument> {
+    let mut capture = None;
+    let mut needs_lower = false;
+    for (index, formal) in formals.iter().enumerate() {
+        if !formal.mentions_variable(variable) {
+            continue;
+        }
+        let Type::Class {
+            name,
+            arguments,
+            owner: None,
+        } = formal
+        else {
+            return None;
+        };
+        for (position, arg) in arguments.iter().enumerate() {
+            match arg {
+                Argument::Exact(Type::Variable(v)) if v == variable => {
+                    let Type::Class {
+                        name: from,
+                        arguments,
+                        ..
+                    } = actuals.get(index).copied().flatten()?
+                    else {
+                        return None;
+                    };
+                    if name != from || capture.is_some() {
+                        return None;
+                    }
+                    capture = Some(arguments.get(position)?);
+                }
+                Argument::Extends(Type::Variable(v)) if v == variable => needs_lower = true,
+                Argument::Super(Type::Variable(v)) if v == variable => {}
+                Argument::Exact(t) | Argument::Extends(t) | Argument::Super(t)
+                    if t.mentions_variable(variable) =>
+                {
+                    return None;
+                }
+                _ => {}
+            }
+        }
+    }
+    match capture? {
+        Argument::Exact(_) => None,
+        Argument::Any | Argument::Extends(_) if needs_lower => None,
+        other => Some(other),
+    }
+}
+
 impl Resolver<'_, '_> {
     pub(in crate::java::compiler::resolve) fn instantiate_candidates(
         &self,
@@ -91,7 +188,22 @@ impl Resolver<'_, '_> {
             .iter()
             .zip(arguments)
             .map(|(parameter, argument)| {
-                (parameter.name.clone(), Argument::Exact(argument.ty.clone()))
+                let capture = if types.explicit.is_empty()
+                    && parameter
+                        .bounds
+                        .iter()
+                        .all(|t| *t == Type::class("java/lang/Object"))
+                {
+                    argument_capture(&parameter.name, &method.formals, types.arguments)
+                } else {
+                    None
+                };
+                (
+                    parameter.name.clone(),
+                    capture
+                        .cloned()
+                        .unwrap_or_else(|| Argument::Exact(argument.ty.clone())),
+                )
             })
             .collect::<Vec<_>>();
         let mut captured_result = None;
@@ -166,7 +278,7 @@ impl Resolver<'_, '_> {
         let formals = method
             .formals
             .iter()
-            .map(|ty| ty.substitute(&bindings))
+            .map(|ty| input_type(ty, &bindings))
             .collect::<Vec<_>>();
         let result = captured_result.or_else(|| method.result.substitute(&bindings));
         let mut descriptor = String::from("(");
@@ -388,14 +500,27 @@ impl Resolver<'_, '_> {
             return Ok(None);
         };
         let mut solutions = inferred
+            .lower
             .iter()
             .map(|bounds| self.resolve_lower_bounds(source, bounds))
             .collect::<anyhow::Result<Vec<_>>>()?;
-        let mut resolved = Vec::with_capacity(inferred.len());
+        let mut resolved = Vec::with_capacity(solutions.len());
         for index in 0..method.parameters.len() {
-            let Some(ty) = solutions[index]
-                .clone()
-                .or_else(|| default_type(index, method, &solutions))
+            let mut solution = solutions[index].clone();
+            if solution.is_none() && !inferred.upper[index].is_empty() {
+                // A consumer of ? super T imposes an upper bound on T.
+                // Select the narrowest known bound if no value constrained T.
+                'candidate: for candidate in &inferred.upper[index] {
+                    for limit in &inferred.upper[index] {
+                        if !self.generic_bound(source, candidate, limit)? {
+                            continue 'candidate;
+                        }
+                    }
+                    solution = Some(candidate.clone());
+                    break;
+                }
+            }
+            let Some(ty) = solution.or_else(|| self.default_type(index, method, &solutions, types))
             else {
                 return Ok(None);
             };
@@ -415,8 +540,11 @@ impl Resolver<'_, '_> {
         method: &MethodSignature,
         arguments: &[ArgumentType<'_>],
         types: &InvocationTypes<'_>,
-    ) -> anyhow::Result<Option<Vec<Vec<Type>>>> {
-        let mut inferred = vec![Vec::new(); method.parameters.len()];
+    ) -> anyhow::Result<Option<ArgumentBounds>> {
+        let mut inferred = ArgumentBounds {
+            lower: vec![Vec::new(); method.parameters.len()],
+            upper: vec![Vec::new(); method.parameters.len()],
+        };
         for (index, argument) in arguments.iter().enumerate() {
             let erased = match argument {
                 ArgumentType::Null => continue,
@@ -459,7 +587,7 @@ impl Resolver<'_, '_> {
                 return Ok(None);
             }
         }
-        inherit_lower_bounds(&method.parameters, &mut inferred);
+        inherit_lower_bounds(&method.parameters, &mut inferred.lower);
         Ok(Some(inferred))
     }
 
@@ -467,7 +595,7 @@ impl Resolver<'_, '_> {
         &self,
         source: usize,
         parameters: &[signature::TypeParameter],
-        inferred: &mut [Vec<Type>],
+        inferred: &mut ArgumentBounds,
         formal: &Type,
         actual: &Type,
     ) -> anyhow::Result<bool> {
@@ -482,8 +610,8 @@ impl Resolver<'_, '_> {
                 if matches!(actual, Type::Primitive(_)) {
                     return Ok(false);
                 }
-                if !inferred[index].contains(actual) {
-                    inferred[index].push(actual.clone());
+                if !inferred.lower[index].contains(actual) {
+                    inferred.lower[index].push(actual.clone());
                 }
             }
             (Type::Array(formal), Type::Array(actual)) => {
@@ -507,13 +635,29 @@ impl Resolver<'_, '_> {
                 ) && let Some(arguments) = self.project_arguments(actual, arguments, formal)?
                 {
                     for (formal, argument) in formals.iter().zip(&arguments) {
-                        if let (
-                            Argument::Exact(formal) | Argument::Extends(formal),
-                            Argument::Exact(argument),
-                        ) = (formal, argument)
-                            && !self.infer_from(source, parameters, inferred, formal, argument)?
-                        {
-                            return Ok(false);
+                        match (formal, argument) {
+                            (Argument::Exact(formal), Argument::Exact(argument))
+                            | (
+                                Argument::Extends(formal),
+                                Argument::Exact(argument) | Argument::Extends(argument),
+                            ) => {
+                                if !self
+                                    .infer_from(source, parameters, inferred, formal, argument)?
+                                {
+                                    return Ok(false);
+                                }
+                            }
+                            (
+                                Argument::Super(Type::Variable(name)),
+                                Argument::Exact(limit) | Argument::Super(limit),
+                            ) => {
+                                if let Some(index) = parameters.iter().position(|p| &p.name == name)
+                                    && !inferred.upper[index].contains(limit)
+                                {
+                                    inferred.upper[index].push(limit.clone());
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 }
@@ -622,7 +766,7 @@ impl Resolver<'_, '_> {
         Ok(Type::class("java/lang/Object"))
     }
 
-    pub(super) fn invocation_erasure(
+    pub(in crate::java::compiler) fn invocation_erasure(
         &self,
         ty: &Type,
         arguments: &[InvocationTypeArgument],
@@ -716,39 +860,77 @@ fn inherit_lower_bounds(parameters: &[signature::TypeParameter], lower: &mut [Ve
     }
 }
 
-fn default_type(
-    mut index: usize,
-    method: &MethodSignature,
-    solutions: &[Option<Type>],
-) -> Option<Type> {
-    let parameters = &method.parameters;
-    let parameter = &parameters[index];
-    if method.throws.iter().any(|ty| matches!(ty, Type::Variable(name) if name == &parameter.name))
-        && parameter.bounds.iter().all(|bound| {
+impl Resolver<'_, '_> {
+    // JLS 18.2.5: the throws bound also arises from the function
+    // type of a lambda or method reference passed to this invocation.
+    fn has_throws_bound(
+        &self,
+        variable: &str,
+        method: &MethodSignature,
+        types: &InvocationTypes<'_>,
+    ) -> bool {
+        let is_parameter = |ty: &Type| matches!(ty, Type::Variable(name) if name == variable);
+        if method.throws.iter().any(is_parameter) {
+            return true;
+        }
+        let Some(scope) = types.scope else {
+            return false;
+        };
+        types.functional_arguments.iter().any(|&index| {
+            let Some(formal) = method.formals.get(index) else {
+                return false;
+            };
+            let Some(erasure) = formal.descriptor() else {
+                return false;
+            };
+            let target = InvocationTypeArgument {
+                ty: formal.clone(),
+                erasure,
+            };
+            self.functional_method(scope.owner, &target, scope, &[])
+                .is_ok_and(|sam| {
+                    sam.exceptions
+                        .iter()
+                        .any(|exception| is_parameter(&exception.ty))
+                })
+        })
+    }
+
+    fn default_type(
+        &self,
+        mut index: usize,
+        method: &MethodSignature,
+        solutions: &[Option<Type>],
+        types: &InvocationTypes<'_>,
+    ) -> Option<Type> {
+        let parameters = &method.parameters;
+        let parameter = &parameters[index];
+        let exception_bound = parameter.bounds.iter().all(|bound| {
             matches!(bound, Type::Class { name, arguments, .. } if arguments.is_empty()
                 && matches!(name.as_str(), "java/lang/Object" | "java/lang/Throwable" | "java/lang/Exception"))
-        })
-    {
-        return Some(Type::class("java/lang/RuntimeException"));
-    }
-    // Follow direct variable bounds until we reach a solved or concrete type.
-    // The limit also rejects a cycle in an invalid binary signature.
-    for _ in 0..parameters.len() {
-        let Some(Type::Variable(name)) = parameters[index].bounds.first() else {
-            break;
-        };
-        index = parameters
-            .iter()
-            .position(|parameter| &parameter.name == name)?;
-        if let Some(ty) = &solutions[index] {
-            return Some(ty.clone());
+        });
+        if exception_bound && self.has_throws_bound(&parameter.name, method, types) {
+            return Some(Type::class("java/lang/RuntimeException"));
         }
-    }
-    match parameters[index].bounds.first() {
-        Some(ty) if !ty.uses_type_variables() => Some(ty.clone()),
-        Some(Type::Class { name, .. }) => Some(Type::class(name)),
-        None => Some(Type::class("java/lang/Object")),
-        _ => None,
+        // Follow direct variable bounds until we reach a solved or concrete type.
+        // The limit also rejects a cycle in an invalid binary signature.
+        for _ in 0..parameters.len() {
+            let Some(Type::Variable(name)) = parameters[index].bounds.first() else {
+                break;
+            };
+            index = parameters
+                .iter()
+                .position(|parameter| &parameter.name == name)?;
+            if let Some(ty) = &solutions[index] {
+                return Some(ty.clone());
+            }
+        }
+        match parameters[index].bounds.first() {
+            Some(ty) if !ty.uses_type_variables() => Some(ty.clone()),
+            Some(Type::Class { name, .. }) => Some(Type::class(name)),
+            None => Some(Type::class("java/lang/Object")),
+            _ => None,
+        }
     }
 }
 

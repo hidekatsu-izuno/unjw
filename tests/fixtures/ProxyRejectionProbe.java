@@ -3,6 +3,10 @@ import java.lang.reflect.Proxy;
 
 public class ProxyRejectionProbe {
     public interface Example {}
+    public interface MarkerA {}
+    public interface MarkerB {}
+    public interface MarkerC {}
+    public interface MarkerD {}
     static final InvocationHandler HANDLER = (proxy, method, args) -> null;
     static void check(Class<?>... interfaces) {
         checkWith(ProxyRejectionProbe.class.getClassLoader(), interfaces);
@@ -26,6 +30,7 @@ public class ProxyRejectionProbe {
             }
         }
     }
+    @SuppressWarnings("deprecation")
     public static void main(String[] args) {
         Class<?>[] tooMany = new Class<?>[65536];
         check(tooMany);
@@ -37,5 +42,20 @@ public class ProxyRejectionProbe {
         check(String[].class);
         check(Example.class, Example.class);
         check(Runnable.class, Example.class, Runnable.class);
+        // A later duplicate must not mask an earlier non-interface, and vice versa.
+        Class<?>[] many = {Runnable.class, Example.class, AutoCloseable.class,
+                java.io.Serializable.class, Cloneable.class, Comparable.class,
+                MarkerA.class, MarkerB.class, MarkerC.class, MarkerD.class,
+                Example.class, String.class};
+        Class<?>[] valid = java.util.Arrays.copyOf(many, 10);
+        ClassLoader loader = Example.class.getClassLoader();
+        Class<?> type = Proxy.getProxyClass(loader, valid);
+        Object instance = Proxy.newProxyInstance(loader, valid.clone(), HANDLER);
+        System.out.println(type == instance.getClass() && java.util.Arrays.equals(type.getInterfaces(), valid));
+        check(many);
+        many[9] = String.class;
+        check(many);
+        many[8] = Runnable.class;
+        check(many);
     }
 }

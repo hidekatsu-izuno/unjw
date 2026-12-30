@@ -94,7 +94,7 @@ fn pack(program: [u8; 24]) -> [i64; 3] {
     std::array::from_fn(|i| i64::from_le_bytes(program[i * 8..i * 8 + 8].try_into().unwrap()))
 }
 
-pub fn matches(words: [i64; 3], mut text: &[u16]) -> bool {
+pub fn matches<U: Copy + Into<u16>>(words: [i64; 3], mut text: &[U]) -> bool {
     let mut program = [0u8; 24];
     for (dst, word) in program.chunks_exact_mut(8).zip(words) {
         dst.copy_from_slice(&word.to_le_bytes());
@@ -103,7 +103,7 @@ pub fn matches(words: [i64; 3], mut text: &[u16]) -> bool {
         let Some(end) = text
             .iter()
             .take(21)
-            .position(|&c| c == u16::from(program[3]))
+            .position(|&c| c.into() == u16::from(program[3]))
         else {
             return false;
         };
@@ -114,7 +114,7 @@ pub fn matches(words: [i64; 3], mut text: &[u16]) -> bool {
                 word.iter()
                     .copied()
                     .map(u16::from)
-                    .eq(text[..end].iter().copied())
+                    .eq(text[..end].iter().copied().map(Into::<u16>::into))
             })
             && matches_tail(words[0], &text[end + 1..]);
     }
@@ -128,7 +128,7 @@ pub fn matches(words: [i64; 3], mut text: &[u16]) -> bool {
         };
         if !prefix
             .iter()
-            .all(|&c| u16::from(lo) <= c && c <= u16::from(hi))
+            .all(|&c| (u16::from(lo)..=u16::from(hi)).contains(&c.into()))
         {
             return false;
         }
@@ -143,10 +143,10 @@ pub fn variable(first: i64) -> bool {
     first as u8 == 0
 }
 
-pub fn matches_tail(first: i64, text: &[u16]) -> bool {
+pub fn matches_tail<U: Copy + Into<u16>>(first: i64, text: &[U]) -> bool {
     let [_, lo, hi, ..] = first.to_le_bytes();
     text.iter()
-        .all(|&c| (u16::from(lo)..=u16::from(hi)).contains(&c))
+        .all(|&c| (u16::from(lo)..=u16::from(hi)).contains(&c.into()))
 }
 
 #[cfg(test)]
@@ -205,6 +205,6 @@ mod tests {
         assert!(!matches(plan, &units("ab0dezgh")));
         assert!(!matches(plan, &units("ab0deZghx")));
         assert!(!matches(plan, &units("ab0deZg")));
-        assert!(!matches([i64::MAX; 3], &[]));
+        assert!(!matches([i64::MAX; 3], &[] as &[u16]));
     }
 }

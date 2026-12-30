@@ -277,7 +277,7 @@ impl Resolver<'_, '_> {
         Ok(constructors.bind(&candidate, phase, conversions))
     }
 
-    pub(in crate::java::compiler) fn resolve_nested_constructor<T>(
+    pub(in crate::java::compiler) fn resolve_nested_constructor<T: super::PolyArgument>(
         &self,
         context: TypeId,
         call: ConstructorCall,

@@ -15,7 +15,9 @@ fn compile_demo(text: &str, release: JavaVersion) -> Result<Vec<ClassOutput>> {
 #[test]
 fn source_file_attribute_obeys_debug_option() {
     let release = JavaVersion::Java25;
-    let text = "class Example { static class Inner {} }".encode_utf16().collect::<Vec<_>>();
+    let text = "class Example { static class Inner {} }"
+        .encode_utf16()
+        .collect::<Vec<_>>();
     let classpath = ClassPath::with_platform(release);
     for source_file in [true, false] {
         let output = compile_with_options(
@@ -35,7 +37,10 @@ fn source_file_attribute_obeys_debug_option() {
         assert_eq!(output.len(), 2);
         for class in output {
             let file = ClassFile::read(&class.bytes, release, false).unwrap();
-            assert_eq!(file.source_file.as_deref(), source_file.then_some("Example.java"));
+            assert_eq!(
+                file.source_file.as_deref(),
+                source_file.then_some("Example.java")
+            );
         }
     }
 }
@@ -653,7 +658,8 @@ fn emits_intersection_casts_and_validates_their_bounds() {
             &ClassPath::with_platform(release),
         )
     };
-    compile(r#"
+    compile(
+        r#"
         static class Base { int n() { return 1; } }
         abstract static class A extends Base implements Left, Right {}
         abstract static class B extends Base implements Left, Right {}
@@ -665,7 +671,9 @@ fn emits_intersection_casts_and_validates_their_bounds() {
         int use(A a, B b) {
             return pick(a, b).n() + pick(a, b).a() + pick(a, b).b();
         }
-    "#).unwrap();
+    "#,
+    )
+    .unwrap();
     let output = compile(
         r#"
         static int cast(Object value) {
@@ -2393,6 +2401,13 @@ fn compiles_and_checks_declared_checked_exceptions() {
         r#"class Example {
         static class Trouble extends Exception {}
         interface Task { void run() throws Trouble; }
+        interface Supplier<E extends Throwable, R> { R get() throws E; }
+        static <E extends Throwable, R> Supplier<E, R> checked(Supplier<E, R> s) { return s; }
+        static String value() { return ""; }
+        static void inferred() {
+            checked(() -> null).get();
+            checked(Example::value).get();
+        }
         static void fail() throws Trouble { throw new Trouble(); }
         static <E extends Exception> void forward(E e) throws E { throw e; }
         static void exact() throws Trouble {
@@ -2441,8 +2456,7 @@ fn compiles_and_checks_declared_checked_exceptions() {
         static String checked(Both b) throws Shared { return b.call(); }
     }"#;
     compile_test(inherited).unwrap();
-    let error = compile_test(&inherited.replace("throws Shared { return", "{ return"))
-        .unwrap_err();
+    let error = compile_test(&inherited.replace("throws Shared { return", "{ return")).unwrap_err();
     assert!(format!("{error:#}").contains("Example$Shared"), "{error:#}");
 
     for (body, diagnostic) in [
@@ -3458,6 +3472,19 @@ fn emits_iterable_foreach_and_retains_generic_signatures() {
     );
     assert!(method.code.as_ref().unwrap().bytes.contains(&0xb9)); // invokeinterface
 
+    compile_text(
+        "class Example<T extends Number> {
+             T first(Iterable<T> values) {
+                 for (T item : values) return item;
+                 return null;
+             }
+             static <U> void copy(java.util.Collection<U> values) {
+                 for (U item : values) {}
+             }
+         }",
+    )
+    .unwrap();
+
     let error = compile_text(
         "import java.util.List;
          class Example {
@@ -3490,18 +3517,28 @@ fn preserves_generic_member_owners_in_fields_and_methods() {
              Outer<V>.Inner<String> value;
              abstract Outer<V>.Inner<String> copy(Outer<V>.Inner<String> item);
          }",
-    ).unwrap();
-    let output = result.iter().find(|class| class.internal_name == "Example").unwrap();
+    )
+    .unwrap();
+    let output = result
+        .iter()
+        .find(|class| class.internal_name == "Example")
+        .unwrap();
     let file = ClassFile::read(&output.bytes, release, false).unwrap();
     let signature = "LOuter<TV;>.Inner<Ljava/lang/String;>;";
     assert_eq!(file.fields[0].descriptor, "LOuter$Inner;");
     assert_eq!(file.fields[0].signature.as_deref(), Some(signature));
     let copy = file.methods.iter().find(|m| m.name == "copy").unwrap();
-    assert_eq!(copy.signature.as_ref().unwrap(), &format!("({signature}){signature}"));
-    assert!(compile_text(
-        "class Outer<T> { static class Inner<U> {} }
+    assert_eq!(
+        copy.signature.as_ref().unwrap(),
+        &format!("({signature}){signature}")
+    );
+    assert!(
+        compile_text(
+            "class Outer<T> { static class Inner<U> {} }
          class Example { Outer<String>.Inner<Integer> invalid; }",
-    ).is_err());
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -3596,7 +3633,8 @@ fn instantiates_generic_calls_and_rejects_an_incompatible_bound() {
             &class_path,
         )
     };
-    compile_text(r#"class Example {
+    compile_text(
+        r#"class Example {
         interface Left { void left(); }
         interface Right { void right(); }
         interface Box<T extends Left> { T get(); }
@@ -3607,7 +3645,50 @@ fn instantiates_generic_calls_and_rejects_an_incompatible_bound() {
             any.get().left();
             Number value = items.get(0);
         }
-    }"#).unwrap();
+    }"#,
+    )
+    .unwrap();
+    let consumers = r#"class Example {
+        static class Box<T> {}
+        static <T> void consume(T value, Box<? super T> box) {}
+        static <T> void all(Box<? super T>... boxes) {}
+        static void check(Box<String> strings, Box<? super Number>[] numbers) {
+            consume(null, strings);
+            all(numbers);
+        }
+    }"#;
+    compile_text(consumers).unwrap();
+    assert!(compile_text(&consumers.replace("consume(null", "consume(1")).is_err());
+    let copy = r#"class Example {
+        static class Box<E> {}
+        static <E> void to(Box<E> dest, Box<? extends E> src) {}
+        static <E> void from(Box<? super E> dest, Box<E> src) {}
+        static <E> Box<E> filter(Box<E> src) { return src; }
+        static <T> void copy(Box<? super T> dest, Box<? extends T> src) {
+            to(dest, src);
+            from(dest, src);
+            Box<? extends T> result = filter(src);
+        }
+    }"#;
+    compile_text(copy).unwrap();
+    assert!(compile_text(&copy.replace("to(dest, src)", "to(src, dest)")).is_err());
+    assert!(compile_text(&copy.replace("from(dest, src)", "from(src, dest)")).is_err());
+    assert!(compile_text(&copy.replace("Box<? extends T> result", "Box<T> result")).is_err());
+    let queue = r#"class Example<T> {
+        interface Queue<E> {
+            void put(E value);
+            void enqueue(Example<? extends E> value);
+            E get();
+        }
+        void send(Queue<? super T> queue, T value, Example<Object> other) {
+            queue.put(value);
+            queue.enqueue(this);
+            Object result = queue.get();
+        }
+    }"#;
+    compile_text(queue).unwrap();
+    assert!(compile_text(&queue.replace("enqueue(this)", "enqueue(other)")).is_err());
+    assert!(compile_text(&queue.replace("Object result", "T result")).is_err());
     let classes = compile_text(
         r#"class Example {
              <T extends Number> Example(T value) {}
@@ -3731,18 +3812,39 @@ fn infers_assignment_target_types_after_overload_selection() {
 }
 
 #[test]
+fn explicit_lambda_parameters_constrain_wildcard_targets() {
+    let source = r#"
+        class Base {}
+        class Child extends Base {}
+        class Other {}
+        interface Marker {}
+        interface Consumer<T> { void accept(T t); }
+        class Example {
+            Consumer<? extends Base> value = (Child x) -> {};
+            Consumer<? extends Base> marked =
+                (Consumer<? extends Base> & Marker) (Child x) -> {};
+            Consumer<? super Child> lower = (Base n) -> {};
+        }"#;
+    compile_demo(source, JavaVersion::Java25).unwrap();
+    assert!(compile_demo(&source.replace("Child x", "Other x"), JavaVersion::Java25).is_err());
+    assert!(compile_demo(&source.replace("Base n", "Other n"), JavaVersion::Java25).is_err());
+}
+
+#[test]
 fn distinguishes_concrete_generic_formals_in_lambda_overloads() {
     let release = JavaVersion::Java25;
     let classpath = ClassPath::with_platform(release);
     let compile_call = |argument: &str| {
-        let text = format!(r#"
+        let text = format!(
+            r#"
             import java.util.concurrent.Callable;
             class Example {{
                 static String choose(Integer i, Callable<Integer> f) {{ return ""; }}
                 static String choose(String s, Callable<String> f) {{ return ""; }}
                 String test() {{ return choose(null, {argument}); }}
             }}
-        "#);
+        "#
+        );
         compile(
             &[SourceFile {
                 file_name: "Example.java",
@@ -3772,10 +3874,20 @@ fn attributes_nested_invocations_in_each_overload_context() {
             &class_path,
         )
     };
+    let throwing = r#"class Example {
+        interface Action { void run(); }
+        interface Producer<T> { T get(); }
+        static int pick(Action a) { return 0; }
+        static <T> String pick(Producer<T> p) { return ""; }
+        String test() { return pick(() -> { throw new AssertionError(); }); }
+    }"#;
+    compile_text(throwing).unwrap();
+    assert!(compile_text(&throwing.replace("T get()", "void get()")).is_err());
     let lambda = r#"import java.util.List;
         class Example {
             interface Transform<T> { T apply(T input); }
             static <T> List<T> map(Transform<T> transform) { return null; }
+            static <T> List<T> map(Transform<T> transform, int count) { return null; }
             List<String> result() { return map(x -> x.trim()); }
         }"#;
     compile_text(lambda).unwrap();

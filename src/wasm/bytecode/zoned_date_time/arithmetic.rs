@@ -240,7 +240,7 @@ impl Method {
                         linker,
                     )?),
                 ]);
-                linker.checked_cast(class, 3, code);
+                linker.bytecode_cast(class, 3, code);
                 code.extend([W::Return, W::End]);
                 return add_unit(kind, class, linker, code);
             }
@@ -297,7 +297,7 @@ impl Method {
                 if kind == Chrono {
                     validate_result(1, linker, code)?;
                 } else {
-                    linker.checked_cast(class, 1, code);
+                    linker.bytecode_cast(class, 1, code);
                 }
             }
         }

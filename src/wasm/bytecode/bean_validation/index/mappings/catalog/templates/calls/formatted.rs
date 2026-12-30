@@ -227,6 +227,15 @@ fn parse_positions(literal: &str, count: usize, decimal: bool) -> Option<(String
         }
         rest = match rest.strip_prefix('s') {
             Some(tail) => tail,
+            None if xml
+                && rest.starts_with('b')
+                && (matches!(
+                    attribute(&recipe, &rest[1..]),
+                    Some(Name::IncludeValidators)
+                ) || element_key(&local_tags(&recipe), &local_tags(&rest[1..])).is_some()) =>
+            {
+                &rest[1..]
+            }
             None if decimal => rest.strip_prefix('d')?,
             None => return None,
         };
@@ -240,6 +249,22 @@ fn parse_positions(literal: &str, count: usize, decimal: bool) -> Option<(String
 #[cfg(test)]
 mod tests {
     use super::positions;
+
+    #[test]
+    fn boolean_conversion_only_for_policy_or_element() {
+        let prefix = "<constraint-mappings><validated-by include-existing-validators=";
+        let xml = format!("{prefix}'%2$b'><value>%1$s</value>");
+        assert_eq!(positions(&xml, 2).unwrap().1, [1, 0]);
+        assert!(
+            positions(
+                "<constraint-mappings><element name='required'>%b</element>",
+                1
+            )
+            .is_some()
+        );
+        assert!(positions("<constraint-mappings><value>%b</value>", 1).is_none());
+        assert!(positions("folder/%b.xml", 1).is_none());
+    }
 
     #[test]
     fn xml_newlines_leave_the_last_argument_and_ordinary_cursor_unchanged() {

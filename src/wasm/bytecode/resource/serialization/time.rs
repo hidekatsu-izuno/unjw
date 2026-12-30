@@ -84,7 +84,7 @@ fn corrupt<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) {
     );
 }
 
-fn read_offset<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+pub(super) fn read_offset<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     c.extend([
         Get(1),
         Call(virtual_call(INPUT, "readByte", "()B", l)?),
@@ -335,7 +335,7 @@ pub(super) fn read<R: Read + Seek>(
     Ok(LOCALS.to_vec())
 }
 
-fn write_offset<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+pub(super) fn write_offset<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let byte = virtual_call(OUTPUT, "writeByte", "(I)V", l)?;
     let seconds = PARTS[0];
     c.extend([

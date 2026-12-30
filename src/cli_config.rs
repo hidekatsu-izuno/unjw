@@ -417,7 +417,8 @@ Use --command with an executable WAR to run its main method directly.
 Use --keep-assertions to retain Java assertions when running a JAR or WAR.
 Assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
 Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.{NATIVE_HELP}
-For embedded run, --allow-process NAME=ABSOLUTE_PATH maps a Java command to a host executable.
+For embedded commands, omitting --allow-process allows all host executables.
+Use --allow-process \"\" to deny all or --allow-process NAME=ABSOLUTE_PATH to allow a specific command.
 Use --trace-config-sources to report Java configuration sources on stderr.
 Use --otlp-endpoint HTTPS_BASE_URL to export runtime spans for the bundled OpenTelemetry API.
 Use --ipp-uri URI to select an IPP printer and --aot-cache-dir PATH for the Linux AOT cache.

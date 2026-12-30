@@ -388,6 +388,10 @@ fn clients<R: Read + Seek>(
             c.push(If(E));
             throw(Builtin::IllegalStateException, l, c);
             c.push(End);
+            // With no subscribers the lag is zero. Avoid allocating an
+            // empty snapshot for every submission after cancellation.
+            field(p, CLIENTS, 0, c);
+            c.extend([Call(size), I32Eqz, If(E), I32Const(0), Return, End]);
         }
         Close(error) => {
             if error {

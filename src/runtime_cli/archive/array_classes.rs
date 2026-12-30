@@ -171,7 +171,7 @@ impl ClassMirrors {
     }
 }
 
-fn key(store: impl AsContext, object: &Rooted<AnyRef>) -> Result<u64> {
+pub(super) fn key(store: impl AsContext, object: &Rooted<AnyRef>) -> Result<u64> {
     let mut hasher = DefaultHasher::new();
     object.ref_hash(store, &mut hasher)?;
     Ok(hasher.finish())

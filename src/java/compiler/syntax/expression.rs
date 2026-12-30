@@ -22,6 +22,10 @@ pub struct ExpressionTree {
 }
 
 impl ExpressionTree {
+    pub(in crate::java::compiler) fn expressions(&self) -> &[Expression] {
+        self.nodes.expressions()
+    }
+
     pub fn get(&self, id: ExprId) -> &Expression {
         self.nodes.expression(id)
     }
@@ -277,6 +281,10 @@ pub(super) struct BodyNodes {
 }
 
 impl BodyNodes {
+    pub(super) fn expressions(&self) -> &[Expression] {
+        &self.expressions
+    }
+
     pub(super) fn expression(&self, id: ExprId) -> &Expression {
         &self.expressions[id.0]
     }

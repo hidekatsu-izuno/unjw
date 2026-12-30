@@ -3,6 +3,7 @@
 //! stream must still pass the regular XML parser and declaration checks.
 mod calls;
 mod declarations;
+mod finite;
 mod parameters;
 pub(super) use calls::trace_calls;
 pub(super) mod resources;
@@ -67,6 +68,8 @@ enum Name {
     ShortConstraint,
     Group,
     Payload,
+    Validator,
+    IncludeValidators,
     Member,
     Element,
     Parameter,
@@ -91,6 +94,7 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
             .then_some(Name::ShortConstraint);
     }
     match (tag_name, key) {
+        ("validated-by", "include-existing-validators") => Some(Name::IncludeValidators),
         ("element", "name") => Some(Name::Element),
         ("parameter", "type") => Some(Name::Parameter),
         ("convert-group", "from" | "to") => Some(Name::Group),
@@ -131,7 +135,7 @@ fn local_tags(fragment: &str) -> std::borrow::Cow<'_, str> {
 }
 
 // A class-valued <value> may also be a custom annotation element or
-// a regex flag. Only expand values directly inside groups and payload.
+// a regex flag. Only expand values directly inside a class-valued list.
 fn class_value(prefix: &str, suffix: &str) -> Option<Name> {
     if !suffix.trim_start().starts_with("</") {
         return None;
@@ -149,7 +153,8 @@ fn class_value(prefix: &str, suffix: &str) -> Option<Name> {
     } else if parent.ends_with("<payload>") {
         Some(Name::Payload)
     } else {
-        None
+        let tag = parent.strip_suffix('>')?.rsplit_once('<')?.1;
+        (tag.split_ascii_whitespace().next()? == "validated-by").then_some(Name::Validator)
     }
 }
 
@@ -191,6 +196,13 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
     }
     let (left, right) = (local_tags(prefix), local_tags(suffix));
     let (prefix, suffix) = (left.as_ref(), right.as_ref());
+    let key = element_key(prefix, suffix)?;
+    standard_elements(prefix)?
+        .iter()
+        .find_map(|&(name, value)| (key == name).then_some(value))
+}
+
+fn element_key<'a>(prefix: &'a str, suffix: &str) -> Option<&'a str> {
     let nested = suffix.trim_start().starts_with("</value>");
     let (element, single) = if nested {
         let (_, child) = prefix
@@ -230,9 +242,7 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
     if !single && key != "flags" {
         return None;
     }
-    standard_elements(prefix)?
-        .iter()
-        .find_map(|&(name, value)| (key == name).then_some(value))
+    Some(key)
 }
 
 fn standard_package(xml: &str) -> bool {
@@ -241,9 +251,7 @@ fn standard_package(xml: &str) -> bool {
         .is_some_and(|(name, _)| name.trim() == "jakarta.validation.constraints")
 }
 
-// These values reserve the built-in bound slots only. Factory creation
-// validates the supplied document and writes its actual values to the slots.
-fn standard_elements(prefix: &str) -> Option<&'static [(&'static str, &'static str)]> {
+fn annotation_name(prefix: &str) -> Option<&str> {
     let (_, body) = prefix.rsplit_once("<constraint")?;
     if !body.starts_with([' ', '\n', '\r', '\t']) || body.contains("</constraint>") {
         return None;
@@ -258,7 +266,13 @@ fn standard_elements(prefix: &str) -> Option<&'static [(&'static str, &'static s
     let quote @ ('"' | '\'') = value.chars().next()? else {
         return None;
     };
-    let name = value[1..].split_once(quote)?.0;
+    Some(value[1..].split_once(quote)?.0)
+}
+
+// These values reserve the built-in bound slots only. Factory creation
+// validates the supplied document and writes its actual values to the slots.
+fn standard_elements(prefix: &str) -> Option<&'static [(&'static str, &'static str)]> {
+    let name = annotation_name(prefix)?;
     let simple = if let Some(simple) = name.strip_prefix("jakarta.validation.constraints.") {
         simple
     } else {
@@ -400,6 +414,10 @@ pub(super) fn expand_declaration<R: Read + Seek>(
             && matches!(attribute(prefix, suffix), Some(Name::Member))
         {
             expand_member(&format!("{prefix}{suffix}"), prefix.len(), out, l);
+        } else if let Some((prefix, suffix)) = xml.split_once('\u{1}')
+            && element_key(&local_tags(prefix), &local_tags(suffix)).is_some()
+        {
+            finite::expand_member(xml, out, l);
         } else {
             parameters::expand(xml, out, l);
         }
@@ -550,6 +568,79 @@ fn bind_name(
     }
 }
 
+// A validator's generic type binds its constraint and implementation
+// together. Do not try the product of all annotations and all validators.
+// The normal XML parser and definition_error still check each candidate.
+fn validator_candidates<R: Read + Seek>(
+    prefix: &str,
+    kind: Name,
+    tail: &str,
+    encoded: bool,
+    roles: Option<&BTreeSet<String>>,
+    out: &mut BTreeSet<String>,
+    l: &mut Linker<R>,
+) {
+    use crate::wasm::bytecode::bean_validation::custom::generics;
+    // Insert the policy once, then change only the bytes of that slot.
+    // A literal percent sign elsewhere in the XML must not create a slot.
+    let mut emit = |text: &str, kind: Name, tail: &str, name: Option<&str>| {
+        let policy = matches!(kind, Name::IncludeValidators);
+        let mut xml = text.to_owned();
+        let suffix = if policy {
+            xml.push_str("true");
+            match scan(&mut xml, tail, encoded) {
+                Some(Expansion::Complete) => None,
+                Some(Expansion::Class(Name::Validator, rest)) => Some(rest),
+                _ => return false,
+            }
+        } else {
+            Some(tail)
+        };
+        if let Some(rest) = suffix {
+            let Some(value) = name else { return false };
+            xml.push_str(value);
+            if !matches!(scan(&mut xml, rest, encoded), Some(Expansion::Complete)) {
+                return false;
+            }
+        }
+        if policy {
+            let mut alternate = xml.clone();
+            alternate.replace_range(text.len()..text.len() + 4, "false");
+            out.insert(alternate);
+        }
+        out.insert(xml);
+        true
+    };
+    if matches!(kind, Name::IncludeValidators) && emit(prefix, kind, tail, None) {
+        return;
+    }
+    for name in roles.into_iter().flatten() {
+        let Some(signature) = generics::resolve(name, l) else {
+            continue;
+        };
+        let value = name.replace('/', ".");
+        if matches!(kind, Name::Constraint) {
+            let Some(annotation) = signature
+                .annotation
+                .as_deref()
+                .and_then(|a| a.strip_prefix('L')?.strip_suffix(';'))
+            else {
+                continue;
+            };
+            let mut xml = format!("{prefix}{}", annotation.replace('/', "."));
+            if let Some(Expansion::Class(
+                next @ (Name::Validator | Name::IncludeValidators),
+                rest,
+            )) = scan(&mut xml, tail, encoded)
+            {
+                emit(&xml, next, rest, Some(&value));
+            }
+        } else {
+            emit(prefix, kind, tail, Some(&value));
+        }
+    }
+}
+
 fn expand<R: Read + Seek>(
     file: &ClassFile,
     names: &OnceCell<Candidates>,
@@ -567,8 +658,18 @@ fn expand<R: Read + Seek>(
             return;
         }
         Some(Expansion::Declaration) => return expand_declaration(&text, out, l),
+        None if encoded => return finite::expand(literal, out, l),
         _ => return,
     };
+    if matches!(kind, Name::IncludeValidators | Name::Validator) {
+        return validator_candidates(&text, kind, tail, encoded, roles, out, l);
+    }
+    if matches!(kind, Name::Constraint)
+        && !constraint_slot(&text, kind)
+        && tail.contains("validated-by")
+    {
+        validator_candidates(&text, kind, tail, encoded, roles, out, l);
+    }
     // Never generate a cross product of possible owners and members.
     let mut emit = |value: &str| {
         if let Some(candidate) = bind_name(&text, kind, value, tail, encoded) {
@@ -629,6 +730,15 @@ mod tests {
         assert!(
             class_value("<groups></groups><element name='flags'><value>", "</value>").is_none()
         );
+        assert!(matches!(
+            class_value(
+                "<v:validated-by include-existing-validators='false'><v:value>A</v:value><v:value>",
+                "</v:value>"
+            ),
+            Some(Name::Validator)
+        ));
+        assert!(class_value("<validated-by-other><value>", "</value>").is_none());
+        assert!(class_value("<validated-by><element name='x'><value>", "</value>").is_none());
         assert!(class_value("<groups><value>", "</groups>").is_none());
     }
 

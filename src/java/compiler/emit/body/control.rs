@@ -684,8 +684,10 @@ impl BodyEmitter<'_, '_, '_> {
             class_name,
             iterable.generic_type.as_ref(),
         )?;
-        let component = generic_type
-            .descriptor()
+        let component = self
+            .class
+            .resolver
+            .invocation_erasure(&generic_type, &[], Some(self.invocation_scope()))?
             .context("cannot erase the Iterable element type")?;
         let mut element = Value {
             descriptor: component,

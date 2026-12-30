@@ -8,7 +8,6 @@ use wasm_encoder::{BlockType, Instruction as W, ValType};
 use crate::{
     java::classfile::MethodRef,
     wasm::bytecode::{
-        Value,
         arrays::ARRAY_HEAP,
         boxing::Primitive,
         concat::word,
@@ -109,7 +108,6 @@ pub(super) fn signature<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     const STORED: u32 = 1;
     let parameters = linker.classes.load(PARAMETER_ARRAY)?;
-    let empty = linker.global(Value::Ref(parameters));
     field(class, SIGNATURE, 0, code);
     code.push(W::LocalSet(STORED));
     nonempty(STORED, code);
@@ -118,18 +116,9 @@ pub(super) fn signature<R: Read + Seek>(
         W::LocalGet(STORED),
         W::Call(linker.object_clone()),
         W::Else,
-        W::GlobalGet(empty),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::ArrayNewFixed {
-            array_type_index: parameters,
-            array_size: 0,
-        },
-        W::GlobalSet(empty),
-        W::End,
-        W::GlobalGet(empty),
-        W::End,
     ]);
+    super::EmptyArray::Parameters.emit(parameters, linker, code);
+    code.push(W::End);
     Ok(vec![PAYLOAD])
 }
 

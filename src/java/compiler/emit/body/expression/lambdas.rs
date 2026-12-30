@@ -30,7 +30,8 @@ pub(super) struct Lambda<'tree> {
 
 pub(super) struct BoundLambda {
     pub(super) result: InvocationValue,
-    function: FunctionalMethod,
+    pub(super) function: FunctionalMethod,
+    pub(super) explicitly_typed: bool,
     captures: BTreeSet<String>,
     receiver: Option<TypeId>,
 }
@@ -105,12 +106,7 @@ impl Environment {
             final_fields: emitter
                 .final_fields
                 .iter()
-                .map(|(name, field)| {
-                    (
-                        name.clone(),
-                        assignments.get(&field.id).unwrap_or_default(),
-                    )
-                })
+                .map(|(name, field)| (name.clone(), assignments.get(&field.id).unwrap_or_default()))
                 .collect(),
         }
     }
@@ -131,7 +127,9 @@ impl<'tree> Lambda<'tree> {
         }
     }
 
-    pub(super) fn expression_id(&self) -> Option<crate::java::compiler::syntax::expression::ExprId> {
+    pub(super) fn expression_id(
+        &self,
+    ) -> Option<crate::java::compiler::syntax::expression::ExprId> {
         match self.body {
             LambdaBody::Expression(id) if self.parameters.is_empty() => Some(*id),
             _ => None,
@@ -143,28 +141,38 @@ impl<'tree> Lambda<'tree> {
         emitter: &BodyEmitter<'_, '_, '_>,
         target: &InvocationTypeArgument,
     ) -> Result<BoundLambda> {
+        let explicit = self
+            .parameters
+            .iter()
+            .map(|parameter| {
+                let Some(BindingType::Explicit(ty)) = &parameter.ty else {
+                    return Ok(None);
+                };
+                let dimensions =
+                    parameter.trailing_dimensions.len() + usize::from(parameter.varargs.is_some());
+                let erasure = emitter.descriptor(ty, dimensions)?;
+                let ty = emitter
+                    .generic_type(ty, dimensions)?
+                    .or_else(|| signature::field(&erasure))
+                    .context("invalid explicit lambda parameter type")?;
+                Ok(Some(InvocationTypeArgument { ty, erasure }))
+            })
+            .collect::<Result<Vec<_>>>()?;
         let function = emitter.class.resolver.functional_method(
             emitter.class.owner,
             target,
             emitter.invocation_scope(),
+            &explicit,
         )?;
         ensure!(
             function.formals.len() == self.parameters.len(),
             "lambda has an incompatible parameter count"
         );
-        for (parameter, formal) in self.parameters.iter().zip(&function.formals) {
-            if let Some(BindingType::Explicit(ty)) = &parameter.ty {
-                let dimensions =
-                    parameter.trailing_dimensions.len() + usize::from(parameter.varargs.is_some());
-                let descriptor = emitter.descriptor(ty, dimensions)?;
-                let generic = emitter
-                    .generic_type(ty, dimensions)?
-                    .or_else(|| signature::field(&descriptor));
-                ensure!(
-                    descriptor == formal.erasure && generic.as_ref() == Some(&formal.ty),
-                    "explicit lambda parameter type does not match the target"
-                );
-            }
+        for (parameter, formal) in explicit.iter().zip(&function.formals) {
+            ensure!(
+                parameter.as_ref().is_none_or(|ty| ty == formal),
+                "explicit lambda parameter type does not match the target"
+            );
         }
 
         // Use the normal body emitter for attribution and capture discovery,
@@ -182,6 +190,8 @@ impl<'tree> Lambda<'tree> {
         let captures = emitter.class.captures.clone();
         let anonymous = emitter.class.anonymous.clone();
         let scratch_class = ClassEmitter {
+            unchecked: None,
+            casts: None,
             resolver: emitter.class.resolver,
             source_annotations: emitter.class.source_annotations,
             owner: emitter.class.owner,
@@ -219,6 +229,7 @@ impl<'tree> Lambda<'tree> {
                 generic_type: Some(target.ty.clone()),
             },
             function,
+            explicitly_typed: explicit.iter().all(Option::is_some),
             captures: scope.captures,
             receiver: scope.receiver_root.filter(|_| scope.uses_receiver),
         })
@@ -412,7 +423,7 @@ impl BodyEmitter<'_, '_, '_> {
 }
 
 fn capture_assignment(local: &Local, assignments: &Assignments) -> Assignment {
-    local
-        .assignment_id
-        .map_or(local.assignment, |id| assignments.get(&id).expect("captured assignment"))
+    local.assignment_id.map_or(local.assignment, |id| {
+        assignments.get(&id).expect("captured assignment")
+    })
 }

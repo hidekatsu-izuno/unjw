@@ -1,7 +1,7 @@
 use super::{
     Argument, ArgumentType, Candidate, Instantiation, InvocationConversion, InvocationPhase,
     InvocationTypeArgument, InvocationTypes, MethodLookupError, Resolver, Type, boxed,
-    default_type, invalid_signature, method_signature, signature,
+    invalid_signature, method_signature, signature,
 };
 
 #[derive(Clone, Copy)]
@@ -107,6 +107,9 @@ impl Resolver<'_, '_> {
             .iter()
             .map(|_| TargetBounds::default())
             .collect::<Vec<_>>();
+        for (hint, limits) in hints.iter_mut().zip(known.upper) {
+            hint.upper.extend(limits);
+        }
         let target_type = match target.ty {
             Type::Primitive(code) => {
                 let Some(boxed) = boxed(code) else {
@@ -130,8 +133,8 @@ impl Resolver<'_, '_> {
             .map(|bounds| bounds.equal.first().cloned())
             .collect();
         let mut inferred = Vec::new();
-        for (index, (known, bounds)) in known.into_iter().zip(hints).enumerate() {
-            let default = default_type(index, &method, &solutions);
+        for (index, (known, bounds)) in known.lower.into_iter().zip(hints).enumerate() {
+            let default = self.default_type(index, &method, &solutions, types);
             let Some(ty) = self.choose_target_type(source, default, known, bounds)? else {
                 return Ok(None);
             };

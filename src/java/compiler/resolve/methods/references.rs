@@ -40,12 +40,18 @@ impl Resolver<'_, '_> {
         if !has_match {
             return Ok((false, None));
         }
-        let winner =
-            match self.most_specific(source, &candidates, &applicable, arguments.len(), phase) {
-                Ok(index) if matches_kind(index) => index,
-                Ok(_) | Err(MethodLookupError::Ambiguous(..)) => return Ok((true, None)),
-                Err(error) => return Err(error),
-            };
+        let winner = match self.most_specific(
+            source,
+            &candidates,
+            &applicable,
+            arguments.len(),
+            phase,
+            |_, _, _| false,
+        ) {
+            Ok(index) if matches_kind(index) => index,
+            Ok(_) | Err(MethodLookupError::Ambiguous(..)) => return Ok((true, None)),
+            Err(error) => return Err(error),
+        };
         let position = applicable
             .iter()
             .position(|&index| index == winner)

@@ -20,6 +20,8 @@ public class ValidationComputedIndexProbe {
             + "${validatedValue.values[validatedValue.slot div 2]}|"
             + "${validatedValue.names[validatedValue.labels[(validatedValue.slot + 1) % 2]]}|"
             + "${validatedValue.values[validatedValue.offsets['a]b'] + 1]}|"
+            + "${validatedValue . values [ 1 - 1 ]}|"
+            + "${validatedValue [ 'names' ] [ 'left' ]}|"
             + "${validatedValue.values[1 - 1]}|"
             + "${validatedValue.names['slot]' += validatedValue.slot]}|"
             + "${validatedValue.names[validatedValue.slot == 1 ? 'left' : 'right']}|"

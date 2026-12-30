@@ -15,7 +15,10 @@ public class ValidationNestedFormatProbe {
             + "| ${formatter.format(formatter.format('%%0%dd', 3), validatedValue.count)}"
             + "| ${formatter.format('%s', 'item') += formatter.format('%02d', 7)}"
             + "| ${formatter.format('%s', formatter.format(validatedValue.absent, validatedValue.count))}"
-            + "| ${formatter.format('a=%s', formatter.format('%d', 'bad'))}")
+            + "| ${formatter.format('a=%s', formatter.format('%d', 'bad'))}"
+            + "| ${formatter [ 'format' ] ('%04d', 12)}"
+            + "| ${formatter[\"format\"]('%s', 'ok')}"
+            + "| ${formatter . format ('%02d', 7)}")
     Entry entry = new Entry();
 
     static final class Delegate implements MessageInterpolator {

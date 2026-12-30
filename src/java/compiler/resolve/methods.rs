@@ -4,6 +4,10 @@ mod conversions;
 mod functional;
 mod invocation;
 pub(super) mod nested;
+
+pub(in crate::java::compiler) trait PolyArgument {
+    fn more_specific_than(&self, other: &Self) -> bool;
+}
 mod overrides;
 mod references;
 
@@ -120,6 +124,7 @@ pub(in crate::java::compiler) struct InvocationTypes<'a> {
     pub receiver: Option<(Class, &'a GenericType)>,
     pub target: Option<&'a InvocationTypeArgument>,
     pub scope: Option<InvocationScope<'a>>,
+    pub functional_arguments: &'a [usize],
     pub diamond: bool,
     pub infer: bool,
 }
@@ -1378,7 +1383,14 @@ impl Resolver<'_, '_> {
         } = self
             .applicable_overloads(candidates, source, arguments, generic_arguments)?
             .ok_or(MethodLookupError::NoApplicableMethod)?;
-        let winner = self.most_specific(source, candidates, &applicable, arguments.len(), phase)?;
+        let winner = self.most_specific(
+            source,
+            candidates,
+            &applicable,
+            arguments.len(),
+            phase,
+            |_, _, _| false,
+        )?;
         let position = applicable
             .iter()
             .position(|&index| index == winner)
@@ -1560,6 +1572,7 @@ impl Resolver<'_, '_> {
         applicable: &[usize],
         count_arguments: usize,
         phase: InvocationPhase,
+        poly_specific: impl Fn(usize, usize, usize) -> bool,
     ) -> Result<usize, MethodLookupError> {
         if let [winner] = applicable {
             return resolved_candidate(candidates, *winner);
@@ -1597,7 +1610,7 @@ impl Resolver<'_, '_> {
                 {
                     let convertible = self.invocation_conversion(from, to, false).is_some();
                     if !convertible {
-                        return false;
+                        return poly_specific(left, right, index);
                     }
                     if let (Some(from), Some(to)) = (
                         generic_formal_at(&generic_formals[left], index, variable),

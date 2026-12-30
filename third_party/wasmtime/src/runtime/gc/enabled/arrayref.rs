@@ -989,21 +989,16 @@ impl ArrayRef {
         read: impl FnOnce(&[u16], &mut T) -> R,
     ) -> Result<R> {
         let (data, opaque) = store.as_context_mut().0.data_and_opaque_mut();
-        let mut store = AutoAssertNoGc::new(opaque);
+        let store = AutoAssertNoGc::new(opaque);
         let (array, offset, size) =
             self.numeric_range(&store, start, len, false, StorageType::I16)?;
         let bytes = store
-            .require_gc_store_mut()?
+            .require_gc_store()?
             .gc_object_data(array.as_gc_ref())?
             .slice(offset, size)?;
         #[cfg(target_endian = "little")]
-        {
-            // SAFETY: Every bit pattern is a valid u16. align_to checks alignment
-            // and the callback cannot retain the slice beyond the no-GC guard.
-            let (prefix, units, suffix) = unsafe { bytes.align_to::<u16>() };
-            if prefix.is_empty() && suffix.is_empty() {
-                return Ok(read(units, data));
-            }
+        if let Ok(units) = bytemuck::try_cast_slice(bytes) {
+            return Ok(read(units, data));
         }
         let mut units = Vec::new();
         units.try_reserve_exact(len).context("copying packed i16 elements")?;
@@ -1166,6 +1161,27 @@ impl ArrayRef {
         StorageType::ValType(ValType::F64)
     );
 
+    /// Borrow a packed i8 or i16 array range and disjoint host state without GC.
+    /// The callback receives the actual storage type and little-endian bytes.
+    /// Rejects other element types and out-of-bounds ranges before borrowing.
+    pub fn with_packed_bytes_and_data<T: 'static, R>(
+        &self,
+        mut store: impl AsContextMut<Data = T>,
+        start: u32,
+        len: usize,
+        read: impl FnOnce(StorageType, &[u8], &mut T) -> R,
+    ) -> Result<R> {
+        let (data, opaque) = store.as_context_mut().0.data_and_opaque_mut();
+        let store = AutoAssertNoGc::new(opaque);
+        let (array, offset, size, ty) =
+            self.checked_numeric_range(&store, start, len, false, None)?;
+        let bytes = store
+            .require_gc_store()?
+            .gc_object_data(array.as_gc_ref())?
+            .slice(offset, size)?;
+        Ok(read(ty, bytes, data))
+    }
+
     fn numeric_range(
         &self,
         store: &AutoAssertNoGc<'_>,
@@ -1174,6 +1190,21 @@ impl ArrayRef {
         write: bool,
         expected: StorageType,
     ) -> Result<(VMArrayRef, u32, u32)> {
+        let (array, offset, size, _) =
+            self.checked_numeric_range(store, start, count, write, Some(expected))?;
+        Ok((array, offset, size))
+    }
+
+    // None selects either packed integer type for a read-only borrow.
+    #[inline]
+    fn checked_numeric_range(
+        &self,
+        store: &AutoAssertNoGc<'_>,
+        start: u32,
+        count: usize,
+        write: bool,
+        expected: Option<StorageType>,
+    ) -> Result<(VMArrayRef, u32, u32, StorageType)> {
         assert!(
             self.comes_from_same_store(store),
             "attempted to use an array with the wrong store",
@@ -1183,10 +1214,23 @@ impl ArrayRef {
         else {
             bail_bug!("invalid array type or layout");
         };
-        ensure!(
-            field.element_type == expected.to_wasm_storage_type(),
-            "array elements must be {expected}"
-        );
+        let expected = match expected {
+            Some(ty) => {
+                ensure!(
+                    field.element_type == ty.to_wasm_storage_type(),
+                    "array elements must be {ty}"
+                );
+                ty
+            }
+            None => {
+                ensure!(!write, "packed array borrow must be read-only");
+                match field.element_type {
+                    wasmtime_environ::WasmStorageType::I8 => StorageType::I8,
+                    wasmtime_environ::WasmStorageType::I16 => StorageType::I16,
+                    _ => crate::bail!("expected a packed i8 or i16 array for reading"),
+                }
+            }
+        };
         let width = match expected {
             StorageType::I8 => 1,
             StorageType::I16 => 2,
@@ -1215,7 +1259,7 @@ impl ArrayRef {
         let size = count
             .checked_mul(width)
             .context("array byte length overflows")?;
-        Ok((array, offset, size))
+        Ok((array, offset, size, expected))
     }
 
     #[inline]

@@ -298,7 +298,7 @@ of the JNI function table is implemented.
 
 <a id="configure-the-runtime"></a>
 
-By default, `unjw run` grants access to the host environment, filesystem, and network. Use the `--allow-*` flags to restrict resources independently (pass `""` to deny all):
+By default, `unjw run` grants access to the host environment, filesystem, and network. Embedded Java commands can also launch host processes by default. Use the `--allow-*` flags to restrict resources independently (pass `""` to deny all):
 
 | Resource | Default (omitted) | Allow specific entries (repeatable) | Deny all |
 | --- | --- | --- | --- |
@@ -306,18 +306,32 @@ By default, `unjw run` grants access to the host environment, filesystem, and ne
 | Filesystem | Host root read/write | `--allow-dir HOST[::GUEST]` | `--allow-dir ""` |
 | Incoming | Unrestricted | `--allow-incoming HOST[:PORT]` or `--allow-incoming CIDR` | `--allow-incoming ""` |
 | Outgoing | Unrestricted | `--allow-outgoing HOST[:PORT]` or `--allow-outgoing CIDR` | `--allow-outgoing ""` |
-| Processes | Denied | `--allow-process NAME=ABSOLUTE_PATH` | *(default)* |
+| Processes (embedded Java commands) | Unrestricted | `--allow-process NAME=ABSOLUTE_PATH` | `--allow-process ""` |
 
 ```sh
-# Deny guest access to the host environment, files and network
-unjw run --allow-env "" --allow-dir "" --allow-incoming "" --allow-outgoing "" app.wasm
+# Deny guest access to the host environment, files, network and processes
+unjw run --allow-env "" --allow-dir "" --allow-incoming "" --allow-outgoing "" --allow-process "" app.wasm
 
 # Scoped access
 unjw run \
   --allow-env LANG --allow-env APP_MODE=prod \
   --allow-dir "$PWD/data::/data" \
-  --allow-incoming "" --allow-outgoing 127.0.0.1:8080 app.wasm
+  --allow-incoming "" --allow-outgoing 127.0.0.1:8080 --allow-process "" app.wasm
 ```
+
+**Process permissions**
+
+Omitting `--allow-process` permits executable paths and command names resolved
+through PATH. The first mapping restricts execution to the listed names.
+An empty string clears the list. Later mappings add names again. The guest
+chooses the arguments. A child runs with host OS privileges and can access
+files and networks outside the guest's mounts and network rules. Pass
+`--allow-process ""` when those restrictions must hold for the application.
+Web deployments do not support subprocesses.
+
+When a command imports process launch functions, use `--allow-process ""`
+to keep it eligible for the Linux AOT cache. An explicit executable mapping
+also disables the cache.
 
 **Network permissions**
 
@@ -387,7 +401,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 
 #### Optional Java Libraries, Printing, and Diagnostics
 
-- **Optional Java libraries (Swing & external JMX/RMI)**: Standard RMI stays local to the Wasm instance and opens no host ports. For Swing models/L&Fs or an external JMX-over-RMI listener, see [Optional Java libraries](java/README.md).
+- **External JMX/RMI** requires the [remote-rmi feature](crates/unjw-remote-rmi/). Standard registries stay local to the Wasm instance and open no host ports.
 - **Headless printing**: Enable an IPP/IPPS printer with `unjw run --ipp-uri ipps://printer.example.org/ipp/print app.wasm` (disabled by default; see [printing and sound](docs/COMPATIBILITY.md#headless-printing-and-sound)).
 - **OpenTelemetry API**: Pass `--enable-opentelemetry` on `wasm` or archive `run` to prefer the bundled API over application classes (see [Local JMX and OpenTelemetry](docs/COMPATIBILITY.md#local-jmx-and-opentelemetry)).
 - **Allocation report**: Pass `--lifetime-report allocations.json` to `wasm` to inspect compiler [allocation decisions](docs/COMPATIBILITY.md#allocation-decisions).
@@ -461,7 +475,8 @@ To refresh the Java SE and Jakarta API support tables in `docs/COMPATIBILITY.md`
 ## Documentation
 
 - [API coverage and compatibility notes](docs/COMPATIBILITY.md)
-- [Optional Java libraries (Swing & external JMX/RMI)](java/README.md)
+- [Optional Java libraries (Swing)](java/README.md)
+- [Optional JMX/RMI server](crates/unjw-remote-rmi/)
 - [Implementation plan and optimization notes (Japanese)](docs/PLAN.md)
 
 ## License

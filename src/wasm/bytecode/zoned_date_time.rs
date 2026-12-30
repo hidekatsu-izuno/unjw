@@ -22,6 +22,7 @@ pub(super) use parsed::{
 };
 pub(super) mod resolve_date;
 mod rules;
+pub(in crate::wasm::bytecode) use rules::supplied::materialize;
 mod provider;
 mod short_ids;
 mod transitions;
@@ -53,6 +54,8 @@ const SECONDS: u32 = 0;
 const NANOS: u32 = 1;
 const OFFSET: u32 = 2;
 const ZONE: u32 = 3;
+// OffsetDateTime keeps the LocalDateTime passed to its factory in this slot.
+const OFFSET_LOCAL: u32 = 3;
 const ID: u32 = 0;
 const TOTAL_SECONDS: u32 = 0;
 const STYLE: u32 = 0;
@@ -265,8 +268,7 @@ impl Class {
         match self {
             Self::ChronoImpl => &[PAYLOAD; 3],
             Self::PeriodImpl => &[ValType::I32, ValType::I32, ValType::I32, PAYLOAD],
-            Self::Zoned => &[ValType::I64, ValType::I32, PAYLOAD, PAYLOAD],
-            Self::OffsetDateTime => &[ValType::I64, ValType::I32, PAYLOAD],
+            Self::Zoned | Self::OffsetDateTime => &[ValType::I64, ValType::I32, PAYLOAD, PAYLOAD],
             Self::OffsetTime => &[PAYLOAD, PAYLOAD],
             Self::ZoneRegion => &[PAYLOAD, PAYLOAD],
             Self::ZoneRules => &[PAYLOAD; 5],
@@ -1019,6 +1021,16 @@ impl Method {
                 zoned_field(index, class, 0, linker, &mut code);
                 code.push(W::I32WrapI64);
             }
+            Self::ToDate | Self::ToTime if kind == OffsetDateTime => {
+                let (name, descriptor) = if matches!(self, Self::ToDate) {
+                    ("toLocalDate", "()Ljava/time/LocalDate;")
+                } else {
+                    ("toLocalTime", "()Ljava/time/LocalTime;")
+                };
+                field(class, OFFSET_LOCAL, 0, &mut code);
+                code.push(W::Call(virtual_call(Builtin::LocalDateTime, name, descriptor, linker)?));
+            }
+            Self::ToDateTime(_) if kind == OffsetDateTime => field(class, OFFSET_LOCAL, 0, &mut code),
             Self::ToDate | Self::ToDateBridge => {
                 zoned_field(abi::EPOCH_DAY, class, 0, linker, &mut code);
                 code.push(W::StructNew(
@@ -1803,6 +1815,19 @@ fn at_instant<R: Read + Seek>(
     ]);
     if with_zone {
         code.push(W::LocalGet(1));
+    } else {
+        code.extend([
+            W::LocalGet(seconds),
+            W::LocalGet(nanos),
+            W::LocalGet(offset_object),
+            W::Call(instant::static_call(
+                class,
+                Builtin::LocalDateTime,
+                "ofEpochSecond",
+                "(JILjava/time/ZoneOffset;)Ljava/time/LocalDateTime;",
+                linker,
+            )?),
+        ]);
     }
     code.push(W::StructNew(class));
     Ok(())

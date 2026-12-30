@@ -25,6 +25,14 @@ pub struct StatementTree {
 }
 
 impl StatementTree {
+    pub(in crate::java::compiler) fn statements(&self) -> &[Statement] {
+        &self.nodes.statements
+    }
+
+    pub(in crate::java::compiler) fn expressions(&self) -> &[Expression] {
+        self.nodes.expressions()
+    }
+
     pub fn get(&self, id: StmtId) -> &Statement {
         self.nodes.statement(id)
     }

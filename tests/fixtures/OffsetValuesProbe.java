@@ -25,6 +25,10 @@ public final class OffsetValuesProbe {
         LocalTime time = LocalTime.of(0, 1, 2, 1234);
         LocalDateTime local = LocalDateTime.of(date, time);
         OffsetDateTime value = OffsetDateTime.of(date, time, offset);
+        OffsetDateTime wrapped = OffsetDateTime.of(local, offset);
+        System.out.println((wrapped.toLocalDateTime() == local)
+                + ":" + (wrapped.toLocalDate() == date) + ":" + (wrapped.toLocalTime() == time)
+                + ":" + (value.withOffsetSameLocal(ZoneOffset.UTC).toLocalDateTime() == value.toLocalDateTime()));
         System.out.println(value + ":" + value.toInstant() + ":" + value.toZonedDateTime() + ":" + value.hashCode());
         System.out.println(value.getYear() + ":" + value.getMonthValue() + ":" + value.getMonth()
                 + ":" + value.getDayOfMonth() + ":" + value.getDayOfYear() + ":" + value.getDayOfWeek()
@@ -33,6 +37,7 @@ public final class OffsetValuesProbe {
                 + value.equals(OffsetDateTime.of(2000, 2, 29, 0, 1, 2, 1234, offset))
                 + ":" + ((Object) value instanceof Temporal) + ":" + ((Object) value instanceof TemporalAdjuster));
         OffsetDateTime same = OffsetDateTime.ofInstant(value.toInstant(), ZoneOffset.UTC);
+        System.out.println(same.toLocalDateTime() + ":" + value.toZonedDateTime().toOffsetDateTime().toLocalDateTime());
         OffsetDateTime before = OffsetDateTime.ofInstant(value.toInstant().minusNanos(2), ZoneOffset.UTC);
         System.out.println(value.isEqual(same) + ":" + value.equals(same) + ":" + value.isAfter(before)
                 + ":" + before.isBefore(value) + ":" + value.compareTo(same) + ":" + value.compareTo(before));

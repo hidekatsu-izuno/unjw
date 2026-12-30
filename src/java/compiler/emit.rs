@@ -8,6 +8,7 @@ mod binding;
 pub mod processing;
 mod bridges;
 mod classfile;
+mod lint;
 mod enum_class;
 pub(crate) mod jsp;
 pub(crate) mod rest;
@@ -178,6 +179,10 @@ pub struct ParsedSources {
     release: JavaVersion,
     options: Options,
     units: Vec<(String, syntax::CompilationUnit)>,
+    missing_deprecated: Vec<(usize, super::Span)>,
+    raw_types: Option<Vec<(usize, super::Span)>>,
+    unchecked_casts: Option<Vec<(usize, super::Span)>>,
+    redundant_casts: Option<Vec<(usize, super::Span)>>,
 }
 
 impl ParsedSources {
@@ -192,6 +197,10 @@ impl ParsedSources {
             release,
             options,
             units: Vec::new(),
+            missing_deprecated: Vec::new(),
+            raw_types: None,
+            unchecked_casts: None,
+            redundant_casts: None,
         })
     }
 
@@ -215,8 +224,41 @@ impl ParsedSources {
                 format!("{}: {error:?}", file.file_name),
             )
         })?;
+        self.missing_deprecated.extend(
+            lint::missing_deprecated(file.text, &tokens, &tree)
+                .into_iter()
+                .map(|span| (index, span)),
+        );
         self.units.push((file.file_name.to_owned(), tree));
         Ok(())
+    }
+
+    pub fn missing_deprecated(&self) -> &[(usize, super::Span)] {
+        &self.missing_deprecated
+    }
+
+    pub fn enable_unchecked_warnings(&mut self) {
+        self.unchecked_casts = Some(Vec::new());
+    }
+
+    pub fn unchecked_casts(&self) -> &[(usize, super::Span)] {
+        self.unchecked_casts.as_deref().unwrap_or_default()
+    }
+
+    pub fn enable_cast_warnings(&mut self) {
+        self.redundant_casts = Some(Vec::new());
+    }
+
+    pub fn redundant_casts(&self) -> &[(usize, super::Span)] {
+        self.redundant_casts.as_deref().unwrap_or_default()
+    }
+
+    pub fn enable_raw_type_warnings(&mut self) {
+        self.raw_types = Some(Vec::new());
+    }
+
+    pub fn raw_types(&self) -> &[(usize, super::Span)] {
+        self.raw_types.as_deref().unwrap_or_default()
     }
 
     /// Append the newly discovered files and emit the whole batch.
@@ -245,7 +287,9 @@ impl ParsedSources {
                 tree,
             })
             .collect();
-        emit_sources(&sources, self.source, self.release, classpath, self.options)
+        emit_sources(
+            &sources, self.source, self.release, classpath, self.options, self.raw_types.as_mut(), self.unchecked_casts.as_mut(), self.redundant_casts.as_mut(),
+        )
     }
 }
 
@@ -255,6 +299,9 @@ fn emit_sources(
     release: JavaVersion,
     classpath: &ClassPath,
     options: Options,
+    raw_types: Option<&mut Vec<(usize, super::Span)>>,
+    unchecked_casts: Option<&mut Vec<(usize, super::Span)>>,
+    redundant_casts: Option<&mut Vec<(usize, super::Span)>>,
 ) -> Result<Vec<ClassOutput>> {
     let declarations = enter::enter(sources, source);
     if let Some(diagnostic) = declarations
@@ -365,6 +412,8 @@ fn emit_sources(
         .type_ids()
         .map(|id| declarations.ty(id).binary_name.as_str())
         .collect();
+    let unchecked = RefCell::new(Vec::new());
+    let casts = RefCell::new(Vec::new());
     let order: Vec<_> = declarations.nest_order().collect();
     for owners in order.chunk_by(|_, next| declarations.ty(*next).enclosing_type.is_some()) {
         let root = &declarations.ty(owners[0]).binary_name;
@@ -384,6 +433,8 @@ fn emit_sources(
                 let name = ty.binary_name.replace('.', "/");
                 let class = ClassEmitter {
                     resolver: &resolver,
+                    unchecked: unchecked_casts.as_ref().map(|_| &unchecked),
+                    casts: redundant_casts.as_ref().map(|_| &casts),
                     source_annotations: &source_annotations,
                     owner,
                     source: ty.source,
@@ -462,6 +513,18 @@ fn emit_sources(
             ),
         ));
     }
+    if let Some(warnings) = raw_types {
+        warnings.clear();
+        lint::collect(&declarations, &resolver, "rawtypes", warnings);
+    }
+    if let Some(warnings) = unchecked_casts {
+        *warnings = unchecked.into_inner();
+        lint::collect(&declarations, &resolver, "unchecked", warnings);
+    }
+    if let Some(warnings) = redundant_casts {
+        *warnings = casts.into_inner();
+        lint::collect(&declarations, &resolver, "cast", warnings);
+    }
     Ok(output)
 }
 
@@ -521,6 +584,8 @@ fn write_nest(
 }
 
 struct ClassEmitter<'a, 'tree> {
+    unchecked: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
+    casts: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
     resolver: &'a Resolver<'a, 'tree>,
     source_annotations: &'a SourceAnnotations<'tree>,
     owner: TypeId,

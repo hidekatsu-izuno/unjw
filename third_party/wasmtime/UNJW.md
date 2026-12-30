@@ -43,6 +43,12 @@ and write permission before accessing the range under a no-GC guard. Numeric
 values use little-endian encoding, including the original NaN payloads. No
 guest pointer leaves the callback or copy.
 
+`ArrayRef::with_packed_bytes_and_data` accepts either i8 or i16, reports the
+actual storage type and borrows little-endian bytes alongside disjoint host
+state. The GC feature uses unjw's existing `bytemuck` dependency to check
+alignment when borrowing i16 slices. Unaligned and big-endian reads retain
+the element conversion path.
+
 `ArrayRef::with_i8_range_mut` lends a checked mutable byte slice to a host
 callback under the no-GC guard. `ArrayRefPre::matches_array` lets the host reuse
 an allocator only for an identical runtime array type in the same store.

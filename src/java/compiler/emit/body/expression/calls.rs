@@ -80,6 +80,22 @@ enum BoundArgument {
     Conditional(InvocationTypeArgument, InvocationPhase, InvocationValue),
 }
 
+impl crate::java::compiler::resolve::PolyArgument for Rc<BoundArgument> {
+    fn more_specific_than(&self, other: &Self) -> bool {
+        // JLS 15.12.2.5: when both descriptors accept an explicitly
+        // typed lambda, a value result is more specific than void.
+        let (BoundArgument::Lambda(left), BoundArgument::Lambda(right)) =
+            (self.as_ref(), other.as_ref())
+        else {
+            return false;
+        };
+        left.explicitly_typed
+            && left.function.formals == right.function.formals
+            && left.function.result.erasure != "V"
+            && right.function.result.erasure == "V"
+    }
+}
+
 impl BoundArgument {
     fn result(&self) -> &InvocationValue {
         match self {
@@ -108,7 +124,7 @@ struct BoundCall {
 }
 
 impl BodyEmitter<'_, '_, '_> {
-    pub(super) fn invocation_scope(&self) -> InvocationScope<'_> {
+    pub(in crate::java::compiler::emit::body) fn invocation_scope(&self) -> InvocationScope<'_> {
         let scope = self.type_scope();
         InvocationScope {
             owner: self.class.owner,
@@ -398,6 +414,16 @@ impl PreparedArguments<'_> {
         self.0.is_empty()
     }
 
+    fn functional_arguments(&self) -> Vec<usize> {
+        self.0
+            .iter()
+            .enumerate()
+            .filter_map(|(index, argument)| {
+                matches!(argument, Argument::Lambda(_) | Argument::Reference(_)).then_some(index)
+            })
+            .collect()
+    }
+
     fn baseline(&self) -> (Vec<InvocationValue>, Vec<bool>) {
         self.0
             .iter()
@@ -469,7 +495,9 @@ impl PreparedArguments<'_> {
                             if let Some(hit) = scope.trials.0.borrow().get(&key) {
                                 return hit.clone();
                             }
-                            let trial = lambda.bind(emitter, target).ok()
+                            let trial = lambda
+                                .bind(emitter, target)
+                                .ok()
                                 .map(|bound| Rc::new(BoundArgument::Lambda(bound)));
                             scope.trials.0.borrow_mut().insert(key, trial.clone());
                             return trial;
@@ -495,6 +523,7 @@ impl PreparedArguments<'_> {
             .collect::<Vec<_>>();
         let types = InvocationTypes {
             arguments: &generics,
+            functional_arguments: &self.functional_arguments(),
             scope: Some(emitter.invocation_scope()),
             infer: true,
             ..types
@@ -771,6 +800,7 @@ impl Call<'_> {
         let types = InvocationTypes {
             explicit: &self.explicit,
             arguments: &generic_arguments,
+            functional_arguments: &self.arguments.functional_arguments(),
             receiver,
             target,
             scope: Some(emitter.invocation_scope()),

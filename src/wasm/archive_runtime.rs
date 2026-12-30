@@ -3,7 +3,7 @@
 #[doc(hidden)]
 pub use super::deployment_xml::declaration_label;
 #[doc(hidden)]
-pub use super::validation_xml::mappings::MappingSet as ValidationMappingSet;
+pub use super::validation_xml::mappings::{MappingSet as ValidationMappingSet, CUSTOM_SCALARS as VALIDATION_CUSTOM_SCALARS};
 mod annotation_literal;
 pub use annotation_literal::append_annotation_literal;
 pub mod tls_algorithms;
@@ -3699,6 +3699,8 @@ mod import_table {
         ScriptBinding => "script-binding" : [EXTERN, I32, ARRAY_REF] -> [ARRAY_REF],
         ScriptExecute => "script-execute" : [EXTERN, NULLABLE_ARRAY, ARRAY_REF, ARRAY_REF] -> [EXTERN, I32, NULLABLE_ARRAY],
         ScriptResult => "script-result" : [EXTERN, I32] -> [I32, I64],
+        #[cfg(feature = "remote-rmi")]
+        RemoteRmi => "remote-rmi" : [I64, I32, ARRAY_REF, ARRAY_REF] -> [I64],
         RmiMethodHash => "rmi-method-hash" : [ARRAY_REF] -> [I64],
         RmiIdentity => "rmi-identity" : [I32] -> [I32, I64, I32, I64],
         RmiIdentityText => "rmi-identity-text" : [I32, I64, I32, I64, I32, ARRAY_REF] -> [ARRAY_REF],

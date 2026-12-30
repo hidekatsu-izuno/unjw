@@ -87,3 +87,64 @@ fn input_vector_peaks() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn compact_input_checks_both_widths_across_chunks() -> Result<()> {
+    let engine = Engine::new(Config::new().wasm_gc(true))?;
+    let mut store = Store::new(&engine, ());
+    let pre = |kind| ArrayType::new(&engine, FieldType::new(Mutability::Var, kind));
+    let narrow = ArrayRefPre::new(&mut store, pre(StorageType::I8));
+    let wide = ArrayRefPre::new(&mut store, pre(StorageType::I16));
+    let plan =
+        abi::compact::compile(&"(?:A|AA):[0-9]+".encode_utf16().collect::<Vec<_>>()).unwrap();
+    for n in [
+        0,
+        2,
+        3,
+        MATCH_CHUNK - 1,
+        MATCH_CHUNK,
+        MATCH_CHUNK + 1,
+        MATCH_CHUNK * 2 + 1,
+    ] {
+        let mut bytes = b"A:".to_vec();
+        bytes.resize(n, b'7');
+        for last in [b'7', 0, 0x80, 0xff] {
+            if n > 2 {
+                bytes[n - 1] = last;
+            }
+            let units: Vec<_> = bytes.iter().copied().map(u16::from).collect();
+            let expected = n > 2 && last == b'7';
+            let a = ArrayRef::new_from_i8_slice(&mut store, &narrow, &bytes)?;
+            let b = ArrayRef::new_from_i16_slice(&mut store, &wide, &units)?;
+            for input in [a, b] {
+                assert_eq!(compact_input(&mut store, &input, plan)?, expected);
+                assert!(scan_string(&mut store, &input, n + 1, |_, _| true).is_err());
+            }
+        }
+    }
+    let mut units = vec![u16::from(b'1'); MATCH_CHUNK + 1];
+    units[..2].copy_from_slice(&[65, 58]);
+    units[MATCH_CHUNK] = 0xd831;
+    let input = ArrayRef::new_from_i16_slice(&mut store, &wide, &units)?;
+    assert!(!compact_input(&mut store, &input, plan)?);
+    let other = ArrayRefPre::new(
+        &mut store,
+        pre(StorageType::ValType(wasmtime::ValType::I32)),
+    );
+    let ints = ArrayRef::new(&mut store, &other, &Val::I32(0), 3)?;
+    assert!(scan_string(&mut store, &ints, 3, |_, _| true).is_err());
+    assert!(input.with_i8_range(&mut store, 0, 1, |_| ()).is_err());
+    let raw: Vec<_> = units.iter().flat_map(|u| u.to_le_bytes()).collect();
+    let mut parts = 0;
+    assert!(!scan_unaligned(&raw, |part, first| {
+        parts += 1;
+        let Text::Utf16(slice) = part else { panic!() };
+        if first {
+            abi::compact::matches(plan, slice)
+        } else {
+            abi::compact::matches_tail(plan[0], slice)
+        }
+    }));
+    assert_eq!(parts, 2);
+    Ok(())
+}

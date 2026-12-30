@@ -189,7 +189,8 @@ fn scalar<R: Read + Seek>(ty: &str, input: &Input, package: &str, l: &mut Linker
         "J" => A::Long(value.parse().ok()?),
         "F" => A::Float(value.parse::<f32>().ok()?.to_bits()),
         "D" => A::Double(value.parse::<f64>().ok()?.to_bits()),
-        "Z" => A::Boolean(value.parse().ok()?),
+        // Jakarta Validation 3.1 §9.1.3 delegates to Boolean.parseBoolean.
+        "Z" => A::Boolean(value.eq_ignore_ascii_case("true")),
         _ if ty.starts_with('L') && ty.ends_with(';') => {
             let name = &ty[1..ty.len() - 1];
             let valid = if let Some(Builtin::Annotation(annotation::Class::Jakarta(kind))) =

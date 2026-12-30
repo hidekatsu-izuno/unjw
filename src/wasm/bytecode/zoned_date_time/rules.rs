@@ -1,7 +1,7 @@
 //! Zone rules and resolution of a local wall time in a zone.
 
 use super::*;
-mod supplied;
+pub(super) mod supplied;
 use crate::wasm::bytecode::legacy_time_zone;
 use crate::wasm::bytecode::{collections, documents::nonnull};
 
@@ -349,6 +349,15 @@ impl Method {
                 for slot in [SECONDS, NANOS, OFFSET] {
                     field(class, slot, 0, code);
                 }
+                code.extend([
+                    W::LocalGet(0),
+                    W::Call(virtual_call(
+                        Zoned.builtin(),
+                        "toLocalDateTime",
+                        "()Ljava/time/LocalDateTime;",
+                        linker,
+                    )?),
+                ]);
                 code.push(W::StructNew(
                     linker.builtin_instance(OffsetDateTime.builtin()),
                 ));

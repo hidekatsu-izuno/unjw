@@ -123,6 +123,7 @@ pub(super) fn link<T: 'static>(
         |mut caller: Caller<'_, T>, input: GuestArray, seconds: i64, nanos: i32, mode: i32| {
             let zone = zone(&mut caller, &input)?;
             let transition = match mode {
+                abi::TRANSITION_STANDARD => zone.next_standard_transition(seconds),
                 abi::TRANSITION_HISTORY => recurrence::schedule(&zone.id).and_then(|schedule| {
                     if seconds >= schedule.until {
                         return None;

@@ -599,6 +599,7 @@ impl Method {
                 return Ok(vec![PAYLOAD; 2]);
             }
             Self::Shutdown(now) => {
+                let scheduled = now && linker.classes.target_release() >= 25;
                 field(class, COMMON, 0, code);
                 code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
                 if now {
@@ -611,7 +612,11 @@ impl Method {
                         linker,
                         code,
                     )?;
-                    code.push(W::Drop);
+                    if scheduled {
+                        cancel_drained_tasks(linker, code)?;
+                    } else {
+                        code.push(W::Drop);
+                    }
                     code.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
                     field(class, HEAD, 0, code);
                     code.extend([W::RefIsNull, W::BrIf(1)]);
@@ -629,6 +634,9 @@ impl Method {
                         "()Ljava/util/List;",
                         linker,
                     )?));
+                    if scheduled {
+                        return Ok(vec![PAYLOAD]);
+                    }
                 }
             }
             Self::Close => {
@@ -1060,18 +1068,7 @@ fn report_failure<R: Read + Seek>(
     let classes = linker.classes.load("[Ljava/lang/Class;")?;
     let objects = linker.classes.load("[Ljava/lang/Object;")?;
     let get_class = virtual_call(Builtin::Object, "getClass", "()Ljava/lang/Class;", linker)?;
-    let lookup = virtual_call(
-        Builtin::Class,
-        "getConstructor",
-        "([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;",
-        linker,
-    )?;
-    let create = virtual_call(
-        Builtin::ReflectConstructor,
-        "newInstance",
-        "([Ljava/lang/Object;)Ljava/lang/Object;",
-        linker,
-    )?;
+    let (lookup, create) = linker.fork_exception_constructor(task)?;
     let init = virtual_call(
         Builtin::Throwable,
         "initCause",
@@ -1185,6 +1182,27 @@ fn join<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     let getter = virtual_call(builtin(ForkTask), "get", GET, linker)?;
     let interrupted = linker.exception(Builtin::InterruptedException);
+    // A worker can claim its most recent fork before blocking. The queued
+    // submission then has no task and cannot execute it a second time.
+    let worker = linker.classes.load_builtin(builtin(ForkThread));
+    code.extend([
+        W::Call(linker.current_thread()),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(worker)),
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::Call(virtual_call(builtin(ForkTask), "tryUnfork", "()Z", linker)?),
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::StructNew(linker.builtin_instance(builtin(TaskComputation))),
+        W::Call(virtual_call(
+            Builtin::Sam(sam::RUNNABLE),
+            "run",
+            "()V",
+            linker,
+        )?),
+        W::End,
+        W::End,
+    ]);
     code.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
     exceptions::open_catch(code);
     code.extend([W::LocalGet(0), W::Call(getter), W::LocalSet(1), W::Br(3)]);
@@ -1226,6 +1244,39 @@ fn join<R: Read + Seek>(
         ]);
     }
     Ok(vec![PAYLOAD, PAYLOAD, ValType::I32])
+}
+
+// The Java 25 delegate wraps every submission in a scheduled future.
+// shutdownNow drains those futures without cancelling them, and ForkJoinPool
+// returns an empty list, so the pool itself must complete the pending futures.
+fn cancel_drained_tasks<R: Read + Seek>(
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let iterator = Builtin::Collections(Collections::Iterator);
+    let iter = virtual_call(COLLECTION, "iterator", "()Ljava/util/Iterator;", linker)?;
+    let more = virtual_call(iterator, "hasNext", "()Z", linker)?;
+    let next = virtual_call(iterator, "next", "()Ljava/lang/Object;", linker)?;
+    let cancel = virtual_call(Builtin::Concurrent(Class::Future), "cancel", "(Z)Z", linker)?;
+    code.extend([
+        W::Call(iter),
+        W::LocalSet(1),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(1),
+        W::Call(more),
+        W::I32Eqz,
+        W::BrIf(1),
+        W::LocalGet(1),
+        W::Call(next),
+        W::I32Const(0),
+        W::Call(cancel),
+        W::Drop,
+        W::Br(0),
+        W::End,
+        W::End,
+    ]);
+    Ok(())
 }
 
 fn forward<R: Read + Seek>(

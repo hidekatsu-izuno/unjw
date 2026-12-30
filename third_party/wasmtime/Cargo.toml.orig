@@ -48,6 +48,7 @@ object = { workspace = true, features = ['unaligned'] }
 async-trait = { workspace = true, optional = true }
 encoding_rs = { version = "0.8.31", optional = true }
 bumpalo = { workspace = true, optional = true }
+bytemuck = { version = "1.25", optional = true, default-features = false }
 fxprof-processed-profile = { version = "0.8.1", optional = true }
 gimli = { workspace = true, optional = true }
 addr2line = { workspace = true, optional = true }
@@ -298,7 +299,7 @@ runtime = [
 #
 # You can additionally configure which GC implementations are enabled via the
 # `gc-drc`, `gc-null`, and `gc-copying` features.
-gc = ["wasmtime-environ/gc"]
+gc = ["wasmtime-environ/gc", "dep:bytemuck"]
 
 # Enable the deferred reference counting garbage collector.
 gc-drc = ["gc", "wasmtime-environ/gc-drc"]

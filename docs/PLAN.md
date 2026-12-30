@@ -46,6 +46,8 @@
 
 **Linux の AOT キャッシュ**　同じ OS ユーザーと専用ディレクトリに書き込める全プロセスを信頼してプロセス間で再利用する。公開したファイルはマッピング中に削除した後も内容を変更しない。所有者と権限の検査では生成元は認証できない。[キャッシュ](../src/runtime_cli/aot_cache/linux.rs) は開いたディレクトリを再検査し、所有者だけが読める単一リンクの空でない通常ファイルを開いて検査した後に限り Wasmtime に渡す。既存の名前には上書きせず、競合時は先に公開されたファイルを検査して使う。Linux の単体試験 6 件で、リンク・権限の検査、競合、無効な項目の保持、読み取り専用ディレクトリ、モジュールとコンポーネントの再利用を確認した。
 
+**同梱 Wasmtime の配列読み取り**　[unjw が追加した処理](../third_party/wasmtime/UNJW.md) の `with_i16_range_and_data` は型と範囲の検査後に `bytemuck::try_cast_slice` を使う。整列していない場合とビッグエンディアンではリトルエンディアンの 2 バイトから各値を組み立てる。`gc` 機能で既存の bytemuck を利用し、依存ライブラリ内の変更は上記の自前コードの集計に含めない。[配列の試験](../src/runtime_cli/archive/http.rs) で UTF-16 の単位の保持、読み取り専用配列、型違いと範囲外の拒否を確認した。
+
 **安全な API への移行**　AVX2 の読み出しとレーン変換は固定長の配列と `bytemuck::cast` に統一し、CPU 判定後の呼び出しだけに `unsafe` を残す。Unix のホスト名取得とシグナル設定の構築には nix、Windows の標準入力ハンドルには標準ライブラリを使う。Linux・Android の `ifreq` は名前と共用体を直接初期化する。Tokio 1.55 の `AsyncFd::with_interest` は I/O 安全性の問題で非推奨のため、所有する記述子を `register_with_interest` に渡す。署名時刻の OpenSSL TS API は Rust の openssl クレートに対応する検証 API がなく、専用モジュールで所有権を管理する。
 
 **コンパイル時の確認**　ライブラリ、CLI、native 起動部、SIMD 用クレートでは `unused_unsafe` と `unsafe_op_in_unsafe_fn` をエラーとして扱う。[TLS の検証](../src/runtime_cli/tls/verification.rs) は `X509StoreContext::ssl_idx` と `ex_data` で接続を取得する。相手の証明書は検証コンテキストの生存中だけ借用する。鍵用途と拡張鍵用途は openssl の型付き API で取得する。鍵用途の拡張がない場合と解析に失敗した場合を区別する。
@@ -123,11 +125,11 @@ Java SE とは別に、OpenJDK 25 の `jdk.unsupported` が公開する 3 パッ
 
 **標準 RMI は外部からの接続を受け付けない。**　`LocateRegistry.createRegistry` のポートは同一 Wasm の登録表を識別し、ホストの TCP ポートを開かない。ループバックからの接続も受け付けない。標準の MBeanServer、通知、アプリ内のコネクターと JNDI 登録、外部サーバーに接続するクライアントは維持する。
 
-**任意の JMX/RMI サーバー**　外部からの監視が必要なアプリだけが [remote-rmi](../java/remote-rmi/src/main/java/) を通常の依存 JAR としてリンクし、アプリの指定するアドレスで明示的に起動する。Java 標準 API で実装し、追加 JAR 専用の Rust 実装や Wasm import は設けない。OpenJDK のクライアントから標準の JMX サービス URL を使って接続できることを[別プロセスの試験](../tests/compare-optional-java.sh)で確認する。JFR の記録機能はこのライブラリに含めない。
+**任意の JMX/RMI サーバー**　Cargo の `remote-rmi` feature で [unjw-remote-rmi](../crates/unjw-remote-rmi/) を有効にする。既定のビルドにはクレートも専用の Wasm import も含めない。JRMP のネゴシエーション、メソッドの振り分け、スタブ生成、接続リース管理を Rust で行う。ゲスト側の Java コードはアプリと一緒にコンパイルし、ソケット、オブジェクトストリーム、TLS、認証、MBean への呼び出しを仲介する。待ち受けはアプリが明示的に開始する。[接続試験](../tests/compare-optional-java.sh)では OpenJDK クライアントを使う。
 
-追加 JAR はレジストリーとコネクターを同じポートで提供する。`SSLContext` を指定すると両方でクライアント証明書を必須にする。省略時は平文 TCP で、どちらも `JMXAuthenticator` が必要。OpenJDK 25 のクライアントと OpenJDK 25・Wasm の両サーバーで、証明書なしの TLS 接続拒否、資格情報なしの拒否、認証、ドメイン、検索条件が空の `queryNames`、MBean 数、登録確認、整数・Boolean 属性、複数属性の取得と切断を確認した。認証後の権限は渡された接続で共通。利用者別の認可、任意の検索式、更新、操作呼び出し、通知転送、完全な分散 GC は未対応。
+サーバーはレジストリーとコネクターを同じポートで提供する。`SSLContext` を指定すると両方でクライアント証明書を必須にする。省略時は平文 TCP で、どちらも `JMXAuthenticator` が必要。OpenJDK 25 のクライアントと Wasm サーバーで、証明書なしの TLS 接続拒否、資格情報なしの拒否、認証、ドメイン、検索条件が空の `queryNames`、MBean 数、登録確認、整数・Boolean 属性、複数属性の取得と切断を確認した。認証後の権限は渡された接続で共通。利用者別の認可、任意の検索式、更新、操作呼び出し、通知転送、完全な分散 GC は未対応。
 
-**外付け JMX の接続回収**　接続ごとに `ObjID` を生成し、参照元 VM ごとの10分間のリースを管理する。空の対象リストによる `dirty` 更新、`clean` の順序、複数 VM による参照、未登録のまま放置された接続と更新が途絶えた接続の失効を[時刻指定試験](../tests/fixtures/OptionalJmxLeases.java)で確認した。明示的な切断時と最後の参照の解放時にも登録を削除する。失効判定はアプリの受付ループで行い、専用スレッドは起動しない。対象はこの JAR が公開した JMX 接続に限る。
+**外付け JMX の接続回収**　接続ごとに `ObjID` を生成し、参照元 VM ごとの10分間のリースを管理する。空の対象リストによる `dirty` 更新、`clean` の順序、複数 VM による参照、未登録のまま放置された接続と更新が途絶えた接続の失効を[時刻指定試験](../crates/unjw-remote-rmi/src/leases.rs)で確認した。明示的な切断時と最後の参照の解放時にも登録を削除する。失効判定はアプリの受付ループで行い、専用スレッドは起動しない。対象はこのサーバーが公開した JMX 接続に限る。
 
 **任意の Java ライブラリによる監視**　監視が必要なアプリだけが通常の依存 JAR として監視ライブラリを追加し、ビルド時にアプリと同じ Wasm にリンクする。アプリから初期化したライブラリは `ManagementFactory.getPlatformMBeanServer()` で共有の MBeanServer を取得する。独自の MBeanServer はアプリから直接渡す。属性の読み取りには `getAttribute`、操作には `invoke`、通知には `addNotificationListener` を使う。ライブラリからアプリへのコールバックは同じゲスト内で実行し、利用終了時にはリスナーを解除する。記録や転送はライブラリが必要に応じて行う。専用プロセス、外部 JMX ポート、RMI の有効化は不要。ライブラリを指定しないアプリには監視用の初期化や通信を追加しない。
 
@@ -379,7 +381,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 - [ ] OpenTelemetry Java API（`opentelemetry-api`、`opentelemetry-context`、`opentelemetry-common`）を Rust で実装してランタイムに同梱する。Trace、Metrics、Logs、Baggage、伝播を扱う。Java スレッドごとの `Context` と `Scope`、`GlobalOpenTelemetry` の初期化、非同期計測のコールバックと解除を参照実装と比較する。
 - [ ] `java.rmi` モジュール全体（`javax.rmi.ssl` を含む）を移植対象と [Java SE の API 集計](../tests/JavaSeDeclarations.java) に戻した。リモート呼び出しで扱う他の JMX 型にも直列化の相互運用を広げ、JRMP、リモート参照、分散 GC、外部 RMI Registry、JNDI、TLS 経由のリモート呼び出しに対応する。
 - [ ] `javax.management.remote` と `javax.management.remote.rmi` のプロセス内での動作とクライアント機能を実装する。[OpenJDK 25 との接続試験](../tests/compare-jmx-external.sh)で認証・認可、資格情報のデシリアライズフィルター、属性の読み書き、操作呼び出し、通知、切断を確認済み。
-- [x] [管理機能の組み合わせ試験](../tests/compare-management-services.sh)で Java 25 の同一アプリを未設定、RMI のみ、OpenTelemetry のみ、両方有効の順と逆順で実行した。RMI は追加 JAR のリンクと明示起動、OpenTelemetry は変換時の提供元で切り替えた。全 8 回でローカルの Memory MBean を利用でき、直接呼び出し・反射呼び出しを通じた WAR 内の `ContextKey` 初期化は OFF で 1 回、ON で 0 回だった。明示起動直前の検査では追加の Java スレッドも Linux 上の TCP・UDP ソケットもなかった。RMI を起動した構成ではループバックの待ち受け、資格情報なしの拒否、OpenJDK クライアントからの認証・属性取得を確認した。逆順の 4 回では共有 AOT キャッシュ 4 件の inode・サイズ・更新時刻が変わらなかった。この試験では検査時点より前に終了する短時間の通信やスレッドを検出できない。
+- [x] [管理機能の組み合わせ試験](../tests/compare-management-services.sh)で Java 25 の同一アプリを未設定、RMI のみ、OpenTelemetry のみ、両方有効の順と逆順で実行した。RMI は feature 有効時にゲスト側のコードのリンクと明示起動、OpenTelemetry は変換時の提供元で切り替えた。全 8 回でローカルの Memory MBean を利用でき、直接呼び出し・反射呼び出しを通じた WAR 内の `ContextKey` 初期化は OFF で 1 回、ON で 0 回だった。明示起動直前の検査では追加の Java スレッドも Linux 上の TCP・UDP ソケットもなかった。RMI を起動した構成ではループバックの待ち受け、資格情報なしの拒否、OpenJDK クライアントからの認証・属性取得を確認した。逆順の 4 回では共有 AOT キャッシュ 4 件の inode・サイズ・更新時刻が変わらなかった。この試験では検査時点より前に終了する短時間の通信やスレッドを検出できない。
 
 ## 残課題一覧
 
@@ -397,7 +399,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 | 課題 | 残作業 | 対象と確認内容 |
 | --- | --- | --- |
-| <a id="todo-jmx"></a>[JMX、RMI と OpenTelemetry](#scope-jmx) | 実装・検証 | ローカル JMX・JMX クライアントと OpenTelemetry Java API を移植する。変換時の提供元選択と再生成は検証済み。RMI の追加 JAR と OpenTelemetry 提供元の 4 構成は検証済み。OpenJDK 25 への平文・相互 TLS 接続、スタブ検査、権限チェック、通知は検証済み。直接指定された外部 RMIServer への再接続とリスナー再登録も平文・相互 TLS で検証済み。OpenTelemetry Java API の計測有効時のコールバック、アプリ由来のスパン・計測値・ログの収集と送信が残る。 |
+| <a id="todo-jmx"></a>[JMX、RMI と OpenTelemetry](#scope-jmx) | 実装・検証 | ローカル JMX・JMX クライアントと OpenTelemetry Java API を移植する。変換時の提供元選択と再生成は検証済み。RMI の起動有無と OpenTelemetry 提供元の 4 構成は検証済み。OpenJDK 25 への平文・相互 TLS 接続、スタブ検査、権限チェック、通知は検証済み。直接指定された外部 RMIServer への再接続とリスナー再登録も平文・相互 TLS で検証済み。OpenTelemetry Java API の計測有効時のコールバック、アプリ由来のスパン・計測値・ログの収集と送信が残る。 |
 | <a id="todo-foreign"></a>[外部メモリと関数呼び出し](#scope-foreign) | 実装・検証 | 仮想アドレスとホストポインターの扱い、外部関数呼び出し。 |
 | <a id="todo-proxy"></a>[動的プロキシと組み込み型](#scope-proxy) | 実装 | クラスファイル未登録のレシーバーの一般呼び出し、変更可能な静的状態の共有、例外メッセージの差異。 |
 
@@ -898,6 +900,7 @@ Core Profile に加えて次の 8 仕様を対象とする。既存の `javax.*`
   - ✅ [親の型変数と独自検証器](../tests/fixtures/ValidationDeclaredValidatorProbe.java) では、引数と戻り値がともに `T` の親と `String` の子を、親と子の両方の Method から検証する。変更前の unjw は違反件数が同じでも常に `CharSequence` 用の検証器を選んでいた。Java 21・25 の Hibernate Validator では上限なしなら `Object` 用、上限が `CharSequence` ならその検証器を呼んだ。同じ戻り値制約を再宣言した場合、Hibernate Validator は各宣言の検証器を 1 回ずつ呼び、違反と記述子を各 1 件にまとめる。unjw では親がクラスの場合に検証が 1 回、インターフェイスの場合に違反が 2 件になったため、検証の実行と結果の重複排除を分けた。暗黙グループを指定した場合は親側の検証器だけを呼ぶ。宣言時の型と型引数は、具体化で型が変わった制約だけで共有する。修正後は Java 21・25 で親子 5 組の呼び出し回数、違反数、記述子数と暗黙グループ指定時の結果が一致した。
   - ✅ [戻り値だけを具体化する継承](../tests/fixtures/ValidationCovariantProbe.java) では、親にだけ制約があると、変更前の unjw はメソッドの戻り値とプロパティの型を `Object` と報告した。Java 21・25 の Hibernate Validator は子の宣言に応じ `CharSequence` または `String` を返した。[ブリッジの転送先](../src/wasm/bytecode/bean_validation/index/info/executable/bridges.rs) を使って制約を引き継ぎ、getter は同じ名前・型の宣言元に限って最も具体的な戻り値を選ぶ。引数が変わらない場合は検索用の別名を追加しない。検証器の選択は制約の宣言型を維持する。親の上限なしの `T` に `@NotBlank`、子の `String` に `@Size` があるとき、変更前は 2 違反だったが参照側は `UnexpectedTypeException` を送出した。多段継承、子が独自の制約を追加するケース、親の Method を使う検証を含め、変更後の unjw は Java 21・25 の Hibernate Validator と一致した。
   - ✅ [ジェネリックなメソッドのオーバーライド](../tests/fixtures/ValidationBridgeProbe.java) は javac のブリッジメソッドから転送先を特定する。型消去前後の引数型で同じ制約を検索でき、同名の別のオーバーロードと区別する。Java 17・21・25 で `-parameters` の有無を比較した。
+  - ✅ [メソッドの型注釈の読み取り](../src/wasm/bytecode/bean_validation/container.rs) は、検証対象の型注釈を引数と戻り値に一度で振り分ける。[実行可能要素の収集](../src/wasm/bytecode/bean_validation/index/info/executable.rs)では、同じメソッドを複数の XML 設定に照合するときも、元の型注釈とジェネリック署名の解析結果を共有する。XML で追加する制約は設定ごとに適用する。Java 21・25 で型変数、複数上限、継承の 3 種類を Hibernate Validator 9.1.6.Final と比較し、6 件が一致した。 [XML 設定を切り替える比較](../tests/fixtures/ValidationMappingExecutableSelectionProbe.java)でも両版で一致した。第 1 引数・第 2 引数・戻り値のコンテナ要素の違反件数は、既定 → 追加設定 → 既定の順に `0/1/1 → 1/0/0 → 0/1/1` となった。
   - ✅ [コンテナ要素の型変数](../tests/fixtures/ValidationTypeBoundProbe.java) は宣言時の先頭の上限をビルド時に解決する。クラスとメソッドで同名の型変数、別の型変数を参照する上限、上限なし、入れ子の Map と List、getter、メソッド引数・戻り値、コンストラクター引数を比較した。子の実引数だけで上限なしの変数を具体化しない。[XML マッピング](../tests/fixtures/ValidationMappingContainerProbe.java) も同じ処理を使う。制約情報の `getElementClass()` は入れ子をまとめるだけの中間要素で `null`、直接制約がある要素と `@Valid` に至る経路では型を返す。フィールドと getter の情報を統合する場合を含め、Java 17・21・25 と Hibernate Validator 9.1.6.Final で 5 種の比較テスト計 15 件が一致した。
   - ✅ [コンテナ要素の複数上限](../tests/fixtures/ValidationMappingMultipleBoundsProbe.java) は、先頭の上限をメタデータに使い、検証器の選択には全上限を使う。継承したフィールド、型変数を介した上限、メソッドの引数・戻り値、実行時 XML の各経路を Java 21・25 で比較した。共通の検証器を重複して数えず、候補が絞れない場合は [Jakarta Validation 3.1 §5.7.4](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) に従って `UnexpectedTypeException` とする。[Hibernate Validator との差異](COMPATIBILITY.md#jakarta-validation)も記録した。
   - ✅ [ワイルドカードの制約](../tests/fixtures/ValidationWildcardProbe.java) と [XML マッピング](../tests/fixtures/ValidationMappingWildcardProbe.java) は、要素の読み取り型を `?`・`? super T` では `Object`、`? extends T` では `T` の上限に解決する。`List<@NotNull ?>` は要素を検証し、`List<? extends @NotNull String>` のように境界型だけに付いた制約は要素に適用しない。入れ子、引数と戻り値、型に適合しない制約の例外、XML を無効にした場合を含め、型変数と XML の回帰試験を合わせた 4 種類を Java 17・21・25 で比較し、計 12 件が Hibernate Validator 9.1.6.Final と一致した。
@@ -906,6 +909,7 @@ Core Profile に加えて次の 8 仕様を対象とする。既存の `javax.*`
   - [XML 制約を参照する EL 条件](../tests/fixtures/ValidationMappingCallProbe.java) では、正規表現と小数の境界値を文字列リテラルと比較するときや `empty flags` を評価するときに、対象のファクトリーが選択した値を使う。型消去された Map・List の文字列値は実行時に型を確認してから比較する。Java 21・25 で比較済み。
   - ✅ [EL の引用符とバックスラッシュ](../tests/fixtures/ValidationLiteralPredicateProbe.java) は、文字列、条件式、Map のキー、`formatter.format` の書式と引数を[共通の処理](../src/wasm/bytecode/bean_validation/messages/quoted.rs)で読み取る。エスケープがない文字列は元のスライスを使い、閉じていない引用符や未対応のエスケープは式を評価しない。文字列・整数・真偽値・null リテラルに対する `empty` は変換時に判定し、[書式引数の null](../tests/fixtures/ValidationFormatProbe.java) は Java の null 参照として渡す。Java 21・25 で比較済み。
   - ✅ [書式と引数の文字列連結](../tests/fixtures/ValidationFormatConcatProbe.java) では、`formatter.format` 内の `+=` を式の変換時に分解する。引用符・添字の内部は区別し、隣接するリテラルを結合する。getter は左から一度ずつ呼び、null は空文字にする。[計算した添字](../tests/fixtures/ValidationComputedIndexProbe.java) も同じ型付きの引数解析を使い、Map のキーでは整数リテラルの Long とアノテーション属性の Integer を区別する。条件式・連結・比較と getter の呼び出し順は Java 21・25 で Hibernate Validator 9.1.6.Final と一致した。
+  - ✅ [Jakarta EL 6.0 のメソッド呼び出し](https://jakarta.ee/specifications/expression-language/6.0/jakarta-expression-language-spec-6.0) に従い、Validation の事前変換で `formatter.format(...)`、`formatter['format'](...)`、`formatter["format"](...)` を同じ処理に変換する。区切りの前後の空白も許容する。実行時評価と同様に呼び出し先は `formatter` のリテラル名 `format` に限定する。 [プロパティと添字](../tests/fixtures/ValidationComputedIndexProbe.java) の前後の空白も受け付ける。Java 21・25 で書式、添字、連結、評価失敗からの復元を比較済み。
   - ✅ [入れ子の書式指定](../tests/fixtures/ValidationNestedFormatProbe.java) は事前変換と実行時評価の両方で呼び出しごとに出力を分ける。[Jakarta Validation 3.1 §6.3.1.3](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) は入れ子での出力先の共有を明記していない。Hibernate Validator 9.1.6.Final の `[0012]outer=[0012]` に対し、unjw は `outer=[0012]` を返す。内側で評価に失敗した場合は式全体を元のまま残す。Java 21・25 で両経路の出力と getter の呼び出し順を確認した。
   - ✅ [複合式の復元](../tests/fixtures/ValidationExpressionRecoveryProbe.java) は、例外を処理する範囲を個別の書式・演算・プロパティ参照から `${…}` 全体に統一する。条件式を定数畳み込みした後も元の式と空白を保持し、評価に失敗した時点でその式の後続の getter を呼ばない。書式の結果は文字列比較と `empty` 判定にも使える。Java 21・25 で Hibernate Validator 9.1.6.Final と復元内容、後続の式の評価回数を照合した。
   - ✅ [書式と引数を条件式で選ぶ EL](../tests/fixtures/ValidationFormatChoiceProbe.java) は `formatter.format` の各引数を型付きで解析する。定数で決まる分岐は変換時に選び、それ以外は選択した枝の getter だけを実行する。Java 21・25 の Hibernate Validator では負数と正数で `minus,003` と `02` を出力し、読み取りと判定の getter は各 1 回だった。変更前の unjw は式を表示し、getter を呼ばなかった。変更後は Java 21・25 で出力と呼び出し回数が一致した。
@@ -959,6 +963,10 @@ Core Profile に加えて次の 8 仕様を対象とする。既存の `javax.*`
   - ✅ [実行時に選ぶ短い標準制約名](../tests/fixtures/ValidationMappingTemplateProbe.java) では、XML に `jakarta.validation.constraints.` まで明記されていれば、その XML を組み立てるクラスが参照する標準制約のクラス名から候補を得る。無関係な文字列定数は候補にしない。[別クラスからの XML 取得](../src/wasm/bytecode/bean_validation/index/mappings/catalog/suppliers.rs) は `getBytes("UTF-8")` とローカル変数の Charset も追跡する。変更前の CLI で短い名前とローカル変数のケースが失敗した。修正後は Java 21・25 で Hibernate Validator 9.1.6.Final と一致した。
   - ✅ [制約名と境界値を同時に選ぶ XML](../tests/fixtures/ValidationMappingTemplateProbe.java) は、参照された標準制約の短い名前または完全修飾名を先に解決してから、各制約に対応する属性の値を実行時に設定する。型やメンバーとの総当たりは行わない。Java 21・25 の Hibernate Validator で値 5 に対する `Min(6)`、`Max(6)`、`Max(4)`、先の `Max(6)` の違反数は順に 1、0、1、0 だった。完全修飾名で `DecimalMin` と `DecimalMax` を切り替え、同時に小数の値と `inclusive` も指定する例を同じ 2 版で確認した。修正後の unjw で両版ともすべて一致した。
   - ✅ [実行時に選ぶ引数型](../src/wasm/bytecode/bean_validation/index/mappings/catalog/templates/parameters.rs) は、同じメソッドまたはコンストラクターの引数型が複数未確定でも、引数の数と確定した型の位置が一致する宣言から候補を得る。メソッド名も同時に選べる。引数ごとの候補の組み合わせは生成しない。[中間引数やメソッド名と両端の引数型を切り替える試験](../tests/fixtures/ValidationMappingTemplateProbe.java) では Java 21・25 の Hibernate Validator 9.1.6.Final で選択したメソッドだけに制約が付き、中間引数が null の場合に 1 件の違反を返した。unjw の Java 21・25 で一致した。
+  - ✅ [独自制約の真偽値と列挙値](../tests/fixtures/ValidationMappingFiniteProbe.java) は、各制約で変換時に未確定の属性 1 個を変数にできる。変換時にアノテーションの戻り型を確認し、`boolean` は `true` と `false`、アプリの `enum` は定数名だけを候補にする。別のメンバーにある標準制約の数値も独立に指定できる。[Jakarta Validation 3.1 §9.1.3](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) に従い、未知の列挙値は `ValidationException` で拒否する。Java 21・25 で列挙値 3 種類と真偽値 2 種類の全組み合わせ、ファクトリーの再利用、`@Size` と `@DecimalMin` の併用を確認した。
+  - ✅ [同じメンバーの複数制約](../tests/fixtures/ValidationMappingSiblingProbe.java) は、基準となる XML を 1 件作り、制約ごとに他の候補を追加する。例えば列挙値 3 種類と真偽値 2 種類が別の制約にある場合、4 件の XML から実行時に 6 通りを選択できる。標準制約の数値は既存の実行時設定を使う。同じ制約の属性を同時に指定する場合、ヘルパー呼び出しで確定した文字列を先に反映し、残った 1 属性を展開する。未確定の属性が複数残る場合は全組み合わせを生成しない。Java 21・25 で同一フィールドの 12 通りと単一制約の 4 通りについて、制約記述子と違反メッセージを比較し、一致した。
+    - 容量調査では `ValidationMappingFiniteProbe` に、同じフィールドの `mode` と `required` を固定した XML を `switch` で選ぶ分岐を加えた。Java 25 設定で 1・3・6・12 件の Wasm は順に 2,964,794・2,970,339・2,978,455・2,994,812 バイトだった。6 件を超える分ではメッセージも切り替えた。分岐とリテラルを含むこの例では 1 件追加ごとに約 2.7 KiB 増える。
+  - ✅ [実行時の検証器選択](../tests/fixtures/ValidationMappingValidatorChoiceProbe.java) は、XML の各 `constraint-definition` で検証器 1 クラスと既存検証器を残すかどうかを独立に選べる。制約名も可変の場合は継承先まで `ConstraintValidator` の型引数を解決して候補を絞る。クラスは変換時に追跡できるものに限る。Java 21・25 の Hibernate Validator 9.1.6.Final と、2 つの定義の全 4 通り、既存検証器の維持・置換、ファクトリーごとの記述子を比較し、一致した。
   - ✅ [実行時に選ぶ検証グループと payload](../tests/fixtures/ValidationMappingGroupProbe.java) は、XML を組み立てるメソッドのクラスリテラルから、`groups` のインターフェイス、`payload` の実装型（間接実装を含む）、`convert-group` の `from` または `to` を 1 箇所選べるようにした。型の候補は XML ごとに収集し、登録するまで有効にしない。Java 21・25 の Hibernate Validator で、ファクトリーを交互に使っても対象グループ、違反の payload、変換先のパス（`child.first` と `child.second`）が分離されることを確認。変更前の unjw は最初の登録で `ValidationException`。変更後は Java 21・25 の Hibernate Validator 9.1.6.Final と全ケースが一致した。空の `Optional` に対する `@NotNull` は `Unwrapping.Unwrap` で違反 1 件、`Unwrapping.Skip` で 0 件になり、元のファクトリーで再検証すると 1 件に戻った。
   - ✅ [グループと payload の候補収集](../src/wasm/bytecode/bean_validation/index/mappings/catalog/suppliers.rs) を、アプリの `Class` を返す静的メソッドと、参照した静的フィールドへのクラスリテラルの直接代入にも拡張した。メソッドは所有クラス・名前・記述子で区別し、循環する呼び出しは一度だけたどる。ヘルパーや初期化処理をビルド時に実行しない。変更前は別クラスから返す payload の登録が `ValidationException` になった。変更後の Wasm で拡張した `ValidationMappingGroupProbe` を実行し、Java 21・25 とも Hibernate Validator 9.1.6.Final と一致した。
   - ✅ [静的な Class 定数を渡すマッピング](../tests/fixtures/ValidationMappingConstantProbe.java) では、別クラスの `static final Class<?>` を XML ヘルパーの引数に渡す場合も、同一の呼び出しから Bean 型と制約型を収集する。初期化命令でクラスリテラルが一意に直接代入されたフィールドだけを扱い、分岐の合流点や重複代入は定数とみなさない。登録前の候補は有効化しない。修正前は Bean 型を検出できず最初の登録で失敗した。Hibernate Validator 9.1.6.Final では Java 21・25 で空文字列の違反が `NotNull` で 0 件、`NotBlank` で 1 件、最初のファクトリーに戻すと 0 件。変更後の unjw は Java 21・25 の両方で一致した。
@@ -1910,7 +1918,7 @@ Servlet は引き続き別途提供する。各仕様の動作確認とプロフ
 
 **✅ JNDI と LDAP 制御**　`tests/compare-jndi-ldap.sh` でページング・ソートの BER、異常な応答、StartTLS の OID 検証、アプリ内のディレクトリ用ファクトリーとビルダーを OpenJDK 25 と比較した。LDAP 接続はアプリ提供のプロバイダーに委譲する。
 
-**✅ JMX/RMI のプロセス内呼び出し**　`tests/compare-jmx-rmi.sh` で接続の生成・終了、MBeanServer への委譲、RemoteRef 呼び出しと例外変換を OpenJDK 25 と比較した。外部 JMX の待ち受けは任意の Java ライブラリに限定する。
+**✅ JMX/RMI のプロセス内呼び出し**　`tests/compare-jmx-rmi.sh` で接続の生成・終了、MBeanServer への委譲、RemoteRef 呼び出しと例外変換を OpenJDK 25 と比較した。外部 JMX の待ち受けには `remote-rmi` feature が必要。
 
 **✅ JMX の管理インターフェイスとクエリを OpenJDK 25 と比較済み**　[標準 MBean](../tests/compare-jmx-wrapper.sh) の実装差し替え・メタデータ・通知、[サーバーの構築](../tests/compare-jmx-delegate.sh) とデリゲートの通知順序、[検索式](../tests/compare-jmx-query.sh) の属性・演算・パターン照合と評価時のサーバー設定、[権限値](../tests/compare-jmx-permission.sh) の包含判定・集合を確認した。リモートへの検索式の直列化、複合式の文字列表現、複雑な MXBean 型変換は残っている。
 
@@ -2017,6 +2025,8 @@ Servlet は引き続き別途提供する。各仕様の動作確認とプロフ
 **✅ [StringBuilder・StringBuffer の CharSequence 挿入と追記](../tests/fixtures/BuilderSequenceMutationProbe.java) を OpenJDK 8・11・17・21・25 と比較済み。** 自分自身の挿入、容量拡張、UTF-16 への切り替え、範囲外、読み取り途中の例外を含む各76ケースで、文字列、長さ、容量、呼び出し順を照合した。再検証には `bash tests/compare-runtime.sh --builder-sequence-mutation` を使う。
 
 **✅ 数値と文字列の追加比較**　Java 8・25 設定の [Math・StrictMath](../tests/compare-math-rounding.sh) と [ラッパー型](../tests/compare-boxed-extra.sh)、Java 8・11・25 設定の [StringBuilder・StringBuffer・CharSequence](../tests/compare-builder-extra.sh) を OpenJDK 25 と照合した。超越関数のビット単位での一致には制約がある。
+
+**外部プロセスの起動権限**　`unjw run` で Java コマンドを実行するとき、`--allow-process` の省略時はすべてのコマンドの起動を許可する。`--allow-process ""` は許可一覧を空にし、`--allow-process NAME=ABSOLUTE_PATH` は指定した名前と実行ファイルを登録する。[権限の切り替え試験](../tests/compare-process-permissions.sh)で省略、全拒否、個別許可、一覧の初期化と再登録を確認する。ホストで起動したプロセスにはゲストのマウントや通信先の制限が及ばない。ビルド中の注釈プロセッサーには全拒否を明示する。
 
 **✅ ProcessBuilder.startPipeline**　Java 11・25 設定で [パイプ接続と失敗時の後処理](../tests/compare-process-pipeline.sh) を OpenJDK 25 と比較した。1 MiB の転送、標準エラーの統合、途中のリダイレクト制約と起動失敗を確認した。
 
@@ -3557,7 +3567,15 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **組み込みインターフェースの未解決型。** [プロキシの型検査](../src/wasm/bytecode/proxy/type_resolution.rs) はクラスファイルのない組み込みインターフェースでも、公開メソッドの引数と戻り値を確認する。型が不足する場合はそのプロキシの生成要求時に `NoClassDefFoundError` を送出する。これにより反射でプロキシのフィールドを列挙できるようにしただけで、無関係な型の不足がアプリ全体の変換を止める問題を修正した。[Spring Boot 形式のパッケージ検索](../src/runtime_cli/archive/bytecode_tests.rs)と同じソースを Java 25 で JAR にし、変更前は `java/awt/event/FocusListener` の解決に失敗し、変更後は変換と実行に成功した。
 
+**✅ 多数のインターフェースの重複判定**　[動的プロキシの初回検査](../src/runtime_cli/archive/dynamic_classes/proxy.rs)では先頭 8 件まで参照を直接比較する。9 件目まで進んだときだけ、ゲストを呼び戻さない区間で参照のハッシュを一時的に集め、同じハッシュが現れたら参照の一致を確認する。ゲスト呼び出しをまたいで保持するのは最初の重複位置だけで、可視性や型のエラーを先に報告する順序を維持する。重複もハッシュ衝突もない n 件（n > 8）では、重複検査の参照比較が n(n−1)/2 回から 28 回になり、別途 n 件のハッシュを処理する。[比較試験](../tests/fixtures/ProxyRejectionProbe.java)で 10 件の宣言順とクラスの再利用、9 件目以降で重複と通常クラスが混在する場合の例外を OpenJDK 21・25 と照合した。実行時間は未計測。
+
 **生成時の例外**　[プロキシ生成と呼び出しの比較](../tests/compare-proxy-errors.sh)で、`Proxy.getProxyClass` と `newProxyInstance` に通常のクラス、配列、プリミティブ型、重複するインターフェース、別のローダーから見えない型、65,536 個のインターフェースを渡した。OpenJDK 8・11・17・21・25 の例外メッセージを照合した。Java 8 のアプリケーションローダーの文字列は実際に渡したオブジェクトの文字列表現との一致を検査した後、比較用に置き換える。上限超過はホスト側への一覧の複製前に拒否する。
+
+**✅ 動的クラスと組み込みクラスの静的フィールド**　同じゲストで実行するアプリと動的クラスは、組み込みクラスの同じフィールドを参照する。[比較スクリプト](../tests/compare-defined-validation.sh) で次の 3 経路をそれぞれ OpenJDK 21・25 と比較し、全 6 件の出力が一致した。
+
+- [乱数の既定状態](../tests/fixtures/DefinedRandomStateProbe.java)（`--random-state`）は `SplittableRandom`、LXM、Xoshiro 系の既定シードの連番と初期化フラグを宣言クラス別に持つ。`Collections.shuffle` の引数省略時に使う Random も共有する。既定の乱数値は比較せず、共有フィールドの import、別インスタンスの生成、明示したシードの結果を確認する。
+- [共通サービス](../tests/fixtures/DefinedSharedServicesProbe.java)（`--shared-services`）は `sun.reflect.ReflectionFactory.getReflectionFactory()` の戻り値を共有する。
+- [JMX のメタデータ](../tests/fixtures/DefinedJmxArraysProbe.java)（`--jmx-arrays`）では操作とコンストラクターが共通の空の引数配列を返す。通知の型名と通知配信元の情報はそれぞれ専用の空配列を使う。`NotificationBroadcasterSupport` に明示した非 null の配列は長さ 0 でも複製し、要素のある署名は取得ごとに複製する。
 
 **オブジェクトの同一性ハッシュの共有**　[リンク時のグローバル割り当て](../src/wasm/bytecode/link.rs)で、実行時定義などにより同じストア内の別の Wasm とオブジェクトをやり取りできる場合、共有状態に対応するモジュールは採番用の整数を 1 個共有する。値は従来どおり各オブジェクトのヘッダーに記録し、配列のハッシュ処理は変更しない。共有が不要な場合はモジュール内の整数を使う。
 
@@ -6269,7 +6287,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 ### Applet と Swing および AWT の対象範囲
 
-**任意の Java ライブラリ**　外付けの対象は [Swing と外部 JMX/RMI の待ち受け](../java/README.md) に限定する。ほかの標準パッケージはランタイムに残す。`java/swing/src/main/java` のリスト、コンボボックス、範囲、選択、テーブル、ツリーのモデルとイベントを独立 JAR にまとめ、アプリの依存として明示されたときにリンクする。[Java 25 の比較試験](../tests/compare-optional-java.sh)でリスト・コンボボックス・範囲変更通知・表の更新通知・ツリー操作を確認した。モデル限定版は `swing-models`、L&F を含む版は `swing` でビルドし、片方だけをリンクする。
+**任意の Java ライブラリ**　外付けの対象は [Swing](../java/README.md) に限定する。ほかの標準パッケージはランタイムに残す。`java/swing/src/main/java` のリスト、コンボボックス、範囲、選択、テーブル、ツリーのモデルとイベントを独立 JAR にまとめ、アプリの依存として明示されたときにリンクする。[Java 25 の比較試験](../tests/compare-optional-java.sh)でリスト・コンボボックス・範囲変更通知・表の更新通知・ツリー操作を確認した。モデル限定版は `swing-models`、L&F を含む版は `swing` でビルドし、片方だけをリンクする。
 
 **Swing と AWT の境界**　Swing から AWT を利用する際は公開 API だけを使う。再描画は `EventQueue` と `Graphics2D`、内部ダイアログの待機は `SecondaryLoop`、文字組みは `Font` と `java.text.Bidi` を使う。AWT の peer、JDK 内部の描画処理、OS のシェルには直接アクセスしない。Swing 内で共有する処理は `javax.swing.internal` に置く。`com/sun/java`、`com/sun/swing`、`sun/swing` はソースと配布 JAR から除き、[依存検査](../tests/fixtures/OptionalSwingDependencies.java)で外部参照が公開 API に収まることを確認する。
 
@@ -7410,7 +7428,24 @@ Ordered は UTF-16 の位置を保持し、消費命令を一度に 1 コード�
 
 #### 現状と削減できる領域
 
-unjw の [String とリテラル](../src/wasm/bytecode/standard.rs) は [WasmGC の char 配列](../src/wasm/bytecode/arrays.rs)（i16）を使う。[RegexStep の呼び出し側](../src/wasm/bytecode/text/regular.rs) は String の配列をそのまま渡し、[Rust 側](../src/runtime_cli/archive/regex.rs) は不変の String を 65,536 単位まで Matcher ごとに再利用する。初回は [Wasmtime の検査済みスライス](../third_party/wasmtime/src/runtime/gc/enabled/arrayref.rs) から保持用の配列を直接作る。上限を超える入力や可変の入力は、下記の 1 文字検索の試作を除き、照合ごとに UTF-16 で転送する。ASCII 限定の高速経路を選んだとき、全単位が Latin-1 に収まる入力は元の値を保ったバイト列に置き換える。収まらない場合だけ原文に加えて [非 ASCII を 0x80 に置き換えた列](../src/runtime_cli/archive/regex/ascii.rs) を遅延生成する。この列では `é` と `ÿ` を区別できない。第51節の固定形式と DFA は入力を小分けに読む別経路である。
+unjw の [String とリテラル](../src/wasm/bytecode/standard.rs) は [WasmGC の char 配列](../src/wasm/bytecode/arrays.rs)（i16）を使う。[RegexStep の呼び出し側](../src/wasm/bytecode/text/regular.rs) は String の配列をそのまま渡し、[Rust 側](../src/runtime_cli/archive/regex.rs) は不変の String を 65,536 単位まで Matcher ごとに再利用する。初回は [Wasmtime の検査済みスライス](../third_party/wasmtime/src/runtime/gc/enabled/arrayref.rs) から保持用の配列を直接作る。上限を超える入力や可変の入力は、下記の 1 文字検索の試作を除き、照合ごとに UTF-16 で転送する。ASCII 限定の高速経路を選んだとき、全単位が Latin-1 に収まる入力は元の値を保ったバイト列に置き換える。収まらない場合だけ原文に加えて [非 ASCII を 0x80 に置き換えた列](../src/runtime_cli/archive/regex/ascii.rs) を遅延生成する。この列では `é` と `ÿ` を区別できない。
+
+**第51節の定数式**　[固定形式](../src/runtime_cli/archive/regex.rs)と [DFA](../src/runtime_cli/archive/regex/dfa.rs) は同じ Wasm import を維持し、[配列の型と範囲を検査してから借用](../third_party/wasmtime/src/runtime/gc/enabled/arrayref.rs)する。従来の 255・512 単位ごとの入力コピーを省き、整列したリトルエンディアンの UTF-16 と Latin-1 は借用中に直接照合する。DFA の式と入力の幅は個別に判定する。式の検索表は UTF-16 を共有し、Latin-1 などの検索キーだけ最大 192 単位まで変換する。ゲストが生成する String は引き続き i16。i8 の検査には [WasmGC 配列を生成するテスト](../src/runtime_cli/archive/regex/input_memory.rs) を使う。 Rust で式と入力の幅の全組み合わせ、範囲外、異なる配列型の拒否、非整列時の分割を検査した。Java 21・25 の [固定形式](../tests/fixtures/FixedRegexProbe.java) と [DFA](../tests/fixtures/RegexDfaProbe.java) で 4,096 単位前後と末尾の単独サロゲートを比較済み。ゲストの i8 生成とアプリ全体での測定は残る。
+
+[WasmGC 配列からの全体一致の計測](../src/runtime_cli/archive/regex/dfa/measure.rs) は Linux の開発ビルドで実施した。式は `(?:INFO|WARN):[0-9]+`、入力は `INFO:` に数字を続けたもの。同じ照合処理に対して、従来の分割コピーと直接参照を交互に実行し、予熱 3 回後の 9 回の中央値を示す。単位は 1 回あたりの ns。Wasm の起動・ホスト関数への遷移は計測外。DFA は式の検索を含む。i8 はテストで生成した配列を使う。
+
+| 入力長 | 固定形式・コピー | i16 直接 | i8 直接 | DFA・コピー | i16 直接 | i8 直接 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 662 | 651 | 628 | 989 | 842 | 975 |
+| 32 | 990 | 892 | 861 | 1,434 | 1,202 | 1,315 |
+| 4,096 | 55,617 | 39,298 | 40,054 | 78,836 | 62,783 | 63,705 |
+| 65,537 | 878,995 | 619,223 | 632,473 | 1,246,909 | 986,821 | 981,181 |
+
+8 単位では分布が重なる。65,537 単位では i16 直接参照で固定形式が約 30%、DFA が約 21% 短縮した。同じ長さで末尾を `日` に替えた不一致も、固定形式は 884,948 → 626,803 ns、DFA は 1,246,083 → 965,071 ns。短い DFA では i8 の式を UTF-16 の検索キーに変換するため、i16 より時間がかかった。全体の性能評価では式と入力の幅を分けて比較する。
+
+```sh
+tools/low-load cargo test --offline --locked --bin unjw guest_full_match_cost -- --ignored --nocapture
+```
 
 次表は長さ N の Latin-1 文字列について、同一 Matcher が ASCII 検索を繰り返す場合の要素領域の見積もり。ヘッダー、余剰容量、捕捉、一時領域、別の入力を参照する終了状態は含めない。
 
@@ -7542,7 +7577,9 @@ Latin-1 と UTF-16 の 132・260・4,100 単位で、範囲限定の後読みの
 
 **✅ キャッシュ上限を超える 1 文字検索**　不変の String が 65,536 単位を超え、命令列がサロゲートを除く BMP の単一文字と受理命令だけの場合、検査済みスライス上で通常の Java 用照合を行う。大文字小文字を区別しない式、バックトラックや Java 呼び出しが必要な式、可変入力は対象外。整列済みリトルエンディアン環境では検索ごとの全文コピーを省く。非整列時の変換は Wasmtime に任せる。ゲストの配列を呼び出し後まで保持しない。[時間測定](../tests/measure-regex-transfer.sh) に作業ディレクトリと `literal` を渡し、32 回連続で検索する。変更前の Linux 開発用 CLI で同一 Wasm（255,300 バイト）を使い、予熱 3 回後の 9 回の中央値を 3 プロセスで比較した。32 回の検索時間の中央値は 65,536、65,537、262,144 単位の順にカンマが 0.039、7.865、30.837 ミリ秒、猫が 0.038、7.767、31.504 ミリ秒。変更後は同じ Wasm と測定手順でカンマが 0.040、0.048、0.059 ミリ秒、猫が 0.040、0.049、0.058 ミリ秒。対象外の 65,536 単位では両者とも約 0.04 ミリ秒。変更前後とも [境界と終了状態の比較](../tests/fixtures/RegexSearchProbe.java) が Java 25 と一致したため採用した。これは先頭近くで繰り返し一致する入力の結果で、末尾の不一致検索は計測外。
 
-**✅ 長い入力に対する連続置換を実装・比較済み**　[照合命令](../src/runtime_cli/archive/regex/engine.rs)を生成した時点で、固定長の BMP 範囲と捕捉からなる短い命令列、またはその末尾に最小反復数 0・1 の貪欲な範囲が 1 個あるものを識別する。後者の `matches()` は短い候補への戻りがあるため対象外。65,536 単位を超える不変入力で、該当する検索は検査済みの配列を一時参照する。`appendReplacement` は式や長さによらず、照合済みの範囲を読み取る間だけ入力配列を参照する。128 命令を超える式、分岐・後方参照・先読み等がある式も従来の照合経路で実行する。正規表現の使用や入力長は制限しない。
+**✅ 長い入力に対する連続置換を実装・比較済み**　[照合命令](../src/runtime_cli/archive/regex/engine.rs)を生成した時点で、固定長の BMP 範囲と捕捉からなる短い命令列、またはその末尾に貪欲な範囲が 1 個あるものを識別する。最小反復数が 0・1 の場合は全照合操作、2 以上の場合は開始位置が固定される `matches()` と `lookingAt()` で入力コピーを省く。後者の `find()` は開始位置ごとに長い範囲を再走査する場合があるため、一時参照の対象外とする。65,536 単位を超える不変入力で、該当する検索は検査済みの配列を一時参照する。`appendReplacement` は式や長さによらず、照合済みの範囲を読み取る間だけ入力配列を参照する。128 命令を超える式、分岐・後方参照・先読み等がある式も従来の照合経路で実行する。正規表現の使用や入力長は制限しない。
+
+✅ [末尾の反復](../src/runtime_cli/archive/regex/engine.rs)の後に捕捉の終了と受理しか残っていなければ、短い候補に戻っても、より右側にある必須の終了位置には届かない。例えば `id=([0-9]+)` で数字列の末尾に英字があるとき、全文一致では数字を 1 文字ずつ減らす再試行を省く。後読みで必要な終了位置が現在位置より前にあるときは、短い候補を残す。この判定は入力の格納幅によらず共通とする。 [Rust の試験](../src/runtime_cli/archive/regex/engine/measure.rs)では 65,537 桁の数字列で成功時・末尾に英字を付けた失敗時とも Latin-1 と UTF-16 の再試行用配列の確保容量が 0 だった。[OpenJDK との比較](../tests/fixtures/RegexSearchProbe.java)は 21・25 で上限付き反復、領域指定、単独サロゲート、捕捉位置、終了フラグ、後読みを照合した。入力全体のコピーを省くのはホスト側で、ゲストの String は引き続き i16 配列を使う。
 
 [末尾の追加](../src/wasm/bytecode/text/regular.rs) はホストから位置だけを取得し、未変更の範囲を `StringBuffer`・`StringBuilder` の `append(char[], int, int)` に渡す。生成済み Wasm の配列返却も維持する。[検索](../tests/fixtures/RegexSearchProbe.java) と [置換](../tests/fixtures/RegexAppendProbe.java) に範囲指定、名前付き捕捉、同じ末尾の再追加、可変入力の縮小を追加した。変更前後とも Java 21・25 で検索・置換を含む 5 種の比較に合格した。
 
@@ -7567,7 +7604,7 @@ Latin-1 と UTF-16 の 132・260・4,100 単位で、範囲限定の後読みの
 
 | 対象 | Latin-1 入力 | UTF-16 入力 |
 | --- | --- | --- |
-| 第51節の `String.matches` 専用処理 | i8 のまま範囲検査または DFA 遷移。ASCII 限定の全体一致なら 0x80 以上で失敗 | 現行の i16 分割読み取りを維持 |
+| 第51節の `String.matches` 専用処理 | i8 のまま範囲検査または DFA 遷移。ASCII 限定の全体一致なら 0x80 以上で失敗 | 整列済みのリトルエンディアン i16 は直接参照し、それ以外は 4,096 単位ずつ変換 |
 | 第47節の ASCII 限定式 | 全ての文字クラスが 0x80〜0xFF を除外する場合に `regex::bytes` へ直接渡す。検索では非 ASCII の後にも候補がある | 必要な場合だけ従来の投影列を作る。補助文字の2単位を維持 |
 | 一般の Java 式 | 必須接頭辞をバイト列で検索。頻出する文字クラスは Java の判定から256ビットの集合を生成する案を測る | UTF-16 境界にそろえた接頭辞検索と既存の Unicode 判定を使う |
 | 捕捉、分割、置換 | 元入力の範囲を参照し、出力先が UTF-16 のときだけ必要部分を拡幅。置換文字列が広ければ結果も昇格 | 元入力を同じ単位で切り出す。投影列から文字列を復元しない |

@@ -27,7 +27,8 @@ impl BodyEmitter<'_, '_, '_> {
                 index: 0,
             },
         )?;
-        let mut value = if is_function_operand(get, operand) {
+        let functional = is_function_operand(get, operand);
+        let mut value = if functional {
             let ty = ty_signature
                 .clone()
                 .or_else(|| signature::field(&target))
@@ -43,9 +44,32 @@ impl BodyEmitter<'_, '_, '_> {
         } else {
             self.expression(get, operand)?
         };
+        if let Some(warnings) = self.class.casts
+            && !functional
+            && target == value.descriptor
+            && ty_signature == value.generic_type
+            && !super::super::super::annotations::has_annotations(ty)
+        {
+            warnings.borrow_mut().push((self.class.source, ty.span));
+        }
         let mut offset = value.code.position();
         if target.starts_with(['L', '[']) {
             self.check_reference_cast(&value, &target)?;
+            if let Some(warnings) = self.class.unchecked
+                && let Some(required) = &ty_signature
+                && let Some(actual) = value
+                    .generic_type
+                    .clone()
+                    .or_else(|| signature::field(&value.descriptor))
+                && self.class.resolver.unchecked_cast(
+                    self.class.owner,
+                    self.invocation_scope().parameters,
+                    &actual,
+                    required,
+                )?
+            {
+                warnings.borrow_mut().push((self.class.source, ty.span));
+            }
             if !matches!(
                 self.class.resolver.assignment_conversion(
                     self.class.source,
@@ -59,6 +83,32 @@ impl BodyEmitter<'_, '_, '_> {
             }
             value.descriptor = target;
             value.generic_type = ty_signature;
+        } else if value.descriptor.starts_with(['L', '[']) {
+            // JLS 5.5 permits a narrowing reference conversion to the
+            // target wrapper followed by unboxing, e.g. (int) object.
+            let conversion = self.class.resolver.assignment_conversion(
+                self.class.source,
+                &value.descriptor,
+                &target,
+            );
+            if let Some(
+                conversion @ (InvocationConversion::Unbox
+                | InvocationConversion::UnboxAndWidenPrimitive),
+            ) = conversion
+            {
+                self.convert_value(&mut value, &target, conversion)?;
+            } else {
+                let &(_, wrapper, _) = crate::java::compiler::resolve::WRAPPERS
+                    .iter()
+                    .find(|&&(primitive, _, _)| primitive == target)
+                    .context("invalid primitive cast target")?;
+                self.check_reference_cast(&value, wrapper)?;
+                let class = self.pattern_class_index(wrapper)?;
+                value.code.indexed(0xc0, class, 1, 1)?;
+                value.descriptor = wrapper.to_owned();
+                self.convert_value(&mut value, &target, InvocationConversion::Unbox)?;
+            }
+            value.generic_type = None;
         } else if !(target == "Z" && value.descriptor == "Z") {
             numeric_cast(&mut value, &target)?;
             offset = value.code.position();
