@@ -34,7 +34,11 @@ pub(super) fn send<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let control = matches!(kind, status::FRAME_PING | status::FRAME_PONG);
-    let data = if control { 2 } else { 3 };
+    let data = if control || kind == status::JAKARTA_BATCH {
+        2
+    } else {
+        3
+    };
     let task_handle = data + 1;
     let target = data + 2;
     let length = data + 3;
@@ -45,6 +49,7 @@ pub(super) fn send<R: Read + Seek>(
     code.extend(get(class, SOCKET, 0));
     code.push(W::RefAsNonNull);
     match kind {
+        status::JAKARTA_BATCH => code.extend([W::I32Const(0), W::ArrayNewDefault(bytes)]),
         status::FRAME_TEXT => {
             nonnull(1, linker, code);
             let text = linker.object_to_string()?;
@@ -56,7 +61,7 @@ pub(super) fn send<R: Read + Seek>(
                 cast(chars),
             ]);
         }
-        status::FRAME_CLOSE => {
+        status::FRAME_CLOSE | status::JAKARTA_CLOSE => {
             nonnull(2, linker, code);
             code.extend([W::LocalGet(2), cast(string), field(string, 0), cast(chars)]);
         }
@@ -99,7 +104,10 @@ pub(super) fn send<R: Read + Seek>(
         W::I32Const(kind),
         W::LocalGet(if control {
             length
-        } else if kind == status::FRAME_CLOSE {
+        } else if matches!(
+            kind,
+            status::FRAME_CLOSE | status::JAKARTA_CLOSE | status::JAKARTA_BATCH
+        ) {
             1
         } else {
             2

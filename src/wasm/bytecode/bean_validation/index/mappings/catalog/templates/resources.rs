@@ -1,4 +1,4 @@
-//! Match packaged XML names at direct Class and ClassLoader resource reads.
+//! Match packaged XML names at direct Class, ClassLoader and Module reads.
 //! No host path is opened. The ordinary parser still checks each candidate.
 use super::*;
 use crate::wasm::bytecode::decode::Op;
@@ -11,7 +11,8 @@ fn path(file: &ClassFile, ops: &[(usize, Op)], owner: &str, release: u16) -> Opt
     let ((_, argument), expression) = origin(ops)?.split_last()?;
     let (name, args) = match argument {
         Op::String(units) => (String::from_utf16(units).ok()?, 0),
-        Op::Call { method, .. } => calls::formatted::resource(expression, method)?,
+        Op::Call { method, .. } => calls::formatted::resource(expression, method)
+            .or_else(|| calls::builder::resource(expression, method))?,
         Op::InvokeDynamic(id) => {
             let recipe = recipe(file, *id, release)?;
             let count = recipe.matches(SLOT).count();
@@ -22,8 +23,13 @@ fn path(file: &ClassFile, ops: &[(usize, Op)], owner: &str, release: u16) -> Opt
         }
         _ => return None,
     };
-    if !name.ends_with(".xml") || name.contains("<constraint-mappings") {
+    if !name.ends_with(".xml") || mapping_literal(&name) {
         return None;
+    }
+    // Module names are rooted even without a slash. Actual reads still go
+    // through Module.getResourceAsStream and its package access checks.
+    if owner == "java/lang/Module" {
+        return Some(name.strip_prefix('/').unwrap_or(&name).to_owned());
     }
     if owner == "java/lang/ClassLoader" {
         return (!name.starts_with('/')).then_some(name);
@@ -38,14 +44,11 @@ fn path(file: &ClassFile, ops: &[(usize, Op)], owner: &str, release: u16) -> Opt
     } else {
         args
     };
-    let (receiver, inputs) = before.split_at(before.len().checked_sub(args)?);
-    if !matches!(argument, Op::Call { .. })
-        && !inputs
-            .iter()
-            .all(|(_, op)| matches!(op, Op::Load(..) | Op::Constant(_) | Op::String(_)))
-    {
-        return None;
-    }
+    let receiver = if matches!(argument, Op::InvokeDynamic(_)) {
+        calls::before_arguments(before, args)?
+    } else {
+        before.get(..before.len().checked_sub(args)?)?
+    };
     let Op::ClassLiteral { name: class, .. } = &origin(receiver)?.last()?.1 else {
         return None;
     };
@@ -83,7 +86,7 @@ fn resource_owner(op: &Op) -> Option<&str> {
         method.descriptor.as_str(),
     ) {
         (
-            "java/lang/Class" | "java/lang/ClassLoader",
+            "java/lang/Class" | "java/lang/ClassLoader" | "java/lang/Module",
             "getResourceAsStream",
             "(Ljava/lang/String;)Ljava/io/InputStream;",
         )
@@ -134,10 +137,35 @@ pub(in crate::wasm::bytecode::bean_validation::index::mappings::catalog) fn coll
 
 // The caller already restricted the range to the literal prefix. Match
 // successive pieces without enumerating combinations of argument values.
-fn matches_tail(mut tail: &str, pattern: &str) -> bool {
-    if tail.contains('/') {
-        return false;
+fn matches_tail(tail: &str, pattern: &str) -> bool {
+    // The first slot and the literal prefix before it were consumed by
+    // expand(). Subsequent components must match from their first character.
+    // A variable may never absorb a separator, even between two slots.
+    let mut parts = tail.split('/');
+    for (i, component) in pattern.split('/').enumerate() {
+        let Some(part) = parts.next() else {
+            return false;
+        };
+        let (rest, pattern) = if i == 0 {
+            (part, component)
+        } else if let Some((prefix, suffix)) = component.split_once(SLOT) {
+            let Some(rest) = part.strip_prefix(prefix) else {
+                return false;
+            };
+            (rest, suffix)
+        } else if part == component {
+            continue;
+        } else {
+            return false;
+        };
+        if !matches_component(rest, pattern) {
+            return false;
+        }
     }
+    parts.next().is_none()
+}
+
+fn matches_component(mut tail: &str, pattern: &str) -> bool {
     let mut pieces = pattern.split(SLOT);
     let Some(end) = pieces.next_back() else {
         return false;
@@ -164,15 +192,22 @@ pub(in crate::wasm::bytecode::bean_validation::index::mappings::catalog) fn expa
         let Some((prefix, pattern)) = name.split_once(SLOT) else {
             return true;
         };
-        if pattern.contains('/') || prefix.is_empty() {
+        if prefix.is_empty() {
             return false;
         }
         let key: Vec<_> = prefix.encode_utf16().collect();
+        let suffix: Vec<_> = pattern
+            .rsplit(SLOT)
+            .next()
+            .unwrap()
+            .encode_utf16()
+            .collect();
         for (units, _) in resources.range(key.clone()..) {
             let Some(tail) = units.strip_prefix(key.as_slice()) else {
                 break;
             };
-            if let Ok(tail) = String::from_utf16(tail)
+            if tail.ends_with(&suffix)
+                && let Ok(tail) = String::from_utf16(tail)
                 && matches_tail(&tail, pattern)
             {
                 names.insert(format!("{prefix}{tail}"));
@@ -209,6 +244,28 @@ mod tests {
         assert_eq!(name(&ops).as_deref(), Some("first.xml"));
         assert_eq!(name(&ops[..7]).as_deref(), Some("second.xml"));
         assert_eq!(name(&ops[2..]), None);
+    }
+
+    #[test]
+    fn dynamic_components_preserve_literal_separators() {
+        let mut names = BTreeSet::from([
+            "example/rules-\u{1}/\u{1}/entity-\u{1}.xml".to_owned(),
+            "\u{1}/all.xml".to_owned(),
+        ]);
+        let good = "example/rules-日/dev/entity-a.xml";
+        let resources = [
+            good,
+            "example/rules-日/dev/more/entity-a.xml",
+            "example/rules-日/entity-a.xml",
+            "example/rules-日/dev/other-entity-a.xml",
+            "example/rules-日/dev/entity-a.xml.gz",
+            "example/all.xml",
+        ]
+        .into_iter()
+        .map(|s| (s.encode_utf16().collect(), ()))
+        .collect();
+        expand(&mut names, &resources);
+        assert_eq!(names, BTreeSet::from([good.to_owned()]));
     }
 
     #[test]

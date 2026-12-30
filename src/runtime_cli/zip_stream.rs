@@ -47,11 +47,34 @@ enum Codec<'a> {
     Deflate(&'a mut DeflateStream<'a>),
 }
 
-struct BorrowedBuffers<'a>(&'a mut Stream);
+// The raw pointers in z_stream must not outlive either slice. Model
+// the exclusive output borrow without storing another mutable reference
+// alongside the pointer used by the codec.
+struct BorrowedBuffers<'a> {
+    stream: &'a mut Stream,
+    _slices: std::marker::PhantomData<(&'a [u8], &'a mut [u8])>,
+}
+
+impl<'a> BorrowedBuffers<'a> {
+    fn attach(stream: &'a mut Stream, input: &'a [u8], output: &'a mut [u8]) -> Option<Self> {
+        // The Java result protocol reserves 31 bits per count.
+        let available_in = i32::try_from(input.len()).ok()?;
+        let available_out = i32::try_from(output.len()).ok()?;
+        let state = &mut stream.state;
+        state.next_in = input.as_ptr();
+        state.avail_in = available_in as u32;
+        state.next_out = output.as_mut_ptr();
+        state.avail_out = available_out as u32;
+        Some(Self {
+            stream,
+            _slices: std::marker::PhantomData,
+        })
+    }
+}
 
 impl Drop for BorrowedBuffers<'_> {
     fn drop(&mut self) {
-        let state = &mut self.0.state;
+        let state = &mut self.stream.state;
         state.next_in = ptr::null();
         state.next_out = ptr::null_mut();
         state.avail_in = 0;
@@ -138,18 +161,12 @@ impl Stream {
     }
 
     fn step(&mut self, input: &[u8], mut output: Vec<u8>, flush: i32, params: i32) -> Step {
-        // Java packs each count into 31 bits. Check before narrowing to uInt.
-        if input.len() > i32::MAX as usize || output.len() > i32::MAX as usize {
-            return Step::invalid();
-        }
         let set_params = !self.inflate && params & 1 != 0;
-        let buffers = BorrowedBuffers(self);
-        let state = &mut *buffers.0.state;
-        state.next_in = input.as_ptr();
-        state.avail_in = input.len() as u32;
-        state.next_out = output.as_mut_ptr();
-        state.avail_out = output.len() as u32;
-        let code = match buffers.0.codec() {
+        let output_len = output.len();
+        let Some(buffers) = BorrowedBuffers::attach(self, input, &mut output) else {
+            return Step::invalid();
+        };
+        let code = match buffers.stream.codec() {
             // SAFETY: The input slice and exclusively owned output have disjoint
             // storage, remain live and cover both checked lengths until detach.
             Some(Codec::Inflate(stream)) => unsafe {
@@ -165,10 +182,14 @@ impl Stream {
                 }),
             None => ReturnCode::StreamError,
         };
-        let Some(mut read) = input.len().checked_sub(buffers.0.state.avail_in as usize) else {
+        let Some(mut read) = input
+            .len()
+            .checked_sub(buffers.stream.state.avail_in as usize)
+        else {
             return Step::invalid();
         };
-        let Some(mut written) = output.len().checked_sub(buffers.0.state.avail_out as usize) else {
+        let Some(mut written) = output_len.checked_sub(buffers.stream.state.avail_out as usize)
+        else {
             return Step::invalid();
         };
         drop(buffers);
@@ -664,6 +685,32 @@ mod tests {
         assert_eq!((encoder.state.avail_in, encoder.state.avail_out), (0, 0));
         let done = encoder.step(b"input", vec![0; 32], DeflateFlush::Finish as i32, 0);
         assert_eq!(done.packed >> 62, 1);
+    }
+
+    #[test]
+    fn corrupt_input_detaches_buffers_before_reset_on_another_thread() {
+        let mut decoder = Stream::new(true, 0, 0, false).unwrap();
+        let failed = decoder.step(&[0x78, 0], vec![0; 32], 0, 0);
+        assert_eq!(failed.status, ReturnCode::DataError as i32);
+        assert!(decoder.state.next_in.is_null() && decoder.state.next_out.is_null());
+        assert_eq!((decoder.state.avail_in, decoder.state.avail_out), (0, 0));
+        let diagnostic = decoder.message().unwrap();
+        let mut decoder = std::thread::spawn(move || {
+            assert_eq!(decoder.reset(), ReturnCode::Ok as i32);
+            assert!(decoder.message().is_none());
+            decoder
+        })
+        .join()
+        .unwrap();
+        assert_eq!(
+            String::from_utf16(&diagnostic).unwrap(),
+            "incorrect header check"
+        );
+        let mut encoder = Stream::new(false, 6, 0, false).unwrap();
+        let data = encoder.step(b"after reset", vec![0; 64], DeflateFlush::Finish as i32, 0);
+        let done = decoder.step(&data.output, vec![0; 32], 0, 0);
+        assert_eq!(done.packed >> 62, 1);
+        assert_eq!(done.output, b"after reset");
     }
 
     #[test]

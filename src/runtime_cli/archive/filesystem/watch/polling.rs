@@ -321,6 +321,11 @@ impl Service {
     pub(super) fn action(&mut self, id: i32, action: i32) -> i32 {
         let mut state = self.shared.state.lock_unpoisoned();
         if state.closed {
+            // Windows uses native-provider ordering. Elsewhere an invalid
+            // modifier wins, then WatchRegister checks closure unconditionally.
+            if !cfg!(windows) && action == op::CHECK_OPEN && id == op::BEFORE_MODIFIERS {
+                return 0;
+            }
             return if matches!(action, op::POLL | op::CHECK_OPEN) {
                 op::CLOSED
             } else {
@@ -328,6 +333,7 @@ impl Service {
             };
         }
         match action {
+            op::CHECK_OPEN => return 0,
             op::SUPPORTS_TREE => return i32::from(cfg!(windows)),
             op::CLOSE => {
                 state.closed = true;
@@ -455,6 +461,7 @@ mod tests {
         );
         let loc = location(root.path(), ".");
         let id = service.register(loc.clone(), op::CREATE, 10).unwrap();
+        assert_eq!(service.action(op::BEFORE_MODIFIERS, op::CHECK_OPEN), 0);
         for (hint, seconds) in [(op::POLL_LOW, 30), (op::POLL_MEDIUM, 10), (0, 2)] {
             assert_eq!(service.register(loc.clone(), op::CREATE | hint, 10), Ok(id));
             let state = service.shared.state.lock_unpoisoned();
@@ -533,6 +540,11 @@ mod tests {
         }
         service.action(0, op::CLOSE);
         assert_eq!(service.action(0, op::POLL), op::CLOSED);
+        assert_eq!(service.action(0, op::CHECK_OPEN), op::CLOSED);
+        assert_eq!(
+            service.action(op::BEFORE_MODIFIERS, op::CHECK_OPEN),
+            if cfg!(windows) { op::CLOSED } else { 0 }
+        );
         service.worker.take().unwrap().join().unwrap();
     }
 
@@ -584,6 +596,7 @@ mod tests {
         let base = root.path();
         fs::create_dir_all(base.join("a/b")).unwrap();
         fs::write(base.join("a/b/old"), "").unwrap();
+        #[cfg(unix)]
         symlink("../..", base.join("a/b/loop")).unwrap();
         let mut service = Service::new().unwrap();
         let loc = location(base, ".");

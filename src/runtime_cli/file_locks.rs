@@ -170,8 +170,6 @@ fn contention(error: &io::Error) -> bool {
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn change_lock(file: &File, range: Range, mode: Mode) -> io::Result<()> {
-    use std::os::fd::AsRawFd;
-
     // SAFETY: flock holds integers only. Zero also sets the required OFD pid.
     let mut request: libc::flock = unsafe { std::mem::zeroed() };
     request.l_whence = libc::SEEK_SET as _;
@@ -188,13 +186,23 @@ fn change_lock(file: &File, range: Range, mode: Mode) -> io::Result<()> {
         Mode::Exclusive => libc::F_WRLCK,
         Mode::Unlock => libc::F_UNLCK,
     } as _;
-    // SAFETY: fcntl reads the initialized flock only for the duration of the call.
     // OFD locks conflict with native process locks and isolate distinct opens
     // of the same file within the Wasmtime host process.
-    if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &raw mut request) } < 0 {
-        Err(io::Error::last_os_error())
-    } else {
+    #[cfg(target_os = "linux")]
+    {
+        use nix::fcntl::{FcntlArg, fcntl};
+        fcntl(file, FcntlArg::F_OFD_SETLK(&request))?;
         Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        // SAFETY: fcntl reads the initialized flock only for the duration of the call.
+        if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &raw mut request) } < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -236,4 +244,20 @@ pub(super) fn link(linker: &mut Linker<HostState>) -> Result<()> {
         Ok((state.file_locks.close(&file.file),))
     })?;
     Ok(())
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+#[test]
+fn independent_opens_conflict_only_for_overlapping_exclusive_ranges() -> io::Result<()> {
+    let file = tempfile::NamedTempFile::new()?;
+    let first = file.as_file();
+    let second = file.reopen()?;
+    let range = Range::new(4, 3).unwrap();
+    change_lock(first, range, Mode::Shared)?;
+    change_lock(&second, range, Mode::Shared)?;
+    change_lock(&second, Range::new(7, 1).unwrap(), Mode::Exclusive)?;
+    let error = change_lock(&second, Range::new(6, 1).unwrap(), Mode::Exclusive).unwrap_err();
+    assert!(contention(&error));
+    change_lock(first, range, Mode::Unlock)?;
+    change_lock(&second, range, Mode::Exclusive)
 }

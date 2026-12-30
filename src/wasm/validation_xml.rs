@@ -172,6 +172,94 @@ impl Settings {
     }
 }
 
+// Use the same byte interpretation for discovery and factory creation.
+// A malformed sequence must not become a replacement character in a rule.
+pub(super) fn decode_descriptor(bytes: &[u8], release: u16) -> Option<std::borrow::Cow<'_, str>> {
+    use encoding_rs::{Encoding, UTF_8, UTF_16BE, UTF_16LE};
+    let (encoding, skip) = Encoding::for_bom(bytes).unwrap_or_else(|| match bytes {
+        [0, b'<', 0, b'?', ..] => (UTF_16BE, 0),
+        [b'<', 0, b'?', 0, ..] => (UTF_16LE, 0),
+        _ => (UTF_8, 0),
+    });
+    let bytes = &bytes[skip..];
+    // Only UTF-16 requires decoding before looking at the declaration.
+    let wide = if encoding != UTF_8 {
+        Some(encoding.decode_without_bom_handling_and_without_replacement(bytes)?)
+    } else {
+        None
+    };
+    let header = wide.as_deref().map_or(bytes, str::as_bytes);
+    if header.starts_with(b"<?xml") && header.get(5).is_some_and(u8::is_ascii_whitespace) {
+        let end = header.windows(2).position(|w| w == b"?>")? + 2;
+        if let Some(label) = super::deployment_xml::declaration_label(&header[..end]).ok()? {
+            let declared = encoding_rs::java::for_label(label.as_bytes(), release)?;
+            if wide.is_some() {
+                if declared.name() != "UTF-16" && declared.name() != encoding.name() {
+                    return None;
+                }
+            } else {
+                if (skip != 0 && declared != UTF_8)
+                    || declared.name().contains("UTF-16")
+                    || declared.name().contains("UTF-32")
+                {
+                    return None;
+                }
+                return declared.decode_without_bom_handling_and_without_replacement(bytes);
+            }
+        }
+    }
+    wide.or_else(|| UTF_8.decode_without_bom_handling_and_without_replacement(bytes))
+}
+
+#[test]
+fn descriptor_encodings() {
+    fn decode_descriptor(bytes: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
+        super::validation_xml::decode_descriptor(bytes, 25)
+    }
+    let sjis = b"<?xml version='1.0' encoding='Shift_JIS'?><a>\x93\xfa\x96\x7b</a>";
+    assert!(decode_descriptor(sjis).unwrap().contains("日本"));
+    let text = "<?xml version=\"1.0\"?><message>日本語🌐</message>";
+    assert!(matches!(
+        decode_descriptor(text.as_bytes()),
+        Some(std::borrow::Cow::Borrowed(_))
+    ));
+    for little in [true, false] {
+        let mut bytes = Vec::new();
+        for unit in text.encode_utf16() {
+            bytes.extend(if little {
+                unit.to_le_bytes()
+            } else {
+                unit.to_be_bytes()
+            });
+        }
+        assert_eq!(decode_descriptor(&bytes).as_deref(), Some(text));
+        let mut marked = if little {
+            vec![0xff, 0xfe]
+        } else {
+            vec![0xfe, 0xff]
+        };
+        marked.extend(bytes);
+        assert_eq!(decode_descriptor(&marked).as_deref(), Some(text));
+        marked.pop();
+        assert!(decode_descriptor(&marked).is_none());
+    }
+    assert!(decode_descriptor(b"\xfe\xff\xd8\x00").is_none());
+    assert!(decode_descriptor(b"<\xff>").is_none());
+    for (label, accepted) in [
+        ("UTF-8", [true, false, false]),
+        ("UTF-16", [false, true, true]),
+        ("UTF-16BE", [false, true, false]),
+        ("UTF-16LE", [false, false, true]),
+    ] {
+        let doc = format!("<?xml version='1.0' encoding='{label}'?><a/>");
+        let be: Vec<_> = doc.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let le: Vec<_> = doc.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        for (bytes, valid) in [doc.as_bytes(), &be, &le].into_iter().zip(accepted) {
+            assert_eq!(decode_descriptor(bytes).is_some(), valid, "{label}");
+        }
+    }
+}
+
 // Invalid XML is reported when the Java application asks to use it.
 // ignoreXmlConfiguration() must still be able to create a factory.
 pub(super) fn read<R: Read + Seek>(archive: &mut BinaryArchive<R>) -> Result<Option<Settings>> {
@@ -186,7 +274,9 @@ pub(super) fn read<R: Read + Seek>(archive: &mut BinaryArchive<R>) -> Result<Opt
         return Ok(None);
     };
     let bytes = archive.read_resource(*entry)?.0;
-    let mut settings = std::str::from_utf8(&bytes).ok().and_then(Settings::parse);
+    let mut settings = decode_descriptor(&bytes, archive.target_release())
+        .as_deref()
+        .and_then(Settings::parse);
     if let Some(spec) = &mut settings
         && !spec.mappings.is_empty()
     {

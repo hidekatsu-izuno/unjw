@@ -23,8 +23,8 @@ for probe in "${probes[@]}"; do
         mkdir -p "$work/$probe/META-INF/services"
         echo 'JakartaWebSocketProbe$NullProvider' >"$work/$probe/META-INF/services/jakarta.websocket.ContainerProvider"
         jar uf "$work/app.jar" -C "$work/$probe" META-INF/services
-        java -cp "$work/app.jar:$classpath" "$probe" >"$work/expected"
-        target/debug/unjw run --java-version 25 "$work/app.jar" >"$work/actual"
+        java -cp "$work/app.jar:$classpath" "$probe" provider >"$work/expected"
+        target/debug/unjw run --java-version 25 "$work/app.jar" -- provider >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (service provider)"
     fi

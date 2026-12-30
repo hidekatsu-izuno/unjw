@@ -2564,6 +2564,7 @@ dependencies = [
  "libm",
  "lz4_flex",
  "memchr",
+ "nix",
  "openssl",
  "openssl-sys",
  "png",

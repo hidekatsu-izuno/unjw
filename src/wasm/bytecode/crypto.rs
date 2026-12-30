@@ -3,6 +3,7 @@
 mod alternate_names;
 mod anchor;
 mod big_decimal;
+pub(super) mod float16;
 mod big_integer;
 mod cert_details;
 pub(super) mod cert_path;
@@ -115,6 +116,7 @@ pub(super) enum Class {
     MgfParameterSpec,
     InvalidKeySpec,
     BigDecimal,
+    Float16,
     MathContext,
     RoundingMode,
     BigInteger,
@@ -576,6 +578,7 @@ impl Class {
         MgfParameterSpec,
         InvalidKeySpec,
         BigDecimal,
+        Float16,
         MathContext,
         RoundingMode,
         BigInteger,
@@ -1031,6 +1034,7 @@ impl Class {
             MgfParameterSpec => "java/security/spec/MGF1ParameterSpec",
             InvalidKeySpec => "java/security/spec/InvalidKeySpecException",
             BigDecimal => "java/math/BigDecimal",
+            Float16 => "jdk/incubator/vector/Float16",
             MathContext => "java/math/MathContext",
             RoundingMode => "java/math/RoundingMode",
             BigInteger => "java/math/BigInteger",
@@ -1453,7 +1457,7 @@ impl Class {
             HttpsConnection => Builtin::HttpUrlConnection,
             SecurityException => Builtin::Exception,
             DestroyFailed => Builtin::Exception,
-            BigDecimal | BigInteger => Builtin::Number,
+            BigDecimal | BigInteger | Float16 => Builtin::Number,
             SecureRandom => super::collections::random::OWNER,
             SignatureImpl => Api(Signature),
             Signature => Api(SignatureSpi),
@@ -1660,6 +1664,7 @@ impl Class {
             | SignedObject
             | KeyPair
             | MathContext
+            | Float16
             | X509CertPath
             | DomainLoadStoreParameter
             | TrustedCertificateEntry
@@ -1733,7 +1738,7 @@ impl Class {
             AsymmetricKey => &[Api(Key), Api(DerEncodable)],
             PublicKey if release >= 25 => &[Api(AsymmetricKey)],
             PublicKey => &[Api(Key)],
-            BigDecimal | BigInteger => &[Api(Comparable)],
+            BigDecimal | BigInteger | Float16 => &[Api(Comparable)],
             MathContext => &[Builtin::Serializable],
             PublicKeyImpl => &[Api(PublicKey)],
             DsaGenParameterSpec | RsaKeyGenParameterSpec | EdDsaParameterSpec => &[Api(AlgorithmParameterSpec)],
@@ -1890,6 +1895,7 @@ impl Class {
             }
             PssParameterSpec => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, ValType::I32],
             BigDecimal => &[EXTERN, ValType::I32],
+            Float16 => &[ValType::I32],
             MathContext => math_context::FIELDS,
             SecureRandom => random::FIELDS,
             DrbgInstantiation => &[ValType::I32, PAYLOAD, PAYLOAD],
@@ -2172,6 +2178,7 @@ enum Op {
     Random(random::Method),
     Drbg(drbg::Method),
     BigDecimal(big_decimal::Op),
+    Half(float16::Op),
     MathContext(math_context::Op),
     BigInteger(big_integer::Op),
     InterfaceSpecs(interface_specs::Op),
@@ -2288,6 +2295,9 @@ impl Method {
                     op: Op::DigestSpi(digest),
                     flags: digest.access(),
                 });
+            }
+            if let Some(half) = float16::Op::operation(class, name, descriptor) {
+                return Some(Self { op: Op::Half(half), flags: half.flags() });
             }
             if let Some(decimal) = big_decimal::Op::find(class, name, descriptor) {
                 return Some(Self {
@@ -2551,6 +2561,7 @@ impl Method {
     pub fn signatures(class: Class) -> impl Iterator<Item = (&'static str, &'static str)> {
         Self::operation_signatures(class)
             .chain(big_decimal::Op::operation_signatures(class))
+            .chain(float16::Op::operation_signatures(class))
             .chain(digest::Op::operation_signatures(class))
             .chain(math_context::Op::operation_signatures(class))
             .chain(big_integer::Op::operation_signatures(class))
@@ -2604,6 +2615,7 @@ impl Method {
         match self.op {
             Op::Jsse(jsse::Op::HttpsSession) => 12,
             Op::Drbg(_) => 9,
+            Op::Half(_) => 24,
             Op::Random(method) => method.since(),
             Op::KeyEntry(trust::key_entry::Method::StoreAttributes | trust::key_entry::Method::SpiAttributes) => 18,
             Op::KeyEntry(trust::key_entry::Method::SpiProbe) => 9,
@@ -2666,6 +2678,7 @@ impl Method {
         match self.op {
             Op::DigestSpi(op) => locals.extend(op.emit(class, linker, &mut code)?),
             Op::BigDecimal(op) => locals.extend(op.emit(class, linker, &mut code)?),
+            Op::Half(op) => locals.extend(op.emit(class, linker, &mut code)?),
             Op::MathContext(op) => locals.extend(op.emit(class, linker, &mut code)?),
             Op::BigInteger(op) => locals.extend(op.emit(class, owner, linker, &mut code)?),
             Op::Cipher(op) => locals.extend(op.emit(class, owner, linker, &mut code)?),

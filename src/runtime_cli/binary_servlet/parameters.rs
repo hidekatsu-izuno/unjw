@@ -80,7 +80,10 @@ enum State {
 }
 
 #[derive(Default)]
-struct Parsed {
+pub(in crate::runtime_cli) struct Parsed {
+    // Only form values whose wire representation differs need an override.
+    // Positions include any servlet query prefix for this parameter.
+    raw_form: Option<Box<std::collections::HashMap<(usize, usize), String>>>,
     values: IndexMap<String, Vec<String>>,
     count: usize,
     // A servlet filter may have parsed the combined request before REST dispatch.
@@ -195,6 +198,42 @@ impl RequestParameters {
 
 impl Parsed {
     fn read(&mut self, bytes: &[u8], charset: TextEncoding) -> std::result::Result<(), Failure> {
+        self.read_pairs(bytes, charset, false)
+    }
+
+    pub(in crate::runtime_cli) fn form_values<'a>(
+        &'a self,
+        name: &str,
+        encoded: bool,
+    ) -> impl Iterator<Item = &'a String> {
+        self.values
+            .get_full(name)
+            .into_iter()
+            .flat_map(move |(index, _, values)| {
+                let start = self.form_start.get(index).copied().unwrap_or(0);
+                values[start..]
+                    .iter()
+                    .enumerate()
+                    .map(move |(offset, value)| {
+                        if encoded
+                            && let Some(raw) = self
+                                .raw_form
+                                .as_ref()
+                                .and_then(|map| map.get(&(index, start + offset)))
+                        {
+                            return raw;
+                        }
+                        value
+                    })
+            })
+    }
+
+    fn read_pairs(
+        &mut self,
+        bytes: &[u8],
+        charset: TextEncoding,
+        preserve: bool,
+    ) -> std::result::Result<(), Failure> {
         for pair in bytes
             .split(|&byte| byte == b'&')
             .filter(|pair| !pair.is_empty())
@@ -211,8 +250,22 @@ impl Parsed {
                 return Err(Failure::Limit);
             }
             let name = decode_component(name, charset).ok_or(Failure::Invalid)?;
-            let value = decode_component(value, charset).ok_or(Failure::Invalid)?;
-            self.values.entry(name).or_default().push(value);
+            let decoded = decode_component(value, charset).ok_or(Failure::Invalid)?;
+            let entry = self.values.entry(name);
+            let index = entry.index();
+            let values = entry.or_default();
+            if preserve && value.iter().any(|b| matches!(b, b'+' | b'%')) {
+                // Escapes are ASCII octets even for a non-UTF-8 form.
+                let raw = if value.is_ascii() {
+                    String::from_utf8_lossy(value).into_owned()
+                } else {
+                    charset.decode(value).into_owned()
+                };
+                self.raw_form
+                    .get_or_insert_with(Default::default)
+                    .insert((index, values.len()), raw);
+            }
+            values.push(decoded);
         }
         Ok(())
     }
@@ -223,10 +276,11 @@ impl Parsed {
 pub(in crate::runtime_cli) fn urlencoded_form(
     bytes: &[u8],
     charset: TextEncoding,
-) -> Option<IndexMap<String, Vec<String>>> {
+    preserve: bool,
+) -> Option<Parsed> {
     let mut parsed = Parsed::default();
-    parsed.read(bytes, charset).ok()?;
-    Some(parsed.values)
+    parsed.read_pairs(bytes, charset, preserve).ok()?;
+    Some(parsed)
 }
 
 fn decode_component(bytes: &[u8], charset: TextEncoding) -> Option<String> {
@@ -265,6 +319,7 @@ pub(super) fn rest_form(
     caller: &mut Caller<'_, Host>,
     token: i64,
     name: Option<&str>,
+    encoded: bool,
 ) -> Result<Option<Vec<u16>>> {
     if !active(caller, token).is_some_and(|exchange| is_form(exchange)) {
         return Ok(None);
@@ -279,9 +334,7 @@ pub(super) fn rest_form(
     let Some(name) = name else {
         return Ok(Some(Vec::new()));
     };
-    let value = parsed.values.get_full(name).and_then(|(index, _, values)| {
-        values.get(parsed.form_start.get(index).copied().unwrap_or(0))
-    });
+    let value = parsed.form_values(name, encoded).next();
     Ok(value.map(|v| v.encode_utf16().collect()))
 }
 
@@ -378,12 +431,13 @@ fn parse_request(caller: &mut Caller<'_, Host>, token: i64, rest: bool) -> Resul
     // Reading the body can run guest completion callbacks. Mark the state
     // before releasing the exchange borrow so a callback cannot parse it again.
     exchange.parameters_state.state = State::Reading;
+    let preserve = rest || caller.data().routing.has_rest_resources;
     let result = if too_large {
         Err(Failure::Limit)
     } else {
         match read_all(caller, token, MAX_POST_BYTES + 1)? {
             Some(bytes) if bytes.len() <= MAX_POST_BYTES as usize => {
-                parsed.read(&bytes, charset).map(|()| parsed)
+                parsed.read_pairs(&bytes, charset, preserve).map(|()| parsed)
             }
             Some(_) => Err(Failure::Limit),
             None => Err(Failure::Io),
@@ -581,6 +635,80 @@ pub(in crate::runtime_cli) fn query_pairs<'a>(query: &'a str, name: &'a str) -> 
         })
 }
 
+// Reuse the selected route's captures. Canonicalization has already validated
+// the path. Retain the original spelling of escapes, including hex case.
+pub(in crate::runtime_cli) fn encoded_tail(path: &str, prefix: &str) -> String {
+    let mut parts = Vec::new();
+    for segment in path.split('/') {
+        let piece = segment.split(';').next().unwrap_or_default();
+        match piece {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            _ => parts.push(piece),
+        }
+    }
+    let skip = prefix.split('/').filter(|part| !part.is_empty()).count();
+    let mut tail = String::new();
+    for part in parts.into_iter().skip(skip) {
+        tail.push('/');
+        tail.push_str(part);
+    }
+    tail
+}
+
+// Percent escapes each represent one byte in the decoded UTF-8 path.
+// Never split a multibyte character or normalize the escape spelling.
+pub(in crate::runtime_cli) fn encoded_span(raw: &str, before: usize, size: usize) -> Option<&str> {
+    let mut offset = 0;
+    let mut advance = |count: usize| -> Option<usize> {
+        for _ in 0..count {
+            offset += if *raw.as_bytes().get(offset)? == b'%' {
+                3
+            } else {
+                1
+            };
+        }
+        Some(offset)
+    };
+    let from = advance(before)?;
+    let to = advance(size)?;
+    raw.get(from..to)
+}
+
+pub(super) fn encoded_path(exchange: &Exchange, start: i32, end: i32) -> Option<String> {
+    let path = exchange.request_path();
+    let raw = encoded_tail(path.relative_uri(), &path.servlet_path);
+    let start = usize::try_from(start).ok()?;
+    if end == -1 {
+        return raw.split('/').nth(start).map(str::to_owned);
+    }
+    let end = usize::try_from(end).ok()?;
+    let decoded = path.path_info.as_deref()?;
+    encoded_group(&raw, decoded, start, end).map(str::to_owned)
+}
+
+fn encoded_group<'a>(raw: &'a str, decoded: &str, start: usize, end: usize) -> Option<&'a str> {
+    let mut units = 0;
+    let mut from = None;
+    // java.util.regex.Matcher supplies UTF-16 indices, including the leading slash.
+    for (offset, ch) in decoded
+        .char_indices()
+        .chain(std::iter::once((decoded.len(), '\0')))
+    {
+        if units == start {
+            from = Some(offset);
+        }
+        if units == end {
+            let from = from?;
+            return encoded_span(raw, from, offset - from);
+        }
+        units += ch.len_utf16();
+    }
+    None
+}
+
 // Split before decoding. Escaped semicolons and equals signs are data,
 // and a literal plus in a path segment is not a form-encoded space.
 pub(super) fn matrix_values<'a>(
@@ -640,18 +768,14 @@ fn rest_values(exchange: &Exchange, mode: i32, name: &str) -> Vec<String> {
                 .map(Cow::into_owned)
                 .collect()
         }
-        abi::REST_FORM_VALUES => {
+        abi::REST_FORM_VALUES | abi::REST_ENCODED_FORM_VALUES => {
             let State::Complete(Ok(parsed)) = &exchange.parameters_state.state else {
                 return vec![];
             };
             parsed
-                .values
-                .get_full(name)
-                .map(|(index, _, values)| {
-                    let start = parsed.form_start.get(index).copied().unwrap_or(0);
-                    values[start..].to_vec()
-                })
-                .unwrap_or_default()
+                .form_values(name, mode == abi::REST_ENCODED_FORM_VALUES)
+                .cloned()
+                .collect()
         }
         abi::REST_HEADER_VALUES => header_values(&exchange.request_headers, name).collect(),
         abi::REST_COOKIE_VALUES => cookie_values(&exchange.request_headers, name).collect(),
@@ -1002,4 +1126,50 @@ fn parameter_view_is_lazy_and_replaced_after_multipart() {
     parameters.multipart_completed();
     assert!(parameters.view.get().is_none());
     assert!(!Arc::ptr_eq(&retained, parameters.view()));
+}
+
+#[test]
+fn rest_form_preserves_only_escaped_body_values() {
+    let mut parsed = Parsed::default();
+    assert!(
+        parsed
+            .read(b"s=query+value&x=1", TextEncoding::Utf8)
+            .is_ok()
+    );
+    parsed
+        .form_start
+        .extend(parsed.values.values().map(Vec::len));
+    assert!(
+        parsed
+            .read_pairs(b"%73=a%2bb+x&s=z&y=3&s=%26%3D", TextEncoding::Utf8, true)
+            .is_ok()
+    );
+    assert_eq!(parsed.raw_form.as_ref().unwrap().len(), 2);
+    let strings = |name: &str, encoded| {
+        parsed
+            .form_values(name, encoded)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(strings("s", false), ["a+b x", "z", "&="]);
+    assert_eq!(strings("s", true), ["a%2bb+x", "z", "%26%3D"]);
+    assert!(strings("x", true).is_empty());
+    assert_eq!(strings("y", true), ["3"]);
+    assert!(
+        urlencoded_form(b"s=a%20b", TextEncoding::Utf8, false)
+            .unwrap()
+            .raw_form
+            .is_none()
+    );
+    assert!(urlencoded_form(b"s=%XY", TextEncoding::Utf8, true).is_none());
+}
+
+#[test]
+fn rest_group_uses_utf16_offsets_and_keeps_the_original_escape_case() {
+    let raw = encoded_tail("/app;v=1/x/../%F0%9F%98%80-%e7%8c%AB%2B;extra=1", "/app");
+    let decoded = "/😀-猫+";
+    assert_eq!(encoded_group(&raw, decoded, 4, 6), Some("%e7%8c%AB%2B"));
+    assert_eq!(encoded_group(&raw, decoded, 6, 6), Some(""));
+    assert_eq!(encoded_group(&raw, decoded, 2, 4), None);
+    assert_eq!(encoded_group(&raw, decoded, 4, 7), None);
 }

@@ -95,6 +95,14 @@ public class ExtendedWatchProbe {
                 throw new AssertionError("closed watch accepted");
             } catch (ClosedWatchServiceException expected) {
                 System.out.println("closed before modifier");
+            } catch (UnsupportedOperationException expected) {
+                System.out.println("modifier before closed");
+            }
+            try {
+                dir.register(service, kinds, high);
+                throw new AssertionError("closed watch accepted valid modifier");
+            } catch (ClosedWatchServiceException expected) {
+                System.out.println("closed with valid modifier");
             }
             try {
                 dir.register(service, new WatchEvent.Kind<?>[0], custom);

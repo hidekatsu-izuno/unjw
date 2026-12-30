@@ -44,9 +44,9 @@ pub(super) fn bind(
     let values = source + 1;
     let index = source + 2;
     *next += 3;
-    if let Input::Path(capture) = binding.input {
+    if let Input::Path(capture, encoded) = binding.input {
         singleton(pool, code)?;
-        path_value(pool, code, capture)?;
+        path_value(pool, code, capture, encoded)?;
         code.op(&[0x53], 3, 0)?;
     } else {
         let (getter, key) = match &binding.input {
@@ -54,6 +54,7 @@ pub(super) fn bind(
             Input::EncodedQuery(key) => ("restEncodedQueryValues", key),
             Input::Matrix(key) => ("restMatrixValues", key),
             Input::EncodedMatrix(key) => ("restEncodedMatrixValues", key),
+            Input::EncodedForm(key) => ("restEncodedFormValues", key),
             Input::Form(key) => ("restFormValues", key),
             Input::Cookie(key) => ("restCookieValues", key),
             Input::Header(key) => ("restHeaderValues", key),

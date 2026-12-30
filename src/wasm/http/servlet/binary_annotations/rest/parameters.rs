@@ -10,6 +10,7 @@ use crate::java::{
 };
 
 pub(super) struct Parameters<'a, F> {
+    pub encoded: bool,
     pub parameter_providers: bool,
     pub release: u16,
     pub opentelemetry: bool,
@@ -84,7 +85,10 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                 parents.push((self.resolve)(parent)?);
                 current = parents.last().unwrap();
             }
-            let plan = self.construct(&bean, &parents, active)?;
+            let outer = self.encoded;
+            self.encoded |= encoded(param);
+            let plan = self.construct(&bean, &parents, active, false)?;
+            self.encoded = outer;
             active.remove(owner);
             return Ok(Binding {
                 collection: None,
@@ -172,15 +176,14 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                 bail!("unsupported REST parameter type {ty} on {path}");
             }
         };
-        let encoded = param
-            .iter()
-            .any(|a| a.descriptor == "Ljakarta/ws/rs/Encoded;");
+        let encoded = self.encoded || encoded(param);
         let input = if let Some(key) = value(param, "Ljakarta/ws/rs/PathParam;")? {
             Input::Path(
                 *self
                     .variables
                     .get(&key)
                     .with_context(|| format!("unbound path parameter {key} on {path}"))?,
+                encoded,
             )
         } else if let Some(key) = value(param, "Ljakarta/ws/rs/QueryParam;")? {
             if encoded {
@@ -197,7 +200,11 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
         } else if let Some(key) = value(param, "Ljakarta/ws/rs/CookieParam;")? {
             Input::Cookie(key)
         } else if let Some(key) = value(param, "Ljakarta/ws/rs/FormParam;")? {
-            Input::Form(key)
+            if encoded {
+                Input::EncodedForm(key)
+            } else {
+                Input::Form(key)
+            }
         } else if let Some(key) = value(param, "Ljakarta/ws/rs/HeaderParam;")? {
             Input::Header(key)
         } else {
@@ -216,18 +223,31 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
         bean: &ClassFile,
         parents: &[ClassFile],
         active: &mut BTreeSet<String>,
+        allow_instance: bool,
     ) -> Result<Construction> {
         let owner = &bean.name;
         ensure!(
             bean.access & (PUBLIC | ABSTRACT | INTERFACE) == PUBLIC,
             "invalid REST bean class {owner}"
         );
-        let (ctor, types, attrs) = crate::wasm::archive_runtime::rest::constructor(bean)?;
+        let constructor = crate::wasm::archive_runtime::rest::optional_constructor(bean)?;
+        ensure!(allow_instance || constructor.is_some(), "no injectable public REST constructor for {owner}");
+        let outer = self.encoded;
+        self.encoded |= !bean
+            .runtime_annotations(|d| d == "Ljakarta/ws/rs/Encoded;")?
+            .is_empty();
+        let class_default = self.encoded;
         let mut arguments = Vec::new();
-        let generic = formals(ctor);
-        for (i, (ty, param)) in types.into_iter().zip(attrs).enumerate() {
-            arguments.push(self.bind(ty, generic.get(i), &param, active)?);
+        let mut descriptor = String::new();
+        if let Some((ctor, types, attrs)) = constructor {
+            self.encoded |= encoded(&bean.runtime_member_annotations(&ctor.name, &ctor.descriptor, false)?);
+            descriptor = ctor.descriptor.clone();
+            let generic = formals(ctor);
+            for (i, (ty, param)) in types.into_iter().zip(attrs).enumerate() {
+                arguments.push(self.bind(ty, generic.get(i), &param, active)?);
+            }
         }
+        self.encoded = class_default;
         let mut members = Vec::new();
         for class in parents
             .iter()
@@ -290,9 +310,10 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                 });
             }
         }
+        self.encoded = outer;
         Ok(Construction {
             class: owner.clone(),
-            descriptor: ctor.descriptor.clone(),
+            descriptor,
             arguments,
             members,
         })

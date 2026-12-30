@@ -2,7 +2,7 @@
 //! defined only by a subtype, link public JavaBeans accessors by name and
 //! guard each call by the actual receiver type.
 use super::*;
-use crate::java::classfile::{MethodRef, SYNTHETIC};
+use crate::java::classfile::{INTERFACE, MethodRef, SYNTHETIC};
 use crate::wasm::bytecode::{
     bean_validation::index::{self, CURRENT, TEMP},
     exceptions,
@@ -56,7 +56,46 @@ impl GetterIndex {
                     );
                 }
             }
+            // Insert components last so that name() takes precedence over
+            // getName(). Match descriptors as well as names to skip bridges.
+            if let Some(components) = file.record_components() {
+                let slots: HashMap<_, _> = components
+                    .iter()
+                    .map(|c| (c.name.as_str(), c.descriptor.as_str()))
+                    .collect();
+                for method in &file.methods {
+                    if method.access & (PUBLIC | STATIC | SYNTHETIC) != PUBLIC {
+                        continue;
+                    }
+                    let Some(ty) = method.descriptor.strip_prefix("()") else {
+                        continue;
+                    };
+                    if slots.get(method.name.as_str()) == Some(&ty) {
+                        result
+                            .accessors
+                            .entry(method.name.clone())
+                            .or_default()
+                            .insert(
+                                file.name.clone(),
+                                MethodRef {
+                                    class: file.name.clone(),
+                                    name: method.name.clone(),
+                                    descriptor: method.descriptor.clone(),
+                                },
+                            );
+                    }
+                }
+            }
         });
+        // The SDK parent is absent from the application's classfile edges.
+        // Object-typed properties must still reach application records.
+        if result.children.contains_key("java/lang/Record") {
+            result
+                .children
+                .entry("java/lang/Object".into())
+                .or_default()
+                .push("java/lang/Record".into());
+        }
         let result = Rc::new(result);
         l.classes.validation_getters = Some(result.clone());
         result
@@ -177,15 +216,27 @@ impl Property {
                     direct = false;
                     continue;
                 };
-                if let Some(method) = getter(owner, name, l) {
+                if let Some((method, interface)) = getter(owner, name, l) {
+                    // A record may implement an interface with getX() while
+                    // defining a distinct component x(). Virtual dispatch
+                    // alone only considers overrides of the same method.
+                    if interface {
+                        candidates(owner, name, l, &mut methods, true);
+                        direct &= methods.is_empty();
+                    }
                     methods.push(method);
                 } else {
                     direct = false;
-                    candidates(owner, name, l, &mut methods);
+                    candidates(owner, name, l, &mut methods, false);
                 }
             }
             if methods.is_empty() && map.is_none() {
                 return None;
+            }
+            // An Object-typed result may reach the same record through
+            // both its interface and its superclass.
+            if !direct {
+                methods.sort_by_key(|m| m.name != *name);
             }
             types = methods
                 .iter()
@@ -326,6 +377,7 @@ fn candidates<R: Read + Seek>(
     name: &str,
     l: &mut Linker<R>,
     methods: &mut Vec<MethodRef>,
+    components_only: bool,
 ) {
     let graph = GetterIndex::build(l);
     if !graph.accessors.contains_key(name) {
@@ -338,8 +390,16 @@ fn candidates<R: Read + Seek>(
         if !seen.insert(base.clone()) {
             continue;
         }
+        let candidate = if components_only {
+            graph.accessors[name]
+                .get(&base)
+                .filter(|m| m.name == name)
+                .cloned()
+        } else {
+            graph.inherited(&base, name)
+        };
         if base != owner
-            && let Some(method) = graph.inherited(&base, name)
+            && let Some(method) = candidate
         {
             if linked.insert(method.clone()) {
                 methods.push(method);
@@ -353,7 +413,11 @@ fn candidates<R: Read + Seek>(
     }
 }
 
-fn getter<R: Read + Seek>(owner: &str, property: &str, l: &mut Linker<R>) -> Option<MethodRef> {
+fn getter<R: Read + Seek>(
+    owner: &str,
+    property: &str,
+    l: &mut Linker<R>,
+) -> Option<(MethodRef, bool)> {
     let mut pending = VecDeque::from([owner.to_owned()]);
     let mut seen = HashSet::new();
     while let Some(name) = pending.pop_front() {
@@ -363,20 +427,33 @@ fn getter<R: Read + Seek>(owner: &str, property: &str, l: &mut Linker<R>) -> Opt
         let Some(file) = l.classes.bean_file(&name) else {
             continue;
         };
-        if let Some(method) = file
-            .methods
-            .iter()
-            .filter(|m| {
+        let component = file
+            .record_components()
+            .and_then(|items| items.iter().find(|item| item.name == property));
+        let accessor = component.and_then(|item| {
+            file.methods.iter().find(|m| {
                 m.access & (PUBLIC | STATIC | SYNTHETIC) == PUBLIC
-                    && index::property(&m.name, &m.descriptor).as_deref() == Some(property)
+                    && m.name == item.name
+                    && m.descriptor.strip_prefix("()") == Some(item.descriptor.as_str())
             })
-            .min_by_key(|m| !m.name.starts_with("is"))
-        {
-            return Some(MethodRef {
-                class: name,
-                name: method.name.clone(),
-                descriptor: method.descriptor.clone(),
-            });
+        });
+        if let Some(method) = accessor.or_else(|| {
+            file.methods
+                .iter()
+                .filter(|m| {
+                    m.access & (PUBLIC | STATIC | SYNTHETIC) == PUBLIC
+                        && index::property(&m.name, &m.descriptor).as_deref() == Some(property)
+                })
+                .min_by_key(|m| !m.name.starts_with("is"))
+        }) {
+            return Some((
+                MethodRef {
+                    class: name,
+                    name: method.name.clone(),
+                    descriptor: method.descriptor.clone(),
+                },
+                file.access & INTERFACE != 0,
+            ));
         }
         pending.extend(file.super_class.iter().chain(&file.interfaces).cloned());
     }

@@ -17,7 +17,7 @@ struct Call {
     method: Method,
     uri: Uri,
     headers: HeaderMap,
-    body: Vec<u8>,
+    body: Bytes,
     reply: oneshot::Sender<Reply>,
 }
 
@@ -28,7 +28,9 @@ impl Endpoint {
     ) -> std::io::Result<Response<WasiBody>> {
         let (parts, body) = req.into_parts();
         let body = match http_body_util::Limited::new(body, self.1).collect().await {
-            Ok(data) => data.to_bytes().to_vec(),
+            // Keep Hyper's single chunk or the coalesced allocation through
+            // dispatch. A second full copy per queued request is unnecessary.
+            Ok(data) => data.to_bytes(),
             Err(error) => {
                 let status = if error.is::<http_body_util::LengthLimitError>() {
                     StatusCode::PAYLOAD_TOO_LARGE
@@ -105,7 +107,7 @@ pub(in crate::runtime_cli) struct Exchange {
     pub(in crate::runtime_cli) method: Method,
     pub(in crate::runtime_cli) uri: Uri,
     pub(in crate::runtime_cli) headers: HeaderMap,
-    pub(in crate::runtime_cli) body: Vec<u8>,
+    pub(in crate::runtime_cli) body: Bytes,
     pub(in crate::runtime_cli) matched_template: Option<(std::sync::Arc<[String]>, usize, usize)>,
     pub(in crate::runtime_cli) path_variables: Vec<(String,String,Option<String>)>,
     pub(in crate::runtime_cli) arguments: Vec<(i32, BoundValue)>,

@@ -1583,6 +1583,16 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
     )?;
     linker.func_wrap(
         abi::MODULE,
+        Import::RestEncodedPath.name(),
+        |mut caller: Caller<'_, Host>, token: i64, start: i32, end: i32, template: GuestArray| {
+            active(&mut caller, token)
+                .and_then(|exchange| parameters::encoded_path(exchange, start, end))
+                .map(|raw| char_array(&mut caller, &template, raw.encode_utf16()))
+                .transpose()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::RestResourceIndex.name(),
         |mut caller: Caller<'_, Host>,
          content: GuestArray,
@@ -1639,7 +1649,9 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
             ) && active(&mut caller, token)
                 .is_some_and(|exchange| exchange.authentication.take_challenge());
             let value = match kind {
-                abi::REST_FORM => parameters::rest_form(&mut caller, token, name.as_deref())?,
+                abi::REST_FORM | abi::REST_ENCODED_FORM => parameters::rest_form(
+                    &mut caller, token, name.as_deref(), kind == abi::REST_ENCODED_FORM,
+                )?,
                 abi::SERVLET_CONTEXT if token == 0 => {
                     let context = &caller.data().routing.context_path;
                     name.as_deref()

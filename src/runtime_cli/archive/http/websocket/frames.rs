@@ -11,11 +11,11 @@ use std::{
 
 use hyper::upgrade::Upgraded;
 use hyper_util::rt::TokioIo;
-use unjw::wasm::archive_runtime::{self as abi, Import, websocket as status};
 use tokio::{
-    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
+    io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufWriter},
     sync::{Notify, mpsc, oneshot},
 };
+use unjw::wasm::archive_runtime::{self as abi, Import, websocket as status};
 use wasmtime::{
     ArrayRef, Caller, Extern, ExternRef, Linker, OwnedRooted, Result, RootScope, Rooted,
     StoreContextMut, StructRef, TypedFunc, error::Context,
@@ -50,6 +50,7 @@ struct State {
 
 #[derive(Default)]
 struct Status {
+    idle: Option<Box<Idle>>,
     active: bool,
     demand: u64,
     event: Option<Event>,
@@ -63,6 +64,92 @@ struct Status {
     automatic_pong: Option<Vec<u8>>,
 }
 
+// Only an explicitly configured Jakarta session allocates a timer. Keep the
+// task weak so a timer cannot extend the lifetime of the guest or socket.
+struct Idle {
+    last: tokio::time::Instant,
+    identity: Arc<()>,
+    _timer: AbortOnDropJoinHandle<()>,
+}
+
+impl Status {
+    fn activity(&mut self) {
+        if let Some(idle) = &mut self.idle {
+            idle.last = tokio::time::Instant::now();
+        }
+    }
+}
+
+impl Socket {
+    fn set_idle(self: &Arc<Self>, millis: i64) {
+        use std::time::Duration;
+        let mut status = self.state.status.lock_unpoisoned();
+        if status.input_closed || status.output_closed {
+            return;
+        }
+        if millis <= 0 {
+            status.idle = None;
+            return;
+        }
+        let limit = Duration::from_millis(millis as u64);
+        let identity = Arc::new(());
+        let socket = Arc::downgrade(self);
+        let token = identity.clone();
+        let timer = runtime::spawn(async move {
+            let mut wait = limit;
+            loop {
+                // Stay within Instant's range even for Long.MAX_VALUE.
+                tokio::time::sleep(wait.min(Duration::from_secs(86400))).await;
+                let Some(socket) = socket.upgrade() else {
+                    return;
+                };
+                let (sent, done) = oneshot::channel();
+                {
+                    let mut status = socket.state.status.lock_unpoisoned();
+                    let Some(idle) = &status.idle else {
+                        return;
+                    };
+                    if status.input_closed
+                        || status.output_closed
+                        || !Arc::ptr_eq(&token, &idle.identity)
+                    {
+                        return;
+                    }
+                    wait = limit.saturating_sub(idle.last.elapsed());
+                    if !wait.is_zero() {
+                        continue;
+                    }
+                    if status.event.is_some() || status.delivering {
+                        wait = limit.min(Duration::from_secs(1));
+                        continue;
+                    }
+                    status.input_closed = true;
+                    status.output_closed = true;
+                    let _ = socket.state.writer.send(Command::ProtocolClose(1001, sent));
+                }
+                let _ = tokio::time::timeout(Duration::from_secs(1), done).await;
+                socket.tasks.lock_unpoisoned().take();
+                let mut status = socket.state.status.lock_unpoisoned();
+                if !status.aborted {
+                    // Jakarta WebSocket 2.2 §2.1.5 uses 1006 for the local
+                    // callback only. The peer receives 1001 above.
+                    status.event = Some(Event::Message(Incoming::Close(
+                        wire::ABNORMAL,
+                        "Idle timeout".into(),
+                    )));
+                    socket.state.ready.notify_waiters();
+                }
+                return;
+            }
+        });
+        status.idle = Some(Box::new(Idle {
+            last: tokio::time::Instant::now(),
+            identity,
+            _timer: timer,
+        }));
+    }
+}
+
 enum Event {
     Message(Incoming),
     Failure(i32, String),
@@ -70,6 +157,7 @@ enum Event {
 
 enum Command {
     Frame(Outbound),
+    Batch(i32, WriteCompletion),
     AutomaticPong,
     ProtocolClose(u16, oneshot::Sender<()>),
     Finish,
@@ -80,7 +168,7 @@ struct Outbound {
     last: bool,
     payload: Vec<u8>,
     data: bool,
-    task: Option<Arc<SendTask>>,
+    task: WriteCompletion,
 }
 
 pub(in crate::runtime_cli::archive) struct SendTask {
@@ -109,10 +197,21 @@ impl SendTask {
     }
 }
 
-impl Drop for Outbound {
+// Dropping queued writes or flushes on abort must wake every waiter.
+struct WriteCompletion(Option<Arc<SendTask>>);
+
+impl WriteCompletion {
+    fn finish(&mut self, result: WriteResult) {
+        if let Some(task) = self.0.take() {
+            task.set(result);
+        }
+    }
+}
+
+impl Drop for WriteCompletion {
     fn drop(&mut self) {
-        if let Some(task) = self.task.take() {
-            task.set(Err(output_closed()));
+        if self.0.is_some() {
+            self.finish(Err(output_closed()));
         }
     }
 }
@@ -138,6 +237,7 @@ impl Socket {
     pub(super) fn abort(&self) {
         {
             let mut status = self.state.status.lock_unpoisoned();
+            status.idle = None;
             status.aborted = true;
             status.input_closed = true;
             status.output_closed = true;
@@ -214,7 +314,7 @@ impl Socket {
             last,
             payload: data,
             data: data_frame,
-            task: Some(task),
+            task: WriteCompletion(Some(task)),
         }));
     }
 
@@ -235,7 +335,7 @@ impl Socket {
                 last: true,
                 payload: wire::close_payload(code, b""),
                 data: false,
-                task: None,
+                task: WriteCompletion(None),
             }));
         }
         status.output_closed = true;
@@ -258,10 +358,7 @@ impl Socket {
     }
 
     fn delivered(&self) {
-        self.state
-            .status
-            .lock_unpoisoned()
-            .delivering = false;
+        self.state.status.lock_unpoisoned().delivering = false;
         self.state.read.notify_one();
     }
 }
@@ -304,6 +401,11 @@ impl State {
             status.output_closed = true;
         } else {
             status.demand = status.demand.saturating_sub(1);
+        }
+        if status.input_closed {
+            status.idle = None;
+        } else {
+            status.activity();
         }
         status.event = Some(event);
         self.ready.notify_waiters();
@@ -369,13 +471,36 @@ async fn read_frames(mut stream: impl AsyncRead + Unpin, state: Arc<State>, repl
 }
 
 async fn write_frames(
-    mut stream: impl AsyncWrite + Unpin,
+    stream: impl AsyncWrite + Unpin,
     mut requests: mpsc::UnboundedReceiver<Command>,
     state: Arc<State>,
 ) {
+    // No allocation on the default HTTP and Jakarta paths. Serialize mode
+    // changes with frames so disabling a batch is a write barrier.
+    let mut stream = BufWriter::with_capacity(0, stream);
+    let mut batching = false;
     while let Some(command) = requests.recv().await {
         let mut frame = match command {
             Command::Frame(frame) => frame,
+            Command::Batch(mode, mut completion) => {
+                if mode != status::BATCH_ENABLE
+                    && batching
+                    && let Err(error) = stream.flush().await
+                {
+                    completion.finish(Err((status::IO, error.to_string())));
+                    state.publish(Event::Failure(status::FRAME_IO, error.to_string()));
+                    break;
+                }
+                if mode == status::BATCH_ENABLE && !batching {
+                    stream = BufWriter::with_capacity(8192, stream.into_inner());
+                    batching = true;
+                } else if mode == status::BATCH_DISABLE && batching {
+                    stream = BufWriter::with_capacity(0, stream.into_inner());
+                    batching = false;
+                }
+                completion.finish(Ok(()));
+                continue;
+            }
             Command::AutomaticPong => {
                 let mut status = state.status.lock_unpoisoned();
                 let Some(payload) = status.automatic_pong.take() else {
@@ -386,7 +511,7 @@ async fn write_frames(
                     last: true,
                     payload,
                     data: false,
-                    task: None,
+                    task: WriteCompletion(None),
                 }
             }
             Command::ProtocolClose(code, sent) => {
@@ -400,18 +525,41 @@ async fn write_frames(
                 break;
             }
         };
-        let result = wire::write(&mut stream, frame.opcode, frame.last, &mut frame.payload)
+        // Control frames flush preceding data in order, including close.
+        let result = if !batching {
+            wire::write(
+                stream.get_mut(),
+                frame.opcode,
+                frame.last,
+                &mut frame.payload,
+            )
             .await
-            .map_err(|error| (status::IO, error.to_string()));
-        if frame.data {
-            state.status.lock_unpoisoned().sent_data = false;
-        } else if frame.task.is_some() && matches!(frame.opcode, wire::PING | wire::PONG) {
-            state.status.lock_unpoisoned().sent_control = false;
+        } else if frame.data {
+            wire::write_pending(
+                &mut stream,
+                frame.opcode,
+                frame.last,
+                &mut frame.payload,
+                true,
+            )
+            .await
+        } else {
+            wire::write(&mut stream, frame.opcode, frame.last, &mut frame.payload).await
+        }
+        .map_err(|error| (status::IO, error.to_string()));
+        {
+            let mut status = state.status.lock_unpoisoned();
+            if result.is_ok() {
+                status.activity();
+            }
+            if frame.data {
+                status.sent_data = false;
+            } else if frame.task.0.is_some() && matches!(frame.opcode, wire::PING | wire::PONG) {
+                status.sent_control = false;
+            }
         }
         let error = result.as_ref().err().map(|(_, detail)| detail.clone());
-        if let Some(task) = frame.task.take() {
-            task.set(result);
-        }
+        frame.task.finish(result);
         if let Some(error) = error {
             state.publish(Event::Failure(status::FRAME_IO, error));
             break;
@@ -488,6 +636,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
     )?;
     linker.func_wrap(
         abi::MODULE,
+        Import::SetWebSocketIdle.name(),
+        |caller: Caller<'_, T>, handle: Handle, millis: i64| -> Result<()> {
+            object::<Arc<Socket>, _>(&caller, &handle)?.set_idle(millis);
+            Ok(())
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::RequestWebSocketFrames.name(),
         |caller: Caller<'_, T>, handle: Handle, amount: i64| -> Result<()> {
             if amount > 0 {
@@ -515,11 +671,28 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
         |mut caller: Caller<'_, T>, handle: Handle, data: GuestArray, kind: i32, param: i32| {
             let socket = object::<Arc<Socket>, _>(&caller, &handle)?.clone();
             let task = Arc::new(SendTask::new(&socket.state.ready));
-            match outgoing(&mut caller, &data, kind, param) {
-                Ok((opcode, last, data)) => {
-                    socket.send(opcode, data, last, param, Arc::clone(&task))
+            if kind == status::JAKARTA_BATCH {
+                let locked = socket.state.status.lock_unpoisoned();
+                if locked.output_closed {
+                    task.set(Err(output_closed()));
+                } else if matches!(
+                    param,
+                    status::BATCH_ENABLE | status::BATCH_DISABLE | status::BATCH_FLUSH
+                ) {
+                    let _ = socket
+                        .state
+                        .writer
+                        .send(Command::Batch(param, WriteCompletion(Some(task.clone()))));
+                } else {
+                    task.set(Err((status::ARGUMENT, "Unknown batch operation".into())));
                 }
-                Err(error) => task.set(Err(error)),
+            } else {
+                match outgoing(&mut caller, &data, kind, param) {
+                    Ok((opcode, last, data)) => {
+                        socket.send(opcode, data, last, param, Arc::clone(&task))
+                    }
+                    Err(error) => task.set(Err(error)),
+                }
             }
             ExternRef::new(&mut caller, task)
         },
@@ -569,8 +742,8 @@ fn outgoing<T>(
             };
             Ok((opcode, last, data.to_vec()))
         }
-        status::FRAME_TEXT | status::FRAME_CLOSE => {
-            let is_close = kind == status::FRAME_CLOSE;
+        status::FRAME_TEXT | status::FRAME_CLOSE | status::JAKARTA_CLOSE => {
+            let is_close = kind != status::FRAME_TEXT;
             let label = if is_close { "reason" } else { "message" };
             let units = units(caller, data).map_err(|_| argument(label))?;
             let text = String::from_utf16(&units).map_err(|_| argument(label))?;
@@ -579,7 +752,10 @@ fn outgoing<T>(
             }
             let code = u16::try_from(param)
                 .ok()
-                .filter(|&code| wire::legal_client_close(code))
+                .filter(|&code| match kind {
+                    status::JAKARTA_CLOSE => wire::legal_jakarta_close(code),
+                    _ => wire::legal_client_close(code),
+                })
                 .ok_or_else(|| argument("statusCode"))?;
             if text.len() > 123 {
                 return Err(argument("reason"));
@@ -672,4 +848,99 @@ pub(in crate::runtime_cli::archive) fn pump<T: 'static>(
         result?;
     }
     Ok(delivered)
+}
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+    use std::{
+        pin::Pin,
+        task::{Context, Poll},
+    };
+
+    #[derive(Default)]
+    struct Sink {
+        writes: Vec<usize>,
+        fail: bool,
+    }
+    impl AsyncWrite for Sink {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            if self.fail {
+                return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+            }
+            self.writes.push(buf.len());
+            Poll::Ready(Ok(buf.len()))
+        }
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    async fn run(fail: bool) -> (Sink, Vec<Arc<SendTask>>) {
+        let (writer, requests) = mpsc::unbounded_channel();
+        let state = Arc::new(State {
+            writer,
+            status: Mutex::default(),
+            read: Notify::new(),
+            ready: Arc::new(Notify::new()),
+        });
+        let mut tasks = vec![];
+        for operation in [
+            Some(status::BATCH_ENABLE),
+            None,
+            None,
+            Some(status::BATCH_FLUSH),
+            None,
+            Some(status::BATCH_DISABLE),
+            None,
+        ] {
+            let task = Arc::new(SendTask::new(&state.ready));
+            tasks.push(task.clone());
+            let completion = WriteCompletion(Some(task));
+            let command = match operation {
+                Some(mode) => Command::Batch(mode, completion),
+                None => Command::Frame(Outbound {
+                    opcode: wire::TEXT,
+                    last: true,
+                    payload: vec![b'x'],
+                    data: true,
+                    task: completion,
+                }),
+            };
+            assert!(state.writer.send(command).is_ok());
+        }
+        assert!(state.writer.send(Command::Finish).is_ok());
+        let mut sink = Sink {
+            fail,
+            ..Sink::default()
+        };
+        write_frames(&mut sink, requests, state).await;
+        (sink, tasks)
+    }
+
+    #[tokio::test]
+    async fn explicit_flush_and_disable_preserve_frame_boundaries() {
+        let (sink, tasks) = run(false).await;
+        // Each masked frame contains a six-byte header and a single byte.
+        assert_eq!(sink.writes, [14, 7, 6, 1]);
+        for task in tasks {
+            assert!(matches!(*task.result.lock_unpoisoned(), Some(Ok(()))));
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_flush_completes_queued_operations() {
+        let (_, tasks) = run(true).await;
+        for (index, task) in tasks.iter().enumerate() {
+            let result = task.result.lock_unpoisoned();
+            assert_eq!(result.as_ref().unwrap().is_ok(), index < 3);
+        }
+    }
 }

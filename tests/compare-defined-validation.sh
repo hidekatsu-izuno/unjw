@@ -42,6 +42,23 @@ elif [[ ${1:-} == --awt-state ]]; then
     probe=DefinedAwtStateProbe
     bodies=(Reader)
     release=8
+elif [[ ${1:-} == --stream-state ]]; then
+    shift
+    probe=DefinedStreamStateProbe
+    bodies=(Reader)
+elif [[ ${1:-} == --descriptor-state ]]; then
+    shift
+    probe=DefinedDescriptorStateProbe
+    bodies=(Reader)
+elif [[ ${1:-} == --collection-state ]]; then
+    shift
+    probe=DefinedCollectionStateProbe
+    bodies=(Reader)
+elif [[ ${1:-} == --class-file-state ]]; then
+    shift
+    probe=DefinedClassFileStateProbe
+    bodies=(Reader)
+    release=25
 elif [[ ${1:-} == --runtime-services ]]; then
     shift
     probe=DefinedRuntimeServicesProbe
@@ -97,12 +114,20 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ {sub(/^1\./, "", $3); print $3}')
     "$java" -jar "$work/app.jar" > "$work/reference"
-    "$cli" run --java-version "$version" --allow-dir "" "$work/app.jar" > "$work/actual"
     if [[ $probe == DefinedAwtStateProbe ]]; then
-        for rate in off 0 2147483647; do
+        # Exercise fresh guest state for every setting while reusing the same
+        # compiled module and, on Linux, its process-independent native code.
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        cache=()
+        if [[ $(uname -s) == Linux ]]; then cache=(--aot-cache-dir "$work/cache-$version"); fi
+        run=("$cli" run --allow-dir "" "${cache[@]}" "$work/app.wasm")
+        "${run[@]}" > "$work/actual"
+        for rate in off -2 0 2147483647; do
             "$java" -jar "$work/app.jar" "$rate" >> "$work/reference"
-            "$cli" run --java-version "$version" --allow-dir "" "$work/app.jar" -- "$rate" >> "$work/actual"
+            "${run[@]}" -- "$rate" >> "$work/actual"
         done
+    else
+        "$cli" run --java-version "$version" --allow-dir "" "$work/app.jar" > "$work/actual"
     fi
     diff -u "$work/reference" "$work/actual"
     echo "PASS $probe (Java $version)"

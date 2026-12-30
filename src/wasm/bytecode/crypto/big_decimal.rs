@@ -875,7 +875,7 @@ fn format<R: Read + Seek>(
     Ok(vec![chars_ref(chars)])
 }
 
-fn read<R: Read + Seek>(
+pub(super) fn read<R: Read + Seek>(
     operation: i32,
     bits: i32,
     class: u32,

@@ -149,13 +149,11 @@ pub(in crate::runtime_cli) fn file_key(
         BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
     };
 
-    let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::uninit();
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: file owns the handle and info is writable for the entire call.
-    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) } == 0 {
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: GetFileInformationByHandle succeeded.
-    let info = unsafe { info.assume_init() };
     let id = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
     Ok(Some((u64::from(info.dwVolumeSerialNumber), id)))
 }

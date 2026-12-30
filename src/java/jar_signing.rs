@@ -1,6 +1,6 @@
 //! Authenticate signed JAR metadata and track entry verification at EOF.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use crate::wasm::archive_runtime::jar_manifest::{Parser, Record};
 use openssl::{
@@ -80,8 +80,50 @@ fn mask(digests: &[Digest]) -> u8 {
 
 // One proof per independent authentication by a given signer. Preserve
 // multiple proofs when the same key signed with different hashes.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Proof(pub [u8; 9]);
+#[derive(Clone, PartialEq, Eq)]
+pub struct Proof(pub [u8; 9], pub Option<Arc<[u8]>>);
+
+// Keep the original representation for untimed signers. The high count
+// bit signals length-prefixed timestamp evidence after each algorithm set.
+impl Proof {
+    pub fn encode(proofs: &[Self]) -> Option<Vec<u8>> {
+        let count = u32::try_from(proofs.len()).ok()?;
+        if count >= 1 << 31 { return None; }
+        let timed = proofs.iter().any(|p| p.1.is_some());
+        let mut bytes = (count | (u32::from(timed) << 31)).to_le_bytes().to_vec();
+        for proof in proofs {
+            bytes.extend_from_slice(&proof.0);
+            if timed {
+                let evidence = proof.1.as_deref().unwrap_or_default();
+                bytes.extend_from_slice(&u32::try_from(evidence.len()).ok()?.to_le_bytes());
+                bytes.extend_from_slice(evidence);
+            }
+        }
+        Some(bytes)
+    }
+
+    pub fn any_allowed(input: &mut &[u8], mut allows: impl FnMut([u8; 9], Option<&[u8]>) -> bool) -> Option<bool> {
+        let (header, mut rest) = input.split_first_chunk::<4>()?;
+        let count = u32::from_le_bytes(*header);
+        let timed = count >> 31 != 0;
+        let mut keep = false;
+        for _ in 0..(count & 0x7fff_ffff) {
+            let (proof, tail) = rest.split_first_chunk::<9>()?;
+            rest = tail;
+            let evidence = if timed {
+                let (length, tail) = rest.split_first_chunk::<4>()?;
+                let (data, tail) = tail.split_at_checked(u32::from_le_bytes(*length) as usize)?;
+                rest = tail;
+                (!data.is_empty()).then_some(data)
+            } else {
+                None
+            };
+            keep = keep || allows(*proof, evidence);
+        }
+        *input = rest;
+        Some(keep)
+    }
+}
 
 pub struct Signer {
     pub chain: Vec<X509>,
@@ -89,6 +131,7 @@ pub struct Signer {
 }
 
 struct VerifiedSigner {
+    timestamp: Option<Arc<[u8]>>,
     chain: Vec<X509>,
     hash: u8,
     key: u8,
@@ -338,7 +381,7 @@ impl Plan {
                         b,
                         c,
                         d,
-                    ]);
+                    ], signer.timestamp.clone());
                     if let Some(current) = authenticated
                         .signers
                         .iter_mut()
@@ -361,14 +404,20 @@ impl Plan {
         })
     }
 
-    pub fn restrict(&mut self, allowed: impl Fn(Proof) -> bool, denied_hashes: u8) {
+    pub fn restrict(&mut self, mut permitted_hashes: impl FnMut(&Proof) -> u8) {
         self.entries.retain(|_, entry| {
-            entry
-                .signers
-                .retain(|signer| signer.proofs.iter().copied().any(&allowed));
+            let mut allowed = 0;
+            entry.signers.retain_mut(|signer| {
+                signer.proofs.retain(|proof| {
+                    let bits = permitted_hashes(proof) & proof.0[3];
+                    allowed |= bits;
+                    bits != 0
+                });
+                !signer.proofs.is_empty()
+            });
             entry
                 .digests
-                .retain(|digest| denied_hashes & digest_bit(digest.algorithm.type_()) == 0);
+                .retain(|digest| allowed & digest_bit(digest.algorithm.type_()) != 0);
             !entry.signers.is_empty() && !entry.digests.is_empty()
         });
     }
@@ -535,7 +584,7 @@ fn verify_block(
         return Err(Error::Metadata);
     }
     let mut verified_signers = Vec::with_capacity(signers.len());
-    for (signer, (hash, pss)) in signers.iter().zip(algorithms) {
+    for (signer, (hash, pss, timestamp)) in signers.iter().zip(algorithms) {
         use openssl::pkey::Id;
         let key = signer.public_key().map_err(|_| Error::Metadata)?;
         let family = match key.id() {
@@ -548,6 +597,7 @@ fn verify_block(
             _ => 0,
         };
         verified_signers.push(VerifiedSigner {
+            timestamp,
             chain: chain(signer, signed.certificates()),
             hash,
             key: family,
@@ -600,10 +650,44 @@ fn chain(
     chain
 }
 
+// Copy only the timestamp token and the exact signature it must cover.
+// They are untrusted until verified against the runtime OS trust store.
+fn timestamp_evidence(info: &openssl_sys::PKCS7_SIGNER_INFO) -> Option<Arc<[u8]>> {
+    use foreign_types::ForeignTypeRef;
+    use openssl::asn1::{Asn1OctetStringRef, Asn1StringRef};
+    use openssl_sys as ffi;
+    let attrs = info.unauth_attr.cast::<ffi::OPENSSL_STACK>();
+    if attrs.is_null() || info.enc_digest.is_null() { return None; }
+    // SAFETY: the signer, attribute stack and ASN.1 values are borrowed
+    // from the live PKCS#7 block. get0_data checks the type before access.
+    unsafe {
+        let mut found = None;
+        for i in 0..ffi::OPENSSL_sk_num(attrs) {
+            let attr = ffi::OPENSSL_sk_value(attrs, i).cast::<ffi::X509_ATTRIBUTE>();
+            if attr.is_null() { return None; }
+            let oid = ffi::X509_ATTRIBUTE_get0_object(attr);
+            if oid.is_null() || ffi::OBJ_obj2nid(oid) != ffi::NID_id_smime_aa_timeStampToken { continue; }
+            if found.is_some() || ffi::X509_ATTRIBUTE_count(attr) != 1 { return None; }
+            let data = ffi::X509_ATTRIBUTE_get0_data(attr, 0, ffi::V_ASN1_SEQUENCE, std::ptr::null_mut());
+            if data.is_null() { return None; }
+            found = Some(Asn1StringRef::from_ptr(data.cast()).as_slice());
+        }
+        let token = found?;
+        let signature = Asn1OctetStringRef::from_ptr(info.enc_digest).as_slice();
+        if token.is_empty() || signature.is_empty() { return None; }
+        let mut buf = u32::try_from(signature.len()).ok()?.to_le_bytes().to_vec();
+        buf.extend_from_slice(signature);
+        buf.extend_from_slice(token);
+        Some(buf.into())
+    }
+}
+
+type SignerAlgorithm = (u8, bool, Option<Arc<[u8]>>);
+
 fn supported_signer_digests(
     block: &openssl::pkcs7::Pkcs7Ref,
     release: u16,
-) -> Result<Option<Vec<(u8, bool)>>, Error> {
+) -> Result<Option<Vec<SignerAlgorithm>>, Error> {
     use foreign_types::ForeignTypeRef;
     use openssl_sys as ffi;
     use std::ptr::{null, null_mut};
@@ -645,7 +729,8 @@ fn supported_signer_digests(
             if signature_oid.is_null() {
                 return Err(Error::Metadata);
             }
-            algorithms.push((hash, ffi::OBJ_obj2nid(signature_oid) == ffi::NID_rsassaPss));
+            algorithms.push((hash, ffi::OBJ_obj2nid(signature_oid) == ffi::NID_rsassaPss,
+                timestamp_evidence(&*info.cast::<ffi::PKCS7_SIGNER_INFO>())));
         }
         Ok(Some(algorithms))
     }

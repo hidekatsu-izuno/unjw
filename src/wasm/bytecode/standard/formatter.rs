@@ -1,3 +1,5 @@
+mod date;
+
 use std::io::{Read, Seek};
 
 use anyhow::Result;
@@ -221,6 +223,9 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
     .emit(linker, code)?;
     argument(
         Argument {
+            caller: class,
+            scratch: io_error,
+            handle,
             arg,
             kind,
             bits,
@@ -422,6 +427,9 @@ impl Callback {
 }
 
 struct Argument {
+    scratch: u32,
+    caller: u32,
+    handle: u32,
     arg: u32,
     kind: u32,
     bits: u32,
@@ -444,6 +452,7 @@ fn argument<R: Read + Seek>(
         mode,
         string,
         chars,
+        ..
     } = format;
     code.extend([
         W::I32Const(abi::NULL),
@@ -516,29 +525,7 @@ fn argument<R: Read + Seek>(
         }
         code.extend([W::LocalSet(bits), W::Br(1), W::End]);
     }
-    // Date.getTime is overridable. Only date/time directives should call it.
-    for (owner, method, tag) in [
-        (Builtin::Date, "getTime", abi::LONG),
-        (Builtin::LocalTime, "toNanoOfDay", abi::LOCAL_TIME),
-    ] {
-        let class = linker.classes.load_builtin(owner);
-        code.extend([
-            W::LocalGet(mode),
-            W::I32Const(abi::DATE_TIME),
-            W::I32Eq,
-            W::LocalGet(arg),
-            W::RefTestNonNull(HeapType::Concrete(class)),
-            W::I32And,
-            W::If(BlockType::Empty),
-            W::I32Const(tag),
-            W::LocalSet(kind),
-            W::LocalGet(arg),
-            W::Call(virtual_call(owner, method, "()J", linker)?),
-            W::LocalSet(bits),
-            W::Br(1),
-            W::End,
-        ]);
-    }
+    date::argument(&format, linker, code)?;
     let bigint = Builtin::Crypto(crypto::Class::BigInteger);
     let class = linker.classes.load_builtin(bigint);
     let decimal = virtual_call(bigint, "toString", "(I)Ljava/lang/String;", linker)?;

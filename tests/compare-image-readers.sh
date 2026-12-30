@@ -14,6 +14,9 @@ elif [[ ${1:-} == --destination-types ]]; then
 elif [[ ${1:-} == --sample-model ]]; then
     shift
     probe=ImageSampleModelProbe
+elif [[ ${1:-} == --wbmp-metadata ]]; then
+    shift
+    probe=ImageWbmpMetadataProbe
 elif [[ ${1:-} == --bmp-raster ]]; then
     shift
     probe=ImageBmpRasterProbe

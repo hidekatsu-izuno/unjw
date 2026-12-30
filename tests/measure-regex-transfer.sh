@@ -8,9 +8,9 @@ cli=target/debug/unjw
 if [[ ! -e $work/transfer.wasm ]]; then
     javac --release 17 -d "$work" tests/fixtures/RegexTransferBench.java
     jar cfe "$work/transfer.jar" RegexTransferBench -C "$work" RegexTransferBench.class
-    "$cli" compile --java-version 25 "$work/transfer.jar" -o "$work/transfer.wasm"
+    "$cli" wasm --java-version 25 "$work/transfer.jar" -o "$work/transfer.wasm"
 fi
 wc -c "$cli" "$work/transfer.wasm" >&2
 for pass in 1 2 3; do
-    "$cli" run "$work/transfer.wasm"
+    "$cli" run "$work/transfer.wasm" -- "${@:2}"
 done

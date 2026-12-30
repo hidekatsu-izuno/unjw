@@ -1118,6 +1118,21 @@ unjw は開始パスが1以上の場合に全行を読み込む。指定した�
 
 unjw でも1・4ビットの部分転送でこの挙動を維持する。全行をそのまま読み込む場合は値を置き換える。[非ゼロの既存画像を使う比較](../tests/fixtures/ImageBmpRasterProbe.java)で両者を照合する。
 
+### BMP のパレットとメタデータの色が一致しない
+
+[ImageBmpMetadataProbe.java](../tests/fixtures/ImageBmpMetadataProbe.java) で OpenJDK 21・25 の両方に再現した。2×1 画素の 1 ビット BMP の色表に、予約バイトがどちらも 0 の 2 色を格納する。
+
+| 色番号 | 復号した RGB | BMP 固有ツリーの Red / Green / Blue / Alpha | 標準ツリーの red / green / blue / alpha |
+| --- | --- | --- | --- |
+| 0 | `#112233` | 51 / 34 / 17 / 0 | 51 / 34 / 17 / 属性なし |
+| 1 | `#445566` | 102 / 85 / 68 / 0 | 0 / 102 / 85 / 68 |
+
+BMP 固有ツリーは BGR の格納順に Red、Green、Blue と名前を付ける。さらに標準ツリーは 4 バイト目が 0 の場合に読み取り位置を進めないため、次の色は直前の予約バイトから始まり、末尾の赤成分が透明度として現れる。unjw は同じ 2 色を正しく復号するが、現時点では BMP の `getImageMetadata(0)` は `null` を返す。
+
+### WBMP リーダーの入力を変更した直後に前の寸法が返る
+
+OpenJDK 21・25 で [ImageWbmpMetadataProbe](../tests/fixtures/ImageWbmpMetadataProbe.java) に `direct` を渡して再現。3×2 のメタデータを取得し、`reset()` と `setInput(stream, false, true)` で 129×1 の入力へ切り替える。直後に `getImageMetadata(0)` を呼ぶと、前の 3×2 と同一のオブジェクトが返った。先に `getWidth(0)` を呼べば、新しい 129×1 のメタデータが返る。取得済みの最初のオブジェクトはどちらの場合も 3×2 を保つ。
+
 ### BMP のバンド指定に関する注意点
 
 [バンド指定の診断](../tests/fixtures/ImageBmpBandsProbe.java)では、`TYPE_INT_RGB`、`TYPE_INT_BGR`、`TYPE_3BYTE_BGR` の書き込み時に、全成分を元の順序で指定する `setSourceBands(new int[]{0,1,2})` でも `IllegalArgumentException` が発生する。
@@ -1289,6 +1304,26 @@ Tomcat 11.0.27 で、Jasper が生成する Java ソースを確認した。次�
 | さらに `difference="<%= first - second %>"` を追加 | String と int の減算としてコンパイルエラー | `total="12" difference="8"` |
 
 [Jakarta Server Pages 4.0 第1.14.1節と第5.11節](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0) は実行時属性値を式の値として扱う。一方、`jsp:element` で直接指定する標準属性は `name` で、出力要素の属性を表す標準の形式は `jsp:attribute`。現在の [unjw の変換処理](../src/wasm/http/servlet/descriptor/pages/scripting/element.rs) は Java 式を括弧で囲んでから連結する。
+
+## Tomcat の互換性メモ — WebSocket のテキスト受信で注釈のバイト上限を超えられる
+
+Java 25 と Tomcat 11.0.27 で `@OnMessage(maxMessageSize = 7)` を指定し、接続時にテキストバッファーを 1,024 に拡大した。[比較用クライアント](../tests/fixtures/WebSocketClientProbe.java) の ByteLimit に 2 フレームで送ると、7 バイトの `😀あ` と 8 バイトの `😀あx` の両方にテキストの返信があった。unjw では [Jakarta WebSocket 2.2 第 4.7.1 節](https://jakarta.ee/specifications/websocket/2.2/jakarta-websocket-spec-2.2) に従い、後者は受信メソッドを呼ばず 1009 で閉じた。
+
+## Tomcat の互換性メモ — WebSocket の onOpen で自分の Session が一覧にない
+
+Java 25・Tomcat 11.0.27 でクライアントの `onOpen` に渡された Session は `getOpenSessions().contains(session)` が false になった。unjw は [Jakarta WebSocket 2.2 の Session](https://jakarta.ee/specifications/websocket/2.2/apidocs/client/jakarta/websocket/session#getOpenSessions()) に従い、開いている自分自身を一覧に含める。[比較試験](../tests/fixtures/WebSocketClientProbe.java) は通知中の値を記録し、unjw で true を要求する。
+
+## Tomcat の互換性メモ — WebSocket の独自型を受け取るハンドラーを解除できない
+
+Java 25・Tomcat 11.0.27 で [複合ハンドラー](../tests/fixtures/WebSocketCodecProbe.java) を登録した。独自型の `Whole<Words>` と `Partial<byte[]>` を兼ねる場合、`getMessageHandlers()` には Tomcat 内部の `PojoMessageHandlerWholeText` だけが入り、元のオブジェクトで `removeMessageHandler` を呼ぶと `IllegalStateException` になった。unjw は登録されたオブジェクトを保持し、同じオブジェクトで両方を解除する。比較用の試験ではこの操作を unjw 側だけで確認する。
+
+## Tomcat の互換性メモ — WebSocket の Reader でも注釈のサイズ上限が適用される
+
+Tomcat 11.0.27 と Java 25 で `@OnMessage(maxMessageSize = 1)` を指定した Reader に `aあ` を分割送信すると、返信の代わりに切断フレームを受信した。上限指定を外すと同じ文字列が返った。[OnMessage の仕様](https://jakarta.ee/specifications/websocket/2.2/apidocs/client/jakarta/websocket/onmessage) に従い、unjw は Reader・InputStream でこの属性を無視する。[比較試験](../tests/fixtures/WebSocketClientProbe.java) は参照側で Streams、unjw 側で上限を指定した LimitedStreams を使用する。
+
+## Tomcat の互換性メモ — WebSocket の Writer で絵文字がバッファー境界をまたぐ
+
+Tomcat 11.0.27 と Java 25 で、`getSendWriter()` に ASCII 8,191 文字、続けて絵文字 1 文字を書き込むと、上位サロゲートで内部バッファーが埋まり、`IllegalArgumentException: Encoding error [MALFORMED[1]]` が発生した。[比較試験](../tests/fixtures/WebSocketClientProbe.java) は参照側だけ絵文字の直前で flush する。unjw は上位サロゲートを持ち越し、事前の flush を省いても同じメッセージを送信できた。
 
 ## Tomcat の互換性メモ — JSPX の tagdependent 本文で XML 属性だけ EL が評価される
 

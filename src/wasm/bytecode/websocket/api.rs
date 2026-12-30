@@ -44,6 +44,19 @@ pub(in crate::wasm::bytecode) enum Class {
     Session,
     SessionException,
     WebSocketContainer,
+    ClientContainer,
+    ClientSession,
+    ClientListener,
+    BasicSender,
+    AsyncSender,
+    SendCompletion,
+    VoidResult,
+    PongData,
+    AnnotatedEndpoint,
+    AnnotatedHandler,
+    AnnotatedPartial,
+    MessageStream,
+    MessageWriter,
 }
 impl Class {
     pub const ALL: &[Self] = &[
@@ -87,6 +100,19 @@ impl Class {
         Session,
         SessionException,
         WebSocketContainer,
+        ClientContainer,
+        ClientSession,
+        ClientListener,
+        BasicSender,
+        AsyncSender,
+        SendCompletion,
+        VoidResult,
+        PongData,
+        AnnotatedEndpoint,
+        AnnotatedHandler,
+        AnnotatedPartial,
+        MessageStream,
+        MessageWriter,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -132,6 +158,19 @@ impl Class {
             Session => "jakarta/websocket/Session",
             SessionException => "jakarta/websocket/SessionException",
             WebSocketContainer => "jakarta/websocket/WebSocketContainer",
+            ClientContainer => "unjw/internal/WebSocketContainer",
+            ClientSession => "unjw/internal/WebSocketSession",
+            ClientListener => "unjw/internal/WebSocketListener",
+            BasicSender => "unjw/internal/WebSocketBasicSender",
+            AsyncSender => "unjw/internal/WebSocketAsyncSender",
+            SendCompletion => "unjw/internal/WebSocketSendCompletion",
+            VoidResult => "unjw/internal/WebSocketVoidResult",
+            PongData => "unjw/internal/WebSocketPong",
+            MessageStream => "unjw/internal/WebSocketMessageStream",
+            MessageWriter => "unjw/internal/WebSocketMessageWriter",
+            AnnotatedEndpoint => "unjw/internal/WebSocketAnnotatedEndpoint",
+            AnnotatedHandler => "unjw/internal/WebSocketAnnotatedHandler",
+            AnnotatedPartial => "unjw/internal/WebSocketAnnotatedPartial",
         }
     }
     pub fn access(self) -> u16 {
@@ -172,11 +211,27 @@ impl Class {
             | SessionException => PUBLIC,
             CloseReasonCloseCodes => PUBLIC | ENUM | FINAL,
             ContainerProvider | Endpoint => PUBLIC | ABSTRACT,
-            DefaultClientEndpointConfig => FINAL,
+            DefaultClientEndpointConfig
+            | ClientContainer
+            | ClientSession
+            | ClientListener
+            | BasicSender
+            | AsyncSender
+            | SendCompletion
+            | VoidResult
+            | PongData
+            | AnnotatedEndpoint
+            | AnnotatedHandler
+            | AnnotatedPartial
+            | MessageStream
+            | MessageWriter => FINAL,
         }
     }
     pub fn parent(self) -> Builtin {
         match self {
+            AnnotatedEndpoint => B(Endpoint),
+            MessageStream => Builtin::OutputStream,
+            MessageWriter => Builtin::Writer(crate::wasm::bytecode::writers::Class::Writer),
             DefaultConfigurator => B(ClientEndpointConfigConfigurator),
             CloseReasonCloseCodes => Builtin::Enum,
             DecodeException | DeploymentException | EncodeException | SessionException => {
@@ -187,6 +242,18 @@ impl Class {
     }
     pub fn interfaces(self) -> Vec<Builtin> {
         match self {
+            ClientContainer => vec![B(WebSocketContainer)],
+            ClientSession => vec![B(Session)],
+            BasicSender => vec![B(RemoteEndpointBasic)],
+            AsyncSender => vec![B(RemoteEndpointAsync)],
+            SendCompletion => vec![Builtin::Sam(crate::wasm::bytecode::sam::BI_CONSUMER)],
+            VoidResult => vec![Builtin::Sam(crate::wasm::bytecode::sam::FUNCTION)],
+            AnnotatedHandler => vec![B(MessageHandlerWhole)],
+            AnnotatedPartial => vec![B(MessageHandlerPartial)],
+            PongData => vec![B(PongMessage)],
+            ClientListener => vec![Builtin::Http(
+                crate::wasm::bytecode::http::Class::WebSocketListener,
+            )],
             ClientEndpointConfig => vec![B(EndpointConfig)],
             CloseReasonCloseCodes | CustomCode => vec![B(CloseReasonCloseCode)],
             DecoderBinary | DecoderBinaryStream | DecoderText | DecoderTextStream => {
@@ -222,6 +289,29 @@ pub(in crate::wasm::bytecode) const CODES: &[&str] = &[
 ];
 #[rustfmt::skip]
 pub(super) const METHODS: &[Method] = &[
+    Method(SendCompletion, "accept", "(Ljava/lang/Object;Ljava/lang/Object;)V", PUBLIC, &[]),
+    Method(VoidResult, "apply", "(Ljava/lang/Object;)Ljava/lang/Object;", PUBLIC, &[]),
+    Method(MessageStream, "write", "(I)V", PUBLIC, &["java/io/IOException"]),
+    Method(MessageStream, "write", "([BII)V", PUBLIC, &["java/io/IOException"]),
+    Method(MessageWriter, "write", "([CII)V", PUBLIC, &["java/io/IOException"]),
+    Method(MessageStream, "close", "()V", PUBLIC, &["java/io/IOException"]),
+    Method(MessageStream, "flush", "()V", PUBLIC, &["java/io/IOException"]),
+    Method(MessageWriter, "close", "()V", PUBLIC, &["java/io/IOException"]),
+    Method(MessageWriter, "flush", "()V", PUBLIC, &["java/io/IOException"]),
+    Method(AnnotatedEndpoint, "onOpen", "(Ljakarta/websocket/Session;Ljakarta/websocket/EndpointConfig;)V", PUBLIC, &[]),
+    Method(AnnotatedEndpoint, "onClose", "(Ljakarta/websocket/Session;Ljakarta/websocket/CloseReason;)V", PUBLIC, &[]),
+    Method(AnnotatedEndpoint, "onError", "(Ljakarta/websocket/Session;Ljava/lang/Throwable;)V", PUBLIC, &[]),
+    Method(ClientSession, "encodeObject", "(Ljava/lang/Object;)Ljava/lang/Object;", 0, &[]),
+    Method(ClientSession, "decodeObject", "(Ljava/lang/Class;Ljava/lang/Object;Z)Ljava/lang/Object;", 0, &[]),
+    Method(ClientSession, "registerDecoded", "(Ljava/lang/Class;Ljakarta/websocket/MessageHandler;I)V", 0, &[]),
+    Method(ClientSession, "reportFailure", "(Ljava/lang/Throwable;)V", 0, &[]),
+    Method(ClientSession, "finishSession", "()V", 0, &[]),
+    Method(ClientListener, "onPong", "(Ljava/net/http/WebSocket;Ljava/nio/ByteBuffer;)Ljava/util/concurrent/CompletionStage;", PUBLIC, &[]),
+    Method(ClientListener, "onOpen", "(Ljava/net/http/WebSocket;)V", PUBLIC, &[]),
+    Method(ClientListener, "onError", "(Ljava/net/http/WebSocket;Ljava/lang/Throwable;)V", PUBLIC, &[]),
+    Method(ClientListener, "onClose", "(Ljava/net/http/WebSocket;ILjava/lang/String;)Ljava/util/concurrent/CompletionStage;", PUBLIC, &[]),
+    Method(ClientListener, "onText", "(Ljava/net/http/WebSocket;Ljava/lang/CharSequence;Z)Ljava/util/concurrent/CompletionStage;", PUBLIC, &[]),
+    Method(ClientListener, "onBinary", "(Ljava/net/http/WebSocket;Ljava/nio/ByteBuffer;Z)Ljava/util/concurrent/CompletionStage;", PUBLIC, &[]),
     Method(ClientEndpointConfig, "getPreferredSubprotocols", "()Ljava/util/List;", PUBLIC | ABSTRACT, &[]),
     Method(ClientEndpointConfig, "getExtensions", "()Ljava/util/List;", PUBLIC | ABSTRACT, &[]),
     Method(ClientEndpointConfig, "getSSLContext", "()Ljavax/net/ssl/SSLContext;", PUBLIC | ABSTRACT, &[]),

@@ -101,7 +101,21 @@ impl Executable {
 pub(in crate::wasm::bytecode::bean_validation) fn plan<R: Read + Seek>(
     l: &mut Linker<R>,
 ) -> Result<(custom::Registry, Vec<Executable>, sequence::Sequences)> {
-    let (mut registry, sequences, candidates, hierarchy) = scan_classes(l)?;
+    build_plan(l, false)
+}
+
+fn build_plan<R: Read + Seek>(
+    l: &mut Linker<R>,
+    describe: bool,
+) -> Result<(custom::Registry, Vec<Executable>, sequence::Sequences)> {
+    let (mut registry, sequences, candidates, mut hierarchy) = scan_classes(l)?;
+    // Validators are selected using the type at the constraint declaration.
+    // Only descriptor queries should see a covariant return specialization.
+    if !describe {
+        hierarchy
+            .bridges
+            .retain(bridges::Bridge::changes_parameters);
+    }
     let mappings = mappings::configured(&mut registry, l)?;
     let methods = collect(
         l,
@@ -490,7 +504,7 @@ fn collect_variant<R: Read + Seek>(
     if metadata {
         selection.record(&methods, registry.mapped.get(), l)?;
     }
-    hierarchy.specialize(&mut methods, sequences);
+    hierarchy.specialize(&mut methods, sequences, metadata);
     Ok(methods)
 }
 
@@ -510,7 +524,7 @@ pub(super) fn choice_local(registry: &custom::Registry) -> u32 {
     NAMES + u32::from(registry.custom_names)
 }
 
-fn mirror<R: Read + Seek>(ty: &str, l: &mut Linker<R>) -> Result<u32> {
+pub(super) fn mirror<R: Read + Seek>(ty: &str, l: &mut Linker<R>) -> Result<u32> {
     if let Some(p) = Primitive::of(ty.as_bytes()[0]) {
         return Ok(l.primitive_mirror(p).1);
     }
@@ -589,7 +603,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     if matches!(query, Query::Methods) {
         requested_methods(l, c)?;
     }
-    let (mut registry, methods, _) = plan(l)?;
+    let (mut registry, methods, _) = build_plan(l, !ctor)?;
     registry.executable = true;
     let lookup = static_call(
         class,

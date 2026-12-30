@@ -13,7 +13,7 @@ use super::*;
 use crate::java::classfile::FieldRef;
 use crate::wasm::bytecode::{
     Signature, Value, arrays::Helper as ArrayHelper, boxing::Primitive,
-    classes::OBJECT as OBJECT_TYPE, reflection::CLASS_ID, resource::serialization,
+    classes::OBJECT as OBJECT_TYPE, resource::serialization::{self, SC_SERIALIZABLE},
 };
 
 const TC_NULL: i32 = 0x70;
@@ -25,7 +25,6 @@ const TC_PROXYCLASSDESC: i32 = 0x7d;
 const BASE_HANDLE: i32 = 0x7e0000;
 const GET: &str = "(Ljava/lang/Object;)Ljava/lang/Object;";
 const PAIR: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
-const SC_SERIALIZABLE: i32 = 0x02;
 const SC_WRITE_METHOD: i32 = 0x01;
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
@@ -89,6 +88,7 @@ impl Helper {
 pub(in crate::wasm::bytecode) struct Dispatch {
     stream: u32,
     mirror: u32,
+    archive_index: Option<u32>,
     class: u32,
     get_name: u32,
     serializable: u32,
@@ -104,6 +104,7 @@ impl Dispatch {
         Ok(Self {
             stream: linker.classes.load_builtin(STREAM),
             mirror: linker.builtin_instance(Builtin::Class),
+            archive_index: linker.serialization_class_index(),
             class: linker.object_class_function(),
             get_name: virtual_call(Builtin::Class, "getName", "()Ljava/lang/String;", linker)?,
             runtime_proxy: linker
@@ -117,14 +118,14 @@ impl Dispatch {
         })
     }
 
-    pub fn emit(self, targets: &[(u32, u32)]) -> (Signature, Body) {
+    pub fn emit(self, targets: &[(i32, u32)]) -> (Signature, Body) {
         let mut code = vec![W::LocalGet(1), W::Call(self.class), W::LocalSet(3)];
-        field(self.mirror, CLASS_ID, 3, &mut code);
+        serialization::dispatch_id(self.mirror, self.archive_index, 3, &mut code);
         code.push(W::LocalSet(4));
         for &(class, factory) in targets {
             code.extend([
                 W::LocalGet(4),
-                W::I32Const(class as i32),
+                W::I32Const(class),
                 W::I32Eq,
                 W::If(BlockType::Empty),
                 W::LocalGet(0),
@@ -831,9 +832,7 @@ fn ordinary_descriptor<R: Read + Seek>(
         serialization::Target::Linked(class) => linker.classes.binary_name(class),
     };
     let flags = wire_flags(target, linker);
-    let platform = serialization::PLATFORM_DESCRIPTORS
-        .iter()
-        .find(|&&(platform, _, _)| platform == name);
+    let platform = serialization::platform_descriptor(&name);
     let dynamic = flags & SC_SERIALIZABLE != 0
         && flags != 0x12
         && file
@@ -856,17 +855,18 @@ fn ordinary_descriptor<R: Read + Seek>(
     } else {
         vec![]
     };
-    let uid = virtual_call(
-        Builtin::Serialization(serialization::Class::Descriptor),
-        "getSerialVersionUID",
-        "()J",
-        linker,
-    )?;
     let name = concat::word(&name, linker);
-    let value = platform.map_or_else(
-        || vec![W::LocalGet(1), W::Call(uid)],
-        |&(_, number, _)| vec![W::I64Const(number)],
-    );
+    let value = if let Some(&(_, number, _)) = platform {
+        vec![W::I64Const(number)]
+    } else {
+        let uid = virtual_call(
+            Builtin::Serialization(serialization::Class::Descriptor),
+            "getSerialVersionUID",
+            "()J",
+            linker,
+        )?;
+        vec![W::LocalGet(1), W::Call(uid)]
+    };
     data(stream, 0, "writeUTF", TEXT, [W::Call(name)], linker, code)?;
     data(stream, 0, "writeLong", "(J)V", value, linker, code)?;
     if flags & serialization::SC_EXTERNALIZABLE != 0 {
@@ -923,9 +923,7 @@ pub(in crate::wasm::bytecode) fn supports_descriptor<R: Read + Seek>(
     linker.classes.component(target).is_some()
         || linker.classes.is_subclass(target, enum_class)
         || !linker.classes.is_assignable(target, serializable)
-        || serialization::PLATFORM_DESCRIPTORS
-            .iter()
-            .any(|&(name, _, _)| name == linker.classes.binary_name(target))
+        || serialization::platform_descriptor(&linker.classes.binary_name(target)).is_some()
         || supported(target, linker)
 }
 

@@ -393,10 +393,17 @@ pub(super) fn set_parallel<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) {
-    code.extend(field(instance(Pipeline, linker), stream, STATE));
-    let state = instance(State, linker);
+    code.push(W::LocalGet(stream));
+    write_parallel(value, linker, code);
+}
+
+fn write_parallel<R: Read + Seek>(
+    value: W<'static>,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    let state = shared_state(linker, code);
     code.extend([
-        cast(state),
         value,
         W::StructSet {
             struct_type_index: state,
@@ -405,16 +412,42 @@ pub(super) fn set_parallel<R: Read + Seek>(
     ]);
 }
 
+pub(super) fn set_wrapper_parallel<R: Read + Seek>(
+    parallel: bool,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    write_parallel(W::I32Const(i32::from(parallel)), linker, code);
+    code.push(W::LocalGet(0));
+}
+
 pub(super) fn is_parallel<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
-    code.extend(field(instance(Pipeline, linker), 0, STATE));
+    code.push(W::LocalGet(0));
+    read_parallel(linker, code);
+}
+
+// The three primitive wrappers own a reference pipeline. Its parallel
+// flag is shared by every stage and remains readable after spliterator().
+fn shared_state<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) -> u32 {
+    let pipeline = instance(Pipeline, linker);
     let state = instance(State, linker);
     code.extend([
-        cast(state),
+        cast(pipeline),
         W::StructGet {
-            struct_type_index: state,
-            field_index: PARALLEL,
+            struct_type_index: pipeline,
+            field_index: STATE,
         },
+        cast(state),
     ]);
+    state
+}
+
+pub(super) fn read_parallel<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
+    let state = shared_state(linker, code);
+    code.push(W::StructGet {
+        struct_type_index: state,
+        field_index: PARALLEL,
+    });
 }
 
 // POSITION distinguishes the initial seed from later elements, including null.

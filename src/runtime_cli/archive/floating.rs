@@ -34,13 +34,44 @@ pub(super) fn to_half(bits: u32) -> u16 {
     sign | (retained as u16 + u16::from(lost > midpoint || lost == midpoint && retained & 1 != 0))
 }
 
+pub(super) fn adjacent_half(bits: u16, up: bool) -> u16 {
+    let magnitude = bits & 0x7fff;
+    let negative = bits & 0x8000 != 0;
+    if magnitude > 0x7c00 || (magnitude == 0x7c00 && up != negative) {
+        bits
+    } else if magnitude == 0 {
+        if up { 1 } else { 0x8001 }
+    } else if up != negative {
+        bits + 1
+    } else {
+        bits - 1
+    }
+}
+
+pub(super) fn half_ulp(bits: u16) -> u16 {
+    match (bits >> 10) & 31 {
+        31 => bits & 0x7fff,
+        0 | 1 => 1,
+        exponent @ 2..=10 => 1 << (exponent - 1),
+        exponent => (exponent - 10) << 10,
+    }
+}
+
+pub(super) fn half_hex(bits: u16) -> String {
+    format_hex(u64::from(bits), 10, 15, 3, 5)
+}
+
 pub(super) fn hex(bits: i64, double: bool) -> String {
     let (raw, width, bias, digits) = if double {
         (bits as u64, 52, 1023, 13usize)
     } else {
         (bits as u32 as u64, 23, 127, 6usize)
     };
-    let sign = if raw >> (width + if double { 11 } else { 8 }) != 0 {
+    format_hex(raw, width, bias, digits, if double { 11 } else { 8 })
+}
+
+fn format_hex(raw: u64, width: usize, bias: i32, digits: usize, exponent_bits: usize) -> String {
+    let sign = if raw >> (width + exponent_bits) != 0 {
         "-"
     } else {
         ""

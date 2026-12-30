@@ -323,7 +323,7 @@ pub(super) fn configured<R: Read + Seek>(
         && definition_error(&spec, l).is_none()
     {
         let extra = catalog(l)?;
-        let kinds = BoundKinds::new(&extra.additional.definitions);
+        let kinds = BoundKinds::new();
         let Some(mut bindings) = resolve_with_kinds(&spec, kinds, l) else {
             return Ok(BTreeMap::new());
         };
@@ -391,7 +391,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
     settings: &Settings,
     l: &mut Linker<R>,
 ) -> Option<BTreeMap<String, Bound>> {
-    resolve_with_kinds(settings, BoundKinds::new(&settings.definitions), l)
+    resolve_with_kinds(settings, BoundKinds::new(), l)
 }
 
 fn resolve_with_kinds<R: Read + Seek>(

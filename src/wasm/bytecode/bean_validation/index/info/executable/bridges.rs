@@ -11,9 +11,14 @@ pub(super) struct Bridge {
     erased: Vec<String>,
     actual: Vec<String>,
     result: String,
+    getter: Option<String>,
 }
 
 impl Bridge {
+    pub(super) fn changes_parameters(&self) -> bool {
+        self.erased != self.actual
+    }
+
     pub(super) fn read<R: Read + Seek>(
         file: &std::rc::Rc<ClassFile>,
         method: &Method,
@@ -27,37 +32,83 @@ impl Bridge {
             }
         })?;
         let concrete = &declaration.methods[index];
-        let args = |d: &str| {
-            Some(
-                signatures::method(d)?
-                    .formals
-                    .iter()
-                    .map(container::descriptor)
-                    .collect::<Vec<_>>(),
-            )
-        };
-        let erased = args(&method.descriptor)?;
-        let actual = args(&concrete.descriptor)?;
-        if erased == actual || erased.len() != actual.len() {
+        if method.descriptor == concrete.descriptor {
             return None;
         }
+        let source = signatures::method(&method.descriptor)?;
+        let target = signatures::method(&concrete.descriptor)?;
+        if source.formals.len() != target.formals.len() {
+            return None;
+        }
+        let args = |sig: &signatures::MethodSignature| {
+            sig.formals.iter().map(container::descriptor).collect()
+        };
         Some(Self {
             owner: file.name.clone(),
             name: concrete.name.clone(),
             access: concrete.access,
             inherited: declaration.name != file.name,
-            erased,
-            actual,
-            result: container::descriptor(&signatures::method(&concrete.descriptor)?.result),
+            erased: args(&source),
+            actual: args(&target),
+            result: container::descriptor(&target.result),
+            getter: property(&concrete.name, &concrete.descriptor)
+                .map(|_| method.descriptor.clone()),
         })
     }
 }
 
+type GetterTypes<'a> = std::collections::HashMap<MethodRef, Vec<(usize, &'a str, &'a str)>>;
+
 impl Hierarchy {
+    // Key by the erased getter descriptor as well as its name. A field
+    // sharing the same property name must not pick up an override.
+    pub(in super::super) fn getter_types(&self, beans: &[Bean]) -> GetterTypes<'_> {
+        if !self.bridges.iter().any(|b| b.getter.is_some()) {
+            return GetterTypes::default();
+        }
+        let mut declared = std::collections::HashMap::new();
+        for member in beans.iter().flat_map(|bean| &bean.properties) {
+            if let Source::Getter(method, false) = &member.source
+                && (!member.constraints.is_empty() || !member.targets.is_empty())
+            {
+                declared
+                    .entry((method.name.as_str(), method.descriptor.as_str()))
+                    .or_insert_with(std::collections::HashMap::new)
+                    .insert(method.class.as_str(), method);
+            }
+        }
+        let mut types = GetterTypes::default();
+        for b in &self.bridges {
+            let Some(erased) = &b.getter else { continue };
+            let Some(owners) = declared.get(&(b.name.as_str(), erased.as_str())) else {
+                continue;
+            };
+            let ancestors = Self::closure(&self.parents, &b.owner);
+            for &owner in &ancestors {
+                if owner != b.owner
+                    && let Some(&method) = owners.get(owner)
+                {
+                    types.entry(method.clone()).or_default().push((
+                        ancestors.len(),
+                        &b.owner,
+                        &b.result,
+                    ));
+                }
+            }
+        }
+        // Every strict subtype has more ancestors. Test it first and
+        // keep the emitted Wasm block depth constant across siblings.
+        for entries in types.values_mut() {
+            entries.sort_unstable_by_key(|&(depth, name, _)| (std::cmp::Reverse(depth), name));
+        }
+        types
+    }
+
     pub(super) fn specialize(
         &self,
         methods: &mut Vec<Executable>,
         sequences: &sequence::Sequences,
+        metadata: bool,
     ) {
         let mut by_name = std::collections::HashMap::new();
         for (i, m) in methods.iter().enumerate() {
@@ -69,6 +120,9 @@ impl Hierarchy {
             }
         }
         for b in &self.bridges {
+            if !metadata && !b.changes_parameters() {
+                continue;
+            }
             let Some(indices) = by_name.get_mut(&b.name) else {
                 continue;
             };
@@ -83,6 +137,7 @@ impl Hierarchy {
                 let Some(parent) = indices.iter().map(|&i| &methods[i]).find(|m| {
                     m.owner != b.owner
                         && ancestors.contains(m.owner.as_str())
+                        && inheritance::accessible(m.access, &m.owner, &b.owner)
                         && (m.params.iter().map(|p| &p.ty).eq(&b.erased)
                             || (b.inherited && m.params.iter().map(|p| &p.ty).eq(&b.actual)))
                 }) else {
@@ -110,7 +165,7 @@ impl Hierarchy {
                     name: b.name.clone(),
                     access: b.access,
                     ctor: false,
-                    getter: false,
+                    getter: b.getter.is_some(),
                     overrides: vec![],
                     aliases: vec![],
                     params,
@@ -121,7 +176,9 @@ impl Hierarchy {
                 indices.push(i);
                 i
             };
-            methods[index].aliases.push(b.erased.clone());
+            if b.changes_parameters() && !methods[index].aliases.contains(&b.erased) {
+                methods[index].aliases.push(b.erased.clone());
+            }
         }
     }
 }

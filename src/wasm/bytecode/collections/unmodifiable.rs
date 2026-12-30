@@ -25,6 +25,7 @@ const TO_STRING: &str = "()Ljava/lang/String;";
 const LIST_ITERATOR: &str = "()Ljava/util/ListIterator;";
 const LIST_ITERATOR_AT: &str = "(I)Ljava/util/ListIterator;";
 const EACH: &str = "(Ljava/util/function/Consumer;)V";
+const SUB_LIST: &str = "(II)Ljava/util/List;";
 const SPLIT: &str = "()Ljava/util/Spliterator;";
 
 #[derive(Clone, Copy)]
@@ -36,6 +37,7 @@ pub(in crate::wasm::bytecode) enum Method {
     Reversed(Class, bool),
     Delegate(Builtin, &'static str, &'static str),
     Iterator(Option<bool>),
+    SubList(Class),
     Reject,
 }
 
@@ -73,6 +75,7 @@ impl Method {
         (UnmodifiableList | UnmodifiableSet | UnmodifiableSequencedSet, "equals", ELEMENT) => Self::Delegate(Builtin::Object, "equals", ELEMENT),
         (UnmodifiableList | UnmodifiableSet | UnmodifiableSequencedSet, "hashCode", "()I") => Self::Delegate(Builtin::Object, "hashCode", "()I"),
         (UnmodifiableSet, "toString", TO_STRING) => Self::Delegate(Builtin::Object, "toString", TO_STRING),
+        (UnmodifiableList | UnmodifiableRandomAccessList, "subList", SUB_LIST) => Self::SubList(class),
         (UnmodifiableList, "get", GET) => Self::Delegate(Builtin::Collections(List), "get", GET),
         (UnmodifiableList, "indexOf", "(Ljava/lang/Object;)I") => Self::Delegate(Builtin::Collections(List), "indexOf", "(Ljava/lang/Object;)I"),
         (UnmodifiableList, "lastIndexOf", "(Ljava/lang/Object;)I") => Self::Delegate(Builtin::Collections(List), "lastIndexOf", "(Ljava/lang/Object;)I"),
@@ -166,6 +169,17 @@ impl Method {
                         descriptor,
                         linker,
                     )?),
+                    W::StructNew(linker.builtin_instance(Builtin::Collections(view))),
+                ]);
+            }
+            Self::SubList(view) => {
+                // Preserve the backing view's range checks and fail-fast
+                // behavior, and retain RandomAccess on nested views.
+                code.extend(list::get(class, 0, 0));
+                code.extend([
+                    W::LocalGet(1),
+                    W::LocalGet(2),
+                    W::Call(virtual_call(Builtin::Collections(List), "subList", SUB_LIST, linker)?),
                     W::StructNew(linker.builtin_instance(Builtin::Collections(view))),
                 ]);
             }

@@ -61,7 +61,7 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         LocalTee(STATUS),
         call(HTTP, "setStatus", "(I)V", l)?,
     ]);
-    let writers = part::providers::enabled(false, l);
+    let writers = part::providers::servlet_writers(l);
     if writers {
         use super::{client::provider::SETTINGS, server::writers};
         use crate::wasm::bytecode::instant::static_call;
@@ -75,7 +75,7 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
             LocalTee(BODY),
             RefIsNull,
             BrIf(0),
-            I32Const(0),
+            I32Const(part::providers::servlet_kind(0, l)),
             Call(static_call(
                 id,
                 builtin(SETTINGS),

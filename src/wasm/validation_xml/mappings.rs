@@ -474,8 +474,8 @@ pub(super) fn read<R: Read + Seek>(
             return Ok(None);
         };
         let bytes = archive.read_resource(*entry)?.0;
-        if std::str::from_utf8(&bytes)
-            .ok()
+        if decode_descriptor(&bytes, archive.target_release())
+            .as_deref()
             .and_then(|xml| parse(xml, &mut beans, definitions))
             .is_none()
         {
@@ -512,11 +512,15 @@ pub(crate) struct BoundKinds {
     max: bool,
 }
 
+// Bit 11 reserves factory-specific argument slots even for a standard
+// annotation whose validator list is supplied by a constraint-definition.
+pub(crate) const VALIDATOR_BOUNDS: i32 = 1 << 11;
+
 impl BoundKinds {
     // Older modules reserve only Size and Digits. Never insert newer
     // attributes into that layout or shift any following rule flags.
     fn for_module(definitions: &BTreeMap<String, Definition>, features: i32) -> Self {
-        let mut kinds = Self::new(definitions);
+        let mut kinds = Self::layout((features & VALIDATOR_BOUNDS == 0).then_some(definitions));
         kinds.optional_class = features & 512 != 0;
         kinds.extended_sites = features & 256 != 0;
         kinds.flags = features & 128 != 0;
@@ -530,20 +534,25 @@ impl BoundKinds {
         kinds
     }
 
-    pub(crate) fn new(definitions: &BTreeMap<String, Definition>) -> Self {
+    pub(crate) fn new() -> Self {
+        Self::layout(None)
+    }
+
+    fn layout(legacy: Option<&BTreeMap<String, Definition>>) -> Self {
+        let enabled = |name: &str| legacy.is_none_or(|definitions| !definitions.contains_key(name));
         Self {
             optional_class: true,
             extended_sites: true,
             flags: true,
             inclusive: true,
-            pattern: !definitions.contains_key("jakarta/validation/constraints/Pattern"),
-            email: !definitions.contains_key("jakarta/validation/constraints/Email"),
-            decimal_min: !definitions.contains_key("jakarta/validation/constraints/DecimalMin"),
-            decimal_max: !definitions.contains_key("jakarta/validation/constraints/DecimalMax"),
-            size: !definitions.contains_key("jakarta/validation/constraints/Size"),
-            min: !definitions.contains_key("jakarta/validation/constraints/Min"),
-            max: !definitions.contains_key("jakarta/validation/constraints/Max"),
-            digits: !definitions.contains_key("jakarta/validation/constraints/Digits"),
+            pattern: enabled("jakarta/validation/constraints/Pattern"),
+            email: enabled("jakarta/validation/constraints/Email"),
+            decimal_min: enabled("jakarta/validation/constraints/DecimalMin"),
+            decimal_max: enabled("jakarta/validation/constraints/DecimalMax"),
+            size: enabled("jakarta/validation/constraints/Size"),
+            min: enabled("jakarta/validation/constraints/Min"),
+            max: enabled("jakarta/validation/constraints/Max"),
+            digits: enabled("jakarta/validation/constraints/Digits"),
         }
     }
 }
@@ -1069,7 +1078,18 @@ impl Site {
 
 impl MappingSet {
     pub fn append(&mut self, bytes: &[u8]) -> bool {
-        self.parse_bytes(bytes, true)
+        self.append_for_release(bytes, 25, false)
+    }
+
+    pub fn append_for_release(&mut self, bytes: &[u8], release: u16, candidate: bool) -> bool {
+        let Some(xml) = decode_descriptor(bytes, release) else {
+            return false;
+        };
+        if candidate {
+            self.merge_candidate(&xml)
+        } else {
+            parse_document(&xml, &mut self.beans, &mut self.definitions, true).is_some()
+        }
     }
 
     // Legacy modules could require an exact list for class and cross-
@@ -1091,18 +1111,15 @@ impl MappingSet {
         }
     }
 
-    fn parse_bytes(&mut self, bytes: &[u8], supplied: bool) -> bool {
-        std::str::from_utf8(bytes)
-            .ok()
-            .and_then(|xml| parse_document(xml, &mut self.beans, &mut self.definitions, supplied))
-            .is_some()
-    }
-
     // Candidate resources are independent documents. A caller's actual
     // streams still use append(), which rejects any duplicate bean.
     pub fn append_candidate(&mut self, bytes: &[u8]) -> bool {
+        self.append_for_release(bytes, 25, true)
+    }
+
+    fn merge_candidate(&mut self, xml: &str) -> bool {
         let mut document = Self::default();
-        if !document.parse_bytes(bytes, false) {
+        if parse_document(xml, &mut document.beans, &mut document.definitions, false).is_none() {
             return false;
         }
         if !self

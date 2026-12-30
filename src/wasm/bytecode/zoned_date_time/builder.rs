@@ -258,6 +258,15 @@ fn number<R: Read + Seek>(
     if matches!(operation, Number::Lookup) {
         return lookup(class, chrono_field, linker, code);
     }
+    // appendText(QUARTER_OF_YEAR) uses the same locale data and parsed
+    // field as Q/q patterns. It does not occupy an application field slot.
+    let quarter = if matches!(operation, Number::Text(_)) {
+        let slot = linker.object_constant(Builtin::IsoField, "QUARTER_OF_YEAR");
+        code.push(W::Call(linker.initialize(slot.owner)));
+        Some(slot.index)
+    } else {
+        None
+    };
     state(class, code);
     fields::selector(chrono_field, code);
     let error = match operation {
@@ -267,7 +276,14 @@ fn number<R: Read + Seek>(
             2
         }
         Number::Text(explicit) => {
-            code.push(W::I32Const(4));
+            code.extend([
+                W::I32Const(abi::QUARTER_TEXT),
+                W::I32Const(4),
+                W::LocalGet(1),
+                W::GlobalGet(quarter.expect("text selector")),
+                W::RefEq,
+                W::Select,
+            ]);
             if explicit {
                 require_nonnull(2, "textStyle", linker, code);
                 field(linker.classes.load_builtin(TextStyle.builtin()), 1, 2, code);
@@ -315,7 +331,16 @@ fn number<R: Read + Seek>(
         W::Call(linker.import(Import::ZonedBuilderNumber)),
     ]);
     append_result(error, chars, linker, code);
+    if let Some(slot) = quarter {
+        code.extend([
+            W::LocalGet(1), W::GlobalGet(slot), W::RefEq, W::I32Eqz,
+            W::If(BlockType::Empty),
+        ]);
+    }
     fields::record(class, error, false, linker, code)?;
+    if quarter.is_some() {
+        code.push(W::End);
+    }
     Ok(vec![PAYLOAD])
 }
 

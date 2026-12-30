@@ -78,7 +78,8 @@ pub(super) fn emit<T: Read + Seek>(
     let el = l.builtin_instance(B(ElementSpec));
     let val = l.builtin_instance(B(ValueSpec));
     match name {
-        "getStandardFormatInstance" => return standard::emit(class, el, val, l, c),
+        "getStandardFormatInstance" => return standard::emit(Standard, class, el, val, l, c),
+        "getInstance" => return standard::emit(WbmpFormat, class, el, val, l, c),
         "canNodeAppear" => c.push(W::I32Const(1)),
         "getRootName" => get(class, 0, c),
         "getResourceBaseName" => get(class, 1, c),

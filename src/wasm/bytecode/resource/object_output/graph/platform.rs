@@ -2,6 +2,7 @@
 mod jmx;
 
 mod array_deques;
+mod big_numbers;
 mod bit_sets;
 mod enum_maps;
 mod hash_maps;
@@ -55,6 +56,7 @@ pub(super) fn fields<R: Read + Seek>(
         numeric::prepare_stream(target, 1, code);
     }
     match builtin {
+        platform::BIG_INTEGER => big_numbers::write_integer(stream, target, linker, code),
         platform::REENTRANT_LOCK => {
             use crate::wasm::bytecode::concurrent::{Class as Lock, locks};
             // Keep the live lock compact. Recreate its sync object only for
@@ -168,6 +170,11 @@ pub(super) fn fields<R: Read + Seek>(
                     // Preserve the lazy profile reference used by fast_id.
                     let profile = virtual_call(builtin, "getProfile", "()Ljava/awt/color/ICC_Profile;", linker)?;
                     vec![W::LocalGet(1), W::Call(profile)]
+                } else if builtin == platform::BIG_DECIMAL && name == "intVal" {
+                    let mut value = Vec::new();
+                    field(target, 0, 1, &mut value);
+                    value.push(W::StructNew(linker.builtin_instance(platform::BIG_INTEGER)));
+                    value
                 } else if let Some(slot) = platform::slot(builtin, name) {
                     let mut value = Vec::new();
                     field(target, slot, 1, &mut value);

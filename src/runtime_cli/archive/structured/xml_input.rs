@@ -3,7 +3,7 @@
 use std::io::{self, Read};
 
 use encoding_rs::{DecoderResult, UTF_8, UTF_16BE, UTF_16LE};
-use fastxml::{Parser, event::XmlEvent};
+use unjw::wasm::archive_runtime::declaration_label;
 use unjw::wasm::archive_runtime::{charset_decoder::Utf32, sax as abi};
 use wasmtime::{AsContextMut, EqRef, OwnedRooted, Result, RootScope, Rooted, StructRef, TypedFunc};
 
@@ -307,24 +307,6 @@ fn encoded_declaration<const N: usize>(
             return declaration_label(&declaration);
         }
     }
-}
-
-fn declaration_label(declaration: &[u8]) -> io::Result<Option<String>> {
-    let mut label = None;
-    let mut scanned = false;
-    let result = Parser::from_reader(declaration).for_each_event(|event| {
-        if let XmlEvent::Declaration { encoding, .. } = event {
-            label.clone_from(encoding);
-            scanned = true;
-            // End lookahead after fastxml has validated the declaration.
-            return Err(io::Error::other("XML declaration scanned").into());
-        }
-        Ok(())
-    });
-    if !scanned {
-        result.map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
-    }
-    Ok(label)
 }
 
 enum Decoder {

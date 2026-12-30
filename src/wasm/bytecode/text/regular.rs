@@ -1100,55 +1100,74 @@ fn append<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let input = if tail { 2 } else { 3 };
-    let (result, status) = (input + 4, input + 5);
-    let string = linker.runtime_string();
     let chars = linker.classes.load("[C")?;
+    let container = if builder { Builtin::StringBuilder } else { Builtin::StringBuffer };
     nonnull(1, linker, code);
     ensure_state(class, linker, code)?;
     handles(class, linker, code);
     input_chars(class, input, input + 1, linker, code)?;
     code.push(cast(chars));
     if tail {
-        code.push(W::RefNull(HeapType::Concrete(chars)));
-    } else {
-        super::super::resource::optional_chars(2, string, chars, code);
-    }
-    code.extend([
-        W::I32Const(if tail {
-            abi::APPEND_TAIL
+        // Only the cursor lives on the host. Reuse the sequence scratch
+        // locals and copy the suffix directly into the destination buffer.
+        let (length, start, source) = (input + 1, input + 2, input + 3);
+        code.extend([
+            W::LocalTee(source),
+            cast(chars),
+            W::ArrayLen,
+            W::LocalSet(length),
+            W::I32Const(abi::APPEND_POSITION),
+            W::Call(linker.import(Import::RegexProperty)),
+            W::LocalTee(start),
+            W::LocalGet(length),
+            W::I32GtU,
+            W::If(BlockType::Empty),
+        ]);
+        raise(Builtin::IndexOutOfBoundsException, "Illegal regex index", linker, code);
+        let descriptor = if builder {
+            "([CII)Ljava/lang/StringBuilder;"
         } else {
-            abi::APPEND_REPLACEMENT
-        }),
+            "([CII)Ljava/lang/StringBuffer;"
+        };
+        code.extend([
+            W::End,
+            W::LocalGet(1),
+            W::LocalGet(source),
+            W::LocalGet(start),
+            W::LocalGet(length),
+            W::LocalGet(start),
+            W::I32Sub,
+            W::Call(call_virtual(container, "append", descriptor, linker)?),
+        ]);
+        return Ok([PAYLOAD].into_iter().chain(sequence_locals()).collect());
+    }
+    let (result, status) = (input + 4, input + 5);
+    let string = linker.runtime_string();
+    super::super::resource::optional_chars(2, string, chars, code);
+    code.extend([
+        W::I32Const(abi::APPEND_REPLACEMENT),
         W::Call(linker.import(Import::RegexReplace)),
         W::LocalSet(status),
         W::LocalSet(result),
     ]);
     check_status(status, linker, code);
-    let container = if builder {
-        Builtin::StringBuilder
-    } else {
-        Builtin::StringBuffer
-    };
     let descriptor = if builder {
         "([C)Ljava/lang/StringBuilder;"
     } else {
         "([C)Ljava/lang/StringBuffer;"
     };
     let emit = call_virtual(container, "append", descriptor, linker)?;
-    code.extend([W::LocalGet(1), W::LocalGet(result), W::Call(emit)]);
-    if !tail {
-        code.push(W::Drop);
-        state(class, code);
-        code.extend([
-            W::I32Const(abi::COMMIT_APPEND),
-            W::I32Const(0),
-            W::I32Const(0),
-            W::I32Const(0),
-            W::Call(linker.import(Import::RegexControl)),
-            W::Drop,
-            W::LocalGet(0),
-        ]);
-    }
+    code.extend([W::LocalGet(1), W::LocalGet(result), W::Call(emit), W::Drop]);
+    state(class, code);
+    code.extend([
+        W::I32Const(abi::COMMIT_APPEND),
+        W::I32Const(0),
+        W::I32Const(0),
+        W::I32Const(0),
+        W::Call(linker.import(Import::RegexControl)),
+        W::Drop,
+        W::LocalGet(0),
+    ]);
     Ok([PAYLOAD]
         .into_iter()
         .chain(sequence_locals())

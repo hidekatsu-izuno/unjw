@@ -746,6 +746,32 @@ fn compare_magnitude(
     Ok(result)
 }
 
+// Binary32 can represent every binary16 midpoint exactly. Only when
+// conversion lands on a midpoint can rounding twice change the result.
+fn half_bits(value: &BigNumRef, scale: i32, rounded: f32) -> Arithmetic<u16> {
+    use super::floating::{from_half, to_half};
+    let sign = if value.is_negative() { 0x8000 } else { 0 };
+    let magnitude = rounded.abs();
+    let bits = to_half(magnitude.to_bits());
+    let number = |bits| f32::from_bits(from_half(bits));
+    if magnitude == number(bits) || magnitude > 65520.0 {
+        return Ok(sign | bits);
+    }
+    let lower = if magnitude < number(bits) { bits - 1 } else { bits };
+    // The overflow threshold uses the hypothetical finite successor of 65504.
+    let upper_value = if lower == 0x7bff { 65536.0 } else { number(lower + 1) };
+    if magnitude != (number(lower) + upper_value) * 0.5 {
+        return Ok(sign | bits);
+    }
+    let (midpoint, places) = exact_double(f64::from(magnitude).to_bits()).ok_or(op::RANGE)?;
+    let rounded = match compare_magnitude(value, scale, &midpoint, places)? {
+        Ordering::Less => lower,
+        Ordering::Greater => lower + 1,
+        Ordering::Equal => bits,
+    };
+    Ok(sign | rounded)
+}
+
 fn read(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithmetic<i64> {
     match operation {
         op::PRECISION => Ok(digits(value)?.trim_start_matches('-').len() as i64),
@@ -770,9 +796,12 @@ fn read(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithme
             }
             integer::read(&whole, int::LONG, 0).ok_or(op::RANGE)
         }
-        op::FLOAT_BITS | op::DOUBLE_BITS => {
+        op::HALF_BITS | op::FLOAT_BITS | op::DOUBLE_BITS => {
             let text = format!("{}E{}", digits(value)?, -i64::from(scale));
-            if operation == op::FLOAT_BITS {
+            if operation == op::HALF_BITS {
+                let rounded = text.parse::<f32>().map_err(|_| op::RANGE)?;
+                Ok(i64::from(half_bits(value, scale, rounded)?))
+            } else if operation == op::FLOAT_BITS {
                 Ok(i64::from(
                     text.parse::<f32>().map_err(|_| op::RANGE)?.to_bits(),
                 ))

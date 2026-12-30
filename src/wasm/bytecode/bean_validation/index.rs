@@ -360,6 +360,9 @@ pub(super) struct Rule {
     pub(super) bound_offset: Option<i32>,
     pub(super) flag_offset: Option<i32>,
     pub(super) implicit: Option<std::rc::Rc<str>>,
+    // Only inherited constraints whose declaration differs from
+    // the receiving method need a separate validator selection type.
+    pub(super) declared_type: Option<std::rc::Rc<(String, Vec<String>)>>,
 }
 
 impl std::ops::Deref for Rule {
@@ -370,12 +373,32 @@ impl std::ops::Deref for Rule {
 }
 
 impl Rule {
+    // Identical annotations can have different validators and implicit groups.
+    // Check applicability and pick the validator per declaration, but expose
+    // one descriptor to the result set. Prefer the interface descriptor so
+    // its implicit group is still available when explicitly requested.
+    fn executable_descriptor<'a>(&'a self, rules: &'a [Rule], executable: bool) -> &'a Rule {
+        if !executable || rules.len() < 2 {
+            return self;
+        }
+        rules
+            .iter()
+            .find(|other| {
+                other.implicit.is_some()
+                    && other.flag_offset == self.flag_offset
+                    && other.bound_offset == self.bound_offset
+                    && other.annotation == self.annotation
+            })
+            .unwrap_or(self)
+    }
+
     pub(super) fn declared(&self) -> Self {
         Self {
             annotation: self.annotation.clone(),
             bound_offset: self.bound_offset,
             flag_offset: self.flag_offset,
             implicit: None,
+            declared_type: None,
         }
     }
 }
@@ -454,6 +477,7 @@ fn flatten_with_offsets(
             bound_offset,
             flag_offset,
             implicit: None,
+            declared_type: None,
         })
     };
     for (i, mut a) in items.into_iter().enumerate() {
@@ -985,6 +1009,18 @@ fn scan_classes<R: Read + Seek>(
 pub(super) fn plan<R: Read + Seek>(
     l: &mut Linker<R>,
 ) -> Result<(custom::Registry, sequence::Sequences, Vec<Bean>)> {
+    let (custom, sequences, beans, _) = plan_with_hierarchy(l)?;
+    Ok((custom, sequences, beans))
+}
+
+fn plan_with_hierarchy<R: Read + Seek>(
+    l: &mut Linker<R>,
+) -> Result<(
+    custom::Registry,
+    sequence::Sequences,
+    Vec<Bean>,
+    info::executable::Hierarchy,
+)> {
     let (mut custom, sequences, mut candidates, hierarchy) = scan_classes(l)?;
     let mappings = mappings::configured(&mut custom, l)?;
     info::executable::collect(
@@ -1092,7 +1128,7 @@ pub(super) fn plan<R: Read + Seek>(
         }
     }
     custom.finish_catalog();
-    Ok((custom, sequences, beans))
+    Ok((custom, sequences, beans, hierarchy))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1212,10 +1248,14 @@ fn validate_member<R: Read + Seek>(
                     }
                 }
             } else {
+                let (ty, arguments) = match a.declared_type.as_deref() {
+                    Some((declared, args)) => (declared, args),
+                    None => (ty, target.map_or(&member.arguments, |t| &t.arguments)),
+                };
                 container::emit_constraint(
                     ty,
-                    target.map_or(&member.arguments, |t| &t.arguments),
-                    a,
+                    arguments,
+                    a.executable_descriptor(annotations, custom.executable),
                     &mut layers,
                     key,
                     custom,

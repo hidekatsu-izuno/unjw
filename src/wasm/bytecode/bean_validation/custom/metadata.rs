@@ -108,7 +108,15 @@ impl Registry {
             .get(&a.descriptor)?
             .iter()
             .copied()
-            .find(|&i| self.catalog.rules[i as usize] == *a)
+            .find(|&i| {
+                // The validator's declared type is not part of
+                // the annotation identity. Reuse the registered descriptor.
+                let rule = &self.catalog.rules[i as usize];
+                rule.bound_offset == a.bound_offset
+                    && rule.flag_offset == a.flag_offset
+                    && rule.implicit == a.implicit
+                    && rule.annotation == a.annotation
+            })
     }
     pub(in crate::wasm::bytecode::bean_validation) fn id(&self, a: &index::Rule) -> u32 {
         let id = self.lookup(a).expect("registered constraint");

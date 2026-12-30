@@ -726,14 +726,50 @@ fn run<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<V
         Return,
         End,
     ]);
-    // Only the built-in plain listener can submit reads to the host.
-    // Preserve virtual accept() and JSSE callbacks on other socket types.
+    // User-defined listeners retain their virtual accept path. For the
+    // built-in JSSE listener, dispatch a ready request or accept the next
+    // connection and run its handshake in the guest.
     let listener = l.classes.load_builtin(builtin(LISTEN));
+    let tls = l.classes.load_builtin(Builtin::Crypto(
+        crate::wasm::bytecode::crypto::Class::SslServerSocketImpl,
+    ));
     c.extend([
         LocalGet(1),
         v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?,
+        LocalTee(3),
         Call(l.class_mirror(listener).1),
         RefEq,
+        If(BlockType::Result(ValType::I32)),
+        I32Const(1),
+        Else,
+        LocalGet(3),
+        Call(l.class_mirror(tls).1),
+        RefEq,
+        If(BlockType::Result(ValType::I32)),
+    ]);
+    field(listener, 0, 1, c);
+    c.extend([
+        RefAsNonNull,
+        Call(l.import(Import::RestTlsPoll)),
+        LocalTee(4),
+        I32Const(0),
+        I32LtS,
+        If(E),
+        LocalGet(1),
+        v(LISTEN, "isClosed", "()Z", l)?,
+        If(E),
+        Return,
+        End,
+    ]);
+    throw(Builtin::IOException, l, c);
+    c.extend([
+        End,
+        LocalGet(4),
+        I32Eqz,
+        Else,
+        I32Const(0),
+        End,
+        End,
         If(E),
         LocalGet(0),
         NULL,
@@ -777,7 +813,7 @@ fn run<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<V
     ]);
     ex::close_catch(c);
     c.extend([Drop, LocalGet(2), v(SOCKET, "close", "()V", l)?, Br(0), End]);
-    Ok(vec![PAYLOAD; 3])
+    Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
 }
 fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
     let chars = l.classes.load("[C")?;
@@ -806,6 +842,35 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         If(E),
         LocalGet(1),
         v("javax/net/ssl/SSLSocket", "startHandshake", "()V", l)?,
+    ]);
+    // The host accepts only a socket staged by this exact listener. On
+    // success it owns the stream through the end of the HTTP response.
+    let tls = l.classes.load_builtin(Builtin::Crypto(
+        crate::wasm::bytecode::crypto::Class::SslServerSocketImpl,
+    ));
+    field(id, 1, 0, c);
+    c.extend([
+        v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?,
+        Call(l.class_mirror(tls).1),
+        RefEq,
+        If(E),
+    ]);
+    field(id, 1, 0, c);
+    c.extend([
+        cast(listener),
+        StructGet {
+            struct_type_index: listener,
+            field_index: 0,
+        },
+        RefAsNonNull,
+    ]);
+    field(socket, 0, 1, c);
+    c.push(RefAsNonNull);
+    field(id, 5, 0, c);
+    c.extend([
+        Call(l.import(Import::RestTlsSubmit)),
+        Return,
+        End,
         End,
     ]);
     field(socket, 0, 1, c);

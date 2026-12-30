@@ -3,7 +3,33 @@ import java.util.jar.*;
 import java.io.*;
 @SuppressWarnings("removal")
 public class ZipBulkProbe {
+    static void resetAfterInvalidHeader() throws Exception {
+        Inflater inflater = new Inflater();
+        try {
+            byte[] output = new byte[32];
+            inflater.setInput(new byte[]{0x78, 0});
+            try {
+                inflater.inflate(output);
+                throw new AssertionError("corrupt header accepted");
+            } catch (DataFormatException e) {
+                System.out.println(e.getMessage());
+            }
+            inflater.reset();
+            System.out.println(inflater.getRemaining() + "/" + inflater.getBytesRead() + "/" + inflater.getBytesWritten());
+            ByteArrayOutputStream data = new ByteArrayOutputStream();
+            try (DeflaterOutputStream z = new DeflaterOutputStream(data)) {
+                z.write("after reset".getBytes("UTF-8"));
+            }
+            inflater.setInput(data.toByteArray());
+            int n = inflater.inflate(output);
+            System.out.println(new String(output, 0, n, "UTF-8") + "/" + inflater.finished());
+        } finally {
+            inflater.end();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        resetAfterInvalidHeader();
         try { throw new JarException("jar"); } catch (ZipException e) { System.out.println(e.getMessage()); }
         try { throw new ZipError("zip"); } catch (InternalError e) { System.out.println(e.getMessage()); }
         for (Class<?> cls : new Class<?>[]{ZipFile.class, JarFile.class, GZIPInputStream.class, ZipOutputStream.class}) {

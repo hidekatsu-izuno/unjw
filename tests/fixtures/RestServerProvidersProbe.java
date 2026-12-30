@@ -404,7 +404,7 @@ public class RestServerProvidersProbe extends Application {
             c.getOutputStream().write(']');
         }
     }
-    public Set<Class<?>> getClasses() { return Set.of(Resource.class,WithContext.class,Other.class,Guard.class,Inner.class,Both.class,ClientOnly.class,Envelope.class,RestParameterResource.class,RestInjectionResource.class); }
+    public Set<Class<?>> getClasses() { return Set.of(Resource.class,WithContext.class,Other.class,Guard.class,Inner.class,Both.class,ClientOnly.class,Envelope.class,RestParameterResource.class,RestParameterResource.EncodedResource.class,RestInjectionResource.class); }
     public Set<Object> getSingletons() { return Set.of(new PathFilter(),new Rewrite(),new Outer(),new Second(),new BoundResource(),new Prefix(),new Writer("single"), new RestParameterResource.Converters()); }
 
     @Path("messages/context")

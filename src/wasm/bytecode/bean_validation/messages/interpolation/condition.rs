@@ -107,7 +107,9 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn top(
     })
 }
 
-fn conditional(text: &str) -> Option<(&str, &str, &str)> {
+pub(in crate::wasm::bytecode::bean_validation::messages) fn conditional(
+    text: &str,
+) -> Option<(&str, &str, &str)> {
     let mut chars = top(text);
     let (start, _) = chars.find(|(_, c)| *c == '?')?;
     let mut nested = 0;
@@ -182,6 +184,12 @@ fn test(
         if let Some((left, and, right)) = split(text, &ops) {
             let a = descend(left)?;
             let b = descend(right)?;
+            // Parse both operands, but never link getters that a constant
+            // left operand short-circuits. A constant right operand cannot
+            // suppress a read on the left.
+            if let Test::Constant(value) = *a {
+                return Some(if value == and { *b } else { *a });
+            }
             return Some(if and { Test::And(a, b) } else { Test::Or(a, b) });
         }
     }
@@ -252,6 +260,30 @@ fn test(
         } else {
             (left, op, right)
         };
+        // Quoting one operand does not force lexical comparison. Defer
+        // coercion until the other operand's type is known (including
+        // getter results). XML bounds must keep their factory-specific value.
+        if let Some(text) = quoted(right)
+            && let Some(lhs) = number(left)
+        {
+            use arithmetic::NumberExpr as N;
+            let numeric = match &lhs {
+                N::Bound(bound) => {
+                    matches!(bound.default, DefaultBound::Int(_) | DefaultBound::Long(_))
+                }
+                N::Current(ty) => !matches!(
+                    ty.as_str(),
+                    "Ljava/lang/String;" | "Ljava/lang/CharSequence;"
+                ),
+                _ => true,
+            };
+            if numeric {
+                return Some(Test::Numeric(
+                    op,
+                    Box::new((lhs, N::StringLiteral(text.into_owned()))),
+                ));
+            }
+        }
         let rhs = lookup(right).unwrap_or(right);
         if let Some(lhs) = lookup(left) {
             // XML string attributes are per factory, even when the
@@ -307,7 +339,11 @@ fn test(
             .map(str::trim)
     };
     if let Some(s) = text.strip_prefix('!').or_else(|| keyword("not")) {
-        return Some(Test::Not(descend(s)?));
+        let child = descend(s)?;
+        return Some(match *child {
+            Test::Constant(v) => Test::Constant(!v),
+            _ => Test::Not(child),
+        });
     }
     if let Some(s) = keyword("empty") {
         let inner = s
@@ -372,7 +408,7 @@ pub(super) fn parse(
     if let Some(path) = property::Property::parse(text, ty, attrs, annotation) {
         return Some(Term::Property(path));
     }
-    if let Some(call) = formatter::Format::parse(text, attrs, annotation, ty) {
+    if let Some(call) = formatter::Format::parse(text, attrs, annotation, ty, depth + 1) {
         return Some(Term::Format(call));
     }
     if let Some(term) = arithmetic::parse(expr, attrs, annotation, ty, depth) {
@@ -416,6 +452,38 @@ pub(super) fn parse(
         yes: branch(yes)?,
         no: branch(no)?,
     })))
+}
+
+// Formatter arguments share the predicate compiler without converting the
+// boolean result into the display strings used by a top-level EL term.
+#[derive(PartialEq)]
+pub(in crate::wasm::bytecode::bean_validation::messages) struct ArgumentTest(Test);
+
+impl ArgumentTest {
+    pub(in crate::wasm::bytecode::bean_validation::messages) fn constant(&self) -> Option<bool> {
+        match self.0 {
+            Test::Constant(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    pub(in crate::wasm::bytecode::bean_validation::messages) fn parse(
+        text: &str,
+        attrs: &[(&str, String)],
+        annotation: &TemplateAnnotation<'_>,
+        ty: &str,
+        depth: u8,
+    ) -> Option<Self> {
+        test(text, attrs, annotation, ty, depth).map(Self)
+    }
+
+    pub(in crate::wasm::bytecode::bean_validation::messages) fn emit<R: Read + Seek>(
+        &self,
+        l: &mut Linker<R>,
+        c: &mut Code,
+    ) -> Result<bool> {
+        self.0.emit(l, c)
+    }
 }
 
 impl Choice {
@@ -521,6 +589,22 @@ impl Test {
                         op.integer(),
                         W::End,
                     ]);
+                    return Ok(true);
+                }
+                if let (
+                    arithmetic::NumberExpr::Saved(slot, ty),
+                    arithmetic::NumberExpr::StringLiteral(text),
+                ) = (a, b)
+                    && matches!(
+                        ty.as_str(),
+                        "Ljava/lang/String;" | "Ljava/lang/CharSequence;"
+                    )
+                {
+                    c.push(W::LocalGet(*slot));
+                    if !Predicate::Text(*op, text.clone()).emit(ty, l, c)? {
+                        return Ok(false);
+                    }
+                    c.push(W::End);
                     return Ok(true);
                 }
                 let Some(kind) = a.pair(b, '=', l, c)? else {

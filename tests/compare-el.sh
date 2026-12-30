@@ -65,7 +65,7 @@ PYTHON
     fi
     jar cfe "$work/probe.jar" "$main" -C "$work/$probe" .
     "${UNJW_REFERENCE_JAVA:-java}" "${modules[@]}" -cp "$classpath:$work/$probe" "$main" >"$work/expected"
-    "$cli" compile --java-version 17 "${modules[@]}" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version 17 "${modules[@]}" "$work/probe.jar" -o "$work/probe.wasm"
     if [[ ${UNJW_REPORT_SIZE:-0} == 1 ]]; then echo "$probe Wasm $(wc -c <"$work/probe.wasm") bytes"; fi
     "$cli" run "$work/probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
@@ -73,7 +73,7 @@ PYTHON
         "$cli" run "$work/probe.wasm" -- boundaries
     fi
     if [[ $probe == ElStaticImportProbe ]]; then
-        "$cli" compile --enable-opentelemetry --java-version 17 "$work/probe.jar" -o "$work/otel.wasm"
+        "$cli" wasm --enable-opentelemetry --java-version 17 "$work/probe.jar" -o "$work/otel.wasm"
         "$cli" run "$work/otel.wasm" -- enabled >"$work/enabled"
         echo 'io.opentelemetry.api.GlobalOpenTelemetry' >"$work/runtime"
         diff -u "$work/runtime" "$work/enabled"

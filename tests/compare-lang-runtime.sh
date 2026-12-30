@@ -15,6 +15,9 @@ if (( $# == 0 )); then
         SerializedZoneProbe ZoneCustomRulesProbe ZoneHistoryProbe ZoneProviderProbe ZoneSavingsProbe \
         ClassFileEnumsProbe DynamicBuildProbe MemberBuildProbe ClassBuildProbe CustomAttributeProbe ClassReaderProbe ClassFileDebugOptionsProbe ClassFileOptionsProbe ClassFilePoolProbe CryptoRemainingProbe EncryptedOidProbe \
         NullCipherProbe CipherStreamsProbe CryptoProviderProbe XmlDsigSpecProbe XmlKeyInfoProbe
+    if [[ $(uname -s) == Linux ]]; then
+        set -- "$@" PlatformResourcesProbe
+    fi
     if [[ ${UNJW_TEST_LOG_SOCKET:-0} == 1 ]]; then
         set -- "$@" SelectorCancellationProbe
     fi
@@ -54,6 +57,12 @@ PYTHON
     reference=()
     flags=()
     args=()
+    if [[ $probe == PlatformResourcesProbe ]]; then
+        mkdir -p "$work/ref-files" "$work/guest-files"
+        reference=("$work/ref-files")
+        flags=(--allow-dir "$work/guest-files::/files")
+        args=(-- /files)
+    fi
     if [[ $probe == KeyStoreFileProbe ]]; then
         mkdir -p "$work/stores"
         printf 'invalid' > "$work/stores/bad.bin"

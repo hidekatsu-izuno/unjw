@@ -5,16 +5,16 @@ mod behind;
 mod measure;
 mod pike;
 mod text;
-use unjw::java::regex::linear::{self, Plan};
 use std::{
     cell::{OnceCell, RefCell},
     collections::HashMap,
 };
 use text::Prefix;
 pub(super) use text::Text;
+use unjw::java::regex::linear::{self, Plan};
 
-use unjw::{java::identifier::CharacterProperty as Query, wasm::archive_runtime::regex as abi};
 use memchr::memmem::Finder;
+use unjw::{java::identifier::CharacterProperty as Query, wasm::archive_runtime::regex as abi};
 
 use super::{
     super::{break_iterator::grapheme::Grapheme, string_case::CaseData},
@@ -28,6 +28,7 @@ pub(super) struct Program {
     code: Code,
     ordered: Option<pike::Machine>,
     minimum: usize,
+    direct: DirectInput,
     prefix: Option<Prefix>,
     pub groups: usize,
     pub names: HashMap<String, usize>,
@@ -111,6 +112,7 @@ impl Program {
             .as_ref()
             .map_or_else(|| code.literal_prefix(), pike::Machine::literal_prefix);
         Ok(Self {
+            direct: code.direct_input(),
             code,
             ordered,
             minimum,
@@ -122,6 +124,17 @@ impl Program {
             release,
             case,
         })
+    }
+
+    pub fn can_borrow_input(&self, operation: i32) -> bool {
+        match self.direct {
+            DirectInput::Never => false,
+            DirectInput::Fixed => true,
+            // A full match may need to revisit shorter repetitions.
+            DirectInput::TerminalRange => {
+                matches!(operation, abi::FIND | abi::FIND_AT | abi::LOOKING_AT)
+            }
+        }
     }
 
     pub fn literal_unit(&self) -> Option<u16> {
@@ -248,7 +261,10 @@ fn prefix_search_skips_odd_byte_matches_without_skipping_overlaps() {
     let odd = u16::from_ne_bytes([0, 7]);
     let even = u16::from_ne_bytes([7, 7]);
     assert_eq!(find_prefix(&finder, &[]), None);
-    assert_eq!(find_prefix(&finder, &[odd, u16::from_ne_bytes([7, 0])]), None);
+    assert_eq!(
+        find_prefix(&finder, &[odd, u16::from_ne_bytes([7, 0])]),
+        None
+    );
     assert_eq!(find_prefix(&finder, &[odd, even]), Some(1));
     assert_eq!(find_prefix(&finder, &[even, even]), Some(0));
 }
@@ -296,7 +312,43 @@ fn literal_unit(op: &Op) -> Option<u16> {
     (lo == hi).then_some(lo)
 }
 
+#[derive(Clone, Copy)]
+enum DirectInput {
+    Never,
+    Fixed,
+    TerminalRange,
+}
+
 impl Code {
+    // Bound work inside a borrowed guest slice. Each failed start inspects
+    // at most a fixed prefix. A terminal greedy range with minimum 0 or 1
+    // either fails on its first unit or wins without retrying a shorter run.
+    // Captures after the range may close, but nothing else can reject it.
+    fn direct_input(&self) -> DirectInput {
+        let [body @ .., Op::Accept] = self.ops.as_slice() else {
+            return DirectInput::Never;
+        };
+        if body.is_empty() || body.len() > 128 {
+            return DirectInput::Never;
+        }
+        let mut terminal = false;
+        for op in body {
+            match op {
+                Op::CloseGroup(_) => {}
+                _ if terminal => return DirectInput::Never,
+                Op::OpenGroup(_) => {}
+                Op::Rune(Atom::Rune(set)) if unit_range(set).is_some() => {}
+                Op::GreedyRange { min: 0 | 1, .. } => terminal = true,
+                _ => return DirectInput::Never,
+            }
+        }
+        if terminal {
+            DirectInput::TerminalRange
+        } else {
+            DirectInput::Fixed
+        }
+    }
+
     fn literal_prefix(&self) -> Option<Box<Finder<'static>>> {
         let mut bytes = Vec::new();
         // A shorter mandatory prefix remains sound for very long patterns.

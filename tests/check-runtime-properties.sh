@@ -25,21 +25,7 @@ JAVA
 javac --release 8 -Xlint:-options -d "$work" "$work/Settings.java"
 jar cfe "$work/settings.jar" Settings -C "$work" Settings.class
 "$cli" wasm --java-version 25 "$work/settings.jar" -o "$work/settings.wasm"
-python3 - "$cli" "$work/settings.wasm" <<'PY'
-import mmap
-from pathlib import Path
-import sys
-
-blocks = Path("src/runtime_data/configuration")
-for path, copies in zip(sys.argv[1:], (1, 0)):
-    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
-        for name in ("logging", "net", "jaxp"):
-            block = (blocks / (name + ".properties.lz4")).read_bytes()
-            pos = data.find(block)
-            if (pos >= 0) != bool(copies) or (pos >= 0 and data.find(block, pos + 1) >= 0):
-                raise SystemExit(f"{path} expected {copies} copies of {name}")
-            print(f"PASS {Path(path).name} {name} {len(block)} bytes x {copies}")
-PY
+python3 tests/fixtures/configuration_blocks.py "$cli" "$work/settings.wasm"
 # No profile is created and no Java installation is visible during guest execution.
 env -u HOME -u XDG_CONFIG_HOME "$cli" run --allow-dir "" --allow-outgoing "" "$work/settings.wasm" >"$work/result"
 printf 'INFO\n[DIRECT]\ntrue\ntrue\n' >"$work/expected"

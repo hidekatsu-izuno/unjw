@@ -483,7 +483,7 @@ fn send<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<
         I32Eqz,
         If(E),
     ]);
-    let providers = part::providers::enabled(false, l);
+    let providers = part::providers::servlet_writers(l);
     if providers {
         multivalued::header_map(id, 2, l, c)?;
         c.extend([
@@ -509,7 +509,7 @@ fn send<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<
             LocalSet(4),
             End,
         ]);
-        part::providers::write_selected(id, l, c)?;
+        part::providers::write_selected(id, true, l, c)?;
         c.push(End);
     }
     let bytes = l.classes.load("[B")?;

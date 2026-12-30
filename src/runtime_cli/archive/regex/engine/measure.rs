@@ -47,6 +47,27 @@ fn program(pattern: &str) -> Program {
         .unwrap_or_else(|e| panic!("{}", e.message))
 }
 
+#[test]
+fn direct_input_only_borrows_for_bounded_searches() {
+    for expression in ["猫", "id=42", "(id)=([0-9])"] {
+        let p = program(expression);
+        assert!(p.can_borrow_input(abi::MATCHES), "{expression}");
+        assert!(p.can_borrow_input(abi::FIND), "{expression}");
+    }
+    for expression in ["[0-9]+", "id=(?<num>[0-9]+)", "猫([a-z]*)"] {
+        let p = program(expression);
+        assert!(p.can_borrow_input(abi::FIND), "{expression}");
+        assert!(!p.can_borrow_input(abi::MATCHES), "{expression}");
+    }
+    for expression in ["(?i)ab", "ab|cd", "a+b", "a{2,}", "(?=ab)", "(a)\\1", "💻"] {
+        assert!(
+            !program(expression).can_borrow_input(abi::FIND),
+            "{expression}"
+        );
+    }
+    assert!(!program(&"a".repeat(129)).can_borrow_input(abi::FIND));
+}
+
 fn run(
     p: &Program,
     text: Text<'_>,

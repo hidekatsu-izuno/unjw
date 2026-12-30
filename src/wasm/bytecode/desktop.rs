@@ -486,6 +486,7 @@ pub(super) enum Class {
     ShortComponentRaster,
     ShortInterleavedRaster,
     ImageColors,
+    WbmpMetadata,
 }
 
 impl Class {
@@ -873,6 +874,7 @@ impl Class {
         Self::ShortComponentRaster,
         Self::ShortInterleavedRaster,
         Self::ImageColors,
+        Self::WbmpMetadata,
     ];
 
     pub fn name(self) -> &'static str {
@@ -1165,6 +1167,7 @@ impl Class {
             Self::Image => "java/awt/Image",
             Self::WriterIterator => "unjw/internal/WriterIterator",
             Self::PngMetadata => "com/sun/imageio/plugins/png/PNGMetadata",
+            Self::WbmpMetadata => "com/sun/imageio/plugins/wbmp/WBMPMetadata",
             Self::CodecReader => "unjw/internal/CodecReader",
             Self::TranscoderIterator => "unjw/internal/TranscoderIterator",
             Self::ReaderIterator => "unjw/internal/ReaderIterator",
@@ -1299,7 +1302,7 @@ impl Class {
             Self::ImageIoException => Builtin::IOException,
             Self::CodecReader => Builtin::ImageSpi(super::imagespi::Class::ImageReader),
             Self::CodecWriter => Builtin::ImageSpi(super::imagespi::Class::ImageWriter),
-            Self::PngMetadata | Self::TiffMetadata => Builtin::ImageMeta(super::imagemeta::Class::Metadata),
+            Self::PngMetadata | Self::WbmpMetadata | Self::TiffMetadata => Builtin::ImageMeta(super::imagemeta::Class::Metadata),
             Self::TiffWriteParam => Builtin::Desktop(Self::ImageWriteParam),
             Self::ImageReadParam | Self::ImageWriteParam => Builtin::Desktop(Self::IIOParam),
             Self::JPEGImageReadParam => Builtin::Desktop(Self::ImageReadParam),
@@ -1457,6 +1460,7 @@ impl Class {
             Self::ImageReadParam => image_params::READ,
             Self::ImageWriteParam => image_params::WRITE,
             Self::ImageTypeSpecifier => &[ValType::I32, PAYLOAD, PAYLOAD],
+            Self::WbmpMetadata => &[ValType::I32; 2],
             Self::PngMetadata => &[
                 ValType::I32, ValType::I32, ValType::I32, // size and packed IHDR with unit
                 ValType::I32, ValType::I32, PAYLOAD, // pHYs densities, PLTE/tRNS snapshot
@@ -1469,7 +1473,7 @@ impl Class {
                 ValType::I32,
                 ValType::I32,
                 ValType::I32, // image count after a search
-                PAYLOAD, // lazily materialized PNG metadata
+                PAYLOAD, // lazily materialized image metadata
             ],
             Self::ReaderIterator | Self::WriterIterator | Self::CodecWriter => &[PAYLOAD],
             Self::TranscoderIterator => &[PAYLOAD; 4],

@@ -8,6 +8,7 @@ fn parse_set<T>(
     caller: &mut Caller<'_, T>,
     array: &GuestArray,
     candidates: bool,
+    release: u16,
 ) -> Result<Option<abi::ValidationMappingSet>> {
     let mut set = abi::ValidationMappingSet::default();
     // The parser owns the decoded declarations. Reuse the transfer buffer
@@ -27,12 +28,7 @@ fn parse_set<T>(
         }
         let data = &mut data[..view.len()];
         view.copy_to(&mut *caller, 0, data)?;
-        let valid = if candidates {
-            set.append_candidate(data)
-        } else {
-            set.append(data)
-        };
-        if !valid {
+        if !set.append_for_release(data, release, candidates) {
             return Ok(None);
         }
     }
@@ -59,14 +55,19 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          mask: Option<GuestArray>,
          active: i32|
          -> Result<i32> {
-            let Some(mut input) = parse_set(&mut caller, &supplied, false)? else {
+            let release = match (active >> 16) as u16 {
+                0 => 25, // Modules generated before the release was included.
+                version => version,
+            };
+            let active = active & 0xffff;
+            let Some(mut input) = parse_set(&mut caller, &supplied, false, release)? else {
                 return Ok(-1);
             };
             if input.is_empty() {
                 return Ok(0);
             }
             if let (Some(linked), Some(mask)) = (linked, mask)
-                && let Some(mut catalog) = parse_set(&mut caller, &linked, true)?
+                && let Some(mut catalog) = parse_set(&mut caller, &linked, true, release)?
             {
                 input.normalize_extended_sites(active);
                 let view = GuestBytes::new(&caller, &mask, 0, mask.len(&caller)? as i32)?;

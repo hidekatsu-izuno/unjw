@@ -266,12 +266,12 @@ impl Method {
             }
             Self::Navigable(kind) => {
                 let wrapper = linker.builtin_instance(Builtin::Collections(kind));
-                let cache = linker.global(Value::Ref(wrapper));
-                let tree = if kind == EmptyNavigableMap {
-                    TreeMap
+                let (tree, name) = if kind == EmptyNavigableMap {
+                    (TreeMap, "java/util/Collections/emptyNavigableMap")
                 } else {
-                    TreeSet
+                    (TreeSet, "java/util/Collections/emptyNavigableSet")
                 };
+                let cache = linker.builtin_global(name, Value::Ref(wrapper));
                 let (backing, init) =
                     super::constructor(class, Builtin::Collections(tree), "()V", linker)?;
                 code.extend([

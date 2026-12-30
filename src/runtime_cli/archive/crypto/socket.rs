@@ -1532,13 +1532,10 @@ pub(super) fn link<T: 'static>(
             let Endpoint::Listener(listener) = endpoint(&caller, &handle)? else {
                 wasmtime::bail!("socket is not a listener");
             };
-            match in_tokio(listener.accept()) {
+            match in_tokio(standalone::accept(listener)) {
                 Ok(socket) => Ok((
                     0,
-                    Some(ExternRef::new(
-                        &mut caller,
-                        Endpoint::Socket(Arc::new(socket)),
-                    )?),
+                    Some(ExternRef::new(&mut caller, Endpoint::Socket(socket))?),
                 )),
                 Err(status) => Ok((status, None)),
             }

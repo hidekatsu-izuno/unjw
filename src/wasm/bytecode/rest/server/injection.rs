@@ -34,6 +34,8 @@ struct Layout {
     context_mask: u8,
     count: i32,
     sites: Vec<(u32, MethodRef, Option<i32>)>,
+    // Overrides for flattened sites whose scope differs from the method.
+    encoded: std::collections::BTreeMap<usize, bool>,
     receiver: Option<Object>,
     beans: Vec<(i32, Object)>,
 }
@@ -42,6 +44,11 @@ pub(in crate::wasm::bytecode) struct Route {
     method: u32,
     single: bool,
     layout: Option<Layout>,
+}
+
+const ENCODED: &str = "Ljakarta/ws/rs/Encoded;";
+fn encoded(attrs: &[RuntimeAnnotation]) -> bool {
+    attrs.iter().any(|a| a.descriptor == ENCODED)
 }
 
 fn bean(attrs: &[RuntimeAnnotation]) -> bool {
@@ -66,12 +73,24 @@ impl Layout {
         l: &mut Linker<R>,
     ) -> Result<Value> {
         if bean(attrs) {
-            return Ok(Value::Bean(self.object(owner(ty)?, active, false, l)?));
+            let first = self.sites.len();
+            let object = self.object(owner(ty)?, active, false, l)?;
+            if encoded(attrs) {
+                self.mark_encoded(first);
+            }
+            return Ok(Value::Bean(object));
         }
         self.context_mask |= contexts::kind(ty, attrs);
         let slot = self.count + self.sites.len() as i32;
+        if encoded(attrs) {
+            self.encoded.insert(self.sites.len(), true);
+        }
         self.sites.push((class, member.clone(), index));
         Ok(Value::Slot(slot))
+    }
+    fn mark_encoded(&mut self, first: usize) {
+        self.encoded
+            .extend((first..self.sites.len()).map(|i| (i, true)));
     }
     fn object<R: Read + Seek>(
         &mut self,
@@ -86,6 +105,7 @@ impl Layout {
             file.access & (PUBLIC | ABSTRACT) == PUBLIC,
             "invalid REST bean"
         );
+        let first = self.sites.len();
         let (ctor, types, annotations) = choose(&file)?;
         let class = l.classes.load(name)?;
         let target = MethodRef {
@@ -97,7 +117,15 @@ impl Layout {
         for (index, (ty, attrs)) in types.iter().zip(&annotations).enumerate() {
             args.push(self.value(class, &target, Some(index as i32), ty, attrs, active, l)?);
         }
+        if !args.is_empty()
+            && encoded(&file.runtime_member_annotations("<init>", &ctor.descriptor, false)?)
+        {
+            self.mark_encoded(first);
+        }
         let members = self.members(name, active, false, l)?;
+        if !root && !file.runtime_annotations(|d| d == ENCODED)?.is_empty() {
+            self.mark_encoded(first);
+        }
         active.remove(name);
         let constructor = if root && args.is_empty() && members.is_empty() {
             None
@@ -213,6 +241,7 @@ impl Layout {
             context_mask: 0,
             count: types.len() as i32,
             sites: vec![],
+            encoded: Default::default(),
             receiver: None,
             beans: vec![],
         };
@@ -223,6 +252,7 @@ impl Layout {
                 layout.receiver = Some(object)
             }
         }
+        let receiver_end = layout.sites.len();
         for (i, (ty, attrs)) in types
             .iter()
             .zip(
@@ -232,8 +262,28 @@ impl Layout {
             .enumerate()
         {
             if bean(&attrs) {
+                let first = layout.sites.len();
                 let object = layout.object(owner(ty)?, &mut active, false, l)?;
+                if encoded(&attrs) {
+                    layout.mark_encoded(first);
+                }
                 layout.beans.push((i as i32, object));
+            }
+        }
+        // Registration already reads the resource class, method and each
+        // site's annotation. A method default must not leak to its receiver.
+        if !layout.sites.is_empty() {
+            let class = l
+                .classes
+                .bean_file(resource)
+                .context("missing REST resource")?;
+            if !class.runtime_annotations(|d| d == ENCODED)?.is_empty() {
+                layout.encoded.clear();
+            } else if encoded(&file.runtime_member_annotations(&m.name, &m.descriptor, false)?) {
+                layout.encoded = (0..receiver_end)
+                    .filter(|i| !layout.encoded.contains_key(i))
+                    .map(|i| (i, false))
+                    .collect();
             }
         }
         Ok(layout)
@@ -489,6 +539,48 @@ pub(super) fn register<R: Read + Seek>(
         },
         LocalSet(43),
     ]);
+    Ok(())
+}
+
+// Apply exceptions once when building the binding array. Routes without
+// scope overrides emit no instructions and need no per-request metadata.
+pub(super) fn encoded_sites<R: Read + Seek>(
+    single: bool,
+    first: i32,
+    width: i32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    for (i, route) in routes(l)?.iter().enumerate() {
+        let Some(layout) = &route.layout else {
+            continue;
+        };
+        if route.single != single || layout.encoded.is_empty() {
+            continue;
+        }
+        c.extend([
+            LocalGet(43),
+            cast(objects),
+            I32Const(2),
+            ArrayGet(objects),
+            I32Const(i as i32 + 1),
+            RefI31,
+            RefEq,
+            If(E),
+        ]);
+        for (&slot, &raw) in &layout.encoded {
+            let position = first + (layout.count + slot as i32) * width + 8;
+            c.extend([
+                LocalGet(20),
+                cast(objects),
+                I32Const(position),
+                if raw { lit("1", l) } else { NULL },
+                ArraySet(objects),
+            ]);
+        }
+        c.push(End);
+    }
     Ok(())
 }
 

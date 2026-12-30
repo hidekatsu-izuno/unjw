@@ -19,6 +19,8 @@ pub(super) struct Expression {
 #[derive(PartialEq)]
 pub(in crate::wasm::bytecode::bean_validation::messages) enum NumberExpr {
     Constant(i64),
+    StringLiteral(String),
+    Null,
     Bound(Bound),
     Double(u64),
     Negate(Box<NumberExpr>),
@@ -90,7 +92,18 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn number(
             _ => None,
         };
     }
-    let descend = |part: &str| number(part, attrs, annotation, ty, depth + 1);
+    // Only arithmetic operands use EL numeric coercion. Keep bare quoted
+    // strings and null on the normal string and comparison paths.
+    let descend = |part: &str| {
+        let part = part.trim();
+        if part == "null" {
+            return Some(NumberExpr::Null);
+        }
+        if let Some(text) = super::super::quoted::whole(part) {
+            return Some(NumberExpr::StringLiteral(text.into_owned()));
+        }
+        number(part, attrs, annotation, ty, depth + 1)
+    };
     // Split on the last operator of lowest precedence. Do not split on
     // unary signs, exponents or the names of bean properties.
     let mut sum = None;
@@ -111,7 +124,7 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn number(
                 continue;
             }
             '+' | '-' | '*' | '/' | '%' => (op, 1),
-            'd' | 'm' if text[..i].ends_with(char::is_whitespace) || text[..i].ends_with(')') => {
+            'd' | 'm' => {
                 let tail = &text[i..];
                 let op = if tail.starts_with("div") {
                     '/'
@@ -120,8 +133,19 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn number(
                 } else {
                     continue;
                 };
-                if !tail[3..].starts_with(|ch: char| ch.is_whitespace() || matches!(ch, '(' | '-'))
+                // A quote, closing delimiter or number can end a token
+                // without whitespace. A getter name ending in a digit
+                // still belongs to the identifier.
+                if !text[..i].ends_with(char::is_whitespace)
+                    && !left.ends_with([')', ']', '\'', '"'])
+                    && !(left.ends_with(|ch: char| ch.is_ascii_digit())
+                        && left.parse::<f64>().is_ok())
                 {
+                    continue;
+                }
+                if !tail[3..].starts_with(|ch: char| {
+                    ch.is_whitespace() || matches!(ch, '(' | '-' | '\'' | '"')
+                }) {
                     continue;
                 }
                 (op, 3)
@@ -204,6 +228,14 @@ impl NumberExpr {
         Ok(Some(Self::Saved(slot, ty)))
     }
 
+    fn nullable(&self) -> bool {
+        match self {
+            Self::Null | Self::Property(_) => true,
+            Self::Current(ty) => ty.starts_with(['L', '[']),
+            _ => false,
+        }
+    }
+
     pub(super) fn pair<R: Read + Seek>(
         &self,
         b: &Self,
@@ -211,12 +243,27 @@ impl NumberExpr {
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<Option<Kind>> {
+        // EL returns Long(0) for two null operands, even for division
+        // and remainder. Keep both boxed until this check in evalArith.
+        let preserve = op != '=' && self.nullable() && b.nullable();
         let mut lhs = Code::new();
-        let Some(left) = self.emit(l, &mut lhs)? else {
+        let Some(left) = self.emit_operand(l, &mut lhs, preserve)? else {
             return Ok(None);
         };
         let mut rhs = Code::new();
-        let Some(right) = b.emit(l, &mut rhs)? else {
+        // For a known integral operand, a signed decimal literal can be
+        // converted once without boxing or linking the general EL comparator.
+        // Leave other inputs to Java coercion, including conversion failures.
+        if op == '='
+            && left == Kind::Long
+            && let Self::StringLiteral(text) = b
+            && let Ok(integer) = text.parse::<i64>()
+        {
+            c.append(&mut lhs);
+            c.push(W::I64Const(integer));
+            return Ok(Some(Kind::Long));
+        }
+        let Some(right) = b.emit_operand(l, &mut rhs, preserve)? else {
             return Ok(None);
         };
         let result = left.promote(right, op);
@@ -274,6 +321,15 @@ impl NumberExpr {
     }
 
     fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<Option<Kind>> {
+        self.emit_operand(l, c, false)
+    }
+
+    fn emit_operand<R: Read + Seek>(
+        &self,
+        l: &mut Linker<R>,
+        c: &mut Code,
+        preserve: bool,
+    ) -> Result<Option<Kind>> {
         let ty = match self {
             Self::Bound(bound) => {
                 let Some(ty) = bound.emit(l, c)? else {
@@ -283,6 +339,14 @@ impl NumberExpr {
                     c.push(W::I64ExtendI32S);
                 }
                 return Ok(Some(Kind::Long));
+            }
+            Self::StringLiteral(text) => {
+                c.push(W::Call(concat::word(text, l)));
+                return Ok(Some(Kind::Dynamic));
+            }
+            Self::Null => {
+                c.push(W::RefNull(NULL_REF));
+                return Ok(Some(Kind::Dynamic));
             }
             Self::Constant(n) => {
                 c.push(W::I64Const(*n));
@@ -369,6 +433,9 @@ impl NumberExpr {
                 ty
             }
         };
+        if preserve {
+            return Ok(Some(Kind::Dynamic));
+        }
         // A saved comparison operand has already passed the joint null test.
         let checked = matches!(self, Self::Saved(..));
         if let Some(kind) = Kind::big(&ty) {

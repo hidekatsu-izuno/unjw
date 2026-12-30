@@ -1,0 +1,7 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingModuleProbe$Input">
+    <field name="fourth">
+      <constraint annotation="jakarta.validation.constraints.NotNull"/>
+    </field>
+  </bean>
+</constraint-mappings>

@@ -315,8 +315,16 @@ impl TextLookup {
                 return Ok(());
             }
         }
+        if fields.lenient {
+            return field.capture(fields, text_number(parser)?, start);
+        }
         Err(ParseError::syntax(start))
     }
+}
+
+pub(super) fn text_number(parser: &mut Parser<'_>) -> Result<i64, ParseError> {
+    let negative = !parser.take(b'+') && parser.take(b'-');
+    parse_integer(parser, 1, 9, negative).ok_or_else(|| ParseError::syntax(parser.position))
 }
 
 impl Pattern {
@@ -414,7 +422,7 @@ impl Pattern {
         Ok(())
     }
 
-    pub fn append_text(&mut self, field: ChronoField, style: i32) -> Result<(), String> {
+    fn text_style(style: i32) -> Result<(bool, usize), String> {
         let standalone = style % 2 == 1;
         let width = match style {
             0 | 1 => 4,
@@ -422,6 +430,17 @@ impl Pattern {
             4 | 5 => 5,
             _ => return Err("Invalid text style".into()),
         };
+        Ok((standalone, width))
+    }
+
+    pub fn append_quarter_text(&mut self, style: i32) -> Result<(), String> {
+        let (standalone, width) = Self::text_style(style)?;
+        self.parts.push(Part::Quarter(width, standalone));
+        Ok(())
+    }
+
+    pub fn append_text(&mut self, field: ChronoField, style: i32) -> Result<(), String> {
+        let (standalone, width) = Self::text_style(style)?;
         let part = match field {
             // The effective chronology is only known when formatting or parsing.
             ChronoField::Era => Field::Era(standalone),
@@ -582,7 +601,7 @@ pub(super) fn iso_region(parser: &Parser<'_>) -> Option<(usize, Zone)> {
     Some((start + count + 1, zone(&name, false).ok()?))
 }
 
-fn chrono_value(value: DateTime, available: i32, field: ChronoField, release: i32) -> Option<i64> {
+pub(super) fn chrono_value(value: DateTime, available: i32, field: ChronoField, release: i32) -> Option<i64> {
     let (day, local_seconds) = value.local();
     if field == ChronoField::OffsetSeconds {
         return (available & OFFSET != 0).then_some(i64::from(value.offset));

@@ -39,23 +39,16 @@ fn unix_identity() -> &'static Option<(String, String)> {
     static IDENTITY: LazyLock<Option<(String, String)>> = LazyLock::new(|| {
         #[cfg(unix)]
         {
-            use std::{ffi::CStr, mem::MaybeUninit};
-
-            let mut address = MaybeUninit::<libc::utsname>::uninit();
-            // SAFETY: address is writable and the return value guards initialization.
-            if unsafe { libc::uname(address.as_mut_ptr()) } == 0 {
-                // SAFETY: uname succeeded and initialized this structure.
-                let address = unsafe { address.assume_init() };
-                let decode = |value: &[libc::c_char]| {
-                    Some(CStr::from_bytes_until_nul(bytemuck::cast_slice(value))
-                        .ok()?
-                        .to_string_lossy()
-                        .into_owned())
-                };
-                return Some((decode(&address.sysname)?, decode(&address.release)?));
-            }
+            let identity = nix::sys::utsname::uname().ok()?;
+            Some((
+                identity.sysname().to_string_lossy().into_owned(),
+                identity.release().to_string_lossy().into_owned(),
+            ))
         }
-        None
+        #[cfg(not(unix))]
+        {
+            None
+        }
     });
     &IDENTITY
 }

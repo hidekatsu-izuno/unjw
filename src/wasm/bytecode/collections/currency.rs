@@ -130,7 +130,7 @@ fn from_code<R: Read + Seek>(
     let string = linker.runtime_string();
     let release = linker.classes.target_release();
     let map = linker.builtin_instance(HASH_MAP);
-    let cache = linker.global(Value::Ref(map));
+    let cache = linker.builtin_global("java/util/Currency/instances", Value::Ref(map));
     let init = constructor(class, HASH_MAP, map, linker)?;
     let get = virtual_call(
         HASH_MAP,

@@ -224,21 +224,76 @@ fn from<R: Read + Seek>(builtin: Builtin, linker: &mut Linker<R>) -> Result<u32>
 
 fn local_result<R: Read + Seek>(
     builtin: Builtin,
+    method: Method,
     start: u32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
-) {
-    if builtin == LocalDateTime {
-        for (offset, part) in [(0, DATE), (1, LocalTime)] {
-            code.extend([
-                W::LocalGet(start + offset),
-                W::StructNew(linker.builtin_instance(part)),
-            ]);
-        }
-    } else {
-        code.push(W::LocalGet(start + u32::from(builtin == LocalTime)));
+) -> Result<()> {
+    use crate::wasm::bytecode::local_time;
+    use abi::Field;
+    let class = linker.builtin_instance(builtin);
+    if !matches!(builtin, LocalDateTime | LocalTime) {
+        code.extend([W::LocalGet(start), W::StructNew(class)]);
+        return Ok(());
     }
-    code.push(W::StructNew(linker.builtin_instance(builtin)));
+
+    // ChronoOp validates the unit/field first. Preserve the original date
+    // and time independently, then reuse the pair if neither changed.
+    let same_date = start + 4; // status is no longer needed after validation
+    for (slot, part) in [(0, DATE), (1, LocalTime)] {
+        if builtin == LocalTime && part == DATE {
+            continue;
+        }
+        let ty = linker.builtin_instance(part);
+        if builtin == LocalDateTime {
+            field(class, slot, 0, code);
+            code.extend([
+                W::RefCastNonNull(HeapType::Concrete(ty)),
+                W::StructGet { struct_type_index: ty, field_index: 0 },
+            ]);
+        } else {
+            field(class, 0, 0, code);
+        }
+        code.extend([W::LocalGet(start + slot), W::I64Eq]);
+        if matches!(method, Method::With(_)) {
+            // These fields invoke factories even for the current value.
+            let factories: &[Field] = if part == DATE {
+                &[Field::EpochDay]
+            } else {
+                &[Field::NanoOfDay, Field::MicroOfDay, Field::MilliOfDay]
+            };
+            for &key in factories {
+                field(linker.classes.load_builtin(Builtin::ChronoField), 1, method.selector(), code);
+                code.extend([W::I32Const(key as i32), W::I32Ne, W::I32And]);
+            }
+        }
+        if part == DATE {
+            code.push(W::LocalTee(same_date));
+        }
+        code.push(W::If(BlockType::Result(PAYLOAD)));
+        if builtin == LocalTime {
+            code.push(W::LocalGet(0));
+        } else {
+            if part == LocalTime {
+                code.extend([
+                    W::LocalGet(same_date), W::If(BlockType::Empty),
+                    W::LocalGet(0), W::Return, W::End,
+                ]);
+            }
+            field(class, slot, 0, code);
+        }
+        code.extend([W::Else, W::LocalGet(start + slot)]);
+        code.push(if part == DATE {
+            W::StructNew(ty)
+        } else {
+            W::Call(local_time::of_nanos(linker)?)
+        });
+        code.push(W::End);
+    }
+    if builtin == LocalDateTime {
+        code.push(W::StructNew(class));
+    }
+    Ok(())
 }
 
 pub(in crate::wasm::bytecode) fn custom<R: Read + Seek>(
@@ -550,19 +605,28 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         Method::With(_) | Method::Plus(_, _) => {
             if matches!(
                 builtin,
-                YEAR | YEAR_MONTH | MINGUO | THAI | JAPANESE | HIJRAH
+                DATE | YEAR | YEAR_MONTH | MINGUO | THAI | JAPANESE | HIJRAH
             ) {
                 field(linker.classes.load_builtin(builtin), 0, 0, &mut code);
+                code.extend([W::LocalGet(first), W::I64Eq]);
+                // LocalDate.with(EPOCH_DAY, ...) calls ofEpochDay even if
+                // the day is unchanged. Other date fields reuse the receiver.
+                if builtin == DATE && matches!(method, Method::With(_)) {
+                    field(enum_type, 1, selector, &mut code);
+                    code.extend([
+                        W::I32Const(abi::Field::EpochDay as i32),
+                        W::I32Ne,
+                        W::I32And,
+                    ]);
+                }
                 code.extend([
-                    W::LocalGet(first),
-                    W::I64Eq,
                     W::If(BlockType::Empty),
                     W::LocalGet(0),
                     W::Return,
                     W::End,
                 ]);
             }
-            local_result(builtin, first, linker, &mut code);
+            local_result(builtin, method, first, linker, &mut code)?;
         }
         Method::Get(_) | Method::Until => {
             code.push(W::LocalGet(first));

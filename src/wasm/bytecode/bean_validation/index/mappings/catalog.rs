@@ -2,8 +2,20 @@
 use super::*;
 mod suppliers;
 mod templates;
-use crate::wasm::validation_xml::{MappingCatalog, mappings::parse};
+use crate::wasm::validation_xml::{MappingCatalog, decode_descriptor, mappings::parse};
 use std::{collections::BTreeSet, rc::Rc};
+
+// The parser verifies namespace URI and version. At discovery time we
+// also need to recognize an opening tag split across string literals.
+fn mapping_literal(text: &str) -> bool {
+    text.contains("<constraint-mappings")
+        || (text.contains(":constraint-mappings")
+            && text.split('<').skip(1).any(|tail| {
+                tail.split([' ', '\t', '\r', '\n', '>', '/'])
+                    .next()
+                    .is_some_and(|tag| tag.ends_with(":constraint-mappings"))
+            }))
+}
 
 pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
     l: &mut Linker<R>,
@@ -23,11 +35,20 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
         result.additional.definitions.clone_from(&spec.definitions);
         let mut references = BTreeSet::new();
         let programmatic = suppliers::collect(l, &mut references);
-        // The input set already orders XML literals. Avoid indexing the
-        // entire archive for applications that only supply inline mappings.
-        let (literals, mut paths): (BTreeSet<_>, BTreeSet<_>) = references
-            .into_iter()
-            .partition(|value| value.contains("<constraint-mappings"));
+        // Both path recipes and XML declarations use javac's argument marker.
+        // Only expand member names in actual documents. Resource patterns
+        // need their markers intact for the archive lookup below.
+        let mut literals = BTreeSet::new();
+        let mut paths = BTreeSet::new();
+        for value in references {
+            if !mapping_literal(&value) {
+                paths.insert(value);
+            } else if value.contains('\u{1}') {
+                templates::expand_declaration(&value, &mut literals, l);
+            } else {
+                literals.insert(value);
+            }
+        }
         let mut resources = if paths.is_empty() {
             Default::default()
         } else {
@@ -52,6 +73,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             {
                 continue;
             }
+            let resource_data;
             let resource_xml;
             let xml = if literal {
                 value.as_str()
@@ -66,11 +88,13 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                 let Ok((data, ..)) = l.classes.read_resource(*entry) else {
                     continue;
                 };
-                let Ok(text) = String::from_utf8(data) else {
+                resource_data = data;
+                let Some(text) = decode_descriptor(&resource_data, l.classes.target_release())
+                else {
                     continue;
                 };
                 resource_xml = text;
-                resource_xml.as_str()
+                resource_xml.as_ref()
             };
             let mut candidate = Settings::default();
             let beans = candidate.beans.as_mut().unwrap();
@@ -115,6 +139,15 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                 result.additional.beans.as_mut().unwrap().insert(name, bean);
             }
             if literal {
+                // Linked literals are re-encoded as UTF-8, irrespective of
+                // the encoding of the original addMapping stream.
+                let mut value = value;
+                if value.starts_with("<?xml")
+                    && value.as_bytes().get(5).is_some_and(u8::is_ascii_whitespace)
+                    && let Some(end) = value.find("?>")
+                {
+                    value.drain(..end + 2);
+                }
                 result.literals.push(value);
             } else {
                 result.additional.mappings.insert(path.to_owned());
@@ -126,7 +159,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             .keys()
             .map(|name| spec.definitions.contains_key(name))
             .collect();
-        let kinds = BoundKinds::new(&result.additional.definitions);
+        let kinds = BoundKinds::new();
         if let Some(beans) = &mut result.additional.beans {
             for bean in beans.values_mut() {
                 bean.combine(kinds, !spec.mappings.is_empty());

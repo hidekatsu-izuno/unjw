@@ -257,7 +257,11 @@ impl Method {
                         linker,
                     )?),
                 ]);
-                linker.checked_cast(class, 1, &mut code);
+                if linker.classes.builtin(class) == Some(Builtin::ChronoLocalDateTime) {
+                    zoned_date_time::validate_local_adjustment(1, linker, &mut code)?;
+                } else {
+                    linker.checked_cast(class, 1, &mut code);
+                }
             }
             Self::Parse => {
                 locals.extend([ValType::I32; 5]);

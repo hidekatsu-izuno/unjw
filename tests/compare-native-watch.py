@@ -9,6 +9,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+PROBES = ("WatchLatencyProbe", "ExtendedWatchProbe")
+HINTS = ("DEFAULT", "HIGH", "MEDIUM", "LOW")
+TIMING = re.compile(
+    r"hint=(\w+) create_us=\d+ modify_us=\d+ delete_us=\d+ "
+    r"brief_create=(true|false) brief_delete=(true|false) restored_modify=(true|false)"
+)
 
 
 def run(*args, cwd):
@@ -19,7 +25,13 @@ def compare(java, cli, work):
     settings = subprocess.check_output(
         [java, "-XshowSettings:properties", "-version"], stderr=subprocess.STDOUT, text=True)
     version = re.search(r"java\.specification\.version = (?:1\.)?(\d+)", settings)[1]
-    for probe in ("ExtendedWatchProbe", "WatchLatencyProbe"):
+    os_name = re.search(r"(?m)^\s*os\.name = (.+)$", settings)[1].strip()
+    system = platform.system()
+    if not os_name.startswith({"Darwin": "Mac OS X"}.get(system, system)):
+        raise AssertionError(f"Native JDK required on {system}, found {os_name}")
+    runtime = re.search(r"java\.runtime\.version = (\S+)", settings)[1]
+    print(f"WatchService {platform.platform()} JDK {runtime}", flush=True)
+    for probe in PROBES:
         with tempfile.TemporaryDirectory(dir=work) as case:
             ref, guest = Path(case) / "reference", Path(case) / "guest"
             ref.mkdir()
@@ -36,10 +48,15 @@ def compare(java, cli, work):
                 continue
             # A poller may miss a file created and removed between two scans.
             # Notification times and transient events are observations, not golden values.
-            for name, line in (("JDK", expected), ("unjw", actual)):
-                if not re.fullmatch(r"create_us=\d+ delete_us=\d+ brief_create=(true|false) brief_delete=(true|false)", line.strip()):
-                    raise AssertionError(line)
-                print(f"Java {version} {name} {line.strip()}", flush=True)
+            for name, output in (("JDK", expected), ("unjw", actual)):
+                lines = output.splitlines()
+                if len(lines) != len(HINTS):
+                    raise AssertionError(f"{name} missing measurements: {output}")
+                for hint, line in zip(HINTS, lines):
+                    match = TIMING.fullmatch(line)
+                    if not match or match[1] != hint:
+                        raise AssertionError(f"{name} expected {hint}: {line}")
+                    print(f"Java {version} {name} {line}", flush=True)
 
 
 def main():
@@ -52,10 +69,9 @@ def main():
         work = Path(tmp).resolve()
         classes = work / "classes"
         classes.mkdir()
-        probes = ("ExtendedWatchProbe", "WatchLatencyProbe")
         run("javac", "-source", "8", "-target", "8", "-Xlint:-options", "-d", classes,
-            *(ROOT / "tests/fixtures" / (p + ".java") for p in probes), cwd=work)
-        for probe in probes:
+            *(ROOT / "tests/fixtures" / (p + ".java") for p in PROBES), cwd=work)
+        for probe in PROBES:
             run("jar", "cfe", probe + ".jar", probe, "-C", classes, ".", cwd=work)
         for java in args.java:
             compare(str(Path(java).resolve()) if Path(java).is_file() else java, args.cli.resolve(), work)

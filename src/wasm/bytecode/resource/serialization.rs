@@ -85,6 +85,7 @@ pub(in crate::wasm::bytecode) fn permission_constant<R: Read + Seek>(
 
 pub(in crate::wasm::bytecode) const DESCRIPTOR: Builtin = Builtin::Serialization(Class::Descriptor);
 pub(in crate::wasm::bytecode) const MEMBER: Builtin = Builtin::Serialization(Class::Field);
+pub(super) const SC_SERIALIZABLE: i32 = 0x02;
 pub(super) const SC_EXTERNALIZABLE: i32 = 0x04;
 pub(super) const SC_BLOCK_DATA: i32 = 0x08;
 pub(super) const EXTERNALIZABLE: Builtin = Builtin::Document(documents::Class::Externalizable);
@@ -101,7 +102,15 @@ pub(in crate::wasm::bytecode) const FIELD_ARRAY: &str = "[Ljava/io/ObjectStreamF
 const STRING: &str = "()Ljava/lang/String;";
 
 // Stable platform descriptors shared by the input and output wire formats.
-pub(in crate::wasm::bytecode) const PLATFORM_DESCRIPTORS: &[(&str, i64, &[(&str, &str)])] = &[
+pub(in crate::wasm::bytecode) type PlatformDescriptor = (&'static str, i64, platform::Fields);
+
+pub(in crate::wasm::bytecode) fn platform_descriptor(
+    name: &str,
+) -> Option<&'static PlatformDescriptor> {
+    PLATFORM_DESCRIPTORS.iter().find(|entry| entry.0 == name)
+}
+
+pub(in crate::wasm::bytecode) const PLATFORM_DESCRIPTORS: &[PlatformDescriptor] = &[
     ("java.lang.String", -6849794470754667710, &[]),
     ("java.lang.Class", 3206093459760846163, &[]),
     ("java.lang.Boolean", -3665804199014368530, &[("value", "Z")]),
@@ -126,9 +135,17 @@ pub(in crate::wasm::bytecode) enum Target {
 }
 
 impl Target {
-    pub fn id(self) -> i32 {
+    // Built-in and archive mirrors are translated to local indices. A
+    // defineClass mirror keeps its runtime ID in all participating images.
+    pub fn dispatch_id<R: Read + Seek>(
+        self,
+        classes: &crate::wasm::bytecode::classes::Classes<R>,
+    ) -> i32 {
         match self {
-            Self::Linked(class) => class as i32,
+            Self::Linked(class) => classes
+                .defined_identity(class)
+                .filter(|identity| identity.archive.is_none())
+                .map_or(class as i32, |identity| identity.id),
             Self::Primitive(primitive) => primitive.mirror_id(),
         }
     }
@@ -623,8 +640,134 @@ impl Method {
     }
 }
 
+pub(in crate::wasm::bytecode) fn dispatch_id(
+    mirror: u32,
+    archive_index: Option<u32>,
+    local: u32,
+    code: &mut Vec<W<'static>>,
+) {
+    if let Some(index) = archive_index {
+        code.extend([W::LocalGet(local), W::Call(index)]);
+    } else {
+        field(mirror, CLASS_ID, local, code);
+    }
+}
+
+// Mirror identity includes the defining loader. One lazy map avoids importing
+// a shared Wasm global for every type that might be queried in this image.
+#[derive(Clone, Copy)]
+struct DescriptorCache {
+    weak: Option<(u32, u32, u32)>,
+    map: u32,
+    cache: u32,
+    init: u32,
+    get: u32,
+    put: u32,
+}
+
+impl DescriptorCache {
+    fn new<R: Read + Seek>(class: u32, key: &str, linker: &mut Linker<R>) -> Result<Self> {
+        use crate::wasm::bytecode::{collections, references};
+        // The descriptor itself holds its Class. A strong value would keep
+        // even a weak key alive after the defining loader became unreachable.
+        let weak = if linker.classes.shared_builtin_state() {
+            let (ty, init) = collections::constructor(
+                class,
+                Builtin::Reference(references::Class::Weak),
+                "(Ljava/lang/Object;)V",
+                linker,
+            )?;
+            let read = virtual_call(
+                Builtin::Reference(references::Class::Reference),
+                "get",
+                "()Ljava/lang/Object;",
+                linker,
+            )?;
+            Some((ty, init, read))
+        } else {
+            None
+        };
+        let map_kind = Builtin::Collections(if weak.is_some() {
+            collections::Class::WeakHashMap
+        } else {
+            collections::Class::IdentityHashMap
+        });
+        let (map, init) = collections::constructor(class, map_kind, "()V", linker)?;
+        let cache = linker.builtin_global(key, Value::Ref(map));
+        let get = virtual_call(
+            map_kind,
+            "get",
+            "(Ljava/lang/Object;)Ljava/lang/Object;",
+            linker,
+        )?;
+        let put = virtual_call(
+            map_kind,
+            "put",
+            "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+            linker,
+        )?;
+        Ok(Self {
+            weak,
+            map,
+            cache,
+            init,
+            get,
+            put,
+        })
+    }
+
+    fn begin(self, result: u32, code: &mut Vec<W<'static>>) {
+        code.extend([
+            W::GlobalGet(self.cache),
+            W::RefIsNull,
+            W::If(BlockType::Empty),
+            W::StructNewDefault(self.map),
+            W::GlobalSet(self.cache),
+            W::GlobalGet(self.cache),
+            W::Call(self.init),
+            W::End,
+            W::GlobalGet(self.cache),
+            W::LocalGet(0),
+            W::Call(self.get),
+        ]);
+        if let Some((_, _, read)) = self.weak {
+            code.extend([
+                W::LocalTee(result),
+                W::RefIsNull,
+                W::I32Eqz,
+                W::If(BlockType::Empty),
+                W::LocalGet(result),
+                W::Call(read),
+                W::LocalSet(result),
+                W::End,
+                W::LocalGet(result),
+            ]);
+        }
+        code.extend([W::LocalTee(result), W::RefIsNull, W::If(BlockType::Empty)]);
+    }
+
+    fn finish(self, result: u32, code: &mut Vec<W<'static>>) {
+        code.extend([W::GlobalGet(self.cache), W::LocalGet(0)]);
+        if let Some((ty, init, _)) = self.weak {
+            code.extend([
+                W::StructNewDefault(ty),
+                W::LocalTee(result + 1),
+                W::LocalGet(result),
+                W::Call(init),
+                W::LocalGet(result + 1),
+            ]);
+        } else {
+            code.push(W::LocalGet(result));
+        }
+        code.extend([W::Call(self.put), W::Drop, W::End, W::LocalGet(result)]);
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) struct Lookup {
+    cache: Option<DescriptorCache>,
+    empty: Option<EmptyDescriptor>,
+    archive_index: Option<u32>,
     proxy: u32,
     mirror: u32,
     descriptor: u32,
@@ -637,10 +780,21 @@ pub(in crate::wasm::bytecode) struct Lookup {
 impl Lookup {
     pub fn new<R: Read + Seek>(linker: &mut Linker<R>) -> Result<Self> {
         let serializable = linker.classes.load_builtin(Builtin::Serializable);
+        let descriptor = linker.builtin_instance(DESCRIPTOR);
+        let cache = linker
+            .classes
+            .shared_builtin_state()
+            .then(|| {
+                DescriptorCache::new(descriptor, "java/io/ObjectStreamClass/descriptors", linker)
+            })
+            .transpose()?;
         Ok(Self {
+            cache,
+            empty: cache.map(|_| EmptyDescriptor::new(linker)).transpose()?,
+            archive_index: linker.serialization_class_index(),
             proxy: linker.proxy_stream_descriptor(),
             mirror: linker.classes.load_builtin(Builtin::Class),
-            descriptor: linker.builtin_instance(DESCRIPTOR),
+            descriptor,
             serializable: linker.class_mirror(serializable).1,
             assignable: virtual_call(
                 Builtin::Class,
@@ -689,7 +843,30 @@ impl Lookup {
             W::End,
             W::End,
         ]);
-        field(self.mirror, CLASS_ID, 0, &mut code);
+        // Check serializability first: lookupAny may have already cached
+        // a descriptor for a class for which lookup must still return null.
+        let mut locals = vec![ValType::I32];
+        if let Some(cache) = self.cache {
+            locals.extend([PAYLOAD; 2]);
+            cache.begin(3, &mut code);
+            code.push(W::Block(BlockType::Empty));
+            // lookupAny for a non-serializable parent does not need a local
+            // class layout. Preserve the defining Class as well as its name.
+            if let Some(empty) = self.empty {
+                code.extend([
+                    W::LocalGet(1),
+                    W::If(BlockType::Empty),
+                    W::Call(self.serializable),
+                    W::LocalGet(0),
+                    W::Call(self.assignable),
+                    W::I32Eqz,
+                    W::If(BlockType::Empty),
+                ]);
+                empty.emit(self.descriptor, 0, &mut code);
+                code.extend([W::LocalSet(3), W::Br(2), W::End, W::End]);
+            }
+        }
+        dispatch_id(self.mirror, self.archive_index, 0, &mut code);
         code.push(W::LocalSet(2));
         for page in
             factories.chunk_by(|a, b| a.0.div_euclid(IDS_PER_PAGE) == b.0.div_euclid(IDS_PER_PAGE))
@@ -705,13 +882,21 @@ impl Lookup {
                 W::LocalGet(0),
                 W::LocalGet(2),
                 W::Call(factory),
-                W::Return,
-                W::End,
             ]);
+            if self.cache.is_some() {
+                code.extend([W::LocalSet(3), W::Br(1)]);
+            } else {
+                code.push(W::Return);
+            }
+            code.push(W::End);
         }
         exceptions::throw_new_with_message(self.unsupported, W::Call(self.message), &mut code);
+        if let Some(cache) = self.cache {
+            code.push(W::End);
+            cache.finish(3, &mut code);
+        }
         code.push(W::End);
-        (signature, Body::new([ValType::I32], code))
+        (signature, Body::new(locals, code))
     }
 
     fn page(&self, factories: &[(i32, u32)], first: i32, last: i32) -> Body {
@@ -738,6 +923,36 @@ impl Lookup {
     }
 }
 
+#[derive(Clone, Copy)]
+struct EmptyDescriptor {
+    name: u32,
+    members: u32,
+}
+
+impl EmptyDescriptor {
+    fn new<R: Read + Seek>(linker: &mut Linker<R>) -> Result<Self> {
+        Ok(Self {
+            name: virtual_call(Builtin::Class, "getName", STRING, linker)?,
+            members: linker.classes.load(FIELD_ARRAY)?,
+        })
+    }
+
+    fn emit(self, class: u32, flags: i32, code: &mut Vec<W<'static>>) {
+        code.extend([
+            W::LocalGet(0),
+            W::LocalGet(0),
+            W::Call(self.name),
+            W::I64Const(0),
+            W::I32Const(0),
+            W::ArrayNewDefault(self.members),
+            W::I32Const(0),
+            null(),
+            W::I32Const(flags),
+            W::StructNew(class),
+        ]);
+    }
+}
+
 // A runtime proxy may come from a separate image. Its numerical class id
 // cannot key a local factory. Use the mirror itself to preserve identity.
 pub(in crate::wasm::bytecode) fn proxy_descriptor<R: Read + Seek>(
@@ -745,72 +960,20 @@ pub(in crate::wasm::bytecode) fn proxy_descriptor<R: Read + Seek>(
 ) -> Result<(Signature, Body)> {
     let class = linker.builtin_instance(DESCRIPTOR);
     let mirror = linker.classes.load_builtin(Builtin::Class);
-    let members = linker.classes.load(FIELD_ARRAY)?;
-    let map_kind = Builtin::Collections(crate::wasm::bytecode::collections::Class::IdentityHashMap);
-    let map = linker.builtin_instance(map_kind);
-    let cache = linker.global(Value::Ref(map));
-    let init = linker
-        .construct(
-            class,
-            &crate::java::classfile::MethodRef {
-                class: map_kind.name().into(),
-                name: "<init>".into(),
-                descriptor: "()V".into(),
-            },
-            map,
-            map,
-        )?
-        .expect("identity map constructor");
-    let code = vec![
-        W::GlobalGet(cache),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::StructNewDefault(map),
-        W::GlobalSet(cache),
-        W::GlobalGet(cache),
-        W::Call(init),
-        W::End,
-        W::GlobalGet(cache),
-        W::LocalGet(0),
-        W::Call(virtual_call(
-            map_kind,
-            "get",
-            "(Ljava/lang/Object;)Ljava/lang/Object;",
-            linker,
-        )?),
-        W::LocalTee(1),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::GlobalGet(cache),
-        W::LocalGet(0),
-        W::LocalGet(0),
-        W::LocalGet(0),
-        W::Call(virtual_call(Builtin::Class, "getName", STRING, linker)?),
-        W::I64Const(0),
-        W::I32Const(0),
-        W::ArrayNewDefault(members),
-        W::I32Const(0),
-        null(),
-        W::I32Const(2),
-        W::StructNew(class),
-        W::LocalTee(1),
-        W::Call(virtual_call(
-            map_kind,
-            "put",
-            "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
-            linker,
-        )?),
-        W::Drop,
-        W::End,
-        W::LocalGet(1),
-        W::End,
-    ];
+    let empty = EmptyDescriptor::new(linker)?;
+    let cache = DescriptorCache::new(class, "java/io/ObjectStreamClass/proxies", linker)?;
+    let mut code = Vec::new();
+    cache.begin(1, &mut code);
+    empty.emit(class, SC_SERIALIZABLE, &mut code);
+    code.push(W::LocalSet(1));
+    cache.finish(1, &mut code);
+    code.push(W::End);
     Ok((
         Signature {
             params: vec![Value::Ref(mirror)],
             result: Some(Value::Ref(class)),
         },
-        Body::new([PAYLOAD], code),
+        Body::new(vec![PAYLOAD; 1 + usize::from(cache.weak.is_some())], code),
     ))
 }
 
@@ -856,6 +1019,12 @@ pub(in crate::wasm::bytecode) fn factory<R: Read + Seek>(
             } else if linker.classes.component(target).is_some() {
                 let uid = uid::compute(&name, linker.classes.reflected_modifiers(target), None)?;
                 code.push(W::I64Const(uid));
+            } else if let Some(&(_, uid, fields)) = platform_descriptor(&name) {
+                // String and Class use dedicated stream tokens. Expose their
+                // descriptors without enabling ordinary object allocation
+                // or field writes for either type in the wire decoder.
+                code.push(W::I64Const(uid));
+                metadata = platform::metadata(fields, linker)?;
             } else if let Some(schema) = platform::linked(target, linker) {
                 code.push(W::I64Const(schema.uid));
                 metadata = platform::metadata(schema.fields, linker)?;

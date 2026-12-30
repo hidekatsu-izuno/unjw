@@ -1,6 +1,7 @@
 //! Restore platform state from Java object streams.
 
 mod array_deques;
+mod big_numbers;
 mod bit_sets;
 mod enum_maps;
 mod hash_maps;
@@ -12,6 +13,7 @@ mod trees;
 mod vectors;
 
 pub(super) use array_deques::read as read_array_deque;
+pub(super) use big_numbers::read as read_big_number;
 pub(super) use bit_sets::read as read_bit_set;
 pub(super) use enum_maps::read as read_enum_map;
 pub(super) use hash_maps::{read as read_hash_map, read_concurrent_map};

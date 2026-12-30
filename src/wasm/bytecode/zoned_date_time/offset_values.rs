@@ -146,7 +146,7 @@ impl Method {
                 ]);
                 field(source, instant::NANOS, 0, code);
                 code.push(W::LocalSet(3));
-                local_time::time_from_parts(linker.builtin_instance(TIME_CLASS), 2, 3, code);
+                local_time::time_from_parts(local_time::of_nanos(linker)?, 2, 3, code);
                 code.extend([
                     W::LocalGet(1),
                     W::StructNew(linker.builtin_instance(OFFSET_TIME)),

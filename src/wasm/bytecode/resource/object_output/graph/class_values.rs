@@ -5,6 +5,7 @@ use super::*;
 pub(in crate::wasm::bytecode) struct Descriptors {
     stream: u32,
     mirror: u32,
+    archive_index: Option<u32>,
     runtime_proxy: Option<u32>,
     unsupported: u32,
     message: u32,
@@ -15,6 +16,7 @@ impl Descriptors {
         Self {
             stream: linker.classes.load_builtin(STREAM),
             mirror: linker.builtin_instance(Builtin::Class),
+            archive_index: linker.serialization_class_index(),
             runtime_proxy: linker
                 .classes
                 .shared_builtin_state()
@@ -29,7 +31,7 @@ impl Descriptors {
 
     pub fn emit(self, targets: &[(i32, u32)]) -> (Signature, Body) {
         let mut code = Vec::new();
-        field(self.mirror, CLASS_ID, 1, &mut code);
+        serialization::dispatch_id(self.mirror, self.archive_index, 1, &mut code);
         code.push(W::LocalSet(2));
         for &(class, descriptor) in targets {
             code.extend([

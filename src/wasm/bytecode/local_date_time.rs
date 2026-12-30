@@ -357,8 +357,8 @@ impl Method {
                     W::LocalGet(1),
                     W::Call(virtual_call(DATE, method, descriptor, linker)?),
                 ]);
-                field(class, TIME_SLOT, 0, &mut code);
-                code.push(W::StructNew(class));
+                replace_part(class, DATE_SLOT, 2, &mut code);
+                locals.push(PAYLOAD);
             }
             Self::Truncate => {
                 field(class, TIME_SLOT, 0, &mut code);
@@ -370,21 +370,10 @@ impl Method {
                         "(Ljava/time/temporal/TemporalUnit;)Ljava/time/LocalTime;",
                         linker,
                     )?),
-                    W::LocalTee(1),
                 ]);
-                field(class, TIME_SLOT, 0, &mut code);
-                code.extend([
-                    W::RefEq,
-                    W::If(BlockType::Empty),
-                    W::LocalGet(0),
-                    W::Return,
-                    W::End,
-                ]);
-                field(class, DATE_SLOT, 0, &mut code);
-                code.extend([W::LocalGet(1), W::StructNew(class)]);
+                replace_part(class, TIME_SLOT, 1, &mut code);
             }
             Self::WithTime(method) => {
-                field(class, DATE_SLOT, 0, &mut code);
                 field(class, TIME_SLOT, 0, &mut code);
                 code.extend([
                     W::LocalGet(1),
@@ -394,8 +383,9 @@ impl Method {
                         "(I)Ljava/time/LocalTime;",
                         linker,
                     )?),
-                    W::StructNew(class),
                 ]);
+                replace_part(class, TIME_SLOT, 2, &mut code);
+                locals.push(PAYLOAD);
             }
             Self::ShiftTime(unit, minus) => {
                 shift_time(class, unit, minus, linker, &mut code)?;
@@ -485,6 +475,28 @@ impl Method {
     }
 }
 
+// LocalDateTime.with(date, time) returns this if both references are
+// unchanged. The component operation has already validated the input.
+fn replace_part(class: u32, slot: u32, result: u32, code: &mut Vec<W<'static>>) {
+    code.push(W::LocalTee(result));
+    field(class, slot, 0, code);
+    code.extend([
+        W::RefEq,
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::Return,
+        W::End,
+    ]);
+    for part in [DATE_SLOT, TIME_SLOT] {
+        if part == slot {
+            code.push(W::LocalGet(result));
+        } else {
+            field(class, part, 0, code);
+        }
+    }
+    code.push(W::StructNew(class));
+}
+
 fn from_parts<R: Read + Seek>(
     class: u32,
     seconds: u32,
@@ -495,7 +507,7 @@ fn from_parts<R: Read + Seek>(
     let date = instant::static_call(0, DATE, "ofEpochDay", "(J)Ljava/time/LocalDate;", linker)?;
     clock::floor_div(seconds, abi::DAY_SECONDS, code);
     code.push(W::Call(date));
-    clock::time_from_parts(linker.builtin_instance(LocalTime), seconds, nanos, code);
+    clock::time_from_parts(clock::of_nanos(linker)?, seconds, nanos, code);
     code.push(W::StructNew(class));
     Ok(())
 }
@@ -507,13 +519,17 @@ fn shift_time<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
+    let to_nanos = virtual_call(LocalTime, "toNanoOfDay", "()J", linker)?;
+    code.extend([
+        W::LocalGet(1),
+        W::I64Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::Return,
+        W::End,
+    ]);
     field(class, TIME_SLOT, 0, code);
-    code.push(W::Call(virtual_call(
-        LocalTime,
-        "toNanoOfDay",
-        "()J",
-        linker,
-    )?));
+    code.push(W::Call(to_nanos));
     clock::shift_remainder(1, unit, minus, code);
     code.extend([W::I64Add, W::LocalSet(2)]);
     field(class, DATE_SLOT, 0, code);
@@ -534,9 +550,17 @@ fn shift_time<R: Read + Seek>(
             linker,
         )?),
     ]);
+    // A whole number of days leaves the original LocalTime intact.
     clock::floor_mod(2, DAY, code);
+    code.push(W::LocalTee(2));
+    field(class, TIME_SLOT, 0, code);
+    code.extend([W::Call(to_nanos), W::I64Eq, W::If(BlockType::Result(PAYLOAD))]);
+    field(class, TIME_SLOT, 0, code);
     code.extend([
-        W::StructNew(linker.builtin_instance(LocalTime)),
+        W::Else,
+        W::LocalGet(2),
+        W::Call(clock::of_nanos(linker)?),
+        W::End,
         W::StructNew(class),
     ]);
     Ok(())

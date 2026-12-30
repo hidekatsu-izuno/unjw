@@ -8,7 +8,7 @@ use crate::wasm::bytecode::{
 pub(in crate::wasm::bytecode) mod bag;
 mod canvas;
 mod icons;
-mod repaint;
+pub(in crate::wasm::bytecode) mod repaint;
 mod painting;
 pub(super) mod strategy;
 pub(in crate::wasm::bytecode) use canvas::paintable;

@@ -7,7 +7,16 @@ api="$repo/jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-ap
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 main=ValidationDynamicElProbe
-for mode in standard custom lookup delegated; do
+modes=(standard custom lookup delegated)
+case ${1:-} in
+    --resolvers)
+        api="$api:$repo/jakarta/el/jakarta.el-api/6.0.0/jakarta.el-api-6.0.0.jar"
+        modes=(custom method invoke Map Record StaticField Bean)
+        ;;
+    --profile|"") ;;
+    *) echo "usage: $0 [--profile|--resolvers]" >&2; exit 2 ;;
+esac
+for mode in "${modes[@]}"; do
     cp "tests/fixtures/$main.java" "$work/$main.java"
     if [[ $mode != delegated ]]; then
         sed 's/return base.interpolate(\(expr .*\), context, Locale.US);/return \1;/' \
@@ -16,10 +25,30 @@ for mode in standard custom lookup delegated; do
     fi
     case "$mode" in
         standard) sed -i '/config.messageInterpolator(new Delegate/d; /static class Delegate /,/^    }$/d' "$work/$main.java" ;;
-        custom) sed -i 's/config.getDefaultMessageInterpolator()/null/' "$work/$main.java" ;;
+        lookup|delegated) ;;
+        *)
+            sed -i 's/config.getDefaultMessageInterpolator()/null/' "$work/$main.java"
+            # Change only the new entry point in the custom interpolator case.
+            case "$mode" in
+                custom) : ;;
+                method) probe='Child.class.getMethod("getCode")' ;;
+                invoke) probe='Child.class.getMethod("getCode").invoke(new Child())' ;;
+                *) probe="new jakarta.el.${mode}ELResolver().getValue(null,args,args)" ;;
+            esac
+            if [[ $mode != custom ]]; then
+                sed -i "/var config =/i\\        if(args.length>10) $probe;" "$work/$main.java"
+            fi
+            ;;
     esac
     javac --release 17 -cp "$api" -d "$work/$mode" "$work/$main.java"
     jar cfe "$work/$mode.jar" "$main" -C "$work/$mode" .
+    if [[ ${1:-} == --profile ]]; then
+        continue
+    fi
     target/debug/unjw wasm --java-version 25 "$work/$mode.jar" -o "$work/$mode.wasm"
     printf '%s %s bytes\n' "$mode" "$(wc -c <"$work/$mode.wasm")"
 done
+if [[ ${1:-} == --profile ]]; then
+    UNJW_MEASURE_DIR="$work" cargo test --offline --locked --lib \
+        size_profile::validation_el_code_sizes -- --ignored --nocapture
+fi

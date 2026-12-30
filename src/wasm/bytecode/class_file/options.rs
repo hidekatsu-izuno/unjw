@@ -167,28 +167,27 @@ impl Op {
             }
             Self::InfoOfInterface => {
                 // ClassHierarchyInfo.ofInterface() -> kind=1, super=null
-                let info = l.builtin_instance(HierarchyInfo.builtin());
-                let cache = l.global(Value::Ref(info));
                 c.extend([
-                    GlobalGet(cache),
-                    RefIsNull,
-                    If(BlockType::Empty),
                     I32Const(1),
                     RefNull(NULL_REF),
-                    StructNew(info),
-                    GlobalSet(cache),
-                    End,
-                    GlobalGet(cache),
+                    StructNew(l.builtin_instance(HierarchyInfo.builtin())),
                 ]);
                 Ok(vec![])
             }
             Self::ResolverDefault => {
                 // ClassHierarchyResolver.defaultResolver() -> class loading via system class loader
-                let loader_cls = Builtin::ClassLoader;
+                let resolver = l.builtin_instance(HierarchyResolverImpl.builtin());
+                let cache = l.builtin_global(
+                    "jdk/internal/classfile/impl/ClassHierarchyImpl/DEFAULT_RESOLVER",
+                    Value::Ref(resolver),
+                );
                 c.extend([
+                    GlobalGet(cache),
+                    RefIsNull,
+                    If(BlockType::Empty),
                     Call(static_call(
                         class,
-                        loader_cls,
+                        Builtin::ClassLoader,
                         "getSystemClassLoader",
                         "()Ljava/lang/ClassLoader;",
                         l,
@@ -200,6 +199,10 @@ impl Op {
                         "(Ljava/lang/ClassLoader;)Ljava/lang/classfile/ClassHierarchyResolver;",
                         l,
                     )?),
+                    cast(resolver),
+                    GlobalSet(cache),
+                    End,
+                    GlobalGet(cache),
                 ]);
                 Ok(vec![])
             }

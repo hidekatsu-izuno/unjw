@@ -892,6 +892,7 @@ struct AdapterScan {
     custom_bean_accessors: bool,
     bean_readers: bool,
     model_operations: bool,
+    record_interfaces: Option<usize>,
     record_methods: bool,
     record_accessors: bool,
     public_static_methods: bool,
@@ -1601,11 +1602,28 @@ impl Registry {
                 || self.literal_members.is_some_and(|(literal, annotation)| {
                     literal_bound_is_open(&linker.classes, literal, annotation)
                 });
+            // Load the SDK parent before indexing receivers by class ID.
+            let record = self.record_methods.then(|| linker.classes.load_builtin(Builtin::Record));
             let readers = (!unrestricted && (self.bean_readers || self.bean_arities != 0 || self.model_operations))
                 .then(|| linker.allocated_receivers());
             let reader_owners = readers
                 .as_ref()
                 .map(|rows| rows.iter().filter(|r| !r.is_empty()).count());
+            // RecordELResolver asks for a public no-arg method on a Record.
+            // Other reflection users share the same registry. Their interfaces
+            // can supply defaults only if a record implements them. Runtime
+            // definitions can introduce new implementors in a different image.
+            let record_interfaces = record.filter(|_| !unrestricted && !linker.uses_runtime_modules())
+                .map(|base| {
+                    let classes = &linker.classes;
+                    classes.java_types()
+                        .filter(|&ty| ty != base && classes.is_subclass(ty, base))
+                        .flat_map(|ty| classes.superinterfaces(ty).iter().copied())
+                        .collect::<BTreeSet<_>>()
+                });
+            // Loaded classes and their superinterfaces only grow. Revisit
+            // earlier members when a later record adds a new interface.
+            let interface_count = record_interfaces.as_ref().map(BTreeSet::len);
             // Calls and their callers only grow during linking. A new one may
             // need adapters for earlier members, so revisit that prefix then.
             let eager_hints = self.named_methods.len() + self.method_owners.len();
@@ -1619,6 +1637,7 @@ impl Registry {
                 && self.adapter_scan.custom_bean_accessors == self.custom_bean_accessors
                 && self.adapter_scan.bean_readers == self.bean_readers
                 && self.adapter_scan.public_static_methods == self.public_static_methods
+                && self.adapter_scan.record_interfaces == interface_count
                 && self.adapter_scan.record_methods == self.record_methods
                 && self.adapter_scan.record_accessors == self.record_accessors
                 && self.adapter_scan.model_operations == self.model_operations
@@ -1645,7 +1664,6 @@ impl Registry {
                         })));
             #[cfg(test)]
             let runtime_methods = runtime_methods && !super::link::size_profile::baseline();
-            let record = self.record_methods.then(|| linker.classes.load_builtin(Builtin::Record));
             for (id, member) in self.members.iter_mut().enumerate().skip(start) {
                 let shared_fields = portable_fields
                     && member.kind == Kind::Field
@@ -1683,7 +1701,8 @@ impl Registry {
                             && member.access & PUBLIC != 0
                             && member.reference.descriptor.starts_with("()")
                             && (linker.classes.builtin(member.owner) == Some(Builtin::Object)
-                                || linker.classes.is_interface(member.owner)
+                                || (linker.classes.is_interface(member.owner)
+                                    && record_interfaces.as_ref().is_none_or(|owners| owners.contains(&member.owner)))
                                 || record.is_some_and(|base| linker.classes.is_subclass(member.owner, base))))
                         && !readers.as_ref().is_some_and(|rows| {
                             let allocated = !rows[member.owner as usize].is_empty();
@@ -1794,6 +1813,7 @@ impl Registry {
                 custom_bean_accessors: self.custom_bean_accessors,
                 bean_readers: self.bean_readers,
                 model_operations: self.model_operations,
+                record_interfaces: interface_count,
                 record_methods: self.record_methods,
                 record_accessors: self.record_accessors,
                 public_static_methods: self.public_static_methods,

@@ -5,6 +5,10 @@ mod cookie;
 mod core;
 mod configuration;
 mod contracts;
+pub(in crate::wasm) fn client_only_provider(file: &crate::java::classfile::ClassFile) -> anyhow::Result<bool> {
+    Ok(contracts::read_provider_info(file)?.client_only)
+}
+
 pub(super) use contracts::Index as ContractIndex;
 mod delegate;
 mod exceptions;

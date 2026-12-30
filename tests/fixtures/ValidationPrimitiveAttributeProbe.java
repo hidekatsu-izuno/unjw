@@ -9,6 +9,7 @@ public class ValidationPrimitiveAttributeProbe {
     @Retention(RetentionPolicy.RUNTIME)
     @Constraint(validatedBy=Reject.class)
     public @interface Check {
+        String pattern() default "%s:%.2f";
         byte tiny() default -2;
         short small() default 300;
         char letter() default '中';
@@ -25,7 +26,7 @@ public class ValidationPrimitiveAttributeProbe {
         float[] floats() default {1.25f, -0.0f};
         double[] doubles() default {-0.0, 1e-7};
         String[] labels() default {"a", "日本語", "a"};
-        String message() default PARAMS + "|${formatter.format('%x/%x/%c/%.2f/%.1f', tiny,small,letter,ratio,limit)}";
+        String message() default PARAMS + "|${formatter.format(pattern, validatedValue, ratio)}" + "|${formatter.format('%x/%x/%c/%.2f/%.1f', tiny,small,letter,ratio,limit)}";
         Class<?>[] groups() default {};
         Class<? extends Payload>[] payload() default {};
     }
@@ -34,7 +35,7 @@ public class ValidationPrimitiveAttributeProbe {
     }
     static class Form {
         @Check String defaults = "default";
-        @Check(tiny=7, small=-12, letter='a', ratio=0.5f, limit=-1.25, whole=3.0f, negativeZero=1e-7,
+        @Check(pattern="%s=%.1f", tiny=7, small=-12, letter='a', ratio=0.5f, limit=-1.25, whole=3.0f, negativeZero=1e-7,
             truths={}, numbers={42, 42}, labels={"x", "y"})
         String changed = "override";
     }

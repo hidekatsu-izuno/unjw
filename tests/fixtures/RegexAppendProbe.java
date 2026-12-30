@@ -16,6 +16,34 @@ public class RegexAppendProbe {
 
     public static void main(String[] args) {
         Pattern p = Pattern.compile("id=(?<num>[0-9]+)");
+        for (int size : new int[]{65536, 65537, 262144}) {
+            char[] pad = new char[size - 12];
+            java.util.Arrays.fill(pad, '猫');
+            String input = "id=12;id=34;" + new String(pad);
+            for (Pattern pattern : new Pattern[]{p, Pattern.compile("id=12"), Pattern.compile("[0-9]+")}) {
+                Matcher repeated = pattern.matcher(input);
+                StringBuffer output = new StringBuffer(size);
+                while (repeated.find()) repeated.appendReplacement(output, "<$0>");
+                if (repeated.appendTail(output) != output) throw new AssertionError();
+                System.out.println(output.length() + "/" + output.toString().hashCode() + "/" + repeated.hitEnd());
+                output.setLength(0);
+                System.out.println(repeated.appendTail(output).length());
+            }
+        }
+        StringBuilder mutable = new StringBuilder("id=35left");
+        Matcher changed = p.matcher(mutable);
+        if (!changed.find()) throw new AssertionError();
+        StringBuffer sink = new StringBuffer();
+        changed.appendReplacement(sink, "$1");
+        mutable.setCharAt(5, 'L');
+        System.out.println(changed.appendTail(sink));
+        mutable.setLength(1);
+        try {
+            changed.appendTail(sink);
+            throw new AssertionError();
+        } catch (IndexOutOfBoundsException expected) {
+            System.out.println("short/" + sink);
+        }
         for (int size : new int[]{0, 128, 1024, 4096}) {
             String in = sample(size);
             String result = rewrite(p, in);

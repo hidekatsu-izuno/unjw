@@ -21,17 +21,28 @@ pub(crate) fn injectable(annotations: &[RuntimeAnnotation]) -> bool {
     })
 }
 
-pub(crate) fn constructor(
-    bean: &ClassFile,
-) -> Result<(&Method, Vec<&str>, Vec<Vec<RuntimeAnnotation>>)> {
+pub(crate) type Constructor<'a> = (&'a Method, Vec<&'a str>, Vec<Vec<RuntimeAnnotation>>);
+
+pub(crate) fn constructor(bean: &ClassFile) -> Result<Constructor<'_>> {
     constructor_with(bean, |_, attrs| injectable(attrs))
+}
+
+pub(crate) fn optional_constructor(bean: &ClassFile) -> Result<Option<Constructor<'_>>> {
+    find_constructor(bean, |_, attrs| injectable(attrs))
 }
 
 pub(crate) fn constructor_with(
     bean: &ClassFile,
     accepts: impl Fn(&str, &[RuntimeAnnotation]) -> bool,
-) -> Result<(&Method, Vec<&str>, Vec<Vec<RuntimeAnnotation>>)> {
-    let owner = &bean.name;
+) -> Result<Constructor<'_>> {
+    find_constructor(bean, accepts)?
+        .with_context(|| format!("no injectable public REST constructor for {}", bean.name))
+}
+
+fn find_constructor(
+    bean: &ClassFile,
+    accepts: impl Fn(&str, &[RuntimeAnnotation]) -> bool,
+) -> Result<Option<Constructor<'_>>> {
     // Choose the longest public constructor whose parameters all have
     // injection sources. Retain classfile order for equal arity.
     let mut selected = None;
@@ -53,9 +64,7 @@ pub(crate) fn constructor_with(
             selected = Some((ctor, types, attrs));
         }
     }
-    let (ctor, types, attrs) =
-        selected.with_context(|| format!("no injectable public REST constructor for {owner}"))?;
-    Ok((ctor, types, attrs))
+    Ok(selected)
 }
 #[derive(Clone, Copy)]
 pub enum Capture {

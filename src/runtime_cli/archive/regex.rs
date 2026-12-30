@@ -90,8 +90,8 @@ impl CompleteMatch {
     }
 }
 
-// Retain at most 128 KiB of UTF-16 plus a lazy 64 KiB ASCII view. Large inputs and mutable
-// CharSequences continue to use a temporary bulk transfer for every step.
+// Retain at most 128 KiB of UTF-16 plus a lazy 64 KiB ASCII view.
+// Larger inputs and mutable CharSequences are never retained.
 const MAX_CACHED_UNITS: usize = 64 * 1024;
 
 #[derive(Clone)]
@@ -523,6 +523,11 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 Some(text) => text.len(),
                 None => input.len(&caller)? as usize,
             };
+            if immutable && len > MAX_CACHED_UNITS && program.can_borrow_input(operation) {
+                return with_matcher_input(&mut caller, &state, &input, len, |active, text| {
+                    active.search(&program, text, operation, index)
+                });
+            }
             if !immutable || len > MAX_CACHED_UNITS {
                 let text = units(&mut caller, &input)?;
                 let state = matcher_mut(&mut caller, &state)?;
@@ -570,7 +575,11 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 return Ok(-1);
             }
             let program = program(&caller, &pattern)?;
-            let Some(regex) = program.ascii.as_ref().and_then(|key| key.get_fast(mode, len)) else {
+            let Some(regex) = program
+                .ascii
+                .as_ref()
+                .and_then(|key| key.get_fast(mode, len))
+            else {
                 return Ok(-1);
             };
             let mut latin1 = [0u8; 1024];
@@ -588,7 +597,9 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let group_count = program.groups;
             if group_count == 0 {
                 let hit = if operation == abi::FIND {
-                    regex.find(bytes).map(|m| (m.start() as i32, m.end() as i32))
+                    regex
+                        .find(bytes)
+                        .map(|m| (m.start() as i32, m.end() as i32))
                 } else if regex.is_match(bytes) {
                     Some((0, len as i32))
                 } else {
@@ -613,10 +624,9 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let matched = FAST_CAPTURES.with(|cell| {
                 let mut slot = cell.borrow_mut();
                 let ptr = Arc::as_ptr(regex);
-                if slot
-                    .as_ref()
-                    .is_none_or(|(old, _)| !std::ptr::eq(old.as_ptr(), ptr) || old.strong_count() == 0)
-                {
+                if slot.as_ref().is_none_or(|(old, _)| {
+                    !std::ptr::eq(old.as_ptr(), ptr) || old.strong_count() == 0
+                }) {
                     *slot = Some((Arc::downgrade(regex), regex.capture_locations()));
                 }
                 let (_, locs) = slot.as_mut().unwrap();
@@ -685,6 +695,7 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             }
             let state = matcher(&caller, &state)?;
             Ok(match operation {
+                abi::APPEND_POSITION => state.append_position as i32,
                 abi::REGION_START => state.from as i32,
                 abi::REGION_END => state.to as i32,
                 abi::ANCHORING => i32::from(state.anchoring),
@@ -790,6 +801,21 @@ fn matcher_mut<'a, T: 'static>(
         .context("invalid regex matcher")
 }
 
+// Detach the matcher while the checked guest slice has exclusive store
+// access. The callback cannot enter Java. Restore even on a range error.
+fn with_matcher_input<T: 'static, R>(
+    caller: &mut Caller<'_, T>,
+    state: &Handle,
+    input: &GuestArray,
+    len: usize,
+    inspect: impl FnOnce(&mut Matcher, &[u16]) -> R,
+) -> Result<R> {
+    let mut active = std::mem::replace(matcher_mut(caller, state)?, Matcher::new(0));
+    let result = input.with_i16_range(&mut *caller, 0, len, |text| inspect(&mut active, text));
+    *matcher_mut(caller, state)? = active;
+    result
+}
+
 fn replace<T: 'static>(
     mut caller: Caller<'_, T>,
     pattern: Handle,
@@ -799,6 +825,7 @@ fn replace<T: 'static>(
     operation: i32,
 ) -> Result<(Option<GuestArray>, i32)> {
     let program = program(&caller, &pattern)?;
+    // Older Wasm modules request a separate array for the unchanged tail.
     if operation == abi::APPEND_TAIL {
         let start = matcher(&caller, &state)?.append_position;
         let Some(count) = (input.len(&caller)? as usize).checked_sub(start) else {
@@ -812,21 +839,17 @@ fn replace<T: 'static>(
         .transpose()?;
     let mut result = Vec::new();
     if operation == abi::APPEND_REPLACEMENT {
-        // Only the unmatched span and referenced groups are copied. Moving
-        // the matcher out releases the store borrow without cloning groups.
-        // The callback cannot re-enter Java. Restore before propagating errors.
+        // Only the unmatched span and referenced groups are copied.
         let len = input.len(&caller)? as usize;
-        let current = std::mem::replace(matcher_mut(&mut caller, &state)?, Matcher::new(0));
-        let status = input.with_i16_range(&mut caller, 0, len, |text| {
+        let status = with_matcher_input(&mut caller, &state, &input, len, |current, text| {
             append(
                 &program,
-                &current,
+                current,
                 Text::Utf16(text),
                 replacement.as_deref(),
                 &mut result,
             )
         });
-        *matcher_mut(&mut caller, &state)? = current;
         if let Err(status) = status? {
             return Ok((None, status));
         }

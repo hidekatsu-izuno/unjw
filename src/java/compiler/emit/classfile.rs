@@ -1,10 +1,11 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use anyhow::{Context, Result, ensure};
 
 use crate::java::{
-    classfile::{AnnotationValue, BRIDGE, RuntimeAnnotation},
+    classfile::{AnnotationValue, BRIDGE, RuntimeAnnotation, append_modified_utf8},
     compiler::constants::Constant as JavaConstant,
 };
 
@@ -15,7 +16,6 @@ use super::annotations::{
 
 #[derive(Eq, Hash, PartialEq)]
 enum Constant {
-    Utf8(Vec<u16>),
     Integer(i32),
     Float(u32),
     Long(i64),
@@ -40,6 +40,7 @@ struct Bootstrap {
 #[derive(Default)]
 pub(super) struct Pool {
     entries: HashMap<Constant, u16>,
+    text: HashMap<Vec<u8>, u16>,
     slots: u16,
     bytes: Vec<u8>,
     bootstraps: Vec<Bootstrap>,
@@ -75,32 +76,8 @@ impl Pool {
         } else {
             1
         };
-        let slots = self
-            .slots
-            .checked_add(width)
-            .filter(|&n| n < u16::MAX)
-            .context("constant pool is full")?;
-        let index = self.slots + 1;
+        let index = self.allocate(width)?;
         match &constant {
-            Constant::Utf8(units) => {
-                let mut bytes = Vec::new();
-                for &unit in units {
-                    match unit {
-                        1..=0x7f => bytes.push(unit as u8),
-                        0..=0x7ff => {
-                            bytes.extend([0xc0 | (unit >> 6) as u8, 0x80 | (unit & 0x3f) as u8])
-                        }
-                        _ => bytes.extend([
-                            0xe0 | (unit >> 12) as u8,
-                            0x80 | ((unit >> 6) & 0x3f) as u8,
-                            0x80 | (unit & 0x3f) as u8,
-                        ]),
-                    }
-                }
-                self.bytes.push(1);
-                put_count(&mut self.bytes, bytes.len())?;
-                self.bytes.extend(bytes);
-            }
             Constant::Integer(value) => {
                 self.bytes.push(3);
                 self.bytes.extend(value.to_be_bytes());
@@ -158,12 +135,48 @@ impl Pool {
             }
         }
         self.entries.insert(constant, index);
+        Ok(index)
+    }
+
+    fn allocate(&mut self, width: u16) -> Result<u16> {
+        let slots = self
+            .slots
+            .checked_add(width)
+            .filter(|&n| n < u16::MAX)
+            .context("constant pool is full")?;
+        let index = self.slots + 1;
         self.slots = slots;
         Ok(index)
     }
 
     pub(super) fn utf8(&mut self, name: &str) -> Result<u16> {
-        self.insert(Constant::Utf8(name.encode_utf16().collect()))
+        // Names and descriptors in platform resources are predominantly
+        // ASCII. Look up the original bytes, including on repeated hits.
+        if name.is_ascii() && !name.as_bytes().contains(&0) {
+            self.text_entry(Cow::Borrowed(name.as_bytes()))
+        } else {
+            self.utf16(name.encode_utf16())
+        }
+    }
+
+    fn utf16(&mut self, units: impl IntoIterator<Item = u16>) -> Result<u16> {
+        let mut bytes = Vec::new();
+        append_modified_utf8(&mut bytes, units);
+        self.text_entry(Cow::Owned(bytes))
+    }
+
+    fn text_entry(&mut self, bytes: Cow<'_, [u8]>) -> Result<u16> {
+        if let Some(&index) = self.text.get(bytes.as_ref()) {
+            return Ok(index);
+        }
+        let length =
+            u16::try_from(bytes.len()).context("classfile length or count exceeds 65535")?;
+        let index = self.allocate(1)?;
+        self.bytes.push(1);
+        put(&mut self.bytes, length);
+        self.bytes.extend_from_slice(&bytes);
+        self.text.insert(bytes.into_owned(), index);
+        Ok(index)
     }
 
     pub(super) fn class(&mut self, name: &str) -> Result<u16> {
@@ -222,7 +235,7 @@ impl Pool {
     }
 
     pub(super) fn string(&mut self, units: &[u16]) -> Result<u16> {
-        let text = self.insert(Constant::Utf8(units.to_vec()))?;
+        let text = self.utf16(units.iter().copied())?;
         self.insert(Constant::String(text))
     }
 
@@ -1350,7 +1363,7 @@ fn write_annotation_value(
         AnnotationValue::Float(bits) => (b'F', pool.float(*bits)?),
         AnnotationValue::Double(bits) => (b'D', pool.double(*bits)?),
         AnnotationValue::Boolean(value) => (b'Z', pool.integer(i32::from(*value))?),
-        AnnotationValue::String(units) => (b's', pool.insert(Constant::Utf8(units.clone()))?),
+        AnnotationValue::String(units) => (b's', pool.utf16(units.iter().copied())?),
         AnnotationValue::Class(descriptor) => (b'c', pool.utf8(descriptor)?),
         AnnotationValue::Enum { descriptor, name } => {
             bytes.push(b'e');
@@ -1386,4 +1399,31 @@ pub(super) fn put_count(bytes: &mut Vec<u8>, count: usize) -> Result<()> {
         u16::try_from(count).context("classfile length or count exceeds 65535")?,
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_and_literals_share_modified_utf8_entries() -> Result<()> {
+        let mut pool = Pool::default();
+        for name in ["Code", "L例;", "a\0b", "𐐀"] {
+            let index = pool.utf8(name)?;
+            assert_eq!(pool.utf16(name.encode_utf16())?, index);
+            assert_eq!(pool.utf8(name)?, index);
+        }
+        assert_eq!(pool.slots, 4);
+        let start = pool.bytes.len();
+        assert_eq!(pool.utf16([0, 0xd800])?, 5);
+        assert_eq!(
+            &pool.bytes[start..],
+            &[1, 0, 5, 0xc0, 0x80, 0xed, 0xa0, 0x80]
+        );
+        assert_eq!(pool.long(5)?, 6);
+        assert_eq!(pool.utf8("next")?, 8);
+        assert!(pool.utf8(&"a".repeat(65536)).is_err());
+        assert_eq!(pool.slots, 8);
+        Ok(())
+    }
 }

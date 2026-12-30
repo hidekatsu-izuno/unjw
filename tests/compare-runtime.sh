@@ -837,7 +837,7 @@ PYZIP
     # HTTP text defaults must remain UTF-8 under a different JVM default.
     if [[ $name == HttpContentTypeProbe || $name == HttpByteUploadProbe ]]; then file_encoding=ISO-8859-1; fi
     "${runner[@]}" "$reference_java" "${vm_options[@]}" "-Dfile.encoding=$file_encoding" -jar "$dir/app.jar" "${reference_args[@]}" >"$dir/reference"
-    "$cli" compile --java-version "$version" "${compiler_options[@]}" "$dir/app.jar" -o "$dir/app.wasm"
+    "$cli" wasm --java-version "$version" "${compiler_options[@]}" "$dir/app.jar" -o "$dir/app.wasm"
     case "$name" in
         ArchiveConstructorProbe|ArchiveClassArrayProbe)
             if [[ $name == ArchiveConstructorProbe ]]; then
@@ -4059,6 +4059,7 @@ fi
 if [[ ${1:-} == --primitive-support ]]; then
     release=8 compare_probe PrimitiveSupportProbe
     release=8 compare_probe PrimitiveConcatProbe
+    release=8 compare_probe MappedConcatProbe
     exit 0
 fi
 

@@ -1532,6 +1532,10 @@ impl<R: Read + Seek> Classes<R> {
             .is_none_or(|parents| parents.contains(spi))
     }
 
+    pub(super) fn rest_providers(&self) -> Option<&BTreeMap<String, Vec<String>>> {
+        self.archive.rest_providers.as_ref()
+    }
+
     // Avoid linking the EntityPart builder for simple REST applications.
     pub(super) fn may_use_rest_multipart(&mut self) -> bool {
         if let Some(possible) = self.rest_multipart_possible {
@@ -1610,6 +1614,33 @@ impl<R: Read + Seek> Classes<R> {
         self.loaded(name)
             .and_then(|class| self.file(class))
             .or_else(|| self.read(name).ok().map(Rc::new))
+    }
+
+    // Resolve inherited generic bindings without linking or initializing the provider.
+    pub(super) fn contract_argument(
+        &mut self,
+        file: &Rc<ClassFile>,
+        contract: &str,
+        api_prefix: &str,
+    ) -> Result<String> {
+        use crate::java::compiler::emit::rest::mapper;
+        let mut ancestors = std::collections::BTreeMap::new();
+        let mut todo = vec![file.clone()];
+        while let Some(base) = todo.pop() {
+            for ty in base.super_class.iter().chain(&base.interfaces) {
+                if ty.starts_with("java/")
+                    || ty.starts_with(api_prefix)
+                    || ancestors.contains_key(ty)
+                {
+                    continue;
+                }
+                if let Some(parent) = self.bean_file(ty) {
+                    todo.push(parent.clone());
+                    ancestors.insert(ty.clone(), parent);
+                }
+            }
+        }
+        mapper::argument(file, ancestors.values().map(|f| f.as_ref()), contract)
     }
 
     // Index classfile edges without linking every unrelated dependency in a WAR.

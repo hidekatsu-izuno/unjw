@@ -137,6 +137,17 @@ pub(super) fn lookup_paths(
     } else {
         println!("No findSpecial lookup");
     }
+    for (label, owner, method) in [
+        ("EL syntax", "unjw/internal/ElParser", "parseTemplate"),
+        ("EL evaluation", "unjw/internal/ElEval", "evalMessage"),
+    ] {
+        if let Some(i) = tasks.iter().position(|task| {
+            matches!(task, Task::Method(m) | Task::InternalMethod(m, _)
+                if m.class == owner && m.name == method)
+        }) {
+            goals.push((label, i));
+        }
+    }
     // JDBC test doubles should not need unrelated reflective callbacks.
     // Report the first such target as well as the registry-wide transition.
     if tasks
@@ -231,6 +242,12 @@ fn category(task: &Task) -> &'static str {
         Method(method) if method.class.starts_with("org/eclipse/tags/") => "JSTL dependencies",
         Method(method) if method.class.starts_with("org/apache/taglibs/") => "JSTL methods",
         Method(method) if method.class.starts_with("java/beans/") => "JavaBeans methods",
+        Method(m) | InternalMethod(m, _) if m.class == "unjw/internal/ElParser" => "EL parser",
+        Method(m) | InternalMethod(m, _) if m.class == "unjw/internal/ElEval" => "EL evaluator",
+        Method(m) | InternalMethod(m, _) if m.class == "unjw/internal/ElIndex" => "EL indexing",
+        Method(m) | InternalMethod(m, _) if m.class == "unjw/internal/DefaultMessageInterpolator" => {
+            "default interpolator"
+        }
         Method(method) if method.class.starts_with("jakarta/el/") => "EL methods",
         Method(method) if method.class.starts_with("java/lang/reflect/") => "reflection methods",
         Method(method) if method.class.starts_with("java/lang/invoke/") => "invoke methods",
@@ -395,6 +412,16 @@ fn rowset_proxy_code_sizes() -> anyhow::Result<()> {
     for name in ["proxy.jar", "literal-proxy.jar"] {
         println!("Profile {name}");
         measure_target(Some(name), JavaVersion::Java25)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "run tests/measure-validation-el.sh --profile via tools/low-load"]
+fn validation_el_code_sizes() -> anyhow::Result<()> {
+    for jar in ["standard.jar", "custom.jar", "lookup.jar", "delegated.jar"] {
+        println!("Profile {jar}");
+        measure_target(Some(jar), crate::java::JavaVersion::Java25)?;
     }
     Ok(())
 }

@@ -195,7 +195,7 @@ pub(super) fn bind_plan(
     }
     let failure = if matches!(
         binding.input,
-        Input::Header(_) | Input::Cookie(_) | Input::Form(_)
+        Input::Header(_) | Input::Cookie(_) | Input::Form(_) | Input::EncodedForm(_)
     ) {
         400
     } else {

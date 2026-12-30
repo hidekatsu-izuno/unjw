@@ -68,16 +68,38 @@ pub(super) fn accessible(access: u16, parent: &str, child: &str) -> bool {
 
 impl Part {
     fn inherit(&mut self, other: &Self) {
-        for case in &other.cases {
-            self.add_case(case.clone());
+        // Method metadata uses the specialized signature, but constraints keep
+        // the type of the declaration on which they were originally placed.
+        // Each parent here is the pre-merge snapshot, even in diamonds.
+        let specialized = self.ty != other.ty;
+        let mut declared = None;
+        let mut inherit_rule = |rule: &mut Rule| {
+            if specialized && !matches!(rule.descriptor.as_str(), VALID | CONVERT) {
+                let ty = declared.get_or_insert_with(|| {
+                    std::rc::Rc::new((other.ty.clone(), other.arguments.clone()))
+                });
+                rule.declared_type = Some(ty.clone());
+            }
+        };
+        for mut case in other.cases.iter().cloned() {
+            for rule in &mut case.rules {
+                inherit_rule(rule);
+            }
+            self.add_case(case);
         }
         if self.arguments.is_empty() {
             self.arguments.clone_from(&other.arguments);
         }
         for rule in &other.rules {
-            if !self.rules.contains(rule) {
-                self.rules.push(rule.clone());
+            // Edges already identify distinct declarations, even in diamonds.
+            // A repeated constraint must invoke both validators. Only cascade
+            // traversal and group conversions are shared by the two sites.
+            if matches!(rule.descriptor.as_str(), VALID | CONVERT) && self.rules.contains(rule) {
+                continue;
             }
+            let mut inherited = rule.clone();
+            inherit_rule(&mut inherited);
+            self.rules.push(inherited);
         }
         for target in &other.targets {
             if let Some(existing) = self

@@ -32,7 +32,7 @@ const CLIENT: u32 = 0;
 const HEADERS: u32 = 1;
 const PROTOCOLS: u32 = 2;
 const TIMEOUT: u32 = 3;
-const SOCKET: u32 = 0;
+pub(in crate::wasm::bytecode) const SOCKET: u32 = 0;
 const SUBPROTOCOL: u32 = 1;
 const CLOSED: u32 = 2;
 pub(super) const BUILDER_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD];
@@ -100,6 +100,8 @@ impl Method {
         (Class::WebSocket | Class::WebSocketImpl, "sendPing", "(Ljava/nio/ByteBuffer;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::FRAME_PING),
         (Class::WebSocket | Class::WebSocketImpl, "sendPong", "(Ljava/nio/ByteBuffer;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::FRAME_PONG),
         (Class::WebSocket | Class::WebSocketImpl, "sendClose", "(ILjava/lang/String;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::FRAME_CLOSE),
+        (Class::WebSocketImpl, "unjwJakartaBatch", "(I)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::JAKARTA_BATCH),
+        (Class::WebSocketImpl, "unjwJakartaClose", "(ILjava/lang/String;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::JAKARTA_CLOSE),
         (Class::WebSocketFrameCompletion, "accept", "(Ljava/lang/Object;Ljava/lang/Object;)V") => Self::FrameCompletion,
     }
 

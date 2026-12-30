@@ -4,7 +4,10 @@ public class ElRecordProbe {
     public interface Labelled {
         default String inherited() { return "default"; }
     }
-    public record Item(String title, int count) implements Labelled {
+    public interface MoreLabels extends Labelled {
+        default String second() { return "second"; }
+    }
+    public record Item(String title, int count) implements MoreLabels {
         public static String category() { return "item"; }
         public String label(int n) { return "wrong overload"; }
         public int count() { return count + 1; }
@@ -22,7 +25,7 @@ public class ElRecordProbe {
         ELResolver r = new RecordELResolver();
         Item bean = new Item("test", 4);
         System.out.println(r.getCommonPropertyType(c, bean) + ":" + r.getCommonPropertyType(c, "other"));
-        for (String name : new String[]{"title", "count", "label", "inherited", "category", "getClass"}) {
+        for (String name : new String[]{"title", "count", "label", "inherited", "second", "category", "getClass"}) {
             c.setPropertyResolved(false);
             System.out.println(r.getValue(c, bean, name) + ":" + c.isPropertyResolved());
             System.out.println(r.getType(c, bean, name) + ":" + r.isReadOnly(c, bean, name));

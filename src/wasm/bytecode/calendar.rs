@@ -397,14 +397,26 @@ impl Method {
                     W::I64Const(0),
                     W::Call(linker.import(Import::CalendarOp)),
                     W::Drop,
-                    W::I64Const(i64::from(abi::builder::BUDDHIST)),
-                    W::I64Eq,
-                    W::If(BlockType::Empty),
-                    W::LocalGet(state),
-                    W::LocalGet(zone),
+                    W::I32WrapI64,
+                    W::LocalSet(state + 1),
                 ]);
-                protected::new_instance(linker.builtin_instance(Class::Buddhist.builtin()), &mut code);
-                code.extend([W::Return, W::End, W::LocalGet(state), W::LocalGet(zone)]);
+                locals.push(ValType::I32);
+                for (kind, target) in [
+                    (abi::builder::BUDDHIST, Class::Buddhist),
+                    (abi::builder::JAPANESE, Class::Japanese),
+                ] {
+                    code.extend([
+                        W::LocalGet(state + 1),
+                        W::I32Const(kind),
+                        W::I32Eq,
+                        W::If(BlockType::Empty),
+                        W::LocalGet(state),
+                        W::LocalGet(zone),
+                    ]);
+                    protected::new_instance(linker.builtin_instance(target.builtin()), &mut code);
+                    code.extend([W::Return, W::End]);
+                }
+                code.extend([W::LocalGet(state), W::LocalGet(zone)]);
                 protected::new_instance(linker.builtin_instance(Class::Gregorian.builtin()), &mut code);
             }
             Self::Init(locale, _) | Self::ZoneInit(locale) => {

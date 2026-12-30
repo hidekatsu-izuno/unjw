@@ -807,7 +807,8 @@ pub(super) fn render<R: Read + Seek>(
     // Ask it for each requested field, preserving optional sections.
     code.extend([
         W::LocalGet(AVAILABLE),
-        W::I32Const(!pattern::ZONE),
+        // DayOfWeek has no chronology, but still supplies temporal fields.
+        W::I32Const(!(pattern::ZONE | pattern::NO_CHRONOLOGY)),
         W::I32And,
         W::I32Eqz,
         W::LocalGet(PARSED_SOURCE),

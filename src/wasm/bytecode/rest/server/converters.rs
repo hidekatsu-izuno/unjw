@@ -328,7 +328,7 @@ pub(in crate::wasm::bytecode) fn servlet_converter<R: Read + Seek>(
     use crate::wasm::bytecode::rest::client::provider::SETTINGS;
     let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
     c.extend([
-        I32Const(2),
+        I32Const(part::providers::servlet_kind(2, l)),
         Call(static_call(
             id,
             builtin(SETTINGS),

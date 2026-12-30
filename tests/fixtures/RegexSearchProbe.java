@@ -12,6 +12,48 @@ public class RegexSearchProbe {
         System.out.println(count + "/" + hash + "/" + matcher.hitEnd() + "/" + matcher.requireEnd());
     }
 
+    private static void largeLiteral() {
+        for (int n : new int[] {65536, 65537, 262144}) {
+            char[] units = new char[n];
+            java.util.Arrays.fill(units, 'x');
+            units[0] = units[3] = units[n - 1] = '猫';
+            units[1] = '\ud800';
+            units[2] = '\udc00';
+            units[n - 3] = '\ud800';
+            units[n - 2] = ',';
+            Matcher m = Pattern.compile("猫").matcher(new String(units));
+            scan(m);
+            scan(m.reset().region(2, n - 1).useTransparentBounds(true));
+            System.out.println(m.find(3) + "/" + m.start() + "/" + m.hitEnd());
+            System.out.println(m.reset().region(n - 1, n).matches() + "/" + m.requireEnd());
+            System.out.println(m.reset().lookingAt() + "/" + m.end());
+            scan(m.reset().usePattern(Pattern.compile(",")));
+            scan(m.reset().usePattern(Pattern.compile("(?<=,)猫")));
+        }
+    }
+
+    private static void largeCaptures() {
+        char[] body = new char[65537];
+        java.util.Arrays.fill(body, 'x');
+        String text = "id=;id=4;" + new String(body) + "\ud800id=579";
+        for (String expression : new String[]{"id=(?<num>[0-9]+)", "id=(?<num>[0-9]*)",
+                "id=(?<num>[0-9])", "id=(?<num>[0-9]{2,})", "id=(?<num>[0-9]+)9"}) {
+            Matcher matcher = Pattern.compile(expression).matcher(text);
+            int start = text.length() - 6;
+            if (!matcher.find(start)) throw new AssertionError();
+            java.util.regex.MatchResult snapshot = matcher.toMatchResult();
+            System.out.println(matcher.group("num") + "/" + matcher.start("num")
+                    + "/" + matcher.hitEnd() + "/" + matcher.requireEnd());
+            matcher.region(start, text.length() - 1);
+            boolean prefix = matcher.lookingAt();
+            System.out.println(prefix + "/" + (prefix ? matcher.group("num") : "-")
+                    + "/" + matcher.hitEnd() + "/" + matcher.requireEnd());
+            System.out.println(matcher.matches() + "/" + matcher.hitEnd());
+            scan(matcher.reset());
+            System.out.println(snapshot.group(1) + "/" + snapshot.end(1));
+        }
+    }
+
     private static void cachedWidths() {
         Pattern ascii = Pattern.compile("id=([0-9]+)");
         Pattern general = Pattern.compile("(.)(?=id=)");
@@ -82,6 +124,8 @@ public class RegexSearchProbe {
         scan(Pattern.compile("abc|def").matcher("defabc"));
         scan(Pattern.compile("(?=a)").matcher("aaa"));
         compactInput();
+        largeLiteral();
+        largeCaptures();
         cachedWidths();
         for (String regex : new String[]{"(?<=ABC)X", "(?<!ABC)X", "(?<=東京)X",
                 "日本語[0-9]+", "([a-z]+)ab", "([a-z]{1,5})(a+)b",

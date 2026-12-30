@@ -149,6 +149,29 @@ pub(super) fn emit<R: Read + Seek>(
         }
         "getStreamMetadataFormat" | "getImageMetadataFormat" => {
             required(1, l, c);
+            if n == "getImageMetadataFormat" {
+                c.push(W::Call(concat::word("com.sun.imageio.plugins.wbmp.WBMPMetadataFormat", l)));
+                field(class, 13, 0, c);
+                c.extend([
+                    W::Call(l.string_equals()),
+                    W::LocalGet(1),
+                ]);
+                field(class, 12, 0, c);
+                c.extend([
+                    W::Call(l.string_equals()),
+                    W::I32And,
+                    W::If(BlockType::Empty),
+                    W::Call(static_call(
+                        class,
+                        api("com/sun/imageio/plugins/wbmp/WBMPMetadataFormat"),
+                        "getInstance",
+                        "()Ljavax/imageio/metadata/IIOMetadataFormat;",
+                        l,
+                    )?),
+                    W::Return,
+                    W::End,
+                ]);
+            }
             field(
                 class,
                 if n == "getStreamMetadataFormat" {

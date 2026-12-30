@@ -2,7 +2,7 @@
 
 mod adjust;
 mod arithmetic;
-pub(super) use arithmetic::validate_chronology;
+pub(super) use arithmetic::{validate_chronology, validate_local_adjustment};
 mod builder;
 mod decimal;
 pub(super) mod chronology;

@@ -1167,6 +1167,7 @@ impl Builtin {
         use super::crypto::Class as CryptoClass;
         match self {
             Self::Process(super::process::Class::Handle | super::process::Class::Info | super::process::Class::Native | super::process::Class::Snapshot) => return 9,
+            Self::Crypto(CryptoClass::Float16) => return 24,
             Self::Crypto(CryptoClass::Kem | CryptoClass::KemEncapsulator | CryptoClass::KemDecapsulator
                 | CryptoClass::KemSpi | CryptoClass::EncapsulatorSpi | CryptoClass::DecapsulatorSpi
                 | CryptoClass::Encapsulated | CryptoClass::DecapsulateException) => return 21,
@@ -1178,6 +1179,7 @@ impl Builtin {
             Self::Crypto(CryptoClass::EdEcKey | CryptoClass::EdEcPrivateKey | CryptoClass::EdEcPublicKey
                 | CryptoClass::EdEcPrivateImpl | CryptoClass::EdEcPublicImpl | CryptoClass::EdEcPoint) => return 15,
             Self::Streams(class) if class.is_gatherer() => return 24,
+            Self::WebSocket(super::websocket::Class::ClientListener) => return 11,
             Self::WebSocket(_) => return 8,
             Self::WebSocketServer(_) => return 8,
             Self::Jaxb(_) => return 8,

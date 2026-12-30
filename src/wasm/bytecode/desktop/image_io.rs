@@ -2,6 +2,7 @@
 pub(super) mod lookup;
 mod pairs;
 mod png_metadata;
+mod wbmp_metadata;
 mod provider;
 mod reader;
 use provider::{FROM_IMAGE, Spec, WRITERS};
@@ -43,13 +44,16 @@ pub(in crate::wasm::bytecode) enum Method {
     Reader(reader::Op),
     PngTree,
     PngReset,
-    MetadataFlag,
+    WbmpTree,
+    ReadOnlyMetadata,
+    MetadataFlag(bool),
     MetadataNull,
     View(reader::lazy::Op),
     Open,
     Spec(Spec),
     Factory(provider::factories::Op),
     WriterParams,
+    WriterMetadata,
     Iter(bool, bool),
     WriterWrite,
     Encode,
@@ -135,7 +139,11 @@ impl Method {
         (CodecReader,"getImageMetadata","(I)Ljavax/imageio/metadata/IIOMetadata;")=>Self::Reader(reader::Op::Metadata),
         (CodecReader,"getStreamMetadata","()Ljavax/imageio/metadata/IIOMetadata;")=>Self::MetadataNull,
         (PngMetadata,"getAsTree","(Ljava/lang/String;)Lorg/w3c/dom/Node;")=>Self::PngTree,
-        (PngMetadata,"isReadOnly","()Z")=>Self::MetadataFlag,
+        (PngMetadata,"isReadOnly","()Z")=>Self::MetadataFlag(false),
+        (WbmpMetadata,"getAsTree","(Ljava/lang/String;)Lorg/w3c/dom/Node;")=>Self::WbmpTree,
+        (WbmpMetadata,"isReadOnly","()Z")=>Self::MetadataFlag(true),
+        (WbmpMetadata,"reset","()V")=>Self::ReadOnlyMetadata,
+        (WbmpMetadata,"setFromTree" | "mergeTree","(Ljava/lang/String;Lorg/w3c/dom/Node;)V")=>Self::ReadOnlyMetadata,
         (PngMetadata,"reset","()V")=>Self::PngReset,
         (CodecReader,"getWidth","(I)I")=>Self::Reader(reader::Op::Dimension(14)),
         (CodecReader,"getHeight","(I)I")=>Self::Reader(reader::Op::Dimension(15)),
@@ -143,6 +151,7 @@ impl Method {
         (CodecReader,"getDefaultReadParam","()Ljavax/imageio/ImageReadParam;")=>Self::Reader(reader::Op::Params),
         (CodecReader,"readAsRenderedImage","(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/RenderedImage;")=>Self::Reader(reader::Op::Rendered),
         (CodecReader,"read","(ILjavax/imageio/ImageReadParam;)Ljava/awt/image/BufferedImage;")=>Self::Reader(reader::Op::Read),
+        (CodecWriter,"getDefaultImageMetadata","(Ljavax/imageio/ImageTypeSpecifier;Ljavax/imageio/ImageWriteParam;)Ljavax/imageio/metadata/IIOMetadata;")=>Self::WriterMetadata,
         (CodecWriter,"getDefaultWriteParam","()Ljavax/imageio/ImageWriteParam;")=>Self::WriterParams,
         (CodecWriter,"write",WRITE)=>Self::WriterWrite,
         (CodecWriter,"encode",ENCODE)=>Self::Encode,
@@ -172,9 +181,10 @@ impl Method {
                 | Self::TranscoderIter(_)
                 | Self::RemoveProvider
                 | Self::Reader(_)
-                | Self::PngTree | Self::MetadataFlag | Self::MetadataNull | Self::PngReset
+                | Self::PngTree | Self::WbmpTree | Self::ReadOnlyMetadata | Self::MetadataFlag(_) | Self::MetadataNull | Self::PngReset
                 | Self::View(_)
                 | Self::WriterWrite
+                | Self::WriterMetadata
                 | Self::WriterParams
         ) {
             PUBLIC
@@ -283,8 +293,13 @@ impl Method {
                 }
                 Ok(vec![])
             }
-            Self::MetadataFlag => {
-                code.push(W::I32Const(0));
+            Self::WbmpTree => wbmp_metadata::tree(class, linker, code),
+            Self::ReadOnlyMetadata => {
+                throw(Builtin::IllegalStateException, linker, code);
+                Ok(vec![])
+            }
+            Self::MetadataFlag(read_only) => {
+                code.push(W::I32Const(i32::from(read_only)));
                 Ok(vec![])
             }
             Self::MetadataNull => {
@@ -293,6 +308,7 @@ impl Method {
             }
             Self::Open => reader::open(class, linker, code),
             Self::Iter(next, read) => lookup::iter(class, next, read, linker, code),
+            Self::WriterMetadata => wbmp_metadata::defaults(class, linker, code),
             Self::WriterParams => writer::params(class, linker, code),
             Self::WriterWrite => writer::write(class, linker, code),
             Self::Encode => write(class, false, true, true, linker, code),

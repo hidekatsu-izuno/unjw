@@ -141,6 +141,7 @@ public class ValidationStandardExtractorProbe {
             positions(plain, new Projected());
             positions(plain, new ReversedFields());
             show(plain, new Sequences());
+            positions(plain, new Sequences());
             try {
                 show(plain, new Irrelevant());
                 throw new AssertionError("unrelated type parameter accepted");

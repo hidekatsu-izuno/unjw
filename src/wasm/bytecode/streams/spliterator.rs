@@ -167,6 +167,19 @@ impl Method {
             Self::View => view(linker, code)?,
             Self::HasNext => {
                 let cursor = instance(SpliteratorCursor, linker);
+                if linker.classes.shared_builtin_state() {
+                    // A transferred cursor holds the source, which may never
+                    // have been allocated as a top-level object in this image.
+                    // Keep the concat node and the array and collection leaves
+                    // reachable where the terminal operation calls tryAdvance.
+                    instance(ReferenceConcatSplit, linker);
+                    for class in [
+                        collections::Class::ArraySpliterator,
+                        collections::Class::IteratorSpliterator,
+                    ] {
+                        linker.builtin_instance(Builtin::Collections(class));
+                    }
+                }
                 let advance = call(
                     SPLITERATOR,
                     "tryAdvance",

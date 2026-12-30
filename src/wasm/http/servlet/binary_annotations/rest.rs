@@ -2,7 +2,7 @@
 use super::*;
 use crate::java::{
     classfile::{ABSTRACT, ClassFile, ENUM, INTERFACE, Method, PUBLIC, STATIC, SYNTHETIC},
-    compiler::emit::rest::{Binding, Converter, Endpoint, Entity, Input, Validation, servlet},
+    compiler::emit::rest::{Binding, Converter, Endpoint, Entity, Input, Lifetime, Validation, servlet},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -77,20 +77,20 @@ fn consumes(annotations: &[RuntimeAnnotation]) -> Result<Option<Vec<String>>> {
 }
 
 // The first line encodes the default writer, not a method-selection constraint.
+fn encoded(annotations: &[RuntimeAnnotation]) -> bool {
+    annotations
+        .iter()
+        .any(|a| a.descriptor == "Ljakarta/ws/rs/Encoded;")
+}
+
 fn validate(annotations: &[RuntimeAnnotation]) -> Result<()> {
-    let supports_encoded = annotations.iter().any(|a| {
-        matches!(
-            a.descriptor.as_str(),
-            "Ljakarta/ws/rs/MatrixParam;" | "Ljakarta/ws/rs/QueryParam;"
-        )
-    });
     for a in annotations {
         ensure!(
             !matches!(
                 a.descriptor.as_str(),
                 "Ljakarta/annotation/security/RolesAllowed;"
                     | "Ljakarta/annotation/security/DenyAll;"
-            ) && (supports_encoded || a.descriptor != "Ljakarta/ws/rs/Encoded;"),
+            ),
             "unsupported REST constraint {}",
             a.descriptor
         );
@@ -284,16 +284,74 @@ impl Resources {
             "invalid REST application {}",
             app.name
         );
+        let (selected, singletons) = crate::wasm::bytecode::rest_application::selection(&app, release)?;
+        let dynamic = selected.is_none();
+        let selected = selected.unwrap_or_default();
+        if dynamic {
+            ensure!(
+                app.methods.iter().any(|m| m.name == "<init>" && m.descriptor == "()V" && m.access & PUBLIC != 0),
+                "dynamic REST Application requires a public no-argument constructor"
+            );
+        }
+        let mut resources = self.resources;
+        let explicit = !selected.is_empty();
+        let candidates = if !explicit {
+            self.providers
+                .into_iter()
+                .map(|location| load(archive, location))
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            // Use the actual registration set, including providers that have
+            // no @Provider. Do not instantiate or validate unrelated providers.
+            let table = index.get_or_init(|| archive.class_index_with_namespace(ns.enabled));
+            let mut providers = Vec::new();
+            resources.clear();
+            for name in selected {
+                let location = *table
+                    .candidates(&name)
+                    .first()
+                    .with_context(|| format!("missing registered REST class {name}"))?;
+                let file = load(archive, location)?;
+                let resource = !file.runtime_annotations(|d| d == PATH)?.is_empty();
+                if resource {
+                    resources.push(location);
+                }
+                if !resource
+                    || !file.runtime_annotations(|d| d == PROVIDER)?.is_empty()
+                    || file.interfaces.iter().any(|i| {
+                        i.starts_with("jakarta/ws/rs/ext/")
+                            || i.starts_with("jakarta/ws/rs/container/")
+                    })
+                {
+                    providers.push(file);
+                }
+            }
+            providers
+        };
+        let mut classes = Vec::with_capacity(candidates.len());
+        let mut separate = explicit;
+        for file in candidates {
+            if crate::wasm::bytecode::client_only_provider(&file)? {
+                separate = true;
+                continue;
+            }
+            classes.push(file);
+        }
         ensure!(
-            !app.methods.iter().any(|m| matches!(
-                m.name.as_str(),
-                "getClasses" | "getSingletons" | "getProperties"
-            )),
-            "custom REST application configuration requires runtime resource selection"
+            !dynamic || classes.is_empty(),
+            "a WAR with server providers requires runtime resource selection for providers"
         );
-        let classes = self.providers.into_iter()
-            .map(|location| load(archive, location))
-            .collect::<Result<Vec<_>>>()?;
+        // Keep the builder's annotation lookup independent of the WAR
+        // when a registration or a runtime constraint changes membership.
+        if separate {
+            let mut contracts = BTreeMap::<String, Vec<String>>::new();
+            for file in &classes {
+                for contract in &file.interfaces {
+                    contracts.entry(contract.clone()).or_default().push(file.name.clone());
+                }
+            }
+            archive.rest_providers = Some(contracts);
+        }
         let parameter_providers = classes.iter().any(|class| class.interfaces.iter().any(|name|
             name == "jakarta/ws/rs/ext/ParamConverterProvider"
         ));
@@ -322,10 +380,20 @@ impl Resources {
         let mut routes = BTreeMap::<String, BTreeMap<&'static str, Vec<Endpoint>>>::new();
         let mut constraints = BTreeMap::<String, bool>::new();
         let settings = crate::wasm::validation_xml::read(archive)?.unwrap_or_default();
-        for location in self.resources {
+        let mut registrations = BTreeMap::new();
+        let mut conflicts = BTreeMap::new();
+        let mut lifetimes = BTreeMap::new();
+        for location in resources {
             let class = load(archive, location)?;
             if class.access & (PUBLIC | ABSTRACT) != PUBLIC {
                 continue;
+            }
+            if dynamic {
+                ensure!(!class.interfaces.iter().any(|i| i.starts_with("jakarta/ws/rs/ext/")
+                    || i.starts_with("jakarta/ws/rs/container/")),
+                    "dynamic registration of a combined REST resource and provider is unsupported");
+                let id = registrations.len();
+                registrations.entry(class.name.clone()).or_insert(id);
             }
             let annotations = class.runtime_annotations(|_| true)?;
             let root = value(&annotations, PATH)?.context("missing REST resource path")?;
@@ -475,6 +543,7 @@ impl Resources {
                     bindings.push(binding);
                 }
                 let mut params = parameters::Parameters {
+                    encoded: encoded(&annotations),
                     parameter_providers,
                     release,
                     opentelemetry: archive.opentelemetry,
@@ -490,11 +559,26 @@ impl Resources {
                         load(archive, *location)
                     },
                 };
+                // An application-supplied object need not have an injectable
+                // constructor. Do not synthesize a call to a missing <init>.
                 let resource = params.construct(
-                    &class,
-                    &ancestors,
-                    &mut BTreeSet::from([class.name.clone()]),
+                    &class, &ancestors, &mut BTreeSet::from([class.name.clone()]), singletons,
                 )?;
+                let lifetime = if resource.descriptor.is_empty() {
+                    ensure!(resource.members.is_empty(),
+                        "REST singleton cannot use request injection on {}", class.name);
+                    Lifetime::Instance
+                } else if singletons && resource.members.is_empty() && resource.arguments.is_empty() {
+                    Lifetime::Either
+                } else {
+                    Lifetime::Request
+                };
+                if singletons {
+                    lifetimes.insert(registrations[&class.name], lifetime);
+                }
+                // Method defaults apply to arguments, not to fields injected
+                // while constructing the resource itself.
+                params.encoded |= encoded(&attrs);
                 let mut inputs = vec![];
                 let mut has_entity = false;
                 let mut consumes = consumes(&attrs)?
@@ -598,6 +682,8 @@ impl Resources {
                     validation.types = types.into_iter().map(str::to_owned).collect();
                 }
                 let endpoint = Endpoint {
+                    registration: registrations.get(&resource.class).copied(),
+                    lifetime,
                     writers,
                     readers,
                     parameter_providers,
@@ -623,14 +709,25 @@ impl Resources {
                     .or_default()
                     .entry(verb)
                     .or_default();
-                ensure!(
-                    !candidates.iter().any(|other| other.tail == endpoint.tail
-                        && other.consumes == endpoint.consumes
-                        && crate::wasm::archive_runtime::rest_media::equivalent_offers(&other.media, &endpoint.media)),
-                    "ambiguous REST mapping {verb} {path}"
-                );
+                for other in candidates.iter().filter(|other| other.tail == endpoint.tail
+                    && other.consumes == endpoint.consumes
+                    && crate::wasm::archive_runtime::rest_media::equivalent_offers(&other.media, &endpoint.media))
+                {
+                    let (Some(a), Some(b)) = (other.registration, endpoint.registration) else {
+                        anyhow::bail!("ambiguous REST mapping {verb} {path}");
+                    };
+                    ensure!(a != b, "ambiguous REST mapping {verb} {path}");
+                    conflicts.entry((a.min(b), a.max(b)))
+                        .or_insert_with(|| format!("ambiguous REST mapping {verb} {path}"));
+                }
                 candidates.push(endpoint);
             }
+        }
+        if dynamic && !routes.is_empty() {
+            let (name, bytes) = crate::java::compiler::emit::rest::registration(
+                &app.name, &registrations, &conflicts, singletons.then_some(&lifetimes), release,
+            )?;
+            generated.insert(name.into(), bytes);
         }
         for (id, (path, mut endpoints)) in routes.into_iter().enumerate() {
             for methods in endpoints.values_mut() {
@@ -650,7 +747,7 @@ impl Resources {
                     name: format!("rest:{path}"),
                     class: name.replace('/', "."),
                     params: vec![],
-                    load_on_startup: parameter_providers.then_some(0),
+                    load_on_startup: (parameter_providers || (dynamic && id == 0)).then_some(0),
                     async_supported: None,
                     multipart: None,
                     run_as: None,

@@ -11,6 +11,8 @@ pub(crate) use collection::Collection;
 mod entity;
 pub(crate) mod mapper;
 mod parameter;
+mod registration;
+pub(crate) use registration::registration;
 mod validation;
 pub(crate) use parameter::Converter;
 pub(crate) use validation::{VALIDATION_ERROR, VIOLATION, Validation};
@@ -91,13 +93,14 @@ pub(crate) enum Input {
     EventSink,
     Bean(Box<Construction>),
     Body(Entity),
-    Path(Capture),
+    Path(Capture, bool),
     Query(String),
     EncodedQuery(String),
     Matrix(String),
     EncodedMatrix(String),
     Cookie(String),
     Form(String),
+    EncodedForm(String),
     Part(String, &'static str),
     Header(String),
 }
@@ -113,7 +116,7 @@ impl Binding {
     pub(crate) fn uses_form(&self) -> bool {
         match &self.input {
             Input::Bean(bean) => bean.uses_form(),
-            Input::Form(_) => true,
+            Input::Form(_) | Input::EncodedForm(_) => true,
             _ => false,
         }
     }
@@ -145,7 +148,16 @@ pub(crate) fn mapper_holder(name: &str, provider: &str, release: u16) -> Result<
     finish_class(pool, name, "java/lang/Object", release, &[field], &[init])
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Lifetime {
+    Request,
+    Instance,
+    Either,
+}
+
 pub(crate) struct Endpoint {
+    pub lifetime: Lifetime,
+    pub registration: Option<usize>,
     pub writers: bool,
     pub readers: bool,
     pub parameter_providers: bool,
@@ -204,7 +216,13 @@ pub(crate) fn servlet(
     endpoints: &BTreeMap<&'static str, Vec<Endpoint>>,
 ) -> Result<Vec<u8>> {
     let mut pool = Pool::default();
-    let mut methods = vec![constructor(&mut pool)?];
+    let owners = endpoints.values().flatten().filter_map(|e| e.registration)
+        .collect::<std::collections::BTreeSet<_>>();
+    let mut methods = if owners.is_empty() {
+        vec![constructor(&mut pool)?]
+    } else {
+        registration::guarded_methods(&mut pool, name, &owners)?
+    };
     let mut checks = validation::Checks::default();
     for (&verb, candidates) in endpoints {
         let mut code = Code::default();
@@ -250,7 +268,20 @@ pub(crate) fn servlet(
         let mut max_locals = locals.len() as u16;
         for group in candidates.chunk_by(|a, b| a.tail == b.tail) {
             let mut selected = locals.clone();
-            let skips = match &group[0].tail {
+            let mut inactive = None;
+            if owners.len() > 1 {
+                let ids = group.iter().filter_map(|e| e.registration).collect();
+                registration::any_enabled(&mut pool, &mut code, &ids)?;
+                code.op(&[0x9a, 0, 8], 1, 0)?;
+                inactive = Some(code.position());
+                code.op(&[0xc8, 0, 0, 0, 0], 0, 0)?;
+                code.add_frames(vec![StackMap {
+                    offset: code.position(),
+                    locals: locals.clone(),
+                    stack: vec![],
+                }]);
+            }
+            let mut skips = match &group[0].tail {
                 Tail::Segments(parts) => match_tail(&mut pool, &mut code, &locals, parts)?,
                 Tail::Regex { expression, .. } => {
                     let pattern = checks.pattern(name, &mut pool, expression)?;
@@ -265,6 +296,7 @@ pub(crate) fn servlet(
                 name,
                 &mut checks,
             )?);
+            skips.extend(inactive);
             if !skips.is_empty() {
                 for jump in skips {
                     code.patch_jump(jump, jump + 1, code.position())?;
@@ -276,7 +308,7 @@ pub(crate) fn servlet(
                 }]);
             }
         }
-        if trailing {
+        if trailing || owners.len() > 1 {
             status(&mut pool, &mut code, 404)?;
         }
         methods.push(method(verb, code, max_locals)?);
@@ -458,11 +490,6 @@ fn dispatch(
     checks: &mut validation::Checks,
 ) -> Result<u16> {
     use crate::wasm::archive_runtime::rest_media;
-    let encoded = candidates
-        .iter()
-        .map(|e| rest_media::candidate(&e.consumes, &e.media))
-        .collect::<Vec<_>>()
-        .join("\n\n");
     let content = entity::request_text(
         pool,
         code,
@@ -472,7 +499,15 @@ fn dispatch(
     )?;
     code.local(0x19, content, 0, 1)?;
     code.local(0x19, accept, 0, 1)?;
-    literal(pool, code, &encoded)?;
+    if candidates.iter().any(|e| e.registration != candidates[0].registration) {
+        let field = checks.selected_media(pool, servlet, candidates)?;
+        code.indexed(0xb2, field, 0, 1)?;
+    } else {
+        let encoded = candidates.iter()
+            .map(|e| rest_media::candidate(&e.consumes, &e.media))
+            .collect::<Vec<_>>().join("\n\n");
+        literal(pool, code, &encoded)?;
+    }
     code.indexed(
         0xb8,
         pool.member(
@@ -572,7 +607,30 @@ fn construct(
     code.local(0x19, slot, 0, 1)
 }
 
-fn path_value(pool: &mut Pool, code: &mut Code, capture: Capture) -> Result<()> {
+fn path_value(pool: &mut Pool, code: &mut Code, capture: Capture, encoded: bool) -> Result<()> {
+    if encoded {
+        code.op(&[0x2b], 0, 1)?;
+        match capture {
+            Capture::Segment(index) => {
+                code.indexed(0x13, pool.integer(index)?, 0, 1)?;
+                code.op(&[0x02], 0, 1)?; // end = -1 denotes a segment index.
+            }
+            Capture::Group(group) => {
+                for method in ["start", "end"] {
+                    code.local(0x19, 3, 0, 1)?;
+                    code.indexed(0x13, pool.integer(i32::try_from(group)?)?, 0, 1)?;
+                    code.indexed(0xb6, pool.member(10, MATCHER, method, "(I)I")?, 2, 1)?;
+                }
+            }
+        }
+        let getter = pool.member(
+            10,
+            "unjw/internal/ArchiveServletRequest",
+            "restEncodedPath",
+            "(Ljakarta/servlet/http/HttpServletRequest;II)Ljava/lang/String;",
+        )?;
+        return code.indexed(0xb8, getter, 3, 1);
+    }
     match capture {
         Capture::Segment(index) => segment(pool, code, index)?,
         Capture::Group(group) => {
@@ -651,12 +709,13 @@ fn argument(
         Input::Body(_) => {
             code.local(0x19, body.expect("entity read before binding"), 0, 1)?;
         }
-        Input::Path(capture) => path_value(pool, code, *capture)?,
+        Input::Path(capture, encoded) => path_value(pool, code, *capture, *encoded)?,
         Input::Query(key) => request_value(pool, code, "restQuery", Some(key))?,
         Input::EncodedQuery(key) => request_value(pool, code, "restEncodedQuery", Some(key))?,
         Input::Matrix(key) => request_value(pool, code, "restMatrix", Some(key))?,
         Input::EncodedMatrix(key) => request_value(pool, code, "restEncodedMatrix", Some(key))?,
         Input::Cookie(key) => request_value(pool, code, "restCookie", Some(key))?,
+        Input::EncodedForm(key) => request_value(pool, code, "restEncodedForm", Some(key))?,
         Input::Form(key) => request_value(pool, code, "restForm", Some(key))?,
         Input::Header(key) => {
             let getter = "getHeader";
@@ -733,8 +792,8 @@ fn invoke(
             event_sink = Some(next);
         }
         let converter = if endpoint.parameter_providers
-            && matches!(binding.input, Input::Path(_) | Input::Query(_) | Input::EncodedQuery(_)
-                | Input::Header(_) | Input::Cookie(_) | Input::Form(_) | Input::Matrix(_) | Input::EncodedMatrix(_))
+            && matches!(binding.input, Input::Path(..) | Input::Query(_) | Input::EncodedQuery(_)
+                | Input::Header(_) | Input::Cookie(_) | Input::Form(_) | Input::EncodedForm(_) | Input::Matrix(_) | Input::EncodedMatrix(_))
         {
             Some(converters.checks.converter(servlet, pool, method.unwrap(), index, binding)?)
         } else {
@@ -743,7 +802,11 @@ fn invoke(
         arguments.push(argument(pool, code, &mut locals, &mut next, body, binding, converter, &mut converters)?);
     }
     let class = &endpoint.resource.class;
-    construct(pool, code, &mut locals, &mut next, &endpoint.resource, &mut converters)?;
+    if endpoint.lifetime == Lifetime::Request {
+        construct(pool, code, &mut locals, &mut next, &endpoint.resource, &mut converters)?;
+    } else {
+        registration::receiver(pool, code, &mut locals, &mut next, endpoint)?;
+    }
     let validation = checks.bind(servlet, method, pool, code, &mut locals, &mut next, endpoint)?;
     let validation_start = code.position();
     if let Some(checks) = &validation {

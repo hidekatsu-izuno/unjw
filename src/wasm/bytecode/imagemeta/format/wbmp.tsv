@@ -1,0 +1,5 @@
+E		javax_imageio_wbmp_1.0	2	0	0	null
+E	javax_imageio_wbmp_1.0	ImageDescriptor	0	0	0	null
+A	ImageDescriptor	WBMPType	1	2	true	0	null	null		null
+A	ImageDescriptor	Width	14	2	true	null	0	65535		null
+A	ImageDescriptor	Height	14	2	true	null	1	65535		null

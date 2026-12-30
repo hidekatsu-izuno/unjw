@@ -132,11 +132,10 @@ pub(super) fn provider<R: Read + Seek>(
         If(E),
     ]);
     let failure = l.exception(Builtin::RuntimeException);
-    exceptions::throw_new_with_message(
-        failure,
-        Call(concat::word("Could not find an implementation class.", l)),
-        c,
-    );
+    // An explicitly installed provider retains control over discovery.
+    // Only an empty service list selects the built-in client.
+    client::create(l, c);
+    c.push(Return);
     c.extend([
         End,
         Loop(E),

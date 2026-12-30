@@ -452,6 +452,7 @@ enum Task {
     },
     ThrowFieldLinkage,
     ReflectMissingExecutable,
+    InitializeAwtComponent,
     InitializeNioProvider(bool),
     ReadDefinedParameters,
     AllocateDefinedObject(u32, i32),
@@ -710,6 +711,7 @@ pub(super) struct Linker<R> {
     known_levels: Option<u32>,
     logging_registry: Option<super::logging::jul::logger::Registry>,
     system_policy: Option<u32>,
+    pub(super) awt_repaint_rate: Option<u32>,
     pub(super) nio_providers: [Option<u32>; 2],
     pub(super) nio_pool_metrics: [[Option<u32>; 3]; 2],
     log_record_sequence: Option<u32>,
@@ -738,6 +740,8 @@ pub(super) struct Linker<R> {
     https_defaults: [Option<u32>; 2],
     pending_agent_member: bool,
     pub(super) pending_jsp_getters: Option<BTreeSet<String>>,
+    pub(super) websocket_index: Option<std::rc::Rc<super::websocket::ClientIndex>>,
+    pub(super) websocket_clients: Option<std::rc::Rc<Vec<super::websocket::ClientPlan>>>,
     agent_verification_loads: BTreeMap<u32, Vec<u32>>,
     pub(super) agent_classes: Option<super::language::instrumentation::loaded::Registry>,
     pub(super) signal_handlers: Option<u32>,
@@ -959,6 +963,7 @@ impl<R: Read + Seek> Linker<R> {
             known_levels: None,
             logging_registry: None,
             system_policy: None,
+            awt_repaint_rate: None,
             nio_providers: [None; 2],
             nio_pool_metrics: [[None; 3]; 2],
             log_record_sequence: None,
@@ -987,6 +992,8 @@ impl<R: Read + Seek> Linker<R> {
             https_defaults: [None; 2],
             pending_agent_member: false,
             pending_jsp_getters: None,
+            websocket_clients: None,
+            websocket_index: None,
             agent_verification_loads: BTreeMap::new(),
             agent_classes: None,
             signal_handlers: None,
@@ -2226,6 +2233,11 @@ impl<R: Read + Seek> Linker<R> {
     }
 
     fn class_global(&mut self, class: u32, name: &str, value: Value) -> u32 {
+        if matches!(name, "initialization" | "initialization-error")
+            && self.classes.builtin(class) == Some(Builtin::Desktop(super::desktop::Class::Component))
+        {
+            return self.builtin_global(&format!("java/awt/Component/{name}"), value);
+        }
         let index = self.global(value);
         // A factory stored by the application can be used again after a JDBC
         // callback. Retain the exact built-in target in both images so that
@@ -3256,6 +3268,14 @@ impl<R: Read + Seek> Linker<R> {
             self.request(Task::RuntimeProxyInvalid),
         ];
         proxy::runtime_factory(self, callbacks)
+    }
+
+    // Even with no imported archive layouts a runtime-defined class may
+    // receive its parent's Class mirror. Never dispatch its image-local
+    // number against the child image's serialization factories.
+    pub(super) fn serialization_class_index(&mut self) -> Option<u32> {
+        self.classes.has_runtime_definitions()
+            .then(|| self.request(Task::ReflectionClassIndex))
     }
 
     pub fn serialization_lookup(&mut self) -> u32 {
@@ -6800,6 +6820,25 @@ impl<R: Read + Seek> Linker<R> {
         // A dynamic initializer can publish descriptors through static fields
         // even when this image never calls their factories.
         if self.classes.shared_builtin_state() {
+            // A loader-defined factory can return a pipeline to an image that
+            // has never constructed one. Retain only the corresponding stream
+            // family, including the views held by a concatenated source.
+            use super::streams::Class as StreamClass;
+            if let Some(Builtin::Streams(api)) = self.classes.builtin(symbolic) {
+                use StreamClass::*;
+                let receivers: &[_] = match api {
+                    Base if matches!(target.name.as_str(), "isParallel" | "onClose" | "close") =>
+                        &[Pipeline, IntPipeline, LongPipeline, DoublePipeline],
+                    Stream => &[Pipeline, SpliteratorCursor, ReferenceSplit, ReferenceConcatSplit],
+                    IntStream => &[IntPipeline, IntSplit, IntConcatSplit],
+                    LongStream => &[LongPipeline, LongSplit, LongConcatSplit],
+                    DoubleStream => &[DoublePipeline, DoubleSplit, DoubleConcatSplit],
+                    _ => &[],
+                };
+                for &receiver in receivers {
+                    self.builtin_instance(Builtin::Streams(receiver));
+                }
+            }
             // A stream terminal operation may run in a different image from
             // LocalDate.datesUntil, the only factory of this LongFunction.
             if target.class == "java/util/function/LongFunction" && target.name == "apply" {
@@ -10985,6 +11024,8 @@ impl<R: Read + Seek> Linker<R> {
                         super::documents::streams::charset_constant(name, self);
                     code.extend(instructions);
                     code.push(W::StructNew(class));
+                } else if builtin == Builtin::Crypto(super::crypto::Class::Float16) {
+                    code.extend([W::I32Const(super::crypto::float16::constant(name)), W::StructNew(class)]);
                 } else if builtin == Builtin::Crypto(super::crypto::Class::MathContext) {
                     super::crypto::math_context::constant(class, name, self, &mut code);
                 } else if let Builtin::Crypto(
@@ -11070,7 +11111,12 @@ impl<R: Read + Seek> Linker<R> {
             super::filesystem::path::channel::socket::provider::holder_kind,
         );
         let file = self.classes.file(class);
-        if provider.is_none() && file.is_none() && self.classes.defining_class(class) == class {
+        // Built-in Canvas, Panel and other descendants normally have no
+        // classfile. Keep their superclass initialization edge to Component.
+        let component = matches!(self.classes.builtin(class), Some(Builtin::Desktop(_)))
+            && self.classes.loaded("java/awt/Component")
+                .is_some_and(|base| self.classes.is_subclass(class, base));
+        if !component && provider.is_none() && file.is_none() && self.classes.defining_class(class) == class {
             return Ok(Definition::Initializer {
                 class,
                 packages: Vec::new(),
@@ -11110,7 +11156,9 @@ impl<R: Read + Seek> Linker<R> {
                     && method.access & STATIC != 0
             })
         });
-        let body = if let Some(asynchronous) = provider {
+        let body = if self.classes.builtin(class) == Some(Builtin::Desktop(super::desktop::Class::Component)) {
+            Some(self.request(Task::InitializeAwtComponent))
+        } else if let Some(asynchronous) = provider {
             Some(self.request(Task::InitializeNioProvider(asynchronous)))
         } else if let Some(method) = initializer {
             let name = self.classes.name(class);
@@ -11621,6 +11669,7 @@ impl<R: Read + Seek> Linker<R> {
                 && self.classes.system_loader().is_none()
                 && self.agent_classes.is_none()
         };
+        use super::streams::Class as StreamClass;
         let local_final = |class| {
             builtin.is_some()
                 && matches!(
@@ -11651,6 +11700,19 @@ impl<R: Read + Seek> Linker<R> {
                             | Builtin::String
                             | Builtin::StringBuilder
                             | Builtin::StringBuffer
+                            // Execute stages in the image that linked the
+                            // terminal operation and its mapper. Portable
+                            // final types have the same nominal layout across
+                            // images. User implementations still dispatch.
+                            | Builtin::Streams(
+                                StreamClass::Pipeline | StreamClass::IntPipeline
+                                | StreamClass::LongPipeline | StreamClass::DoublePipeline
+                                | StreamClass::SpliteratorCursor
+                                | StreamClass::ReferenceSplit | StreamClass::ReferenceConcatSplit
+                                | StreamClass::IntSplit | StreamClass::IntConcatSplit
+                                | StreamClass::LongSplit | StreamClass::LongConcatSplit
+                                | StreamClass::DoubleSplit | StreamClass::DoubleConcatSplit
+                            )
                             // Pattern and Matcher are final. The concrete
                             // layout check also guards their program/state.
                             | Builtin::Text(super::text::Class::RegexPattern | super::text::Class::RegexMatcher)
@@ -11778,6 +11840,13 @@ impl<R: Read + Seek> Linker<R> {
                                 // (Charset.lookup). Publishing the value also publishes
                                 // the receiver of subsequent get/set/remove calls.
                                 Builtin::ThreadLocal(super::threads::local::Class::ThreadLocal)
+                                    // Keep the cursor consumer in the same image as
+                                    // the source. IteratorSpliterator may have a
+                                    // subclass, so require the exact mirror here.
+                                    | Builtin::Collections(
+                                        collections::Class::ArraySpliterator
+                                            | collections::Class::IteratorSpliterator
+                                    )
                                     // A pool publishes its worker and task. Keep completion
                                     // and notification on the waiting scheduler for an exact
                                     // FutureTask, preserving application overrides.
@@ -13437,6 +13506,10 @@ fn emit_with_archive<R: Read + Seek>(
                     Definition::Method(signature, Body::new([], code))
                 }
                 Task::Initialize(class) => linker.initialization(class)?,
+                Task::InitializeAwtComponent => Definition::Method(
+                    Signature { params: vec![], result: None },
+                    super::desktop::widgets::repaint::initialize(&mut linker)?,
+                ),
                 Task::InitializeNioProvider(asynchronous) => Definition::Method(
                     Signature { params: vec![], result: None },
                     super::filesystem::path::channel::socket::provider::initialize(asynchronous, &mut linker)?,
@@ -17374,7 +17447,7 @@ fn emit_with_archive<R: Read + Seek>(
                 let Task::SerializationFactory(target) = task else {
                     return None;
                 };
-                Some((target.id(), function))
+                Some((target.dispatch_id(&linker.classes), function))
             })
             .collect();
         factories.sort_unstable_by_key(|&(id, _)| id);
@@ -18489,7 +18562,10 @@ fn emit_with_archive<R: Read + Seek>(
                     .indices
                     .iter()
                     .filter_map(|(task, &function)| match *task {
-                        Task::ObjectOutputFactory(target) => Some((target, function)),
+                        Task::ObjectOutputFactory(target) => {
+                            let class = resource::serialization::Target::Linked(target);
+                            Some((class.dispatch_id(&linker.classes), function))
+                        }
                         _ => None,
                     })
                     .collect();
@@ -18525,7 +18601,9 @@ fn emit_with_archive<R: Read + Seek>(
                     .indices
                     .iter()
                     .filter_map(|(task, &function)| match *task {
-                        Task::ObjectOutputDescriptor(target) => Some((target.id(), function)),
+                        Task::ObjectOutputDescriptor(target) => {
+                            Some((target.dispatch_id(&linker.classes), function))
+                        }
                         _ => None,
                     })
                     .collect();

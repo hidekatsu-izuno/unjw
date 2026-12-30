@@ -164,7 +164,7 @@ pub(super) fn template(
     let Format {
         literal, mut args, ..
     } = parse(ops, target)?;
-    if !literal.contains("<constraint-mappings") {
+    if !mapping_literal(&literal) {
         return None;
     }
     let (recipe, slots) = positions(&literal, args.len())?;
@@ -175,11 +175,24 @@ pub(super) fn template(
     compile(locals, recipe, || Some(args.get(slots.next()?)?.1))
 }
 
+// The constant-pool pass has no Object[] yet. It needs only the shape
+// of the slots. Actual calls still check the array and each argument index.
+pub(in super::super) fn candidate_recipe(literal: &str) -> Option<String> {
+    if literal.contains('\u{1}') || !literal.contains('%') {
+        return None;
+    }
+    let (recipe, slots) = positions(literal, usize::MAX)?;
+    (!slots.is_empty()).then_some(recipe)
+}
+
 fn positions(literal: &str, count: usize) -> Option<(String, Vec<usize>)> {
     parse_positions(literal, count, true)
 }
 
 fn parse_positions(literal: &str, count: usize, decimal: bool) -> Option<(String, Vec<usize>)> {
+    // XML normalizes CRLF and LF to LF. Keep resource paths and partial
+    // replacements literal since they have no such normalization.
+    let xml = decimal && mapping_literal(literal);
     let mut recipe = String::with_capacity(literal.len());
     let mut slots = Vec::new();
     let mut ordinary = 0;
@@ -189,6 +202,11 @@ fn parse_positions(literal: &str, count: usize, decimal: bool) -> Option<(String
         rest = suffix;
         if let Some(tail) = rest.strip_prefix('%') {
             recipe.push('%');
+            rest = tail;
+            continue;
+        }
+        if xml && let Some(tail) = rest.strip_prefix('n') {
+            recipe.push('\n');
             rest = tail;
             continue;
         }
@@ -222,6 +240,15 @@ fn parse_positions(literal: &str, count: usize, decimal: bool) -> Option<(String
 #[cfg(test)]
 mod tests {
     use super::positions;
+
+    #[test]
+    fn xml_newlines_leave_the_last_argument_and_ordinary_cursor_unchanged() {
+        let (recipe, slots) = positions("<m:constraint-mappings>%s%n%<s%n%d%%n", 2).unwrap();
+        assert_eq!(recipe, "<m:constraint-mappings>\u{1}\n\u{1}\n\u{1}%n");
+        assert_eq!(slots, [0, 0, 1]);
+        assert!(positions("config%n.xml", 0).is_none());
+        assert!(super::parse_positions("<constraint-mappings>%n", 0, false).is_none());
+    }
 
     #[test]
     fn indexed_formats_keep_independent_cursors() {

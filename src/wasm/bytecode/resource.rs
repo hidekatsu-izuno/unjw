@@ -46,7 +46,7 @@ use crate::wasm::archive_runtime::Import;
 
 use super::{
     Body, Signature, Value,
-    declarations::PlatformClass,
+    declarations::PlatformType,
     exceptions::{self, Builtin, PAYLOAD},
     link::{Linker, NULL_REF},
     platform::{self, NamedModule},
@@ -1435,21 +1435,56 @@ struct PlatformResource {
 }
 
 enum PlatformSource {
-    Class(PlatformClass),
+    Class(PlatformType, Option<Result<Vec<u8>>>),
     Descriptor(&'static ModuleDescriptor),
+}
+
+// Each class file has its own constant pool. Keep the linker and the
+// resource pack on the caller so offsets and errors stay in lookup order.
+fn prepare_classes<'a>(sources: impl Iterator<Item = &'a mut PlatformSource>) {
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
+    if workers == 1 {
+        return;
+    }
+    let mut classes: Vec<_> = sources
+        .filter_map(|source| match source {
+            PlatformSource::Class(class, bytes) => Some((class, bytes)),
+            PlatformSource::Descriptor(_) => None,
+        })
+        .collect();
+    if classes.len() < 256 {
+        return;
+    }
+    let encode = |group: &mut [(&mut PlatformType, &mut Option<Result<Vec<u8>>>)]| {
+        for (class, bytes) in group {
+            **bytes = Some(write_platform_class(class.declaration(), class.release));
+        }
+    };
+    let chunk = classes.len().div_ceil(workers);
+    std::thread::scope(|scope| {
+        // Leave one chunk for the caller. If a thread cannot start,
+        // read() will generate that chunk synchronously.
+        let (local, rest) = classes.split_at_mut(chunk);
+        for group in rest.chunks_mut(chunk) {
+            let _ = std::thread::Builder::new().spawn_scoped(scope, move || encode(group));
+        }
+        encode(local);
+    });
 }
 
 impl PlatformResource {
     fn read(self, release: u16) -> Result<(String, Vec<u8>, &'static str, &'static str)> {
         match self.source {
-            PlatformSource::Class(class) => {
+            PlatformSource::Class(class, prepared) => {
+                let name = class.name();
                 let address = if let Some(module) = self.module {
-                    format!("jrt:/{}/{}.class", module.name, class.name)
+                    format!("jrt:/{}/{name}.class", module.name)
                 } else {
-                    format!("jar:unjw:/runtime!/{}.class", class.name)
+                    format!("jar:unjw:/runtime!/{name}.class")
                 };
-                let (module, name) = (class.module, class.name);
-                Ok((address, write_platform_class(class, release)?, module, name))
+                let bytes = prepared
+                    .unwrap_or_else(|| write_platform_class(class.declaration(), release))?;
+                Ok((address, bytes, class.module, name))
             }
             PlatformSource::Descriptor(descriptor) => Ok((
                 format!("jrt:/{}/module-info.class", descriptor.name),
@@ -1626,18 +1661,19 @@ impl Table {
             .into_iter()
             .map(|(name, matches)| (name, (matches, Vec::new())))
             .collect();
-        for class in super::declarations::platform_classes(release) {
+        for class in super::declarations::platform_types(release) {
             let module = platform::module_named(release, class.module);
             let id = module.map_or(0, |module| linker.classes.module_id(module.name));
             if id == 0 || modules.contains_key(&id) {
                 let name = class
-                    .name
+                    .name()
                     .encode_utf16()
                     .chain(".class".encode_utf16())
                     .collect();
                 let (archive, entries) = resources.entry(name).or_default();
-                if entries.is_empty() && (!class.application || archive.entries.is_empty()) {
-                    let loader = if class.application {
+                let application = class.application();
+                if entries.is_empty() && (!application || archive.entries.is_empty()) {
+                    let loader = if application {
                         linker.application_loader()
                     } else {
                         module.map_or(0, |module| module.loader)
@@ -1645,8 +1681,8 @@ impl Table {
                     entries.push(PlatformResource {
                         module,
                         loader,
-                        application: class.application,
-                        source: PlatformSource::Class(class),
+                        application,
+                        source: PlatformSource::Class(class, None),
                     });
                 }
             }
@@ -1685,6 +1721,11 @@ impl Table {
                         }),
                 );
         }
+        prepare_classes(
+            resources
+                .values_mut()
+                .flat_map(|(_, entries)| entries.iter_mut().map(|entry| &mut entry.source)),
+        );
         // Give package data the same alternate spelling as its classes. Keep
         // one physical entry and one ModuleReader.list item per original name.
         let mut aliases = Vec::new();

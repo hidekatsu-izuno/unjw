@@ -275,9 +275,6 @@ fn parse<R: Read + Seek>(
         "(Ljava/lang/String;)Ljava/time/ZoneId;",
         linker,
     )?;
-    if query {
-        code.push(W::LocalGet(2));
-    }
     code.extend([
         W::LocalGet(handle),
         W::LocalGet(zone),
@@ -296,7 +293,13 @@ fn parse<R: Read + Seek>(
     let extra = custom_fields::resolve(class, parsed, text, linker, code)?;
     if query {
         let query_from = virtual_call(TEMPORAL_QUERY, "queryFrom", QUERY_FROM, linker)?;
-        code.push(W::Call(query_from));
+        // Conversion by a TemporalQuery is part of parsing. Wrap runtime
+        // failures with the input text and retain the original cause.
+        code.extend([W::LocalSet(message), W::Block(BlockType::Result(PAYLOAD))]);
+        exceptions::open_catch(code);
+        code.extend([W::LocalGet(2), W::LocalGet(message), W::Call(query_from), W::Br(2)]);
+        custom_fields::close_parse_catch(text, cause, message, linker, code)?;
+        code.push(W::End);
     }
     let mut locals = vec![PAYLOAD, EXTERN, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD];
     locals.extend(extra);

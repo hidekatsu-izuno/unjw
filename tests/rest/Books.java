@@ -287,6 +287,21 @@ public class Books extends BookBase implements BookRoutes, BookBase.Generic<Stri
         return item + ":" + options.revision + ":" + options.tags + ":" + first + ":" + flag + ":" + query;
     }
 
+    @Encoded @GET @Path("wire-segment/{id}")
+    public String wireSegment(@PathParam("id") String id, @QueryParam("q") String q) {
+        return id + ":" + q;
+    }
+
+    @GET @Path("wire-expression/{prefix:.+}-{id:.+}-end")
+    public String wireExpression(@Encoded @PathParam("id") String raw, @PathParam("id") String decoded) {
+        return raw + ":" + decoded;
+    }
+
+    @POST @Path("wire-form") @Consumes("application/x-www-form-urlencoded")
+    public String wireForm(@Encoded @FormParam("s") List<String> raw, @FormParam("s") String decoded) {
+        return raw + ":" + decoded;
+    }
+
     @GET @Path("raw")
     public String encoded(@Encoded @MatrixParam("tag") List<String> matrix,
                           @Encoded @MatrixParam("name") String name,

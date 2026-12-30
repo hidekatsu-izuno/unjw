@@ -292,7 +292,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let names = locale::pattern_names(&mut caller, &locale, release, false)?;
             let (value, error) = match pattern::localized_skeleton(&name, names.locale_tag) {
                 Ok(value) => (value, 0),
-                Err(error) => (error, 1),
+                Err(error) if pattern::validate_skeleton(&name).is_err() => (error, 1),
+                Err(error) => (error, 2),
             };
             Ok((
                 char_array(&mut caller, &input, value.encode_utf16())?,
@@ -411,6 +412,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 match operation {
                     0 => builder.append_value(field, None),
                     1 => builder.append_value(field, Some(min)),
+                    abi::QUARTER_TEXT => builder.append_quarter_text(min),
                     4 => match field {
                         pattern::Selector::Standard(field) => builder.append_text(field, min),
                         _ => builder.append_value(field, None),
@@ -967,6 +969,9 @@ fn step_fields<T>(
                 !(field as i32),
                 4 + i32::from(optional) + 2 * i32::from(reduced) + 8 * i32::from(text),
             ));
+        }
+        RenderStep::Quarter(optional) => {
+            return Ok((None, None, pattern::QUARTER_KEY, 16 + i32::from(optional)));
         }
         RenderStep::Week(field, optional, reduced) => {
             return Ok((

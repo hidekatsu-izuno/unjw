@@ -329,7 +329,7 @@ impl Plan {
             return Ok(Vec::new());
         }
         let mut methods: Vec<_> = self.methods.into_values().collect();
-        hierarchy.specialize(&mut methods, sequences);
+        hierarchy.specialize(&mut methods, sequences, true);
         hierarchy.join_returns(&mut methods, sequences, &Default::default(), l)?;
         inheritance::merge(&mut methods, l)?;
         // A constraint inherited unconditionally already covers an identical

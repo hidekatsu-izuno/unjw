@@ -815,6 +815,7 @@ if pages_probe:
         cases.append(("GET", "/scriptNamedNamespace.jspx"))
         cases.append(("GET", "/scriptXml.jsp"))
         cases.append(("GET", "/scriptReader.jsp"))
+        cases.append(("GET", "/scriptUrlContext.jsp"))
         cases += [("GET", "/scriptCatch.jsp" + query) for query in ("", "?mode=throw", "?mode=inner")]
         cases += [("GET", "/scriptCapture.jsp" + query) for query in
                   ("", "?q=", "?q=%3Ca%26%3E", "?raw=1", "?raw=1&q=%3Ca%26%3E")]
@@ -1329,6 +1330,11 @@ with (contextlib.nullcontext() if options == ["--mime-types"] else reference) as
                     required.update((b"named=3,3", b"binding=true:true"))
                 if not required.issubset(item[2].splitlines()):
                     raise RuntimeError(f"Unexpected JSP JNDI reference response: {item}")
+            if case[1] == "/scriptUrlContext.jsp" and item[2].splitlines() != [
+                    b"context=jakarta.servlet.jsp.JspTagException",
+                    b"path=jakarta.servlet.jsp.JspTagException",
+                    b"redirect=jakarta.servlet.jsp.JspTagException", b"committed=false"]:
+                raise RuntimeError(f"Unexpected JSTL URL context reference response: {item}")
             if case[1] == "/loopGetters.jsp" and item[2].strip() != b"bean=17/17;map=23/23;entry=42/42;":
                 raise RuntimeError(f"Unexpected loop property reference response: {item}")
             if case[1] == "/getters.jsp" and item[2].strip() != b"child:17:true:next:":

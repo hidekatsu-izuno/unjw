@@ -42,6 +42,7 @@ pub(super) struct Routing {
     pub(super) context_path: String,
     pub(super) encoded_context: String,
     pub(super) mapper_ready: bool,
+    pub(super) has_rest_resources: bool,
     pub(super) paths: Arc<Mappings<u8>>,
     pub(super) security: security::Policies,
     deployment: ServletMappings,
@@ -78,6 +79,9 @@ impl Routing {
             context_path: context_path.into(),
             encoded_context: web::context_path(context_path),
             mapper_ready: false,
+            // Generated resource registrations use "rest:{path}". A filter
+            // can parse a form even before forwarding to one of these paths.
+            has_rest_resources: deployment.names.iter().any(|n| n.starts_with("rest:")),
             paths: Arc::new(paths),
             security,
             fixed_paths: vec![OnceLock::new(); deployment.routes.len()],

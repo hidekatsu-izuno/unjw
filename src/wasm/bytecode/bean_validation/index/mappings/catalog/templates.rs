@@ -2,9 +2,10 @@
 //! or String.format. Only establish dormant candidates. The actual input
 //! stream must still pass the regular XML parser and declaration checks.
 mod calls;
+mod parameters;
 pub(super) use calls::trace_calls;
 pub(super) mod resources;
-use super::{Linker, Read, Seek, Settings, parse, property, suppliers::Source};
+use super::{Linker, Read, Seek, Settings, mapping_literal, parse, property, suppliers::Source};
 use crate::java::classfile::{ANNOTATION, ClassFile, Literal, STATIC, SYNTHETIC};
 use std::collections::BTreeSet;
 
@@ -38,12 +39,19 @@ pub(super) fn collect<R: Read + Seek>(
             if !literal.contains('\u{1}') {
                 out.insert(literal);
             }
-        } else if literal.contains("<constraint-mappings") {
+        } else if mapping_literal(&literal) {
             // A builder can split a document across several ldc constants.
             trace |= !literal.contains("</constraint-mappings>");
             if literal.contains(['\u{1}', '%']) {
                 trace = true;
-                expand(file, &literal, out, l);
+                let recipe = calls::formatted::candidate_recipe(&literal);
+                expand(
+                    file,
+                    recipe.as_deref().unwrap_or(&literal),
+                    source.roles.get(&literal),
+                    out,
+                    l,
+                );
             }
             if !literal.contains('\u{1}') {
                 out.insert(literal);
@@ -58,6 +66,8 @@ enum Name {
     Bean,
     Constraint,
     ShortConstraint,
+    Group,
+    Payload,
     Member,
     Element,
     Parameter,
@@ -75,7 +85,7 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
         .trim_end()
         .strip_suffix('=')?
         .trim_end();
-    let tag_name = attr.split_ascii_whitespace().next()?;
+    let tag_name = attr.split_ascii_whitespace().next()?.rsplit(':').next()?;
     let key = attr.split_ascii_whitespace().last()?;
     if short.is_some() {
         return (matches!(tag_name, "constraint" | "constraint-definition") && key == "annotation")
@@ -84,6 +94,7 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
     match (tag_name, key) {
         ("element", "name") => Some(Name::Element),
         ("parameter", "type") => Some(Name::Parameter),
+        ("convert-group", "from" | "to") => Some(Name::Group),
         ("bean", "class") => Some(Name::Bean),
         ("constraint" | "constraint-definition", "annotation") => Some(Name::Constraint),
         ("field" | "getter" | "method", "name") => Some(Name::Member),
@@ -91,7 +102,96 @@ fn attribute(prefix: &str, suffix: &str) -> Option<Name> {
     }
 }
 
+// Only for recognizing slots in incomplete XML. Never change the actual
+// document, attribute values, or namespace bindings passed to the parser.
+fn local_tags(fragment: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    if !fragment.contains(':') {
+        return Cow::Borrowed(fragment);
+    }
+    let mut result = String::new();
+    let mut start = 0;
+    for (at, _) in fragment.match_indices('<') {
+        let tail = &fragment[at + 1..];
+        let name = tail.strip_prefix('/').unwrap_or(tail);
+        let tag = name
+            .split([' ', '\t', '\r', '\n', '>', '/', '<'])
+            .next()
+            .unwrap();
+        if let Some((prefix, _)) = tag.split_once(':') {
+            let end = fragment.len() - name.len();
+            result.push_str(&fragment[start..end]);
+            start = end + prefix.len() + 1;
+        }
+    }
+    if start == 0 {
+        return Cow::Borrowed(fragment);
+    }
+    result.push_str(&fragment[start..]);
+    Cow::Owned(result)
+}
+
+// A class-valued <value> may also be a custom annotation element or
+// a regex flag. Only expand values directly inside groups and payload.
+fn class_value(prefix: &str, suffix: &str) -> Option<Name> {
+    if !suffix.trim_start().starts_with("</") {
+        return None;
+    }
+    let (left, right) = (local_tags(prefix), local_tags(suffix));
+    if !right.trim_start().starts_with("</value>") {
+        return None;
+    }
+    let mut parent = left.trim_end().strip_suffix("<value>")?.trim_end();
+    while let Some(previous) = parent.strip_suffix("</value>") {
+        parent = previous.rsplit_once("<value>")?.0.trim_end();
+    }
+    if parent.ends_with("<groups>") {
+        Some(Name::Group)
+    } else if parent.ends_with("<payload>") {
+        Some(Name::Payload)
+    } else {
+        None
+    }
+}
+
+// Inspect only classes mentioned by a class literal in the XML supplier.
+// Do not link unrelated interface hierarchies just to find Payload subtypes.
+fn matches_role<R: Read + Seek>(name: &str, role: Name, l: &mut Linker<R>) -> bool {
+    if matches!(role, Name::Group) {
+        return name == "jakarta/validation/groups/Default"
+            || l.classes.bean_file(name).is_some_and(|class| {
+                class.access & (crate::java::classfile::INTERFACE | ANNOTATION)
+                    == crate::java::classfile::INTERFACE
+            });
+    }
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![name.to_owned()];
+    while let Some(current) = pending.pop() {
+        // The built-in marker interfaces have no application classfile.
+        if matches!(
+            current.as_str(),
+            "jakarta/validation/Payload"
+                | "jakarta/validation/valueextraction/Unwrapping$Skip"
+                | "jakarta/validation/valueextraction/Unwrapping$Unwrap"
+        ) {
+            return true;
+        }
+        if !current.starts_with("java/")
+            && seen.insert(current.clone())
+            && let Some(class) = l.classes.bean_file(&current)
+        {
+            pending.extend(class.interfaces.iter().chain(&class.super_class).cloned());
+        }
+    }
+    false
+}
+
 fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
+    if !suffix.trim_start().starts_with("</") {
+        return None;
+    }
+    let (left, right) = (local_tags(prefix), local_tags(suffix));
+    let (prefix, suffix) = (left.as_ref(), right.as_ref());
     let nested = suffix.trim_start().starts_with("</value>");
     let (element, single) = if nested {
         let (_, child) = prefix
@@ -131,53 +231,89 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
     if !single && key != "flags" {
         return None;
     }
-    // Legal placeholders for the linker only. Every active slot is
-    // overwritten from the caller's document at factory construction.
-    let standard = |names: &[&str]| {
-        let Some((_, body)) = prefix.rsplit_once("<constraint") else {
-            return false;
-        };
-        if !body.starts_with([' ', '\n', '\r', '\t']) {
-            return false;
-        }
-        let Some(tag) = body.split('>').next() else {
-            return false;
-        };
-        let Some((_, value)) = tag.split_once("annotation") else {
-            return false;
-        };
-        let Some(value) = value.trim_start().strip_prefix('=') else {
-            return false;
-        };
-        let value = value.trim_start();
-        let Some(quote @ ('"' | '\'')) = value.chars().next() else {
-            return false;
-        };
-        let Some((name, _)) = value[1..].split_once(quote) else {
-            return false;
-        };
-        if let Some(simple) = name.strip_prefix("jakarta.validation.constraints.") {
-            return names.contains(&simple);
-        }
-        // Only reserve built-in slots for unqualified annotations when
-        // the mapping supplies their package. The XML parser still checks
-        // the effective declaration and any validator overrides.
-        names.contains(&name)
-            && prefix
-                .split_once("<default-package>")
-                .and_then(|(_, tail)| tail.split_once("</default-package>"))
-                .is_some_and(|(package, _)| package.trim() == "jakarta.validation.constraints")
+    standard_elements(prefix)?
+        .iter()
+        .find_map(|&(name, value)| (key == name).then_some(value))
+}
+
+fn standard_package(xml: &str) -> bool {
+    xml.split_once("<default-package>")
+        .and_then(|(_, rest)| rest.split_once("</default-package>"))
+        .is_some_and(|(name, _)| name.trim() == "jakarta.validation.constraints")
+}
+
+// These values reserve the built-in bound slots only. Factory creation
+// validates the supplied document and writes its actual values to the slots.
+fn standard_elements(prefix: &str) -> Option<&'static [(&'static str, &'static str)]> {
+    let (_, body) = prefix.rsplit_once("<constraint")?;
+    if !body.starts_with([' ', '\n', '\r', '\t']) || body.contains("</constraint>") {
+        return None;
+    }
+    let tag = body.split_once('>')?.0;
+    let value = tag
+        .split_once("annotation")?
+        .1
+        .trim_start()
+        .strip_prefix('=')?
+        .trim_start();
+    let quote @ ('"' | '\'') = value.chars().next()? else {
+        return None;
     };
-    match key {
-        "flags" if standard(&["Pattern", "Email"]) => Some("UNIX_LINES"),
-        "regexp" if standard(&["Pattern", "Email"]) => Some(".*"),
-        "min" if standard(&["Size"]) => Some("0"),
-        "integer" | "fraction" if standard(&["Digits"]) => Some("0"),
-        "max" if standard(&["Size"]) => Some("2147483647"),
-        "inclusive" if standard(&["DecimalMin", "DecimalMax"]) => Some("true"),
-        "value" if standard(&["Min", "Max", "DecimalMin", "DecimalMax"]) => Some("0"),
+    let name = value[1..].split_once(quote)?.0;
+    let simple = if let Some(simple) = name.strip_prefix("jakarta.validation.constraints.") {
+        simple
+    } else {
+        if !standard_package(prefix) {
+            return None;
+        }
+        name
+    };
+    match simple {
+        "Size" => Some(&[("min", "0"), ("max", "2147483647")]),
+        "Digits" => Some(&[("integer", "0"), ("fraction", "0")]),
+        "Pattern" | "Email" => Some(&[("regexp", ".*"), ("flags", "UNIX_LINES")]),
+        "DecimalMin" | "DecimalMax" => Some(&[("value", "0"), ("inclusive", "true")]),
+        "Min" | "Max" => Some(&[("value", "0")]),
         _ => None,
     }
+}
+
+// Bound slots belong to the entire rule. A dynamic key paired with a
+// dynamic value needs one valid exemplar, not every permutation of keys.
+fn element_slot(prefix: &str, tail: &str) -> Option<&'static str> {
+    let (left, right) = (local_tags(prefix), local_tags(tail));
+    let (prefix, tail) = (left.as_ref(), right.as_ref());
+    let slots = standard_elements(prefix)?;
+    let before = prefix
+        .rsplit_once("<constraint")?
+        .1
+        .rsplit_once("<element")?
+        .0;
+    let (body, after) = tail.split_once("</element>")?;
+    let body = body.split_once('>')?.1.trim();
+    let body = body
+        .strip_prefix("<value>")
+        .and_then(|s| s.strip_suffix("</value>"))
+        .unwrap_or(body)
+        .trim();
+    if !matches!(body, "%s" | "%d" | "\u{1}") {
+        return None;
+    }
+    let after = after.split_once("</constraint>")?.0;
+    let names = |part: &str, key: &str| {
+        part.split("<element").skip(1).any(|tag| {
+            tag.split('>').next().is_some_and(|attrs| {
+                attrs
+                    .trim()
+                    .strip_prefix("name")
+                    .and_then(|s| s.trim_start().strip_prefix('='))
+                    .is_some_and(|name| name.trim().trim_matches(['"', '\'']) == key)
+            })
+        })
+    };
+    slots
+        .iter()
+        .find_map(|&(key, _)| (!names(before, key) && !names(after, key)).then_some(key))
 }
 
 // Filter the pool before copying a potentially large XML string per name.
@@ -254,21 +390,18 @@ fn expand_member<R: Read + Seek>(
     }
 }
 
-// A helper can bind its owner and constraint while taking the member
-// from a runtime argument. Expand one slot only, never a Cartesian product.
-pub(super) fn expand_calls<R: Read + Seek>(out: &mut BTreeSet<String>, l: &mut Linker<R>) {
-    let mut pending = Vec::new();
-    out.retain(|xml| {
-        let Some((prefix, suffix)) = xml.split_once('\u{1}') else {
-            return true;
-        };
-        if !suffix.contains('\u{1}') && matches!(attribute(prefix, suffix), Some(Name::Member)) {
-            pending.push((format!("{prefix}{suffix}"), prefix.len()));
-        }
-        false
-    });
-    for (text, position) in pending {
-        expand_member(&text, position, out, l);
+pub(super) fn expand_declaration<R: Read + Seek>(
+    xml: &str,
+    out: &mut BTreeSet<String>,
+    l: &mut Linker<R>,
+) {
+    if let Some((prefix, suffix)) = xml.split_once('\u{1}')
+        && !suffix.contains('\u{1}')
+        && matches!(attribute(prefix, suffix), Some(Name::Member))
+    {
+        expand_member(&format!("{prefix}{suffix}"), prefix.len(), out, l);
+    } else {
+        parameters::expand(xml, out, l);
     }
 }
 
@@ -281,16 +414,19 @@ fn valid_name(value: &str) -> bool {
     })
 }
 
-fn expand<R: Read + Seek>(
-    file: &ClassFile,
-    literal: &str,
-    out: &mut BTreeSet<String>,
-    l: &mut Linker<R>,
-) {
-    let mut text = String::with_capacity(literal.len());
-    let mut rest = literal;
-    let mut name = None;
-    while let Some(at) = rest.find(['\u{1}', '%']) {
+enum Expansion<'a> {
+    Complete,
+    Declaration,
+    Class(Name, &'a str),
+}
+
+// Stop at the first class name so element defaults are looked up on the
+// selected annotation. Resuming only on the suffix also avoids rescanning
+// text already substituted on the first pass.
+fn scan<'a>(text: &mut String, mut rest: &'a str, encoded: bool) -> Option<Expansion<'a>> {
+    let mut declaration = false;
+    // Once a recipe has slots, percent characters are literal XML data.
+    while let Some(at) = rest.find(|ch| ch == '\u{1}' || (!encoded && ch == '%')) {
         text.push_str(&rest[..at]);
         rest = &rest[at..];
         let marker = if rest.starts_with('\u{1}') {
@@ -303,40 +439,97 @@ fn expand<R: Read + Seek>(
             continue;
         };
         let tail = &rest[marker..];
-        if let Some(value) = placeholder(&text, tail) {
+        if let Some(value) = placeholder(text, tail) {
             text.push_str(value);
         } else if !rest.starts_with("%d")
-            && let Some(kind) = attribute(&text, tail)
+            && let Some(kind) = attribute(text, tail).or_else(|| class_value(text, tail))
         {
-            // Do not interpret unrelated string literals as type names or
-            // standard constraints. Use actual arguments at the call site.
-            if matches!(
-                kind,
-                Name::Parameter | Name::ShortConstraint | Name::Element
-            ) {
-                return;
+            match kind {
+                Name::Member | Name::Parameter => {
+                    declaration = true;
+                    text.push('\u{1}');
+                }
+                Name::Element => text.push_str(element_slot(text, tail)?),
+                _ if declaration => return None,
+                _ => return Some(Expansion::Class(kind, tail)),
             }
-            // Never generate a cross product of possible owners and members.
-            if name.replace((kind, text.len())).is_some() {
-                return;
-            }
-        } else if marker == 1 {
-            return;
         } else {
-            text.push_str(&rest[..marker]);
+            return None;
         }
         rest = tail;
     }
     text.push_str(rest);
-    let Some((kind, position)) = name else {
-        if text != literal {
+    Some(if declaration {
+        Expansion::Declaration
+    } else {
+        Expansion::Complete
+    })
+}
+
+fn expand<R: Read + Seek>(
+    file: &ClassFile,
+    literal: &str,
+    roles: Option<&BTreeSet<String>>,
+    out: &mut BTreeSet<String>,
+    l: &mut Linker<R>,
+) {
+    let mut text = String::with_capacity(literal.len());
+    let encoded = literal.contains('\u{1}');
+    let (kind, tail) = match scan(&mut text, literal, encoded) {
+        Some(Expansion::Class(kind, tail)) => (kind, tail),
+        Some(Expansion::Complete) if text != literal => {
             out.insert(text);
+            return;
+        }
+        Some(Expansion::Declaration) => return expand_declaration(&text, out, l),
+        _ => return,
+    };
+    // Never generate a cross product of possible owners and members.
+    let mut emit = |value: &str| {
+        let mut candidate = String::with_capacity(text.len() + value.len() + tail.len());
+        candidate.push_str(&text);
+        candidate.push_str(value);
+        if matches!(
+            scan(&mut candidate, tail, encoded),
+            Some(Expansion::Complete)
+        ) {
+            out.insert(candidate);
+        }
+    };
+    if matches!(kind, Name::Group | Name::Payload) {
+        for name in roles.into_iter().flatten() {
+            if matches_role(name, kind, l) {
+                emit(&name.replace('/', "."));
+            }
         }
         return;
-    };
-    if matches!(kind, Name::Member) {
-        expand_member(&text, position, out, l);
-        return;
+    }
+    if matches!(kind, Name::ShortConstraint)
+        || (matches!(kind, Name::Constraint) && standard_package(&local_tags(&text)))
+    {
+        use crate::wasm::bytecode::annotation::jakarta::Class;
+        // A switch or an array can supply the simple name without an ldc
+        // class. Do not interpret unrelated strings as custom annotations.
+        let standard: BTreeSet<_> = Class::all()
+            .filter(|class| matches!(class, Class::Validation(_, false)))
+            .filter_map(|class| class.name().rsplit('/').next())
+            .collect();
+        for name in file.validation_strings() {
+            if standard.contains(name.as_str()) {
+                emit(&name);
+            }
+        }
+        for class in file.referenced_classes() {
+            if let Some(simple) = class.strip_prefix("jakarta/validation/constraints/")
+                && !simple.contains(['/', '$'])
+                && valid_name(simple)
+            {
+                emit(simple);
+            }
+        }
+        if matches!(kind, Name::ShortConstraint) {
+            return;
+        }
     }
     let classes = file
         .referenced_classes()
@@ -359,15 +552,110 @@ fn expand<R: Read + Seek>(
             }
             _ => {}
         }
-        let mut candidate = text.clone();
-        candidate.insert_str(position, &value);
-        out.insert(candidate);
+        emit(&value);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::placeholder;
+
+    #[test]
+    fn class_value_slots_only_match_their_own_parent() {
+        use super::{Name, class_value};
+        assert!(matches!(
+            class_value("<groups><value>A</value> <value>", "</value></groups>"),
+            Some(Name::Group)
+        ));
+        assert!(matches!(
+            class_value("<m:payload><m:value>", "</m:value></m:payload>"),
+            Some(Name::Payload)
+        ));
+        assert!(
+            class_value("<groups></groups><element name='flags'><value>", "</value>").is_none()
+        );
+        assert!(class_value("<groups><value>", "</groups>").is_none());
+    }
+
+    #[test]
+    fn prefixed_slots_keep_xml_namespace_checks() {
+        use super::{Expansion, Settings, mapping_literal, parse, scan};
+        let xml = r#"<v:constraint-mappings version="3.1" xmlns:v="https://jakarta.ee/xml/ns/validation/mapping">
+            <v:bean class="example.Input"><v:field name="text">
+            <v:constraint annotation="jakarta.validation.constraints.Size">
+            <v:element name="min"><v:value>%d</v:value></v:element>
+            </v:constraint></v:field></v:bean></v:constraint-mappings>"#;
+        assert!(mapping_literal(xml));
+        assert!(!mapping_literal("v:constraint-mappings.xml"));
+        assert!(!mapping_literal("<other name='v:constraint-mappings'/>"));
+        let mut candidate = String::new();
+        assert!(matches!(
+            scan(&mut candidate, xml, false),
+            Some(Expansion::Complete)
+        ));
+        assert_eq!(candidate, xml.replace("%d", "0"));
+        let accepted = |input: &str| {
+            let mut spec = Settings::default();
+            parse(input, spec.beans.as_mut().unwrap(), &mut spec.definitions).is_some()
+        };
+        assert!(accepted(&candidate));
+        assert!(!accepted(&candidate.replace("jakarta.ee", "example.org")));
+    }
+
+    #[test]
+    fn resolve_constraint_before_its_bound_without_expanding_other_names() {
+        use super::{Expansion, Name, scan};
+        for slot in ["%s", "\u{1}"] {
+            let template = format!(
+                "<constraint annotation='{slot}'><element name='value'>{slot}</element></constraint>"
+            );
+            let mut prefix = String::new();
+            let Some(Expansion::Class(Name::Constraint, tail)) =
+                scan(&mut prefix, &template, slot == "\u{1}")
+            else {
+                panic!("missing constraint slot");
+            };
+            let mut other = format!("{prefix}example.Min");
+            assert!(scan(&mut other, tail, slot == "\u{1}").is_none());
+            prefix.push_str("jakarta.validation.constraints.Min");
+            assert!(matches!(
+                scan(&mut prefix, tail, slot == "\u{1}"),
+                Some(Expansion::Complete)
+            ));
+            assert!(prefix.contains("name='value'>0</element>"));
+            assert!(matches!(
+                scan(&mut prefix, "<constraint annotation='%s'/>", false),
+                Some(Expansion::Class(..))
+            ));
+        }
+    }
+
+    #[test]
+    fn element_slots_respect_fixed_siblings_and_annotation_owner() {
+        let prefix = "<constraint annotation='jakarta.validation.constraints.Size'><element name='";
+        let tail = "'>%d</element></constraint>";
+        assert_eq!(super::element_slot(prefix, tail), Some("min"));
+        assert_eq!(
+            super::element_slot(
+                prefix,
+                "'><value>%d</value></element><element name='min'>0</element></constraint>"
+            ),
+            Some("max")
+        );
+        let second = format!("{prefix}min'>0</element><element name='");
+        assert_eq!(super::element_slot(&second, tail), Some("max"));
+        assert_eq!(
+            super::element_slot(
+                &prefix.replace("jakarta.validation.constraints", "example"),
+                tail
+            ),
+            None
+        );
+        assert_eq!(
+            super::element_slot(prefix, "'>invalid</element></constraint>"),
+            None
+        );
+    }
 
     #[test]
     fn scalar_slots_require_one_value_and_the_builtin_constraint() {

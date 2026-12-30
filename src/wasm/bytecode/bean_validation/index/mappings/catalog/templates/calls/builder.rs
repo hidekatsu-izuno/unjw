@@ -3,11 +3,26 @@
 use super::*;
 use crate::java::classfile::Number;
 
-pub(super) fn template(
-    locals: &Locals,
-    mut ops: &[(usize, Op)],
+pub(super) fn template(locals: &Locals, ops: &[(usize, Op)], end: &MethodRef) -> Option<Template> {
+    let (recipe, mut args, _) = chain(ops, end)?;
+    if !mapping_literal(&recipe) {
+        return None;
+    }
+    compile(locals, recipe, || args.pop())
+}
+
+pub(in super::super) fn resource(ops: &[(usize, Op)], end: &MethodRef) -> Option<(String, usize)> {
+    let (recipe, _, consumed) = chain(ops, end)?;
+    Some((recipe, consumed))
+}
+
+// Count the instructions before toString so that a relative resource
+// path can be resolved against the Class receiver below the builder.
+fn chain<'a>(
+    mut ops: &'a [(usize, Op)],
     end: &MethodRef,
-) -> Option<Template> {
+) -> Option<(String, Vec<Operand<'a>>, usize)> {
+    let length = ops.len();
     if end.name != "toString" || end.descriptor != "()Ljava/lang/String;" {
         return None;
     }
@@ -121,8 +136,6 @@ pub(super) fn template(
             }
         }
     }
-    if !recipe.contains("<constraint-mappings") {
-        return None;
-    }
-    compile(locals, recipe, || args.pop())
+    // ops still ends with the new and dup that started this chain.
+    Some((recipe, args, length - ops.len() + 2))
 }

@@ -84,7 +84,7 @@ pub(super) fn emit<R: Read + Seek>(
         ]);
     }
     state(class, c);
-    c.push(Int(op));
+    c.push(Int(if op == 3 && extra { 15 } else { op }));
     if matches!(op, 2 | 3) {
         fields::selector(l.classes.load_builtin(Builtin::ChronoField), c)
     } else {
@@ -123,11 +123,10 @@ pub(super) fn emit<R: Read + Seek>(
         2 => c.push(Get(2)),
         3 if extra => c.extend([
             Get(4),
-            Get(1),
             Call(virtual_call(
-                Builtin::Temporal(temporal::Class::Accessor),
-                "getLong",
-                "(Ljava/time/temporal/TemporalField;)J",
+                crate::wasm::bytecode::local_date::Class::Chrono.builtin(),
+                "toEpochDay",
+                "()J",
                 l,
             )?),
         ]),
@@ -208,15 +207,20 @@ pub(super) fn skeleton<R: Read + Seek>(
         W::LocalSet(3),
         W::StructNew(string),
         W::LocalSet(0),
-        Get(3),
-        W::If(BlockType::Empty),
     ]);
-    c.extend(exceptions::new_throwable(
-        l.exception(Builtin::IllegalArgumentException),
-        W::RefNull(NULL_REF),
-        Get(0),
-        false,
-    ));
-    c.extend([W::Throw(TAG), W::End, Get(0)]);
+    for (status, exception) in [
+        (1, Builtin::IllegalArgumentException),
+        (2, Builtin::DateTimeException),
+    ] {
+        c.extend([Get(3), Int(status), W::I32Eq, W::If(BlockType::Empty)]);
+        c.extend(exceptions::new_throwable(
+            l.exception(exception),
+            W::RefNull(NULL_REF),
+            Get(0),
+            false,
+        ));
+        c.extend([W::Throw(TAG), W::End]);
+    }
+    c.push(Get(0));
     Ok(vec![ValType::I32])
 }

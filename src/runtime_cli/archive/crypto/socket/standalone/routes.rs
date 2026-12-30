@@ -60,7 +60,7 @@ enum Source {
     Matrix(String, bool),
     Cookie(String),
     Header(String),
-    Form(String, Option<i32>),
+    Form(String, Option<i32>, bool),
     Entity,
     Context,
 }
@@ -139,6 +139,7 @@ impl Routes {
                         "jakarta.ws.rs.core.EntityPart" | "javax.ws.rs.core.EntityPart" => Some(12),
                         _ => None,
                     },
+                    encoded,
                 )),
                 Some((6, k)) => Some(Source::Matrix(k.clone(), encoded)),
                 Some((7, k)) => Some(Source::Cookie(k.clone())),
@@ -172,7 +173,7 @@ impl Routes {
                 // Defaults remain with the selected converter in the guest.
                 arguments.push(Argument {
                     kind: (shape << 8) | 18,
-                    default: matches!(source, Source::Form(_, Some(10)))
+                    default: matches!(source, Source::Form(_, Some(10), _))
                         .then(|| group[4].clone())
                         .flatten(),
                     source,
@@ -205,7 +206,7 @@ impl Routes {
                 });
                 continue;
             }
-            if let Some(Source::Form(_, Some(kind))) = &source {
+            if let Some(Source::Form(_, Some(kind), _)) = &source {
                 arguments.push(Argument {
                     kind: *kind,
                     source: source?,
@@ -440,29 +441,6 @@ impl Routes {
         Some(allowed.join(","))
     }
 }
-// Reuse the selected route's captures. Canonicalization has already validated
-// the path. Retain the original spelling of escapes, including hex case.
-fn encoded_tail(path: &str, prefix: &str) -> String {
-    let mut parts = Vec::new();
-    for segment in path.split('/') {
-        let piece = segment.split(';').next().unwrap_or_default();
-        match piece {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            _ => parts.push(piece),
-        }
-    }
-    let skip = prefix.split('/').filter(|part| !part.is_empty()).count();
-    let mut tail = String::new();
-    for part in parts.into_iter().skip(skip) {
-        tail.push('/');
-        tail.push_str(part);
-    }
-    tail
-}
-
 struct Captures<'a> {
     segments: &'a [&'a str],
     units: &'a [u16],
@@ -488,20 +466,7 @@ impl Captures<'_> {
                 let Some(path) = raw else { return Some(value) };
                 // Regex bounds count UTF-16 units. Escapes encode UTF-8 bytes.
                 let before = String::from_utf16_lossy(self.units.get(..start)?).len();
-                let mut offset = 0;
-                let mut advance = |count: usize| -> Option<usize> {
-                    for _ in 0..count {
-                        offset += if *path.as_bytes().get(offset)? == b'%' {
-                            3
-                        } else {
-                            1
-                        };
-                    }
-                    Some(offset)
-                };
-                let from = advance(before)?;
-                let to = advance(value.len())?;
-                Some(path.get(from..to)?.to_owned())
+                parameters::encoded_span(path, before, value.len()).map(str::to_owned)
             }
         }
     }
@@ -542,7 +507,7 @@ impl Route {
         exchange.selected_media = variant.form_values(exchange).map(|values| {
             let path = exchange.uri.path();
             let raw =
-                (variant.raw_path && path.contains('%')).then(|| encoded_tail(path, &self.prefix));
+                (variant.raw_path && path.contains('%')).then(|| parameters::encoded_tail(path, &self.prefix));
             let captures = Captures {
                 segments,
                 units,
@@ -614,7 +579,7 @@ impl Route {
         )
     }
 }
-type Fields = indexmap::IndexMap<String, Vec<String>>;
+type Fields = parameters::Parsed;
 impl Variant {
     fn form_values(&self, exchange: &Exchange) -> std::result::Result<Option<Fields>, i32> {
         use crate::runtime_cli::archive::{TextEncoding, http::charset_parameter};
@@ -634,7 +599,11 @@ impl Variant {
             let charset = charset_parameter(media)
                 .and_then(TextEncoding::open)
                 .unwrap_or(TextEncoding::Utf8);
-            return parameters::urlencoded_form(&exchange.body, charset)
+            let preserve = self
+                .arguments
+                .iter()
+                .any(|a| matches!(a.source, Source::Form(_, _, true)));
+            return parameters::urlencoded_form(&exchange.body, charset, preserve)
                 .map(Some)
                 .ok_or(400);
         }
@@ -644,7 +613,7 @@ impl Variant {
             && !self
                 .arguments
                 .iter()
-                .any(|arg| matches!(arg.source, Source::Form(_, None)))
+                .any(|arg| matches!(arg.source, Source::Form(_, None, _)))
         {
             return Ok(None);
         }
@@ -690,9 +659,9 @@ impl Variant {
                             .unwrap_or_default()
                             .to_owned(),
                     ),
-                    Source::Form(key, multipart_kind) => {
+                    Source::Form(key, multipart_kind, encoded) => {
                         if let Some(fields) = fields {
-                            let mut values = fields.get(key).into_iter().flatten();
+                            let mut values = fields.form_values(key, *encoded);
                             // Converted defaults belong to the guest binding plan.
                             if arg.kind == 18 {
                                 return (arg.kind, BoundValue::Scalar(values.next().cloned()));
@@ -962,7 +931,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 }
                 e.headers = headers;
                 if let Some(body) = replacement {
-                    e.body = body;
+                    e.body = body.into();
                 }
                 return Ok(0);
             }
@@ -971,7 +940,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 return Ok(0);
             }
             if let Some(bytes) = replacement {
-                e.body = bytes;
+                e.body = bytes.into();
             }
             e.headers = headers;
             if key.is_empty() || routes.resolve(e, Some(&key)).as_deref() != Some(key.as_str()) {

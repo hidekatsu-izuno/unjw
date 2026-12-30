@@ -68,25 +68,24 @@ for mode in ["http","tls"]:
             result = response.status, response.read(), response.headers
             c.close()
             return result
-        if mode=="http" or sys.argv[3]=="--concurrent-https":
-            # Complete TLS before stalling the POST. This probes the body
-            # reception queue independently of parallel TLS handshakes.
-            conn = socket.create_connection(("127.0.0.1",port),timeout=5)
-            with (context.wrap_socket(conn,server_hostname="127.0.0.1") if mode=="tls" else conn) as slow:
-                slow.sendall(b"POST /api/class/message HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\na")
-                other=(http.client.HTTPSConnection("127.0.0.1",port,timeout=5,context=context)
-                       if mode=="tls" else http.client.HTTPConnection("127.0.0.1",port,timeout=5))
-                other.request("GET","/api/class/ping")
-                response=other.getresponse()
-                assert (response.status,response.read())==(200,b"pong")
-                other.close()
-                slow.sendall(b"bcdefgh")
-                response=http.client.HTTPResponse(slow)
-                response.begin()
-                assert response.status==201,response.status
-                assert response.read()==b"abcdefgh"
-                response.close()
-            print("PASS",mode,"standalone concurrent receive")
+        # Complete TLS before stalling the POST. This probes the body
+        # reception queue independently of parallel TLS handshakes.
+        conn = socket.create_connection(("127.0.0.1",port),timeout=5)
+        with (context.wrap_socket(conn,server_hostname="127.0.0.1") if mode=="tls" else conn) as slow:
+            slow.sendall(b"POST /api/class/message HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\na")
+            other=(http.client.HTTPSConnection("127.0.0.1",port,timeout=5,context=context)
+                   if mode=="tls" else http.client.HTTPConnection("127.0.0.1",port,timeout=5))
+            other.request("GET","/api/class/ping")
+            response=other.getresponse()
+            assert (response.status,response.read())==(200,b"pong")
+            other.close()
+            slow.sendall(b"bcdefgh")
+            response=http.client.HTTPResponse(slow)
+            response.begin()
+            assert response.status==201,response.status
+            assert response.read()==b"abcdefgh"
+            response.close()
+        print("PASS",mode,"standalone concurrent receive")
         expected=(200,b"default-method") if sys.argv[2] in ("default","fallback") else (404,b"")
         assert request("class/interface")[:2]==expected
         assert request("class/suppressed")[:2]==(404,b"")
@@ -166,7 +165,17 @@ for mode in ["http","tls"]:
                 for partial in waiting:
                     partial.close()
         else:
-            assert request("class/stop")[:2]==(200,b"stopped")
+            # Stopping an HTTPS listener must cancel stalled reads instead
+            # of waiting for their ten-second read deadline.
+            with socket.create_connection(("127.0.0.1",port),timeout=5) as raw_socket:
+                with context.wrap_socket(raw_socket,server_hostname="127.0.0.1") as partial:
+                    partial.sendall(b"POST /api/class/message HTTP/1.1\r\nHost: localhost\r\nContent-Length: 8\r\n\r\na")
+                    start=time.monotonic()
+                    assert request("class/stop")[:2]==(200,b"stopped")
+                    assert p.wait(timeout=5)==0
+                    assert time.monotonic()-start < 8, "HTTPS stop waited for a stalled request"
+                    assert partial.recv(1)==b"", "HTTPS reader still connected"
+            print("PASS HTTPS cancellation on stop")
         assert p.wait(timeout=20)==0
         with socket.socket() as s:
             assert s.connect_ex(("127.0.0.1",port))!=0

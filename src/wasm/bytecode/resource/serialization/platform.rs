@@ -27,6 +27,8 @@ use crate::wasm::bytecode::{
 };
 
 pub(in crate::wasm::bytecode) type Fields = &'static [(&'static str, &'static str)];
+pub(in crate::wasm::bytecode) const BIG_INTEGER: Builtin = Builtin::Crypto(CryptoClass::BigInteger);
+pub(in crate::wasm::bytecode) const BIG_DECIMAL: Builtin = Builtin::Crypto(CryptoClass::BigDecimal);
 const FRAME_I: Fields = &[("height", "I"), ("width", "I"), ("x", "I"), ("y", "I")];
 const FRAME_F: Fields = &[("height", "F"), ("width", "F"), ("x", "F"), ("y", "F")];
 const FRAME_D: Fields = &[("height", "D"), ("width", "D"), ("x", "D"), ("y", "D")];
@@ -71,6 +73,8 @@ pub(in crate::wasm::bytecode) const RELATION_NOTIFICATION: Builtin =
 
 pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u32> {
     Some(match (builtin, name) {
+        (Builtin::WeekFields, "firstDayOfWeek") => 0,
+        (Builtin::WeekFields, "minimalDays") => 1,
         (Builtin::ZonedDateTime(TimeClass::SystemClock | TimeClass::FixedClock), "zone")
         | (Builtin::ZonedDateTime(TimeClass::OffsetClock), "offset")
         | (Builtin::ZonedDateTime(TimeClass::TickClock), "tickNanos") => 0,
@@ -112,6 +116,7 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
             "bean",
         ) => 1,
         (Builtin::Proxy, "h") => 0,
+        (BIG_DECIMAL, "scale") => 1,
         (Builtin::Wrapper(_), "value") => 0,
         (Builtin::StackTraceElement, name) => return stack_trace::wire_slot(name),
         (Builtin::Collections(Collection::ArraysList), "a") => LIST_ELEMENTS,
@@ -315,11 +320,26 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("h", "Ljava/lang/reflect/InvocationHandler;")],
             false,
         ),
+        BIG_INTEGER => (
+            -8287574255936472291,
+            &[
+                ("bitCount", "I"),
+                ("bitLength", "I"),
+                ("firstNonzeroByteNum", "I"),
+                ("lowestSetBit", "I"),
+                ("signum", "I"),
+                ("magnitude", "[B"),
+            ],
+            true,
+        ),
+        BIG_DECIMAL => (
+            6108874887143696463,
+            &[("scale", "I"), ("intVal", "Ljava/math/BigInteger;")],
+            true,
+        ),
         Wrapper(_) | Number => {
             let binary_name = builtin.name().replace('/', ".");
-            let &(_, uid, fields) = PLATFORM_DESCRIPTORS
-                .iter()
-                .find(|entry| entry.0 == binary_name)?;
+            let &(_, uid, fields) = platform_descriptor(&binary_name)?;
             (uid, fields, false)
         }
         Throwable => (
@@ -599,6 +619,11 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
         Serialization(super::Class::CdiClient) | Cdi(SerializedBean) => (
             1,
             &[("archive", "I"), ("bean", "Ljava/lang/String;")],
+            false,
+        ),
+        WeekFields => (
+            -1177360819670808121,
+            &[("minimalDays", "I"), ("firstDayOfWeek", "Ljava/time/DayOfWeek;")],
             false,
         ),
         ZonedDateTime(TimeClass::SystemClock) => (

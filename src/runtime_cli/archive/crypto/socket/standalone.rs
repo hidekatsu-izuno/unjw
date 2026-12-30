@@ -3,9 +3,11 @@
 mod events;
 mod routes;
 use super::*;
+use crate::runtime_cli::servlet_host::MAX_QUEUED_REQUESTS;
 use crate::runtime_cli::{archive::host_ref, servlet_host::standalone::Exchange};
 struct HttpStream {
     streams: Arc<Streams>,
+    detached_tls: bool,
     writing: bool,
     reader: Option<std::task::Waker>,
 }
@@ -61,13 +63,51 @@ impl AsyncWrite for HttpStream {
         Pin::new(&mut *writer).poll_flush(cx)
     }
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
-        self.poll_flush(cx)
+        if !self.detached_tls {
+            return self.poll_flush(cx);
+        }
+        // After handoff the guest no longer closes this connection.
+        let mut writer = self
+            .streams
+            .writer
+            .try_lock()
+            .map_err(|_| io::ErrorKind::WouldBlock)?;
+        Pin::new(&mut *writer).poll_shutdown(cx)
     }
 }
 type Pending = SyncMutex<Option<Exchange>>;
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     routes::link(linker)?;
     events::link(linker)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::RestTlsPoll.name(),
+        |caller: Caller<'_, T>, handle: Handle| -> Result<i32> {
+            let Endpoint::Listener(listener) = endpoint(&caller, &handle)? else {
+                wasmtime::bail!("expected standalone TLS listener");
+            };
+            if !secure_listener(listener) {
+                wasmtime::bail!("expected standalone TLS listener");
+            }
+            Ok(in_tokio(poll_tls(listener)))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::RestTlsSubmit.name(),
+        |caller: Caller<'_, T>, handle: Handle, connection: Handle, limit: i32| -> Result<i32> {
+            let (Endpoint::Listener(listener), Endpoint::Socket(socket)) =
+                (endpoint(&caller, &handle)?, endpoint(&caller, &connection)?)
+            else {
+                wasmtime::bail!("expected accepted standalone TLS socket");
+            };
+            Ok(i32::from(in_tokio(submit_tls(
+                listener,
+                socket,
+                limit.max(0) as usize,
+            ))))
+        },
+    )?;
     linker.func_wrap(
         abi::MODULE,
         Import::RestReceive.name(),
@@ -170,19 +210,18 @@ fn receive<T: 'static>(
     let result = match endpoint(&caller, &handle)? {
         Endpoint::Socket(socket) => in_tokio(read_request(socket, limit)),
         Endpoint::Listener(listener) => {
-            // TLS setup needs guest JSSE callbacks. Never accept an encrypted
-            // socket through the plain HTTP path, even for a hand-built Wasm.
-            if registry.is_none()
-                || listener
-                    .common
-                    .configuration
-                    .lock_unpoisoned()
-                    .tls
-                    .is_some()
-            {
+            if registry.is_none() {
                 wasmtime::bail!("invalid standalone HTTP listener");
             }
-            in_tokio(next_request(listener, limit))
+            if secure_listener(listener) {
+                // Never parse bytes from a TLS listener as plaintext.
+                let Some(queue) = listener.rest.get() else {
+                    wasmtime::bail!("no completed standalone HTTPS request");
+                };
+                in_tokio(async { queue.lock().await.ready.take() })
+            } else {
+                in_tokio(next_request(listener, limit))
+            }
         }
     };
     let Some(mut exchange) = result else {
@@ -205,25 +244,157 @@ fn receive<T: 'static>(
 // Only the guest dispatches a resource method. Each host task drives a
 // single HTTP connection until its complete request is ready for dispatch.
 // Completed but undispatched requests still count against the same limit.
-pub(super) type Receivers = Mutex<tokio::task::JoinSet<Option<Exchange>>>;
+pub(super) type Receivers = Mutex<Queue>;
 
-async fn next_request(listener: &Listener, limit: usize) -> Option<Exchange> {
-    use crate::runtime_cli::servlet_host::MAX_QUEUED_REQUESTS;
-    let mut readers = listener.rest.get_or_init(Default::default).lock().await;
-    let mut closed = listener.common.closed.subscribe();
-    loop {
-        tokio::select! {
-            biased;
-            _ = closed.wait_for(|v| *v) => return None,
-            done = readers.join_next(), if !readers.is_empty() => {
-                if let Some(Ok(Some(mut exchange))) = done {
-                    exchange.listener_closed = Some(listener.common.closed.subscribe());
-                    return Some(exchange);
+#[derive(Default)]
+pub(super) struct Queue {
+    readers: tokio::task::JoinSet<Option<Exchange>>,
+    pending: Option<Arc<Socket>>,
+    accepted: std::sync::Weak<Socket>,
+    ready: Option<Exchange>,
+}
+
+impl Queue {
+    pub(super) async fn shutdown(&mut self) {
+        self.pending.take();
+        self.ready.take();
+        self.readers.shutdown().await;
+    }
+}
+
+fn secure_listener(listener: &Listener) -> bool {
+    listener
+        .common
+        .configuration
+        .lock_unpoisoned()
+        .tls
+        .is_some()
+}
+
+// Keep JSSE's ordinary accept path, including the guest's key manager,
+// trust manager and handshake callbacks. Only the built-in REST loop stages
+// connections. A normal ServerSocket has no queue.
+pub(super) async fn accept(listener: &Listener) -> SocketResult<Arc<Socket>> {
+    if let Some(queue) = listener.rest.get() {
+        let mut queue = queue.lock().await;
+        if let Some(socket) = queue.pending.take() {
+            queue.accepted = Arc::downgrade(&socket);
+            return Ok(socket);
+        }
+    }
+    listener.accept().await.map(Arc::new)
+}
+
+// 1 asks the guest to accept and handshake, 0 dispatches a complete
+// request, -1 reports listener termination. No polling timer is needed.
+async fn poll_tls(listener: &Listener) -> i32 {
+    let mut queue = listener.rest.get_or_init(Default::default).lock().await;
+    if queue.ready.is_some() {
+        return 0;
+    }
+    if queue.pending.is_some() {
+        return 1;
+    }
+    match queue.next(listener).await {
+        Some(Next::Request(exchange)) => {
+            queue.ready = Some(exchange);
+            0
+        }
+        Some(Next::Connection(socket)) => {
+            queue.pending = Some(Arc::new(socket));
+            1
+        }
+        None => -1,
+    }
+}
+
+async fn submit_tls(listener: &Listener, socket: &Arc<Socket>, limit: usize) -> bool {
+    let Some(queue) = listener.rest.get() else {
+        return false;
+    };
+    let mut queue = queue.lock().await;
+    if !queue.accepted.ptr_eq(&Arc::downgrade(socket))
+        || queue.readers.len() >= MAX_QUEUED_REQUESTS
+        || *listener.common.closed.borrow()
+        || *socket.common.closed.borrow()
+    {
+        return false;
+    }
+    let (peer, local) = {
+        let endpoints = socket.endpoints.lock_unpoisoned();
+        let Some(endpoint) = endpoints.as_ref() else {
+            return false;
+        };
+        (endpoint.peer, endpoint.local)
+    };
+    let mut phase = socket.phase.lock().await;
+    if !matches!(&*phase, Phase::Open(streams) if streams.session.is_some()) {
+        return false;
+    }
+    // Transfer ownership to the HTTP driver. Wire owns the transport
+    // until the response, timeout or cancellation drops the stream.
+    let Phase::Open(streams) = std::mem::replace(&mut *phase, Phase::Failed(op::CLOSED)) else {
+        unreachable!()
+    };
+    socket.release_transport();
+    socket.common.closed.send_replace(true);
+    queue.accepted = std::sync::Weak::new();
+    queue.readers.spawn(async move {
+        let stream = HttpStream {
+            streams,
+            detached_tls: true,
+            writing: false,
+            reader: None,
+        };
+        time::timeout(
+            Duration::from_secs(10),
+            Exchange::begin(stream, peer, local, true, limit),
+        )
+        .await
+        .ok()
+        .flatten()
+    });
+    true
+}
+
+enum Next {
+    Connection(Socket),
+    Request(Exchange),
+}
+
+impl Queue {
+    // Both protocols reserve the same capacity for pending and completed
+    // readers. Prefer a completed request under sustained incoming traffic.
+    async fn next(&mut self, listener: &Listener) -> Option<Next> {
+        let mut closed = listener.common.closed.subscribe();
+        let readers = &mut self.readers;
+        loop {
+            tokio::select! {
+                biased;
+                _ = closed.wait_for(|v| *v) => return None,
+                done = readers.join_next(), if !readers.is_empty() => {
+                    if let Some(Ok(Some(mut exchange))) = done {
+                        exchange.listener_closed = Some(listener.common.closed.subscribe());
+                        return Some(Next::Request(exchange));
+                    }
+                }
+                accepted = listener.accept(), if readers.len() < MAX_QUEUED_REQUESTS => {
+                    return accepted.ok().map(Next::Connection);
                 }
             }
-            accepted = listener.accept(), if readers.len() < MAX_QUEUED_REQUESTS => {
-                let socket = accepted.ok()?;
-                readers.spawn(async move { read_request(&socket, limit).await });
+        }
+    }
+}
+
+async fn next_request(listener: &Listener, limit: usize) -> Option<Exchange> {
+    let mut queue = listener.rest.get_or_init(Default::default).lock().await;
+    loop {
+        match queue.next(listener).await? {
+            Next::Request(exchange) => return Some(exchange),
+            Next::Connection(socket) => {
+                queue
+                    .readers
+                    .spawn(async move { read_request(&socket, limit).await });
             }
         }
     }
@@ -238,6 +409,7 @@ async fn read_request(socket: &Socket, limit: usize) -> Option<Exchange> {
     time::timeout(Duration::from_secs(10), async {
         let stream = HttpStream {
             streams: socket.open().await.ok()?,
+            detached_tls: false,
             writing: false,
             reader: None,
         };

@@ -136,7 +136,8 @@ pub(super) fn slots<R: Read + Seek>(
         W::LocalSet(parent),
     ]);
     use crate::wasm::bytecode::collections::Class as Collection;
-    for (class, read) in [
+    use serialization::platform::{BIG_DECIMAL, BIG_INTEGER};
+    let collections = [
         (Collection::ArrayList, Helper::ReadList),
         (Collection::LinkedList, Helper::ReadLinkedList),
         (Collection::TreeMap, Helper::ReadTree(true)),
@@ -152,11 +153,18 @@ pub(super) fn slots<R: Read + Seek>(
         (Collection::ArrayDeque, Helper::ReadArrayDeque),
         (Collection::HashSet, Helper::ReadHashSet),
         (Collection::Vector, Helper::ReadVector),
-    ] {
-        if class == Collection::CollSer && linker.classes.target_release() < 9 {
+    ]
+    .into_iter()
+    .map(|(class, read)| (Builtin::Collections(class), read));
+    let numbers = [
+        (BIG_INTEGER, Helper::ReadBigNumber(false)),
+        (BIG_DECIMAL, Helper::ReadBigNumber(true)),
+    ];
+    for (class, read) in collections.chain(numbers) {
+        if class == Builtin::Collections(Collection::CollSer) && linker.classes.target_release() < 9 {
             continue;
         }
-        let class = linker.classes.load_builtin(Builtin::Collections(class));
+        let class = linker.classes.load_builtin(class);
         field(wire, wire_values::MIRROR, 1, &mut code);
         code.extend([
             W::Call(linker.class_mirror(class).1),
@@ -173,6 +181,7 @@ pub(super) fn slots<R: Read + Seek>(
                 | Helper::ReadConcurrentHashMap
                 | Helper::ReadHashtable
                 | Helper::ReadIdentityHashMap
+                | Helper::ReadBigNumber(_)
                 | Helper::ReadBitSet
                 | Helper::ReadPriorityQueue
                 | Helper::ReadCollSer

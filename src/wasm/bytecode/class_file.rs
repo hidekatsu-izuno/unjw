@@ -2289,7 +2289,10 @@ impl Method {
             | Self::SymbolEquality(_) => symbols::emit(self, receiver, linker, &mut code)?,
             Self::Of => {
                 let context = linker.builtin_instance(Context.builtin());
-                let cache = linker.global(Value::Ref(context));
+                let cache = linker.builtin_global(
+                    "jdk/internal/classfile/impl/ClassFileImpl/DEFAULT_CONTEXT",
+                    Value::Ref(context),
+                );
                 return Ok(resource::singleton(context, cache, std::iter::repeat_n(W::RefNull(NULL_REF), options::COUNT)));
             }
             Self::Latest(major) => {
@@ -2369,7 +2372,10 @@ impl Method {
             }
             Self::MapperFactory(kind) => {
                 let mapper = linker.builtin_instance(StandardMapper.builtin());
-                let cache = linker.global(Value::Ref(mapper));
+                let cache = linker.builtin_global(
+                    &format!("java/lang/classfile/Attributes/{}", kind.name()),
+                    Value::Ref(mapper),
+                );
                 let multiple = kind.allow_multiple();
                 return Ok(resource::singleton(
                     mapper,

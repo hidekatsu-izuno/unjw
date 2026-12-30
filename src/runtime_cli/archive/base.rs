@@ -355,11 +355,13 @@ fn half<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::ConvertHalf.name(),
-        |bits: i32, to_half: i32| {
-            if to_half != 0 {
-                floating::to_half(bits as u32) as i16 as i32
-            } else {
-                floating::from_half(bits as u16) as i32
+        |bits: i32, operation: i32| {
+            use abi::half::*;
+            match operation {
+                TO_FLOAT => floating::from_half(bits as u16) as i32,
+                NEXT_UP | NEXT_DOWN => i32::from(floating::adjacent_half(bits as u16, operation == NEXT_UP)),
+                ULP => i32::from(floating::half_ulp(bits as u16)),
+                _ => floating::to_half(bits as u32) as i16 as i32,
             }
         },
     )?;
@@ -379,7 +381,11 @@ fn floating_text<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             abi::MODULE,
             import.name(),
             move |mut caller: Caller<'_, T>, template: Rooted<ArrayRef>, bits: i64, double: i32| {
-                let text = convert(bits, double != 0);
+                let text = if import == Import::FormatHexFloating && double == 2 {
+                    floating::half_hex(bits as u16)
+                } else {
+                    convert(bits, double != 0)
+                };
                 let bytes = text.as_bytes();
                 let mut stack = [0u16; 32];
                 if bytes.len() <= stack.len() && bytes.is_ascii() {

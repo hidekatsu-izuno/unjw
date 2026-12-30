@@ -339,6 +339,7 @@ mod tests {
             bound_offset: Some(offset),
             flag_offset: None,
             implicit: None,
+            declared_type: None,
         }
     }
 

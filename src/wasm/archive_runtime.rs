@@ -1,6 +1,8 @@
 //! Core imports used by the Rust runtime for compiled JVM archives.
 
 #[doc(hidden)]
+pub use super::deployment_xml::declaration_label;
+#[doc(hidden)]
 pub use super::validation_xml::mappings::MappingSet as ValidationMappingSet;
 mod annotation_literal;
 pub use annotation_literal::append_annotation_literal;
@@ -1092,6 +1094,14 @@ pub mod big_integer {
     pub const TEST_BIT: i32 = 8;
 }
 
+pub mod half {
+    pub const TO_FLOAT: i32 = 0;
+    pub const FROM_FLOAT: i32 = 1;
+    pub const NEXT_UP: i32 = 2;
+    pub const NEXT_DOWN: i32 = 3;
+    pub const ULP: i32 = 4;
+}
+
 pub mod big_decimal {
     pub const ADD: i32 = 0;
     pub const SUBTRACT: i32 = 1;
@@ -1117,6 +1127,7 @@ pub mod big_decimal {
     pub const EXACT_LONG: i32 = 2;
     pub const FLOAT_BITS: i32 = 3;
     pub const DOUBLE_BITS: i32 = 4;
+    pub const HALF_BITS: i32 = 5;
     pub const SCIENTIFIC: i32 = 0;
     pub const PLAIN: i32 = 1;
     pub const ENGINEERING: i32 = 2;
@@ -1591,6 +1602,7 @@ pub mod text_decoder {
 }
 
 pub mod formatter {
+    pub mod date;
     pub mod pattern;
 
     pub const END: i32 = -1;
@@ -1601,7 +1613,8 @@ pub mod formatter {
     pub const HASH: i32 = 2;
     pub const RAW: i32 = 3;
     pub const INTEGER: i32 = 4;
-    pub const DATE_TIME: i32 = 5;
+    // A date conversion requests just the fields it needs from the argument.
+    pub const DATE_TIME: i32 = 1 << 24;
 
     pub const NULL: i32 = 0;
     pub const OBJECT: i32 = 1;
@@ -1615,6 +1628,8 @@ pub mod formatter {
     pub const DOUBLE: i32 = 9;
     pub const BIG_INTEGER: i32 = 10;
     pub const LOCAL_TIME: i32 = 11; // Nanoseconds since local midnight.
+    pub const TEMPORAL: i32 = 12;
+    pub const CALENDAR: i32 = 13;
 
     #[derive(Clone, Copy, Eq, PartialEq)]
     #[repr(i32)]
@@ -1848,6 +1863,7 @@ pub mod regex {
     pub const REQUIRE_END: i32 = 5;
     pub const HAS_MATCH: i32 = 6;
     pub const GROUP_COUNT: i32 = 7;
+    pub const APPEND_POSITION: i32 = 8;
 
     pub const GROUP: i32 = 0;
     pub const WHOLE_MATCH: i32 = 1;
@@ -2081,6 +2097,7 @@ mod import_table {
         FormatterNext => "formatter-next" : [EXTERN_REF, I32] -> [I32, I32],
         FormatterCallback => "formatter-callback" : [EXTERN_REF] -> [I32, I32, I32],
         FormatterCaseLocale => "formatter-case-locale" : [EXTERN_REF, STRUCT_REF] -> [],
+        FormatterField => "formatter-field" : [EXTERN_REF, I32, I64] -> [],
         FormatterWrite => "formatter-write" : [EXTERN_REF, ARRAY_REF, I32, I32, I64, NULLABLE_ARRAY] -> [NULLABLE_ARRAY, NULLABLE_ARRAY, I32, I32],
         FormatterFinish => "formatter-finish" : [EXTERN_REF, ARRAY_REF] -> [ARRAY_REF],
         DateStyle => "date-style" : [ARRAY_REF, STRUCT_REF, I32, I32] -> [ARRAY_REF],
@@ -2771,6 +2788,7 @@ mod import_table {
         StopWebSocketOpening => "stop-web-socket-opening" : [EXTERN_REF, I32] -> [I32],
         AbortWebSocket => "abort-web-socket" : [EXTERN_REF] -> [],
         ActivateWebSocketFrames => "activate-web-socket-frames" : [EXTERN_REF, STRUCT_REF, ARRAY_REF, ARRAY_REF] -> [],
+        SetWebSocketIdle => "set-web-socket-idle" : [EXTERN_REF, I64] -> [],
         RequestWebSocketFrames => "request-web-socket-frames" : [EXTERN_REF, I64] -> [],
         WebSocketFrameState => "web-socket-frame-state" : [EXTERN_REF, I32] -> [I32],
         StartWebSocketWrite => "start-web-socket-write" : [EXTERN_REF, ARRAY_REF, I32, I32] -> [EXTERN_REF],
@@ -3693,6 +3711,9 @@ mod import_table {
         ZonedRemainingFields => "zoned-remaining-fields" : [EXTERN_REF, ARRAY_REF] -> [],
         ZonedResolveChanges => "zoned-resolve-changes" : [EXTERN_REF, ARRAY_REF, I32, I32] -> [EXTERN],
         ShiftedDateFormat => "shifted-date-format" : [I32, I64, ARRAY_REF] -> [ARRAY_REF],
+        RestEncodedPath => "rest-encoded-path" : [I64, I32, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
+        RestTlsPoll => "rest-tls-poll" : [EXTERN_REF] -> [I32],
+        RestTlsSubmit => "rest-tls-submit" : [EXTERN_REF, EXTERN_REF, I32] -> [I32],
     }
 }
 
@@ -3871,6 +3892,13 @@ pub mod websocket {
     pub const FRAME_PONG: i32 = 10;
     pub const FRAME_PROTOCOL: i32 = 11;
     pub const FRAME_IO: i32 = 12;
+    // Internal write request only. The wire opcode remains CLOSE (8).
+    pub const JAKARTA_CLOSE: i32 = 13;
+    // Writer commands only. Never encode these as WebSocket opcodes.
+    pub const JAKARTA_BATCH: i32 = 14;
+    pub const BATCH_DISABLE: i32 = 0;
+    pub const BATCH_ENABLE: i32 = 1;
+    pub const BATCH_FLUSH: i32 = 2;
 }
 pub const HTTP_UPLOAD_BYTES: i32 = 0;
 pub const HTTP_UPLOAD_STREAM: i32 = 1;
@@ -4273,6 +4301,7 @@ pub const REST_FORM: i32 = 102;
 pub const REST_MATRIX: i32 = 103;
 pub const REST_ENCODED_MATRIX: i32 = 104;
 pub const REST_ENCODED_QUERY: i32 = 105;
+pub const REST_ENCODED_FORM: i32 = 106;
 pub const SERVLET_CONTEXT: i32 = 7;
 pub const SERVLET_DISPATCH_ATTRIBUTE: i32 = 8;
 pub const SERVLET_MAPPING_SCOPES: [&str; 4] = ["current", "include", "forward", "async"];
@@ -4493,11 +4522,12 @@ pub mod servlet_parameters {
     pub const REST_MATRIX_VALUES: i32 = 8;
     pub const REST_ENCODED_MATRIX_VALUES: i32 = 9;
     pub const REST_ENCODED_QUERY_VALUES: i32 = 10;
+    pub const REST_ENCODED_FORM_VALUES: i32 = 11;
 
     pub fn is_rest_values(mode: i32) -> bool {
         matches!(mode, REST_QUERY_VALUES | REST_FORM_VALUES | REST_HEADER_VALUES
             | REST_COOKIE_VALUES | REST_MATRIX_VALUES | REST_ENCODED_MATRIX_VALUES
-            | REST_ENCODED_QUERY_VALUES)
+            | REST_ENCODED_QUERY_VALUES | REST_ENCODED_FORM_VALUES)
     }
     pub const USE_MAP: i32 = 6;
     pub const FIRST: i32 = 0;

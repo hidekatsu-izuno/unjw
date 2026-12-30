@@ -146,8 +146,8 @@ fn platform_access(_: &File, _: &str, _: i32) -> std::io::Result<()> {
 
 #[cfg(target_os = "linux")]
 fn platform_query(dir: &File, path: &str, query: Query) -> i64 {
+    use nix::unistd::{PathconfVar, fpathconf};
     use rustix::fs::fstatvfs;
-    use std::os::fd::AsRawFd;
 
     let Ok(target) = open_target(dir, path) else {
         return 0;
@@ -171,8 +171,11 @@ fn platform_query(dir: &File, path: &str, query: Query) -> i64 {
             stat.f_frsize.wrapping_mul(blocks) as i64
         }
         Query::NameLimit => {
-            // SAFETY: fpathconf takes a borrowed fd and returns the name limit for its filesystem.
-            let limit = unsafe { libc::fpathconf(target.as_raw_fd(), libc::_PC_NAME_MAX) };
+            // Both an indeterminate limit and a failed query used to return -1.
+            let limit = fpathconf(&target, PathconfVar::NAME_MAX)
+                .ok()
+                .flatten()
+                .unwrap_or(-1);
             i64::from(i32::try_from(limit).unwrap_or(i32::MAX))
         }
     }
@@ -225,4 +228,19 @@ fn retry_on_interrupt(call: impl Fn() -> libc::c_long) -> bool {
 #[cfg(not(target_os = "linux"))]
 fn platform_query(_dir: &File, _path: &str, _operation: Query) -> i64 {
     0
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn name_limit_matches_the_opened_filesystem() -> std::io::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let root = File::open(directory.path())?;
+    let child = File::create(directory.path().join("child"))?;
+    let limit = rustix::fs::fstatvfs(&child)?.f_namemax;
+    assert_eq!(
+        platform_query(&root, "child", Query::NameLimit),
+        limit as i64
+    );
+    assert_eq!(platform_query(&root, "missing", Query::NameLimit), 0);
+    Ok(())
 }

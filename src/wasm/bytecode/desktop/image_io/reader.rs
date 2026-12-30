@@ -136,6 +136,13 @@ pub(super) fn emit<R: Read + Seek>(
         b.extend([
             literal("png", l),
             W::Call(l.string_equals()),
+        ]);
+        field(class, 12, 0, b);
+        b.extend([
+            literal("wbmp", l),
+            W::Call(l.string_equals()),
+            W::LocalTee(3),
+            W::I32Or,
             W::I32Eqz,
             W::If(BlockType::Empty),
             W::RefNull(NULL_REF),
@@ -216,6 +223,9 @@ pub(super) fn emit<R: Read + Seek>(
             field(class, 17, 0, b);
             b.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
             field(class, 17, 0, b);
+            b.extend([W::Return, W::End]);
+            b.extend([W::LocalGet(3), W::If(BlockType::Empty)]);
+            wbmp_metadata::snapshot(class, l, b);
             b.extend([W::Return, W::End]);
             crate::wasm::archive_runtime::image_storage::PNG_HEADER
         }

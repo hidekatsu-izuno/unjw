@@ -89,6 +89,7 @@ pub(super) fn link<T: 'static>(
             }
             let [language, ..] = language_locale.unwrap();
             let state = State {
+                fields: Default::default(),
                 parts,
                 pending: None,
                 output: Vec::new(),
@@ -138,6 +139,17 @@ pub(super) fn link<T: 'static>(
     )?;
     linker.func_wrap(
         MODULE,
+        Import::FormatterField.name(),
+        |mut caller: Caller<'_, T>, handle: Handle, index: i32, value: i64| -> Result<()> {
+            *state(&mut caller, &handle)?
+                .fields
+                .get_mut(index as usize)
+                .context("invalid formatter date field")? = value;
+            Ok(())
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
         Import::FormatterWrite.name(),
         |mut caller: Caller<'_, T>,
          handle: Handle,
@@ -159,7 +171,7 @@ pub(super) fn link<T: 'static>(
             let result = if index == abi::MISSING {
                 Err(Failure::text(abi::Error::MissingArgument, spec.name()))
             } else {
-                render(&spec, &state.style, kind, bits, text)
+                render(&spec, &state.style, kind, bits, text, &state.fields)
                     .and_then(|text| append(&mut state.output, text))
             };
             match result {
@@ -198,6 +210,7 @@ fn failure<T>(caller: &mut Caller<'_, T>, template: &GuestArray, error: Failure)
 }
 
 struct State {
+    fields: abi::date::Fields,
     parts: VecDeque<Part>,
     pending: Option<Spec>,
     output: Vec<u16>,
@@ -246,7 +259,10 @@ impl State {
             };
             let mode = match (spec.date_time, spec.conversion) {
                 (false, b's') if !spec.flags.contains(Flags::ALTERNATE) => abi::TEXT,
-                (true, _) => abi::DATE_TIME,
+                (true, conversion) => {
+                    self.fields.fill(0);
+                    abi::date::request(conversion, self.style.release)
+                }
                 (false, b'h') => abi::HASH,
                 (false, b'd' | b'o' | b'x') => abi::INTEGER,
                 _ => abi::RAW,
@@ -277,6 +293,7 @@ fn render(
     kind: i32,
     bits: i64,
     text: Option<Vec<u16>>,
+    fields: &abi::date::Fields,
 ) -> Result<Vec<u16>, Failure> {
     use abi::{BOOLEAN, BYTE, CHAR, DOUBLE, FLOAT, INT, LONG, NULL, SHORT};
     if !spec.date_time {
@@ -305,6 +322,9 @@ fn render(
         let date = style.dates.as_ref().expect("date specifier in parsed format");
         let mut text = match kind {
             LONG => date.render(bits, spec.conversion),
+            abi::CALENDAR | abi::TEMPORAL => date.render_fields(
+                spec.conversion, kind == abi::CALENDAR, bits, text.as_deref(), fields,
+            ).ok_or_else(incompatible)?,
             abi::LOCAL_TIME => date.render_time(bits, spec.conversion).ok_or_else(incompatible)?,
             _ => return Err(incompatible()),
         };
@@ -430,6 +450,7 @@ mod tests {
     fn callback_consumes_string_conversions_and_preserves_relative_flags() {
         let format: Vec<_> = "%s|%<#-8.2S|%d".encode_utf16().collect();
         let mut state = State {
+            fields: Default::default(),
             parts: pattern::parse(&format, 25).unwrap_or_else(|_| panic!("format parses")),
             pending: None,
             output: Vec::new(),

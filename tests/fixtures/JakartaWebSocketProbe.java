@@ -64,6 +64,7 @@ public class JakartaWebSocketProbe {
         System.out.println(result.isOK() + ":" + (result.getException() == cause));
         System.out.println(new SendResult((Session)null).isOK());
 
+        if (args.length == 0) return; // Built-in container has its own comparison.
         try {
             ContainerProvider.getWebSocketContainer();
         } catch (RuntimeException e) {

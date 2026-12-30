@@ -46,6 +46,7 @@ pub(super) enum Class {
     Standard,
     ElementSpec,
     ValueSpec,
+    WbmpFormat,
 }
 impl Class {
     pub(super) const ALL: &[Self] = &[
@@ -61,6 +62,7 @@ impl Class {
         Standard,
         ElementSpec,
         ValueSpec,
+        WbmpFormat,
     ];
     pub(super) fn name(self) -> &'static str {
         match self {
@@ -73,6 +75,7 @@ impl Class {
             Attr => "javax/imageio/metadata/IIOAttr",
             NodeList => "javax/imageio/metadata/IIONodeList",
             Attributes => "javax/imageio/metadata/IIONamedNodeMap",
+            WbmpFormat => "com/sun/imageio/plugins/wbmp/WBMPMetadataFormat",
             Standard => "com/sun/imageio/plugins/common/StandardMetadataFormat",
             ElementSpec => "unjw/internal/ImageElementSpec",
             ValueSpec => "unjw/internal/ImageValueSpec",
@@ -85,7 +88,7 @@ impl Class {
         match self {
             Metadata | FormatImpl => PUBLIC | ABSTRACT,
             Controller | Format => PUBLIC | ABSTRACT | INTERFACE,
-            InvalidTree | Node => PUBLIC,
+            InvalidTree | Node | WbmpFormat => PUBLIC,
             _ => FINAL,
         }
     }
@@ -93,7 +96,7 @@ impl Class {
         match self {
             InvalidTree => Builtin::Desktop(desktop::Class::ImageIoException),
             Attr => B(Node),
-            Standard => B(FormatImpl),
+            Standard | WbmpFormat => B(FormatImpl),
             _ => Builtin::Object,
         }
     }
@@ -185,7 +188,7 @@ impl Method {
             }
             Metadata | InvalidTree => metadata::emit(self, class, l, &mut code)?,
             Node | Attr | Attributes | NodeList => node::emit(self, class, l, &mut code)?,
-            FormatImpl | Standard => format::emit(self, class, l, &mut code)?,
+            FormatImpl | Standard | WbmpFormat => format::emit(self, class, l, &mut code)?,
             _ => unreachable!(),
         };
         code.push(W::End);

@@ -508,10 +508,38 @@ impl Registry {
         c.push(W::Block(EMPTY));
         exceptions::open_catch(c);
         c.push(W::LocalGet(TEMP));
-        let mut instances = std::mem::take(&mut l.annotation_instances);
-        let result = instances.emit_instance(annotation, a, l, c);
-        l.annotation_instances = instances;
-        result?;
+        if a.bound_offset.is_some() {
+            // Resolve the proxy only on a validator cache miss. It must see
+            // exactly the same XML attributes as getConstraintDescriptor().
+            // The descriptor tables use unsigned IDs, even for executables.
+            let lookup = if self.executable {
+                "unjwExecutableDescriptor"
+            } else {
+                "unjwDescriptor"
+            };
+            let descriptor = l.builtin_instance(B(DescriptorImpl));
+            c.push(W::I32Const(self.id(a) as i32));
+            index::descriptor_context(B(Engine), l, c)?;
+            c.extend([
+                W::Call(static_call(
+                    engine,
+                    B(DescriptorImpl),
+                    lookup,
+                    metadata::LOOKUP,
+                    l,
+                )?),
+                cast(descriptor),
+                W::StructGet {
+                    struct_type_index: descriptor,
+                    field_index: 0,
+                },
+            ]);
+        } else {
+            let mut instances = std::mem::take(&mut l.annotation_instances);
+            let result = instances.emit_instance(annotation, a, l, c);
+            l.annotation_instances = instances;
+            result?;
+        }
         c.extend([W::Call(virtual_call(
             validator,
             "initialize",

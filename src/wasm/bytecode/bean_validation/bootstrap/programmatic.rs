@@ -184,8 +184,20 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         // Bit 9 reserves a flag even for a single class constraint, so
         // that a bean can retain its members and omit the class site.
         // Bit 10 enables separate errors for missing beans and members.
+        // Upper half selects the same Java charset registry as discovery.
         W::I32Const(
-            2 | 4 | 16 | 32 | 64 | 128 | 256 | 512 | 1024 | if preserve_defaults { 8 } else { 0 },
+            (i32::from(l.classes.target_release()) << 16)
+                | 2
+                | 4
+                | 16
+                | 32
+                | 64
+                | 128
+                | 256
+                | 512
+                | 1024
+                | crate::wasm::validation_xml::mappings::VALIDATOR_BOUNDS
+                | if preserve_defaults { 8 } else { 0 },
         ),
         W::I32Or,
         W::Call(l.import(Import::ValidationMappings)),

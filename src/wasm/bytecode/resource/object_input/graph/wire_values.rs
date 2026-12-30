@@ -27,6 +27,7 @@ pub(super) fn bind<R: Read + Seek>(
         order::CASE_INSENSITIVE,
         Builtin::Serialization(serialization::Class::TimeProxy),
         Builtin::Serialization(serialization::Class::ChronoProxy),
+        Builtin::WeekFields,
         enum_set::PROXY,
         Builtin::Concurrent(Atomic::LongAccumulatorProxy),
         Builtin::Concurrent(Atomic::DoubleAccumulatorProxy),

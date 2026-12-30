@@ -269,7 +269,7 @@ public class ValidationMappingCallProbe {
             <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
               <bean class="%s"><field name="address">
                 <constraint annotation="%s">
-                  <message>rule={regexp}/{flags}/${empty flags}/${regexp == '.*@example[.]net' ? 'net' : 'other'}</message>
+                  <message>rule={regexp}/{flags}/${empty flags}/${regexp == '.*@example[.]net' ? 'net' : 'other'}/${formatter.format(regexp, validatedValue)}</message>
                   <element name="regexp">%s</element>
                 </constraint>
               </field></bean>
@@ -421,7 +421,11 @@ public class ValidationMappingCallProbe {
                     }
                 }
                 Collections.sort(rows);
-                System.out.println(rows + "/" + v.validate(input).size());
+                var failures = v.validate(input);
+                System.out.println(rows + "/" + failures.size());
+                for (var failure : failures)
+                    if (failure.getMessageTemplate().startsWith("quoted/"))
+                        System.out.println(failure.getMessage());
             }
         }
     }
@@ -508,12 +512,14 @@ public class ValidationMappingCallProbe {
         try (var org = expression(Pattern.class, runtime);
              var net = expression(Pattern.class, ".*@example[.]net");
              var mail = expression(Email.class, runtime);
+             var format = expression(Pattern.class, "show=%s");
              var any = expression(Email.class, ".*");
              var quoted = expression(Pattern.class, "あ\\d+\"")) {
             checkExpression(org, address);
             checkExpression(net, address);
             checkExpression(mail, address);
             checkExpression(any, "invalid");
+            checkExpression(format, address);
             checkExpression(mail, "member@example.net");
             checkExpression(quoted, "あ1\"");
             checkExpression(org, address);
@@ -581,6 +587,8 @@ public class ValidationMappingCallProbe {
         int n = args.length + 4;
         long upper = 4294967296L + args.length;
         show(threshold(Min.class, "lower {value}", 4294967297L));
+        show(threshold(Min.class, "quoted/${value eq '04294967297'}/${formatter.format(value gt '4294967297' ? 'high=%d' : 'low=%d', value)}", upper + 1));
+        show(threshold(Min.class, "quoted/${value eq '04294967297'}/${formatter.format(value gt '4294967297' ? 'high=%d' : 'low=%d', value)}", upper + 2));
         show(threshold(Max.class, "upper {value}", upper));
         show(threshold(Max.class, "upper {value}", -4294967297L));
         show(standard("NotEmpty", "indexed"));

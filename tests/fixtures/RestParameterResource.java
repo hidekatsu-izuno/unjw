@@ -73,8 +73,33 @@ public class RestParameterResource {
                          @FormParam("s") String s, @FormParam("count") int count) {
         return tag.value() + ":" + values + ":" + s + ":" + count;
     }
+    @POST @Path("wire") @Consumes("application/x-www-form-urlencoded")
+    public String wire(@FormParam("s") @Encoded String raw, @FormParam("s") String decoded,
+                       @Encoded @FormParam("s") java.util.List<String> all) {
+        return raw + ":" + decoded + ":" + all;
+    }
     @GET @Path("primitive")
     public String primitive(@QueryParam("n") @Encoded int n) { return "n=" + n; }
+    @GET @Path("spelling/{key}")
+    public String spelling(@Encoded @PathParam("key") String raw, @PathParam("key") String value) {
+        return raw + ":" + value;
+    }
+
+    @GET @Encoded @Path("span/{prefix:.+}-{key:.+}-end")
+    public String span(@PathParam("key") String key, @QueryParam("x") String query,
+                       @MatrixParam("m") String matrix) {
+        return key + ":" + query + ":" + matrix;
+    }
+
+    @Encoded @Path("messages/encoded")
+    public static class EncodedResource {
+        @POST @Path("{key}") @Consumes("application/x-www-form-urlencoded")
+        public String encoded(@PathParam("key") String key, @QueryParam("x") String query,
+                              @FormParam("s") String field) {
+            return key + ":" + query + ":" + field;
+        }
+    }
+
     @GET @Path("plain/{key}")
     public String plain(@PathParam("key") String key, @QueryParam("n") int n) {
         return key + ":" + n;

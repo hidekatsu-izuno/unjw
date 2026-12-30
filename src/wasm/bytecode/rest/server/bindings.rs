@@ -244,6 +244,9 @@ pub(super) fn register<R: Read + Seek>(
         End,
         End,
     ]);
+    if inject {
+        injection::encoded_sites(single, first, width, l, c)?;
+    }
     if converters {
         c.extend([
             LocalGet(33),

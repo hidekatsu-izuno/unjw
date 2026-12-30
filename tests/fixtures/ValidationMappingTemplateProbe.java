@@ -32,7 +32,16 @@ public class ValidationMappingTemplateProbe {
         public void record(String value) {}
         public void record(int value) {}
         public void skip(int value) {}
+        public void detail(long id, String text, int flags) {}
+        public void detail(long id, Integer number, int flags) {}
+        public void detail(long id, Integer number, long flags) {}
+        public void update(String label, int mode, Integer value) {}
+        public void update(Integer count, int mode, String value) {}
+        public void other(String label, int mode, Integer value) {}
         String amount = "123.45";
+        String dynamicLimit = "abc";
+        int quantity = 5;
+        boolean enabled = true;
     }
 
     static ValidatorFactory factory(String xml) {
@@ -63,6 +72,32 @@ public class ValidationMappingTemplateProbe {
             </constraint-mappings>
             """.formatted(property);
     }
+    static String parameter(String type) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <method name="detail">
+                  <parameter type="long"/>
+                  <parameter type="%s"><constraint annotation="jakarta.validation.constraints.NotNull"/></parameter>
+                  <parameter type="int"/>
+                </method>
+              </bean>
+            </constraint-mappings>
+            """.formatted(type);
+    }
+    static String signature(String method, String first, String last) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <method name="%s">
+                  <parameter type="%s"/>
+                  <parameter type="int"/>
+                  <parameter type="%s"><constraint annotation="jakarta.validation.constraints.NotNull"/></parameter>
+                </method>
+              </bean>
+            </constraint-mappings>
+            """.formatted(method, first, last);
+    }
     static String method(String name) {
         return """
             <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
@@ -86,6 +121,61 @@ public class ValidationMappingTemplateProbe {
             + "<constraint annotation=\"" + annotation + "\"/>"
             + "</field></bean></constraint-mappings>";
     }
+    static String booleanRule(String simple) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <default-package>jakarta.validation.constraints</default-package>
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <field name="enabled"><constraint annotation="%1$s"/></field>
+              </bean>
+            </constraint-mappings>
+            """.formatted(simple);
+    }
+    static String standard(String simple) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <field name="address">
+                  <constraint annotation="jakarta.validation.constraints.%s"/>
+                </field>
+              </bean>
+            </constraint-mappings>
+            """.formatted(simple);
+    }
+    static String decimalThreshold(String annotation, String amount, boolean inclusive) {
+        return "<constraint-mappings xmlns=\"https://jakarta.ee/xml/ns/validation/mapping\" version=\"3.1\">"
+            + "<bean class=\"example.ValidationMappingTemplateProbe$Input\"><field name=\"amount\">"
+            + "<constraint annotation=\"" + annotation + "\">"
+            + "<element name=\"value\">" + amount + "</element>"
+            + "<element name=\"inclusive\">" + inclusive + "</element>"
+            + "</constraint></field></bean></constraint-mappings>";
+    }
+    static String threshold(String simple, long value) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <field name="quantity">
+                  <constraint annotation="jakarta.validation.constraints.%s">
+                    <element name="value">%d</element>
+                  </constraint>
+                </field>
+              </bean>
+            </constraint-mappings>
+            """.formatted(simple, value);
+    }
+    static String limit(String key, int number) {
+        return """
+            <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+              <bean class="example.ValidationMappingTemplateProbe$Input">
+                <field name="dynamicLimit">
+                  <constraint annotation="jakarta.validation.constraints.Size">
+                    <element name="%s"><value>%d</value></element>
+                  </constraint>
+                </field>
+              </bean>
+            </constraint-mappings>
+            """.formatted(key, number);
+    }
     static String digits(int whole, int decimal) {
         return String.format(Locale.ROOT, """
             <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
@@ -108,6 +198,10 @@ public class ValidationMappingTemplateProbe {
             for (var c : p.getConstraintDescriptors()) {
                 var a = c.getAnnotation();
                 String detail = "";
+                if (a instanceof DecimalMin m) detail = "/" + m.value() + "/" + m.inclusive();
+                if (a instanceof DecimalMax m) detail = "/" + m.value() + "/" + m.inclusive();
+                if (a instanceof Min m) detail = "/" + m.value();
+                if (a instanceof Max m) detail = "/" + m.value();
                 if (a instanceof Size s) detail = "/" + s.min() + "/" + s.max();
                 if (a instanceof Digits d) detail = "/" + d.integer() + "/" + d.fraction();
                 rows.add(p.getPropertyName() + "/" + a.annotationType().getSimpleName() + detail);
@@ -117,7 +211,77 @@ public class ValidationMappingTemplateProbe {
         System.out.println(rows + "/" + v.validate(new Input()).size());
     }
 
-    public static void main(String[] args) {
+    static class Documents {
+        static String named() {
+            return """
+                <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+                  <bean class="example.ValidationMappingTemplateProbe$Input">
+                    <field name="name"><constraint annotation="jakarta.validation.constraints.NotEmpty"/></field>
+                  </bean>
+                </constraint-mappings>
+                """;
+        }
+        static String local() {
+            return """
+                <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+                  <bean class="example.ValidationMappingTemplateProbe$Input">
+                    <field name="optional"><constraint annotation="jakarta.validation.constraints.NotEmpty"/></field>
+                  </bean>
+                </constraint-mappings>
+                """;
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        var charset = StandardCharsets.UTF_8;
+        try (var named = Validation.byDefaultProvider().configure()
+                    .addMapping(new ByteArrayInputStream(Documents.named().getBytes("UTF-8")))
+                    .buildValidatorFactory();
+             var local = Validation.byDefaultProvider().configure()
+                    .addMapping(new ByteArrayInputStream(Documents.local().getBytes(charset)))
+                    .buildValidatorFactory()) {
+            show(named);
+            show(local);
+        }
+        try (var floor = factory(decimalThreshold(DecimalMin.class.getName(), "123.45", false));
+             var ceiling = factory(decimalThreshold(DecimalMax.class.getName(), "123.45", true));
+             var below = factory(decimalThreshold(DecimalMax.class.getName(), "123.44", true))) {
+            show(floor);
+            show(ceiling);
+            show(below);
+            show(ceiling);
+        }
+        try (var minimum = factory(threshold(Min.class.getSimpleName(), 6));
+             var maximum = factory(threshold(Max.class.getSimpleName(), 6));
+             var strict = factory(threshold(Max.class.getSimpleName(), 4))) {
+            show(minimum);
+            show(maximum);
+            show(strict);
+            show(maximum);
+        }
+        String lower = new String(new char[]{'m','i','n'});
+        String upper = new String(new char[]{'m','a','x'});
+        try (var below = factory(limit(lower, 4)); var above = factory(limit(upper, 4))) {
+            show(below);
+            show(above);
+            show(below);
+        }
+        try (var invalid = factory(limit("unknown", 4))) {
+            throw new AssertionError("unknown Size attribute accepted");
+        } catch (ValidationException expected) {
+            System.out.println("rejected unknown Size attribute");
+        }
+        for (String name : new String[]{"AssertTrue", "AssertFalse"}) {
+            try (var selected = factory(booleanRule(name))) {
+                show(selected);
+            }
+        }
+        Class<?>[] rules = {NotNull.class, NotEmpty.class};
+        for (var rule : rules) {
+            try (var selected = factory(standard(rule.getSimpleName()))) {
+                show(selected);
+            }
+        }
         try (var invalid = factory(field("absent"))) {
             throw new AssertionError("missing field accepted");
         } catch (ValidationException expected) {
@@ -133,6 +297,30 @@ public class ValidationMappingTemplateProbe {
         }
         try (var selected = factory(getter(new String(new char[]{'a','l','i','a','s'})))) {
             show(selected);
+        }
+        for (Class<?> type : new Class<?>[]{String.class, Integer.class}) {
+            try (var selected = factory(parameter(type.getName()))) {
+                var validator = selected.getValidator();
+                var bean = validator.getConstraintsForClass(Input.class);
+                var method = Input.class.getMethod("detail", long.class, type, int.class);
+                var errors = validator.forExecutables().validateParameters(
+                    new Input(), method, new Object[]{1L, null, 0});
+                System.out.println("detail " + type.getName() + "/" + errors.size() + "/"
+                    + (bean.getConstraintsForMethod("detail", long.class, String.class, int.class) != null)
+                    + "/" + (bean.getConstraintsForMethod("detail", long.class, Integer.class, int.class) != null)
+                    + "/" + (bean.getConstraintsForMethod("detail", long.class, Integer.class, long.class) != null));
+            }
+        }
+        for (Class<?> first : new Class<?>[]{String.class, Integer.class}) {
+            Class<?> last = first == String.class ? Integer.class : String.class;
+            String name = new String(new char[]{'u','p','d','a','t','e'});
+            try (var selected = factory(signature(name, first.getName(), last.getName()))) {
+                var bean = selected.getValidator().getConstraintsForClass(Input.class);
+                System.out.println("signature " + first.getName() + "/"
+                    + bean.getConstraintsForMethod(name, first, int.class, last).hasConstrainedParameters()
+                    + "/" + (bean.getConstraintsForMethod(name, last, int.class, first) == null)
+                    + "/" + (bean.getConstraintsForMethod("other", String.class, int.class, Integer.class) == null));
+            }
         }
         String operation = new String(new char[]{'r','e','c','o','r','d'});
         try (var selected = factory(method(operation))) {

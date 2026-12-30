@@ -73,6 +73,12 @@ try:
     request("/many?n=2&n=3&n=2",200,b"[3, 4, 3]")
     request("/many",200,b"[4]")
     form="application/x-www-form-urlencoded"
+    request("/spelling/a%2b%3Bb;extra=1",200,b"a%2b%3Bb:a+;b")
+    request("/span/%F0%9F%98%80-%e7%8c%AB%2B-end;m=v%3D?x=a+b",200,b"%e7%8c%AB%2B:a+b:v%3D")
+    request("/encoded/%61?x=%62",200,b"%61:%62:%63+x",body=b"s=%63+x",content=form)
+    request("/wire?s=query",200,b"a%2bb+x:a+b x:[a%2bb+x, z, %26%3D]",
+            body=b"%73=a%2bb+x&s=z&s=%26%3D",content=form)
+    request("/wire",400,b"",body=b"s=%ZZ",content=form)
     request("/fields?n=99&tag=ignored",200,b"converted-a+b:[2, 3, 2]:first value:7",
             body=b"tag=a%2Bb&n=1&s=first+value&n=2&s=second&count=7&n=1",content=form)
     request("/fields",200,b"converted-none:[5]:null:0",body=b"",content=form)
@@ -86,6 +92,9 @@ try:
     request("/injection/a?n=1&n=2",200,b"converted-a:converted-other:converted-received:[2, 3]:converted-guest")
     request("/injection/copy/c?tag=next&n=5",200,b"converted-c:converted-next:converted-received:[6]:converted-custom",cookie="custom")
     request("/injection/nested/b?tag=ok",200,b"converted-b:converted-ok:converted-received:[]:converted-guest:converted-ok")
+    request("/injection/%61?tag=a+b",200,b"converted-%61:converted-a b:converted-received:[]:converted-guest")
+    request("/injection/scope/%61?tag=a+b",200,b"converted-%61:converted-a b:a+b")
+    request("/injection/bean/a?tag=a+b",200,b"converted-a b:converted-a+b")
     request("/injection/bad",404,b"")
     request("/injection/ok?tag=bad",404,b"")
     request("/injection/ok?n=bad",404,b"")

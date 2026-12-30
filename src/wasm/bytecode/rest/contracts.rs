@@ -76,7 +76,7 @@ impl ProviderInfo {
     }
 }
 
-fn read_provider_info(file: &crate::java::classfile::ClassFile) -> Result<ProviderInfo> {
+pub(super) fn read_provider_info(file: &crate::java::classfile::ClassFile) -> Result<ProviderInfo> {
     use crate::java::classfile::AnnotationValue;
     const LIMIT: &str = "Ljakarta/ws/rs/ConstrainedTo;";
     const EARLY: &str = "Ljakarta/ws/rs/container/PreMatching;";
@@ -216,27 +216,11 @@ pub(super) fn candidates<R: Read + Seek>(contract: &str, l: &mut Linker<R>) -> C
             }
             continue;
         }
-        let mut ancestors = BTreeMap::new();
-        let mut todo = vec![file.clone()];
-        while let Some(base) = todo.pop() {
-            for ty in base.super_class.iter().chain(&base.interfaces) {
-                if ty.starts_with("java/")
-                    || ty.starts_with("jakarta/ws/rs/")
-                    || ancestors.contains_key(ty)
-                {
-                    continue;
-                }
-                if let Some(parent) = l.classes.bean_file(ty) {
-                    todo.push(parent.clone());
-                    ancestors.insert(ty.clone(), parent);
-                }
-            }
-        }
         // Ignore unresolved providers unless the Application registers
         // them. Any unmatched registration below fails before bind.
         if let (Ok(priority), Ok(error)) = (
             mapper::priority(&file),
-            mapper::argument(&file, ancestors.values().map(|f| f.as_ref()), contract),
+            l.classes.contract_argument(&file, contract, "jakarta/ws/rs/"),
         ) {
             candidates.push((priority, name, error));
         }

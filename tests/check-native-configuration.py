@@ -14,9 +14,9 @@ def check(cli, work, version):
     wasm = base / "app.wasm"
     base.mkdir()
     env = os.environ.copy()
-    home = base / "home"
-    xdg = base / "xdg root"
-    roaming = base / "roaming profile"
+    home = base / "home プロファイル"
+    xdg = base / "xdg root 設定"
+    roaming = base / "roaming profile 設定"
     apple = home / "Library/Application Support"
     fallback = home / ".config"
     env.update(HOME=str(home), APPDATA=str(roaming), XDG_CONFIG_HOME=str(xdg))
@@ -25,10 +25,10 @@ def check(cli, work, version):
     subprocess.run([cli, "wasm", "--java-version", version, work / "probe.jar", "-o", wasm],
                    cwd=base, env=env, check=True, timeout=90)
 
-    def probe(root, *options):
+    def probe(root, *options, environment=env):
         return subprocess.check_output(
             [cli, "run", "--allow-dir", "", *options, wasm, "--", directory, root, "check-home"],
-            cwd=base, env=env, text=True, timeout=90).splitlines()
+            cwd=base, env=environment, text=True, timeout=90).splitlines()
 
     default = probe(profile / "unjw")
     if default[:2] != ["null", "direct"] or len(default) != 3 or (profile / "unjw").exists():
@@ -46,10 +46,33 @@ def check(cli, work, version):
         raise AssertionError((version, "user", actual))
     if probe("/explicit", "-Djava.home=/explicit") != default:
         raise AssertionError("explicit home read native profile")
+    # A file removed between process launches must only reset that API.
+    # A different Java release directory must never become a fallback.
+    other = profile / "unjw" / ("conf" if directory == "lib" else "lib")
+    other.mkdir()
+    (other / "logging.properties").write_text("custom=wrong-version\n", encoding="ascii")
+    (profile / "unjw" / directory / "logging.properties").unlink()
+    if probe(profile / "unjw") != [default[0], *actual[1:]]:
+        raise AssertionError("removed property did not fall back to its bundled value")
+
     if profile == xdg:
-        env["XDG_CONFIG_HOME"] = "relative"
-        if probe(fallback / "unjw") != ["fallback", "fallback.invalid", "file"]:
-            raise AssertionError("relative XDG_CONFIG_HOME did not fall back to HOME")
+        for value in ("relative", ""):
+            if probe(fallback / "unjw", environment=dict(env, XDG_CONFIG_HOME=value)) != [
+                    "fallback", "fallback.invalid", "file"]:
+                raise AssertionError("invalid XDG_CONFIG_HOME did not fall back to HOME")
+
+    # Keep alternate profiles populated so an OS-specific fallback error
+    # cannot pass just because the wrong directory happens to be empty.
+    keys = ("APPDATA",) if os.name == "nt" else ("HOME",) if profile == apple else ("HOME", "XDG_CONFIG_HOME")
+    for value in (None, "relative"):
+        invalid = env.copy()
+        for key in keys:
+            if value is None:
+                invalid.pop(key, None)
+            else:
+                invalid[key] = value
+        if probe("", environment=invalid) != default:
+            raise AssertionError((version, "unexpected fallback profile", keys, value))
     print(f"PASS {sys.platform} Java {version} native configuration", flush=True)
 
 

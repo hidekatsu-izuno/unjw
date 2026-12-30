@@ -9,20 +9,36 @@ fn number(s: &str) -> W<'static> {
     W::I32Const(s.parse().expect("standard format integer"))
 }
 pub(super) fn emit<T: Read + Seek>(
+    format: Class,
     class: u32,
     el: u32,
     val: u32,
     l: &mut Linker<T>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
-    let ty = l.builtin_instance(B(Standard));
-    let cache = l.builtin_global("javax/imageio/metadata/IIOMetadataFormatImpl/standard", Value::Ref(ty));
+    let (root, resource, schema, key) = match format {
+        Standard => (
+            STD,
+            "com.sun.imageio.plugins.common.StandardMetadataFormatResources",
+            include_str!("standard.tsv"),
+            "javax/imageio/metadata/IIOMetadataFormatImpl/standard",
+        ),
+        WbmpFormat => (
+            "javax_imageio_wbmp_1.0",
+            "com.sun.imageio.plugins.wbmp.WBMPMetadataFormatResources",
+            include_str!("wbmp.tsv"),
+            "javax/imageio/metadata/IIOMetadataFormatImpl/wbmp",
+        ),
+        _ => unreachable!(),
+    };
+    let ty = l.builtin_instance(B(format));
+    let cache = l.builtin_global(key, Value::Ref(ty));
     c.extend([W::GlobalGet(cache), W::RefIsNull, W::If(E)]);
     create(class, MAP, 0, l, c)?;
     let find = call(MAP, "get", FIND, l)?;
     let put = call(MAP, "put", PUT, l)?;
     let add = call(LIST, "add", ADD, l)?;
-    for row in include_str!("standard.tsv").lines() {
+    for row in schema.lines() {
         let data: Vec<_> = row.split('\t').collect();
         match data[..] {
             ["E", parent, name, policy, low, high, description] => {
@@ -115,11 +131,8 @@ pub(super) fn emit<T: Read + Seek>(
         }
     }
     c.extend([
-        lit(STD, l),
-        lit(
-            "com.sun.imageio.plugins.common.StandardMetadataFormatResources",
-            l,
-        ),
+        lit(root, l),
+        lit(resource, l),
         W::LocalGet(0),
         W::StructNew(ty),
         W::GlobalSet(cache),

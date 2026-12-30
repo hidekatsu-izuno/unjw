@@ -339,8 +339,6 @@ fn process_cpu_time() -> Option<i64> {
 fn memory_quantity(which: i32, cgroup: container_metrics::Snapshot) -> Option<i64> {
     #[cfg(target_os = "linux")]
     {
-        use std::mem::MaybeUninit;
-
         if which == PROCESS_CPU_TIME {
             return process_cpu_time();
         }
@@ -350,25 +348,17 @@ fn memory_quantity(which: i32, cgroup: container_metrics::Snapshot) -> Option<i6
             let size = rustix::param::page_size();
             return (size > 0).then(|| pages.saturating_mul(size as i64));
         }
-        let mut info = MaybeUninit::<libc::sysinfo>::uninit();
-        // SAFETY: Supply writable storage and preserve the syscall failure path.
-        if unsafe { libc::sysinfo(info.as_mut_ptr()) } != 0 {
-            return None;
-        }
-        // SAFETY: sysinfo succeeded and initialized the result.
-        let info = unsafe { info.assume_init() };
-        let bytes = |units: libc::c_ulong| {
-            i64::try_from(u128::from(units) * u128::from(info.mem_unit)).unwrap_or(i64::MAX)
-        };
+        let info = nix::sys::sysinfo::sysinfo().ok()?;
+        let bytes = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
         let limited = |value: i64, kind: i32| match cgroup.query(kind) {
             limit if limit >= 0 => value.min(limit),
             _ => value,
         };
         Some(match which {
-            TOTAL_MEMORY => limited(bytes(info.totalram), 2),
-            FREE_MEMORY => limited(bytes(info.freeram), 2),
-            TOTAL_SWAP => limited(bytes(info.totalswap), 3),
-            FREE_SWAP => limited(bytes(info.freeswap), 3),
+            TOTAL_MEMORY => limited(bytes(info.ram_total()), 2),
+            FREE_MEMORY => limited(bytes(info.ram_unused()), 2),
+            TOTAL_SWAP => limited(bytes(info.swap_total()), 3),
+            FREE_SWAP => limited(bytes(info.swap_free()), 3),
             _ => return None,
         })
     }
@@ -377,4 +367,18 @@ fn memory_quantity(which: i32, cgroup: container_metrics::Snapshot) -> Option<i6
         let _ = (which, cgroup);
         None
     }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn operating_system_memory_reports_bytes_without_cgroup_limits() {
+    let snapshot = container_metrics::Snapshot::default();
+    let total = memory_quantity(TOTAL_MEMORY, snapshot).unwrap();
+    let swap = memory_quantity(TOTAL_SWAP, snapshot).unwrap();
+    assert!(total > 0);
+    assert!((0..=total).contains(&memory_quantity(FREE_MEMORY, snapshot).unwrap()));
+    assert!((0..=swap).contains(&memory_quantity(FREE_SWAP, snapshot).unwrap()));
+    let info = nix::sys::sysinfo::sysinfo().unwrap();
+    assert_eq!(total as u64, info.ram_total());
+    assert_eq!(swap as u64, info.swap_total());
 }

@@ -691,6 +691,9 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
             ]);
             if builtin == TEMPORAL {
                 Vec::new()
+            } else if builtin == ChronoLocalDateTime {
+                crate::wasm::bytecode::zoned_date_time::validate_local_adjustment(2, linker, &mut code)?;
+                vec![PAYLOAD]
             } else {
                 linker.checked_cast(class, 2, &mut code);
                 vec![PAYLOAD]

@@ -6,7 +6,8 @@ use crate::wasm::archive_runtime::chrono::Field as ChronoField;
 mod accessor;
 mod builder;
 mod extensions;
-pub use extensions::localized_skeleton;
+mod skeleton;
+pub use skeleton::{localized_skeleton, validate_skeleton};
 use extensions::Directive;
 pub(super) mod calendar_date;
 mod day_period;
@@ -136,6 +137,7 @@ pub enum RenderStep {
     },
     CalendarLabels,
     Week(week::Field, bool, bool),
+    Quarter(bool),
     Error(String, bool),
     Done(Vec<u16>),
 }
@@ -526,6 +528,7 @@ impl Pattern {
             RenderStep::Field(..)
             | RenderStep::CalendarField { .. }
             | RenderStep::Week(..)
+            | RenderStep::Quarter(..)
             | RenderStep::CalendarLabels => Err(("Unsupported field: TemporalField".into(), true)),
         }
     }
@@ -607,6 +610,14 @@ impl Pattern {
                         | Part::Number(Selector::Custom(slot), _) => {
                             let Some(value) = reply.take() else {
                                 return RenderStep::Field(*slot, !checkpoints.is_empty());
+                            };
+                            value
+                        }
+                        Part::Quarter(..) if accessor => {
+                            // A partial accessor may expose QuarterOfYear directly,
+                            // without exposing any of the constituent date fields.
+                            let Some(value) = reply.take() else {
+                                return RenderStep::Quarter(!checkpoints.is_empty());
                             };
                             value
                         }
@@ -847,6 +858,7 @@ impl Pattern {
                         if let Part::Extra(Directive::Pad(width, _)) = part {
                             state.pad_end = Some(parser.position + width);
                         }
+                        let content_start = parser.position;
                         part.read(
                             &mut parser,
                             &mut state.fields,
@@ -857,7 +869,7 @@ impl Pattern {
                             release,
                         )?;
                         if end.is_some_and(|end| !state.fields.lenient && parser.position != end) {
-                            return Err(ParseError::syntax(parser.position));
+                            return Err(ParseError::syntax(content_start));
                         }
                         Ok(())
                     })();
@@ -972,7 +984,9 @@ impl Part {
             Part::IsoOffset { .. } => ChronoField::OffsetSeconds,
             Part::Number(Selector::ModifiedJulianDay, _) => ChronoField::EpochDay,
             Part::Field(field, _) => field.attributes().1?,
-            Part::Number(Selector::Standard(f), _) | Part::Lookup(Selector::Standard(f), _) => *f,
+            Part::Number(Selector::Standard(f), _)
+            | Part::Extra(Directive::Reduced(f, ..))
+            | Part::Lookup(Selector::Standard(f), _) => *f,
             _ => return None,
         };
         Some(field)
@@ -998,7 +1012,7 @@ impl Part {
                 return Ok(());
             }
             Part::Quarter(width, _) => {
-                let quarter = remaining.quarter.or_else(|| {
+                let quarter = custom.or(remaining.quarter).or_else(|| {
                     if available & (CALENDAR | APPLICATION | YEAR_ONLY) != 0 {
                         return None;
                     }
@@ -1019,7 +1033,7 @@ impl Part {
                 }
                 return Ok(());
             }
-            Part::Extra(d) => return d.render(output,value,available,remaining,zone,names,release),
+            Part::Extra(d) => return d.render(output, value, available, remaining, zone, names, release, custom),
             Part::Insensitive(_) | Part::Boundary => return Ok(()),
             Part::Lookup(field, table) => {
                 table.format(
@@ -1333,7 +1347,13 @@ impl Part {
             }
             Part::Invalid(message) => return Err(ParseError::invalid(message.clone())),
             Part::Quarter(width, _) => {
-                let quarter = if *width >= 3 {
+                let quarter = if *width >= 3 && fields.lenient {
+                    lenient_text(
+                        parser, insensitive,
+                        [3, 4, 5].map(|width| &names.quarters(width)[..]),
+                        |index| index as i64 + 1,
+                    )?
+                } else if *width >= 3 {
                     parse_name(parser, names.quarters(*width), insensitive)? as i64 + 1
                 } else {
                     let max = if *width == 2 { 2 } else { 19 };
@@ -1429,6 +1449,8 @@ impl Part {
                     } else {
                         parse_name(parser, &options, insensitive)? as i64
                     }
+                } else if fields.calendar == 0 && fields.lenient {
+                    lenient_text(parser, insensitive, names.eras, |index| index as i64)?
                 } else if fields.calendar == 0 && standalone {
                     read_year(parser, following, 1, 19, release)?
                 } else if fields.calendar == 0 {
@@ -1453,8 +1475,13 @@ impl Part {
                 set(&mut fields.era, era, first)?;
             }
             Field::Year(era) => {
-                let year = read_year(parser, following, width, 10, release)?;
-                let year = if width == 2 {
+                let year = if fields.lenient && width == 2 {
+                    let max = reserved_width(parser, following, 1, 9, release);
+                    parser.number(1, max)?
+                } else {
+                    read_year(parser, following, width, 10, release)?
+                };
+                let year = if width == 2 && parser.position - first == 2 {
                     // Reduced years use 2000-01-01 converted to the effective
                     // calendar, including its then-current year of era.
                     let base = if fields.calendar == 0 || fields.calendar & APPLICATION != 0 {
@@ -1496,7 +1523,13 @@ impl Part {
                 };
                 // Non-ISO text iterators require unambiguous labels. A
                 // duplicated narrow month switches the parser to numbers.
-                let month = if fields.calendar & APPLICATION != 0 && duplicate_labels(values) {
+                let month = if fields.lenient && text_calendar(fields.calendar) != HIJRAH {
+                    lenient_text(
+                        parser, insensitive,
+                        TEXT_STYLES.map(|(standalone, width)| names.months(standalone, width)),
+                        |index| index as i64 + 1,
+                    )?
+                } else if fields.calendar & APPLICATION != 0 && duplicate_labels(values) {
                     read_year(parser, following, 1, 19, release)?
                 } else {
                     (parse_name(parser, values, insensitive)? + 1) as i64
@@ -1504,8 +1537,16 @@ impl Part {
                 set(&mut fields.month, month, first)?;
             }
             Field::Weekday(standalone) => {
-                let values = names.weekdays(standalone, width);
-                let weekday = ((parse_name(parser, values, insensitive)? + 5) % 7 + 1) as i64;
+                let iso_day = |index: usize| ((index + 5) % 7 + 1) as i64;
+                let weekday = if fields.lenient {
+                    lenient_text(
+                        parser, insensitive,
+                        TEXT_STYLES.map(|(standalone, width)| names.weekdays(standalone, width)),
+                        iso_day,
+                    )?
+                } else {
+                    iso_day(parse_name(parser, names.weekdays(standalone, width), insensitive)?)
+                };
                 set(&mut fields.weekday, weekday, first)?;
             }
             Field::Period => {
@@ -1513,7 +1554,11 @@ impl Part {
                 fields.period = Some(periods.parse(parser, width, insensitive)?);
             }
             Field::AmPm => {
-                let half_day = parse_name(parser, names.am_pm, insensitive)? as i64;
+                let half_day = if fields.lenient {
+                    lenient_text(parser, insensitive, [names.am_pm], |index| index as i64)?
+                } else {
+                    parse_name(parser, names.am_pm, insensitive)? as i64
+                };
                 set(&mut fields.am_pm, half_day, first)?;
             }
             Field::Month(_)
@@ -1899,6 +1944,30 @@ fn duplicate_labels(options: &[&str]) -> bool {
         .any(|(i, name)| !name.is_empty() && options[..i].contains(name))
 }
 
+const TEXT_STYLES: [(bool, usize); 6] = [
+    (false, 4), (true, 4), (false, 3), (true, 3), (false, 5), (true, 5),
+];
+
+// parseLenient accepts every text style, longest match first. Only fall
+// back to a number if no label matched (including narrow numeric labels).
+fn lenient_text<'a>(
+    parser: &mut Parser<'_>,
+    insensitive: bool,
+    styles: impl IntoIterator<Item = &'a [&'a str]>,
+    value: impl Fn(usize) -> i64,
+) -> Result<i64, ParseError> {
+    let input = &parser.text[parser.position..];
+    if let Some((index, len)) = styles.into_iter()
+        .flat_map(|labels| labels.iter().enumerate())
+        .filter_map(|(index, label)| Some((index, match_label(input, label, insensitive)?)))
+        .max_by_key(|&(_, len)| len)
+    {
+        parser.position += len;
+        return Ok(value(index));
+    }
+    builder::text_number(parser)
+}
+
 fn parse_name(
     parser: &mut Parser<'_>,
     options: &[&str],
@@ -1945,6 +2014,7 @@ struct Parsed {
     lenient: bool,
     leap_second: bool,
     reduced: [bool; 2],
+    reduced_years: [Option<(i64, i64, i64)>; 2],
     calendar: i32,
     parsed_chronology: Option<i32>,
     week: Option<localized_week::Input>,

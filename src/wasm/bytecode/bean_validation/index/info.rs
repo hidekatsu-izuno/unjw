@@ -81,7 +81,8 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
 
 fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
     nonnull_with(1, ILLEGAL, l, c);
-    let (registry, _, beans) = plan(l)?;
+    let (registry, _, beans, hierarchy) = plan_with_hierarchy(l)?;
+    let getters = hierarchy.getter_types(&beans);
     registry.check_declarations(1, l, c)?;
     let assigned = virtual_call(
         Builtin::Class,
@@ -165,18 +166,30 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             collection(J(C::LinkedHashSet), CONVERSIONS, l, c)?;
             collection(J(C::LinkedHashSet), CHILDREN, l, c)?;
             collection(J(C::LinkedHashMap), ARGS, l, c)?;
-            let ty = if let Some(p) = Primitive::of(m.ty.as_bytes()[0]) {
-                l.primitive_mirror(p).1
-            } else {
-                let ty = l.classes.load(
-                    m.ty.strip_prefix('L')
-                        .and_then(|s| s.strip_suffix(';'))
-                        .unwrap_or(&m.ty),
-                )?;
-                l.class_mirror(ty).1
+            let overrides = match &m.source {
+                Source::Getter(method, false) => getters.get(method),
+                _ => None,
             };
+            if let Some(types) = overrides {
+                c.push(W::Block(BlockType::Result(PAYLOAD)));
+                for &(_, child, result) in types {
+                    let receiver = l.classes.load(child)?;
+                    c.extend([
+                        W::Call(l.class_mirror(receiver).1),
+                        W::LocalGet(1),
+                        W::Call(assigned),
+                        W::If(EMPTY),
+                        W::Call(executable::mirror(result, l)?),
+                        W::Br(1),
+                        W::End,
+                    ]);
+                }
+            }
+            c.push(W::Call(executable::mirror(&m.ty, l)?));
+            if overrides.is_some() {
+                c.push(W::End);
+            }
             c.extend([
-                W::Call(ty),
                 W::LocalGet(DIRECT),
                 W::Call(name),
                 W::I32Const(0),
@@ -459,7 +472,8 @@ fn attach<R: Read + Seek>(
                         c.push(W::If(EMPTY));
                     }
                     field(owner_type, 1, NODE, c);
-                    descriptor_id(registry, a, l, c)?;
+                    let descriptor = a.executable_descriptor(annotations, registry.executable);
+                    descriptor_id(registry, descriptor, l, c)?;
                     c.extend([
                         W::Call(lookup),
                         W::LocalTee(RULE),

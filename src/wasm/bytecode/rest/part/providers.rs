@@ -42,6 +42,26 @@ pub(in crate::wasm::bytecode::rest) fn enabled<R: Read + Seek>(
 ) -> bool {
     !annotated(if read { READER } else { WRITER }, l).is_empty()
 }
+// Servlet requests use the selected Application. Standalone EntityPart
+// builders retain independent annotation discovery in the same deployment.
+pub(in crate::wasm::bytecode::rest) fn servlet_writers<R: Read + Seek>(l: &mut Linker<R>) -> bool {
+    match l.classes.rest_providers() {
+        Some(contracts) => contracts.contains_key(WRITER),
+        None => enabled(false, l),
+    }
+}
+
+pub(in crate::wasm::bytecode::rest) fn servlet_kind<R: Read + Seek>(
+    kind: i32,
+    l: &Linker<R>,
+) -> i32 {
+    if l.classes.rest_providers().is_some() {
+        kind + 3
+    } else {
+        kind
+    }
+}
+
 pub(in crate::wasm::bytecode::rest) fn factory<R: Read + Seek>(
     id: u32,
     l: &mut Linker<R>,
@@ -51,7 +71,20 @@ pub(in crate::wasm::bytecode::rest) fn factory<R: Read + Seek>(
     let (list, init) = constructor(id, builtin("java/util/ArrayList"), "()V", l)?;
     // 0 writer, 1 reader, 2 parameter converter. A class implementing
     // several contracts shares the instance regardless of lookup order.
-    for (kind, contract) in [(2, server::converters::PROVIDER), (1, READER), (0, WRITER)] {
+    let contracts = [(2, server::converters::PROVIDER), (1, READER), (0, WRITER)];
+    let mut selections = Vec::new();
+    if let Some(explicit) = l.classes.rest_providers() {
+        for (kind, contract) in contracts {
+            selections.push((
+                kind + 3,
+                explicit.get(contract).cloned().unwrap_or_default(),
+            ));
+        }
+    }
+    for (kind, contract) in contracts {
+        selections.push((kind, annotated(contract, l)));
+    }
+    for (kind, names) in selections {
         if kind != 0 {
             c.extend([LocalGet(0), I32Const(kind), I32Eq, If(E)]);
         }
@@ -64,7 +97,7 @@ pub(in crate::wasm::bytecode::rest) fn factory<R: Read + Seek>(
             LocalTee(1),
             Call(init),
         ]);
-        for name in annotated(contract, l) {
+        for name in names {
             let class = l.classes.load(&name)?;
             let slot = *instances
                 .entry(name)
@@ -117,7 +150,7 @@ pub(super) fn write<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) ->
         LocalSet(5),
         End,
     ]);
-    write_selected(id, l, c)?;
+    write_selected(id, false, l, c)?;
     // Reuse the builder's defensive list copies after applying writer edits.
     multivalued::header_map(id, 2, l, c)?;
     c.extend([
@@ -144,12 +177,13 @@ pub(super) fn write<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) ->
 // in slots 3..5. Leave an open if so each caller can supply its fallback.
 pub(in crate::wasm::bytecode::rest) fn write_selected<R: Read + Seek>(
     id: u32,
+    servlet: bool,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
     let annotations = l.classes.load(ANNS)?;
     c.extend([
-        I32Const(0),
+        I32Const(if servlet { servlet_kind(0, l) } else { 0 }),
         Call(static_call(
             id,
             builtin(SETTINGS),

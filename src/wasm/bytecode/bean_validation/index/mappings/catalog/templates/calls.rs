@@ -1,7 +1,7 @@
 //! Link XML names from the same invocation of a helper. The resulting
 //! templates are candidates only and never replace the application's code.
 use super::*;
-mod builder;
+pub(super) mod builder;
 pub(super) mod formatted;
 mod locals;
 mod replace;
@@ -39,6 +39,9 @@ struct Operand<'a> {
 }
 impl Operand<'_> {
     fn binding(self, locals: &Locals) -> Option<Binding> {
+        if numeric_inputs(self.op).is_some() {
+            return Some(Binding::Unknown);
+        }
         let value = locals.value(self.op)?;
         Some(match self.accessor {
             Some(accessor) => value.class_name(accessor),
@@ -54,24 +57,271 @@ fn class_accessor(method: &MethodRef) -> bool {
         )
         && method.descriptor == "()Ljava/lang/String;"
 }
+
+fn before_loader(ops: &[(usize, Op)]) -> Option<&[(usize, Op)]> {
+    let ((_, loader), rest) = ops.split_last()?;
+    match loader {
+        Op::Load(..) | Op::Null => Some(rest),
+        Op::Call {
+            kind: decode::CallKind::Virtual,
+            method,
+            ..
+        } if method.class == "java/lang/Class"
+            && method.name == "getClassLoader"
+            && method.descriptor == "()Ljava/lang/ClassLoader;" =>
+        {
+            let ((_, Op::ClassLiteral { .. } | Op::Load(..)), rest) = rest.split_last()? else {
+                return None;
+            };
+            Some(rest)
+        }
+        Op::Call {
+            kind: decode::CallKind::Virtual,
+            method,
+            ..
+        } if method.class == "java/lang/Thread"
+            && method.name == "getContextClassLoader"
+            && method.descriptor == "()Ljava/lang/ClassLoader;" =>
+        {
+            let ((_, thread), rest) = rest.split_last()?;
+            match thread {
+                Op::Load(..) => Some(rest),
+                Op::Call {
+                    kind: decode::CallKind::Static,
+                    method,
+                    ..
+                } if method.class == "java/lang/Thread"
+                    && method.name == "currentThread"
+                    && method.descriptor == "()Ljava/lang/Thread;" =>
+                {
+                    Some(rest)
+                }
+                _ => None,
+            }
+        }
+        Op::Call {
+            kind: decode::CallKind::Static,
+            method,
+            ..
+        } if method.class == "java/lang/ClassLoader"
+            && method.name == "getSystemClassLoader"
+            && method.descriptor == "()Ljava/lang/ClassLoader;" =>
+        {
+            Some(rest)
+        }
+        _ => None,
+    }
+}
+
+// Keep module lookups separate from class-loader calls. Only the binary
+// name supplies a candidate. The target module still has to match at runtime.
+fn before_module(ops: &[(usize, Op)]) -> Option<&[(usize, Op)]> {
+    let ((_, module), rest) = ops.split_last()?;
+    match module {
+        Op::Load(..) => Some(rest),
+        Op::Call {
+            kind: decode::CallKind::Virtual,
+            method,
+            ..
+        } if method.descriptor == "()Ljava/lang/Module;" => {
+            match (method.class.as_str(), method.name.as_str()) {
+                ("java/lang/Class", "getModule") => {
+                    let ((_, Op::ClassLiteral { .. } | Op::Load(..)), rest) = rest.split_last()?
+                    else {
+                        return None;
+                    };
+                    Some(rest)
+                }
+                ("java/lang/ClassLoader", "getUnnamedModule") => before_loader(rest),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+// A successful lookup can supply its binary-name argument as a candidate.
+// Consume only known stack shapes. Class loader checks, initialization and
+// exceptions still occur at the original point in the guest program.
+fn lookup_name<'a>(ops: &mut &'a [(usize, Op)], op: &'a Op) -> Option<&'a Op> {
+    use crate::java::classfile::Number;
+    use decode::CallKind::{Static, Virtual};
+    // Successful casts and null checks preserve the value. Leave the checks
+    // in the application and only step over known single-instruction extras.
+    let mut op = op;
+    loop {
+        match op {
+            Op::Cast { test: false, .. } => {}
+            Op::Call {
+                kind: Virtual,
+                method,
+                ..
+            } if method.class == "java/lang/Class"
+                && method.name == "asSubclass"
+                && method.descriptor == "(Ljava/lang/Class;)Ljava/lang/Class;" =>
+            {
+                let ((_, Op::ClassLiteral { .. } | Op::Load(..)), rest) = ops.split_last()? else {
+                    return None;
+                };
+                *ops = rest;
+            }
+            Op::Call {
+                kind: Static,
+                method,
+                ..
+            } if method.class == "java/util/Objects" && method.name == "requireNonNull" => {
+                match method.descriptor.as_str() {
+                    "(Ljava/lang/Object;)Ljava/lang/Object;" => {}
+                    "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;" => {
+                        let ((_, Op::String(_) | Op::Load(..) | Op::Null), rest) =
+                            ops.split_last()?
+                        else {
+                            return None;
+                        };
+                        *ops = rest;
+                    }
+                    _ => return None,
+                }
+            }
+            _ => break,
+        }
+        let ((_, value), rest) = ops.split_last()?;
+        *ops = rest;
+        op = value;
+    }
+    let Op::Call { kind, method, .. } = op else {
+        return Some(op);
+    };
+    enum Prefix {
+        None,
+        Loader,
+        Module,
+    }
+    let (rest, prefix) = match (
+        kind,
+        method.class.as_str(),
+        method.name.as_str(),
+        method.descriptor.as_str(),
+    ) {
+        (Static, "java/lang/Class", "forName", "(Ljava/lang/String;)Ljava/lang/Class;") => {
+            (*ops, Prefix::None)
+        }
+        (
+            Static,
+            "java/lang/Class",
+            "forName",
+            "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;",
+        ) => {
+            let ((_, Op::Constant(Number::Int(0 | 1)) | Op::Load(..)), rest) =
+                before_loader(ops)?.split_last()?
+            else {
+                return None;
+            };
+            (rest, Prefix::None)
+        }
+        (
+            Static,
+            "java/lang/Class",
+            "forName",
+            "(Ljava/lang/Module;Ljava/lang/String;)Ljava/lang/Class;",
+        ) => (*ops, Prefix::Module),
+        (
+            Virtual,
+            "java/lang/ClassLoader",
+            "loadClass",
+            "(Ljava/lang/String;)Ljava/lang/Class;",
+        ) => (*ops, Prefix::Loader),
+        _ => return Some(op),
+    };
+    let ((_, name @ (Op::Load(..) | Op::String(_))), rest) = rest.split_last()? else {
+        return None;
+    };
+    *ops = match prefix {
+        Prefix::None => rest,
+        Prefix::Loader => before_loader(rest)?,
+        Prefix::Module => before_module(rest)?,
+    };
+    Some(name)
+}
+
+// Count JVM values, not slots. A long bound is one argument even when
+// its computation takes several instructions. Never evaluate the expression.
+fn numeric_inputs(op: &Op) -> Option<usize> {
+    match op {
+        Op::Numeric { right, .. } => Some(1 + usize::from(right.is_some())),
+        Op::Divide { .. } | Op::Compare(..) => Some(2),
+        Op::ArrayLength => Some(1),
+        _ => None,
+    }
+}
+
+// A package-relative resource name is evaluated on top of its Class
+// receiver. Only skip expressions whose entire stack footprint is known.
+pub(super) fn before_arguments(mut ops: &[(usize, Op)], count: usize) -> Option<&[(usize, Op)]> {
+    for _ in 0..count {
+        let value = operand(&mut ops)?;
+        if numeric_inputs(value.op).is_none()
+            && !matches!(
+                value.op,
+                Op::Load(..)
+                    | Op::Constant(_)
+                    | Op::String(_)
+                    | Op::ClassLiteral { .. }
+                    | Op::Field {
+                        is_static: true,
+                        write: false,
+                        ..
+                    }
+            )
+        {
+            return None;
+        }
+    }
+    Some(ops)
+}
+
 fn operand<'a>(ops: &mut &'a [(usize, Op)]) -> Option<Operand<'a>> {
     let ((_, op), rest) = ops.split_last()?;
     *ops = rest;
-    if let Op::Call { method, .. } = op
+    if let Some(mut needed) = numeric_inputs(op) {
+        while needed != 0 {
+            let ((_, part), rest) = ops.split_last()?;
+            *ops = rest;
+            needed -= 1;
+            if !matches!(
+                part,
+                Op::Constant(_)
+                    | Op::Load(..)
+                    | Op::Field {
+                        is_static: true,
+                        write: false,
+                        ..
+                    }
+            ) {
+                needed += numeric_inputs(part)?;
+            }
+        }
+    }
+    let (op, accessor) = if let Op::Call { method, .. } = op
         && class_accessor(method)
     {
         let ((_, receiver), rest) = ops.split_last()?;
         *ops = rest;
-        return Some(Operand {
-            op: receiver,
-            accessor: match method.name.as_str() {
+        (
+            receiver,
+            match method.name.as_str() {
                 "getSimpleName" => Some(Accessor::Simple),
                 "getTypeName" => Some(Accessor::Type),
                 _ => None,
             },
-        });
-    }
-    Some(Operand { op, accessor: None })
+        )
+    } else {
+        (op, None)
+    };
+    Some(Operand {
+        op: lookup_name(ops, op)?,
+        accessor,
+    })
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -152,7 +402,7 @@ fn template(
     release: u16,
 ) -> Option<Template> {
     let recipe = super::recipe(file, id, release)?;
-    if !recipe.contains("<constraint-mappings") || recipe.contains('\u{2}') {
+    if !mapping_literal(&recipe) || recipe.contains('\u{2}') {
         return None;
     }
     compile(locals, recipe, || operand(&mut ops))
@@ -170,7 +420,9 @@ fn compile<'a>(
         let (prefix, tail) = (&recipe[..at], &recipe[at + 1..]);
         let op = next()?;
         if let Some(number) = placeholder(prefix, tail) {
-            if !matches!(op.op, Op::Load(..) | Op::Constant(_) | Op::String(_)) {
+            if numeric_inputs(op.op).is_none()
+                && !matches!(op.op, Op::Load(..) | Op::Constant(_) | Op::String(_))
+            {
                 return None;
             }
             args.push(Argument::Placeholder(number));
@@ -221,7 +473,7 @@ fn compile<'a>(
 }
 
 impl Name {
-    fn accepts(self, name: &str) -> bool {
+    pub(super) fn accepts(self, name: &str) -> bool {
         match self {
             Name::Parameter => parameter_name(name),
             Name::Element | Name::ShortConstraint => !name.contains('.') && valid_name(name),
@@ -238,6 +490,11 @@ impl Template {
             let suffix = pieces.next()?;
             match arg {
                 Argument::Literal(value) => xml.push_str(value),
+                Argument::ClassName(i, Accessor::Type, Some(Name::Parameter))
+                    if from_call && matches!(values[*i], Binding::Unknown | Binding::Result(_)) =>
+                {
+                    xml.push('\u{1}');
+                }
                 Argument::ClassName(i, accessor, kind) => {
                     let name = accessor.resolve(values[*i].text()?)?;
                     if kind.is_some_and(|k| !k.accepts(&name)) {
@@ -245,7 +502,7 @@ impl Template {
                     }
                     xml.push_str(&name);
                 }
-                Argument::Name(i, Name::Member)
+                Argument::Name(i, Name::Member | Name::Parameter)
                     if from_call && matches!(values[*i], Binding::Unknown | Binding::Result(_)) =>
                 {
                     // Keep an unresolved member only after binding its owner
@@ -350,12 +607,14 @@ impl Call {
 
 type Calls = HashMap<MethodRef, Vec<Call>>;
 
-pub(in super::super) fn trace_calls(
+pub(in super::super) fn trace_calls<R: Read + Seek>(
     files: &BTreeMap<String, std::rc::Rc<ClassFile>>,
     sources: &BTreeMap<String, Source>,
-    release: u16,
+    l: &mut Linker<R>,
+    constants: &mut super::super::suppliers::ClassConstants,
     out: &mut BTreeSet<String>,
 ) {
+    let release = l.classes.target_release();
     let mut edges = Calls::new();
     let mut templates = HashMap::<MethodRef, Vec<Template>>::new();
     for (name, file) in files {
@@ -370,13 +629,29 @@ pub(in super::super) fn trace_calls(
             let mut returned = HashMap::<usize, (Origin, Option<usize>)>::new();
             let mut literals = Vec::new();
             for (i, (pc, op)) in ops.iter().enumerate() {
+                let constant = match op {
+                    Op::Field { field, .. } if !locals.constants.contains_key(field) => {
+                        constants.read(op, l).map(|name| (field, name))
+                    }
+                    Op::Call {
+                        kind: decode::CallKind::Static,
+                        method,
+                        ..
+                    } if !locals.constants.contains_key(method) => {
+                        constants.getter(method, l).map(|name| (method, name))
+                    }
+                    _ => None,
+                };
+                if let Some((key, name)) = constant {
+                    locals.constants.insert(key.clone(), name.replace('/', "."));
+                }
                 let before = locals.before(&ops, i);
                 if let Op::Call { method: target, .. } = op
                     && Edit::applies(target)
                     && let Some((receiver, edit)) = Edit::read(file, release, &locals, before)
                 {
                     let source = match receiver {
-                        Binding::Literal(xml) if xml.contains("<constraint-mappings") => {
+                        Binding::Literal(xml) if mapping_literal(&xml) => {
                             literals.push((xml, Edits::default(), false));
                             Some((Origin::Literal(literals.len() - 1), None))
                         }
@@ -399,12 +674,13 @@ pub(in super::super) fn trace_calls(
                             let Binding::Literal(recipe) = locals.value(value)? else {
                                 return None;
                             };
-                            (recipe.contains("<constraint-mappings") && !recipe.contains('\u{1}'))
-                                .then_some(Template {
+                            (mapping_literal(&recipe) && !recipe.contains('\u{1}')).then_some(
+                                Template {
                                     recipe,
                                     args: Vec::new(),
                                     arity: locals.arity,
-                                })
+                                },
+                            )
                         })
                     }
                     Op::InvokeDynamic(id) => template(file, &locals, before, *id, release),

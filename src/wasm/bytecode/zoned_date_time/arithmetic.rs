@@ -332,6 +332,23 @@ pub(super) fn validate_result<R: Read + Seek>(
     validate_chronology(Chrono.builtin(), ChronoImpl.builtin(), temp, linker, code)
 }
 
+// The interface return type alone cannot distinguish two calendars
+// backed by ChronoLocalDateTimeImpl.
+pub(in crate::wasm::bytecode) fn validate_local_adjustment<R: Read + Seek>(
+    temp: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let api = Builtin::ChronoLocalDateTime;
+    code.extend([
+        W::LocalSet(temp),
+        W::LocalGet(0),
+        W::Call(virtual_call(api, "getChronology", "()Ljava/time/chrono/Chronology;", linker)?),
+        W::LocalGet(temp),
+    ]);
+    validate_chronology(api, local_date::Class::ChronoStamp.builtin(), temp, linker, code)
+}
+
 // Consumes the expected chronology and the candidate temporal. Local 0 is
 // scratch space after the caller has finished using the original receiver.
 pub(in crate::wasm::bytecode) fn validate_chronology<R: Read + Seek>(

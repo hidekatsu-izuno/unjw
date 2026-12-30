@@ -1,12 +1,30 @@
 //! Builder operations with no direct pattern-letter equivalent.
 use super::*;
 
+#[derive(Clone, Copy)]
+pub(super) enum ReducedBase {
+    Value(i64),
+    EpochDay(i64),
+}
+
+impl ReducedBase {
+    fn value(self, field: ChronoField, calendar: i32, release: i32) -> Option<i64> {
+        match self {
+            Self::Value(n) => Some(n),
+            Self::EpochDay(day) => builder::chrono_value(
+                DateTime { seconds: day * 86_400, nanos: 0, offset: 0 },
+                DATE | (calendar & CALENDAR), field, release,
+            ),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(super) enum Directive {
     Strict(bool),
     Pad(usize, u16),
     Default(ChronoField, i64),
-    Reduced(ChronoField, usize, usize, i64),
+    Reduced(ChronoField, usize, usize, ReducedBase),
     Chronology(i32),
     Offset(String, String, bool),
     Localized(Option<usize>, String, Box<Pattern>),
@@ -38,7 +56,7 @@ impl Pattern {
                 Pad(a as usize, b as u16)
             }
             2 => Default(chrono()?, value),
-            3 => {
+            3 | 15 => {
                 if !(1..=10).contains(&a) {
                     return Err(format!(
                         "The minWidth must be from 1 to 10 inclusive but was {a}"
@@ -56,10 +74,15 @@ impl Pattern {
                 }
                 let field = chrono()?;
                 let [min, _, _, max] = field.range(25).0;
-                if !(min..=max).contains(&value) {
+                if operation == 3 && !(min..=max).contains(&value) {
                     return Err("The base value must be within the range of the field".into());
                 }
-                Reduced(field, a as usize, b as usize, value)
+                let base = if operation == 15 {
+                    ReducedBase::EpochDay(value)
+                } else {
+                    ReducedBase::Value(value)
+                };
+                Reduced(field, a as usize, b as usize, base)
             }
             4 => Chronology(a),
             5 => {
@@ -133,7 +156,7 @@ impl Pattern {
                 Localized(Some(index as usize), String::new(), Box::default())
             }
             13 => {
-                localized_skeleton(&first, "en")?;
+                validate_skeleton(&first)?;
                 Localized(None, first, Box::default())
             }
             _ => return Err("Unknown date-time builder operation".into()),
@@ -145,12 +168,19 @@ impl Pattern {
     pub fn bind_styles(&mut self, styles: &[&str], locale: &str) {
         for part in &mut self.parts {
             if let Part::Extra(Directive::Localized(index, template, layout)) = part {
-                let text = if let Some(i) = index {
-                    styles.get(*i).copied().unwrap_or_default().to_string()
+                **layout = if let Some(i) = index {
+                    Self::localized(styles.get(*i).copied().unwrap_or_default())
                 } else {
-                    localized_skeleton(template, locale).unwrap_or_default()
+                    // A valid template can be unavailable in this locale.
+                    // Defer the error until use so withLocale can still rebind it.
+                    match localized_skeleton(template, locale) {
+                        Ok(text) => Self::localized(&text),
+                        Err(error) => Self {
+                            parts: vec![Part::Invalid(error)],
+                            ..Self::default()
+                        },
+                    }
                 };
-                **layout = Self::localized(&text);
             }
         }
     }
@@ -159,151 +189,6 @@ impl Pattern {
             .iter()
             .any(|p| matches!(p, Part::Extra(Directive::Localized(..))))
     }
-}
-
-pub fn localized_skeleton(template: &str, locale: &str) -> Result<String, String> {
-    let mut year = 0;
-    let mut quarter = 0;
-    let mut week = 0;
-    let mut period = 0;
-    let mut month = 0;
-    let mut day = 0;
-    let mut weekday = 0;
-    let mut hour = None;
-    let mut minute = 0;
-    let mut second = 0;
-    let mut zone = 0;
-    let mut era = 0;
-    let mut input = template.chars().peekable();
-    let mut previous = None;
-    while let Some(letter) = input.next() {
-        let category = match letter {
-            'C' | 'H' | 'h' => 'j',
-            'v' => 'z',
-            other => other,
-        };
-        let rank = "GyQMwEdBjmsz"
-            .find(category)
-            .ok_or_else(|| format!("Requested template is invalid: {template}"))?;
-        if previous.is_some_and(|i| rank <= i) {
-            return Err(format!("Requested template is invalid: {template}"));
-        }
-        previous = Some(rank);
-        let mut width = 1;
-        while input.peek() == Some(&letter) {
-            width += 1;
-            input.next();
-        }
-        match letter {
-            'G' if width <= 5 => era = width,
-            'Q' if width <= 5 => quarter = width,
-            'w' => week = width.min(2),
-            'B' if width <= 5 => period = width,
-            'y' => year = width,
-            'M' if width <= 5 => month = width,
-            'd' if width <= 2 => day = width,
-            'E' if width <= 5 => weekday = width,
-            'j' | 'H' | 'h' | 'C' if width <= 2 => hour = Some(letter),
-            'm' if width <= 2 => minute = width,
-            's' if width <= 2 => second = width,
-            'z' | 'v' if width <= 4 => zone = width,
-            _ => return Err(format!("Requested template is invalid: {template}")),
-        }
-    }
-    let us = locale.starts_with("en") && !locale.contains("GB") && !locale.contains("AU");
-    let east = locale.starts_with("ja") || locale.starts_with("zh");
-    let mut parts = Vec::new();
-    let mut result = String::new();
-    if weekday > 0 && !east {
-        result.push_str(if weekday >= 4 { "EEEE" } else { "EEE" });
-        if year + month + day != 0 {
-            result.push_str(", ")
-        }
-    }
-    let y = if year == 2 { "yy" } else { "y" };
-    let d = if day == 2 { "dd" } else { "d" };
-    let m = "M".repeat(month);
-    if east && month >= 3 {
-        if year > 0 {
-            result.push_str(y);
-            result.push('年')
-        }
-        result.push_str("M月");
-        if day > 0 {
-            result.push_str("d日")
-        }
-    } else {
-        if east && year > 0 {
-            parts.push(y)
-        }
-        if !us && !east && day > 0 {
-            parts.push(d)
-        }
-        if month > 0 {
-            parts.push(&m)
-        }
-        if (us || east) && day > 0 {
-            parts.push(d)
-        }
-        if !east && year > 0 {
-            parts.push(y)
-        }
-        result.push_str(&parts.join(if month >= 3 { " " } else { "/" }));
-        if us && month >= 3 && day > 0 && year > 0 {
-            result.insert(result.len() - y.len() - 1, ',')
-        }
-    }
-    if quarter > 0 {
-        result.push_str(&"Q".repeat(quarter));
-    }
-    if week > 0 {
-        result.push_str(&"w".repeat(week));
-    }
-    if era > 0 {
-        result.push_str(" G")
-    }
-    if east && weekday > 0 {
-        result.push_str(if weekday >= 4 { "EEEE" } else { "(EEE)" })
-    }
-    let mut time = Vec::new();
-    let ampm = hour == Some('h') || matches!(hour, Some('j' | 'C')) && us;
-    if hour.is_some() {
-        time.push(if ampm {
-            "h"
-        } else if east {
-            "H"
-        } else {
-            "HH"
-        })
-    }
-    if minute > 0 {
-        time.push("mm")
-    }
-    if second > 0 {
-        time.push("ss")
-    }
-    if !time.is_empty() {
-        if !result.is_empty() {
-            result.push_str(if us { ", " } else { " " })
-        }
-        result.push_str(&time.join(":"));
-        if ampm && period == 0 {
-            result.push_str(" a")
-        }
-    }
-    if period > 0 {
-        if !result.is_empty() {
-            result.push(' ')
-        }
-        result.push_str(if period >= 4 { "BBBB" } else { "B" })
-    }
-    if zone > 0 {
-        result.push_str(if zone >= 4 { " zzzz" } else { " z" })
-    }
-    if result.is_empty() {
-        return Err("Requested template is invalid".into());
-    }
-    Ok(result)
 }
 
 fn chronology<'a>(mask: i32, style: i32, names: &Names<'a>) -> &'a str {
@@ -337,6 +222,7 @@ impl Directive {
         zone: Option<&str>,
         names: &Names<'_>,
         release: i32,
+        custom: Option<i64>,
     ) -> Result<(), (String, bool)> {
         use Directive::*;
         match self {
@@ -372,11 +258,13 @@ impl Directive {
                     dt,
                     available,
                     release,
-                    None,
+                    custom,
                     &remaining.chrono,
                 )?;
                 let power = 10_i64.pow(*width as u32);
-                let modulus = if n >= *base && n < base.saturating_add(power) {
+                let base = base.value(*f, available, release)
+                    .ok_or_else(|| (format!("Unsupported field: {}", f.label()), true))?;
+                let modulus = if n >= base && n < base.saturating_add(power) {
                     power
                 } else {
                     10_i64.pow(*max as u32)
@@ -444,6 +332,9 @@ impl Directive {
         match self {
             Strict(strict) => fields.lenient = !*strict,
             Pad(width, pad) => {
+                if !fields.lenient && parser.text.len() - start < *width {
+                    return Err(ParseError::syntax(start));
+                }
                 while parser.position - start < *width
                     && parser.text.get(parser.position) == Some(pad)
                 {
@@ -454,13 +345,28 @@ impl Directive {
                 let _ = fields.capture(*f, *v, start);
             }
             Reduced(f, width, max, base) => {
+                let signed = fields.lenient && width != max;
+                let negative = signed && !parser.take(b'+') && parser.take(b'-');
+                let digits = parser.position;
                 let n = parser.number(
                     if fields.lenient { 1 } else { *width },
                     if fields.lenient { 9 } else { *max },
                 )?;
                 let unit = 10_i64.pow(*width as u32);
-                let value = if parser.position - start == *width {
-                    base.saturating_add((n - base).rem_euclid(unit))
+                let value = if negative && n != 0 {
+                    -n
+                } else if parser.position - digits == *width {
+                    // Reduced years carry the magnitude of the trailing digits.
+                    if let ReducedBase::EpochDay(day) = base
+                        && matches!(f, ChronoField::Year | ChronoField::YearOfEra)
+                    {
+                        let index = usize::from(*f == ChronoField::YearOfEra);
+                        fields.reduced_years[index] = Some((*day, unit, n));
+                    }
+                    let base = base.value(*f, fields.calendar, release)
+                        .ok_or_else(|| ParseError::syntax(start))?;
+                    let suffix = if base > 0 { n } else { -n };
+                    base.saturating_add((suffix - base).rem_euclid(unit))
                 } else {
                     n
                 };
@@ -527,6 +433,21 @@ impl Directive {
                 let (used, mask) = best.ok_or_else(|| ParseError::syntax(start))?;
                 fields.calendar = mask;
                 fields.parsed_chronology = Some(mask);
+                // A chronology can be parsed after a reduced year. Recompute
+                // the pivot from the original date for each chronology change.
+                for (index, field) in [ChronoField::Year, ChronoField::YearOfEra].into_iter().enumerate() {
+                    if let Some((day, unit, n)) = fields.reduced_years[index] {
+                        let base = ReducedBase::EpochDay(day).value(field, mask, release)
+                            .ok_or_else(|| ParseError::syntax(start))?;
+                        let suffix = if base > 0 { n } else { -n };
+                        let value = base + (suffix - base).rem_euclid(unit);
+                        if index == 0 {
+                            fields.year = Some(value);
+                        } else {
+                            fields.year_of_era = Some(value);
+                        }
+                    }
+                }
                 parser.position += used;
             }
             Localized(_, _, pat) => {
@@ -599,7 +520,7 @@ impl Directive {
                 };
                 let hour = parser.number(if padded { 2 } else { 1 }, max_hour)
                     .map_err(|_| ParseError::syntax(start))?;
-                if !localized && hour > if release == 8 { 59 } else { 23 } {
+                if !localized && padded && hour > 59 {
                     return Err(ParseError::syntax(start));
                 }
                 let mut n = hour * 3600;
@@ -623,6 +544,9 @@ impl Directive {
                             break;
                         }
                     }
+                }
+                if !localized {
+                    offset::check_hour(hour, release)?;
                 }
                 fields.capture(ChronoField::OffsetSeconds, sign * n, start)?;
             }
@@ -746,6 +670,13 @@ impl Pattern {
                     let _ = write!(text, "ParseStrict({v})");
                 }
                 Part::Extra(Directive::Reduced(f, min, max, base)) => {
+                    let base = match base {
+                        ReducedBase::Value(n) => n.to_string(),
+                        ReducedBase::EpochDay(day) => {
+                            let (year, month, date) = civil_date(*day);
+                            date_text(year, month, date)
+                        }
+                    };
                     let _ = write!(text, "ReducedValue({},{min},{max},{base})", f.label());
                 }
                 Part::Extra(Directive::Offset(layout, zero, _)) => {

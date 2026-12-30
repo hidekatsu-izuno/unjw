@@ -286,11 +286,16 @@ fn find_key<R: Read + Seek>(
     code.extend([W::LocalSet(cursor), W::Br(0), W::End, W::End]);
 }
 
-fn check_open<R: Read + Seek>(local: u32, linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
+fn check_open<R: Read + Seek>(
+    local: u32,
+    phase: i32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
     code.extend(field(linker.classes.load_builtin(ty(Linux)), local, 0));
     code.extend([
         W::RefAsNonNull,
-        W::I32Const(0),
+        W::I32Const(phase),
         W::I32Const(op::CHECK_OPEN),
         W::Call(linker.import(Import::WatchAction)),
         W::If(BlockType::Empty),
@@ -393,8 +398,8 @@ fn register<R: Read + Seek>(
         code,
     );
     code.push(W::End);
-    // OpenJDK validates event kinds before submitting the request. The
-    // poller checks modifiers only if the service is still open.
+    // Native OpenJDK providers check closure before validating modifiers.
+    // PollingWatchService defers that check to WatchRegister on the host.
     nonnull(3, linker, code);
     code.extend([
         W::LocalGet(3),
@@ -402,7 +407,7 @@ fn register<R: Read + Seek>(
         W::ArrayLen,
         W::If(BlockType::Empty),
     ]);
-    check_open(1, linker, code);
+    check_open(1, op::BEFORE_MODIFIERS, linker, code);
     code.push(W::End);
     // Only polling hosts use sensitivity. OpenJDK 8 and 11 default to
     // MEDIUM, 17 defaults to HIGH, and 21+ ignores valid hints.
@@ -568,7 +573,7 @@ fn poll<R: Read + Seek>(
     // AbstractWatchService checks closure before converting a timeout
     // or consuming the caller's interrupt flag.
     if timed || take {
-        check_open(0, linker, code);
+        check_open(0, 0, linker, code);
     }
     let mut now = 0;
     if timed {

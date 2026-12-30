@@ -258,6 +258,8 @@ pub struct BinaryArchive<R> {
     pub cdi_xml_alternatives: bool,
     /// Explicit external Servlet session adapter. Never inferred from dependencies.
     pub session_store: Option<String>,
+    /// Explicit WAR Application providers by contract. None enables annotation discovery.
+    pub(crate) rest_providers: Option<BTreeMap<String, Vec<String>>>,
     release: u16,
     jar_view: JarView,
     signing: HashMap<Option<usize>, Option<super::jar_signing::Plan>>,
@@ -362,6 +364,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
             native_classes: None,
             opentelemetry: false,
             session_store: None,
+            rest_providers: None,
             cdi_xml_alternatives: false,
             module_options: ModuleOptions::default(),
         })
@@ -639,6 +642,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
             native_classes: None,
             opentelemetry: false,
             session_store: None,
+            rest_providers: None,
             cdi_xml_alternatives: false,
             module_options: ModuleOptions::default(),
         };

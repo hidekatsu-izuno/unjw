@@ -812,7 +812,7 @@ pub(in crate::wasm::bytecode) fn remap_package<R: Read + Seek>(
     let packages = names
         .iter()
         .map(String::as_str)
-        .chain(declarations::platform_classes(release).map(|class| class.name))
+        .chain(declarations::platform_resource_names(release).map(|(_, name)| name))
         .filter(|name| name.starts_with("jakarta/") || name.starts_with("javax/"))
         .map(package)
         .collect::<BTreeSet<_>>();

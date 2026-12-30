@@ -340,6 +340,9 @@ pub mod watch {
     pub const POLL_LOW: i32 = 1 << 18;
     pub const FILE_TREE: i32 = 1 << 19;
     pub const CHECK_OPEN: i32 = 5;
+    // CHECK_OPEN uses the otherwise unused key argument to indicate the
+    // preliminary check. Zero remains the unconditional service check.
+    pub const BEFORE_MODIFIERS: i32 = -1;
     pub const SUPPORTS_TREE: i32 = 6;
     pub const REGISTER_CLOSED: i32 = -100;
     pub const POLL: i32 = 0;

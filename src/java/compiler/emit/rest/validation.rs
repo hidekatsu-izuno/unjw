@@ -37,6 +37,7 @@ pub(super) fn field(name: &str, descriptor: &str, access: u16) -> Member {
 pub(super) struct Checks {
     fields: Vec<Member>,
     init: Code,
+    init_locals: u16,
     validator: Option<u16>,
     patterns: BTreeMap<String, u16>,
     injection_plans: BTreeMap<(String, String, String, usize), u16>,
@@ -188,12 +189,53 @@ impl Checks {
         Ok(id)
     }
 
+    // Build the selected offers once. A disabled entry has no line break,
+    // so rest_media::resource skips it while preserving the invocation index.
+    pub(super) fn selected_media(
+        &mut self,
+        pool: &mut Pool,
+        servlet: &str,
+        candidates: &[Endpoint],
+    ) -> Result<u16> {
+        use crate::wasm::archive_runtime::rest_media;
+        let name = format!("media{}", self.fields.len());
+        let desc = "Ljava/lang/String;";
+        let id = pool.member(9, servlet, &name, desc)?;
+        self.fields.push(field(&name, desc, PRIVATE | STATIC | FINAL));
+        self.init_locals = 1;
+        let code = &mut self.init;
+        let locals = [VerificationType::Object(pool.class("[Ljava/lang/String;")?)];
+        code.indexed(0x13, pool.integer(candidates.len() as i32)?, 0, 1)?;
+        code.indexed(0xbd, pool.class(STRING)?, 1, 1)?;
+        code.op(&[0x4b], 1, 0)?;
+        for (i, endpoint) in candidates.iter().enumerate() {
+            let index = pool.integer(i as i32)?;
+            code.op(&[0x2a], 0, 1)?;
+            code.indexed(0x13, index, 0, 1)?;
+            literal(pool, code, "-")?;
+            code.op(&[0x53], 3, 0)?;
+            registration::enabled(pool, code, endpoint.registration.unwrap())?;
+            emit_if(code, &locals, 0x9a, 1, |c| {
+                c.op(&[0x2a], 0, 1)?;
+                c.indexed(0x13, index, 0, 1)?;
+                literal(pool, c, &rest_media::candidate(&endpoint.consumes, &endpoint.media))?;
+                c.op(&[0x53], 3, 0)
+            })?;
+        }
+        literal(pool, code, "\n\n")?;
+        code.op(&[0x2a], 0, 1)?;
+        code.indexed(0xb8, pool.member(10, STRING, "join",
+            "(Ljava/lang/CharSequence;[Ljava/lang/CharSequence;)Ljava/lang/String;")?, 2, 1)?;
+        code.indexed(0xb3, id, 1, 0)?;
+        Ok(id)
+    }
+
     pub(super) fn finish(self, methods: &mut Vec<Member>) -> Result<Vec<Member>> {
         if self.init.position() != 0 {
             let mut code = self.init;
             code.op(&[0xb1], 0, 0)?;
             let mut init = field("<clinit>", "()V", STATIC);
-            init.body = Some(code.body(0, vec![], vec![])?);
+            init.body = Some(code.body(self.init_locals, vec![], vec![])?);
             methods.push(init);
         }
         Ok(self.fields)

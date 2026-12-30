@@ -264,7 +264,7 @@ pub(in crate::wasm::bytecode) fn servlet_reader<R: Read + Seek>(
         LocalGet(2),
         ArrayGet(params),
         LocalSet(5),
-        I32Const(1),
+        I32Const(part::providers::servlet_kind(1, l)),
         Call(static_call(
             id,
             builtin(SETTINGS),

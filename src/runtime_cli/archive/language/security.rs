@@ -356,20 +356,14 @@ pub(super) fn link<T: 'static>(
             let mut keep = Vec::new();
             let count = signers.len(&c)?;
             for i in 0..count {
-                let Some((length, tail)) = rest.split_first_chunk::<4>() else {
+                let Some(allowed) = Proof::any_allowed(&mut rest, |proof, evidence| {
+                    verification.permitted_hashes(proof, evidence) != 0
+                }) else {
                     return Ok((None, 1));
                 };
-                let n = u32::from_le_bytes(*length) as usize;
-                let Some((proofs, tail)) = tail.split_at_checked(n.saturating_mul(9)) else {
-                    return Ok((None, 1));
-                };
-                if proofs
-                    .chunks_exact(9)
-                    .any(|p| verification.allows(Proof(p.try_into().unwrap())))
-                {
+                if allowed {
                     keep.push(i);
                 }
-                rest = tail;
             }
             if !rest.is_empty() {
                 return Ok((None, 1));

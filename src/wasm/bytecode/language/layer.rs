@@ -101,7 +101,10 @@ impl Method {
         }
         if matches!(self, Self::SystemFinder) {
             let finder = linker.builtin_instance(Builtin::Language(Class::SystemModuleFinder));
-            let cache = linker.global(Value::Ref(finder));
+            let cache = linker.builtin_global(
+                "java/lang/module/ModuleFinder/system",
+                Value::Ref(finder),
+            );
             code.extend([
                 W::GlobalGet(cache),
                 W::RefIsNull,

@@ -13,6 +13,8 @@ public class ValidationFormatProbe {
     String absent;
     @NotNull(message="${formatter.format('%s/%b/%s', null, null, 'ok')}")
     String literals;
+    @Pattern(regexp="input=%s", message="${formatter.format(regexp, validatedValue)}")
+    String pattern = "hello";
     static class Invalid {
         @Min(value=8,message="bad ${formatter.format('%s %s', validatedValue)} end")
         int invalid = 1;

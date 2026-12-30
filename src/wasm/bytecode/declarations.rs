@@ -2756,6 +2756,7 @@ pub(crate) fn platform_types(release: u16) -> impl Iterator<Item = PlatformType>
     })
 }
 
+#[cfg(test)]
 pub(crate) fn platform_classes(release: u16) -> impl Iterator<Item = PlatformClass> {
     platform_types(release).map(|ty| ty.declaration())
 }
@@ -4637,6 +4638,7 @@ pub(super) fn object_constants(builtin: Builtin, release: u16) -> Option<&'stati
         }
         Builtin::Crypto(super::crypto::Class::PssParameterSpec | super::crypto::Class::OaepSpec | super::crypto::Class::PSpecified) => Some(&["DEFAULT"]),
         Builtin::Crypto(super::crypto::Class::EcPoint) => Some(&["POINT_INFINITY"]),
+        Builtin::Crypto(super::crypto::Class::Float16) => Some(super::crypto::float16::CONSTANTS),
         Builtin::Crypto(super::crypto::Class::BigDecimal) => Some(if release >= 19 {
             &["ZERO", "ONE", "TWO", "TEN"][..]
         } else {

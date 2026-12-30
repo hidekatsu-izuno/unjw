@@ -60,7 +60,7 @@ impl Edit {
     }
 
     pub(super) fn apply(&self, xml: &str) -> Option<String> {
-        if !xml.contains("<constraint-mappings") || self.from.is_empty() || self.from == self.to {
+        if !mapping_literal(xml) || self.from.is_empty() || self.from == self.to {
             return None;
         }
         let (head, tail) = xml.split_once(&self.from)?;

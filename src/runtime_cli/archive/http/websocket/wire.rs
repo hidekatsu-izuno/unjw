@@ -1,6 +1,6 @@
 //! RFC 6455 framing shared by HTTP clients and the browser display.
 
-#[cfg(any(feature = "compiler",test))]
+#[cfg(any(feature = "compiler", test))]
 pub(in crate::runtime_cli) mod whole;
 
 use std::{io, str};
@@ -43,7 +43,7 @@ pub(in crate::runtime_cli) enum Incoming {
 }
 
 impl Decoder {
-    #[cfg(any(feature = "compiler",test))]
+    #[cfg(any(feature = "compiler", test))]
     pub(in crate::runtime_cli) fn server() -> Self {
         Self {
             server: true,
@@ -244,7 +244,11 @@ fn legal(code: u16) -> bool {
 }
 
 pub(in crate::runtime_cli) fn legal_client_close(code: u16) -> bool {
-    legal(code) && code <= 4999 && !matches!(code, 1002 | 1003 | 1007 | 1009 | 1010 | 1012..=1014)
+    legal_jakarta_close(code) && !matches!(code, 1002 | 1003 | 1007 | 1009 | 1010 | 1012..=1014)
+}
+
+pub(super) fn legal_jakarta_close(code: u16) -> bool {
+    legal(code) && code <= 4999
 }
 
 pub(in crate::runtime_cli) fn close_payload(code: u16, reason: &[u8]) -> Vec<u8> {
@@ -273,6 +277,17 @@ pub(in crate::runtime_cli) async fn write_frame(
     payload: &mut [u8],
     masked: bool,
 ) -> io::Result<()> {
+    write_pending(writer, opcode, last, payload, masked).await?;
+    writer.flush().await
+}
+
+pub(super) async fn write_pending(
+    writer: &mut (impl AsyncWrite + Unpin),
+    opcode: u8,
+    last: bool,
+    payload: &mut [u8],
+    masked: bool,
+) -> io::Result<()> {
     let mut header = [0; 14];
     header[0] = (u8::from(last) << 7) | opcode;
     let mask_at = match payload.len() {
@@ -293,8 +308,7 @@ pub(in crate::runtime_cli) async fn write_frame(
     };
     if !masked {
         writer.write_all(&header[..mask_at]).await?;
-        writer.write_all(payload).await?;
-        return writer.flush().await;
+        return writer.write_all(payload).await;
     }
     let mut mask = [0; 4];
     crate::runtime_cli::entropy::rand_bytes(&mut mask)?;
@@ -304,8 +318,7 @@ pub(in crate::runtime_cli) async fn write_frame(
         *byte ^= mask[index % mask.len()];
     }
     writer.write_all(&header[..mask_at + 4]).await?;
-    writer.write_all(payload).await?;
-    writer.flush().await
+    writer.write_all(payload).await
 }
 
 fn invalid(message: &str) -> io::Error {

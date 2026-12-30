@@ -141,6 +141,8 @@ pub(super) fn link<T: 'static>(
                     .transpose()?.flatten();
                 if extension.as_deref().map_or(parts[0] == "th" && parts[2] == "TH", |ca| ca == "buddhist") {
                     calendar.kind = abi::builder::BUDDHIST;
+                } else if extension.as_deref() == Some("japanese") {
+                    calendar.kind = abi::builder::JAPANESE;
                 }
             }
             ExternRef::new(&mut caller, Mutex::new(calendar))

@@ -86,6 +86,17 @@ pub(super) fn render(seconds: i32, letter: u8, width: usize, prefix: &str) -> St
     text
 }
 
+// A syntactically complete offset with an invalid hour is a value error.
+// It must not roll back into a missing optional offset.
+pub(super) fn check_hour(hour: i64, release: i32) -> Result<(), ParseError> {
+    if release != 8 && hour > 23 {
+        return Err(ParseError::invalid(
+            "Value out of range: Hour[0-23], Minute[0-59], Second[0-59]",
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn parse(
     parser: &mut Parser<'_>,
     letter: u8,
@@ -119,7 +130,7 @@ pub(super) fn parse(
     };
 
     let hour = parser.number(2, 2).map_err(|_| ParseError::syntax(start))? as i32;
-    if !layout.localized && hour > if release == 8 { 59 } else { 23 } {
+    if !layout.localized && hour > 59 {
         return Err(ParseError::syntax(start));
     }
     let minutes = if layout.localized {
@@ -141,6 +152,9 @@ pub(super) fn parse(
     } else {
         0
     };
+    if !layout.localized {
+        check_hour(i64::from(hour), release)?;
+    }
     Ok(sign * (hour * 3600 + minutes.unwrap_or(0) * 60 + second))
 }
 

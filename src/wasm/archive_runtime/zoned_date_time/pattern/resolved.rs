@@ -463,12 +463,53 @@ impl Parsed {
         }
     }
 
+    // Resolve a parsed instant in the selected zone before merging the
+    // remaining date and time fields. Keeping the instant's actual offset
+    // distinguishes the two occurrences of a local time during a DST fold.
+    fn resolve_instant_fields(&mut self) -> Result<(), ParseError> {
+        use crate::wasm::archive_runtime::instant::{MAX_SECOND, MIN_SECOND};
+        let Some(instant) = self.unresolved(Field::InstantSeconds) else {
+            return Ok(());
+        };
+        if self.zone.is_none() && self.offset.is_none() {
+            return Ok(());
+        }
+        if !(MIN_SECOND..=MAX_SECOND).contains(&instant) {
+            return Err(ParseError::invalid("Instant exceeds minimum or maximum instant"));
+        }
+        let offset = match &self.zone {
+            Some(zone) => zone.offset(instant),
+            None => self.offset.unwrap(),
+        };
+        if !(-MAX_OFFSET..=MAX_OFFSET).contains(&offset) {
+            return Err(ParseError::invalid("Zone offset not in valid range: -18:00 to +18:00"));
+        }
+        let local = instant + i64::from(offset);
+        for (field, value) in [
+            (Field::EpochDay, local.div_euclid(DAY_SECONDS)),
+            (Field::SecondOfDay, local.rem_euclid(DAY_SECONDS)),
+            (Field::OffsetSeconds, i64::from(offset)),
+        ] {
+            self.capture(field, value, 0).map_err(|_| {
+                ParseError::invalid(format!(
+                    "Conflict found: {} differs from value derived from InstantSeconds",
+                    field.label()
+                ))
+            })?;
+        }
+        Ok(())
+    }
+
     pub(super) fn resolve(
         mut self,
         override_zone: Option<&str>,
         release: i32,
         resolver: Resolver,
     ) -> Result<Resolved, ParseError> {
+        if self.zone.is_none() {
+            self.zone = override_zone.and_then(|id| zone(id, false).ok());
+        }
+        self.resolve_instant_fields()?;
         // The default midpoint for AM/PM is only valid without other time fields.
         self.resolve_time_fields(release, resolver)?;
         self.resolve_fraction(resolver)?;
@@ -569,9 +610,7 @@ impl Parsed {
             instant,
             offset: self.offset,
             later_offset: self.later_offset,
-            zone: self
-                .zone
-                .or_else(|| override_zone.and_then(|id| zone(id, false).ok())),
+            zone: self.zone,
             remaining: Remaining {
                 iso_week: None,
                 quarter: self.quarter,

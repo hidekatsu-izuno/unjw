@@ -91,6 +91,8 @@ pub(super) mod instruction;
 pub(super) mod memberentry;
 pub(super) mod imagespi;
 mod rest;
+pub(super) use rest::client_only_provider;
+pub(super) mod rest_application;
 pub(super) mod imagemeta;
 pub(super) mod imagestream;
 pub(super) mod accessibility;

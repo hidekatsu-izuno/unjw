@@ -20,6 +20,21 @@ use crate::wasm::bytecode::{
     standard, writers,
 };
 
+// Servlet text imports return a nullable char array. Only allocate the
+// Java String for a present value (including an empty one).
+fn nullable_text(code: &mut Vec<W<'static>>, string: u32, local: u32) {
+    code.extend([
+        W::LocalTee(local),
+        W::RefIsNull,
+        W::If(BlockType::Result(PAYLOAD)),
+        W::RefNull(NULL_REF),
+        W::Else,
+        W::LocalGet(local),
+        W::StructNew(string),
+        W::End,
+    ]);
+}
+
 impl Method {
     pub fn emit<R: Read + Seek>(
         self,
@@ -618,15 +633,22 @@ impl Method {
                 code.extend(standard::text(1, string, chars));
                 code.extend([
                     W::Call(linker.import(Import::RestResponseMedia)),
-                    W::LocalTee(2),
-                    W::RefIsNull,
-                    W::If(BlockType::Result(PAYLOAD)),
-                    W::RefNull(NULL_REF),
-                    W::Else,
-                    W::LocalGet(2),
-                    W::StructNew(string),
-                    W::End,
                 ]);
+                nullable_text(&mut code, string, 2);
+                locals.push(PAYLOAD);
+            }
+            Op::RestEncodedPath => {
+                let chars = linker.classes.load("[C")?;
+                let string = linker.runtime_string();
+                let local = signature.params.len() as u32;
+                code.extend(get(class, 0, 0));
+                code.extend([
+                    W::LocalGet(1),
+                    W::LocalGet(2),
+                    linker.array_template(chars),
+                    W::Call(linker.import(Import::RestEncodedPath)),
+                ]);
+                nullable_text(&mut code, string, local);
                 locals.push(PAYLOAD);
             }
             Op::Text(kind, name) => {
@@ -661,15 +683,8 @@ impl Method {
                 code.extend([
                     linker.array_template(chars),
                     W::Call(linker.import(Import::ServletText)),
-                    W::LocalTee(local),
-                    W::RefIsNull,
-                    W::If(BlockType::Result(PAYLOAD)),
-                    W::RefNull(NULL_REF),
-                    W::Else,
-                    W::LocalGet(local),
-                    W::StructNew(string),
-                    W::End,
                 ]);
+                nullable_text(&mut code, string, local);
                 locals.push(PAYLOAD);
             }
             Op::Parameters(method) => return method.emit(class, linker, code),

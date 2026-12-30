@@ -596,7 +596,7 @@ PYTHON
         cp tests/fixtures/scriptClassic.tld "$work/app/WEB-INF/"
         cp tests/fixtures/scriptNamedNamespace.jspx "$work/app/"
         cp tests/fixtures/deferred{Loop,Group,Literal,Script}.jsp "$work/app/"
-        cp tests/fixtures/scriptCatch.jsp tests/fixtures/scriptCapture.jsp tests/fixtures/scriptReader.jsp "$work/app/"
+        cp tests/fixtures/scriptUrlContext.jsp tests/fixtures/scriptCatch.jsp tests/fixtures/scriptCapture.jsp tests/fixtures/scriptReader.jsp "$work/app/"
         javac --release 17 -d "$work/app/WEB-INF/classes" tests/fixtures/ScriptIterator.java tests/fixtures/PageReader.java
         if [[ $1 == --jsp-script ]]; then
             mkdir -p "$work/app/WEB-INF/tags"

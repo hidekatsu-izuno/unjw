@@ -98,6 +98,7 @@ impl Kind {
                                 | open_wire::PARAMETER_INFO
                                 | open_wire::OPERATION_INFO
                                 | super::lambda::PROXY
+                                | Builtin::WeekFields
                                 | Builtin::Serialization(super::Class::TimeProxy | super::Class::ChronoProxy)
                                 | enum_set::PROXY
                                 | order::REVERSE_NATURAL

@@ -6,7 +6,7 @@ use anyhow::Result;
 use wasm_encoder::{BlockType, Instruction as W, ValType};
 
 use crate::{
-    java::classfile::{PUBLIC, STATIC},
+    java::classfile::{PRIVATE, PUBLIC, STATIC},
     wasm::{
         archive_runtime::{Import, chrono::week::Field},
         bytecode::{
@@ -49,6 +49,7 @@ pub(in crate::wasm::bytecode) const FIELDS: &[ValType] = &[
 pub(in crate::wasm::bytecode) enum Method {
     FromLocale,
     Create,
+    ReadResolve,
     Read(u32),
     Computed(Field),
     Equals,
@@ -61,6 +62,7 @@ impl Method {
         [pub(in crate::wasm::bytecode) fn] class, name, descriptor => Self;
         (WeekFields, "of", "(Ljava/util/Locale;)Ljava/time/temporal/WeekFields;") => Self::FromLocale,
         (WeekFields, "of", FACTORY) => Self::Create,
+        (WeekFields, "readResolve", "()Ljava/lang/Object;") => Self::ReadResolve,
         (WeekFields, "getFirstDayOfWeek", DOW_DESC) => Self::Read(DAY),
         (WeekFields, "getMinimalDaysInFirstWeek", "()I") => Self::Read(MINIMUM),
         (WeekFields, "dayOfWeek", COMPUTED_DESC) => Self::Computed(Field::Day),
@@ -78,6 +80,9 @@ impl Method {
     }
 
     pub fn access(self) -> u16 {
+        if matches!(self, Self::ReadResolve) {
+            return PRIVATE;
+        }
         PUBLIC
             | if matches!(self, Self::FromLocale | Self::Create) {
                 STATIC
@@ -112,6 +117,33 @@ impl Method {
                 vec![ValType::I32]
             }
             Self::Create => canonical(class, linker, &mut code)?,
+            Self::ReadResolve => {
+                // Only the definition is serialized. Recover the canonical instance
+                // with its transient computed fields through the usual factory.
+                let invalid = linker.exception(Builtin::IoException(
+                    exceptions::io::Class::InvalidObject,
+                ));
+                field(class, DAY, 0, &mut code);
+                code.extend([W::RefIsNull, W::If(BlockType::Empty)]);
+                let message = W::Call(word("firstDayOfWeek is null", linker));
+                exceptions::throw_new_with_message(invalid, message, &mut code);
+                code.push(W::End);
+                field(class, MINIMUM, 0, &mut code);
+                code.extend([
+                    W::I32Const(1),
+                    W::I32Sub,
+                    W::I32Const(7),
+                    W::I32GeU,
+                    W::If(BlockType::Empty),
+                ]);
+                let message = W::Call(word("Minimal number of days is invalid", linker));
+                exceptions::throw_new_with_message(invalid, message, &mut code);
+                code.push(W::End);
+                field(class, DAY, 0, &mut code);
+                field(class, MINIMUM, 0, &mut code);
+                code.push(W::Call(static_call(class, WeekFields, "of", FACTORY, linker)?));
+                vec![]
+            }
             Self::Read(slot) => {
                 field(class, slot, 0, &mut code);
                 vec![]

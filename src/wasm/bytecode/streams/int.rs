@@ -219,12 +219,7 @@ impl Method {
             }
             Self::Parallel(parallel) => {
                 backing(0, linker, &mut code);
-                let name = if parallel { "parallel" } else { "sequential" };
-                code.extend([
-                    W::Call(call(Base.name(), name, BASE, linker)?),
-                    W::Drop,
-                    W::LocalGet(0),
-                ]);
+                pipeline::set_wrapper_parallel(parallel, linker, &mut code);
                 vec![]
             }
             Self::OnClose => {
@@ -239,7 +234,7 @@ impl Method {
             }
             Self::IsParallel => {
                 backing(0, linker, &mut code);
-                code.push(W::Call(call(Base.name(), "isParallel", "()Z", linker)?));
+                pipeline::read_parallel(linker, &mut code);
                 vec![]
             }
             Self::Close => {

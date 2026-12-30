@@ -43,6 +43,58 @@ pub(super) fn emit_constant(class: u32, name: &str, code: &mut Vec<W<'static>>) 
     code.extend([W::I64Const(nanos), W::StructNew(class)]);
 }
 
+pub(super) fn of_nanos<R: Read + Seek>(linker: &mut Linker<R>) -> Result<u32> {
+    instant::static_call(0, LocalTime, "ofNanoOfDay", CHANGE, linker)
+}
+
+// LocalTime.ofNanoOfDay is the shared construction path for validated clock
+// arithmetic. Cache the 24 whole hours, including the public MIN and NOON.
+fn of_day<R: Read + Seek>(
+    class: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use W::*;
+    const HOUR: i64 = 3600 * NANO;
+    let array = linker.classes.load("[Ljava/time/LocalTime;")?;
+    let hours = linker.builtin_global("java/time/LocalTime/HOURS", super::Value::Ref(array));
+    code.extend([
+        LocalGet(0), I64Const(HOUR), I64RemU, I64Eqz, If(BlockType::Empty),
+        GlobalGet(hours), RefIsNull, If(BlockType::Empty),
+        Call(linker.initialize(class)),
+    ]);
+    for hour in 0..24 {
+        match hour {
+            0 => code.push(GlobalGet(linker.object_constant(LocalTime, "MIN").index)),
+            12 => code.push(GlobalGet(linker.object_constant(LocalTime, "NOON").index)),
+            _ => code.extend([I64Const(hour * HOUR), StructNew(class)]),
+        }
+    }
+    code.extend([
+        ArrayNewFixed { array_type_index: array, array_size: 24 },
+        GlobalSet(hours), End,
+        GlobalGet(hours), RefCastNonNull(HeapType::Concrete(array)),
+        LocalGet(0), I64Const(HOUR), I64DivU, I32WrapI64, ArrayGet(array), Return,
+        End, LocalGet(0), StructNew(class),
+    ]);
+    Ok(())
+}
+
+fn changed<R: Read + Seek>(
+    class: u32,
+    result: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    code.push(W::LocalTee(result));
+    field(class, 0, 0, code);
+    code.extend([
+        W::I64Eq, W::If(BlockType::Empty), W::LocalGet(0), W::Return, W::End,
+        W::LocalGet(result), W::Call(of_nanos(linker)?),
+    ]);
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Unit {
     Hours,
@@ -215,7 +267,7 @@ impl Method {
                 clock_parts(linker, &mut code)?;
                 locals.extend([PAYLOAD; 2]);
                 locals.extend(INSTANT_LOCALS);
-                time_from_parts(class, 3, 4, &mut code);
+                time_from_parts(of_nanos(linker)?, 3, 4, &mut code);
             }
             Self::Format => format_with(linker, &mut code)?,
             Self::Query => zoned_date_time::default_query(linker, &mut code)?,
@@ -223,7 +275,7 @@ impl Method {
                 let first = u32::from(zone);
                 instant_parts(None, zone.then_some(0), first, linker, &mut code)?;
                 locals.extend(INSTANT_LOCALS);
-                time_from_parts(class, first, first + 1, &mut code);
+                time_from_parts(of_nanos(linker)?, first, first + 1, &mut code);
             }
             Self::EpochSecond => {
                 require(1, "date", linker, &mut code);
@@ -232,7 +284,7 @@ impl Method {
             Self::OfInstant => {
                 instant_parts(Some(0), Some(1), 2, linker, &mut code)?;
                 locals.extend(INSTANT_LOCALS);
-                time_from_parts(class, 2, 3, &mut code);
+                time_from_parts(of_nanos(linker)?, 2, 3, &mut code);
             }
             Self::Of(count) => {
                 let units = [Unit::Hours, Unit::Minutes, Unit::Seconds, Unit::Nanos];
@@ -258,7 +310,7 @@ impl Method {
                         code.push(W::I64Add);
                     }
                 }
-                code.push(W::StructNew(class));
+                code.push(W::Call(of_nanos(linker)?));
                 locals.push(PAYLOAD);
             }
             Self::Truncate => {
@@ -281,7 +333,7 @@ impl Method {
                     W::I64DivS,
                     W::LocalGet(2),
                     W::I64Mul,
-                    W::StructNew(class),
+                    W::Call(of_nanos(linker)?),
                 ]);
                 locals.push(ValType::I64);
                 linker.builtin_instance(LocalTime);
@@ -293,12 +345,14 @@ impl Method {
                     ("SecondOfDay", abi::DAY_SECONDS - 1, NANO)
                 };
                 validate(0, true, label, maximum, 1, linker, &mut code)?;
-                code.extend([
-                    W::LocalGet(0),
-                    W::I64Const(unit),
-                    W::I64Mul,
-                    W::StructNew(class),
-                ]);
+                if nanos {
+                    of_day(class, linker, &mut code)?;
+                } else {
+                    code.extend([
+                        W::LocalGet(0), W::I64Const(unit), W::I64Mul,
+                        W::Call(of_nanos(linker)?),
+                    ]);
+                }
                 locals.push(PAYLOAD);
             }
             Self::Get(unit) => {
@@ -316,7 +370,7 @@ impl Method {
                 shift_remainder(1, unit, minus, &mut code);
                 code.extend([W::I64Add, W::LocalSet(2)]);
                 floor_mod(2, DAY, &mut code);
-                code.push(W::StructNew(class));
+                changed(class, 2, linker, &mut code)?;
                 locals.push(ValType::I64);
             }
             Self::With(unit) => {
@@ -338,9 +392,9 @@ impl Method {
                     W::I64Const(unit.nanos()),
                     W::I64Mul,
                     W::I64Add,
-                    W::StructNew(class),
                 ]);
-                locals.push(PAYLOAD);
+                changed(class, 3, linker, &mut code)?;
+                locals.extend([PAYLOAD, ValType::I64]);
             }
             Self::AtDate => {
                 let method = super::local_date_time::compose(linker)?;
@@ -370,7 +424,7 @@ impl Method {
             }
             Self::Parse => {
                 parse_parts(abi::ISO_TIME, linker, &mut locals, &mut code)?;
-                time_from_parts(class, PARSED_SECONDS, PARSED_NANOS, &mut code);
+                time_from_parts(of_nanos(linker)?, PARSED_SECONDS, PARSED_NANOS, &mut code);
             }
             Self::String => {
                 field(class, 0, 0, &mut code);
@@ -542,7 +596,7 @@ pub(super) fn floor_div(local: u32, divisor: i64, code: &mut Vec<W<'static>>) {
     ]);
 }
 
-pub(super) fn time_from_parts(class: u32, seconds: u32, nanos: u32, code: &mut Vec<W<'static>>) {
+pub(super) fn time_from_parts(factory: u32, seconds: u32, nanos: u32, code: &mut Vec<W<'static>>) {
     floor_mod(seconds, abi::DAY_SECONDS, code);
     code.extend([
         W::I64Const(NANO),
@@ -550,7 +604,7 @@ pub(super) fn time_from_parts(class: u32, seconds: u32, nanos: u32, code: &mut V
         W::LocalGet(nanos),
         W::I64ExtendI32U,
         W::I64Add,
-        W::StructNew(class),
+        W::Call(factory),
     ]);
 }
 
