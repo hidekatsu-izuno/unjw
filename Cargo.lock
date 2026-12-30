@@ -2646,6 +2646,7 @@ dependencies = [
  "unjw-kernels",
  "unjw-native-access",
  "unjw-remote-rmi",
+ "unjw-swing",
  "url",
  "wasm-compose",
  "wasm-encoder",
@@ -2683,6 +2684,10 @@ dependencies = [
 
 [[package]]
 name = "unjw-remote-rmi"
+version = "0.1.0"
+
+[[package]]
+name = "unjw-swing"
 version = "0.1.0"
 
 [[package]]

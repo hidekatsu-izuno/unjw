@@ -168,11 +168,21 @@ impl Condition {
                     (A::Boolean(x), A::Boolean(y)) => {
                         compare(0, Integer(i32::from(*x)), Integer(i32::from(*y)))
                     }
+                    (A::Enum { name: x, .. }, A::Enum { name: y, .. }) => {
+                        compare(0, Text(x.clone()), Text(y.clone()))
+                    }
                     (A::String(x), A::String(y)) => compare(
                         0,
                         Text(String::from_utf16_lossy(x)),
                         Text(String::from_utf16_lossy(y)),
                     ),
+                    (A::Float(x), A::Float(y)) => {
+                        compare(0, Integer(*x as i32), Integer(*y as i32))
+                    }
+                    (A::Double(x), A::Double(y)) => {
+                        compare(0, Integer(*x as i32), Integer(*y as i32));
+                        compare(4, Integer((*x >> 32) as i32), Integer((*y >> 32) as i32));
+                    }
                     (A::Long(x), A::Long(y)) => {
                         compare(0, Integer(*x as i32), Integer(*y as i32));
                         compare(4, Integer((*x >> 32) as i32), Integer((*y >> 32) as i32));

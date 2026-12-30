@@ -5,6 +5,9 @@
 pub mod java;
 pub mod wasm;
 
+#[cfg(feature = "swing")]
+pub use unjw_swing as swing;
+
 // Build the host once as an rlib. Each native application only recompiles
 // the launcher and selects its own subset of the host at link time.
 #[cfg(all(feature = "native-runtime", not(feature = "compiler")))]

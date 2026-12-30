@@ -1,5 +1,6 @@
 //! Per-Wasm-instance JRMP server. Guest handles never designate host sockets.
 //! The guest supplies Java object streams, JSSE and application callbacks.
+mod endpoint;
 mod leases;
 mod wire;
 use leases::Leases;
@@ -19,6 +20,7 @@ struct Server {
     endpoint: Vec<u8>,
     tls: bool,
     leases: Leases,
+    peers: endpoint::Peers,
     next_sweep: Instant,
 }
 
@@ -35,6 +37,11 @@ const RELEASE: i32 = 8;
 const RENEW: i32 = 9;
 const SUCCESS: i32 = 10;
 const FAILURE: i32 = 11;
+const BEGIN_ROUND: i32 = 12;
+const ACCEPT: i32 = 13;
+const NEXT: i32 = 14;
+const DISCONNECT: i32 = 15;
+const FILTER: i32 = 16;
 
 // Callback codes shared with the guest binding. A negative value instructs
 // the binding to write that many bytes verbatim, zero closes the peer.
@@ -104,6 +111,7 @@ impl Servers {
                     tls: tls != 0,
                     endpoint: endpoint.to_vec(),
                     leases: Leases::default(),
+                    peers: endpoint::Peers::default(),
                     next_sweep: now,
                 },
             );
@@ -115,13 +123,29 @@ impl Servers {
         }
         let s = self.servers.get_mut(&handle)?;
         Some(match event {
-            SWEEP => {
+            SWEEP | BEGIN_ROUND => {
                 if now >= s.next_sweep {
                     s.leases.sweep(now);
                     s.next_sweep = now + std::time::Duration::from_secs(1);
                 }
-                (i64::from(!s.leases.clients_empty()), vec![])
+                let pending = !s.leases.clients_empty();
+                let value = if event == SWEEP {
+                    i64::from(pending)
+                } else {
+                    s.peers.begin_round(pending)
+                };
+                (value, vec![])
             }
+            ACCEPT => (s.peers.accept(), vec![]),
+            NEXT => (s.peers.next(), vec![]),
+            DISCONNECT => {
+                let [slot] = data else {
+                    return None;
+                };
+                s.peers.disconnect(*slot)?;
+                (1, vec![])
+            }
+            FILTER => (i64::from(endpoint::allow_input(data)), vec![]),
             HANDSHAKE => match data.strip_prefix(b"JRMI\0\x02")? {
                 [0x4b, peer @ ..] if peer.len() <= 512 => {
                     let mut ack = vec![0x4e];

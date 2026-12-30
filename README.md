@@ -401,6 +401,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 
 #### Optional Java Libraries, Printing, and Diagnostics
 
+- **Swing** is optional. Build with `--features swing` to compile applications without a separate Swing JAR. See the [Rust crate and supported releases](crates/unjw-swing/).
 - **External JMX/RMI** requires the [remote-rmi feature](crates/unjw-remote-rmi/). Standard registries stay local to the Wasm instance and open no host ports.
 - **Headless printing**: Enable an IPP/IPPS printer with `unjw run --ipp-uri ipps://printer.example.org/ipp/print app.wasm` (disabled by default; see [printing and sound](docs/COMPATIBILITY.md#headless-printing-and-sound)).
 - **OpenTelemetry API**: Pass `--enable-opentelemetry` on `wasm` or archive `run` to prefer the bundled API over application classes (see [Local JMX and OpenTelemetry](docs/COMPATIBILITY.md#local-jmx-and-opentelemetry)).

@@ -287,6 +287,28 @@ fn passes_capture_parameters_to_lambdas_in_super_arguments() {
 }
 
 #[test]
+fn anonymous_super_argument_captures_only_initialized_outer() {
+    let source = r#"class Example {
+        int outerValue;
+        class Parent { Parent(Object arg) {} }
+        class Child extends Parent {
+            int childValue;
+            Child() { super(new Object() { int value = outerValue; }); }
+        }
+    }"#;
+    for release in [JavaVersion::Java8, JavaVersion::Java25] {
+        let output = compile_demo(source, release).unwrap();
+        let anonymous = output.iter().find(|class| class.internal_name == "Example$Child$1").unwrap();
+        let class = ClassFile::read(&anonymous.bytes, release, false).unwrap();
+        assert!(class.methods.iter().any(|method| {
+            method.name == "<init>" && method.descriptor == "(LExample;)V"
+        }));
+        let invalid = source.replace("value = outerValue", "value = childValue");
+        assert!(compile_demo(&invalid, release).is_err());
+    }
+}
+
+#[test]
 fn emits_anonymous_classes_with_capture_and_enclosing_metadata() {
     let text: Vec<u16> = r#"
         import java.io.IOException;
@@ -3903,6 +3925,30 @@ fn attributes_nested_invocations_in_each_overload_context() {
         }"#;
     compile_text(lambda).unwrap();
     assert!(compile_text(&lambda.replace("x.trim()", "x.length()")).is_err());
+    let nested = r#"import java.util.*;
+        class Example {
+            interface Transform { String apply(String s); }
+            static <T> List<List<T>> wrap(List<T> values) { return null; }
+            static void use(List<List<Transform>> values) {}
+            void run() {
+                List<List<Transform>> result = wrap(Arrays.asList(s -> s.trim()));
+                use(wrap(Arrays.asList(s -> s.trim())));
+            }
+        }"#;
+    compile_text(nested).unwrap();
+    assert!(compile_text(&nested.replace("s.trim()", "s.length()")).is_err());
+    let intersections = r#"class Example {
+        interface Left {}
+        interface Right {}
+        static class Pair<T extends Number & Comparable<Number>> {}
+        Pair<?> pair = new Pair<>();
+        static <S extends Left> S create(int n) { return null; }
+        static void use(Right value) {}
+        static void use(int value) {}
+        void run() { use(create(1)); }
+    }"#;
+    compile_text(intersections).unwrap();
+    assert!(compile_text(&intersections.replace("interface Right {}", "final class Right {}")).is_err());
     let classes = compile_text(
         r#"import java.util.*;
         class Example {

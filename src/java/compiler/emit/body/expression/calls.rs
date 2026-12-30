@@ -56,6 +56,7 @@ enum Argument<'tree> {
     Value(Value),
     Conditional(Box<ConditionalArgument<'tree>>),
     Call(Box<Nested<Call<'tree>>>),
+    DeferredCall(Box<Call<'tree>>),
     Creation(Box<Nested<Creation<'tree>>>),
     Reference(Box<Reference>),
     Lambda(Lambda<'tree>),
@@ -370,7 +371,26 @@ impl BodyEmitter<'_, '_, '_> {
             let expression = self.prepare_invocation(get, *target, type_arguments, arguments);
             self.expression_depth -= 1;
             let expression = expression?;
-            let standalone = expression.bind(self, None)?;
+            // A lambda inside a generic call can require the enclosing
+            // argument's target before it has a functional interface type.
+            // Such calls still have to bind in each candidate context.
+            let standalone = match expression.bind(self, None) {
+                Ok(bound) => bound,
+                Err(_)
+                    if expression.explicit.is_empty()
+                        && expression.arguments.0.iter().any(|arg| {
+                            matches!(
+                                arg,
+                                Argument::Lambda(_)
+                                    | Argument::Reference(_)
+                                    | Argument::DeferredCall(_)
+                            )
+                        }) =>
+                {
+                    return Ok(Argument::DeferredCall(Box::new(expression)));
+                }
+                Err(error) => return Err(error),
+            };
             Ok(Argument::Call(Box::new(Nested {
                 expression,
                 standalone: Rc::new(BoundArgument::Call(standalone)),
@@ -446,7 +466,7 @@ impl PreparedArguments<'_> {
                     creation.standalone.result().clone(),
                     creation.standalone.is_poly(),
                 ),
-                Argument::Reference(_) | Argument::Lambda(_) => (
+                Argument::Reference(_) | Argument::Lambda(_) | Argument::DeferredCall(_) => (
                     InvocationValue {
                         descriptor: String::new(),
                         generic_type: None,
@@ -481,6 +501,9 @@ impl PreparedArguments<'_> {
                     ),
                     Argument::Call(call) => {
                         BoundArgument::Call(call.expression.bind(emitter, Some(target)).ok()?)
+                    }
+                    Argument::DeferredCall(call) => {
+                        BoundArgument::Call(call.bind(emitter, Some(target)).ok()?)
                     }
                     Argument::Creation(creation) => {
                         let (binding, result) =
@@ -597,6 +620,12 @@ impl PreparedArguments<'_> {
                         unreachable!("method call binding");
                     };
                     call.expression.emit(emitter, bound)
+                }
+                Argument::DeferredCall(call) => {
+                    let Some(BoundArgument::Call(bound)) = binding.as_deref() else {
+                        bail!("nested invocation requires an argument target type");
+                    };
+                    call.emit(emitter, bound)
                 }
                 Argument::Creation(creation) => {
                     let BoundArgument::Creation(bound, result) =
@@ -737,8 +766,8 @@ impl Creation<'_> {
         emitter.convert_bound_constructor(&mut arguments, binding)?;
         arguments.extend(emitter.capture_arguments(class)?);
         let mut enclosing = Vec::new();
-        if emitter.class.resolver.constructor_outer(class).is_some() {
-            enclosing.push(emitter.lexical_this(emitter.class.owner)?);
+        if let Some(Class::Source(outer)) = emitter.class.resolver.constructor_outer(class) {
+            enclosing.push(emitter.lexical_this(outer)?);
         }
         if let Some(code) =
             emitter.enclosing_argument(binding, self.enclosing.map(|(_, value)| value))?

@@ -23,9 +23,10 @@ public final class RemoteJmxServer implements AutoCloseable {
     // The guest retains the socket, credentials and MBean objects. Only
     // bounded primitive records cross the native boundary.
     // Events and callbacks in src/lib.rs. Negative responses carry a raw packet length.
-    private static final int OPEN = 0, CLOSE = 1, SWEEP = 2, HANDSHAKE = 3,
+    private static final int OPEN = 0, CLOSE = 1, HANDSHAKE = 3,
             OPERATION = 4, DISPATCH = 5, RESOLVE = 6, AUTHENTICATED = 7,
-            RELEASE = 8, RENEW = 9, SUCCESS = 10, FAILURE = 11;
+            RELEASE = 8, RENEW = 9, SUCCESS = 10, FAILURE = 11,
+            BEGIN_ROUND = 12, ACCEPT = 13, NEXT = 14, DISCONNECT = 15, FILTER = 16;
     private static final int CALL = 3, ACK = 4, LIST = 5, LOOKUP = 6,
             CLEAN = 7, DIRTY = 8, VERSION = 9, AUTHENTICATE = 10,
             CONNECTION = 11, VOID = 12, DOMAIN = 13, DOMAINS = 14,
@@ -37,7 +38,7 @@ public final class RemoteJmxServer implements AutoCloseable {
     private static final byte[] EMPTY = new byte[0];
     private final long handle;
     private final byte[] reply = new byte[1024];
-    private final List<Socket> peers = new ArrayList<>();
+    private final Map<Integer, Socket> peers = new HashMap<>();
     private volatile boolean closed;
 
     public RemoteJmxServer(InetAddress address, int port, MBeanServerConnection beans,
@@ -91,8 +92,7 @@ public final class RemoteJmxServer implements AutoCloseable {
     public void serveOnce() throws IOException {
         Socket socket = null;
         try {
-            boolean pending = request(handle, SWEEP, EMPTY, reply) != 0;
-            listener.setSoTimeout(peers.isEmpty() ? (pending ? 1000 : 0) : 20);
+            listener.setSoTimeout((int)request(handle, BEGIN_ROUND, EMPTY, EMPTY));
             socket = listener.accept();
         } catch (SocketTimeoutException idle) {
             // A persistent connection can have another call waiting.
@@ -100,20 +100,26 @@ public final class RemoteJmxServer implements AutoCloseable {
             if (closed) return;
             throw ex;
         }
+        int slot = 0;
         if (socket != null) {
             synchronized (peers) {
-                if (closed || peers.size() >= 32) socket.close();
-                else peers.add(socket);
+                if (!closed) slot = (int)request(handle, ACCEPT, EMPTY, EMPTY);
+                if (slot == 0) socket.close();
+                else peers.put(slot, socket);
             }
         }
-        for (int i = peers.size() - 1; i >= 0; i--) {
-            Socket peer = peers.get(i);
+        if (slot == 0) slot = (int)request(handle, NEXT, EMPTY, EMPTY);
+        for (; slot != 0; slot = (int)request(handle, NEXT, EMPTY, EMPTY)) {
+            Socket peer;
+            synchronized (peers) { peer = peers.get(slot); }
+            if (peer == null) return;
             try {
                 if (exchange(peer, peer == socket)) continue;
             } catch (IOException ex) {
                 // Disconnect, incomplete frame or failed TLS handshake.
             }
-            synchronized (peers) { peers.remove(i); }
+            request(handle, DISCONNECT, new byte[]{(byte)slot}, EMPTY);
+            synchronized (peers) { peers.remove(slot); }
             peer.close();
         }
         Thread.yield();
@@ -124,7 +130,8 @@ public final class RemoteJmxServer implements AutoCloseable {
         request(handle, CLOSE, EMPTY, EMPTY);
         listener.close();
         synchronized (peers) {
-            for (Socket peer : peers) peer.close();
+            for (Socket peer : peers.values()) peer.close();
+            peers.clear();
         }
     }
 
@@ -134,12 +141,16 @@ public final class RemoteJmxServer implements AutoCloseable {
         public void writeObject(Object unused) throws IOException { throw new NotSerializableException(); }
     }
 
-    private static final class Input extends ObjectInputStream {
+    private final class Input extends ObjectInputStream {
         Input(InputStream source) throws IOException {
             super(source);
-            setObjectInputFilter(info -> info.depth() > 12 || info.references() > 4096
-                    || info.arrayLength() > 4096 || info.streamBytes() > 1048576
-                    ? ObjectInputFilter.Status.REJECTED : ObjectInputFilter.Status.UNDECIDED);
+            setObjectInputFilter(info -> {
+                byte[] metrics = java.nio.ByteBuffer.allocate(32)
+                        .putLong(info.depth()).putLong(info.references())
+                        .putLong(info.arrayLength()).putLong(info.streamBytes()).array();
+                return request(handle, FILTER, metrics, EMPTY) == 1
+                        ? ObjectInputFilter.Status.UNDECIDED : ObjectInputFilter.Status.REJECTED;
+            });
         }
         protected Class<?> resolveClass(ObjectStreamClass desc) throws IOException {
             String name = desc.getName();

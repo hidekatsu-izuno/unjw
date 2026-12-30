@@ -199,6 +199,9 @@ fn nested_site(
             next = 3;
             rules.push(constraint(item, ns, package)?);
         } else if next <= 2 && item.has_tag_name("container-element-type") {
+            if ns == "http://jboss.org/xml/ns/javax/validation/mapping" {
+                return None;
+            }
             next = 2;
             let key = item
                 .view()
@@ -231,6 +234,8 @@ fn nested_site(
                     "from".into(),
                     vec![Input::Text(class_attribute(package, &from))],
                 );
+            } else if ns == "http://jboss.org/xml/ns/javax/validation/mapping" {
+                return None;
             }
             rules.push(Rule {
                 name: "jakarta/validation/groups/ConvertGroup".into(),
@@ -369,11 +374,11 @@ fn parse_document(
         return None;
     }
     let ns = root.view().get_namespace_uri()?;
-    match (ns.as_str(), root.view().get_attribute("version")?.trim()) {
-        ("https://jakarta.ee/xml/ns/validation/mapping", "3.0" | "3.1")
-        | ("http://xmlns.jcp.org/xml/ns/validation/mapping", "2.0") => {}
-        _ => return None,
-    }
+    let version = schema(
+        &ns,
+        "mapping",
+        root.view().get_attribute("version").as_deref(),
+    )?;
     let mut package = String::new();
     let mut definitions_started = false;
     for (i, node) in elements(root, &ns)?.into_iter().enumerate() {
@@ -405,7 +410,7 @@ fn parse_document(
             let tag = ["class", "field", "getter", "constructor", "method"]
                 .iter()
                 .position(|name| item.has_tag_name(name))?;
-            if tag < last {
+            if tag < last || (version == Schema::V10 && tag >= 3) {
                 return None;
             }
             last = tag;
@@ -431,6 +436,14 @@ fn parse_document(
             }
             let member = item.view().get_attribute("name")?;
             let entry = site(item, &ns, &package, bean.ignore, false)?;
+            if version == Schema::V10
+                && entry
+                    .rules
+                    .iter()
+                    .any(|r| r.name == "jakarta/validation/groups/ConvertGroup")
+            {
+                return None;
+            }
             let sites = if item.has_tag_name("field") && bean.getters.is_empty() {
                 &mut bean.fields
             } else if item.has_tag_name("getter") {
@@ -751,8 +764,8 @@ impl Rule {
         }
         if let Some(fields) = kinds.scalars.and_then(|types| types.get(&self.name)) {
             return self.attributes.keys().eq(other.attributes.keys())
-                && self.scalar_values(kinds).is_some()
-                && other.scalar_values(kinds).is_some()
+                && fields.accepts(self)
+                && fields.accepts(other)
                 && self.attributes.iter().all(|(key, value)| {
                     fields.members.contains_key(key) || other.attributes.get(key) == Some(value)
                 });

@@ -96,6 +96,29 @@ fn elements<'a>(node: Node<'a>, ns: &str) -> Option<Vec<Node<'a>>> {
     Some(result)
 }
 
+// Validation 3.1 §§9.1.4 and 9.2. Version 1.0 predates the version
+// attribute. Later descriptors must pair their version with their namespace.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Schema {
+    V10,
+    V11,
+    Modern,
+}
+
+fn schema(ns: &str, kind: &str, version: Option<&str>) -> Option<Schema> {
+    let (base, suffix) = ns.rsplit_once('/')?;
+    if suffix != kind {
+        return None;
+    }
+    match (base, version.map(str::trim)) {
+        ("http://jboss.org/xml/ns/javax/validation", None) => Some(Schema::V10),
+        ("http://jboss.org/xml/ns/javax/validation", Some("1.1")) => Some(Schema::V11),
+        ("http://xmlns.jcp.org/xml/ns/validation", Some("2.0"))
+        | ("https://jakarta.ee/xml/ns/validation", Some("3.0" | "3.1")) => Some(Schema::Modern),
+        _ => None,
+    }
+}
+
 impl Settings {
     fn parse(xml: &str) -> Option<Self> {
         let doc = Document::parse(xml).ok()?;
@@ -104,17 +127,19 @@ impl Settings {
             return None;
         }
         let ns = root.view().get_namespace_uri()?;
-        let version = root.view().get_attribute("version")?;
-        match (ns.as_str(), version.trim()) {
-            ("https://jakarta.ee/xml/ns/validation/configuration", "3.0" | "3.1")
-            | ("http://xmlns.jcp.org/xml/ns/validation/configuration", "2.0") => {}
-            _ => return None,
-        }
+        let version = schema(
+            &ns,
+            "configuration",
+            root.view().get_attribute("version").as_deref(),
+        )?;
         let mut spec = Self::default();
         let mut next = 0;
         for child in elements(root, &ns)? {
             let tag = TAGS.iter().position(|name| child.has_tag_name(name))?;
-            if tag < next {
+            if tag < next
+                || (version == Schema::V10 && (4..=7).contains(&tag))
+                || (version == Schema::V11 && matches!(tag, 5 | 6))
+            {
                 return None;
             }
             next = tag + usize::from(!matches!(tag, 6 | 8 | 9));
@@ -285,4 +310,50 @@ pub(super) fn read<R: Read + Seek>(archive: &mut BinaryArchive<R>) -> Result<Opt
         spec.beans = mappings::read(archive, &spec.mappings, &mut spec.definitions)?;
     }
     Ok(settings)
+}
+
+#[test]
+fn legacy_descriptors_keep_their_schema_boundaries() {
+    let config = |attrs: &str, body: &str| {
+        Settings::parse(&format!(
+        r#"<validation-config xmlns="http://jboss.org/xml/ns/javax/validation/configuration" {attrs}>{body}</validation-config>"#
+    )).is_some()
+    };
+    assert!(config(
+        "",
+        "<constraint-mapping>rules.xml</constraint-mapping>"
+    ));
+    assert!(!config("", "<executable-validation/>"));
+    assert!(config("version='1.1'", "<executable-validation/>"));
+    assert!(!config(
+        "version='1.1'",
+        "<clock-provider>Clock</clock-provider>"
+    ));
+    assert!(!config("version='2.0'", ""));
+    let mapping = |attrs: &str, body: &str| {
+        mappings::MappingSet::default().append(format!(
+        r#"<constraint-mappings xmlns="http://jboss.org/xml/ns/javax/validation/mapping" {attrs}><bean class="example.Bean">{body}</bean></constraint-mappings>"#
+    ).as_bytes())
+    };
+    assert!(mapping("", "<field name='x'><valid/></field>"));
+    let method = "<method name='foo'><return-value><valid/></return-value></method>";
+    assert!(!mapping("", method));
+    assert!(mapping("version='1.1'", method));
+    assert!(!mapping(
+        "version='1.1'",
+        "<field name='x'><container-element-type><valid/></container-element-type></field>"
+    ));
+    assert!(!mapping(
+        "version='1.1'",
+        "<field name='x'><convert-group to='Next'/></field>"
+    ));
+    assert!(!mapping("version='3.1'", method));
+    assert!(
+        schema(
+            "https://jakarta.ee/xml/ns/validation/mapping",
+            "mapping",
+            None
+        )
+        .is_none()
+    );
 }

@@ -328,10 +328,13 @@ impl Instances {
                             | "C"
                             | "I"
                             | "J"
+                            | "F"
+                            | "D"
                             | "Z"
                             | "Ljava/lang/String;"
                             | "[Ljakarta/validation/constraints/Pattern$Flag;"
-                    ),
+                    ) || matches!(annotation.elements.get(&element.name),
+                        Some(crate::java::classfile::AnnotationValue::Enum { descriptor, .. }) if descriptor == &element.descriptor),
                     "unexpected runtime annotation member"
                 );
                 code.push(W::LocalGet(*slot));

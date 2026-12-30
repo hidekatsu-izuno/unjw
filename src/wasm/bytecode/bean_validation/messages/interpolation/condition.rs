@@ -302,6 +302,8 @@ fn test(
                         bound.default,
                         DefaultBound::Narrow(b'B' | b'S', _)
                             | DefaultBound::Int(_)
+                            | DefaultBound::Float(_)
+                            | DefaultBound::Double(_)
                             | DefaultBound::Long(_)
                     )
                 }

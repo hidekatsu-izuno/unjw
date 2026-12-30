@@ -970,7 +970,11 @@ impl Resolver<'_, '_> {
                 return Some(ty.clone());
             }
         }
-        match parameters[index].bounds.first() {
+        let bounds = &parameters[index].bounds;
+        if bounds.len() > 1 && !bounds.iter().any(Type::uses_type_variables) {
+            return Some(Type::Intersection(bounds.clone()));
+        }
+        match bounds.first() {
             Some(ty) if !ty.uses_type_variables() => Some(ty.clone()),
             Some(Type::Class { name, .. }) => Some(Type::class(name)),
             None => Some(Type::class("java/lang/Object")),

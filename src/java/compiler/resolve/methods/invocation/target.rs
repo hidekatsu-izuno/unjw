@@ -77,6 +77,7 @@ impl Resolver<'_, '_> {
         if self
             .assignment_conversion(source, result, &target.erasure)
             .is_none()
+            && !self.intersection_widens(source, instantiation.result.as_ref(), &target.erasure)
         {
             return Ok(false);
         }
@@ -135,9 +136,38 @@ impl Resolver<'_, '_> {
         let mut inferred = Vec::new();
         for (index, (known, bounds)) in known.lower.into_iter().zip(hints).enumerate() {
             let default = self.default_type(index, &method, &solutions, types);
-            let Some(ty) = self.choose_target_type(source, default, known, bounds)? else {
+            let only_upper = known.is_empty() && bounds.lower.is_empty() && bounds.equal.is_empty();
+            let Some(mut ty) = self.choose_target_type(source, default, known, bounds)? else {
                 return Ok(None);
             };
+            // A generic result with no input constraints can satisfy both
+            // its declared interface bound and an unrelated target interface.
+            // Preserve the declaration's first bound for JVM erasure.
+            if only_upper
+                && let [declared] = method.parameters[index].bounds.as_slice()
+                && let Some(scope) = types.scope
+                && let (Type::Class { name: a, .. }, Type::Class { name: b, .. }) = (declared, &ty)
+                && a != b
+                && !declared.uses_type_variables()
+                && [a, b].iter().all(|name| {
+                    self.class_from_descriptor(source, name)
+                        .is_some_and(|c| self.is_interface_class(c))
+                })
+                && !self.generic_bound(source, &ty, declared)?
+            {
+                if self.generic_bound(source, declared, &ty)? {
+                    ty = declared.clone();
+                } else {
+                    let components = vec![declared.clone(), ty];
+                    if self
+                        .validate_intersection(scope.owner, &components)
+                        .is_err()
+                    {
+                        return Ok(None);
+                    }
+                    ty = Type::Intersection(components);
+                }
+            }
             let erasure = if ty == target.ty {
                 target.erasure.clone()
             } else if let Some(erasure) = self.invocation_erasure(&ty, &[], types.scope)? {

@@ -188,8 +188,8 @@ fn scalar<R: Read + Seek>(ty: &str, input: &Input, package: &str, l: &mut Linker
             }
         }
         "J" => A::Long(value.parse().ok()?),
-        "F" => A::Float(value.parse::<f32>().ok()?.to_bits()),
-        "D" => A::Double(value.parse::<f64>().ok()?.to_bits()),
+        "F" => A::Float(crate::java::floating::parse(value, false)? as u32),
+        "D" => A::Double(crate::java::floating::parse(value, true)?),
         _ if ty.starts_with('L') && ty.ends_with(';') => {
             let name = &ty[1..ty.len() - 1];
             let valid = if let Some(Builtin::Annotation(annotation::Class::Jakarta(kind))) =
@@ -319,6 +319,13 @@ pub(super) fn configured<R: Read + Seek>(
         && definition_error(&spec, l).is_none()
     {
         let extra = catalog(l)?;
+        for (owner, fields) in &extra.scalars {
+            if !fields.enums.is_empty() {
+                registry
+                    .xml_enums
+                    .insert(format!("L{owner};"), fields.enums.keys().cloned().collect());
+            }
+        }
         let kinds = BoundKinds::new().with_scalars(&extra.scalars);
         let Some(mut bindings) = resolve_with_kinds(&spec, kinds, l) else {
             return Ok(BTreeMap::new());

@@ -29,6 +29,7 @@ compiler = ["wasmtime/cranelift"]
 native-runtime = []
 native-access = ["dep:unjw-native-access"]
 remote-rmi = ["dep:unjw-remote-rmi"]
+swing = ["dep:unjw-swing"]
 trace-imports = ["wasmtime/call-hook"]
 
 # A development CLI also compiles application Wasm at startup.
@@ -131,6 +132,7 @@ unicode-general-category = "1"
 unjw-kernels = { path = "crates/unjw-kernels" }
 unjw-native-access = { path = "crates/unjw-native-access", optional = true }
 unjw-remote-rmi = { path = "crates/unjw-remote-rmi", optional = true }
+unjw-swing = { path = "crates/unjw-swing", optional = true }
 url = "2.5"
 wasm-encoder = { version = "0.264", features = ["wasmparser"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }

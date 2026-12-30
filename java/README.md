@@ -145,6 +145,11 @@ For external JMX over RMI, see the [optional Rust crate](../crates/unjw-remote-r
 
 ## Swing
 
+The [optional Rust crate](../crates/unjw-swing/) provides Swing definitions
+when compiling an application with a `--features swing` build of unjw. It is
+derived from this directory. The following JAR builds remain available for
+comparison and for applications that package their own library.
+
 Choose one Swing JAR. Both contain the list, combo box, bounded range,
 selection, table and tree models and events.
 

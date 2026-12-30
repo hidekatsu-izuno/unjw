@@ -41,6 +41,8 @@ enum DefaultBound {
     Boolean(bool),
     Narrow(u8, i32),
     Int(i32),
+    Float(u32),
+    Double(u64),
     Long(i64),
     Text(String),
 }
@@ -56,7 +58,14 @@ impl TemplateAnnotation<'_> {
                     DefaultBound::Narrow(*ty, *n)
                 }
                 crate::java::classfile::AnnotationValue::Integer(n) => DefaultBound::Int(*n),
+                crate::java::classfile::AnnotationValue::Float(bits) => DefaultBound::Float(*bits),
+                crate::java::classfile::AnnotationValue::Double(bits) => {
+                    DefaultBound::Double(*bits)
+                }
                 crate::java::classfile::AnnotationValue::Long(n) => DefaultBound::Long(*n),
+                crate::java::classfile::AnnotationValue::Enum { name, .. } => {
+                    DefaultBound::Text(name.clone())
+                }
                 crate::java::classfile::AnnotationValue::String(s) => {
                     DefaultBound::Text(String::from_utf16_lossy(s))
                 }
@@ -107,6 +116,8 @@ impl Bound {
                 Builtin::String,
                 "valueOf",
                 match ty {
+                    Primitive::Float => "(F)Ljava/lang/String;",
+                    Primitive::Double => "(D)Ljava/lang/String;",
                     Primitive::Long => "(J)Ljava/lang/String;",
                     Primitive::Boolean => "(Z)Ljava/lang/String;",
                     Primitive::Char => "(C)Ljava/lang/String;",
@@ -156,6 +167,17 @@ impl Bound {
                 context(l, c)?;
                 index::inclusive_value(self.offset, *default, l, c)?;
                 Ok(Some(Primitive::Boolean))
+            }
+            DefaultBound::Float(bits) => {
+                context(l, c)?;
+                index::integer_value(self.offset, *bits as i32, l, c)?;
+                c.push(W::F32ReinterpretI32);
+                Ok(Some(Primitive::Float))
+            }
+            DefaultBound::Double(bits) => {
+                index::long_value(self.offset, *bits as i64, l, c, context)?;
+                c.push(W::F64ReinterpretI64);
+                Ok(Some(Primitive::Double))
             }
             DefaultBound::Long(n) => {
                 index::long_value(self.offset, *n, l, c, context)?;

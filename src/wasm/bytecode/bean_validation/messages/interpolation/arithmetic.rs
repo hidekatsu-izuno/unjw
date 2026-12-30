@@ -331,8 +331,14 @@ impl NumberExpr {
                 let Some(ty) = bound.emit(l, c)? else {
                     return Ok(Some(Kind::Dynamic));
                 };
-                if matches!(ty, Primitive::Int | Primitive::Boolean) {
-                    c.push(W::I64ExtendI32S);
+                match ty {
+                    Primitive::Float => {
+                        c.push(W::F64PromoteF32);
+                        return Ok(Some(Kind::Double));
+                    }
+                    Primitive::Double => return Ok(Some(Kind::Double)),
+                    Primitive::Long => (),
+                    _ => c.push(W::I64ExtendI32S),
                 }
                 return Ok(Some(Kind::Long));
             }

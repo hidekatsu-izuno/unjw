@@ -1,6 +1,7 @@
 //! Each violation stores one declaration index. Annotation proxies and the
 //! immutable metadata collections are linked only when a descriptor is queried.
 use super::*;
+use anyhow::Context;
 
 use crate::wasm::bytecode::Value;
 const CONTEXT: u32 = 1;
@@ -230,7 +231,13 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     let mut next = 0;
     let mut uses_choice = false;
     let mut extra_locals = Vec::new();
-    let mut slots = [vec![MIN, MAX], vec![LONG], vec![ITEM, GROUPS]];
+    let mut slots = [
+        vec![MIN, MAX],
+        vec![LONG],
+        vec![ITEM, GROUPS],
+        vec![],
+        vec![],
+    ];
     let cache_slot = if executable { 2 } else { 1 };
     let arrays = if count > 0 {
         Some((
@@ -293,7 +300,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         let mut custom_values = Vec::new();
         let values: &[(&str, u32)] = if let Some(fields) = &a.custom_offsets {
             // Reuse scratch locals of the same Wasm type across descriptors.
-            let mut used = [0usize; 3];
+            let mut used = [0usize; 5];
             for (key, &offset) in fields.iter() {
                 let (kind, ty) = match &a.elements[key] {
                     A::Integer(n) | A::Narrow(_, n) => {
@@ -306,12 +313,42 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
                         index::integer_value(offset, i32::from(*b), l, c)?;
                         (0, ValType::I32)
                     }
+                    A::Float(bits) => {
+                        c.push(W::LocalGet(CONTEXT));
+                        index::integer_value(offset, *bits as i32, l, c)?;
+                        c.push(W::F32ReinterpretI32);
+                        (3, ValType::F32)
+                    }
+                    A::Double(bits) => {
+                        index::long_value(offset, *bits as i64, l, c, |_, c| {
+                            c.push(W::LocalGet(CONTEXT));
+                            Ok(())
+                        })?;
+                        c.push(W::F64ReinterpretI64);
+                        (4, ValType::F64)
+                    }
                     A::Long(n) => {
                         index::long_value(offset, *n, l, c, |_, c| {
                             c.push(W::LocalGet(CONTEXT));
                             Ok(())
                         })?;
                         (1, ValType::I64)
+                    }
+                    A::Enum { descriptor, name } => {
+                        let class = l
+                            .classes
+                            .load(internal(descriptor).context("invalid enum type")?)?;
+                        c.push(W::Call(l.class_mirror(class).1));
+                        c.push(W::LocalGet(CONTEXT));
+                        index::text_value(offset, name, l, c)?;
+                        c.push(W::Call(static_call(
+                            0,
+                            Builtin::Enum,
+                            "valueOf",
+                            "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;",
+                            l,
+                        )?));
+                        (2, PAYLOAD)
                     }
                     A::String(s) => {
                         c.push(W::LocalGet(CONTEXT));

@@ -444,6 +444,8 @@ fn cast_warnings_exclude_unboxing_and_suppressed_casts() {
     assert_eq!(
         unchecked,
         [
+            // Erasure of convert's result makes the outer invocation unchecked too.
+            source.find("accept(convert(raw))").unwrap(),
             source.find("convert(raw)").unwrap(),
             source.find("(A<String>) a").unwrap() + 1,
             source.find("(B<String, String>) a").unwrap() + 1

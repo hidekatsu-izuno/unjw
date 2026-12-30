@@ -509,10 +509,7 @@ impl Resolver<'_, '_> {
             if class == Class::Source(owner) {
                 return true;
             }
-            if self.blocks_enclosing_instance(class) {
-                break;
-            }
-            current = self.enclosing(class);
+            current = self.constructor_outer(class);
         }
         false
     }

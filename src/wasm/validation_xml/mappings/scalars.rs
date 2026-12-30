@@ -11,6 +11,8 @@ pub(crate) enum Kind {
     Char,
     Int,
     Boolean,
+    Float,
+    Double,
     Long,
     Text,
 }
@@ -23,6 +25,8 @@ impl Kind {
             "C" => Some(Self::Char),
             "I" => Some(Self::Int),
             "Z" => Some(Self::Boolean),
+            "F" => Some(Self::Float),
+            "D" => Some(Self::Double),
             "J" => Some(Self::Long),
             "Ljava/lang/String;" => Some(Self::Text),
             _ => None,
@@ -42,17 +46,20 @@ impl Kind {
             }
             Self::Boolean => i32::from(raw.trim().eq_ignore_ascii_case("true")),
             Self::Int => raw.trim().parse().ok()?,
-            Self::Long | Self::Text => return None,
+            Self::Float => crate::java::floating::parse(raw.trim(), false)? as i32,
+            Self::Double | Self::Long | Self::Text => return None,
         })
     }
     fn wide(self) -> bool {
-        matches!(self, Self::Text | Self::Long)
+        matches!(self, Self::Double | Self::Text | Self::Long)
     }
 }
 
 #[derive(Default, PartialEq)]
 pub(crate) struct Fields {
     pub members: BTreeMap<String, Kind>,
+    // Enum members use a text slot restricted to the linked constant names.
+    pub enums: BTreeMap<String, BTreeSet<String>>,
     // Older catalogues required every named element to be present.
     pub required: bool,
 }
@@ -87,9 +94,17 @@ pub(crate) fn encode(schema: &Scalars) -> String {
                 Kind::Boolean => 'z',
                 Kind::Int => 'i',
                 Kind::Text => 's',
+                Kind::Float => 'f',
+                Kind::Double => 'd',
                 Kind::Long => 'j',
             });
             text.push_str(name);
+            if let Some(names) = fields.enums.get(name) {
+                for constant in names {
+                    text.push('|');
+                    text.push_str(constant);
+                }
+            }
         }
         text.push('\n');
     }
@@ -123,9 +138,25 @@ impl MappingSet {
                     "i" | "I" => Kind::Int,
                     "z" | "Z" => Kind::Boolean,
                     "s" => Kind::Text,
+                    "f" => Kind::Float,
+                    "d" => Kind::Double,
                     "j" => Kind::Long,
                     _ => return false,
                 };
+                let mut parts = name.split('|');
+                let name = parts.next().unwrap();
+                let mut constants = BTreeSet::new();
+                for constant in parts {
+                    if kind != Kind::Text
+                        || constant.is_empty()
+                        || !constants.insert(constant.to_owned())
+                    {
+                        return false;
+                    }
+                }
+                if !constants.is_empty() {
+                    entries.enums.insert(name.to_owned(), constants);
+                }
                 if name.is_empty()
                     || matches!(name, "message" | "groups" | "payload")
                     || (legacy && entries.members.len() >= 2)
@@ -149,6 +180,52 @@ impl MappingSet {
     }
 }
 
+impl Fields {
+    fn parse<'a>(&self, key: &str, kind: Kind, inputs: &'a [Input]) -> Option<BoundValue<'a>> {
+        let [Input::Text(value)] = inputs else {
+            return None;
+        };
+        let mut value = value.as_str();
+        if let Some(constants) = self.enums.get(key) {
+            value = value.trim();
+            if !constants.contains(value) {
+                return None;
+            }
+        }
+        Some(match kind {
+            Kind::Text => BoundValue::Text {
+                value,
+                exclusive: false,
+                flags: &[],
+            },
+            Kind::Long | Kind::Double => {
+                let n = if kind == Kind::Double {
+                    crate::java::floating::parse(value.trim(), true)? as i64
+                } else {
+                    value.trim().parse::<i64>().ok()?
+                };
+                BoundValue::Pair([n as i32, (n >> 32) as i32])
+            }
+            _ => BoundValue::Pair([kind.narrow(value)?, 0]),
+        })
+    }
+
+    // Matching and combining candidates only need validity. Defer layout
+    // and allocation until a selected rule needs its packed values.
+    pub(super) fn accepts(&self, rule: &Rule) -> bool {
+        let mut found = 0;
+        for (name, input) in &rule.attributes {
+            if let Some(kind) = self.members.get(name) {
+                if self.parse(name, *kind, input).is_none() {
+                    return false;
+                }
+                found += 1;
+            }
+        }
+        found != 0 && (!self.required || found == self.members.len())
+    }
+}
+
 impl Rule {
     pub(super) fn scalar_values(&self, kinds: BoundKinds) -> Option<Vec<BoundValue<'_>>> {
         let fields = kinds.scalars?.get(&self.name)?;
@@ -160,30 +237,19 @@ impl Rule {
         if slots.is_empty() || fields.required && slots.len() != fields.members.len() {
             return None;
         }
-        let mut pairs = Vec::new();
+        let capacity = slots.last()?.2 / 8 + 1;
+        let mut pairs = Vec::with_capacity(capacity);
         for (key, kind, offset) in slots {
-            let [Input::Text(value)] = self.attributes.get(key)?.as_slice() else {
-                return None;
-            };
-            match kind {
-                Kind::Text => pairs.push(BoundValue::Text {
-                    value,
-                    exclusive: false,
-                    flags: &[],
-                }),
-                Kind::Long => {
-                    let n = value.trim().parse::<i64>().ok()?;
-                    pairs.push(BoundValue::Pair([n as i32, (n >> 32) as i32]));
-                }
-                Kind::Boolean | Kind::Int | Kind::Byte | Kind::Short | Kind::Char => {
-                    if offset % 8 == 0 {
-                        pairs.push(BoundValue::Pair([0; 2]));
-                    }
-                    let Some(BoundValue::Pair(pair)) = pairs.last_mut() else {
-                        return None;
-                    };
-                    pair[offset % 8 / 4] = kind.narrow(value)?;
-                }
+            let value = fields.parse(key, kind, self.attributes.get(key)?)?;
+            if offset % 8 == 0 {
+                pairs.push(value);
+            } else {
+                let (Some(BoundValue::Pair(pair)), BoundValue::Pair([n, _])) =
+                    (pairs.last_mut(), value)
+                else {
+                    return None;
+                };
+                pair[1] = n;
             }
         }
         Some(pairs)
@@ -218,7 +284,7 @@ mod tests {
                     ("active".into(), Kind::Boolean),
                     ("limit".into(), Kind::Int),
                 ]),
-                required: false,
+                ..Fields::default()
             },
         )]);
         let mut linked = document("0", "false", "true");
@@ -276,6 +342,41 @@ mod tests {
     }
 
     #[test]
+    fn enum_names_are_checked_per_member_and_trimmed() {
+        let mut linked = document("0", "ON", "LEFT");
+        let schema = b"example/Rule\tsactive|OFF|ON\tslabel|LEFT|RIGHT\tilimit\n";
+        assert!(linked.set_scalar_schema(schema));
+        assert_eq!(encode(&linked.scalars).as_bytes(), schema);
+        let select = |linked: &mut MappingSet, active, label, text: &mut Vec<u8>| {
+            linked.select_factory(
+                &document("3", active, label),
+                &mut [0; 26],
+                CUSTOM_SCALARS | 4,
+                text,
+            )
+        };
+        let mut text = Vec::new();
+        assert!(select(&mut linked, " OFF ", "RIGHT", &mut text));
+        assert_eq!(text, b"OFFRIGHT");
+        for (a, b) in [("on", "LEFT"), ("ON", "ON"), ("LEFT", "RIGHT")] {
+            assert!(!select(&mut linked, a, b, &mut text));
+        }
+    }
+
+    #[test]
+    fn java_floating_literals_preserve_ieee_bits() {
+        let mut linked = document("0", "false", "0");
+        assert!(linked.set_scalar_schema(b"example/Rule\tzactive\tflabel\tdlimit\n"));
+        let mut mask = [0; 18];
+        let input = document("-0x1.8p2D", "true", "-0f");
+        assert!(linked.select_factory(&input, &mut mask, CUSTOM_SCALARS | 4, &mut Vec::new()));
+        assert_eq!(&mask[6..10], &(-0.0f32).to_le_bytes());
+        assert_eq!(&mask[10..18], &(-6.0f64).to_le_bytes());
+        assert_eq!(Kind::Float.narrow("NaN"), Some(f32::NAN.to_bits() as i32));
+        assert_eq!(Kind::Float.narrow("inf"), None);
+    }
+
+    #[test]
     fn narrow_types_check_range_and_utf16_width() {
         assert_eq!(Kind::Byte.narrow("-128"), Some(-128));
         assert_eq!(Kind::Byte.narrow("128"), None);
@@ -317,6 +418,9 @@ mod tests {
             "example/R\tIx\tZx",
             "example/R\tIx\tIy\tIz",
             "example/R\tSa",
+            "example/R\tsa|ONE|ONE",
+            "example/R\tsa|",
+            "example/R\tia|ONE",
             "example/R\tIa\tsb",
             "example/R\tsmessage",
             "example/R\tZx\nexample/R\tIy",

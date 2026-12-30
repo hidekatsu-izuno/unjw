@@ -1,0 +1,9 @@
+<constraint-mappings xmlns="http://jboss.org/xml/ns/javax/validation/mapping">
+    <bean class="example.ValidationMappingLegacyProbe$Row">
+        <field name="text">
+            <constraint annotation="jakarta.validation.constraints.NotNull">
+                <message>missing</message>
+            </constraint>
+        </field>
+    </bean>
+</constraint-mappings>

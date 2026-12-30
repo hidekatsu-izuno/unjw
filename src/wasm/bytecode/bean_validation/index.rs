@@ -355,8 +355,9 @@ pub(super) fn member_choice<R: Read + Seek>(
 // Capture explicit attributes before Java defaults are filled in. The
 // factory never supplies omitted fields, even if another mapping does.
 type Offsets = std::rc::Rc<std::collections::BTreeMap<String, i32>>;
-fn custom_offsets(a: &RuntimeAnnotation, base: i32) -> Offsets {
+fn custom_offsets(custom: &custom::Registry, a: &RuntimeAnnotation, base: i32) -> Offsets {
     use crate::wasm::validation_xml::mappings::scalars::{Kind, layout};
+    let enums = custom.xml_enums.get(&a.descriptor);
     let fields = a.elements.iter().filter_map(|(key, value)| {
         let ty = match value {
             A::Narrow(b'B', _) => Kind::Byte,
@@ -364,8 +365,11 @@ fn custom_offsets(a: &RuntimeAnnotation, base: i32) -> Offsets {
             A::Narrow(b'C', _) => Kind::Char,
             A::Integer(_) => Kind::Int,
             A::Boolean(_) => Kind::Boolean,
+            A::Float(_) => Kind::Float,
+            A::Double(_) => Kind::Double,
             A::Long(_) => Kind::Long,
             A::String(_) if key != "message" => Kind::Text,
+            A::Enum { .. } if enums.is_some_and(|keys| keys.contains(key)) => Kind::Text,
             _ => return None,
         };
         Some((key.as_str(), ty))
@@ -494,7 +498,7 @@ fn flatten_with_offsets(
                     (bound_offset, flag_offset): (Option<i32>, Option<i32>),
                     complete: bool| {
         let custom_offsets = if complete {
-            let positions = bound_offset.map(|base| custom_offsets(&annotation, base));
+            let positions = bound_offset.map(|base| custom_offsets(custom, &annotation, base));
             custom.complete(&mut annotation);
             positions
         } else {

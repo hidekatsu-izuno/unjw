@@ -19,7 +19,7 @@ impl Rule {
         let custom = kinds
             .scalars
             .and_then(|schema| schema.get(&self.name))
-            .filter(|_| self.scalar_values(kinds).is_some());
+            .filter(|fields| fields.accepts(self));
         (
             &self.name,
             &self.package,

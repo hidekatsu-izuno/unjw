@@ -33,6 +33,7 @@ pub(super) enum Selection {
 
 #[derive(Default)]
 pub(super) struct Registry {
+    pub(super) xml_enums: BTreeMap<String, std::collections::BTreeSet<String>>,
     definitions: BTreeMap<String, Definition>,
     direct_slots: BTreeMap<String, usize>,
     overridden: BTreeMap<String, std::collections::BTreeSet<usize>>,

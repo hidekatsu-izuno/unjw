@@ -40,19 +40,39 @@ fn values<R: Read + Seek>(
         .find(|m| m.name == key)?
         .descriptor
         .strip_prefix("()")?;
-    // Only plain constraints can use direct values. Composed constraints
-    // also have to forward overridden members to their child annotations.
-    if let Some(kind) = Kind::descriptor(ty)
-        && !owner.starts_with("jakarta/validation/")
+    let plain = !owner.starts_with("jakarta/validation/")
         && !matches!(key, "message" | "groups" | "payload")
         && annotation
             .runtime_annotations(|d| {
                 !d.starts_with("Ljava/lang/annotation/") && d != "Ljakarta/validation/Constraint;"
             })
             .ok()?
-            .is_empty()
-    {
-        scalars.entry(owner.into()).or_insert_with(|| {
+            .is_empty();
+    let kind = Kind::descriptor(ty);
+    let constants = if kind.is_none() {
+        let class = l
+            .classes
+            .bean_file(ty.strip_prefix('L')?.strip_suffix(';')?)?;
+        if class.access & ENUM == 0 {
+            return None;
+        }
+        let names: Vec<_> = class
+            .fields
+            .iter()
+            .filter(|f| f.access & ENUM != 0 && f.descriptor == ty)
+            .map(|f| f.name.clone())
+            .collect();
+        if names.is_empty() || !names.iter().all(|n| valid_name(n)) {
+            return None;
+        }
+        Some(names)
+    } else {
+        None
+    };
+    // Direct constraints can select each enum independently. Composed
+    // constraints still need separate candidates for their overrides.
+    if plain {
+        let fields = scalars.entry(owner.into()).or_insert_with(|| {
             let members = annotation
                 .methods
                 .iter()
@@ -66,13 +86,28 @@ fn values<R: Read + Seek>(
                 .collect();
             crate::wasm::validation_xml::mappings::scalars::Fields {
                 members,
-                required: false,
+                ..Default::default()
             }
         });
+        if let Some(names) = constants {
+            let first = names.first()?.clone();
+            fields.members.insert(key.into(), Kind::Text);
+            fields
+                .enums
+                .entry(key.into())
+                .or_insert_with(|| names.into_iter().collect());
+            return Some(vec![first]);
+        }
         return Some(vec![
-            match kind {
+            match kind? {
                 Kind::Boolean => "false",
-                Kind::Int | Kind::Long | Kind::Byte | Kind::Short | Kind::Char => "0",
+                Kind::Float
+                | Kind::Double
+                | Kind::Int
+                | Kind::Long
+                | Kind::Byte
+                | Kind::Short
+                | Kind::Char => "0",
                 Kind::Text => "",
             }
             .to_owned(),
@@ -81,22 +116,7 @@ fn values<R: Read + Seek>(
     if ty == "Z" {
         return Some(vec!["true".into(), "false".into()]);
     }
-    let class = l
-        .classes
-        .bean_file(ty.strip_prefix('L')?.strip_suffix(';')?)?;
-    if class.access & ENUM == 0 {
-        return None;
-    }
-    Some(
-        class
-            .fields
-            .iter()
-            .filter(|field| {
-                field.access & ENUM != 0 && field.descriptor == ty && valid_name(&field.name)
-            })
-            .map(|field| field.name.clone())
-            .collect(),
-    )
+    constants
 }
 
 // Fill every slot once, then vary one constraint at a time. The host merges

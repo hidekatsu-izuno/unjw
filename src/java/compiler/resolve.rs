@@ -781,8 +781,7 @@ impl<'a, 'tree> Resolver<'a, 'tree> {
     fn blocks_enclosing_instance(&self, class: Class) -> bool {
         self.access(class) & STATIC != 0
             || matches!(class, Class::Source(id)
-                if self.declarations.ty(id).local.as_ref().is_some_and(|local| local.static_context)
-                    || self.early_anonymous_classes.borrow().contains(&id))
+                if self.declarations.ty(id).local.as_ref().is_some_and(|local| local.static_context))
     }
 
     pub(super) fn source_declaration(&self, id: TypeId) -> &super::enter::DeclaredType<'tree> {

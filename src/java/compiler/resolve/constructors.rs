@@ -502,6 +502,13 @@ impl Resolver<'_, '_> {
     }
 
     pub(in crate::java::compiler) fn constructor_outer(&self, class: Class) -> Option<Class> {
+        // Before constructor delegation the immediate receiver is uninitialized,
+        // but its own enclosing instance is already a constructor argument.
+        if let Class::Source(id) = class
+            && self.early_anonymous_classes.borrow().contains(&id)
+        {
+            return self.constructor_outer(self.enclosing(class)?);
+        }
         (!self.blocks_enclosing_instance(class)
             && !self.is_enum_class(class)
             && !self.is_interface_class(class))
