@@ -335,13 +335,8 @@ impl Instances {
                             | "Ljava/lang/String;"
                             | "Ljava/lang/Class;"
                             | "[Ljakarta/validation/constraints/Pattern$Flag;"
-                    ) || (element.descriptor.starts_with('[')
-                        && matches!(
-                            annotation.elements.get(&element.name),
-                            Some(AnnotationValue::Array(_))
-                        ))
-                        || matches!(annotation.elements.get(&element.name),
-                        Some(crate::java::classfile::AnnotationValue::Enum { descriptor, .. }) if descriptor == &element.descriptor),
+                    ) || element.descriptor.starts_with('[')
+                        || matches!(element.result, Value::Ref(id) if linker.classes.access(id)&(ANNOTATION|ENUM)!=0),
                     "unexpected runtime annotation member"
                 );
                 code.push(W::LocalGet(*slot));
@@ -408,7 +403,7 @@ impl Instances {
         Ok(())
     }
 
-    fn value<R: Read + Seek>(
+    pub(in crate::wasm::bytecode) fn value<R: Read + Seek>(
         &mut self,
         descriptor: &str,
         ty: Value,

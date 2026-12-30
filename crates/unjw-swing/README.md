@@ -9,11 +9,16 @@ The current subset covers button states, bounded ranges, lists, selection interv
 combo boxes, tables, mutable trees, listener notifications, layout size
 requirements, UTF-16 plain text edits and undo history. These APIs use Rust values and callbacks.
 
-The Java binding currently covers the range model constructors, properties,
-and change notifications. The compiler supplies declarations when the
-application has no definition of its own. The host import `swing-range`
-calls the Rust model to validate and update properties. The Wasm adapter
-stores the returned values in the guest heap and invokes Java listeners.
+Java applications can use these model operations without a Swing JAR.
+
+* `DefaultBoundedRangeModel` and `DefaultSingleSelectionModel` provide property updates and change notifications.
+* `DefaultListModel` and `DefaultComboBoxModel` support item edits, combo box selection and list data notifications.
+* `DefaultTableModel` supports dimension-based construction, cell updates, row edits, resizing and table events. Vector-backed access and named columns are pending.
+* `DefaultMutableTreeNode` and `DefaultTreeModel` support parent and child access, insertion, reparenting and removal. Tree paths and tree change notifications are pending.
+
+The compiler supplies declarations when the application has no definition of
+its own. Rust computes model transitions and remaps table cells. The Wasm
+adapter keeps object references in the guest heap and invokes Java listeners.
 Enable the feature both when converting an application and when running it.
 Other Swing classes still require the separate library. Components,
 painting, Metal and Nimbus remain to be ported.

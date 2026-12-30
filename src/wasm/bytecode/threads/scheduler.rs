@@ -39,6 +39,7 @@ pub(in crate::wasm::bytecode) struct Globals {
     pub default_handler: u32,
     head: u32,
     tail: u32,
+    wait_prefix: Option<u32>,
     pub tick_active: u32,
     pub(super) foreground: u32,
     pub(super) counts: counts::Counters,
@@ -55,11 +56,20 @@ impl Globals {
                 .builtin_global("java/lang/Thread/defaultHandler", Value::Ref(OBJECT)),
             head: linker.builtin_global("java/lang/Thread/head", Value::Ref(OBJECT)),
             tail: linker.builtin_global("java/lang/Thread/tail", Value::Ref(OBJECT)),
+            // Older releases can also wake an Object.wait via Thread.stop.
+            wait_prefix: (linker.classes.target_release() >= 21)
+                .then(|| linker.builtin_global("java/lang/Thread/waitPrefix", Value::Ref(OBJECT))),
             tick_active: linker.builtin_global("java/lang/Thread/tickActive", Value::Int),
             foreground: linker.builtin_global("java/lang/Thread/foreground", Value::Int),
             counts: counts::Counters::new(linker),
             start_order: (linker.classes.target_release() == 8)
                 .then(|| linker.builtin_global("java/lang/Thread/startOrder", Value::Long)),
+        }
+    }
+
+    pub(super) fn clear_wait_prefix(self, code: &mut Vec<W<'static>>) {
+        if let Some(prefix) = self.wait_prefix {
+            code.extend([W::RefNull(NULL_REF), W::GlobalSet(prefix)]);
         }
     }
 }
@@ -478,8 +488,23 @@ fn drive<R: Read + Seek>(
         W::LocalSet(earliest),
         W::GlobalGet(globals.head),
         W::LocalSet(node),
-        W::RefNull(NULL_REF),
-        W::LocalSet(prev),
+    ]);
+    // Keep the queue intact for notify, thread inspection and nested callbacks.
+    // Resume the search after the last consecutive indefinite Object.wait.
+    if let Some(prefix) = globals.wait_prefix {
+        code.extend([
+            W::GlobalGet(prefix),
+            W::LocalTee(prev),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+        ]);
+        field(ENTRY, NEXT, prev, &mut code);
+        code.extend([W::LocalSet(node), W::End]);
+    } else {
+        code.extend([W::RefNull(NULL_REF), W::LocalSet(prev)]);
+    }
+    code.extend([
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
         W::LocalGet(node),
@@ -598,6 +623,35 @@ fn drive<R: Read + Seek>(
         W::I32Eqz,
         W::BrIf(2),
         W::End,
+    ]);
+    // Only notify and interrupt can wake these entries. Timed waits and
+    // interruptible lock parks (null WAIT_TARGET) still need a fresh check.
+    if let Some(prefix) = globals.wait_prefix {
+        code.extend([
+            W::LocalGet(mode),
+            W::I32Const(WAITING),
+            W::I32Eq,
+            W::LocalGet(deadline),
+            W::I64Eqz,
+            W::I32And,
+            W::LocalGet(prev),
+            W::GlobalGet(prefix),
+            W::RefEq,
+            W::I32And,
+            W::If(BlockType::Empty),
+        ]);
+        field(thread, WAIT_TARGET, running, &mut code);
+        code.extend([
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(node),
+            W::GlobalSet(prefix),
+            W::End,
+            W::End,
+        ]);
+    }
+    code.extend([
         W::LocalGet(node),
         W::LocalSet(prev),
     ]);
@@ -736,11 +790,20 @@ fn drive<R: Read + Seek>(
     store(thread, running, SUBJECT, W::RefNull(NULL_REF), &mut code);
     store(thread, running, SCOPES, W::RefNull(NULL_REF), &mut code);
     store(thread, running, HANDLER, W::RefNull(NULL_REF), &mut code);
+    // Virtual thread joins observe TERMINATED directly. Unlike platform
+    // threads, they do not notify waiters on the Thread object's monitor.
+    if linker.classes.target_release() >= 21 {
+        builder::is_virtual(running, linker, &mut code);
+        code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+    }
     code.extend([
         W::LocalGet(running),
         W::I32Const(1),
         W::Call(linker.thread_op(Operation::Notify)),
     ]);
+    if linker.classes.target_release() >= 21 {
+        code.push(W::End);
+    }
     field(ENTRY, SHUTDOWN_HOOK, node, &mut code);
     code.extend([
         W::If(BlockType::Empty),
@@ -794,8 +857,9 @@ fn drive<R: Read + Seek>(
         W::GlobalSet(globals.tick_active),
         W::RefNull(NULL_REF),
         W::GlobalSet(globals.tail),
-        W::End,
     ]);
+    globals.clear_wait_prefix(&mut code);
+    code.push(W::End);
     Body::new(
         [
             PAYLOAD,
@@ -1341,6 +1405,7 @@ fn notify(thread: u32, globals: Globals) -> Body {
     // reacquires the monitor. Keep WAIT_TARGET visible to ThreadMXBean.
     store(thread, waiter, DEADLINE, W::I64Const(0), &mut code);
     store(thread, waiter, STATE, W::I32Const(BLOCKED), &mut code);
+    globals.clear_wait_prefix(&mut code);
     code.extend([W::LocalGet(1), W::I32Eqz, W::BrIf(3), W::End, W::End]);
     field(ENTRY, NEXT, node, &mut code);
     code.extend([W::LocalSet(node), W::Br(0), W::End, W::End, W::End]);

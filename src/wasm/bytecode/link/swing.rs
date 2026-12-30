@@ -1,8 +1,13 @@
-//! Bind the primitive Rust range API to Java object fields. References and
+//! Bind the primitive Rust models to Java object fields. References and
 //! virtual calls (including subclass overrides) must stay in the guest heap.
 use super::super::documents::{cast, field, nonnull, throw};
 use super::*;
 use W::*;
+mod list;
+mod table;
+mod tree;
+use crate::java::classfile::swing::list::{BASE, COMBO, DATA, DATA_ARRAY, DATA_LISTENER, LIST};
+use crate::java::classfile::swing::table::*;
 const EVENT: &str = "javax/swing/event/ChangeEvent";
 const LISTENER: &str = "javax/swing/event/ChangeListener";
 const NODE: &str = "javax/swing/UnjwListener";
@@ -44,6 +49,20 @@ fn slot<R: Read + Seek>(
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let mut code = vec![];
     nonnull(0, l, &mut code);
+    if matches!(m.class.as_str(), tree::MUTABLE_NODE | tree::TREE) {
+        return tree::bind(l, class, m, code);
+    }
+    if matches!(m.class.as_str(), LIST | COMBO | DATA)
+        || m.class == BASE && (m.name == "<init>" || m.name.starts_with("fire"))
+    {
+        return list::bind(l, class, m, code);
+    }
+    if matches!(m.class.as_str(), TABLE | TABLE_BASE | TABLE_EVENT) {
+        if m.class == TABLE_BASE && m.name.contains("Listener") {
+            return listeners(l, class, m, code);
+        }
+        return table::bind(l, class, m, code);
+    }
     if m.class == EVENT {
         let parent = l.classes.load("java/util/EventObject")?;
         let target = method("java/util/EventObject", "<init>", "(Ljava/lang/Object;)V");
@@ -54,11 +73,59 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return Ok(Body::new([], code));
     }
     let key = m.name.as_str();
-    if matches!(
-        key,
-        "addChangeListener" | "removeChangeListener" | "fireStateChanged"
-    ) {
+    if m.class == BASE
+        || matches!(
+            key,
+            "addChangeListener"
+                | "removeChangeListener"
+                | "fireStateChanged"
+                | "getChangeListeners"
+                | "getListeners"
+        )
+    {
         return listeners(l, class, m, code);
+    }
+    if m.class == crate::java::classfile::swing::SINGLE {
+        let index = slot(l, class, m, &m.class, "index", "I")?;
+        let mut locals = vec![];
+        match key {
+            "<init>" => code.extend([LocalGet(0), cast(class), I32Const(-1), store(class, index)]),
+            "getSelectedIndex" => field(class, index, 0, &mut code),
+            "isSelected" => {
+                let getter = l
+                    .virtual_call(class, &method(&m.class, "getSelectedIndex", "()I"), false)?
+                    .0;
+                code.extend([LocalGet(0), Call(getter), I32Const(-1), I32Ne]);
+            }
+            "clearSelection" => {
+                let setter = l
+                    .virtual_call(class, &method(&m.class, "setSelectedIndex", "(I)V"), false)?
+                    .0;
+                code.extend([LocalGet(0), I32Const(-1), Call(setter)]);
+            }
+            "setSelectedIndex" => {
+                let fire = l
+                    .virtual_call(class, &method(&m.class, "fireStateChanged", "()V"), false)?
+                    .0;
+                locals.push(ValType::I32);
+                code.extend([LocalGet(0), cast(class)]);
+                field(class, index, 0, &mut code);
+                code.extend([
+                    LocalGet(1),
+                    Call(l.import(Import::SwingSingleSelection)),
+                    LocalSet(2),
+                    store(class, index),
+                    LocalGet(2),
+                    If(BlockType::Empty),
+                    LocalGet(0),
+                    Call(fire),
+                    End,
+                ]);
+            }
+            _ => bail!("unknown selection method {key}"),
+        }
+        code.push(End);
+        return Ok(Body::new(locals, code));
     }
     let mut fields = [0; 5];
     for (i, name) in ["value", "extent", "min", "max", "isAdjusting"]
@@ -143,11 +210,16 @@ fn listeners<R: Read + Seek>(
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
     let head = slot(l, class, m, &m.class, "listeners", "Ljava/lang/Object;")?;
-    let node = l.allocate(class, NODE)?;
-    let listener = slot(l, class, m, NODE, "listener", "Ljava/lang/Object;")?;
-    let next = slot(l, class, m, NODE, "next", "Ljava/lang/Object;")?;
+    let helper = if m.class == TABLE_BASE {
+        TABLE_NODE
+    } else {
+        NODE
+    };
+    let node = l.allocate(class, helper)?;
+    let listener = slot(l, class, m, helper, "listener", "Ljava/lang/Object;")?;
+    let next = slot(l, class, m, helper, "next", "Ljava/lang/Object;")?;
     match m.name.as_str() {
-        "addChangeListener" => {
+        "addTableModelListener" | "addChangeListener" | "addListDataListener" => {
             c.extend([
                 LocalGet(1),
                 RefIsNull,
@@ -174,7 +246,15 @@ fn listeners<R: Read + Seek>(
             ]);
             Ok(Body::new([PAYLOAD], c))
         }
-        "removeChangeListener" => {
+        "removeTableModelListener" | "removeChangeListener" | "removeListDataListener" => {
+            let equals = l
+                .virtual_call(
+                    class,
+                    &method("java/lang/Object", "equals", "(Ljava/lang/Object;)Z"),
+                    false,
+                )?
+                .0;
+            c.extend([LocalGet(1), RefIsNull, If(BlockType::Empty), Return, End]);
             field(class, head, 0, &mut c);
             c.extend([
                 LocalSet(2),
@@ -187,7 +267,7 @@ fn listeners<R: Read + Seek>(
             field(node, listener, 2, &mut c);
             c.extend([
                 LocalGet(1),
-                RefEq,
+                Call(equals),
                 If(BlockType::Empty),
                 LocalGet(3),
                 RefIsNull,
@@ -210,7 +290,105 @@ fn listeners<R: Read + Seek>(
             c.extend([LocalSet(2), Br(0), End, End, End]);
             Ok(Body::new([PAYLOAD; 2], c))
         }
-        _ => {
+        "getTableModelListeners"
+        | "getListDataListeners"
+        | "getChangeListeners"
+        | "getListeners"
+        | "fireStateChanged" => {
+            let typed = m.name == "getListeners";
+            let dispatch = m.name == "fireStateChanged";
+            let (listener_type, array_type) = if m.class == BASE {
+                (DATA_LISTENER, DATA_ARRAY)
+            } else if m.class == TABLE_BASE {
+                (TABLE_LISTENER, TABLE_ARRAY)
+            } else {
+                (LISTENER, "[Ljavax/swing/event/ChangeListener;")
+            };
+            let array = l.classes.load(array_type)?;
+            if typed {
+                nonnull(1, l, &mut c);
+                let ty = l.classes.load(listener_type)?;
+                let other = l.call(
+                    class,
+                    &method(
+                        "java/lang/reflect/Array",
+                        "newInstance",
+                        "(Ljava/lang/Class;I)Ljava/lang/Object;",
+                    ),
+                    false,
+                )?;
+                c.extend([
+                    LocalGet(1),
+                    Call(l.class_mirror(ty).1),
+                    RefEq,
+                    I32Eqz,
+                    If(BlockType::Empty),
+                    LocalGet(1),
+                    I32Const(0),
+                    Call(other),
+                    Return,
+                    End,
+                ]);
+            }
+            // Snapshot in reverse registration order before invoking application
+            // code. A listener may change the registration list reentrantly.
+            let cursor = if typed { 2 } else { 1 };
+            let snapshot = cursor + 1;
+            let count = cursor + 2;
+            let mut locals = vec![PAYLOAD, PAYLOAD, ValType::I32];
+            field(class, head, 0, &mut c);
+            c.push(LocalSet(cursor));
+            for copy in [false, true] {
+                if copy {
+                    c.extend([
+                        LocalGet(count),
+                        l.new_array(array),
+                        LocalSet(snapshot),
+                        I32Const(0),
+                        LocalSet(count),
+                    ]);
+                    field(class, head, 0, &mut c);
+                    c.push(LocalSet(cursor));
+                }
+                c.extend([
+                    Block(BlockType::Empty),
+                    Loop(BlockType::Empty),
+                    LocalGet(cursor),
+                    RefIsNull,
+                    BrIf(1),
+                ]);
+                if copy {
+                    c.extend([LocalGet(snapshot), cast(array), LocalGet(count)]);
+                    field(node, listener, cursor, &mut c);
+                    c.push(ArraySet(array));
+                }
+                field(node, next, cursor, &mut c);
+                c.extend([
+                    LocalSet(cursor),
+                    LocalGet(count),
+                    I32Const(1),
+                    I32Add,
+                    LocalSet(count),
+                    Br(0),
+                    End,
+                    End,
+                ]);
+                if !copy && dispatch {
+                    c.extend([LocalGet(count), I32Eqz, If(BlockType::Empty), Return, End]);
+                }
+            }
+            if !dispatch {
+                c.extend([LocalGet(snapshot), End]);
+                return Ok(Body::new(locals, c));
+            }
+            let current = slot(
+                l,
+                class,
+                m,
+                &m.class,
+                "changeEvent",
+                "Ljavax/swing/event/ChangeEvent;",
+            )?;
             let event = l.allocate(class, EVENT)?;
             let ctor = method(EVENT, "<init>", "(Ljava/lang/Object;)V");
             let init = l
@@ -227,24 +405,43 @@ fn listeners<R: Read + Seek>(
                     true,
                 )?
                 .0;
-            field(class, head, 0, &mut c);
+            field(class, current, 0, &mut c);
             c.extend([
-                LocalTee(1),
+                LocalTee(cursor),
                 RefIsNull,
                 If(BlockType::Empty),
-                Return,
-                End,
                 l.new_object(event),
-                LocalTee(2),
+                LocalTee(cursor),
                 LocalGet(0),
                 Call(init),
-                Loop(BlockType::Empty),
+                LocalGet(0),
+                cast(class),
+                LocalGet(cursor),
+                store(class, current),
+                End,
             ]);
-            field(node, listener, 1, &mut c);
-            c.extend([LocalGet(2), Call(notify)]);
-            field(node, next, 1, &mut c);
-            c.extend([LocalTee(1), RefIsNull, I32Eqz, BrIf(0), End, End]);
-            Ok(Body::new([PAYLOAD; 2], c))
+            let index = count + 1;
+            locals.push(ValType::I32);
+            c.extend([
+                Loop(BlockType::Empty),
+                LocalGet(snapshot),
+                cast(array),
+                LocalGet(index),
+                ArrayGet(array),
+                LocalGet(cursor),
+                Call(notify),
+                LocalGet(index),
+                I32Const(1),
+                I32Add,
+                LocalTee(index),
+                LocalGet(count),
+                I32LtU,
+                BrIf(0),
+                End,
+                End,
+            ]);
+            Ok(Body::new(locals, c))
         }
+        _ => bail!("unknown change listener method"),
     }
 }

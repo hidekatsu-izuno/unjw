@@ -63,6 +63,7 @@ mod violation;
 mod xml;
 mod xml_equal;
 mod xml_array;
+mod xml_annotation;
 
 pub(super) fn array_literal<R: Read + Seek>(l: &mut Linker<R>) -> Result<u32> {
     descriptor_call("unjwXmlArrayLiteral", XML_ARRAY_LITERAL, l)

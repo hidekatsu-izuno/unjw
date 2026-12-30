@@ -177,17 +177,29 @@ impl<'tree> Lambda<'tree> {
                 formal.ty = signature::field(&formal.erasure).context("invalid lambda formal")?;
             }
         }
-        if let LambdaBody::Expression(id) = self.body
-            && (function.result.ty.uses_type_variables()
-                || function.exceptions.iter().any(|t| t.ty.uses_type_variables()))
-            && let Ok((value, thrown)) = self.trial(emitter, &function, |mut body| {
-                let value = body.expression(self.tree, *id)?;
-                Ok((value, body.active_exceptions()))
+        if (function.result.ty.uses_type_variables()
+            || function.exceptions.iter().any(|t| t.ty.uses_type_variables()))
+            && let Ok((returns, thrown)) = self.trial(emitter, &function, |mut body| {
+                let mut returns = Vec::new();
+                match self.body {
+                    LambdaBody::Expression(id) => {
+                        let value = body.expression(self.tree, *id)?;
+                        if let Some(ty) = value.generic_type.or_else(|| signature::field(&value.descriptor)) {
+                            returns.push(ty);
+                        }
+                    }
+                    LambdaBody::Block(statement) => {
+                        body.lambda_scope.as_mut().unwrap().inferred_returns = Some(Vec::new());
+                        body.statement(self.tree, *statement)?;
+                        returns = body.lambda_scope.as_mut().unwrap().inferred_returns.take().unwrap();
+                    }
+                }
+                Ok((returns, body.active_exceptions()))
             })
         {
             constraints.extend(emitter.exception_constraints(&thrown, &function.exceptions));
-            if let Some(actual) = value.generic_type.or_else(|| signature::field(&value.descriptor)) {
-                constraints.push((function.result.ty, actual));
+            for actual in returns {
+                constraints.push((function.result.ty.clone(), actual));
             }
         }
         Ok(constraints)

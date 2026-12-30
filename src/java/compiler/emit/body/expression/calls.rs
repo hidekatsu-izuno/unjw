@@ -484,6 +484,7 @@ impl PreparedArguments<'_> {
             (usize, InvocationTypeArgument, InvocationPhase),
             Option<Rc<BoundArgument>>,
         >,
+        rejected: &mut Option<anyhow::Error>,
         index: usize,
         target: &InvocationTypeArgument,
         phase: InvocationPhase,
@@ -492,6 +493,9 @@ impl PreparedArguments<'_> {
         let binding = targets
             .entry((index, target.clone(), phase))
             .or_insert_with(|| {
+                let record = |error: anyhow::Error| {
+                    *rejected = Some(error.context(format!("argument {} for {}", index + 1, target.erasure)));
+                };
                 Some(Rc::new(match argument {
                     Argument::Value(_) => return None,
                     Argument::Conditional(argument) => BoundArgument::Conditional(
@@ -500,18 +504,18 @@ impl PreparedArguments<'_> {
                         argument.bind(emitter, target, phase).ok()?,
                     ),
                     Argument::Call(call) => {
-                        BoundArgument::Call(call.expression.bind(emitter, Some(target)).ok()?)
+                        BoundArgument::Call(call.expression.bind(emitter, Some(target)).map_err(record).ok()?)
                     }
                     Argument::DeferredCall(call) => {
-                        BoundArgument::Call(call.bind(emitter, Some(target)).ok()?)
+                        BoundArgument::Call(call.bind(emitter, Some(target)).map_err(record).ok()?)
                     }
                     Argument::Creation(creation) => {
                         let (binding, result) =
-                            creation.expression.bind(emitter, Some(target)).ok()?;
+                            creation.expression.bind(emitter, Some(target)).map_err(record).ok()?;
                         BoundArgument::Creation(binding, result)
                     }
                     Argument::Reference(reference) => {
-                        BoundArgument::Reference(reference.bind(emitter, target).ok()?)
+                        BoundArgument::Reference(reference.bind(emitter, target).map_err(record).ok()?)
                     }
                     Argument::Lambda(lambda) => {
                         if let Some(scope) = &emitter.lambda_scope
@@ -523,12 +527,13 @@ impl PreparedArguments<'_> {
                             }
                             let trial = lambda
                                 .bind(emitter, target)
+                                .map_err(record)
                                 .ok()
                                 .map(|bound| Rc::new(BoundArgument::Lambda(bound)));
                             scope.trials.0.borrow_mut().insert(key, trial.clone());
                             return trial;
                         }
-                        BoundArgument::Lambda(lambda.bind(emitter, target).ok()?)
+                        BoundArgument::Lambda(lambda.bind(emitter, target).map_err(record).ok()?)
                     }
                 }))
             })
@@ -563,7 +568,7 @@ impl PreparedArguments<'_> {
                 call,
                 (&values, &poly),
                 types,
-                |index, target, phase| self.attribute(emitter, &mut targets, index, target, phase),
+                |index, target, phase| self.attribute(emitter, &mut targets, &mut None, index, target, phase),
             )?;
             Ok(BoundConstructor {
                 constructor,
@@ -860,6 +865,7 @@ impl Call<'_> {
         let qualifier = emitter.qualifier(&self.receiver)?;
         let resolver = emitter.class.resolver;
         let owner = emitter.class.owner;
+        let mut rejected = None;
         let (method, arguments) = if poly.iter().any(|&value| value) {
             let mut targets = HashMap::new();
             resolver.resolve_nested_invocation(
@@ -869,7 +875,7 @@ impl Call<'_> {
                 types,
                 |index, target, phase| {
                     self.arguments
-                        .attribute(emitter, &mut targets, index, target, phase)
+                        .attribute(emitter, &mut targets, &mut rejected, index, target, phase)
                 },
             )
         } else {
@@ -881,7 +887,15 @@ impl Call<'_> {
                 .resolve_invocation(owner, qualifier, &self.name, &arguments, types)
                 .map(|method| (method, vec![None; self.arguments.0.len()]))
         }
-        .map_err(|error| anyhow::anyhow!("cannot bind method {}: {error:?}", self.name))?;
+        .map_err(|error| {
+            let message = format!("cannot bind method {} at offset {}: {error:?}", self.name, self.span.start);
+            match (error, rejected) {
+                (crate::java::compiler::resolve::MethodLookupError::NoApplicableMethod, Some(cause)) => {
+                    cause.context(message)
+                }
+                _ => anyhow::anyhow!(message),
+            }
+        })?;
 
         let declared = resolver.method_generic_signature(method.method)?;
         let poly = self.explicit.is_empty()

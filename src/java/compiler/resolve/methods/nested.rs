@@ -81,7 +81,19 @@ impl Resolver<'_, '_> {
         ),
         MethodLookupError,
     > {
-        let standalone: Vec<_> = baseline.iter().map(InvocationValue::argument).collect();
+        let mut standalone: Vec<_> = baseline.iter().map(InvocationValue::argument).collect();
+        // A parameterless poly call has no input constraints. Its standalone
+        // default (often Object) must not widen a sibling argument's bound.
+        // Re-attribute the call below against each instantiated formal.
+        for (index, method) in types.argument_methods.iter().enumerate() {
+            if poly[index]
+                && let Some(id) = method
+                && let Some(signature) = self.method_generic_signature(*id).map_err(signature_error)?
+                && signature.formals.is_empty()
+            {
+                standalone[index] = ArgumentType::Null;
+            }
+        }
         let unconstrained = omit_poly(&standalone, poly);
         let mut alternatives = Vec::with_capacity(candidates.len());
         for candidate in candidates {
@@ -376,7 +388,25 @@ impl Resolver<'_, '_> {
             return Ok(None);
         }
         let actual: Vec<_> = arguments.iter().map(InvocationValue::argument).collect();
-        let unconstrained = omit_poly(&actual, poly);
+        let mut unconstrained = omit_poly(&actual, poly);
+        // For <A, B extends A> B, a value feeding A also limits B. When
+        // retrying target inference, retain this upper bound even if the
+        // value itself came from a poly call. Otherwise the retry can
+        // invent an unrelated B by defaulting A back to Object.
+        if let Some(signature) = self.candidate_signature(candidate).map_err(signature_error)?
+            && let Type::Variable(result) = &signature.result
+            && let Some(parameter) = signature.parameters.iter().find(|p| p.name == *result)
+        {
+            for bound in &parameter.bounds {
+                if let Type::Variable(upper) = bound {
+                    for (index, formal) in signature.formals.iter().enumerate().take(actual.len()) {
+                        if formal.mentions_variable(upper) {
+                            unconstrained[index] = actual[index];
+                        }
+                    }
+                }
+            }
+        }
         let generic_arguments: Vec<_> = arguments
             .iter()
             .map(|value| value.generic_type.as_ref())

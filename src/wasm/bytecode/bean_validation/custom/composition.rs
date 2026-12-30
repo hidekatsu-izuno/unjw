@@ -32,17 +32,22 @@ pub(in crate::wasm::bytecode::bean_validation) fn supports_xml_overrides<R: Read
         for edge in composition.forward {
             if let Some(kind) = edge.constraint.strip_prefix(index::PREFIX) {
                 match (kind, edge.attribute.as_str(), edge.signature.as_str()) {
-                    ("Min;" | "Max;", "value", "()J")
+                    (_, "message", "()Ljava/lang/String;")
+                    | ("Min;" | "Max;", "value", "()J")
                     | ("Size;", "min" | "max", "()I")
                     | ("Digits;", "integer" | "fraction", "()I")
                     | ("DecimalMin;" | "DecimalMax;", "value", "()Ljava/lang/String;")
                     | ("DecimalMin;" | "DecimalMax;", "inclusive", "()Z")
                     | ("Pattern;" | "Email;", "regexp", "()Ljava/lang/String;")
-                    | ("Pattern;" | "Email;", "flags", "()[Ljakarta/validation/constraints/Pattern$Flag;") => {}
+                    | (
+                        "Pattern;" | "Email;",
+                        "flags",
+                        "()[Ljakarta/validation/constraints/Pattern$Flag;",
+                    ) => {}
                     _ => return Some(false),
                 }
             } else {
-                if matches!(edge.attribute.as_str(), "message" | "groups" | "payload") {
+                if matches!(edge.attribute.as_str(), "groups" | "payload") {
                     return Some(false);
                 }
                 let name = internal(&edge.constraint)?;
@@ -177,14 +182,12 @@ impl Composition {
                 .as_ref()
                 .and_then(|fields| fields.get(&forward.source))
             {
-                if matches!(child.descriptor.strip_prefix(index::PREFIX),Some("Min;"|"Max;")) {
-                    // Single long slot, checked by supports_xml_overrides.
-                    child.bound_offset = Some(slot.offset);
-                } else {
-                    child.bound_offset = parent.bound_offset;
-                    let offsets = child.custom_offsets.get_or_insert_with(Default::default);
-                    std::rc::Rc::make_mut(offsets).insert(forward.attribute.clone(), slot.clone());
-                }
+                // A numeric limit and its message may be forwarded from
+                // distinct attributes. Never use the parent's first slot
+                // as a fallback for a member that was not forwarded.
+                child.bound_offset = parent.bound_offset;
+                let offsets = child.custom_offsets.get_or_insert_with(Default::default);
+                std::rc::Rc::make_mut(offsets).insert(forward.attribute.clone(), slot.clone());
             }
             child.annotation.elements.insert(
                 forward.attribute.clone(),
@@ -245,11 +248,12 @@ impl Site<'_> {
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<()> {
+        let template = a.template_operand(template, l, c)?;
         index::failure(
             self.registry.violation_id(a),
             self.key,
             self.layers,
-            W::Call(concat::word(template, l)),
+            template,
             message,
             self.registry.custom_interpolator,
             l,

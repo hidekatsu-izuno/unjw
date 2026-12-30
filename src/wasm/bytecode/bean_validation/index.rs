@@ -413,7 +413,38 @@ impl std::ops::Deref for Rule {
     }
 }
 
+pub(super) enum MessageSource {
+    Literal(u32),
+    Forwarded,
+}
+impl MessageSource {
+    pub(super) fn operand(&self) -> W<'static> {
+        match self {
+            Self::Literal(id) => W::Call(*id),
+            Self::Forwarded => W::LocalGet(custom::TEMPLATE),
+        }
+    }
+}
 impl Rule {
+    pub(super) fn template_operand<R: Read + Seek>(
+        &self,
+        fallback: &str,
+        l: &mut Linker<R>,
+        c: &mut Code,
+    ) -> Result<MessageSource> {
+        let Some(slot) = self
+            .custom_offsets
+            .as_ref()
+            .and_then(|fields| fields.get("message"))
+        else {
+            return Ok(MessageSource::Literal(concat::word(fallback, l)));
+        };
+        descriptor_context(B(Engine), l, c)?;
+        text_value(slot.offset, fallback, l, c)?;
+        c.push(W::LocalSet(custom::TEMPLATE));
+        Ok(MessageSource::Forwarded)
+    }
+
     // Direct XML bounds pack two integers or a string with its inclusive
     // bit. Composed constraints may forward either member independently.
     // An absent forwarded member keeps the child's declaration.
@@ -940,7 +971,7 @@ pub(super) fn failure<R: Read + Seek>(
     id: custom::RuleId<'_>,
     key: Option<PathName>,
     layers: &[container::Layer],
-    template: W<'static>,
+    source: MessageSource,
     message: &messages::Text,
     custom: bool,
     l: &mut Linker<R>,
@@ -948,8 +979,13 @@ pub(super) fn failure<R: Read + Seek>(
 ) -> Result<()> {
     owners(c);
     cascade::path(key, layers, false, l, c)?;
+    let template = source.operand();
     messages::callback::choose(custom, id, template.clone(), l, c, |l, c| {
-        message.emit(l, c)
+        if matches!(source, MessageSource::Forwarded) {
+            messages::callback::forwarded(id, l, c)
+        } else {
+            message.emit(l, c)
+        }
     })?;
     c.push(W::LocalSet(TEMP));
     record(id, template, W::LocalGet(TEMP), l, c)

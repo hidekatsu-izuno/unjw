@@ -189,3 +189,74 @@ fn button_events() {
         assert_eq!(log.borrow().matches('a').count(), 1);
     }
 }
+
+#[test]
+fn single_selection_sentinel_and_events() {
+    let mut model = DefaultSingleSelectionModel::default();
+    let received = Rc::new(RefCell::new(Vec::new()));
+    let log = received.clone();
+    model
+        .changes
+        .add(move |&index| log.borrow_mut().push(index));
+    assert!(!model.is_selected());
+    model.set_selected_index(0);
+    model.set_selected_index(0);
+    model.set_selected_index(-2);
+    assert!(model.is_selected());
+    model.clear_selection();
+    model.clear_selection();
+    assert_eq!(model.selected_index(), -1);
+    assert_eq!(*received.borrow(), [0, -2, -1]);
+}
+
+#[test]
+fn guest_list_transitions() {
+    use ListEdit::*;
+    let update =
+        |op: ListEdit, index, before, after| list_transition(op as i32, index, before, after);
+    assert_eq!(update(Splice, 2, 3, 6), (1, 2, 4));
+    assert_eq!(update(Splice, 2, 6, 3), (2, 2, 4));
+    assert_eq!(update(Resize, 0, 5, 2), (2, 2, 4));
+    assert_eq!(update(Resize, 0, 3, 3), (-1, 0, 0));
+    assert_eq!(update(Replace, 2, 4, 4), (0, 2, 2));
+    assert_eq!(update(Selection, 0, 1, 1), (0, -1, -1));
+    assert_eq!(update(AfterAppend, 1, 0, 1).0, 0);
+    assert_eq!(update(AfterAppend, 0, 0, 1).0, -2);
+    assert_eq!(update(BeforeRemoval, 0, 1, 0).0, -1);
+    assert_eq!(update(BeforeRemoval, 0, 2, 0).0, 1);
+    assert_eq!(update(BeforeRemoval, 2, 3, 0).0, 1);
+}
+
+#[test]
+fn table_moves_match_row_rotations() {
+    for rows in 1..=7 {
+        for from in 0..rows {
+            for end in from..rows {
+                for to in 0..rows - (end - from) {
+                    let change =
+                        TableChange::new(TableEdit::Move as i32, rows, 2, from, end, to).unwrap();
+                    let mut expected: Vec<_> = (0..rows).collect();
+                    let moved: Vec<_> = expected.drain(from as usize..=end as usize).collect();
+                    expected.splice(to as usize..to as usize, moved);
+                    for (row, src) in expected.into_iter().enumerate() {
+                        assert_eq!(change.source(row as i32, 1), Some(2 * src + 1));
+                    }
+                }
+            }
+        }
+    }
+    assert!(TableChange::new(TableEdit::Init as i32, 0, 0, i32::MAX, 2, 0).is_none());
+    assert!(TableChange::new(TableEdit::Move as i32, 2, 1, 0, 1, 1).is_none());
+    let add = TableChange::new(TableEdit::Insert as i32, 2, 1, 1, 0, 0).unwrap();
+    assert_eq!(add.source(1, 0), None);
+    assert_eq!(add.source(2, 0), Some(1));
+}
+
+#[test]
+fn tree_insert_checks_destination_after_detach() {
+    assert_eq!(tree_insert_status(1, 0, 1, 2, 1), 0);
+    assert_eq!(tree_insert_status(1, 0, 1, 2, 2), 3);
+    assert_eq!(tree_insert_status(1, 0, 0, 2, -1), 3);
+    assert_eq!(tree_insert_status(0, 0, 0, 0, 0), 1);
+    assert_eq!(tree_insert_status(1, 1, 0, 0, 0), 2);
+}

@@ -10,6 +10,7 @@ enum Literal {
     Text(Vec<u16>),
     Enum(String),
     Class(String),
+    Annotation(xml_annotation::Literal),
 }
 
 #[derive(Clone, Eq, PartialEq, Ord, PartialOrd)]
@@ -32,7 +33,8 @@ impl Array {
                     A::Class(desc) => Literal::Class(desc.clone()),
                     A::String(s) => Literal::Text(s.clone()),
                     A::Enum { name, .. } => Literal::Enum(name.clone()),
-                    _ => return None,
+                    A::Array(_) => return None,
+                    A::Annotation(a) => Literal::Annotation(xml_annotation::Literal::new(a)),
                 })
             })
             .collect::<Option<Vec<_>>>()?;
@@ -64,6 +66,10 @@ impl Array {
         }
         for item in &self.items {
             let op = match item {
+                Literal::Annotation(a) => {
+                    a.emit(None, |_, _| Ok(()), l, c)?;
+                    continue;
+                }
                 Literal::Class(desc) => {
                     let ty = l.classes.load(
                         desc.strip_prefix('L')
@@ -94,9 +100,12 @@ impl Array {
             context(l, c)?;
             c.push(W::I32Const(offset));
             if self.desc == crate::wasm::validation_xml::mappings::scalars::FLAG_ARRAY {
-                c.push(W::Call(descriptor_call("unjwXmlFlags",XML_FLAGS,l)?));
+                c.push(W::Call(descriptor_call("unjwXmlFlags", XML_FLAGS, l)?));
             } else {
-                c.extend([W::I32Const(array as i32),W::Call(descriptor_call("unjwXmlArray", XML_ARRAY, l)?)]);
+                c.extend([
+                    W::I32Const(array as i32),
+                    W::Call(descriptor_call("unjwXmlArray", XML_ARRAY, l)?),
+                ]);
             }
             c.push(W::End);
         }
@@ -124,7 +133,13 @@ fn descriptors<R: Read + Seek>(l: &mut Linker<R>) -> Result<std::collections::BT
     Ok(index::mappings::catalog(l)?
         .scalars
         .values()
-        .flat_map(|fields| fields.arrays.values().cloned())
+        .flat_map(|fields| {
+            fields
+                .arrays
+                .values()
+                .chain(fields.nested.values().filter(|d| d.starts_with('[')))
+                .cloned()
+        })
         .collect())
 }
 
@@ -142,7 +157,9 @@ pub(super) fn read<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
     word(1, 0, c);
     c.push(W::LocalSet(3));
     for desc in descriptors(l)? {
-        if desc == crate::wasm::validation_xml::mappings::scalars::FLAG_ARRAY {continue;}
+        if desc == crate::wasm::validation_xml::mappings::scalars::FLAG_ARRAY {
+            continue;
+        }
         let array = l.classes.load(&desc)?;
         let item = &desc[1..];
         c.extend([
@@ -167,46 +184,7 @@ pub(super) fn read<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             cast(array),
             W::LocalGet(4),
         ]);
-        let width = if item.starts_with('L') {
-            let is_enum = !matches!(item, "Ljava/lang/String;" | "Ljava/lang/Class;");
-            if is_enum {
-                let class = l.classes.load(&item[1..item.len() - 1])?;
-                c.push(W::Call(l.class_mirror(class).1));
-            }
-            c.extend([
-                W::LocalGet(0),
-                W::LocalGet(3),
-                W::RefNull(NULL_REF),
-                W::Call(descriptor_call("unjwXmlText", XML_TEXT, l)?),
-            ]);
-            if item == "Ljava/lang/Class;" {
-                resolve_class(l, c);
-            } else if is_enum {
-                c.push(W::Call(static_call(
-                    0,
-                    Builtin::Enum,
-                    "valueOf",
-                    "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;",
-                    l,
-                )?));
-            }
-            8
-        } else if matches!(item, "J" | "D") {
-            word(3, 0, c);
-            c.push(W::I64ExtendI32U);
-            word(3, 4, c);
-            c.extend([W::I64ExtendI32U, W::I64Const(32), W::I64Shl, W::I64Or]);
-            if item == "D" {
-                c.push(W::F64ReinterpretI64);
-            }
-            8
-        } else {
-            word(3, 0, c);
-            if item == "F" {
-                c.push(W::F32ReinterpretI32);
-            }
-            4
-        };
+        let width = read_value(item, 0, l, c)?;
         c.extend([
             W::ArraySet(array),
             W::LocalGet(3),
@@ -225,8 +203,10 @@ pub(super) fn read<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             W::End,
         ]);
     }
+    let mut locals = vec![ValType::I32, ValType::I32, PAYLOAD];
+    xml_annotation::read(l, c, &mut locals)?;
     c.push(W::Unreachable);
-    Ok(vec![ValType::I32, ValType::I32, PAYLOAD])
+    Ok(locals)
 }
 
 pub(super) fn render<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
@@ -273,6 +253,7 @@ pub(super) fn render<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<
         if item.starts_with('L')
             && !matches!(item, "Ljava/lang/String;" | "Ljava/lang/Class;")
             && l.classes.target_release() < 21
+            && !xml_annotation::is_nested(item, l)?
         {
             value.push(W::Call(l.object_to_string()?));
         }
@@ -292,4 +273,83 @@ pub(super) fn render<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<
     }
     c.push(W::Unreachable);
     Ok(vec![PAYLOAD, ValType::I32])
+}
+
+// Local 3 points at the current array item or annotation record.
+pub(super) fn read_value<R: Read + Seek>(
+    item: &str,
+    delta: i32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<i32> {
+    let address = |c: &mut Code| {
+        c.extend([W::LocalGet(0), W::LocalGet(3)]);
+        if delta != 0 {
+            c.extend([W::I32Const(delta), W::I32Add]);
+        }
+    };
+    let read = descriptor_call("unjwXmlInteger", XML_INTEGER, l)?;
+    let word = |offset: i32, c: &mut Code| {
+        c.extend([W::LocalGet(0), W::LocalGet(3)]);
+        if offset != 0 {
+            c.extend([W::I32Const(offset), W::I32Add]);
+        }
+        c.extend([W::I32Const(0), W::Call(read)]);
+    };
+    let width = if item == crate::wasm::validation_xml::mappings::scalars::FLAG_ARRAY {
+        address(c);
+        c.push(W::Call(descriptor_call("unjwXmlFlags", XML_FLAGS, l)?));
+        8
+    } else if item.starts_with('[') || xml_annotation::is_nested(item, l)? {
+        address(c);
+        let ty = l.classes.load(
+            item.strip_prefix('L')
+                .and_then(|s| s.strip_suffix(';'))
+                .unwrap_or(item),
+        )?;
+        c.extend([
+            W::I32Const(ty as i32),
+            W::Call(descriptor_call("unjwXmlArray", XML_ARRAY, l)?),
+        ]);
+        8
+    } else if item.starts_with('L') {
+        let is_enum = !matches!(item, "Ljava/lang/String;" | "Ljava/lang/Class;");
+        if is_enum {
+            let class = l.classes.load(&item[1..item.len() - 1])?;
+            c.push(W::Call(l.class_mirror(class).1));
+        }
+        address(c);
+        c.extend([
+            W::RefNull(NULL_REF),
+            W::Call(descriptor_call("unjwXmlText", XML_TEXT, l)?),
+        ]);
+        if item == "Ljava/lang/Class;" {
+            resolve_class(l, c);
+        } else if is_enum {
+            c.push(W::Call(static_call(
+                0,
+                Builtin::Enum,
+                "valueOf",
+                "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;",
+                l,
+            )?));
+        }
+        8
+    } else if matches!(item, "J" | "D") {
+        word(delta, c);
+        c.push(W::I64ExtendI32U);
+        word(delta + 4, c);
+        c.extend([W::I64ExtendI32U, W::I64Const(32), W::I64Shl, W::I64Or]);
+        if item == "D" {
+            c.push(W::F64ReinterpretI64);
+        }
+        8
+    } else {
+        word(delta, c);
+        if item == "F" {
+            c.push(W::F32ReinterpretI32);
+        }
+        4
+    };
+    Ok(width)
 }

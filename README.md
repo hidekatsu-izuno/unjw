@@ -401,7 +401,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 
 #### Optional Java Libraries, Printing, and Diagnostics
 
-- **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications using more than the range model still need the [Swing library](java/README.md).
+- **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications can use a subset of the range, single selection, list, combo box, table and tree models. Other APIs still require the [Swing library](java/README.md).
 - **External JMX/RMI** requires the [remote-rmi feature](crates/unjw-remote-rmi/). Standard registries stay local to the Wasm instance and open no host ports.
 - **Headless printing**: Enable an IPP/IPPS printer with `unjw run --ipp-uri ipps://printer.example.org/ipp/print app.wasm` (disabled by default; see [printing and sound](docs/COMPATIBILITY.md#headless-printing-and-sound)).
 - **OpenTelemetry API**: Pass `--enable-opentelemetry` on `wasm` or archive `run` to prefer the bundled API over application classes (see [Local JMX and OpenTelemetry](docs/COMPATIBILITY.md#local-jmx-and-opentelemetry)).

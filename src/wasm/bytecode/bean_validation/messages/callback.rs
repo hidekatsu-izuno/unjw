@@ -80,6 +80,38 @@ pub(in crate::wasm::bytecode::bean_validation) fn invoke<R: Read + Seek>(
     Ok(vec![PAYLOAD])
 }
 
+// XML may override a composing annotation's message independently of its
+// bounds. Use the same locale, constraint id and factory as an explicit
+// call to the default interpolator. The application interpolator has already
+// had first choice in choose().
+pub(in crate::wasm::bytecode::bean_validation) fn forwarded<R: Read + Seek>(
+    id: custom::RuleId<'_>,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let engine = l.builtin_instance(B(Engine));
+    let default = l.builtin_instance(B(DefaultInterpolator));
+    field(engine, 3, 0, c);
+    c.extend([
+        W::StructNew(default),
+        W::LocalGet(custom::TEMPLATE),
+        W::LocalGet(CURRENT),
+    ]);
+    id.emit(l, c, |_, c| c.push(W::LocalGet(2)))?;
+    index::descriptor_context(B(Engine), l, c)?;
+    c.extend([
+        W::StructNew(l.builtin_instance(B(MessageContext))),
+        W::Call(virtual_call_from(
+            engine,
+            B(DefaultInterpolator),
+            "interpolate",
+            CALLBACK,
+            l,
+        )?),
+    ]);
+    Ok(())
+}
+
 // Only explicit delegation links the descriptor-to-template dispatch. Reuse
 // the same typed EL plans as inline validation, including locale selection.
 pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(

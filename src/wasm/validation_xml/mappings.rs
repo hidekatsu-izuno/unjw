@@ -618,6 +618,10 @@ fn flag_input(input: &Input) -> Option<(u8, u8)> {
 pub(crate) enum BoundValue<'a> {
     Array(scalars::Kind, &'a [Input], bool, &'a str),
     Class(String),
+    Nested {
+        array: bool,
+        records: Vec<Vec<Option<BoundValue<'a>>>>,
+    },
     Pair([i32; 2]),
     Text {
         value: &'a str,
@@ -632,6 +636,9 @@ impl BoundValue<'_> {
     fn pack(self, base: usize, text: &mut Vec<u8>, classes: &mut ClassSlots) -> Option<[i32; 2]> {
         let (value, exclusive, flags) = match self {
             Self::Pair(pair) => return Some(pair),
+            Self::Nested { array, records } => {
+                return scalars::pack_nested(array, records, base, text, classes);
+            }
             Self::Class(name) => {
                 if let Some(pair) = classes.get(&name) {
                     return Some(*pair);
@@ -792,10 +799,12 @@ impl Rule {
         if self.name != other.name || self.package != other.package {
             return false;
         }
-        if let Some(fields) = kinds.scalars.and_then(|types| types.get(&self.name)) {
+        if let Some(schema) = kinds.scalars
+            && let Some(fields) = schema.get(&self.name)
+        {
             return self.attributes.keys().eq(other.attributes.keys())
-                && fields.accepts(self)
-                && fields.accepts(other)
+                && fields.accepts(self, schema)
+                && fields.accepts(other, schema)
                 && self.attributes.iter().all(|(key, value)| {
                     fields.members.contains_key(key) || other.attributes.get(key) == Some(value)
                 });

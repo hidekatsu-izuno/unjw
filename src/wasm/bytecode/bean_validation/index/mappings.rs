@@ -6,7 +6,7 @@ use crate::java::classfile::ENUM;
 use crate::java::classfile::signatures::{self, Type};
 use crate::wasm::validation_xml::{
     Settings,
-    mappings::{Attributes, BoundKinds, BoundTarget, Input, Site, qualify},
+    mappings::{Attributes, BoundKinds, BoundTarget, Input, Site},
 };
 pub(in crate::wasm::bytecode::bean_validation) use catalog::catalog;
 use std::collections::BTreeMap;
@@ -338,6 +338,7 @@ pub(super) fn configured<R: Read + Seek>(
                     let array = fields
                         .arrays
                         .get(key)
+                        .or_else(|| fields.nested.get(key))
                         .map(|desc| std::rc::Rc::from(desc.as_str()));
                     (key.clone(), (*kind, array))
                 })

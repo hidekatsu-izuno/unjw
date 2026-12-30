@@ -26,6 +26,7 @@ pub(super) struct Catalog {
     by_type: BTreeMap<String, Vec<u32>>,
     mapped_ids: BTreeMap<u32, u32>,
     mapped_choices: Vec<usize>,
+    patterns: BTreeMap<u32, i32>,
 }
 
 impl Registry {
@@ -69,6 +70,15 @@ impl Registry {
         }
         self.catalog.types.push(vec![ty.to_owned()]);
         let id = self.catalog.rules.len() as u32;
+        if a.bound_offset.is_some()
+            && matches!(
+                a.descriptor.strip_prefix(index::PREFIX),
+                Some("Pattern;" | "Email;")
+            )
+        {
+            let next = self.catalog.patterns.len() as i32;
+            self.catalog.patterns.insert(id, next);
+        }
         self.catalog.rules.push(a.clone());
         self.catalog
             .by_type
@@ -102,6 +112,16 @@ impl Registry {
                 }
             }
         }
+    }
+    pub(in crate::wasm::bytecode::bean_validation) fn pattern_slot(
+        &self,
+        a: &index::Rule,
+    ) -> Option<(i32, i32)> {
+        let id = self.lookup(a)?;
+        Some((
+            *self.catalog.patterns.get(&id)?,
+            self.catalog.patterns.len() as i32,
+        ))
     }
     fn lookup(&self, a: &index::Rule) -> Option<u32> {
         self.catalog
@@ -304,6 +324,18 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
             for (key, field) in fields.iter() {
                 let offset = field.offset;
                 let (kind, ty) = match &a.elements[key] {
+                    A::Annotation(a) => {
+                        xml_annotation::Literal::new(a).emit(
+                            Some(offset),
+                            |_, c| {
+                                c.push(W::LocalGet(CONTEXT));
+                                Ok(())
+                            },
+                            l,
+                            c,
+                        )?;
+                        (2, PAYLOAD)
+                    }
                     A::Integer(n) | A::Narrow(_, n) => {
                         c.push(W::LocalGet(CONTEXT));
                         index::integer_value(offset, *n, l, c)?;
@@ -379,7 +411,6 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
                         index::text_value(offset, &String::from_utf16_lossy(s), l, c)?;
                         (2, PAYLOAD)
                     }
-                    _ => unreachable!("invalid XML scalar type"),
                 };
                 if used[kind] == slots[kind].len() {
                     slots[kind].push(LONG + 1 + extra_locals.len() as u32);

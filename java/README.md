@@ -151,7 +151,7 @@ For external JMX over RMI, see the [optional Rust crate](../crates/unjw-remote-r
 ## Swing
 
 The [optional Rust crate](../crates/unjw-swing/) implements a subset of
-the models in Rust. Java applications using more than the bounded range model still use the JAR builds below.
+the models in Rust. Java bindings cover parts of the range, single selection, list, combo box, table and tree models. Applications using APIs outside that subset still use the JAR builds below.
 
 Choose one Swing JAR. Both contain the list, combo box, bounded range,
 selection, table and tree models and events.

@@ -19,6 +19,16 @@
   - **ブラウザー表示モード**: `wasm --web --main-class=CLASS` / `wasm --web --applet-class=CLASS` と `run --listen HOST:PORT` による WebSocket ベースのブラウザー実行では、`java.awt` の完全実装および `java.applet`（`AccessibleApplet` を含む）を対象とする。アクセシビリティを重視し、標準コンポーネントは HTML 要素に対応付け、独自描画のみ Canvas（PNG 等）を用いるハイブリッド方式とする。`wasm --desktop` の成果物は Windows の `native` で GUI サブシステムの EXE に変換する。OS ネイティブ GUI の描画は当面保留し、CLI 用にビルドした場合はヘッドレスで起動する。
 - **ランタイムクラス優先と既定無効機能**　対象 Java 版と機能設定でランタイムが提供するクラスは、アプリの JAR・WAR・外部クラスパス・分割 Wasm に同名クラスがあっても常にランタイム側を優先する（[クラス解決の共通原則](#runtime-class-priority)）。RMI と OpenTelemetry は既定で無効とし、明示的に有効化した場合のみ起動する。
 
+<a id="rust-panic"></a>
+### Java 入力による Rust の `panic` の防止
+
+**[残課題](#todo-rust-panic)**　Java の引数、ファイルや通信から読み込んだデータ、操作順による状態変化を対象に、Rust のホスト関数と変換時の共通処理を調べる。Java プログラムが例外を捕捉して処理を続けられるようにする。
+
+- 初回調査では [URI の検査と復号](../src/runtime_cli/archive/uri.rs) の `decode` が検査済みのエスケープを前提にする。直接生成、相対解決、各成分の取得を追い、不完全な % 表記、IPv6 のスコープ区切り、非 ASCII 文字を区別して確認する。構文エラー時はコンストラクターの `URISyntaxException` と `URI.create` の `IllegalArgumentException` など、入口ごとの契約を保つ。
+- [日時のホスト関数](../src/runtime_cli/archive/chrono.rs) は列挙番号を検査してから [共通処理](../src/wasm/archive_runtime/chrono.rs) を呼ぶ。[Validation の重複除去](../src/wasm/validation_xml/mappings.rs) は判定列と対象列を同じ要素数で生成する。これらの `expect`・`unwrap` は初回調査で Java 入力からの失敗を確認していない。呼び出し元の検査と内部の不変条件を区別し、到達性を確認して優先度を決める。
+- 明示的な `panic!` に加え、配列添字、UTF-8 の途中でのスライス、長さやオフセット計算のオーバーフロー、ゼロ除算、範囲外のシフトも対象とする。失敗し得る処理を事前検査し、既存のエラー伝達経路から Java の例外型・原因・失敗位置や戻り値に変換する。一律の `catch_unwind` で内部不具合を隠さない。
+- 修正ごとに Java の最小再現例を追加し、対象の OpenJDK または Jakarta 仕様と比較する。例外捕捉後に同じ実行環境で次の正常操作が成功すること、失敗時の副作用、デバッグ・リリース間の差も確認する。
+
 <a id="rust-unsafe"></a>
 ### Rust の `unsafe` の使用を必要最小限にする
 
@@ -394,6 +404,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | 課題 | 残作業 | 対象と確認内容 |
 | --- | --- | --- |
 | <a id="todo-rust-unsafe"></a>[Rust の `unsafe` の削減](#rust-unsafe) | 実装・検証 | 残るネイティブ API の検査と OS 別の検証。 |
+| <a id="todo-rust-panic"></a>[Java 入力による Rust の `panic` の防止](#rust-panic) | 調査・実装・検証 | Java API から到達する失敗経路を特定し、対応する Java 例外や API 所定の失敗結果を返す。 |
 
 ### Java と Wasm の連携
 
@@ -419,7 +430,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | --- | --- | --- |
 | <a id="todo-cdi"></a>[CDI の依存解決とライフサイクル](#scope-cdi) | 実装・検証 | CDI SE の組み込みコンテナと Invoker、リソース注入、管理 Bean のライフサイクル、Bean 探索、会話スコープ、プロキシ、イベント、ビルド時拡張。外部リソースの提供範囲を確認する。 |
 | <a id="todo-servlet-auth"></a>[Servlet の認証と実行主体](#scope-servlet-auth) | 実装 | 既定ファクトリーの一時登録は WAR で検証済み。永続登録と Servlet からの認証モジュールの自動呼び出しに対応する。CLIENT-CERT は実装・検証済み。`@RunAs` の EJB 呼び出し先への伝播はコンテナの対応範囲を確認中。 |
-| <a id="todo-validation"></a>[Jakarta Validation 3.1](#scope-validation) | 実装・検証 | 継承時の型変数の解決、メッセージ内の EL、CDI の実行時検証の互換性を扱う。`Configuration.addMapping()` で変換時の候補にない宣言や制約値の実行時解釈を、下記の標準制約と独自制約のプリミティブ 8 型・`String`・`Class`・アプリの列挙型とそれらの配列以外にも広げる。独自制約の入れ子のアノテーション（配列を含む）、合成制約のフラグ付き正規表現・排他的な小数境界などへの属性の上書きが残る。 |
+| <a id="todo-validation"></a>[Jakarta Validation 3.1](#scope-validation) | 実装・検証 | 継承時の型変数の解決、メッセージ内の EL、CDI の実行時検証の互換性を扱う。`Configuration.addMapping()` で変換時の候補にない宣言や制約値の実行時解釈を、下記の標準制約と独自制約の属性以外にも広げる。入れ子のアノテーション値を使うメッセージ展開と継承元との制約比較、合成制約でのメッセージの動的な上書きが残る。 |
 | <a id="todo-rest-provider"></a>[Jakarta REST の組み込みプロバイダー](#jakarta-providers) | 実装・検証 | サーバーのフィルター・インターセプター、WAR の動的なプロバイダー選択・シングルトンのプロバイダー・CDI 連携、クライアントの独自のホスト名検証、Java 8 の独自マネージャーの呼び出し。組み込みストアの接続別設定は Java 8・25 で検証済み。 |
 | <a id="todo-websocket"></a>[Jakarta WebSocket の組み込みコンテナ](#jakarta-providers) | 実装・検証 | クライアント接続、サーバーの HTTP Upgrade、エンドポイントとフレーム配送。 |
 | <a id="todo-jsp"></a>[JSP の事前変換](#scope-jsp) | 実装・検証 | 一般の EL 式、カスタムタグ、[JSTL 3.0](#scope-jstl) の残りのタグと関数の事前解決と描画、依存関係による差分再生成と JSP API の互換性（第48節）。動的登録は事前変換済みページへの対応付けに限り、リクエスト中に翻訳しない。 |
@@ -967,7 +978,10 @@ Core Profile に加えて次の 8 仕様を対象とする。既存の `javax.*`
   - ✅ [浮動小数点の属性](../tests/fixtures/ValidationMappingFloatingProbe.java) は Java コンパイラーと共通の数値変換を使う。`float` は 32 ビット、`double` は 64 ビットのビット列を保持する。16 進数、型接尾辞、符号付きのゼロ、無限大に対応し、EL での計算では `float` を `double` に、`byte` と `short` を `long` に拡張する。 Java 21・25 とビット列、検証結果、EL の加算・比較を照合した。
   - ✅ [実行時 XML の配列属性](../tests/fixtures/ValidationMappingArraysProbe.java) は、直接の独自制約のプリミティブ 8 型・`String`・アプリの列挙型を対象にする。各属性は位置と要素数を 8 バイトで保持する。要素の順序と重複を維持し、長さはファクトリーごとに変えられる。空の `element` は長さ 0、空の `value` が 1 件の文字列配列は長さ 1 とする。Wasm の[配列の読出しと表記](../src/wasm/bytecode/bean_validation/xml_array.rs)は変換時に見つかった配列型に限定する。Hibernate Validator 9.1.6.Final の XML 読み込みはプリミティブ配列で失敗するため、[同じ制約を Java で指定](../tests/fixtures/ValidationMappingArraysReference.java)し、Java 21・25 で検証結果と違反メッセージを比較した。
   - ✅ [独自制約の `Class` と `Class[]`](../tests/fixtures/ValidationMappingClassesProbe.java) は [Jakarta Validation 3.1 §9.1.3](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) の `Class.getName()` 形式を使用する。既定パッケージを補った名前をファクトリー内で一度だけ格納し、初期化せずにゲストのクラスローダーで解決する。未知の型はファクトリー生成時に `ValidationException` とする。Java 21・25 で Hibernate Validator 9.1.6.Final と比較し、同じファクトリーを再利用した場合を含めて一致した。
-  - ✅ [合成制約の属性転送](../tests/fixtures/ValidationMappingOverridesProbe.java) は [Jakarta Validation 3.1 §3.3](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) に従い、各 `@OverridesAttribute` を直接の子に適用する。子から孫への転送でも同じ値を共有する。`Min`・`Max` と [`Size`・`Digits` の個別の上下限や桁数](../tests/fixtures/ValidationMappingLimitsProbe.java)、単独のフラグなし `Pattern`・`Email` の式、単独の境界を含む `DecimalMin`・`DecimalMax` の値に対応する。Java 21・25 で Hibernate Validator 9.1.6.Final と比較し、同じファクトリーを再利用した場合を含めて一致した。
+  - ✅ [独自制約の入れ子のアノテーション](../tests/fixtures/ValidationMappingNestedProbe.java) は属性の戻り型から変換時に型と必須項目を記録する。実行時 XML の各 `<annotation>` をファクトリーごとに読み、単一の値と配列を `ConstraintValidator.initialize()` と制約記述子に渡す。属性ごとに指定の有無を記録し、省略時のみ Java の既定値を使う。必須属性の欠落、未知の名前、型の不一致はファクトリー生成時に拒否する。Java 21・25 で二段の入れ子、配列の長さ、属性の既定値、二つのファクトリーの再利用を Hibernate Validator 9.1.6.Final と比較した。
+  - ✅ [合成制約の属性転送](../tests/fixtures/ValidationMappingOverridesProbe.java) は [Jakarta Validation 3.1 §3.3](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) に従い、各 `@OverridesAttribute` を直接の子に適用する。子から孫への転送でも同じ値を共有する。`Min`・`Max` と [`Size`・`Digits` の個別の上下限や桁数](../tests/fixtures/ValidationMappingLimitsProbe.java)、`Pattern`・`Email` の式とフラグ、`DecimalMin`・`DecimalMax` の値と境界を含むかどうかを個別に指定できる。Java 21・25 で Hibernate Validator 9.1.6.Final と比較し、同じファクトリーを再利用した場合を含めて一致した。
+  - ✅ [小数の境界](../tests/fixtures/ValidationMappingDecimalsProbe.java) は同じ型の子を `constraintIndex` で区別し、上書きしない属性は子の宣言を維持する。Java 21・25 で、同じ数値の表記が異なる場合の一致判定、指数表記、境界を含める場合と除外する場合の違反メッセージと記述子を比較した。
+  - ✅ [正規表現の転送](../tests/fixtures/ValidationMappingPatternOverridesProbe.java) は、同じ親の属性を異なる子の式やフラグに転送できる。ファクトリー内では Bean と実行可能要素に別々の遅延キャッシュを持ち、制約の記述子ごとにコンパイル済みの式を保持する。XML のフラグは照合用のビットマスクと記述子用の列挙番号列で保持する。Java 21・25 で同じ式に別のフラグを指定する場合、固定の式にフラグだけを指定する場合、空配列、順序と重複を比較した。
   - ✅ [独自制約の複数の列挙属性](../tests/fixtures/ValidationMappingEnumsProbe.java) は属性ごとにアプリの列挙定数名を記録する。文字列と同じ枠に選択した定数名を格納し、記述子では `Enum.valueOf` によりアプリの列挙定数を取得する。3 属性がそれぞれ 3・3・2 個の候補を持つ場合も、XML の候補を 18 件に増やさずに済む。未指定の属性にはアノテーションの既定値を使う。 Java 21・25 で全 18 通りと既存ファクトリーの再利用を比較した。別の列挙型の定数名と大文字・小文字の違いを拒否することも確認した。
   - ✅ [独自制約の真偽値と列挙値](../tests/fixtures/ValidationMappingFiniteProbe.java) は、上記の枠に入らない場合も 1 属性の候補を列挙できる。変換時にアノテーションの戻り型を確認し、`boolean` は `true` と `false`、アプリの `enum` は定数名だけを候補にする。別のメンバーにある標準制約の数値も独立に指定できる。[Jakarta Validation 3.1 §9.1.3](https://jakarta.ee/specifications/bean-validation/3.1/jakarta-validation-spec-3.1) に従い、未知の列挙値は `ValidationException` で拒否する。Java 21・25 で列挙値 3 種類と真偽値 2 種類の全組み合わせ、ファクトリーの再利用、`@Size` と `@DecimalMin` の併用を確認した。
   - ✅ [同じメンバーの複数制約](../tests/fixtures/ValidationMappingSiblingProbe.java) は、基準となる XML を 1 件作り、制約ごとに他の候補を追加する。直接の独自制約では、列挙型と真偽値はどちらも実行時に値を渡す。標準制約の数値は既存の実行時設定を使う。合成制約などで候補を列挙する必要がある場合は、各制約で 1 属性までを展開する。Java 21・25 で同一フィールドの 12 通りと単一制約の 4 通りについて、制約記述子と違反メッセージを比較し、一致した。
@@ -6294,7 +6308,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 ### Applet と Swing および AWT の対象範囲
 
-**任意の Swing 実装**　Cargo の `swing` feature で [unjw-swing](../crates/unjw-swing/) を選択する。既定ビルドはこのクレートに依存しない。移植元は `java/swing/src/main/java` に限定し、JDK 本体の Swing は取り込まない。各機能を Rust で手書きし、Java の命令列の変換や埋め込みは行わない。範囲、リスト、選択、コンボボックス、表、ツリー、イベント、レイアウト計算、プレーンテキスト、取り消し履歴の一部を Rust API として実装した。Java アプリからの呼び出しは範囲モデルの一部に対応し、状態更新を Rust 側で実行する。ほかのモデルとの接続、描画、Metal と Nimbus などの移植は未完了。移植後は比較試験に限って Java を使う。
+**任意の Swing 実装**　Cargo の `swing` feature で [unjw-swing](../crates/unjw-swing/) を選択する。既定ビルドはこのクレートに依存しない。移植元は `java/swing/src/main/java` に限定し、JDK 本体の Swing は取り込まない。各機能を Rust で手書きし、Java の命令列の変換や埋め込みは行わない。範囲、リスト、選択、コンボボックス、表、ツリー、イベント、レイアウト計算、プレーンテキスト、取り消し履歴の一部を Rust API として実装した。Java アプリからは範囲、単一選択、リスト、コンボボックス、表、ツリーの各モデルの一部を呼び出せる。[比較試験](../tests/compare-swing.sh) ではアプリだけを unjw に渡し、リストと表の変更通知、行の移動、ツリーの親子関係などを確認する。ツリーの変更通知、ほかのモデルとの接続、描画、Metal と Nimbus などの移植は未完了。移植後は比較試験に限って Java を使う。
 
 **比較用 Java ライブラリ**　`java/swing/src/main/java` のリスト、コンボボックス、範囲、選択、テーブル、ツリーのモデルとイベントを独立 JAR にまとめ、アプリの依存として明示されたときにリンクする。[Java 25 の比較試験](../tests/compare-optional-java.sh)でリスト・コンボボックス・範囲変更通知・表の更新通知・ツリー操作を確認した。モデル限定版は `swing-models`、L&F を含む版は `swing` でビルドし、片方だけをリンクする。
 

@@ -11,6 +11,8 @@ mod array_order;
 mod array_wire;
 pub(super) mod assertions;
 mod base;
+#[cfg(feature = "swing")]
+mod swing;
 mod base64;
 mod services;
 pub(super) use services::{SERVICE_COUNT, Selected, select, all as services};

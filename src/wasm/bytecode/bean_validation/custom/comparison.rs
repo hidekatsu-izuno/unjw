@@ -22,6 +22,7 @@ enum DefaultValue {
     Text(String),
     Inclusive(bool),
     Array(xml_array::Array),
+    Annotation(xml_annotation::Literal),
     Flags(Vec<String>),
 }
 
@@ -161,6 +162,11 @@ impl Condition {
                     (A::Boolean(x), A::Boolean(y)) => {
                         compare(0, Integer(i32::from(*x)), Integer(i32::from(*y)))
                     }
+                    (A::Annotation(x), A::Annotation(y)) => compare(
+                        0,
+                        DefaultValue::Annotation(xml_annotation::Literal::new(x)),
+                        DefaultValue::Annotation(xml_annotation::Literal::new(y)),
+                    ),
                     (A::Array(x), A::Array(y)) => {
                         let Some(desc) = left.or(right).and_then(|field| field.array.as_deref())
                         else {
@@ -203,6 +209,26 @@ impl Condition {
             }
             return Self::all(comparisons);
         }
+        let message_slot =
+            |a: &index::Rule| a.custom_offsets.as_ref()?.get("message").map(|s| s.offset);
+        let dynamic_message = message_slot(a).is_some() || message_slot(b).is_some();
+        let attributes = Self::builtin_attributes(a, b, fixed, dynamic_message);
+        if !dynamic_message {
+            return attributes;
+        }
+        let operand = |rule: &index::Rule| {
+            let message = rules::message_template(rule);
+            Operand(message_slot(rule), DefaultValue::Text(message))
+        };
+        Self::all([attributes, Self::Equal(Box::new((operand(a), operand(b))))])
+    }
+
+    fn builtin_attributes(
+        a: &index::Rule,
+        b: &index::Rule,
+        fixed: bool,
+        dynamic_message: bool,
+    ) -> Self {
         let keys: &[&str] = match a.descriptor.strip_prefix(index::PREFIX) {
             Some("Size;") => &["min", "max"],
             Some("Digits;") => &["integer", "fraction"],
@@ -216,7 +242,7 @@ impl Condition {
         // never need to materialize defaults such as message strings.
         let runtime = if fixed { &[][..] } else { keys };
         for key in a.elements.keys().chain(b.elements.keys()) {
-            if runtime.contains(&key.as_str()) {
+            if runtime.contains(&key.as_str()) || dynamic_message && key == "message" {
                 continue;
             }
             let left = a.elements.get(key);
@@ -240,7 +266,7 @@ impl Condition {
         }
         let values = |rule: &index::Rule| {
             use DefaultValue::*;
-            let pos = rule.bound_offset;
+            let pos = rule.limit_offset("value");
             let pair = |x, y| {
                 [
                     Operand(pos, Integer(x)),
@@ -263,13 +289,16 @@ impl Condition {
                     Some(pair(*n as i32, (*n >> 32) as i32))
                 }
                 ["value", "inclusive"] => {
-                    let inclusive = !matches!(rule.elements.get("inclusive"),Some(A::Boolean(false)));
+                    let inclusive =
+                        !matches!(rule.elements.get("inclusive"), Some(A::Boolean(false)));
                     let default = if rule.custom_offsets.is_some() {
                         Integer(i32::from(inclusive))
-                    } else { Inclusive(inclusive) };
+                    } else {
+                        Inclusive(inclusive)
+                    };
                     Some([
-                        Operand(rule.limit_offset("value"),text("value")),
-                        Operand(rule.limit_offset("inclusive"),default),
+                        Operand(rule.limit_offset("value"), text("value")),
+                        Operand(rule.limit_offset("inclusive"), default),
                     ])
                 }
                 ["regexp", "flags"] => Some([
@@ -293,7 +322,8 @@ impl Condition {
             return Self::Fixed(false);
         };
         if let (Some(x), Some(y)) = (a.bound_offset, b.bound_offset)
-            && a.custom_offsets.is_none() && b.custom_offsets.is_none()
+            && a.custom_offsets.is_none()
+            && b.custom_offsets.is_none()
             && matches!(left[0].1, DefaultValue::Text(_))
         {
             let default = left.iter().zip(&right).all(|(a, b)| a.1 == b.1);
@@ -358,6 +388,12 @@ impl Condition {
                 c.push(match pair.0.1 {
                     DefaultValue::Integer(_) | DefaultValue::Inclusive(_) => W::I32Eq,
                     DefaultValue::Text(_) => W::Call(l.string_equals()),
+                    DefaultValue::Annotation(_) => W::Call(virtual_call(
+                        Builtin::Object,
+                        "equals",
+                        "(Ljava/lang/Object;)Z",
+                        l,
+                    )?),
                     DefaultValue::Array(ref a) => W::Call(static_call(
                         0,
                         Builtin::by_name("java/util/Arrays").unwrap(),
@@ -404,6 +440,7 @@ impl Operand {
                 context(l, c)?;
                 index::text_value(offset, value, l, c)?;
             }
+            DefaultValue::Annotation(a) => a.emit(self.0, context, l, c)?,
             DefaultValue::Array(array) => array.emit(self.0, context, l, c)?,
             DefaultValue::Flags(names) => {
                 rules::flag_array(offset, names.iter().map(String::as_str), context, l, c)?

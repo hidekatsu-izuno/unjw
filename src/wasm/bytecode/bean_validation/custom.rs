@@ -11,7 +11,7 @@ use crate::java::classfile::{
 use std::collections::BTreeMap;
 const CTX: u32 = 15;
 const ITER: u32 = 16;
-const TEMPLATE: u32 = 17;
+pub(super) const TEMPLATE: u32 = 17;
 const USE: &str = "Ljakarta/validation/Constraint;";
 const CHECK_VALUE: &str = "(Ljava/lang/Object;Ljakarta/validation/ConstraintValidatorContext;)Z";
 
@@ -571,13 +571,13 @@ impl Registry {
             return Ok(());
         };
         let context = l.builtin_instance(B(ValidatorContext));
-        let default = W::Call(concat::word(&template, l));
+        let default = a.template_operand(&template, l, c)?;
         c.push(W::Block(BlockType::Result(ValType::I32)));
         exceptions::open_catch(c);
         c.extend([
             W::LocalGet(TEMP),
             W::LocalGet(CURRENT),
-            default.clone(),
+            default.operand(),
             W::RefNull(NULL_REF),
             W::I32Const(0),
         ]);
@@ -861,13 +861,13 @@ pub(super) fn parameters(
         if name == "message" {
             return None;
         }
-        // Class values are rendered by Class.toString on the resolved
+        // Class and annotation values are rendered on the resolved
         // mirror. A placeholder only supplies the name for template binding.
         if a.custom_offsets
             .as_ref()
             .is_some_and(|slots| slots.contains_key(name))
-            && (matches!(value, A::Class(_))
-                || matches!(value,A::Array(v) if matches!(v.first(),Some(A::Class(_)))))
+            && (matches!(value, A::Class(_) | A::Annotation(_))
+                || matches!(value,A::Array(v) if matches!(v.first(),Some(A::Class(_) | A::Annotation(_)))))
         {
             return Some((name.as_str(), String::new()));
         }

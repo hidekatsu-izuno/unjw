@@ -1,6 +1,7 @@
 //! Link finite annotation attributes independently. The factory selects each
 //! constraint from the union of declarations on a given member.
 use super::*;
+mod nested;
 use crate::java::classfile::ENUM;
 use crate::wasm::validation_xml::mappings::{qualify, scalars::Kind};
 
@@ -15,13 +16,39 @@ fn slot(prefix: &str, suffix: &str) -> Option<(usize, String, String)> {
     let owner = qualify(package, name);
     // Nested annotation elements are declared by another annotation type.
     let (before, body) = prefix.rsplit_once("<constraint")?;
-    if owner.starts_with("jakarta/validation/constraints/")
-        || body.rfind("<annotation>") > body.rfind("</annotation>")
-        || !valid_name(&owner.replace('/', "."))
+    if owner.starts_with("jakarta/validation/constraints/") || !valid_name(&owner.replace('/', "."))
     {
         return None;
     }
-    Some((before.len(), owner, key.to_owned()))
+    if !body.contains("<annotation>") {
+        return Some((before.len(), owner, key.to_owned()));
+    }
+    let mut path = Vec::new();
+    let mut depth = 0usize;
+    for tag in body
+        .split('<')
+        .skip(1)
+        .filter_map(|t| t.split_once('>').map(|(head, _)| head))
+    {
+        if tag.split_whitespace().next() == Some("element") && !tag.ends_with('/') {
+            let start = format!("<{tag}>");
+            let part = member_key(&start, "</element>", true)?;
+            if !valid_name(part) || part.contains('.') {
+                return None;
+            }
+            path.push(part.to_owned());
+        } else if tag == "/element" {
+            path.pop()?;
+        } else if tag == "annotation" {
+            depth += 1;
+        } else if tag == "/annotation" {
+            depth = depth.checked_sub(1)?;
+        }
+    }
+    if path.len() != depth + 1 || path.last()?.as_str() != key {
+        return None;
+    }
+    Some((before.len(), owner, path.join(".")))
 }
 
 fn values<R: Read + Seek>(
@@ -34,6 +61,9 @@ fn values<R: Read + Seek>(
     if annotation.access & ANNOTATION == 0 {
         return None;
     }
+    let (key, path) = key
+        .split_once('.')
+        .map_or((key, None), |(key, rest)| (key, Some(rest)));
     let ty = annotation
         .methods
         .iter()
@@ -58,8 +88,32 @@ fn values<R: Read + Seek>(
         return None;
     }
     let kind = Kind::descriptor(ty);
+    if dynamic
+        && kind.is_none()
+        && let Some(name) = crate::wasm::validation_xml::mappings::scalars::nested_owner(desc)
+        && l.classes
+            .bean_file(name)
+            .is_some_and(|f| f.access & ANNOTATION != 0)
+    {
+        let mut types = Scalars::new();
+        nested::register(name, l, &mut types, &mut BTreeSet::new())?;
+        let placeholder = nested::placeholder(desc, path, &types)?;
+        scalars.extend(types);
+        let fields = scalars.entry(owner.into()).or_default();
+        fields.nested.insert(key.into(), desc.into());
+        fields.members.insert(key.into(), Kind::Text);
+        return Some(vec![placeholder]);
+    }
+    if path.is_some() {
+        return None;
+    }
     let constants = if desc == crate::wasm::validation_xml::mappings::scalars::FLAG_ARRAY {
-        Some(crate::wasm::validation_xml::mappings::PATTERN_FLAGS.iter().map(|s|s.to_string()).collect())
+        Some(
+            crate::wasm::validation_xml::mappings::PATTERN_FLAGS
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+        )
     } else if kind.is_none() {
         let class = l
             .classes
@@ -83,8 +137,9 @@ fn values<R: Read + Seek>(
     // Select each attribute independently when all affected validators
     // and composing descriptors can read the same slots.
     if dynamic {
-        let fields = scalars.entry(owner.into()).or_insert_with(|| {
-            let members = annotation
+        let fields = scalars.entry(owner.into()).or_default();
+        if fields.members.len() == fields.nested.len() {
+            let members: std::collections::BTreeMap<_, _> = annotation
                 .methods
                 .iter()
                 .filter(|m| m.access & (STATIC | SYNTHETIC) == 0 && m.name != "message")
@@ -95,11 +150,8 @@ fn values<R: Read + Seek>(
                     (kind != Kind::Class).then(|| (m.name.clone(), kind))
                 })
                 .collect();
-            crate::wasm::validation_xml::mappings::scalars::Fields {
-                members,
-                ..Default::default()
-            }
-        });
+            fields.members.extend(members);
+        }
         if desc != ty {
             fields.arrays.insert(key.into(), desc.into());
             fields.members.insert(key.into(), Kind::Text);
@@ -221,6 +273,18 @@ mod tests {
             ))
         );
         assert!(slot(&format!("{start}<v:annotation>{key}"), tail).is_none());
+        let parent = format!("{start}<v:element name='parts'><v:annotation>");
+        assert_eq!(
+            slot(&format!("{parent}{key}"), tail).unwrap().2,
+            "parts.mode"
+        );
+        assert!(
+            slot(
+                &format!("{parent}</v:annotation></v:annotation>{key}"),
+                tail
+            )
+            .is_none()
+        );
         // The annotation return type distinguishes arrays from scalars.
         assert_eq!(
             slot(

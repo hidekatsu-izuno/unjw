@@ -164,6 +164,7 @@ enum LocalUse {
 
 #[derive(Clone, Default)]
 struct LambdaScope {
+    inferred_returns: Option<Vec<GenericType>>,
     trials: Rc<expression::calls::LambdaTrials>,
     enclosing_names: HashSet<String>,
     constants: HashMap<String, control::Constant>,
@@ -907,13 +908,24 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
                 );
                 if let Some(expression) = expression {
                     ensure!(self.result != "V", "void method cannot return a value");
-                    let generic_result = self.generic_result.clone();
-                    self.append_assignment_expression(
-                        tree,
-                        *expression,
-                        self.result,
-                        generic_result.as_ref(),
-                    )?;
+                    if self.lambda_scope.as_ref().is_some_and(|s| s.inferred_returns.is_some()) {
+                        let mut value = self.expression(tree, *expression)?;
+                        if let Some(ty) = value.generic_type.clone()
+                            .or_else(|| crate::java::compiler::signature::field(&value.descriptor))
+                        {
+                            self.lambda_scope.as_mut().unwrap().inferred_returns.as_mut().unwrap().push(ty);
+                        }
+                        self.assignment_conversion(&mut value, self.result)?;
+                        self.code.append(value.code)?;
+                    } else {
+                        let generic_result = self.generic_result.clone();
+                        self.append_assignment_expression(
+                            tree,
+                            *expression,
+                            self.result,
+                            generic_result.as_ref(),
+                        )?;
+                    }
                 } else {
                     ensure!(self.result == "V", "missing return value");
                 }

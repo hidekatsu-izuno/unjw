@@ -16,10 +16,11 @@ impl Rule {
     // including messages, groups and payload, identify distinct declarations.
     fn identity(&self, kinds: BoundKinds) -> Identity<'_> {
         let builtin = self.keys(kinds).filter(|_| self.bounds(kinds).is_some());
-        let custom = kinds
-            .scalars
-            .and_then(|schema| schema.get(&self.name))
-            .filter(|fields| fields.accepts(self));
+        let custom = kinds.scalars.and_then(|schema| {
+            schema
+                .get(&self.name)
+                .filter(|fields| fields.accepts(self, schema))
+        });
         (
             &self.name,
             &self.package,

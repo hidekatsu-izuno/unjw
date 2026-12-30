@@ -1980,6 +1980,13 @@ if [[ ${1:-} == --initialization-traces ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --virtual-waits ]]; then
+    if (( version >= 21 )); then
+        release=21 compare_probe VirtualWaitProbe
+    fi
+    exit 0
+fi
+
 if [[ ${1:-} == --initialization-wait ]]; then
     release=8 compare_probe ClassInitializationThreadsProbe
     release=8 compare_probe InitializationCycleProbe

@@ -3948,6 +3948,33 @@ fn attributes_nested_invocations_in_each_overload_context() {
             &class_path,
         )
     };
+    let sequence = r#"class Example {
+        static class Seq<T> {}
+        static <T> Seq<T> nil() { return null; }
+        static <T> Seq<T> cons(T x, Seq<T> tail) { return null; }
+        static <A, B extends A> B pick(Seq<A> xs, Seq<B> ys) { return null; }
+        void test() { System.out.println(pick(cons("abc", nil()), nil())); }
+    }"#;
+    compile_text(sequence).unwrap();
+    let projected = r#"abstract class Example<T> {
+        abstract <S> S select(S a, S b);
+        abstract <S extends Number & Comparable<? extends Number>> void use(Example<S> x);
+        void test(Example<Integer> x, Example<Long> y) { use(select(x, y)); }
+    }"#;
+    compile_text(projected).unwrap();
+    assert!(compile_text(&projected.replace("Example<Long>", "Example<String>")).is_err());
+    let mapped = r#"import java.util.Optional;
+        class Example {
+            <T> T identity(T value) { return value; }
+            void test() {
+                Optional.of("x").map(outer -> {
+                    Optional.of(1).map(inner -> identity(outer)).ifPresent(String::trim);
+                    return outer.trim();
+                }).ifPresent(String::trim);
+            }
+        }"#;
+    compile_text(mapped).unwrap();
+    assert!(compile_text(&mapped.replace("identity(outer)", "identity(inner)")).is_err());
     let comparing = r#"import java.util.function.Function;
         class Example {
             static <T, U extends Comparable<? super U>> void compare(

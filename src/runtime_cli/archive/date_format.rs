@@ -755,14 +755,23 @@ impl Symbols {
         if calendar == 0 || self.release < 21 {
             return Some(default);
         }
+        Some(Self::calendar_pattern(self.release, self.tag, calendar, index).unwrap_or(default))
+    }
+
+    pub(super) fn calendar_pattern(
+        release: i32,
+        tag: &'static str,
+        calendar: i32,
+        index: usize,
+    ) -> Option<&'static str> {
         type Overrides = HashMap<(&'static str, i32), &'static str>;
         static TEXT: [OnceLock<String>; 5] = [const { OnceLock::new() }; 5];
         static STYLES: [OnceLock<Overrides>; 5] = [const { OnceLock::new() }; 5];
-        let release = super::string_case::release_index(self.release).unwrap_or(4);
-        let styles = STYLES[release].get_or_init(|| {
-            let data = TEXT[release].get_or_init(|| {
+        let profile = super::string_case::release_index(release).unwrap_or(4);
+        let styles = STYLES[profile].get_or_init(|| {
+            let data = TEXT[profile].get_or_init(|| {
                 super::release_data::read_release_entry(
-                    ARCHIVE, "calendar-styles-", self.release, release,
+                    ARCHIVE, "calendar-styles-", release, profile,
                 )
             });
             let mut styles = HashMap::new();
@@ -783,11 +792,10 @@ impl Symbols {
             }
             styles
         });
-        Some(styles
-            .get(&(self.tag, calendar))
+        styles
+            .get(&(tag, calendar))
             .and_then(|values| values.split('\t').nth(index))
             .filter(|value| !value.is_empty())
-            .unwrap_or(default))
     }
 
     fn abbreviated_am_pm(&self) -> &[&str] {

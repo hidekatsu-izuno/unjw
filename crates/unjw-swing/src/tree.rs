@@ -82,17 +82,16 @@ impl<T> DefaultTreeModel<T> {
         }
     }
     pub fn insert(&self, child: Node<T>, parent: &Node<T>, index: usize) -> Result<(), TreeError> {
-        if !parent.allows_children {
-            return Err(TreeError::Leaf);
-        }
         let path = parent.path();
-        if path.iter().any(|node| Rc::ptr_eq(node, &child)) {
-            return Err(TreeError::Cycle);
-        }
+        let cycle = path.iter().any(|node| Rc::ptr_eq(node, &child));
         let same = child.parent().is_some_and(|old| Rc::ptr_eq(&old, parent));
-        if index > parent.child_count() - usize::from(same) {
-            return Err(TreeError::Index);
-        }
+        validate_insert(
+            parent.allows_children,
+            cycle,
+            same,
+            parent.child_count(),
+            index,
+        )?;
         child.detach();
         *child.parent.borrow_mut() = Rc::downgrade(parent);
         parent.children.borrow_mut().insert(index, child.clone());
@@ -105,5 +104,44 @@ impl<T> DefaultTreeModel<T> {
         self.events
             .fire(TreeModelEvent::Removed(parent.path(), index, child.clone()));
         Ok(())
+    }
+}
+
+fn validate_insert(
+    allows: bool,
+    cycle: bool,
+    same: bool,
+    count: usize,
+    index: usize,
+) -> Result<(), TreeError> {
+    if !allows {
+        return Err(TreeError::Leaf);
+    }
+    if cycle {
+        return Err(TreeError::Cycle);
+    }
+    if count
+        .checked_sub(usize::from(same))
+        .is_none_or(|n| index > n)
+    {
+        return Err(TreeError::Index);
+    }
+    Ok(())
+}
+
+/// The VM walks parent links using virtual TreeNode calls. Check the
+/// destination before detaching a child, including moves within one parent.
+pub fn tree_insert_status(allows: i32, cycle: i32, same: i32, count: i32, index: i32) -> i32 {
+    match validate_insert(
+        allows != 0,
+        cycle != 0,
+        same != 0,
+        count as usize,
+        index as usize,
+    ) {
+        Ok(()) => 0,
+        Err(TreeError::Leaf) => 1,
+        Err(TreeError::Cycle) => 2,
+        Err(_) => 3,
     }
 }

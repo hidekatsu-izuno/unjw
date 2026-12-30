@@ -96,7 +96,12 @@ impl Instances {
         text.push("@");
         text.push(&annotation_name(owner, linker));
         text.push("(");
-        for (index, element) in ordered_elements(&proxy, annotation).into_iter().enumerate() {
+        let elements = if annotation.elements.is_empty() && !runtime_values.is_empty() {
+            proxy.elements.iter().collect()
+        } else {
+            ordered_elements(&proxy, annotation)
+        };
+        for (index, element) in elements.into_iter().enumerate() {
             if index != 0 {
                 text.push(", ");
             }
@@ -436,7 +441,10 @@ pub(in crate::wasm::bytecode) fn literal<R: Read + Seek>(
         }
     } else if desc.starts_with('L') {
         code.extend(load);
-        if release >= 21 {
+        let owner = linker.classes.load(&desc[1..desc.len() - 1])?;
+        if linker.classes.access(owner) & ANNOTATION != 0 {
+            code.push(W::Call(linker.object_to_string()?));
+        } else if release >= 21 {
             code.push(W::Call(virtual_call(
                 Builtin::Enum,
                 "name",

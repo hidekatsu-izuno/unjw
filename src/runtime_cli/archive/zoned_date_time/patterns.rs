@@ -110,10 +110,22 @@ struct Program {
 
 impl Program {
     fn for_calendar(&self, fields: i32) -> std::borrow::Cow<'_, Pattern> {
-        if self.localized.is_some() && fields & pattern::CALENDAR != 0
-            && let Some(pattern) = self.pattern.localized_era(self.names.locale_tag)
+        let calendar = fields & pattern::CALENDAR;
+        if let Some(style) = self.localized
+            && calendar != 0
         {
-            return std::borrow::Cow::Owned(pattern);
+            if self.release >= 21 {
+                if let Some(template) = date_format::Symbols::calendar_pattern(
+                    self.release, self.names.locale_tag, calendar, style,
+                ) {
+                    let mut pattern = Pattern::localized(template);
+                    pattern.decimal = self.pattern.decimal;
+                    pattern.resolver_mask = self.pattern.resolver_mask;
+                    return std::borrow::Cow::Owned(pattern);
+                }
+            } else if let Some(pattern) = self.pattern.localized_era(self.names.locale_tag) {
+                return std::borrow::Cow::Owned(pattern);
+            }
         }
         std::borrow::Cow::Borrowed(&self.pattern)
     }

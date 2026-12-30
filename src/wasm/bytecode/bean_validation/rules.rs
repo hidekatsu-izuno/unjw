@@ -2,6 +2,7 @@
 use super::super::{Value, crypto, exceptions, language, text};
 use super::index::{CURRENT, INDEX, TEMP};
 use super::*;
+use anyhow::Context;
 use crate::java::classfile::{AnnotationValue as A, RuntimeAnnotation};
 
 const CHARS: Builtin = Builtin::Language(language::Class::CharSequence);
@@ -167,67 +168,81 @@ pub(super) fn xml_flags<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resu
     Ok(vec![ValType::I32, ValType::I32, PAYLOAD, PAYLOAD])
 }
 
-// A selected XML declaration owns an eight-byte slot. Use its ordinal
-// for a lazy cache in this factory, never in an application-wide global.
-// Arguments: descriptor context, byte offset, slot ordinal.
+// Cache by constraint within a factory, since two children can share a
+// regexp and supply different flags. Arguments: context, flag offset,
+// descriptor ordinal, cache field, capacity, regexp offset, fallback
+// regexp and fallback mask. Negative offsets select the fixed member.
 pub(super) fn xml_pattern<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
     let array = l.classes.load("[Ljava/lang/Object;")?;
-    let slots = index::mappings::catalog(l)?.bound_bytes / 8;
     c.extend([
         W::LocalGet(0),
         cast(array),
-        W::I32Const(3),
+        W::LocalGet(3),
         W::ArrayGet(array),
-        W::LocalTee(4),
+        W::LocalTee(9),
         W::RefIsNull,
         W::If(EMPTY),
         W::LocalGet(0),
         cast(array),
-        W::I32Const(3),
-        W::I32Const(slots as i32),
+        W::LocalGet(3),
+        W::LocalGet(4),
         W::ArrayNewDefault(array),
-        W::LocalTee(4),
+        W::LocalTee(9),
         W::ArraySet(array),
         W::Else,
-        W::LocalGet(4),
+        W::LocalGet(9),
         cast(array),
         W::LocalGet(2),
         W::ArrayGet(array),
-        W::LocalTee(5),
+        W::LocalTee(10),
         W::RefIsNull,
         W::I32Eqz,
         W::If(EMPTY),
-        W::LocalGet(5),
+        W::LocalGet(10),
         W::Return,
         W::End,
         W::End,
     ]);
     exceptions::open_catch(c);
     c.extend([
-        W::LocalGet(4),
+        W::LocalGet(9),
         cast(array),
         W::LocalGet(2),
+        W::LocalGet(5),
+        W::I32Const(0),
+        W::I32LtS,
+        W::If(BlockType::Result(PAYLOAD)),
+        W::LocalGet(6),
+        W::Else,
         W::LocalGet(0),
-        W::LocalGet(1),
+        W::LocalGet(5),
         W::RefNull(NULL_REF),
         W::Call(descriptor_call("unjwXmlText", XML_TEXT, l)?),
+        W::End,
+        W::LocalGet(1),
+        W::I32Const(0),
+        W::I32LtS,
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(7),
+        W::Else,
     ]);
     flag_header(l, c)?;
     let bytes = l.classes.load("[B")?;
     c.extend([
-        W::LocalTee(3),
+        W::LocalTee(8),
         W::If(BlockType::Result(ValType::I32)),
         W::LocalGet(0),
         cast(array),
         W::I32Const(0),
         W::ArrayGet(array),
         cast(bytes),
-        W::LocalGet(3),
+        W::LocalGet(8),
         W::I32Const(1),
         W::I32Sub,
         W::ArrayGetU(bytes),
         W::Else,
         W::I32Const(0),
+        W::End,
         W::End,
         W::Call(static_call(
             0,
@@ -236,25 +251,25 @@ pub(super) fn xml_pattern<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
             "(Ljava/lang/String;I)Ljava/util/regex/Pattern;",
             l,
         )?),
-        W::LocalTee(5),
+        W::LocalTee(10),
         W::ArraySet(array),
-        W::LocalGet(5),
+        W::LocalGet(10),
         W::Return,
     ]);
     exceptions::close_catch(c);
-    c.push(W::LocalTee(5));
+    c.push(W::LocalTee(10));
     let syntax = l.classes.load("java/util/regex/PatternSyntaxException")?;
     l.type_test(syntax, c);
     c.extend([
         W::I32Eqz,
         W::If(EMPTY),
-        W::LocalGet(5),
+        W::LocalGet(10),
         W::Throw(exceptions::TAG),
         W::End,
     ]);
     c.extend(exceptions::new_throwable(
         l.exception(ERROR),
-        W::LocalGet(5),
+        W::LocalGet(10),
         W::Call(concat::word("Invalid regular expression in constraint", l)),
         true,
     ));
@@ -266,16 +281,17 @@ fn pattern<R: Read + Seek>(
     input: u32,
     flags: i32,
     regexp: &str,
-    offset: Option<i32>,
+    binding: Option<(&index::Rule, &custom::Registry)>,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    if let Some(offset) = offset {
-        let catalog = index::mappings::catalog(l)?;
-        let base = catalog.positions.len()
-            + catalog.member_defaults.len()
-            + catalog.definition_defaults.len();
-        let slot = (offset - base as i32) / 8;
+    let dynamic = binding.filter(|(rule, _)| rule.bound_offset.is_some());
+    if let Some((rule, registry)) = dynamic {
+        let (slot, count) = registry
+            .pattern_slot(rule)
+            .context("missing XML pattern descriptor")?;
+        let expression = rule.limit_offset("regexp");
+        let options = rule.limit_offset("flags");
         index::descriptor_context(B(Engine), l, c)?;
         c.extend([
             W::LocalTee(TEMP),
@@ -283,8 +299,17 @@ fn pattern<R: Read + Seek>(
             W::I32Eqz,
             W::If(BlockType::Result(PAYLOAD)),
             W::LocalGet(TEMP),
-            W::I32Const(offset),
+            W::I32Const(options.unwrap_or(-1)),
             W::I32Const(slot),
+            W::I32Const(if registry.executable { 4 } else { 3 }),
+            W::I32Const(count),
+            W::I32Const(expression.unwrap_or(-1)),
+            if expression.is_none() {
+                W::Call(concat::word(regexp, l))
+            } else {
+                W::RefNull(NULL_REF)
+            },
+            W::I32Const(flags),
             W::Call(descriptor_call("unjwXmlPattern", XML_PATTERN, l)?),
             W::Else,
         ]);
@@ -308,7 +333,7 @@ fn pattern<R: Read + Seek>(
         W::End,
         W::GlobalGet(cache),
     ]);
-    if offset.is_some() {
+    if dynamic.is_some() {
         c.push(W::End);
     }
     c.extend([
@@ -489,7 +514,7 @@ fn emit_limit<R: Read + Seek>(
 pub(super) fn emit<R: Read + Seek>(
     a: &index::Rule,
     ty: &str,
-    bundle: &messages::Messages,
+    registry: &custom::Registry,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<(String, messages::Text)> {
@@ -746,12 +771,12 @@ pub(super) fn emit<R: Read + Seek>(
             ]);
             if a.bound_offset.is_some() || regexp != ".*" || flags(a) != 0 {
                 c.push(W::If(BlockType::Result(ValType::I32)));
-                pattern(CURRENT, flags(a), &regexp, a.bound_offset, l, c)?;
+                pattern(CURRENT, flags(a), &regexp, Some((a, registry)), l, c)?;
                 c.extend([W::Else, W::I32Const(0), W::End]);
             }
         }
         "Pattern" => {
-            pattern(CURRENT, flags(a), &regexp, a.bound_offset, l, c)?;
+            pattern(CURRENT, flags(a), &regexp, Some((a, registry)), l, c)?;
         }
         "Digits" => {
             if !numeric_text {
@@ -804,7 +829,7 @@ pub(super) fn emit<R: Read + Seek>(
                         DECIMAL_LIMIT,
                         l,
                     )?));
-                } else if let Some(offset) = a.bound_offset {
+                } else if let Some(offset) = a.limit_offset("value") {
                     dynamic(offset, l, c)?;
                     c.push(W::Call(static_call(
                         0,
@@ -822,7 +847,10 @@ pub(super) fn emit<R: Read + Seek>(
                     "(Ljava/math/BigDecimal;)I",
                     l,
                 )?));
-                if let Some(offset) = a.limit_offset("inclusive").filter(|_| kind.starts_with("Decimal")) {
+                if let Some(offset) = a
+                    .limit_offset("inclusive")
+                    .filter(|_| kind.starts_with("Decimal"))
+                {
                     // For an integral comparison result, cmp > -inclusive
                     // and cmp < inclusive also cover equality without a branch.
                     let minimum = kind == "DecimalMin";
@@ -851,7 +879,7 @@ pub(super) fn emit<R: Read + Seek>(
                     W::LocalGet(CURRENT),
                     W::Call(virtual_call(Builtin::Number, "doubleValue", "()D", l)?),
                 ]);
-                if let Some(offset) = a.bound_offset {
+                if let Some(offset) = a.limit_offset("value") {
                     dynamic(offset, l, c)?;
                     c.push(W::F64ConvertI64S);
                 } else {
@@ -863,7 +891,7 @@ pub(super) fn emit<R: Read + Seek>(
                     W::LocalGet(CURRENT),
                     W::Call(virtual_call(Builtin::Number, "longValue", "()J", l)?),
                 ]);
-                if let Some(offset) = a.bound_offset {
+                if let Some(offset) = a.limit_offset("value") {
                     dynamic(offset, l, c)?;
                 } else {
                     c.push(W::I64Const(value));
@@ -879,7 +907,7 @@ pub(super) fn emit<R: Read + Seek>(
     Ok(render(
         a,
         ty,
-        bundle,
+        &registry.messages,
         false,
         Parameters {
             kind,
@@ -943,6 +971,10 @@ pub(super) fn message(
     // Only a call through MessageInterpolator has a MessageContext in
     // argument 2. Direct violations read XML bounds from the engine.
     render(a, ty, bundle, delegated, parameters(a))
+}
+
+pub(super) fn message_template(a: &RuntimeAnnotation) -> String {
+    parameters(a).template
 }
 
 pub(super) fn message_attributes(a: &RuntimeAnnotation) -> Vec<(&'static str, String)> {

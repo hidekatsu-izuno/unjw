@@ -554,6 +554,7 @@ impl Method {
                 code.extend([W::I32Const(WAITING), W::I32Eq, W::If(BlockType::Empty)]);
                 store(class, 0, WAIT_INTERRUPTED, W::I32Const(1), &mut code);
                 store(class, 0, STATE, W::I32Const(RUNNABLE), &mut code);
+                linker.thread_globals().clear_wait_prefix(&mut code);
                 code.push(W::End);
                 // Interrupting a blocked adapter closes it before interrupt returns.
                 // Clear the registration first so a reentrant close is harmless.

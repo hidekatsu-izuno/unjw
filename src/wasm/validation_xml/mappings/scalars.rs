@@ -62,6 +62,8 @@ impl Kind {
 pub(crate) struct Fields {
     pub members: BTreeMap<String, Kind>,
     pub arrays: BTreeMap<String, String>,
+    pub nested: BTreeMap<String, String>,
+    pub optional: BTreeSet<String>,
     // Enum members use a text slot restricted to the linked constant names.
     pub enums: BTreeMap<String, BTreeSet<String>>,
     // Older catalogues required every named element to be present.
@@ -91,7 +93,14 @@ pub(crate) fn encode(schema: &Scalars) -> String {
         text.push_str(owner);
         for (name, ty) in &fields.members {
             text.push('\t');
-            if let Some(desc) = fields.arrays.get(name) {
+            if fields.optional.contains(name) {
+                text.push('?');
+            }
+            if let Some(desc) = fields.nested.get(name) {
+                text.push('n');
+                text.push_str(desc);
+                text.push(':');
+            } else if let Some(desc) = fields.arrays.get(name) {
                 text.push('a');
                 text.push_str(desc);
                 text.push(':');
@@ -137,12 +146,15 @@ impl MappingSet {
                 return false;
             }
             let mut entries = Fields::default();
+            let nested_type = owner.starts_with('@');
             for field in fields {
+                let optional = field.starts_with('?');
+                let field = field.strip_prefix('?').unwrap_or(field);
                 let Some((ty, name)) = field.split_at_checked(1) else {
                     return false;
                 };
                 let legacy = matches!(ty, "I" | "Z");
-                let (array, name) = if ty == "a" {
+                let (array, name) = if matches!(ty, "a" | "n") {
                     let Some((desc, name)) = name.split_once(':') else {
                         return false;
                     };
@@ -157,7 +169,7 @@ impl MappingSet {
                     "i" | "I" => Kind::Int,
                     "z" | "Z" => Kind::Boolean,
                     "k" => Kind::Class,
-                    "s" | "a" => Kind::Text,
+                    "s" | "a" | "n" => Kind::Text,
                     "f" => Kind::Float,
                     "d" => Kind::Double,
                     "j" => Kind::Long,
@@ -174,17 +186,30 @@ impl MappingSet {
                         return false;
                     }
                 }
-                if let Some(desc) = array {
-                    if array_kind(desc, !constants.is_empty()).is_none() {
+                if optional {
+                    if !nested_type {
                         return false;
                     }
-                    entries.arrays.insert(name.to_owned(), desc.to_owned());
+                    entries.optional.insert(name.to_owned());
+                }
+                if let Some(desc) = array {
+                    if ty == "n" {
+                        if !constants.is_empty() || nested_owner(desc).is_none() {
+                            return false;
+                        }
+                        entries.nested.insert(name.to_owned(), desc.to_owned());
+                    } else {
+                        if array_kind(desc, !constants.is_empty()).is_none() {
+                            return false;
+                        }
+                        entries.arrays.insert(name.to_owned(), desc.to_owned());
+                    }
                 }
                 if !constants.is_empty() {
                     entries.enums.insert(name.to_owned(), constants);
                 }
                 if name.is_empty()
-                    || matches!(name, "message" | "groups" | "payload")
+                    || (!nested_type && matches!(name, "message" | "groups" | "payload"))
                     || (legacy && entries.members.len() >= 2)
                     || (!entries.members.is_empty() && legacy != entries.required)
                     || entries
@@ -197,13 +222,29 @@ impl MappingSet {
                 entries.required = legacy;
                 entries.members.insert(name.to_owned(), kind);
             }
-            if entries.members.is_empty() || schema.insert(owner.to_owned(), entries).is_some() {
+            if (!nested_type && entries.members.is_empty())
+                || schema.insert(owner.to_owned(), entries).is_some()
+            {
                 return false;
             }
+        }
+        if schema.values().flat_map(|f| f.nested.values()).any(|desc| {
+            nested_owner(desc).is_none_or(|name| !schema.contains_key(&format!("@{name}")))
+        }) {
+            return false;
         }
         self.scalars = schema;
         true
     }
+}
+
+pub(crate) fn nested_owner(desc: &str) -> Option<&str> {
+    let name = desc
+        .strip_prefix('[')
+        .unwrap_or(desc)
+        .strip_prefix('L')?
+        .strip_suffix(';')?;
+    (!name.is_empty() && !name.contains([';', '[', ':', '|'])).then_some(name)
 }
 
 fn array_kind(desc: &str, is_enum: bool) -> Option<Kind> {
@@ -273,6 +314,43 @@ fn parse_one<'a>(kind: Kind, value: &'a str, package: &str) -> Option<BoundValue
     })
 }
 
+// An annotation array stores a vector of pointers. Each record follows the
+// schema's sorted member order. Presence is explicit so omitted defaults
+// remain distinct from zero, an empty string or an empty array.
+pub(super) fn pack_nested(
+    array: bool,
+    records: Vec<Vec<Option<BoundValue<'_>>>>,
+    base: usize,
+    data: &mut Vec<u8>,
+    classes: &mut ClassSlots,
+) -> Option<[i32; 2]> {
+    let start = data.len();
+    let count = records.len();
+    let end = start.checked_add(if array { count.checked_mul(8)? } else { 0 })?;
+    i32::try_from(base.checked_add(end)?).ok()?;
+    data.resize(end, 0);
+    for (i, record) in records.into_iter().enumerate() {
+        let at = data.len();
+        let end = at.checked_add(record.len().checked_mul(12)?)?;
+        i32::try_from(base.checked_add(end)?).ok()?;
+        data.resize(end, 0);
+        if array {
+            let entry = start + i * 8;
+            data[entry..entry + 4].copy_from_slice(&((base + at) as i32).to_le_bytes());
+        }
+        for (j, value) in record.into_iter().enumerate() {
+            if let Some(value) = value {
+                let [lo, hi] = value.pack(base, data, classes)?;
+                let slot = at + j * 12;
+                data[slot] = 1;
+                data[slot + 4..slot + 8].copy_from_slice(&lo.to_le_bytes());
+                data[slot + 8..slot + 12].copy_from_slice(&hi.to_le_bytes());
+            }
+        }
+    }
+    Some([(base + start) as i32, count as i32])
+}
+
 // Each array has one fixed slot (absolute offset, length). Keep its words
 // contiguous so the Wasm loop can read them with the scalar accessors.
 pub(super) fn pack_array(
@@ -305,13 +383,48 @@ pub(super) fn pack_array(
 }
 
 impl Fields {
-    fn parse<'a>(
+    fn parse<'a, const MATERIALIZE: bool>(
         &self,
         key: &str,
         kind: Kind,
         inputs: &'a [Input],
         package: &'a str,
+        schema: &Scalars,
     ) -> Option<BoundValue<'a>> {
+        if let Some(desc) = self.nested.get(key) {
+            let array = desc.starts_with('[');
+            if !array && inputs.len() != 1 {
+                return None;
+            }
+            let fields = schema.get(&format!("@{}", nested_owner(desc)?))?;
+            let mut records = Vec::with_capacity(if MATERIALIZE { inputs.len() } else { 0 });
+            for input in inputs {
+                let Input::Annotation(attrs) = input else {
+                    return None;
+                };
+                if attrs.keys().any(|k| !fields.members.contains_key(k)) {
+                    return None;
+                }
+                let mut record =
+                    Vec::with_capacity(if MATERIALIZE { fields.members.len() } else { 0 });
+                for (name, kind) in &fields.members {
+                    let value = match attrs.get(name) {
+                        Some(v) => {
+                            Some(fields.parse::<MATERIALIZE>(name, *kind, v, package, schema)?)
+                        }
+                        None if fields.optional.contains(name) => None,
+                        _ => return None,
+                    };
+                    if MATERIALIZE {
+                        record.push(value);
+                    }
+                }
+                if MATERIALIZE {
+                    records.push(record);
+                }
+            }
+            return Some(BoundValue::Nested { array, records });
+        }
         let names = self.enums.get(key);
         if let Some(desc) = self.arrays.get(key) {
             let item = array_kind(desc, names.is_some())?;
@@ -332,7 +445,11 @@ impl Fields {
             // Reuse the ordered ordinals and bit mask of a direct Pattern
             // declaration. The empty string takes no space in the tail.
             if desc == FLAG_ARRAY {
-                return Some(BoundValue::Text {value:"",exclusive:false,flags:inputs});
+                return Some(BoundValue::Text {
+                    value: "",
+                    exclusive: false,
+                    flags: inputs,
+                });
             }
             return Some(BoundValue::Array(item, inputs, names.is_some(), package));
         }
@@ -351,11 +468,14 @@ impl Fields {
     }
     // Matching and combining candidates only need validity. Defer layout
     // and allocation until a selected rule needs its packed values.
-    pub(super) fn accepts(&self, rule: &Rule) -> bool {
+    pub(super) fn accepts(&self, rule: &Rule, schema: &Scalars) -> bool {
         let mut found = 0;
         for (name, input) in &rule.attributes {
             if let Some(kind) = self.members.get(name) {
-                if self.parse(name, *kind, input, &rule.package).is_none() {
+                if self
+                    .parse::<false>(name, *kind, input, &rule.package, schema)
+                    .is_none()
+                {
                     return false;
                 }
                 found += 1;
@@ -379,7 +499,13 @@ impl Rule {
         let capacity = slots.last()?.2 / 8 + 1;
         let mut pairs = Vec::with_capacity(capacity);
         for (key, kind, offset) in slots {
-            let value = fields.parse(key, kind, self.attributes.get(key)?, &self.package)?;
+            let value = fields.parse::<true>(
+                key,
+                kind,
+                self.attributes.get(key)?,
+                &self.package,
+                kinds.scalars?,
+            )?;
             if offset % 8 == 0 {
                 pairs.push(value);
             } else {
@@ -412,6 +538,47 @@ mod tests {
         );
         assert!(set.append(xml.as_bytes()));
         set
+    }
+
+    #[test]
+    fn nested_records_validate_and_preserve_presence() {
+        let one = "<annotation><element name='n'>0</element></annotation>";
+        let two = "<annotation><element name='n'>42</element><element name='word'>ok</element></annotation>";
+        let mut linked = document("0", "true", one);
+        let mut data = Vec::new();
+        let select = |linked: &mut MappingSet, label: &str, data: &mut Vec<u8>| {
+            // Each factory has its own bean registration mask.
+            let mut mask = [0; 10];
+            linked.select_factory(
+                &document("0", "true", label),
+                &mut mask,
+                CUSTOM_SCALARS | 4,
+                data,
+            )
+        };
+        assert!(linked.set_scalar_schema(
+            b"@example/Part\tin\t?sword\nexample/Rule\tn[Lexample/Part;:label\n"
+        ));
+        assert!(select(&mut linked, &format!("{one}{two}"), &mut data));
+        assert_eq!(&data[..4], &26i32.to_le_bytes());
+        assert_eq!(&data[8..12], &50i32.to_le_bytes());
+        assert_eq!(data[16], 1);
+        assert_eq!(data[28], 0);
+        assert_eq!(data[44], 42);
+        assert_eq!(data[52], 1);
+        for bad in [
+            "<annotation/>",
+            "<annotation><element name='n'>x</element></annotation>",
+            "<annotation><element name='unknown'>1</element></annotation>",
+            "text",
+        ] {
+            assert!(!select(&mut linked, bad, &mut data));
+        }
+        assert!(linked.set_scalar_schema(
+            b"@example/Part\tin\t?sword\nexample/Rule\tnLexample/Part;:label\n"
+        ));
+        assert!(select(&mut linked, two, &mut data));
+        assert!(!select(&mut linked, &format!("{one}{two}"), &mut data));
     }
 
     #[test]
@@ -571,6 +738,38 @@ mod tests {
             assert_eq!(&mask[6..], &n.to_le_bytes());
             assert_eq!(data.len(), 8 * n as usize);
         }
+    }
+
+    #[test]
+    fn forwarded_flags_preserve_ordinals_and_share_a_match_mask() {
+        let mut linked = document("0", "false", "DOTALL");
+        let schema = format!("example/Rule\ta{FLAG_ARRAY}:label|CASE_INSENSITIVE|DOTALL\n");
+        assert!(linked.set_scalar_schema(schema.as_bytes()));
+        let mut text = Vec::new();
+        let mut mask = [0; 10];
+        let flags = "<value>DOTALL</value><value>CASE_INSENSITIVE</value><value>DOTALL</value>";
+        assert!(linked.select_factory(
+            &document("0", "false", flags),
+            &mut mask,
+            CUSTOM_SCALARS | 4,
+            &mut text
+        ));
+        assert_eq!(text, [4, 1, 4, 3, 0, 0, 0, 0x22]);
+        assert_eq!(&mask[2..6], &18i32.to_le_bytes());
+        assert_eq!(&mask[6..], &i32::MIN.to_le_bytes());
+        assert!(linked.select_factory(
+            &document("0", "false", ""),
+            &mut [0; 10],
+            CUSTOM_SCALARS | 4,
+            &mut text
+        ));
+        assert!(text.is_empty());
+        assert!(!linked.select_factory(
+            &document("0", "false", "LITERAL"),
+            &mut [0; 10],
+            CUSTOM_SCALARS | 4,
+            &mut text
+        ));
     }
 
     #[test]

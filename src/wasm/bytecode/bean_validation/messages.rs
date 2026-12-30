@@ -37,6 +37,7 @@ struct Bound {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum DefaultBound {
     Array(xml_array::Array),
+    Annotation(xml_annotation::Literal),
     Class(String),
     Flags(Vec<String>),
     Inclusive(bool),
@@ -56,6 +57,9 @@ impl TemplateAnnotation<'_> {
             let field = self.annotation.custom_offsets.as_ref()?.get(key)?;
             let offset = field.offset;
             let default = match self.elements.get(key)? {
+                crate::java::classfile::AnnotationValue::Annotation(a) => {
+                    DefaultBound::Annotation(xml_annotation::Literal::new(a))
+                }
                 crate::java::classfile::AnnotationValue::Class(desc) => {
                     DefaultBound::Class(xml_array::binary_name(desc))
                 }
@@ -78,7 +82,6 @@ impl TemplateAnnotation<'_> {
                 crate::java::classfile::AnnotationValue::String(s) => {
                     DefaultBound::Text(String::from_utf16_lossy(s))
                 }
-                _ => return None,
             };
             return Some(Bound {
                 offset,
@@ -136,7 +139,10 @@ impl Bound {
                 },
                 l,
             )?));
-        } else if matches!(self.default, DefaultBound::Class(_)) {
+        } else if matches!(
+            self.default,
+            DefaultBound::Class(_) | DefaultBound::Annotation(_)
+        ) {
             c.push(W::Call(l.object_to_string()?));
         } else if let DefaultBound::Array(array) = &self.default {
             c.push(W::Call(static_call(
@@ -175,6 +181,10 @@ impl Bound {
             }
         };
         match &self.default {
+            DefaultBound::Annotation(a) => {
+                a.emit(Some(self.offset), context, l, c)?;
+                Ok(None)
+            }
             DefaultBound::Array(array) => {
                 array.emit(Some(self.offset), context, l, c)?;
                 Ok(None)

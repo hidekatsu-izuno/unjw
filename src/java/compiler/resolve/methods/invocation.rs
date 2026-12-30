@@ -319,7 +319,7 @@ impl Resolver<'_, '_> {
                 if let Some((index, position, capture)) =
                     argument_capture(&parameter.name, &method.formals, types.arguments)
                 {
-                    if unbounded {
+                    if unbounded || matches!(capture, Argument::Extends(upper) if upper == &argument.ty) {
                         binding = capture.clone();
                     } else if let Some(Some(producer)) = types.argument_methods.get(index)
                         && self.capture_satisfies_bounds(source, *producer, position, parameter)?
@@ -724,10 +724,24 @@ impl Resolver<'_, '_> {
                     continue;
                 }
                 let Some(erasure) = formal.descriptor() else { continue };
-                let target = InvocationTypeArgument { ty: formal.clone(), erasure };
+                let mut ty = formal.clone();
+                if candidate.access & STATIC == 0 && let Some((receiver, receiver_type)) = types.receiver {
+                    let mut bindings = method.parameters.iter()
+                        .map(|p| (p.name.clone(), Argument::Exact(Type::Variable(p.name.clone()))))
+                        .collect::<Vec<_>>();
+                    bindings.extend(self.member_type_bindings(
+                        receiver, Some(receiver_type), candidate.method.declaring_class,
+                    )?);
+                    let refs = bindings.iter().map(|(name, arg)| (name.as_str(), arg)).collect::<Vec<_>>();
+                    if let Some(specialized) = input_type(formal, &refs) {
+                        ty = specialized;
+                    }
+                }
+                let target = InvocationTypeArgument { ty, erasure };
                 let Ok(function) = self.functional_method(scope.owner, &target, scope, &[]) else {
                     continue;
                 };
+                let constrained = inferred.lower.iter().map(|bounds| !bounds.is_empty()).collect::<Vec<_>>();
                 let throws = function.exceptions.iter().map(|t| t.ty.clone()).collect::<Vec<_>>();
                 for (expected, actual) in constraints(index, function) {
                     let exception = throws.contains(&expected);
@@ -735,7 +749,7 @@ impl Resolver<'_, '_> {
                     let Some(position) = method.parameters.iter().position(|p| p.name == name) else {
                         continue;
                     };
-                    if (!exception && !inferred.lower[position].is_empty()) || actual.uses_type_variables() {
+                    if (!exception && constrained[position]) || actual.uses_type_variables() {
                         continue;
                     }
                     let actual = match actual {
@@ -798,6 +812,13 @@ impl Resolver<'_, '_> {
                 {
                     for (formal, argument) in formals.iter().zip(&arguments) {
                         match (formal, argument) {
+                            (Argument::Exact(Type::Variable(name)), Argument::Extends(upper)) => {
+                                if let Some(position) = parameters.iter().position(|p| &p.name == name)
+                                    && !inferred.upper[position].contains(upper)
+                                {
+                                    inferred.upper[position].push(upper.clone());
+                                }
+                            }
                             (Argument::Exact(formal), Argument::Exact(argument))
                             | (
                                 Argument::Extends(formal),
@@ -841,7 +862,7 @@ impl Resolver<'_, '_> {
             result = if self.generic_bound(source, &result, bound)? {
                 bound.clone()
             } else {
-                self.common_argument_type(source, &result, bound)?
+                self.common_argument_type(source, &result, bound, &mut Vec::new())?
             };
         }
         Ok(Some(result))
@@ -852,6 +873,7 @@ impl Resolver<'_, '_> {
         source: usize,
         left: &Type,
         right: &Type,
+        expanding: &mut Vec<(Type, Type)>,
     ) -> anyhow::Result<Type> {
         use super::Class;
 
@@ -862,7 +884,7 @@ impl Resolver<'_, '_> {
             )
         {
             return Ok(Type::Array(Box::new(
-                self.common_argument_type(source, left, right)?,
+                self.common_argument_type(source, left, right, expanding)?,
             )));
         }
 
@@ -896,10 +918,56 @@ impl Resolver<'_, '_> {
             Ok(types)
         };
         let right = projected(right)?;
-        let common: Vec<_> = projected(left)?
-            .into_iter()
-            .filter(|entry| right.contains(entry))
-            .collect();
+        // JLS 4.10.4 intersects erased supertypes first. Different type
+        // arguments on a common parent require a containing parameterization.
+        let mut common = Vec::new();
+        for (parent, mut args) in projected(left)? {
+            let Some((_, others)) = right.iter().find(|(class, _)| *class == parent) else {
+                continue;
+            };
+            if args.len() != others.len() {
+                args.clear();
+            }
+            for (arg, other) in args.iter_mut().zip(others) {
+                if arg == other {
+                    continue;
+                }
+                *arg = match (&*arg, other) {
+                    (Argument::Super(a), Argument::Super(b) | Argument::Exact(b))
+                    | (Argument::Exact(a), Argument::Super(b)) => {
+                        if self.generic_bound(source, a, b)? {
+                            Argument::Super(a.clone())
+                        } else if self.generic_bound(source, b, a)? {
+                            Argument::Super(b.clone())
+                        } else {
+                            Argument::Any
+                        }
+                    }
+                    (Argument::Exact(a) | Argument::Extends(a),
+                     Argument::Exact(b) | Argument::Extends(b))
+                        if !expanding.iter().any(|(x, y)| x == a && y == b) => {
+                        // Recursive projections such as Integer and Long
+                        // both implementing Comparable<Self> end in <?>.
+                        expanding.push((a.clone(), b.clone()));
+                        let upper = if self.generic_bound(source, a, b)? {
+                            b.clone()
+                        } else if self.generic_bound(source, b, a)? {
+                            a.clone()
+                        } else {
+                            self.common_argument_type(source, a, b, expanding)?
+                        };
+                        expanding.pop();
+                        if upper == Type::class("java/lang/Object") {
+                            Argument::Any
+                        } else {
+                            Argument::Extends(upper)
+                        }
+                    }
+                    _ => Argument::Any,
+                };
+            }
+            common.push((parent, args));
+        }
         let mut minimal: Vec<_> = common
             .iter()
             .filter(|(parent, _)| {

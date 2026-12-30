@@ -141,3 +141,47 @@ impl DefaultListSelectionModel {
         self.update(Some(a), Some(b), next);
     }
 }
+
+/// SingleSelectionModel uses -1 as its only sentinel. In particular, the
+/// local implementation accepts other negative values as selected indices.
+pub struct DefaultSingleSelectionModel {
+    index: i32,
+    pub changes: EventListenerList<i32>,
+}
+
+impl Default for DefaultSingleSelectionModel {
+    fn default() -> Self {
+        Self {
+            index: -1,
+            changes: Default::default(),
+        }
+    }
+}
+
+impl DefaultSingleSelectionModel {
+    pub fn selected_index(&self) -> i32 {
+        self.index
+    }
+    pub fn is_selected(&self) -> bool {
+        self.index != -1
+    }
+    pub fn clear_selection(&mut self) {
+        self.set_selected_index(-1);
+    }
+    pub fn set_selected_index(&mut self, index: i32) {
+        if self.index != index {
+            self.index = index;
+            self.changes.fire(index);
+        }
+    }
+}
+
+/// The VM owns listener references. Return the updated value and notify flag.
+pub fn update_single_selection(old: i32, next: i32) -> (i32, i32) {
+    let mut model = DefaultSingleSelectionModel {
+        index: old,
+        changes: Default::default(),
+    };
+    model.set_selected_index(next);
+    (model.index, i32::from(model.index != old))
+}
