@@ -43,8 +43,8 @@ import javax.swing.JTree;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * Displays an entry in a tree.

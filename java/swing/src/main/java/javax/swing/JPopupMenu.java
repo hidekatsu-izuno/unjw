@@ -66,7 +66,6 @@ import javax.swing.event.PopupMenuListener;
 import javax.swing.plaf.PopupMenuUI;
 import javax.swing.plaf.basic.BasicComboPopup;
 
-import sun.awt.SunToolkit;
 
 /**
  * An implementation of a popup menu -- a small window that pops up
@@ -113,7 +112,7 @@ public class JPopupMenu extends JComponent implements Accessible,MenuElement {
     private static final String uiClassID = "PopupMenuUI";
 
     /**
-     * Key used in AppContext to determine if light way popups are the default.
+     * Key used in SwingContext to determine if light way popups are the default.
      */
     private static final Object defaultLWPopupEnabledKey =
         new StringBuffer("JPopupMenu.defaultLWPopupEnabledKey");
@@ -425,14 +424,7 @@ public class JPopupMenu extends JComponent implements Accessible,MenuElement {
      * Returns whether popup is allowed to be shown above the task bar.
      */
     static boolean canPopupOverlapTaskBar() {
-        boolean result = true;
-
-        Toolkit tk = Toolkit.getDefaultToolkit();
-        if (tk instanceof SunToolkit) {
-            result = ((SunToolkit)tk).canPopupOverlapTaskBar();
-        }
-
-        return result;
+        return false;
     }
 
     /**
@@ -758,16 +750,6 @@ public class JPopupMenu extends JComponent implements Accessible,MenuElement {
         }
     }
 
-    private Window getMenuInvoker() {
-        if (invoker instanceof Window menuInvoker) {
-            return menuInvoker;
-        } else {
-            return invoker == null
-                    ? null
-                    : SwingUtilities.getWindowAncestor(invoker);
-        }
-    }
-
     /**
      * Sets the visibility of the popup menu.
      *
@@ -812,20 +794,12 @@ public class JPopupMenu extends JComponent implements Accessible,MenuElement {
         if (b) {
             firePopupMenuWillBecomeVisible();
 
-            if (Toolkit.getDefaultToolkit() instanceof SunToolkit sunToolkit) {
-                sunToolkit.dismissPopupOnFocusLostIfNeeded(getMenuInvoker());
-            }
-
             showPopup();
             firePropertyChange("visible", Boolean.FALSE, Boolean.TRUE);
 
 
         } else if (popup != null) {
             firePopupMenuWillBecomeInvisible();
-
-            if (Toolkit.getDefaultToolkit() instanceof SunToolkit sunToolkit) {
-                sunToolkit.dismissPopupOnFocusLostIfNeededCleanUp(getMenuInvoker());
-            }
 
             popup.hide();
             popup = null;

@@ -48,7 +48,6 @@ import javax.accessibility.AccessibleSelection;
 import javax.accessibility.AccessibleStateSet;
 import javax.swing.plaf.MenuBarUI;
 
-import sun.awt.SunToolkit;
 
 /**
  * An implementation of a menu bar. You add <code>JMenu</code> objects to the
@@ -153,10 +152,6 @@ public class JMenuBar extends JComponent implements Accessible,MenuElement
      * @see JComponent#updateUI
      */
     public void updateUI() {
-        Toolkit tk = Toolkit.getDefaultToolkit();
-        if (tk instanceof SunToolkit) {
-            ((SunToolkit)tk).updateScreenMenuBarUI();
-        }
         setUI((MenuBarUI)UIManager.getUI(this));
     }
 

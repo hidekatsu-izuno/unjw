@@ -65,7 +65,7 @@ fn reversed_view<R: Read + Seek>(
     } else {
         code.push(W::RefNull(NULL_REF));
     }
-    range::new_map_view(descending, linker, code);
+    range::new_map_view(descending, (class == layout.range).then_some(class), linker, code);
 }
 
 // Relative to the underlying tree's order, including inverted range views.

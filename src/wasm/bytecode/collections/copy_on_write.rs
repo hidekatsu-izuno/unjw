@@ -26,8 +26,8 @@ use super::{
     spliterators,
 };
 
-pub(super) const SNAPSHOT: u32 = 0;
-pub(super) const LOCK: u32 = 1;
+pub(in crate::wasm::bytecode) const SNAPSHOT: u32 = 0;
+pub(in crate::wasm::bytecode) const LOCK: u32 = 1;
 const CURSOR: u32 = 1;
 const COLLECTION: &str = "(Ljava/util/Collection;)Z";
 const COLLECTION_AT: &str = "(ILjava/util/Collection;)Z";
@@ -106,6 +106,11 @@ impl Method {
         (CopyOnWriteSubList, "set", SET) => Self::View(View::Index("set", SET, 0)),
         (CopyOnWriteSubList, "remove", GET) => Self::View(View::Index("remove", GET, -1)),
         (CopyOnWriteSubList, "add", ADD_AT) => Self::View(View::Index("add", ADD_AT, 1)),
+        (CopyOnWriteSubList, "add", QUERY) => Self::View(View::Append),
+        (CopyOnWriteSubList, "remove", QUERY) => Self::View(View::Filter("remove", QUERY)),
+        (CopyOnWriteSubList, "removeIf", REMOVE_IF) => Self::View(View::Filter("removeIf", REMOVE_IF)),
+        (CopyOnWriteSubList, "removeAll", COLLECTION) => Self::View(View::Filter("removeAll", COLLECTION)),
+        (CopyOnWriteSubList, "retainAll", COLLECTION) => Self::View(View::Filter("retainAll", COLLECTION)),
         (CopyOnWriteSubList, "clear", "()V") => Self::View(View::Clear),
         (CopyOnWriteSubList, "iterator", ITERATOR) => Self::View(View::Iterator(false)),
         (CopyOnWriteSubList, "listIterator", ITERATE | ITERATE_AT) => Self::View(View::Iterator(descriptor == ITERATE_AT)),
@@ -1330,6 +1335,8 @@ pub(super) const VIEW_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, ValType:
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum View {
     Create(bool),
+    Append,
+    Filter(&'static str, &'static str),
     Index(&'static str, &'static str, i32),
     Size,
     Clear,
@@ -1464,6 +1471,71 @@ impl View {
                     super::tree_set::bump(class, SIZE, 0, delta, code);
                 }
             }
+            Self::Append => {
+                code.extend([
+                    W::LocalGet(root),
+                    W::LocalGet(offset),
+                    W::LocalGet(size),
+                    W::I32Add,
+                    W::LocalGet(1),
+                    W::Call(call(linker, CopyOnWriteArrayList, "add", ADD_AT)?),
+                    W::I32Const(1),
+                ]);
+                super::tree_set::bump(class, SIZE, 0, 1, code);
+            }
+            Self::Filter(name, descriptor) => {
+                // Evaluate callbacks against a private copy of just this range.
+                // The published array and all outstanding iterators stay intact.
+                let range = layout.allocate([W::LocalGet(size)], locals, code);
+                layout.segment(range, W::I32Const(0), array, W::LocalGet(offset), [W::LocalGet(size)], code);
+                let scratch = locals.reference();
+                let changed = locals.integer();
+                array_list_view(range, size, linker, code);
+                code.extend([
+                    W::LocalTee(scratch),
+                    W::LocalGet(1),
+                    W::Call(call(linker, ArrayList, name, descriptor)?),
+                    W::LocalSet(changed),
+                ]);
+                code.extend(get(base, SNAPSHOT, root));
+                code.extend([W::LocalGet(array), W::RefEq, W::I32Eqz, W::If(BlockType::Empty)]);
+                code.extend(exceptions::throw_new(
+                    linker.exception(Builtin::ConcurrentModificationException),
+                ));
+                code.extend([W::End, W::LocalGet(changed), W::If(BlockType::Empty)]);
+                let kept = locals.integer();
+                let end = locals.integer();
+                let tail = locals.integer();
+                let count = layout.length_local(array, locals, code);
+                code.extend([
+                    W::LocalGet(scratch),
+                    W::Call(call(linker, ArrayList, "toArray", TO_ARRAY)?),
+                    W::LocalTee(range),
+                    cast(layout.array),
+                    W::ArrayLen,
+                    W::LocalSet(kept),
+                    W::LocalGet(offset),
+                    W::LocalGet(size),
+                    W::I32Add,
+                    W::LocalSet(end),
+                    W::LocalGet(offset),
+                    W::LocalGet(kept),
+                    W::I32Add,
+                    W::LocalSet(tail),
+                ]);
+                let copy = layout.allocate(
+                    [W::LocalGet(count), W::LocalGet(size), W::I32Sub, W::LocalGet(kept), W::I32Add],
+                    locals,
+                    code,
+                );
+                layout.segment(copy, W::I32Const(0), array, W::I32Const(0), [W::LocalGet(offset)], code);
+                layout.segment(copy, W::LocalGet(offset), range, W::I32Const(0), [W::LocalGet(kept)], code);
+                layout.segment(copy, W::LocalGet(tail), array, W::LocalGet(end),
+                    [W::LocalGet(count), W::LocalGet(end), W::I32Sub], code);
+                super::tree_set::write(base, SNAPSHOT, root, W::LocalGet(copy), code);
+                super::tree_set::write(class, SIZE, 0, W::LocalGet(kept), code);
+                code.extend([W::End, W::LocalGet(changed)]);
+            }
             Self::Clear => {
                 let count = layout.length_local(array, locals, code);
                 let copy = layout.allocate(
@@ -1498,7 +1570,7 @@ impl View {
                 super::tree_set::write(class, SIZE, 0, W::I32Const(0), code);
             }
         }
-        if matches!(self, Self::Index(..) | Self::Clear) {
+        if matches!(self, Self::Index(..) | Self::Clear | Self::Append | Self::Filter(..)) {
             code.extend([W::LocalGet(0), cast(class)]);
             code.extend(get(base, SNAPSHOT, root));
             code.push(set(class, EXPECTED));

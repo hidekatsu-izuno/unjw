@@ -63,12 +63,11 @@ import javax.swing.plaf.InsetsUIResource;
 import javax.swing.plaf.basic.BasicLookAndFeel;
 import javax.swing.table.TableCellRenderer;
 
-import sun.awt.AppContext;
-import sun.awt.SunToolkit;
-import sun.swing.DefaultLookup;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
-import sun.swing.plaf.synth.SynthFileChooserUI;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingAccessor;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.plaf.synth.SynthFileChooserUI;
 
 /**
  * SynthLookAndFeel provides the basis for creating a customized look and
@@ -105,30 +104,30 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
                                                             0, 0, 0, 0);
 
     /**
-     * AppContext key to get the current SynthStyleFactory.
+     * SwingContext key to get the current SynthStyleFactory.
      */
     private static final Object STYLE_FACTORY_KEY =
-                  new StringBuffer("com.sun.java.swing.plaf.gtk.StyleCache");
+                  new StringBuffer("SynthLookAndFeel.styleCache");
 
     /**
-     * AppContext key to get selectedUI.
+     * SwingContext key to get selectedUI.
      */
     private static final Object SELECTED_UI_KEY = new StringBuilder("selectedUI");
 
     /**
-     * AppContext key to get selectedUIState.
+     * SwingContext key to get selectedUIState.
      */
     private static final Object SELECTED_UI_STATE_KEY = new StringBuilder("selectedUIState");
 
     /**
-     * The last SynthStyleFactory that was asked for from AppContext
+     * The last SynthStyleFactory that was asked for from SwingContext
      * <code>lastContext</code>.
      */
     private static SynthStyleFactory lastFactory;
     /**
-     * AppContext lastLAF came from.
+     * SwingContext lastLAF came from.
      */
-    private static AppContext lastContext;
+    private static SwingContext lastContext;
 
     /**
      * SynthStyleFactory for the this SynthLookAndFeel.
@@ -144,7 +143,7 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
     private Handler _handler;
 
     static ComponentUI getSelectedUI() {
-        return (ComponentUI) AppContext.getAppContext().get(SELECTED_UI_KEY);
+        return (ComponentUI) SwingContext.current().get(SELECTED_UI_KEY);
     }
 
     /**
@@ -185,14 +184,14 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
             }
         }
 
-        AppContext context = AppContext.getAppContext();
+        SwingContext context = SwingContext.current();
 
         context.put(SELECTED_UI_KEY, uix);
         context.put(SELECTED_UI_STATE_KEY, Integer.valueOf(selectedUIState));
     }
 
     static int getSelectedUIState() {
-        Integer result = (Integer) AppContext.getAppContext().get(SELECTED_UI_STATE_KEY);
+        Integer result = (Integer) SwingContext.current().get(SELECTED_UI_STATE_KEY);
 
         return result == null ? 0 : result.intValue();
     }
@@ -201,7 +200,7 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
      * Clears out the selected UI that was last set in setSelectedUI.
      */
     static void resetSelectedUI() {
-        AppContext.getAppContext().remove(SELECTED_UI_KEY);
+        SwingContext.current().remove(SELECTED_UI_KEY);
     }
 
 
@@ -213,9 +212,9 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
      */
     public static void setStyleFactory(SynthStyleFactory cache) {
         // We assume the setter is called BEFORE the getter has been invoked
-        // for a particular AppContext.
+        // for a particular SwingContext.
         synchronized(SynthLookAndFeel.class) {
-            AppContext context = AppContext.getAppContext();
+            SwingContext context = SwingContext.current();
             lastFactory = cache;
             lastContext = context;
             context.put(STYLE_FACTORY_KEY, cache);
@@ -229,7 +228,7 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
      */
     public static SynthStyleFactory getStyleFactory() {
         synchronized(SynthLookAndFeel.class) {
-            AppContext context = AppContext.getAppContext();
+            SwingContext context = SwingContext.current();
 
             if (lastContext == context) {
                 return lastFactory;
@@ -652,10 +651,10 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
         table.setDefaultLocale(Locale.getDefault());
         SwingAccessor.getUIDefaultsAccessor()
                      .addInternalBundle(table,
-                             "com.sun.swing.internal.plaf.basic.resources.basic");
+                             "javax.swing.plaf.basic.resources.basic");
         SwingAccessor.getUIDefaultsAccessor()
                      .addInternalBundle(table,
-                             "com.sun.swing.internal.plaf.synth.resources.synth");
+                             "javax.swing.plaf.synth.resources.synth");
 
         // SynthTabbedPaneUI supports rollover on tabs, GTK does not
         table.put("TabbedPane.isTabRollover", Boolean.TRUE);
@@ -807,25 +806,19 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
     /**
      * Returns the antialiasing information as specified by the host desktop.
      * Antialiasing might be forced off if the desktop is GNOME and the user
-     * has set his locale to Chinese, Japanese or Korean. This is consistent
-     * with what GTK does. See com.sun.java.swing.plaf.gtk.GtkLookAndFeel
-     * for more information about CJK and antialiased fonts.
+     * has set his locale to Chinese, Japanese or Korean.
      *
      * @return the text antialiasing information associated to the desktop
      */
     private static boolean useLAFConditions() {
         String language = Locale.getDefault().getLanguage();
-        Toolkit tk = Toolkit.getDefaultToolkit();
-        String desktop =
-            (tk instanceof SunToolkit) ? ((SunToolkit)tk).getDesktop() : null;
+        Object desktop = Toolkit.getDefaultToolkit().getDesktopProperty("awt.desktop");
 
         boolean isCjkLocale = (Locale.CHINESE.getLanguage().equals(language) ||
                 Locale.JAPANESE.getLanguage().equals(language) ||
                 Locale.KOREAN.getLanguage().equals(language));
         boolean isGnome = "gnome".equals(desktop);
-        boolean isLocal = SwingUtilities2.isLocalDisplay();
-
-        return isLocal && (!isGnome || !isCjkLocale);
+        return !isGnome || !isCjkLocale;
     }
 
     private static ReferenceQueue<LookAndFeel> queue = new ReferenceQueue<LookAndFeel>();
@@ -839,7 +832,7 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
 
     private static class AATextListener
         extends WeakReference<LookAndFeel> implements PropertyChangeListener {
-        private String key = SunToolkit.DESKTOPFONTHINTS;
+        private String key = "awt.font.desktophints";
 
         AATextListener(LookAndFeel laf) {
             super(laf, queue);

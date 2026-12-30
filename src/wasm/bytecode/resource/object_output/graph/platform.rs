@@ -67,9 +67,22 @@ pub(super) fn fields<R: Read + Seek>(
         ]);
         exceptions::open_catch(code);
     }
+    use crate::wasm::bytecode::concurrent::Class::{ReentrantReadWriteLock, ReadLock, WriteLock};
     match builtin {
+        Builtin::Concurrent(ReentrantReadWriteLock | ReadLock | WriteLock) => {
+            linked_queues::read_write_lock(builtin, target, linker, code)
+        }
         Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::LinkedBlockingQueue) => {
             linked_queues::blocking_queue(stream, target, linker, code)
+        }
+        Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::PriorityBlockingQueue) => {
+            priority_queues::write_blocking(stream, target, linker, code)
+        }
+        Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::SynchronousQueue) => {
+            linked_queues::synchronous(stream, target, linker, code)
+        }
+        Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::ArrayBlockingQueue) => {
+            array_deques::write_blocking(stream, target, linker, code)
         }
         platform::BIG_INTEGER => big_numbers::write_integer(stream, target, linker, code),
         platform::REENTRANT_LOCK | Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::LockCondition) => {
@@ -110,7 +123,12 @@ pub(super) fn fields<R: Read + Seek>(
         }
         Builtin::Throwable => throwable(stream, target, linker, code),
         Builtin::Collections(Collection::ArrayList) => lists::array(stream, target, linker, code),
+        Builtin::Collections(Collection::CopyOnWriteArrayList) => lists::copy_on_write(stream, target, linker, code),
         Builtin::Collections(Collection::LinkedList) => lists::linked(stream, target, linker, code),
+        Builtin::Collections(Collection::ConcurrentSkipListMap) => trees::skip_list(stream, target, linker, code),
+        Builtin::Collections(Collection::SkipListSubMap) => trees::range(stream, target, true, linker, code),
+        Builtin::Collections(Collection::ConcurrentSkipListSet) => trees::skip_set(target, linker, code),
+        Builtin::Collections(Collection::TreeMapRange) => trees::range(stream, target, false, linker, code),
         Builtin::Collections(Collection::TreeMap) => trees::write(stream, target, true, linker, code),
         Builtin::Collections(Collection::TreeSet) => trees::write(stream, target, false, linker, code),
         Builtin::Collections(Collection::HashMap | Collection::ConcurrentHashMap) => {

@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.metal;
 
-import sun.swing.SwingUtilities2;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingContext;
 
 import java.awt.*;
 import java.awt.event.*;
@@ -90,7 +90,7 @@ public class MetalRadioButtonUI extends BasicRadioButtonUI {
      * @return an instance of {@code MetalRadioButtonUI}
      */
     public static ComponentUI createUI(JComponent c) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         MetalRadioButtonUI metalRadioButtonUI =
                 (MetalRadioButtonUI) appContext.get(METAL_RADIO_BUTTON_UI_KEY);
         if (metalRadioButtonUI == null) {

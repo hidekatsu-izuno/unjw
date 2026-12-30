@@ -5,9 +5,11 @@ import java.util.concurrent.LinkedTransferQueue;
 
 public class LinkedQueueIteratorProbe {
     private static void check(Queue<String> queue) {
+        if (queue.contains(null) || queue.remove(null)) throw new AssertionError();
         queue.add("one");
         queue.add("two");
         queue.add("three");
+        if (queue.contains(null) || queue.remove(null)) throw new AssertionError();
         Iterator<String> it = queue.iterator();
         if (!it.next().equals("one")) throw new AssertionError();
         queue.clear();

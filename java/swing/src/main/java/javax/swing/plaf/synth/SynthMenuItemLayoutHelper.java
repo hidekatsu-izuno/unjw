@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.synth;
 
-import sun.swing.StringUIClientPropertyKey;
-import sun.swing.MenuItemLayoutHelper;
+import javax.swing.internal.StringUIClientPropertyKey;
+import javax.swing.internal.MenuItemLayoutHelper;
 
 import javax.swing.*;
 import javax.swing.text.View;

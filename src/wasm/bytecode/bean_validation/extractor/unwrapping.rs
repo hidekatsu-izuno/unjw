@@ -137,7 +137,7 @@ impl Extractors {
                 .argument
                 .and_then(|i| arguments.get(i as usize))
                 .unwrap_or(&binding.extracted);
-            registry.emit(rule, extracted, Some(key), layers, l, c)?;
+            registry.emit(rule, extracted, &[], Some(key), layers, l, c)?;
             layers.pop();
             self.finish(resume, c);
             // Skip the built-in or wrapper constraint when extraction ran.

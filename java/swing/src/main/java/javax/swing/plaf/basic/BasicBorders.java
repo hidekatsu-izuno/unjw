@@ -37,7 +37,7 @@ import java.awt.Rectangle;
 import java.awt.Color;
 import java.awt.Graphics;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * Factory object that can vend Borders appropriate for the basic L &amp; F.

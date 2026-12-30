@@ -24,7 +24,7 @@
  */
 package javax.swing.plaf.nimbus;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import java.awt.image.BufferedImage;
 import java.lang.ref.SoftReference;
@@ -82,10 +82,10 @@ abstract class Effect {
     // Static data cache
 
     protected static ArrayCache getArrayCache() {
-        ArrayCache cache = (ArrayCache)AppContext.getAppContext().get(ArrayCache.class);
+        ArrayCache cache = (ArrayCache)SwingContext.current().get(ArrayCache.class);
         if (cache == null){
             cache = new ArrayCache();
-            AppContext.getAppContext().put(ArrayCache.class,cache);
+            SwingContext.current().put(ArrayCache.class,cache);
         }
         return cache;
     }

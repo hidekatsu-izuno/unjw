@@ -68,6 +68,37 @@ impl Resolver<'_, '_> {
         self.validate_intersection_methods(context, bounds)
     }
 
+    // The JVM descriptor only retains the first bound. Preserve every
+    // bound for member lookup, including its generic arguments.
+    pub(in crate::java::compiler) fn declared_bounds(
+        &self,
+        owner: TypeId,
+        parameters: &[TypeParameter],
+        ty: Option<&Type>,
+    ) -> Result<Vec<Type>> {
+        let name = match ty {
+            Some(Type::Intersection(bounds)) => return Ok(bounds.clone()),
+            Some(Type::Variable(name)) => name,
+            _ => return Ok(Vec::new()),
+        };
+        let declaration = self.declarations.ty(owner);
+        let parameter = parameters.iter().find(|p| &p.name.text == name);
+        let (parameter, scope) = if let Some(parameter) = parameter {
+            (parameter, parameters)
+        } else if let TypeOrigin::Explicit(tree) = declaration.origin
+            && let Some(parameter) = tree.parameters.iter().find(|p| &p.name.text == name)
+        {
+            (parameter, &[][..])
+        } else {
+            return Ok(Vec::new());
+        };
+        parameter
+            .bounds
+            .iter()
+            .map(|bound| self.scoped_source_type(declaration.source, owner, bound, 0, scope, false))
+            .collect()
+    }
+
     pub(in crate::java::compiler) fn intersection_widens(
         &self,
         source: usize,
@@ -330,6 +361,87 @@ impl Resolver<'_, '_> {
         Ok(ty.substitute(&bindings))
     }
 
+    // Reading a captured variable uses both its wildcard upper bound and
+    // its declaration bounds. Do this before projecting to a supertype:
+    // List.get alone cannot recover a narrower bound introduced by a subtype.
+    pub(super) fn captured_result(
+        &self,
+        source: usize,
+        receiver: Class,
+        receiver_type: Option<&Type>,
+        owner: Class,
+        variable: &str,
+    ) -> Result<Option<Type>> {
+        let Some(Type::Class { arguments, .. }) = receiver_type else {
+            return Ok(None);
+        };
+        if arguments
+            .iter()
+            .all(|arg| matches!(arg, Argument::Exact(_)))
+        {
+            return Ok(None);
+        }
+        let owned;
+        let parameters = match receiver {
+            Class::Source(id) => {
+                let TypeOrigin::Explicit(tree) = self.declarations.ty(id).origin else {
+                    return Ok(None);
+                };
+                owned = self.source_type_parameters(id, &tree.parameters)?;
+                owned.as_slice()
+            }
+            Class::Binary(id) => {
+                let Some(signature) = &self.classpath.ty(id).signature else {
+                    return Ok(None);
+                };
+                signature.parameters.as_slice()
+            }
+        };
+        let bindings: Vec<_> = parameters
+            .iter()
+            .zip(arguments)
+            .map(|(p, a)| (p.name.as_str(), a))
+            .collect();
+        let mut captured = arguments.clone();
+        for (arg, parameter) in captured.iter_mut().zip(parameters) {
+            if matches!(arg, Argument::Exact(_)) {
+                continue;
+            }
+            let mut bounds = vec![arg.upper()];
+            'bound: for bound in &parameter.bounds {
+                let Some(bound) = bound.substitute(&bindings) else {
+                    continue;
+                };
+                for old in &bounds {
+                    if self.generic_bound(source, old, &bound)? {
+                        continue 'bound;
+                    }
+                }
+                for index in (0..bounds.len()).rev() {
+                    if self.generic_bound(source, &bound, &bounds[index])? {
+                        bounds.remove(index);
+                    }
+                }
+                bounds.push(bound);
+            }
+            *arg = Argument::Exact(if bounds.len() == 1 {
+                bounds.pop().unwrap()
+            } else {
+                Type::Intersection(bounds)
+            });
+        }
+        let ty = Type::Class {
+            name: self.binary_name(receiver).replace('.', "/"),
+            arguments: captured,
+            owner: None,
+        };
+        Ok(self
+            .member_type_bindings(receiver, Some(&ty), owner)?
+            .into_iter()
+            .find(|(name, _)| name == variable)
+            .map(|(_, arg)| arg.upper()))
+    }
+
     pub(super) fn member_type_bindings(
         &self,
         receiver: Class,
@@ -445,7 +557,11 @@ impl Resolver<'_, '_> {
         }
         for (actual, target) in arguments.iter().zip(required) {
             let contained = match target {
-                Argument::Exact(_) => actual == target,
+                // ? super Object has only Object as a possible type argument.
+                Argument::Exact(ty) => {
+                    actual == target
+                        || matches!(actual, Argument::Super(lower) if lower == ty && *ty == Type::class("java/lang/Object"))
+                }
                 Argument::Any => true,
                 Argument::Extends(bound) => self.generic_bound(source, &actual.upper(), bound)?,
                 Argument::Super(bound) => match actual {

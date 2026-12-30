@@ -31,8 +31,8 @@ import java.awt.*;
 import java.awt.image.*;
 import java.lang.ref.*;
 import java.util.*;
-import sun.swing.CachedPainter;
-import sun.swing.ImageIconUIResource;
+import javax.swing.internal.CachedPainter;
+import javax.swing.internal.ImageIconUIResource;
 
 /**
  * This is a dumping ground for random stuff we want to use in several places.

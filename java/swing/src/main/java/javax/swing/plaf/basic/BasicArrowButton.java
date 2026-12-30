@@ -33,7 +33,7 @@ import java.awt.geom.Path2D;
 
 import javax.swing.*;
 import javax.swing.plaf.UIResource;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * JButton object that draws a scaled Arrow in one of the cardinal directions.

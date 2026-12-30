@@ -32,7 +32,6 @@ import java.awt.Graphics;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 
-import sun.awt.ModalExclude;
 
 /**
  * Popups are used to display a <code>Component</code> to the user, typically
@@ -233,9 +232,10 @@ public class Popup {
      * Component used to house window.
      */
     @SuppressWarnings("serial") // Superclass is not serializable across versions
-    static class HeavyWeightWindow extends JWindow implements ModalExclude {
+    static class HeavyWeightWindow extends JWindow {
         HeavyWeightWindow(Window parent) {
             super(parent);
+            setModalExclusionType(java.awt.Dialog.ModalExclusionType.APPLICATION_EXCLUDE);
             setFocusableWindowState(false);
             setType(Window.Type.POPUP);
 

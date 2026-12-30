@@ -35,9 +35,9 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.beans.ConstructorProperties;
 
-import com.sun.java.swing.SwingUtilities3;
+import javax.swing.internal.SwingPainting;
 
-import static sun.java2d.pipe.Region.clipRound;
+import static javax.swing.internal.SwingUtilities2.clipRound;
 
 /**
  * A class which implements a line border of arbitrary thickness
@@ -145,7 +145,7 @@ public class LineBorder extends AbstractBorder
      * @param height the height of the painted border
      */
     public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-        SwingUtilities3.paintBorder(c, g,
+        SwingPainting.paintBorder(c, g,
                                     x, y,
                                     width, height,
                                     this::paintUnscaledBorder);

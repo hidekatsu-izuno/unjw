@@ -548,6 +548,7 @@ pub(in crate::wasm::bytecode) fn around_invoke<R: Read + Seek>(
             "unjwBeforeConstruction",
             "unjwAfterConstruction",
             "unjwAroundConstruction",
+            "unjwInvalidOverride",
         ][constructor_checks as usize - 1];
         let mut stage = validation::stage(name, vec![], linker)?;
         stage.lifecycle = Some(Lifecycle::AroundConstruct);

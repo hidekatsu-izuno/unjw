@@ -27,22 +27,18 @@
 package javax.swing.plaf.basic;
 
 
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.ComponentAccessor;
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 import javax.swing.*;
 import javax.swing.border.Border;
 import java.awt.*;
 import java.awt.event.*;
-import java.awt.peer.ComponentPeer;
-import java.awt.peer.LightweightPeer;
 import java.beans.*;
 import java.util.*;
 import javax.swing.plaf.SplitPaneUI;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.UIResource;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 
 /**
@@ -1235,18 +1231,10 @@ public class BasicSplitPaneUI extends SplitPaneUI
     protected void startDragging() {
         Component       leftC = splitPane.getLeftComponent();
         Component       rightC = splitPane.getRightComponent();
-        ComponentPeer   cPeer;
 
         beginDragDividerLocation = getDividerLocation(splitPane);
-        draggingHW = false;
-        final ComponentAccessor acc = AWTAccessor.getComponentAccessor();
-        if(leftC != null && (cPeer = acc.getPeer(leftC)) != null &&
-           !(cPeer instanceof LightweightPeer)) {
-            draggingHW = true;
-        } else if(rightC != null && (cPeer = acc.getPeer(rightC)) != null
-                  && !(cPeer instanceof LightweightPeer)) {
-            draggingHW = true;
-        }
+        draggingHW = (leftC != null && leftC.isDisplayable() && !leftC.isLightweight())
+                || (rightC != null && rightC.isDisplayable() && !rightC.isLightweight());
         if(orientation == JSplitPane.HORIZONTAL_SPLIT) {
             setLastDragLocation(divider.getBounds().x);
             dividerSize = divider.getSize().width;

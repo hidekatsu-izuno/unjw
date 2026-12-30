@@ -3,10 +3,13 @@
 use super::*;
 use crate::wasm::bytecode::{boxing::Primitive, collections};
 
-pub(super) const READ_TOTAL: u32 = 4;
+pub(in crate::wasm::bytecode) const READ_TOTAL: u32 = 4;
 const READ_HOLDS: u32 = 5;
-const READ_VIEW: u32 = 6;
-const WRITE_VIEW: u32 = 7;
+pub(in crate::wasm::bytecode) const READ_VIEW: u32 = 6;
+pub(in crate::wasm::bytecode) const WRITE_VIEW: u32 = 7;
+pub(in crate::wasm::bytecode) const WIRE_SYNC: u32 = 8;
+// Transient link from the serialized synchronizer back to the runtime lock.
+pub(in crate::wasm::bytecode) const SYNC_LOCK: u32 = 3;
 const SYNCHRONIZER: u32 = 0;
 
 pub(in crate::wasm::bytecode) const FIELDS: &[ValType] = &[
@@ -15,6 +18,7 @@ pub(in crate::wasm::bytecode) const FIELDS: &[ValType] = &[
     ValType::I32,
     ValType::I32,
     ValType::I32,
+    PAYLOAD,
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,

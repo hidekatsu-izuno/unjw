@@ -33,7 +33,7 @@ import java.text.NumberFormat;
 import java.text.ParseException;
 import java.util.Map;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * <code>NumberFormatter</code> subclasses <code>InternationalFormatter</code>

@@ -305,7 +305,11 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
             "--offline",
             "--no-default-features",
             "--features",
-            "native-runtime",
+            if cfg!(feature = "native-access") {
+                "native-runtime,native-access"
+            } else {
+                "native-runtime"
+            },
             "--bin",
             "unjw-native",
             "--",

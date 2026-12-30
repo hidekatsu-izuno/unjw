@@ -61,12 +61,10 @@ import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicLookAndFeel;
 import javax.swing.text.DefaultEditorKit;
 
-import sun.awt.AppContext;
-import sun.awt.OSInfo;
-import sun.awt.SunToolkit;
-import sun.swing.DefaultLayoutStyle;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.DefaultLayoutStyle;
+import javax.swing.internal.SwingAccessor;
+import javax.swing.internal.SwingUtilities2;
 
 import static javax.swing.UIDefaults.LazyValue;
 
@@ -141,7 +139,7 @@ public class MetalLookAndFeel extends BasicLookAndFeel
      */
     static boolean isWindows() {
         if (!checkedWindows) {
-            if (OSInfo.getOSType() == OSInfo.OSType.WINDOWS) {
+            if (System.getProperty("os.name", "").startsWith("Windows")) {
                 isWindows = true;
                 String systemFonts = System.getProperty("swing.useSystemFontSettings");
                 useSystemFonts = Boolean.parseBoolean(systemFonts);
@@ -452,7 +450,7 @@ public class MetalLookAndFeel extends BasicLookAndFeel
     private void initResourceBundle(UIDefaults table) {
         SwingAccessor.getUIDefaultsAccessor()
                      .addInternalBundle(table,
-                             "com.sun.swing.internal.plaf.metal.resources.metal");
+                             "javax.swing.plaf.metal.resources.metal");
     }
 
     /**
@@ -1549,8 +1547,7 @@ public class MetalLookAndFeel extends BasicLookAndFeel
 
         flushUnreferenced(); // Remove old listeners
 
-        boolean lafCond = SwingUtilities2.isLocalDisplay();
-        SwingUtilities2.putAATextInfo(lafCond, table);
+        SwingUtilities2.putAATextInfo(true, table);
         new AATextListener(this);
     }
 
@@ -1629,7 +1626,7 @@ public class MetalLookAndFeel extends BasicLookAndFeel
         if (theme == null) {
             throw new NullPointerException("Can't have null theme");
         }
-        AppContext.getAppContext().put( "currentMetalTheme", theme );
+        SwingContext.current().put( "currentMetalTheme", theme );
     }
 
     /**
@@ -1642,12 +1639,12 @@ public class MetalLookAndFeel extends BasicLookAndFeel
      */
     public static MetalTheme getCurrentTheme() {
         MetalTheme currentTheme;
-        AppContext context = AppContext.getAppContext();
+        SwingContext context = SwingContext.current();
         currentTheme = (MetalTheme) context.get( "currentMetalTheme" );
         if (currentTheme == null) {
             // This will happen in two cases:
             // . When MetalLookAndFeel is first being initialized.
-            // . When a new AppContext has been created that hasn't
+            // . When a new SwingContext has been created that hasn't
             //   triggered UIManager to load a LAF. Rather than invoke
             //   a method on the UIManager, which would trigger the loading
             //   of a potentially different LAF, we directly set the
@@ -2221,7 +2218,7 @@ public class MetalLookAndFeel extends BasicLookAndFeel
     static class AATextListener
         extends WeakReference<LookAndFeel> implements PropertyChangeListener {
 
-        private String key = SunToolkit.DESKTOPFONTHINTS;
+        private String key = "awt.font.desktophints";
 
         AATextListener(LookAndFeel laf) {
             super(laf, queue);
@@ -2236,8 +2233,7 @@ public class MetalLookAndFeel extends BasicLookAndFeel
                 return;
             }
             UIDefaults defaults = UIManager.getLookAndFeelDefaults();
-            boolean lafCond = SwingUtilities2.isLocalDisplay();
-            SwingUtilities2.putAATextInfo(lafCond, defaults);
+            SwingUtilities2.putAATextInfo(true, defaults);
             updateUI();
         }
 

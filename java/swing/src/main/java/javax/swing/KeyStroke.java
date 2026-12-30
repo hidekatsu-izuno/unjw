@@ -28,8 +28,8 @@ package javax.swing;
 import java.awt.AWTKeyStroke;
 import java.awt.event.KeyEvent;
 import java.io.Serial;
-
-import sun.swing.SwingAccessor;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * A KeyStroke represents a key action on the keyboard, or equivalent input
@@ -74,17 +74,25 @@ public class KeyStroke extends AWTKeyStroke {
     @Serial
     private static final long serialVersionUID = -9060180771037902530L;
 
-    static {
-        SwingAccessor.setKeyStrokeAccessor(new SwingAccessor.KeyStrokeAccessor() {
+    // Some AWT implementations return plain AWTKeyStroke objects. Preserve
+    // Swing's canonical instances without requiring an AWT subclass factory.
+    private static final Map<AWTKeyStroke, KeyStroke> strokes = new HashMap<>();
 
-            @Override
-            public KeyStroke create() {
-                return new KeyStroke();
-            }
-        });
+    private static synchronized KeyStroke asKeyStroke(AWTKeyStroke stroke) {
+        if (stroke == null || stroke instanceof KeyStroke) {
+            return (KeyStroke) stroke;
+        }
+        return strokes.computeIfAbsent(stroke, key -> new KeyStroke(key.getKeyChar(),
+                key.getKeyCode(), key.getModifiers(), key.isOnKeyRelease()));
     }
 
-    private KeyStroke() {
+    @Serial
+    @Override
+    protected Object readResolve() throws java.io.ObjectStreamException {
+        return asKeyStroke((AWTKeyStroke) super.readResolve());
+    }
+
+    KeyStroke() {
     }
     private KeyStroke(char keyChar, int keyCode, int modifiers,
                       boolean onKeyRelease) {
@@ -101,7 +109,7 @@ public class KeyStroke extends AWTKeyStroke {
      */
     public static KeyStroke getKeyStroke(char keyChar) {
         synchronized (AWTKeyStroke.class) {
-            return (KeyStroke)getAWTKeyStroke(keyChar);
+            return asKeyStroke(getAWTKeyStroke(keyChar));
         }
     }
 
@@ -161,7 +169,7 @@ public class KeyStroke extends AWTKeyStroke {
      */
     public static KeyStroke getKeyStroke(Character keyChar, int modifiers) {
         synchronized (AWTKeyStroke.class) {
-            return (KeyStroke)getAWTKeyStroke(keyChar, modifiers);
+            return asKeyStroke(getAWTKeyStroke(keyChar, modifiers));
         }
     }
 
@@ -211,8 +219,8 @@ public class KeyStroke extends AWTKeyStroke {
     public static KeyStroke getKeyStroke(int keyCode, int modifiers,
                                          boolean onKeyRelease) {
         synchronized (AWTKeyStroke.class) {
-            return (KeyStroke)getAWTKeyStroke(keyCode, modifiers,
-                                              onKeyRelease);
+            return asKeyStroke(getAWTKeyStroke(keyCode, modifiers,
+                                              onKeyRelease));
         }
     }
 
@@ -258,7 +266,7 @@ public class KeyStroke extends AWTKeyStroke {
      */
     public static KeyStroke getKeyStroke(int keyCode, int modifiers) {
         synchronized (AWTKeyStroke.class) {
-            return (KeyStroke)getAWTKeyStroke(keyCode, modifiers);
+            return asKeyStroke(getAWTKeyStroke(keyCode, modifiers));
         }
     }
 
@@ -276,7 +284,7 @@ public class KeyStroke extends AWTKeyStroke {
      */
     public static KeyStroke getKeyStrokeForEvent(KeyEvent anEvent) {
         synchronized (AWTKeyStroke.class) {
-            return (KeyStroke)getAWTKeyStrokeForEvent(anEvent);
+            return asKeyStroke(getAWTKeyStrokeForEvent(anEvent));
         }
     }
 
@@ -317,7 +325,7 @@ public class KeyStroke extends AWTKeyStroke {
         }
         synchronized (AWTKeyStroke.class) {
             try {
-                return (KeyStroke)getAWTKeyStroke(s);
+                return asKeyStroke(getAWTKeyStroke(s));
             } catch (IllegalArgumentException e) {
                 return null;
             }

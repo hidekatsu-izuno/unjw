@@ -60,9 +60,9 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.undo.UndoableEdit;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
-import static sun.swing.SwingUtilities2.IMPLIED_CR;
+import static javax.swing.internal.SwingUtilities2.IMPLIED_CR;
 
 /**
  * A document that models HTML.  The purpose of this model is to

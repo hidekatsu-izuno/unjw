@@ -65,11 +65,11 @@ import javax.swing.plaf.MenuItemUI;
 import javax.swing.plaf.UIResource;
 import javax.swing.text.View;
 
-import com.sun.java.swing.SwingUtilities3;
-import sun.swing.MenuItemCheckIconFactory;
-import sun.swing.MenuItemLayoutHelper;
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.SwingPainting;
+import javax.swing.internal.MenuItemCheckIconFactory;
+import javax.swing.internal.MenuItemLayoutHelper;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 
 /**
@@ -682,7 +682,7 @@ public class BasicMenuItemUI extends MenuItemUI
         g.setFont(mi.getFont());
 
         Rectangle viewRect = new Rectangle(0, 0, mi.getWidth(), mi.getHeight());
-        SwingUtilities3.applyInsets(viewRect, mi.getInsets());
+        SwingPainting.applyInsets(viewRect, mi.getInsets());
 
         MenuItemLayoutHelper lh = new MenuItemLayoutHelper(mi, checkIcon,
                 arrowIcon, viewRect, defaultTextIconGap, acceleratorDelimiter,
@@ -705,18 +705,18 @@ public class BasicMenuItemUI extends MenuItemUI
 
     private void paintIcon(Graphics g, MenuItemLayoutHelper lh,
                            MenuItemLayoutHelper.LayoutResult lr, Color holdc) {
-        SwingUtilities3.paintIcon(g, lh, lr, holdc);
+        SwingPainting.paintIcon(g, lh, lr, holdc);
     }
 
     private void paintCheckIcon(Graphics g, MenuItemLayoutHelper lh,
                                 MenuItemLayoutHelper.LayoutResult lr,
                                 Color holdc, Color foreground) {
-        SwingUtilities3.paintCheckIcon(g, lh, lr, holdc, foreground);
+        SwingPainting.paintCheckIcon(g, lh, lr, holdc, foreground);
     }
 
     private void paintAccText(Graphics g, MenuItemLayoutHelper lh,
                               MenuItemLayoutHelper.LayoutResult lr) {
-        SwingUtilities3.paintAccText(g, lh, lr,
+        SwingPainting.paintAccText(g, lh, lr,
                                      disabledForeground,
                                      acceleratorSelectionForeground,
                                      acceleratorForeground);
@@ -738,7 +738,7 @@ public class BasicMenuItemUI extends MenuItemUI
     private void paintArrowIcon(Graphics g, MenuItemLayoutHelper lh,
                                 MenuItemLayoutHelper.LayoutResult lr,
                                 Color foreground) {
-        SwingUtilities3.paintArrowIcon(g, lh, lr, foreground);
+        SwingPainting.paintArrowIcon(g, lh, lr, foreground);
     }
 
     /**
@@ -985,10 +985,6 @@ public class BasicMenuItemUI extends MenuItemUI
     /**
      * This is to see if the menu item in question is part of the
      * system menu on an internal frame.
-     * The Strings that are being checked can be found in
-     * MetalInternalFrameTitlePaneUI.java,
-     * WindowsInternalFrameTitlePaneUI.java, and
-     * MotifInternalFrameTitlePaneUI.java.
      *
      * @since 1.4
      */

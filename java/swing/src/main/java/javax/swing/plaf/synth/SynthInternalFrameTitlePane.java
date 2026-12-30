@@ -53,7 +53,7 @@ import javax.swing.UIManager;
 import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicInternalFrameTitlePane;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * The class that manages a synth title bar

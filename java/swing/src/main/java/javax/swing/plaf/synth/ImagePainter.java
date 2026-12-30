@@ -28,8 +28,8 @@ import java.awt.*;
 import java.lang.ref.WeakReference;
 import java.net.*;
 import javax.swing.*;
-import sun.awt.AppContext;
-import sun.swing.plaf.synth.Paint9Painter;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.plaf.synth.Paint9Painter;
 
 /**
  * ImagePainter fills in the specified region using an Image. The Image
@@ -57,18 +57,18 @@ class ImagePainter extends SynthPainter {
         // A SynthPainter is created per <imagePainter>.  We want the
         // cache to be shared by all, and we don't use a static because we
         // don't want it to persist between look and feels.  For that reason
-        // we use a AppContext specific Paint9Painter.  It's backed via
+        // we use a SwingContext specific Paint9Painter.  It's backed via
         // a WeakRef so that it can go away if the look and feel changes.
         synchronized(CACHE_KEY) {
             @SuppressWarnings("unchecked")
             WeakReference<Paint9Painter> cacheRef =
-                     (WeakReference<Paint9Painter>)AppContext.getAppContext().
+                     (WeakReference<Paint9Painter>)SwingContext.current().
                      get(CACHE_KEY);
             Paint9Painter painter;
             if (cacheRef == null || (painter = cacheRef.get()) == null) {
                 painter = new Paint9Painter(30);
                 cacheRef = new WeakReference<Paint9Painter>(painter);
-                AppContext.getAppContext().put(CACHE_KEY, cacheRef);
+                SwingContext.current().put(CACHE_KEY, cacheRef);
             }
             return painter;
         }

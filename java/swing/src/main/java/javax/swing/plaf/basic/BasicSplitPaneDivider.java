@@ -39,7 +39,7 @@ import javax.swing.event.*;
 import javax.swing.plaf.*;
 import javax.swing.border.Border;
 import java.beans.*;
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 
 

@@ -866,6 +866,11 @@ impl<R: Read + Seek> Classes<R> {
             .filter(move |name| *name != from)
     }
 
+    #[cfg(feature = "native-access")]
+    pub fn illegal_native_access(&self) -> &'static str {
+        self.archive.module_options().illegal_native_access.unwrap_or("warn")
+    }
+
     pub fn module_native_access(&self, name: Option<&str>) -> bool {
         let release = self.target.release();
         self.archive.module_options().native_access(name)

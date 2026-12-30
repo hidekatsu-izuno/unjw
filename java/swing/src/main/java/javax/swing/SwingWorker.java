@@ -30,7 +30,6 @@ import java.awt.event.ActionListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
-import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
@@ -45,8 +44,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import sun.awt.AppContext;
-import sun.swing.AccumulativeRunnable;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.AccumulativeRunnable;
 
 /**
  * An abstract class to perform lengthy GUI-interaction tasks in a
@@ -764,7 +763,7 @@ public abstract class SwingWorker<T, V> implements RunnableFuture<T> {
      * @return ExecutorService for the {@code SwingWorkers}
      */
     private static synchronized ExecutorService getWorkersExecutorService() {
-        final AppContext appContext = AppContext.getAppContext();
+        final SwingContext appContext = SwingContext.current();
         ExecutorService executorService =
             (ExecutorService) appContext.get(SwingWorker.class);
         if (executorService == null) {
@@ -788,28 +787,8 @@ public abstract class SwingWorker<T, V> implements RunnableFuture<T> {
                                        10L, TimeUnit.MINUTES,
                                        new LinkedBlockingQueue<Runnable>(),
                                        threadFactory);
+            ((ThreadPoolExecutor) executorService).allowCoreThreadTimeOut(true);
             appContext.put(SwingWorker.class, executorService);
-
-            // Don't use ShutdownHook here as it's not enough. We should track
-            // AppContext disposal instead of JVM shutdown, see 6799345 for details
-            final ExecutorService es = executorService;
-            appContext.addPropertyChangeListener(AppContext.DISPOSED_PROPERTY_NAME,
-                new PropertyChangeListener() {
-                    @Override
-                    public void propertyChange(PropertyChangeEvent pce) {
-                        boolean disposed = (Boolean)pce.getNewValue();
-                        if (disposed) {
-                            final WeakReference<ExecutorService> executorServiceRef =
-                                new WeakReference<ExecutorService>(es);
-                            final ExecutorService executorService =
-                                executorServiceRef.get();
-                            if (executorService != null) {
-                                executorService.shutdown();
-                            }
-                        }
-                    }
-                }
-            );
         }
         return executorService;
     }
@@ -817,7 +796,7 @@ public abstract class SwingWorker<T, V> implements RunnableFuture<T> {
     private static final Object DO_SUBMIT_KEY = new StringBuilder("doSubmit");
     private static AccumulativeRunnable<Runnable> getDoSubmit() {
         synchronized (DO_SUBMIT_KEY) {
-            final AppContext appContext = AppContext.getAppContext();
+            final SwingContext appContext = SwingContext.current();
             Object doSubmit = appContext.get(DO_SUBMIT_KEY);
             if (doSubmit == null) {
                 doSubmit = new DoSubmitAccumulativeRunnable();

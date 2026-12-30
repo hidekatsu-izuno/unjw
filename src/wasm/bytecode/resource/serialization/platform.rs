@@ -84,8 +84,14 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
         (Builtin::Concurrent(Atomic::LinkedBlockingQueue), "capacity") => {
             crate::wasm::bytecode::concurrent::blocking_queue::CAPACITY
         }
+        (Builtin::Collections(Collection::ConcurrentCollectionView), "map") => 0,
+        (Builtin::Collections(Collection::ConcurrentKeySet), "value") => 1,
+        (Builtin::Collections(Collection::TreeMapDescendingRange), "reverseComparator") => 2,
+        (Builtin::Collections(Collection::ConcurrentSkipListSet), "m") => 0,
+        (Builtin::Collections(Collection::CopyOnWriteArraySet), "al") => 0,
         (Builtin::Concurrent(Atomic::MapSegment), "loadFactor") => 5,
-        (Builtin::Concurrent(Atomic::LockCondition), "this$0") => 0,
+        (Builtin::Concurrent(Atomic::LockCondition | Atomic::LongCondition), "this$0") => 0,
+        (Builtin::Concurrent(Atomic::Semaphore), "sync") => 0,
         (Builtin::Concurrent(Atomic::LinkedBlockingDeque), field) => {
             use crate::wasm::bytecode::concurrent::linked_blocking_deque as deque;
             match field {
@@ -96,7 +102,7 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
                 _ => return None,
             }
         }
-        (Builtin::Concurrent(Atomic::QueuedSynchronizer), "state") => {
+        (Builtin::Concurrent(Atomic::QueuedSynchronizer | Atomic::LongSynchronizer), "state") => {
             crate::wasm::bytecode::concurrent::locks::DEPTH
         }
         (Builtin::Language(LanguageClass::Management(Management::Jmx(Jmx::Open(k)))), name) => {
@@ -173,7 +179,10 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
             | rectangle::ELLIPSE_FLOAT | rectangle::ELLIPSE_DOUBLE, name) => return rectangle::slot(name),
         (rectangle::ROUND_FLOAT | rectangle::ROUND_DOUBLE, name) => return rectangle::round_slot(name),
         (point::OWNER | point::FLOAT | point::DOUBLE, name) => return point::slot(name),
-        (Builtin::Collections(Collection::UnmodifiableCollection), "c")
+        (Builtin::Collections(Collection::SynchronizedCollection), "mutex") => 1,
+        (Builtin::Collections(Collection::SynchronizedCollection), "c")
+        | (Builtin::Collections(Collection::SynchronizedList), "list")
+        | (Builtin::Collections(Collection::UnmodifiableCollection), "c")
         | (Builtin::Collections(Collection::UnmodifiableList), "list")
         | (Builtin::Collections(Collection::UnmodifiableMap), "m")
         | (Builtin::Collections(Collection::UnmodifiableSortedMap), "sm")
@@ -611,6 +620,40 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
         ),
         lambda::PROXY => (8025925345765570181, lambda::FIELDS, false),
         Concurrent(Atomic::AtomicInteger) => (6214790243416807050, &[("value", "I")], false),
+        Concurrent(Atomic::SyncWaitQueue) => (-858510627080488182, &[], false),
+        Concurrent(Atomic::SyncFifoWaitQueue) => (-3623113410248163686, &[], false),
+        Concurrent(Atomic::SyncLifoWaitQueue) => (-3633113410248163686, &[], false),
+        Concurrent(Atomic::SynchronousQueue) => (
+            -3223113410248163686,
+            &[
+                ("qlock", "Ljava/util/concurrent/locks/ReentrantLock;"),
+                ("waitingConsumers", "Ljava/util/concurrent/SynchronousQueue$WaitQueue;"),
+                ("waitingProducers", "Ljava/util/concurrent/SynchronousQueue$WaitQueue;"),
+            ],
+            true,
+        ),
+        Concurrent(Atomic::ArrayBlockingQueue) => (
+            -817911632652898426,
+            &[
+                ("count", "I"),
+                ("putIndex", "I"),
+                ("takeIndex", "I"),
+                ("items", "[Ljava/lang/Object;"),
+                ("lock", "Ljava/util/concurrent/locks/ReentrantLock;"),
+                ("notEmpty", "Ljava/util/concurrent/locks/Condition;"),
+                ("notFull", "Ljava/util/concurrent/locks/Condition;"),
+            ],
+            true,
+        ),
+        Concurrent(Atomic::PriorityBlockingQueue) => (
+            5595510919245408276,
+            &[
+                ("lock", "Ljava/util/concurrent/locks/ReentrantLock;"),
+                ("notEmpty", "Ljava/util/concurrent/locks/Condition;"),
+                ("q", "Ljava/util/PriorityQueue;"),
+            ],
+            true,
+        ),
         Concurrent(Atomic::LinkedBlockingQueue) => (
             -6903933977591709194,
             &[
@@ -716,7 +759,48 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("element", "Ljava/lang/Object;")],
             false,
         ),
+        Collections(Collection::CopyOnWriteArrayList) => (8673264195747942595, &[], true),
+        Collections(Collection::CopyOnWriteArraySet) => (
+            5457747651344034263,
+            &[("al", "Ljava/util/concurrent/CopyOnWriteArrayList;")],
+            false,
+        ),
         Collections(Collection::LinkedList) => (876323262645176354, &[], true),
+        Collections(Collection::ConcurrentSkipListMap) => (
+            -8627078645895051609,
+            &[("comparator", "Ljava/util/Comparator;")],
+            true,
+        ),
+        Collections(Collection::SkipListSubMap) => (
+            -7647078645895051609,
+            &[
+                ("hiInclusive", "Z"),
+                ("isDescending", "Z"),
+                ("loInclusive", "Z"),
+                ("hi", "Ljava/lang/Object;"),
+                ("lo", "Ljava/lang/Object;"),
+                ("m", "Ljava/util/concurrent/ConcurrentSkipListMap;"),
+            ],
+            false,
+        ),
+        Collections(Collection::ConcurrentSkipListSet) => (
+            -2479143111061671589,
+            &[("m", "Ljava/util/concurrent/ConcurrentNavigableMap;")],
+            false,
+        ),
+        Collections(Collection::ConcurrentCollectionView) => (
+            7249069246763182397,
+            &[("map", "Ljava/util/concurrent/ConcurrentHashMap;")],
+            false,
+        ),
+        Collections(Collection::ConcurrentKeySet) => (
+            7249069246763182397,
+            &[("value", "Ljava/lang/Object;")],
+            false,
+        ),
+        Collections(Collection::ConcurrentValues | Collection::ConcurrentEntries) => {
+            (2249069246763182397, &[], false)
+        }
         Collections(Collection::ConcurrentHashMap) => (
             7249069246763182397,
             &[("segmentMask", "I"), ("segmentShift", "I"), ("segments", SEGMENTS)],
@@ -728,10 +812,42 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             &[("sync", "Ljava/util/concurrent/locks/ReentrantLock$Sync;")],
             false,
         ),
+        Concurrent(Atomic::StampedLock) => (-6001602636862214147, &[], false),
+        Concurrent(Atomic::ReentrantReadWriteLock) => (
+            -6992448646407690164,
+            &[
+                ("readerLock", "Ljava/util/concurrent/locks/ReentrantReadWriteLock$ReadLock;"),
+                ("sync", "Ljava/util/concurrent/locks/ReentrantReadWriteLock$Sync;"),
+                ("writerLock", "Ljava/util/concurrent/locks/ReentrantReadWriteLock$WriteLock;"),
+            ],
+            false,
+        ),
+        Concurrent(Atomic::ReadLock | Atomic::WriteLock) => (
+            if builtin == Concurrent(Atomic::ReadLock) { -5992448646407690164 } else { -4992448646407690164 },
+            &[("sync", "Ljava/util/concurrent/locks/ReentrantReadWriteLock$Sync;")],
+            false,
+        ),
+        Concurrent(Atomic::ReadWriteSync) => (6317671515068378041, &[], false),
+        Concurrent(Atomic::ReadWriteFairSync) => (-2274990926593161451, &[], false),
+        Concurrent(Atomic::ReadWriteNonfairSync) => (-8159625535654395037, &[], false),
         Concurrent(Atomic::LockFairSync) => (-3000897897090466540, &[], false),
         Concurrent(Atomic::LockNonfairSync) => (7316153563782823691, &[], false),
         Concurrent(Atomic::LockSync) => (-5179523762034025860, &[], false),
+        Concurrent(Atomic::Semaphore) => (
+            -3222578661600680210,
+            &[("sync", "Ljava/util/concurrent/Semaphore$Sync;")],
+            false,
+        ),
+        Concurrent(Atomic::SemaphoreSync) => (1192457210091910933, &[], false),
+        Concurrent(Atomic::SemaphoreFair) => (2014338818796000944, &[], false),
+        Concurrent(Atomic::SemaphoreNonfair) => (-2694183684443567898, &[], false),
         Concurrent(Atomic::QueuedSynchronizer) => (7373984972572414691, &[("state", "I")], false),
+        Concurrent(Atomic::LongSynchronizer) => (7373984972572414692, &[("state", "J")], false),
+        Concurrent(Atomic::LongCondition) => (
+            1173984872572414699,
+            &[("this$0", "Ljava/util/concurrent/locks/AbstractQueuedLongSynchronizer;")],
+            false,
+        ),
         Concurrent(Atomic::OwnableSynchronizer) => (3737899427754241961, &[], false),
         Collections(Collection::HashMap) => (
             362498820763181265,
@@ -747,6 +863,25 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
         Collections(Collection::LinkedHashMap) => {
             (3801124242820219131, &[("accessOrder", "Z")], false)
         }
+        Collections(Collection::TreeMapRange) => (
+            -2102997345730753016,
+            &[
+                ("fromStart", "Z"),
+                ("hiInclusive", "Z"),
+                ("loInclusive", "Z"),
+                ("toEnd", "Z"),
+                ("hi", "Ljava/lang/Object;"),
+                ("lo", "Ljava/lang/Object;"),
+                ("m", "Ljava/util/TreeMap;"),
+            ],
+            false,
+        ),
+        Collections(Collection::TreeMapAscendingRange) => (912986545866124060, &[], false),
+        Collections(Collection::TreeMapDescendingRange) => (
+            912986545866120460,
+            &[("reverseComparator", "Ljava/util/Comparator;")],
+            false,
+        ),
         Collections(Collection::TreeMap) => (
             919286545866124006,
             &[("comparator", "Ljava/util/Comparator;")],
@@ -787,6 +922,18 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
         }
         Collections(Collection::UnmodifiableSequencedSet) => (-2153469532349793522, &[], false),
         Collections(Collection::UnmodifiableSequencedMap) => (-8171676257373950636, &[], false),
+        Collections(Collection::SynchronizedCollection) => (
+            3053995032091335093,
+            &[("c", "Ljava/util/Collection;"), ("mutex", "Ljava/lang/Object;")],
+            true,
+        ),
+        Collections(Collection::SynchronizedList) => (
+            -7754090372962971524,
+            &[("list", "Ljava/util/List;")],
+            release >= 21,
+        ),
+        Collections(Collection::SynchronizedRandomAccessList) => (1530674583602358482, &[], false),
+        Collections(Collection::SynchronizedSet) => (487447009682186044, &[], false),
         Collections(Collection::UnmodifiableCollection) => (
             1820017752578914078,
             &[("c", "Ljava/util/Collection;")],

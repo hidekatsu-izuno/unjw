@@ -27,7 +27,7 @@ package javax.swing.plaf.metal;
 
 import java.awt.Font;
 
-import sun.swing.plaf.DesktopProperty;
+import javax.swing.internal.plaf.DesktopProperty;
 
 /**
  * DesktopProperty that only uses font height in configuring font. This

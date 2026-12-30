@@ -41,7 +41,7 @@ import javax.swing.plaf.basic.BasicTableHeaderUI;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 
-import sun.swing.table.DefaultTableCellHeaderRenderer;
+import javax.swing.internal.table.DefaultTableCellHeaderRenderer;
 
 /**
  * Provides the Synth L&amp;F UI delegate for

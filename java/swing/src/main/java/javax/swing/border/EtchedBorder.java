@@ -32,7 +32,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.beans.ConstructorProperties;
 
-import com.sun.java.swing.SwingUtilities3;
+import javax.swing.internal.SwingPainting;
 
 /**
  * A class which implements a simple etched border which can
@@ -150,7 +150,7 @@ public class EtchedBorder extends AbstractBorder
      * @param height the height of the painted border
      */
     public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
-        SwingUtilities3.paintBorder(c, g,
+        SwingPainting.paintBorder(c, g,
                                     x, y,
                                     width, height,
                                     this::paintUnscaledBorder);

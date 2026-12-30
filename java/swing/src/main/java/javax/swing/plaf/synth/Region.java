@@ -24,7 +24,7 @@
  */
 package javax.swing.plaf.synth;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -426,7 +426,7 @@ public class Region {
     public static final Region VIEWPORT = new Region("Viewport", false);
 
     private static Map<String, Region> getUItoRegionMap() {
-        AppContext context = AppContext.getAppContext();
+        SwingContext context = SwingContext.current();
         @SuppressWarnings("unchecked")
         Map<String, Region> map = (Map<String, Region>) context.get(UI_TO_REGION_MAP_KEY);
         if (map == null) {
@@ -482,7 +482,7 @@ public class Region {
     }
 
     private static Map<Region, String> getLowerCaseNameMap() {
-        AppContext context = AppContext.getAppContext();
+        SwingContext context = SwingContext.current();
         @SuppressWarnings("unchecked")
         Map<Region, String> map = (Map<Region, String>) context.get(LOWER_CASE_NAME_MAP_KEY);
         if (map == null) {
@@ -510,7 +510,7 @@ public class Region {
                 case "ToolBarSeparatorUI", "PopupMenuSeparatorUI" ->
                     table.put(key, SynthSeparatorUI.class.getName());
                 case "FileChooserUI" ->
-                    table.put(key, sun.swing.plaf.synth.SynthFileChooserUI.class.getName());
+                    table.put(key, javax.swing.internal.plaf.synth.SynthFileChooserUI.class.getName());
                 default -> table.put(key, "javax.swing.plaf.synth.Synth" + key);
             }
         });

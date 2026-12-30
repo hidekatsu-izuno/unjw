@@ -65,6 +65,13 @@ struct Nested<T> {
     standalone: Rc<BoundArgument>,
 }
 
+// A trial may revisit an inner lambda for every overload of every outer call.
+// Cache both successful and rejected targets inside one lexical environment.
+#[derive(Default)]
+pub(in crate::java::compiler::emit::body) struct LambdaTrials(
+    std::cell::RefCell<HashMap<(ExprId, InvocationTypeArgument), Option<Rc<BoundArgument>>>>,
+);
+
 enum BoundArgument {
     Call(BoundCall),
     Creation(BoundConstructor, InvocationValue),
@@ -455,6 +462,18 @@ impl PreparedArguments<'_> {
                         BoundArgument::Reference(reference.bind(emitter, target).ok()?)
                     }
                     Argument::Lambda(lambda) => {
+                        if let Some(scope) = &emitter.lambda_scope
+                            && let Some(id) = lambda.expression_id()
+                        {
+                            let key = (id, target.clone());
+                            if let Some(hit) = scope.trials.0.borrow().get(&key) {
+                                return hit.clone();
+                            }
+                            let trial = lambda.bind(emitter, target).ok()
+                                .map(|bound| Rc::new(BoundArgument::Lambda(bound)));
+                            scope.trials.0.borrow_mut().insert(key, trial.clone());
+                            return trial;
+                        }
                         BoundArgument::Lambda(lambda.bind(emitter, target).ok()?)
                     }
                 }))

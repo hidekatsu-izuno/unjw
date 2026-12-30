@@ -198,19 +198,30 @@ selection, table and tree models and events.
 
 * `swing-models` builds the subset in [swing-models.list](swing/swing-models.list)
   for applications that only need those classes.
-* `swing` also includes Swing components and Basic, Metal, Nimbus, Synth,
-  Motif and Multi look and feels. Build it with JDK 25. The compiler uses
-  `--patch-module java.desktop` for access to JDK internals. Windows, Aqua
-  and GTK are excluded. The installed list contains Metal, Nimbus and
-  CDE/Motif. Basic is an abstract base, Synth supports custom styles and
-  Multi multiplexes UI delegates. The system default falls back to the
-  cross-platform look and feel unless `swing.systemlaf` is set.
+* `swing` includes Swing components and the Metal and Nimbus look and feels.
+  Basic and Synth supply their base classes. The standard `javax.swing.plaf.multi`
+  package combines the current UI with auxiliary UIs registered through
+  `UIManager.addAuxiliaryLookAndFeel`. Metal and Nimbus are the only installed
+  choices, with Metal as the default. The JAR excludes Motif, Windows, Aqua and GTK.
 
-OpenJDK normally loads Swing from its own java.desktop module. The test
-patches that module with the built JAR to exercise the packaged look and
-feels in headless mode. Wasm testing covers the model subset. Including
-the Java sources does not supply the AWT peers and JDK internal services
-needed for a full GUI on Wasm.
+Build the full library with JDK 25. The compiler patches `java.desktop`
+because that module owns `javax.swing`. Swing uses public AWT APIs and keeps
+its own helpers in `javax.swing.internal`. The [dependency check](../tests/fixtures/OptionalSwingDependencies.java)
+checks the compiled JAR against unqualified JDK exports before running the
+comparison. It also checks the full JAR for missing public and protected
+Swing types and members against the unpatched JDK. The JAR contains no `sun.*` or `com.sun.*` packages.
+
+The [comparison script](../tests/compare-optional-java.sh) patches the host
+module with the JAR and a [test launcher](../tests/fixtures/swing-host/SwingHost.java).
+OpenJDK 25's AWT requires callbacks for key stroke creation and component
+serialization. The launcher registers them only for the host tests. Running
+the full JAR as a standalone patch to OpenJDK is unsupported.
+
+Repaint requests use the AWT event queue and Swing double buffering.
+File choosers use Java files, symbolic links and look and feel icons. Native
+shell folders, embedded native frames, private touch metadata and per-window
+accelerated buffers are outside this implementation. Wasm testing covers
+the model subset. Swing drawing and windows on Wasm remain unsupported.
 
 Sources are from OpenJDK 25.0.2 `java.desktop` in `lib/src.zip`. Icons,
 sounds and text resources come from the same JDK's `java.desktop.jmod`.

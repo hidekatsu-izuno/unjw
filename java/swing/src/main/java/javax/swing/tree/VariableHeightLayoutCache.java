@@ -33,7 +33,7 @@ import java.util.NoSuchElementException;
 import java.util.Stack;
 import java.util.Vector;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * NOTE: This will become more open in a future release.

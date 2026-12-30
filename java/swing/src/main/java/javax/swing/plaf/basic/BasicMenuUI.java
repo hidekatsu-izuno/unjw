@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.basic;
 
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 import java.awt.*;
 import java.awt.event.*;
 import java.beans.*;

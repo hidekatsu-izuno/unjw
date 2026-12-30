@@ -182,7 +182,7 @@ fn map_sub_range<R: Read + Seek>(
             },
             W::LocalGet(bounds),
         ]);
-        new_map_view(false, linker, code);
+        new_map_view(false, None, linker, code);
     } else {
         code.extend(get(layout.set, DESCENDING, 0));
         code.push(W::If(BlockType::Result(PAYLOAD)));
@@ -191,7 +191,7 @@ fn map_sub_range<R: Read + Seek>(
             code.push(W::I32Const(i32::from(descending)));
             code.extend(get(layout.set, ORDER, 0));
             code.push(W::LocalGet(bounds));
-            new_map_view(descending, linker, code);
+            new_map_view(descending, Some(layout.set), linker, code);
             code.push(end);
         }
     }
@@ -199,6 +199,7 @@ fn map_sub_range<R: Read + Seek>(
 
 pub(in crate::wasm::bytecode::collections) fn new_map_view<R: Read + Seek>(
     descending: bool,
+    parent_range: Option<u32>,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) {
@@ -209,6 +210,11 @@ pub(in crate::wasm::bytecode::collections) fn new_map_view<R: Read + Seek>(
     };
     code.push(W::I32Const(0));
     code.extend(std::iter::repeat_n(W::RefNull(NULL_REF), 4));
+    if let Some(parent) = parent_range {
+        code.extend(get(parent, super::super::trees_wire::RANGE_ROOT, 0));
+    } else {
+        code.push(W::LocalGet(0));
+    }
     code.push(W::StructNew(
         linker.builtin_instance(Builtin::Collections(class)),
     ));

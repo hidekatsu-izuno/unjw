@@ -51,7 +51,6 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.EventListenerList;
 
-import sun.font.FontUtilities;
 
 /**
  * A pool of styles and their associated resources.  This class determines
@@ -278,9 +277,6 @@ public class StyleContext implements Serializable, AbstractDocument.AttributeCon
             }
             if (f == null) {
                 f = new Font(family, style, size);
-            }
-            if (! FontUtilities.fontSupportsDefaultEncoding(f)) {
-                f = FontUtilities.getCompositeFontUIResource(f);
             }
             FontKey key = new FontKey(family, style, size);
             fontTable.put(key, f);

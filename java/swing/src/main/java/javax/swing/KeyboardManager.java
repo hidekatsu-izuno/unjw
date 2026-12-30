@@ -29,7 +29,6 @@ import java.util.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.applet.*;
-import sun.awt.EmbeddedFrame;
 
 /**
   * The KeyboardManager class is used to help dispatch keyboard actions for the
@@ -124,12 +123,6 @@ class KeyboardManager {
          }
 
          componentKeyStrokeMap.put(new ComponentKeyStrokePair(c,k), topContainer);
-
-         // Check for EmbeddedFrame case, they know how to process accelerators even
-         // when focus is not in Java
-         if (topContainer instanceof EmbeddedFrame) {
-             ((EmbeddedFrame)topContainer).registerAccelerator(k);
-         }
      }
 
      /**
@@ -190,12 +183,6 @@ class KeyboardManager {
          }
 
          componentKeyStrokeMap.remove(ckp);
-
-         // Check for EmbeddedFrame case, they know how to process accelerators even
-         // when focus is not in Java
-         if (topContainer instanceof EmbeddedFrame) {
-             ((EmbeddedFrame)topContainer).unregisterAccelerator(ks);
-         }
      }
 
     /**

@@ -38,6 +38,8 @@ import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
@@ -61,7 +63,6 @@ import javax.swing.event.InternalFrameAdapter;
 import javax.swing.event.InternalFrameEvent;
 import javax.swing.plaf.OptionPaneUI;
 
-import sun.awt.AWTAccessor;
 
 import static javax.swing.ClientPropertyKey.PopupFactory_FORCE_HEAVYWEIGHT_POPUP;
 
@@ -1316,8 +1317,7 @@ public class JOptionPane extends JComponent implements Accessible
             JInternalFrame dialog =
                     pane.createInternalFrame(parentComponent, title);
             pane.selectInitialValue();
-            showInternalDialog(dialog);
-            AWTAccessor.getContainerAccessor().startLWModal(dialog);
+            showModalInternalDialog(dialog);
         } else {
             pane.setComponentOrientation(getRootFrame().getComponentOrientation());
             int style = styleFromMessageType(messageType);
@@ -1405,6 +1405,60 @@ public class JOptionPane extends JComponent implements Accessible
         dialog.setVisible(true);
     }
 
+    private static void showModalInternalDialog(JInternalFrame dialog) {
+        java.awt.SecondaryLoop loop = java.awt.Toolkit.getDefaultToolkit()
+                .getSystemEventQueue().createSecondaryLoop();
+        // A secondary loop keeps the EDT running, but does not itself
+        // prevent mouse events from reaching the other internal frames.
+        JDesktopPane desktop = dialog.getDesktopPane();
+        JPanel blocker = new JPanel();
+        blocker.setOpaque(false);
+        blocker.setFocusable(false);
+        blocker.addMouseListener(new java.awt.event.MouseAdapter() {});
+        blocker.addMouseWheelListener(java.awt.event.MouseWheelEvent::consume);
+        // Closing a frame removes it from its desktop, which can discard
+        // pending component events. Observe the hierarchy change synchronously.
+        HierarchyListener visibility = event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0
+                    && !dialog.isShowing()) {
+                loop.exit();
+            }
+        };
+        ComponentAdapter resize = new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                blocker.setSize(event.getComponent().getSize());
+            }
+        };
+        if (desktop != null) {
+            blocker.setSize(desktop.getSize());
+            desktop.add(blocker, JLayeredPane.MODAL_LAYER, desktop.getPosition(dialog) + 1);
+            desktop.addComponentListener(resize);
+        }
+        KeyboardFocusManager manager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        java.awt.KeyEventDispatcher filter = event -> {
+            Component source = event.getComponent();
+            return desktop != null && source != null && SwingUtilities.isDescendingFrom(source, desktop)
+                    && !SwingUtilities.isDescendingFrom(source, dialog);
+        };
+        manager.addKeyEventDispatcher(filter);
+        dialog.addHierarchyListener(visibility);
+        try {
+            showInternalDialog(dialog);
+            if (dialog.isShowing()) {
+                loop.enter();
+            }
+        } finally {
+            dialog.removeHierarchyListener(visibility);
+            manager.removeKeyEventDispatcher(filter);
+            if (desktop != null) {
+                desktop.removeComponentListener(resize);
+                desktop.remove(blocker);
+                desktop.repaint();
+            }
+        }
+    }
+
     /**
      * Prompts the user for input in a blocking internal dialog where
      * the initial selection, possible selections, and all other
@@ -1452,8 +1506,7 @@ public class JOptionPane extends JComponent implements Accessible
             pane.createInternalFrame(parentComponent, title);
 
         pane.selectInitialValue();
-        showInternalDialog(dialog);
-        AWTAccessor.getContainerAccessor().startLWModal(dialog);
+        showModalInternalDialog(dialog);
 
         if (parentComponent instanceof JInternalFrame) {
             try {
@@ -1527,7 +1580,6 @@ public class JOptionPane extends JComponent implements Accessible
                 if (iFrame.isVisible() &&
                         event.getSource() == JOptionPane.this &&
                         event.getPropertyName().equals(VALUE_PROPERTY)) {
-                    AWTAccessor.getContainerAccessor().stopLWModal(iFrame);
 
                 try {
                     iFrame.setClosed(true);

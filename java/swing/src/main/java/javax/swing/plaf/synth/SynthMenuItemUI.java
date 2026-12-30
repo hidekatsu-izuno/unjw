@@ -30,7 +30,7 @@ import java.beans.PropertyChangeListener;
 import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.plaf.basic.*;
-import sun.swing.MenuItemLayoutHelper;
+import javax.swing.internal.MenuItemLayoutHelper;
 
 
 /**

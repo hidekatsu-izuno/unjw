@@ -20,7 +20,8 @@ impl Operation {
         system: bool,
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
-    ) -> Result<ValType> {
+    ) -> Result<Vec<ValType>> {
+        let mut locals = vec![PAYLOAD];
         let argument = u32::from(!system);
         let text = argument + 1;
         let release = linker.classes.target_release();
@@ -64,6 +65,20 @@ impl Operation {
             W::Call(linker.import(Import::NativeLibrary)),
             W::StructNew(string),
             W::LocalSet(text),
+        ]);
+        if cfg!(feature = "native-access") && !matches!(self, Self::MapName) {
+            locals.push(ValType::I32);
+            code.extend([
+                W::LocalTee(text + 1),
+                W::I32Const(abi::MAPPED),
+                W::I32Eq,
+                W::If(BlockType::Empty),
+                W::Return,
+                W::End,
+                W::LocalGet(text + 1),
+            ]);
+        }
+        code.extend([
             W::I32Const(abi::BAD_NAME),
             W::I32Eq,
             W::If(BlockType::Empty),
@@ -83,6 +98,6 @@ impl Operation {
                 code,
             );
         }
-        Ok(PAYLOAD)
+        Ok(locals)
     }
 }

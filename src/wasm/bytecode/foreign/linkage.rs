@@ -22,6 +22,8 @@ pub(in crate::wasm::bytecode) enum Op {
     Abstract(bool),
     Native,
     NoBinding,
+    #[cfg(feature = "native-access")]
+    Downcall(bool),
     Layouts,
     Lookup(bool),
     Library,
@@ -40,7 +42,7 @@ impl Op {
     runtime_methods! {
     [pub(super) fn] class,name,descriptor=>Self;
     (NativeLinker,"nativeLinker","()Ljava/lang/foreign/Linker;")=>Self::Native,
-    (NativeLinker|NativeLinkerImpl,"downcallHandle",BOUND|HANDLE)=>if class==NativeLinker{Self::Abstract(true)}else{Self::NoBinding},
+    (NativeLinker|NativeLinkerImpl,"downcallHandle",BOUND|HANDLE)=>if class==NativeLinker{Self::Abstract(true)}else{Self::downcall(descriptor)},
     (NativeLinker|NativeLinkerImpl,"upcallStub",STUB)=>if class==NativeLinker{Self::Abstract(true)}else{Self::NoBinding},
     (NativeLinker|NativeLinkerImpl,"canonicalLayouts","()Ljava/util/Map;")=>if class==NativeLinker{Self::Abstract(false)}else{Self::Layouts},
     (NativeLinker|NativeLinkerImpl,"defaultLookup","()Ljava/lang/foreign/SymbolLookup;")=>if class==NativeLinker{Self::Abstract(false)}else{Self::Lookup(false)},
@@ -58,11 +60,19 @@ impl Op {
     (OptionImpl,"equals","(Ljava/lang/Object;)Z")=>Self::Equals,
     (OptionImpl,"hashCode","()I")=>Self::Hash,
     }
+    fn downcall(_descriptor: &str) -> Self {
+        #[cfg(feature = "native-access")]
+        { Self::Downcall(_descriptor == BOUND) }
+        #[cfg(not(feature = "native-access"))]
+        { Self::NoBinding }
+    }
     pub(super) fn access(self) -> u16 {
         PUBLIC
             | match self {
                 Self::Abstract(v) => ABSTRACT | if v { VARARGS } else { 0 },
                 Self::NoBinding => VARARGS,
+                #[cfg(feature = "native-access")]
+                Self::Downcall(_) => VARARGS,
                 Self::Capture => STATIC | VARARGS,
                 Self::Native
                 | Self::Lookup(true)
@@ -95,6 +105,15 @@ impl Op {
                 ]);
             }
             Self::Layouts => return canonical(id, l, c),
+            #[cfg(feature = "native-access")]
+            Self::Lookup(loader) => return downcall::lookup(loader, l, c),
+            #[cfg(feature = "native-access")]
+            Self::Downcall(bound) => return downcall::bind(bound, l, c),
+            #[cfg(feature = "native-access")]
+            Self::Library => return downcall::library(l, c),
+            #[cfg(feature = "native-access")]
+            Self::Missing => return downcall::find(id, l, c),
+            #[cfg(not(feature = "native-access"))]
             Self::Lookup(_) => c.push(StructNewDefault(
                 l.builtin_instance(Builtin::Foreign(EmptyLookup)),
             )),
@@ -103,6 +122,7 @@ impl Op {
                 Call(word("Native calls are unavailable in the Wasm guest", l)),
                 c,
             ),
+            #[cfg(not(feature = "native-access"))]
             Self::Library => {
                 nonnull(0, l, c);
                 nonnull(1, l, c);
@@ -112,6 +132,7 @@ impl Op {
                     c,
                 );
             }
+            #[cfg(not(feature = "native-access"))]
             Self::Missing => {
                 nonnull(1, l, c);
                 c.push(Call(static_call(

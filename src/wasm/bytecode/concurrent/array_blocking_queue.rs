@@ -27,17 +27,20 @@ const DRAIN: &str = "(Ljava/util/Collection;)I";
 const DRAIN_N: &str = "(Ljava/util/Collection;I)I";
 const ARRAY: &str = "()[Ljava/lang/Object;";
 
-const ITEMS: u32 = 0;
-const CAPACITY: u32 = 1;
-const MUTEX: u32 = 2;
-const NOT_EMPTY: u32 = 3;
-const NOT_FULL: u32 = 4;
+pub(in crate::wasm::bytecode) const ITEMS: u32 = 0;
+pub(in crate::wasm::bytecode) const CAPACITY: u32 = 1;
+pub(in crate::wasm::bytecode) const MUTEX: u32 = 2;
+pub(in crate::wasm::bytecode) const NOT_EMPTY: u32 = 3;
+pub(in crate::wasm::bytecode) const NOT_FULL: u32 = 4;
 const OWNER: u32 = 0;
 const SNAPSHOT: u32 = 1;
 const POSITION: u32 = 2;
 const LAST: u32 = 3;
 
-pub(super) const FIELDS: &[ValType] = &[PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD];
+// Keep the logical ring position for Java serialization. The backing deque
+// can resize or compact independently of the fixed-capacity Java array.
+pub(in crate::wasm::bytecode) const HEAD: u32 = 5;
+pub(super) const FIELDS: &[ValType] = &[PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32];
 pub(super) const ENTRY_FIELDS: &[ValType] = &[PAYLOAD];
 pub(super) const ITERATOR_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD];
 
@@ -215,6 +218,10 @@ impl Method {
             }
             Self::Find(remove) => find(class, remove, linker, code),
             Self::Clear => {
+                let mut size = Vec::new();
+                field(class, ITEMS, 0, &mut size);
+                size.push(W::Call(virtual_call(DEQUE, "size", "()I", linker)?));
+                advance_head(class, 0, size, code);
                 field(class, ITEMS, 0, code);
                 code.push(W::Call(virtual_call(DEQUE, "clear", "()V", linker)?));
                 signal(class, 0, NOT_FULL, true, linker, code)?;
@@ -396,6 +403,9 @@ fn change<R: Read + Seek>(
             W::Drop,
         ]);
     }
+    if read {
+        advance_head(class, 0, [W::I32Const(1)], code);
+    }
     let awakened = if read { NOT_FULL } else { NOT_EMPTY };
     signal(class, 0, awakened, false, linker, code)?;
     if read {
@@ -546,6 +556,7 @@ fn drain<R: Read + Seek>(
     code.extend([W::Call(add), W::Drop]);
     field(class, ITEMS, 0, code);
     code.extend([W::Call(poll), W::Drop]);
+    advance_head(class, 0, [W::I32Const(1)], code);
     signal(class, 0, NOT_FULL, false, linker, code)?;
     code.extend([
         W::LocalGet(count),
@@ -615,6 +626,20 @@ fn remove_entry<R: Read + Seek>(
     Ok(vec![PAYLOAD; 2])
 }
 
+fn advance_head(
+    class: u32,
+    queue: u32,
+    distance: impl IntoIterator<Item = W<'static>>,
+    code: &mut Vec<W<'static>>,
+) {
+    code.extend([W::LocalGet(queue), cast(class)]);
+    field(class, HEAD, queue, code);
+    code.extend(distance);
+    code.push(W::I32Add);
+    field(class, CAPACITY, queue, code);
+    code.extend([W::I32RemU, set(class, HEAD)]);
+}
+
 fn remove_node<R: Read + Seek>(
     class: u32,
     queue: u32,
@@ -622,6 +647,15 @@ fn remove_node<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
+    field(class, ITEMS, queue, code);
+    code.extend([
+        W::Call(virtual_call(DEQUE, "peek", NEXT, linker)?),
+        W::LocalGet(node),
+        W::RefEq,
+        W::If(BlockType::Empty),
+    ]);
+    advance_head(class, queue, [W::I32Const(1)], code);
+    code.push(W::End);
     field(class, ITEMS, queue, code);
     code.extend([
         W::LocalGet(node),

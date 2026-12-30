@@ -31,7 +31,7 @@ import javax.swing.*;
 import javax.swing.text.*;
 import javax.swing.event.*;
 
-import sun.swing.text.html.FrameEditorPaneTag;
+import javax.swing.internal.text.html.FrameEditorPaneTag;
 
 /**
  * Implements a FrameView, intended to support the HTML

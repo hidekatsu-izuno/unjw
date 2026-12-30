@@ -25,7 +25,7 @@
 
 package javax.swing.plaf.metal;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicCheckBoxUI;
@@ -79,7 +79,7 @@ public class MetalCheckBoxUI extends MetalRadioButtonUI {
      * @return a new instance of {@code MetalCheckBoxUI}
      */
     public static ComponentUI createUI(JComponent b) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         MetalCheckBoxUI checkboxUI =
                 (MetalCheckBoxUI) appContext.get(METAL_CHECK_BOX_UI_KEY);
         if (checkboxUI == null) {

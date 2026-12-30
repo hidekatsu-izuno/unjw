@@ -35,7 +35,6 @@ import java.io.Serializable;
 import java.util.Comparator;
 import java.util.Enumeration;
 
-import sun.awt.SunToolkit;
 
 /**
  * A SortingFocusTraversalPolicy which sorts Components based on their size,
@@ -233,16 +232,15 @@ public class LayoutFocusTraversalPolicy extends SortingFocusTraversalPolicy
      protected boolean accept(Component aComponent) {
         if (!super.accept(aComponent)) {
             return false;
-        } else if (SunToolkit.isInstanceOf(aComponent, "javax.swing.JTable")) {
+        } else if (aComponent instanceof JTable) {
             // JTable only has ancestor focus bindings, we thus force it
             // to be focusable by returning true here.
             return true;
-        } else if (SunToolkit.isInstanceOf(aComponent, "javax.swing.JComboBox")) {
+        } else if (aComponent instanceof JComboBox) {
             JComboBox<?> box = (JComboBox)aComponent;
             return box.getUI().isFocusTraversable(box);
         } else if (aComponent instanceof JComponent) {
-            if (SunToolkit.isInstanceOf(aComponent,
-                                                 "javax.swing.JToggleButton")) {
+            if (aComponent instanceof JToggleButton) {
                 ButtonModel model = ((JToggleButton)aComponent).getModel();
                 if (model != null) {
                     ButtonGroup group = model.getGroup();

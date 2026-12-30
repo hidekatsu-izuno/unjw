@@ -28,7 +28,7 @@ import java.awt.Graphics;
 import java.util.ArrayList;
 import java.util.List;
 
-import sun.swing.plaf.synth.DefaultSynthStyle;
+import javax.swing.internal.plaf.synth.DefaultSynthStyle;
 
 /**
  * ParsedSynthStyle are the SynthStyle's that SynthParser creates.

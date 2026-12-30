@@ -311,7 +311,7 @@ public class BasicEditorPaneUI extends BasicTextUI {
                     }
                 }
             }
-            String cssRule = sun.swing.
+            String cssRule = javax.swing.internal.
                 SwingUtilities2.displayPropertiesToCSS(font,
                                                        fg);
             styleSheet.addRule(cssRule);

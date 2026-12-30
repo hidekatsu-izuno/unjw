@@ -36,8 +36,6 @@ import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeEvent;
 import java.io.Serializable;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
 
 /**
  * This is a basic implementation of the <code>ComboPopup</code> interface.
@@ -557,9 +555,6 @@ public class BasicComboPopup extends JPopupMenu implements ComboPopup {
                                        e.getClickCount(),
                                        e.isPopupTrigger(),
                                        MouseEvent.NOBUTTON);
-                    MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-                    meAccessor.setCausedByTouchEvent(newEvent,
-                        meAccessor.isCausedByTouchEvent(e));
                     e = newEvent;
                 }
                 super.processMouseEvent(e);
@@ -1320,9 +1315,6 @@ public class BasicComboPopup extends JPopupMenu implements ComboPopup {
                                               e.getClickCount(),
                                               e.isPopupTrigger(),
                                               MouseEvent.NOBUTTON );
-        MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-        meAccessor.setCausedByTouchEvent(newEvent,
-            meAccessor.isCausedByTouchEvent(e));
         return newEvent;
     }
 

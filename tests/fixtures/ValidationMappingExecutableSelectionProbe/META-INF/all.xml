@@ -8,6 +8,11 @@
   </bean>
   <bean class="example.ValidationMappingExecutableSelectionProbe$Annotated" ignore-annotations="false">
     <getter name="code" ignore-annotations="true"><constraint annotation="jakarta.validation.constraints.NotBlank"/></getter>
+    <method name="batch">
+      <parameter type="java.util.List" ignore-annotations="true"/>
+      <parameter type="java.util.List"/>
+      <return-value/>
+    </method>
     <method name="echo" ignore-annotations="true"><return-value><constraint annotation="jakarta.validation.constraints.NotBlank"/></return-value></method>
   </bean>
   <bean class="example.ValidationMappingExecutableSelectionProbe$Invalid">

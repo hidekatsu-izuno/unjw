@@ -138,9 +138,13 @@ pub(super) fn slots<R: Read + Seek>(
     use crate::wasm::bytecode::collections::Class as Collection;
     use serialization::platform::{BIG_DECIMAL, BIG_INTEGER};
     let collections = [
-        (Collection::ArrayList, Helper::ReadList),
+        (Collection::ArrayList, Helper::ReadList(false)),
+        (Collection::CopyOnWriteArrayList, Helper::ReadList(true)),
         (Collection::LinkedList, Helper::ReadLinkedList),
+        (Collection::ConcurrentSkipListMap, Helper::ReadSkipList(false)),
+        (Collection::SkipListSubMap, Helper::ReadSkipList(true)),
         (Collection::TreeMap, Helper::ReadTree(true)),
+        (Collection::TreeMapRange, Helper::ReadTreeRange),
         (Collection::TreeSet, Helper::ReadTree(false)),
         (Collection::HashMap, Helper::ReadHashMap),
         (Collection::ConcurrentHashMap, Helper::ReadConcurrentHashMap),
@@ -156,7 +160,8 @@ pub(super) fn slots<R: Read + Seek>(
     ]
     .into_iter()
     .map(|(class, read)| (Builtin::Collections(class), read));
-    let numbers = [
+    let other_builtins = [
+        (Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::ArrayBlockingQueue), Helper::ReadArrayBlockingQueue),
         (BIG_INTEGER, Helper::ReadBigNumber(false)),
         (BIG_DECIMAL, Helper::ReadBigNumber(true)),
     ];
@@ -164,7 +169,7 @@ pub(super) fn slots<R: Read + Seek>(
     let queues = [Kind::Deque, Kind::BlockingDeque, Kind::Queue, Kind::Transfer, Kind::BlockingQueue]
         .into_iter()
         .map(|kind| (kind.builtin(), Helper::ReadLinkedQueue(kind)));
-    for (class, read) in collections.chain(numbers).chain(queues) {
+    for (class, read) in collections.chain(other_builtins).chain(queues) {
         if class == Builtin::Collections(Collection::CollSer) && linker.classes.target_release() < 9 {
             continue;
         }
@@ -199,6 +204,19 @@ pub(super) fn slots<R: Read + Seek>(
         code.extend([
             W::LocalGet(2),
             W::Call(linker.object_graph(read)),
+        ]);
+        if matches!(read, Helper::ReadArrayBlockingQueue) {
+            field(wire, wire_values::FLAGS, 1, &mut code);
+            code.extend([
+                W::I32Const(wire_values::WRITE_METHOD),
+                W::I32And,
+                W::If(BlockType::Empty),
+                W::LocalGet(0),
+                W::Call(linker.object_graph(Helper::SkipCustom)),
+                W::End,
+            ]);
+        }
+        code.extend([
             W::LocalGet(parent),
             W::Return,
             W::End,

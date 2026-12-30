@@ -1,9 +1,7 @@
 //! Scan visible declarations once while linking the validation entry point.
 //! No reflective field lookup or runtime annotation parsing on the hot path.
 use super::*;
-use crate::java::classfile::{
-    AnnotationValue as A, MethodRef, PRIVATE, RuntimeAnnotation, SYNTHETIC,
-};
+use crate::java::classfile::{AnnotationValue as A, MethodRef, PRIVATE, RuntimeAnnotation, SYNTHETIC};
 
 pub(super) const RESULT: u32 = 24;
 pub(super) const CURRENT: u32 = 8;
@@ -218,7 +216,9 @@ fn unwrap_mask<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
 }
 
 fn class_flag<R: Read + Seek>(position: i32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    let default = !mappings::catalog(l)?.additional_class_flags.contains(&position);
+    let default = !mappings::catalog(l)?
+        .additional_class_flags
+        .contains(&position);
     factory_flag(Some((position, default)), B(Engine), l, c)
 }
 
@@ -441,17 +441,7 @@ struct Member {
 }
 
 pub(super) fn property(name: &str, descriptor: &str) -> Option<String> {
-    let ty = descriptor.strip_prefix("()")?;
-    if ty == "V" {
-        return None;
-    }
-    let stem = name.strip_prefix("get").or_else(|| {
-        if ty == "Z" {
-            name.strip_prefix("is")
-        } else {
-            None
-        }
-    })?;
+    let stem = crate::wasm::validation_xml::execution::getter_stem(name, descriptor)?;
     let mut chars = stem.chars();
     let first = chars.next()?;
     if chars.clone().next().is_some_and(char::is_uppercase) {
@@ -798,7 +788,7 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
                 }
                 c.push(W::If(EMPTY));
                 let visit = visits::begin(&custom, l, c)?;
-                custom.emit(a, &format!("L{name};"), None, &[], l, c)?;
+                custom.emit(a, &format!("L{name};"), &[], None, &[], l, c)?;
                 visits::end(visit, l, c)?;
                 c.push(W::End);
             }
@@ -1147,6 +1137,7 @@ fn validate_member<R: Read + Seek>(
     let mut wrappers = Vec::new();
     let rule = |step| container::TargetRules {
         steps: vec![step],
+        additional_bounds: Box::default(),
         arguments: Vec::new(),
         ty: "Ljava/lang/Object;".into(),
         constraints: Vec::new(),
@@ -1254,6 +1245,7 @@ fn validate_member<R: Read + Seek>(
                 };
                 container::emit_constraint(
                     ty,
+                    target.map_or(&[], |t| t.additional_bounds.as_ref()),
                     arguments,
                     a.executable_descriptor(annotations, custom.executable),
                     &mut layers,

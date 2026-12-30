@@ -28,7 +28,6 @@ package javax.swing;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.*;
 import java.util.concurrent.atomic.AtomicLong;
-import sun.awt.AppContext;
 
 /**
  * Internal class to manage all Timers using one thread.
@@ -88,7 +87,7 @@ class TimerQueue implements Runnable
                 return;
             }
             try {
-                final ThreadGroup threadGroup = AppContext.getAppContext().getThreadGroup();
+                ThreadGroup threadGroup = Thread.currentThread().getThreadGroup();
                 String name = "TimerQueue";
                 Thread timerThread = new Thread(threadGroup, this, name, 0, false);
                 timerThread.setDaemon(true);
@@ -183,11 +182,8 @@ class TimerQueue implements Runnable
                         timer.getLock().unlock();
                     }
                 } catch (InterruptedException ie) {
-                    // Shouldn't ignore InterruptedExceptions here, so AppContext
-                    // is disposed gracefully, see 6799345 for details
-                    if (AppContext.getAppContext().isDisposed()) {
-                        break;
-                    }
+                    Thread.currentThread().interrupt();
+                    break;
                 }
             }
         } finally {

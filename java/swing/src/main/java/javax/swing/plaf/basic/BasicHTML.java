@@ -33,8 +33,8 @@ import javax.swing.*;
 import javax.swing.text.*;
 import javax.swing.text.html.*;
 
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingAccessor;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * Support for providing html views for the swing components.
@@ -434,7 +434,7 @@ public class BasicHTML {
                 getStyleSheet().getStyle(StyleContext.DEFAULT_STYLE)
                         .addAttribute("FONT_ATTRIBUTE_KEY", font);
             }
-            getStyleSheet().addRule(sun.swing.SwingUtilities2.
+            getStyleSheet().addRule(javax.swing.internal.SwingUtilities2.
                                     displayPropertiesToCSS(font,fg));
         }
     }

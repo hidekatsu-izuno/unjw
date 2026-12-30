@@ -65,9 +65,7 @@ import javax.swing.event.TableColumnModelEvent;
 import javax.swing.event.TableColumnModelListener;
 import javax.swing.plaf.TableHeaderUI;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
-import sun.swing.table.DefaultTableCellHeaderRenderer;
+import javax.swing.internal.table.DefaultTableCellHeaderRenderer;
 
 /**
  * This is the object which manages the header of the <code>JTable</code>.
@@ -442,9 +440,6 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
                                           p.x, p.y, event.getXOnScreen(), event.getYOnScreen(),
                                           event.getClickCount(),
                                           event.isPopupTrigger(), MouseEvent.NOBUTTON);
-                MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-                meAccessor.setCausedByTouchEvent(newEvent,
-                    meAccessor.isCausedByTouchEvent(event));
 
                 tip = ((JComponent)component).getToolTipText(newEvent);
             }

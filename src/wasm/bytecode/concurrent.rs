@@ -1,7 +1,7 @@
 //! Java concurrency types used by the archive runtime.
 
 mod adder;
-mod array_blocking_queue;
+pub(super) mod array_blocking_queue;
 mod async_task;
 mod atomic_array;
 mod atomic_boolean;
@@ -23,12 +23,12 @@ mod future_display;
 pub(in crate::wasm::bytecode) mod linked_blocking_deque;
 pub(super) mod locks;
 mod phaser;
-mod priority_blocking_queue;
+pub(super) mod priority_blocking_queue;
 mod queue_bulk;
 mod stage_defaults;
 pub(super) mod stages;
 pub(super) mod structured;
-mod synchronous_queue;
+pub(super) mod synchronous_queue;
 mod thread_factory;
 pub(super) mod thread_pool;
 mod thread_random;
@@ -111,6 +111,9 @@ pub(super) enum Class {
     LockSync,
     LockNonfairSync,
     LockFairSync,
+    ReadWriteSync,
+    ReadWriteFairSync,
+    ReadWriteNonfairSync,
     ReadWriteLock,
     ReentrantReadWriteLock,
     ReadLock,
@@ -186,6 +189,9 @@ pub(super) enum Class {
     ArrayQueueIterator,
     SynchronousQueue,
     SynchronousWaiter,
+    SyncWaitQueue,
+    SyncFifoWaitQueue,
+    SyncLifoWaitQueue,
     TransferIterator,
     Delayed,
     DelayQueue,
@@ -253,6 +259,9 @@ impl Class {
         LockSync,
         LockNonfairSync,
         LockFairSync,
+        ReadWriteSync,
+        ReadWriteFairSync,
+        ReadWriteNonfairSync,
         ReadWriteLock,
         ReentrantReadWriteLock,
         ReadLock,
@@ -368,6 +377,9 @@ impl Class {
         Pool(thread_pool::Kind::ScheduledTask),
         Pool(thread_pool::Kind::DelayedWorkQueue),
         RecoveryHandler,
+        SyncWaitQueue,
+        SyncFifoWaitQueue,
+        SyncLifoWaitQueue,
     ];
 
     pub fn name(self) -> &'static str {
@@ -438,6 +450,9 @@ impl Class {
             LockFairSync => "java/util/concurrent/locks/ReentrantLock$FairSync",
             ReadWriteLock => "java/util/concurrent/locks/ReadWriteLock",
             ReentrantReadWriteLock => "java/util/concurrent/locks/ReentrantReadWriteLock",
+            ReadWriteSync => "java/util/concurrent/locks/ReentrantReadWriteLock$Sync",
+            ReadWriteFairSync => "java/util/concurrent/locks/ReentrantReadWriteLock$FairSync",
+            ReadWriteNonfairSync => "java/util/concurrent/locks/ReentrantReadWriteLock$NonfairSync",
             ReadLock => "java/util/concurrent/locks/ReentrantReadWriteLock$ReadLock",
             WriteLock => "java/util/concurrent/locks/ReentrantReadWriteLock$WriteLock",
             OwnableSynchronizer => "java/util/concurrent/locks/AbstractOwnableSynchronizer",
@@ -519,6 +534,9 @@ impl Class {
             ArrayQueueIterator => "java/util/concurrent/ArrayBlockingQueue$Itr",
             SynchronousQueue => "java/util/concurrent/SynchronousQueue",
             SynchronousWaiter => "unjw/internal/SynchronousQueueWaiter",
+            SyncWaitQueue => "java/util/concurrent/SynchronousQueue$WaitQueue",
+            SyncFifoWaitQueue => "java/util/concurrent/SynchronousQueue$FifoWaitQueue",
+            SyncLifoWaitQueue => "java/util/concurrent/SynchronousQueue$LifoWaitQueue",
             TransferIterator => "unjw/internal/TransferQueueIterator",
             Delayed => "java/util/concurrent/Delayed",
             DelayQueue => "java/util/concurrent/DelayQueue",
@@ -545,7 +563,10 @@ impl Class {
             }
             QueuedSynchronizer | LongSynchronizer => Builtin::Concurrent(OwnableSynchronizer),
             MapSegment => Builtin::Concurrent(ReentrantLock),
+            SyncFifoWaitQueue | SyncLifoWaitQueue => Builtin::Concurrent(SyncWaitQueue),
             LockFairSync | LockNonfairSync => Builtin::Concurrent(LockSync),
+            ReadWriteFairSync | ReadWriteNonfairSync => Builtin::Concurrent(ReadWriteSync),
+            ReadWriteSync => Builtin::Concurrent(LongSynchronizer),
             LockSync | SemaphoreSync => Builtin::Concurrent(QueuedSynchronizer),
             SemaphoreFair | SemaphoreNonfair => Builtin::Concurrent(SemaphoreSync),
             QueueingFuture => Builtin::Concurrent(FutureTask),
@@ -634,6 +655,7 @@ impl Class {
                 Builtin::Collections(super::collections::Class::Deque),
                 Builtin::Serializable,
             ],
+            SyncWaitQueue => &[Builtin::Serializable],
             LinkedBlockingQueue | ArrayBlockingQueue | SynchronousQueue => {
                 &[Builtin::Concurrent(BlockingQueue), Builtin::Serializable]
             }
@@ -669,8 +691,8 @@ impl Class {
             Striped64 => ABSTRACT,
             LongAccumulatorProxy | DoubleAccumulatorProxy => FINAL,
             BarrierGeneration => FINAL,
-            LockSync | SemaphoreSync => ABSTRACT,
-            MapSegment | LockFairSync | LockNonfairSync => FINAL,
+            LockSync | ReadWriteSync | SemaphoreSync => ABSTRACT,
+            MapSegment | LockFairSync | LockNonfairSync | ReadWriteFairSync | ReadWriteNonfairSync => FINAL,
             SemaphoreFair | SemaphoreNonfair => FINAL,
             IntegerFieldUpdaterImpl | LongFieldUpdaterImpl | ReferenceFieldUpdaterImpl => FINAL,
             AtomicIntegerFieldUpdater | AtomicLongFieldUpdater | AtomicReferenceFieldUpdater => {
@@ -728,6 +750,7 @@ impl Class {
             | LinkedDequeNode
             | ConcurrentDequeNode
             | ConcurrentDequeSpliterator => FINAL,
+            SyncWaitQueue | SyncFifoWaitQueue | SyncLifoWaitQueue => 0,
             ArrayQueueIterator | LinkedDequeIterator | LinkedDequeDescendingIterator => 0,
             ConcurrentDequeIterator | ConcurrentDequeDescendingIterator => PRIVATE,
             PriorityBlockingIterator | PriorityBlockingSpliterator => FINAL,
@@ -783,6 +806,7 @@ impl Class {
             ReadLock | WriteLock => locks::READ_WRITE_VIEW_FIELDS,
             OwnableSynchronizer => locks::SYNCHRONIZER_OWNER_FIELDS,
             LongSynchronizer => &[PAYLOAD, ValType::I64],
+            ReadWriteSync => &[PAYLOAD],
             QueuedSynchronizer => locks::SYNCHRONIZER_FIELDS,
             Semaphore => locks::SEMAPHORE_FIELDS,
             LongCondition | LockCondition => &[PAYLOAD, PAYLOAD],

@@ -42,9 +42,9 @@ import javax.swing.event.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.UIResource;
 import javax.swing.plaf.synth.SynthUI;
-import sun.swing.DefaultLookup;
-import sun.awt.AppContext;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.SwingUtilities2;
 
 import javax.swing.plaf.basic.DragRecognitionSupport.BeforeDrag;
 
@@ -2281,12 +2281,12 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
     private static DragListener getDragListener() {
         synchronized(DragListener.class) {
             DragListener listener =
-                (DragListener)AppContext.getAppContext().
+                (DragListener)SwingContext.current().
                     get(DragListener.class);
 
             if (listener == null) {
                 listener = new DragListener();
-                AppContext.getAppContext().put(DragListener.class, listener);
+                SwingContext.current().put(DragListener.class, listener);
             }
 
             return listener;
@@ -2295,7 +2295,7 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
 
     /**
      * Listens for mouse events for the purposes of detecting drag gestures.
-     * BasicTextUI will maintain one of these per AppContext.
+     * BasicTextUI will maintain one of these per SwingContext.
      */
     static class DragListener extends MouseInputAdapter
                               implements BeforeDrag {

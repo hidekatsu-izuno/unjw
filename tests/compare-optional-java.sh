@@ -50,24 +50,24 @@ if [[ ${1:-all} != swing ]]; then
 fi
 if [[ ${1:-all} != remote-rmi ]]; then
     bash java/build.sh swing swing-models
-    javac -d "$work/laf" tests/fixtures/{OptionalSwingLaf,OptionalSwingListeners,OptionalSwingDialogs,OptionalSwingKeys,OptionalSwingRegressions}.java
-    for lib in swing swing-models; do
-        java -Djava.awt.headless=true --patch-module java.desktop="target/java/unjw-$lib.jar" \
-            -cp "$work/laf" OptionalSwingListeners
-    done
-    java -Djava.awt.headless=true --patch-module java.desktop=target/java/unjw-swing.jar \
-        -cp "$work/laf" OptionalSwingLaf target/java/unjw-swing.jar
-    java -Djava.awt.headless=true --patch-module java.desktop=target/java/unjw-swing.jar \
+    swing=target/java/unjw-swing.jar
+    javac -d "$work/laf" tests/fixtures/{OptionalSwingDependencies,OptionalSwingLaf,OptionalSwingListeners,OptionalSwingDialogs,OptionalSwingKeys,OptionalSwingRegressions}.java
+    jdeps -verbose:class -filter:none "$swing" | java -cp "$work/laf" OptionalSwingDependencies "$swing"
+    javac --patch-module java.desktop="$swing:tests/fixtures/swing-host" \
+        -d "$work/host" tests/fixtures/swing-host/SwingHost.java
+    host=(--patch-module java.desktop="$swing:$work/host" -cp "$work/laf" javax.swing.SwingHost)
+    java -Djava.awt.headless=true --patch-module java.desktop=target/java/unjw-swing-models.jar \
+        -cp "$work/laf" OptionalSwingListeners
+    java -Djava.awt.headless=true "${host[@]}" OptionalSwingListeners
+    java -Djava.awt.headless=true "${host[@]}" OptionalSwingLaf "$swing"
+    java -Djava.awt.headless=true \
         --add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/javax.swing.text=ALL-UNNAMED \
         --add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED --add-opens java.desktop/javax.swing.plaf.basic=ALL-UNNAMED \
-        -cp "$work/laf" OptionalSwingRegressions
-    java -Djava.awt.headless=true -Dfile.encoding=UTF-16 --patch-module java.desktop=target/java/unjw-swing.jar \
-        -cp "$work/laf" OptionalSwingRegressions ascii-css
+        "${host[@]}" OptionalSwingRegressions
+    java -Djava.awt.headless=true -Dfile.encoding=UTF-16 "${host[@]}" OptionalSwingRegressions ascii-css
     if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
-        xvfb-run -a java -Djava.awt.headless=false --patch-module java.desktop=target/java/unjw-swing.jar \
-            -cp "$work/laf" OptionalSwingDialogs
-        xvfb-run -a java -Djava.awt.headless=false --patch-module java.desktop=target/java/unjw-swing.jar \
-            -cp "$work/laf" OptionalSwingKeys
+        timeout 90s xvfb-run -a java -Djava.awt.headless=false "${host[@]}" OptionalSwingDialogs
+        timeout 90s xvfb-run -a java -Djava.awt.headless=false "${host[@]}" OptionalSwingKeys
     fi
     make_app OptionalSwing swing-models
     java -jar "$work/OptionalSwing.jar" >"$work/reference"

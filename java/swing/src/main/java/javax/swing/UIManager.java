@@ -50,12 +50,10 @@ import java.util.StringTokenizer;
 import java.util.Vector;
 import java.util.Locale;
 
-import sun.awt.OSInfo;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 import java.util.HashMap;
 import java.util.Objects;
-import sun.awt.AppContext;
-import sun.awt.AWTAccessor;
+import javax.swing.internal.SwingContext;
 
 
 /**
@@ -177,7 +175,7 @@ public class UIManager implements Serializable
      * This class defines the state managed by the <code>UIManager</code>.  For
      * Swing applications the fields in this class could just as well
      * be static members of <code>UIManager</code> however we give them
-     * "AppContext"
+     * "SwingContext"
      * scope instead so that applets (and potentially multiple lightweight
      * applications running in a single VM) have their own state. For example,
      * an applet can alter its look and feel, see <code>setLookAndFeel</code>.
@@ -206,7 +204,7 @@ public class UIManager implements Serializable
 
         /**
          * Returns the SwingPropertyChangeSupport for the current
-         * AppContext.  If <code>create</code> is a true, a non-null
+         * SwingContext.  If <code>create</code> is a true, a non-null
          * <code>SwingPropertyChangeSupport</code> will be returned, if
          * <code>create</code> is false and this has not been invoked
          * with true, null will be returned.
@@ -364,16 +362,10 @@ public class UIManager implements Serializable
     private static LookAndFeelInfo[] installedLAFs;
 
     static {
-        ArrayList<LookAndFeelInfo> iLAFs = new ArrayList<LookAndFeelInfo>(4);
-        iLAFs.add(new LookAndFeelInfo(
-                      "Metal", "javax.swing.plaf.metal.MetalLookAndFeel"));
-        iLAFs.add(new LookAndFeelInfo(
-                      "Nimbus", "javax.swing.plaf.nimbus.NimbusLookAndFeel"));
-        iLAFs.add(new LookAndFeelInfo("CDE/Motif",
-                  "com.sun.java.swing.plaf.motif.MotifLookAndFeel"));
-
-        // unjw packages only platform-independent look and feels.
-        installedLAFs = iLAFs.toArray(new LookAndFeelInfo[iLAFs.size()]);
+        installedLAFs = new LookAndFeelInfo[] {
+            new LookAndFeelInfo("Metal", "javax.swing.plaf.metal.MetalLookAndFeel"),
+            new LookAndFeelInfo("Nimbus", "javax.swing.plaf.nimbus.NimbusLookAndFeel")
+        };
     }
 
 
@@ -495,10 +487,6 @@ public class UIManager implements Serializable
             throws UnsupportedLookAndFeelException {
         Objects.requireNonNull(name);
 
-        if ("GTK look and feel".equals(name)) {
-            name = "GTK+";
-        }
-
         try {
             for (LookAndFeelInfo info : installedLAFs) {
                 if (info.getName().equals(name)) {
@@ -559,7 +547,7 @@ public class UIManager implements Serializable
 
         lafState.lookAndFeel = newLookAndFeel;
         if (newLookAndFeel != null) {
-            sun.swing.DefaultLookup.setDefaultLookup(null);
+            javax.swing.internal.DefaultLookup.setDefaultLookup(null);
             newLookAndFeel.initialize();
             lafState.setLookAndFeelDefaults(newLookAndFeel.getDefaults());
         }
@@ -1232,7 +1220,7 @@ public class UIManager implements Serializable
         else {
             final Properties props = new Properties();
 
-            if (OSInfo.getOSType() == OSInfo.OSType.MACOSX) {
+            if (System.getProperty("os.name", "").startsWith("Mac")) {
                 props.put(defaultLAFKey, getSystemLookAndFeelClassName());
             }
 
@@ -1286,8 +1274,8 @@ public class UIManager implements Serializable
         }
 
         /* Create a vector that contains the value of the swing.installedlafs
-         * property.  For example given "swing.installedlafs=motif,windows"
-         * lafs = {"motif", "windows"}.
+         * property.  For example given "swing.installedlafs=metal,nimbus"
+         * lafs = {"metal", "nimbus"}.
          */
         ArrayList<String> lafs = new ArrayList<String>();
         StringTokenizer st = new StringTokenizer(ilafsString, ",", false);
@@ -1330,12 +1318,12 @@ public class UIManager implements Serializable
             return;
         }
 
-        // Try to get default LAF from system property, then from AppContext
+        // Try to get default LAF from system property, then from SwingContext
         // (6653395), then use cross-platform one by default.
         String lafName = null;
         @SuppressWarnings("unchecked")
         HashMap<Object, String> lafData =
-                (HashMap) AppContext.getAppContext().remove("swing.lafdata");
+                (HashMap) SwingContext.current().remove("swing.lafdata");
         if (lafData != null) {
             lafName = lafData.remove("defaultlaf");
         }
@@ -1350,7 +1338,7 @@ public class UIManager implements Serializable
             throw new Error("Cannot load " + lafName);
         }
 
-        // Set any properties passed through AppContext (6653395).
+        // Set any properties passed through SwingContext (6653395).
         if (lafData != null) {
             for (Object key: lafData.keySet()) {
                 UIManager.put(key, lafData.get(key));
@@ -1415,7 +1403,7 @@ public class UIManager implements Serializable
 
     /*
      * This method is called before any code that depends on the
-     * <code>AppContext</code> specific LAFState object runs.  When the AppContext
+     * <code>SwingContext</code> specific LAFState object runs.  When the SwingContext
      * corresponds to a set of applets it's possible for this method
      * to be re-entered, which is why we grab a lock before calling
      * initialize().
@@ -1462,11 +1450,6 @@ public class UIManager implements Serializable
         initializeAuxiliaryLAFs(swingProps);
         initializeInstalledLAFs(swingProps);
 
-        // Install Swing's PaintEventDispatcher
-        if (RepaintManager.HANDLE_TOP_LEVEL_PAINT) {
-            sun.awt.PaintEventDispatcher.setPaintEventDispatcher(
-                                        new SwingPaintEventDispatcher());
-        }
         // Install a hook that will be invoked if no one consumes the
         // KeyEvent.  If the source isn't a JComponent this will process
         // key bindings, if the source is a JComponent it implies that
@@ -1489,7 +1472,5 @@ public class UIManager implements Serializable
                         return false;
                     }
                 });
-        AWTAccessor.getComponentAccessor().
-            setRequestFocusController(JComponent.focusController);
     }
 }

@@ -33,8 +33,8 @@ import java.awt.Color;
 import java.awt.Rectangle;
 
 import java.io.Serializable;
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * The standard class for rendering (displaying) individual cells

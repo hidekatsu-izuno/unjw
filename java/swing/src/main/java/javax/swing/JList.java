@@ -74,13 +74,11 @@ import javax.swing.event.ListSelectionListener;
 import javax.swing.plaf.ListUI;
 import javax.swing.text.Position;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
-import sun.swing.SwingUtilities2;
-import sun.swing.SwingUtilities2.Section;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2.Section;
 
-import static sun.swing.SwingUtilities2.Section.LEADING;
-import static sun.swing.SwingUtilities2.Section.TRAILING;
+import static javax.swing.internal.SwingUtilities2.Section.LEADING;
+import static javax.swing.internal.SwingUtilities2.Section.TRAILING;
 
 /**
  * A component that displays a list of objects and allows the user to select
@@ -1588,10 +1586,6 @@ public class JList<E> extends JComponent implements Scrollable, Accessible
                                               event.getClickCount(),
                                               event.isPopupTrigger(),
                                               MouseEvent.NOBUTTON);
-                    MouseEventAccessor meAccessor =
-                        AWTAccessor.getMouseEventAccessor();
-                    meAccessor.setCausedByTouchEvent(newEvent,
-                        meAccessor.isCausedByTouchEvent(event));
 
                     String tip = ((JComponent)rComponent).getToolTipText(
                                               newEvent);

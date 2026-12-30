@@ -101,10 +101,9 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import javax.swing.tree.VariableHeightLayoutCache;
 
-import sun.awt.AWTAccessor;
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 /**
  * The basic L&amp;F for a hierarchical data structure.
@@ -2570,7 +2569,8 @@ public class BasicTreeUI extends TreeUI
                                            nodeBounds.width,
                                            nodeBounds.height);
                 editingPath = path;
-                AWTAccessor.getComponentAccessor().revalidateSynchronously(editingComponent);
+                editingComponent.invalidate();
+                editingComponent.validate();
                 editingComponent.repaint();
                 if(cellEditor.shouldSelectCell(event)) {
                     stopEditingInCompleteEditing = false;

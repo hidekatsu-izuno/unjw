@@ -20,7 +20,8 @@ fn escape(value: &str) -> Option<String> {
     Some(result)
 }
 
-pub(super) fn names(class: &str, method: &str, descriptor: &str) -> Option<[String; 2]> {
+/// Short and long JNI names in the order used for native method resolution.
+pub fn names(class: &str, method: &str, descriptor: &str) -> Option<[String; 2]> {
     let short = format!("Java_{}_{}", escape(class)?, escape(method)?);
     let (params, _) = descriptor.strip_prefix('(')?.split_once(')')?;
     let long = format!("{short}__{}", escape(params)?);
@@ -77,8 +78,11 @@ fn token(identity: &'static u8) -> jobject {
 fn set_version(release: i32) {
     VERSION.set(match release {
         ..=8 => JNI_VERSION_1_8,
-        9..=18 => JNI_VERSION_10,
-        19..=23 => JNI_VERSION_21,
+        9 => JNI_VERSION_9,
+        10..=18 => JNI_VERSION_10,
+        19 => JNI_VERSION_19,
+        20 => JNI_VERSION_20,
+        21..=23 => JNI_VERSION_21,
         _ => JNI_VERSION_24,
     });
 }

@@ -30,7 +30,7 @@ import java.beans.*;
 import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.plaf.basic.*;
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 /**
  * Provides the Synth L&amp;F UI delegate for

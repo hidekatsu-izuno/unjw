@@ -653,6 +653,19 @@ fn emits_intersection_casts_and_validates_their_bounds() {
             &ClassPath::with_platform(release),
         )
     };
+    compile(r#"
+        static class Base { int n() { return 1; } }
+        abstract static class A extends Base implements Left, Right {}
+        abstract static class B extends Base implements Left, Right {}
+        static <T> T pick(T a, T b) { return a; }
+        static class Holder<T extends Base & Right> {
+            T item;
+            int sum() { return item.n() + item.b(); }
+        }
+        int use(A a, B b) {
+            return pick(a, b).n() + pick(a, b).a() + pick(a, b).b();
+        }
+    "#).unwrap();
     let output = compile(
         r#"
         static int cast(Object value) {
@@ -2300,6 +2313,9 @@ fn compiles_resource_cleanup_with_suppression_and_final_bindings() {
         static class Resource implements AutoCloseable {
             public void close() { throw new IllegalStateException(); }
         }
+        static <T extends Readable & AutoCloseable> void use(T input) throws Exception {
+            try (T value = input) {}
+        }
         static final Resource SHARED = new Resource();
         static class Holder { final Resource resource = new Resource(); }
         static int run(boolean fail) {
@@ -2409,6 +2425,25 @@ fn compiles_and_checks_declared_checked_exceptions() {
         .unwrap();
     assert_eq!(forward.exceptions, ["java/lang/Exception"]);
     assert!(forward.signature.as_deref().unwrap().ends_with("^TE;"));
+
+    let inherited = r#"class Example {
+        static class First extends Exception {}
+        static class Shared extends Exception {}
+        static class Last extends Exception {}
+        interface A { Object call() throws First, Shared; }
+        interface B { String call() throws Shared, Last; }
+        interface Both extends A, B {}
+        static abstract class Base { public abstract void run() throws First, Shared; }
+        interface Task { void run() throws Shared, Last; }
+        static abstract class Derived extends Base implements Task {
+            void check() throws Shared { run(); }
+        }
+        static String checked(Both b) throws Shared { return b.call(); }
+    }"#;
+    compile_test(inherited).unwrap();
+    let error = compile_test(&inherited.replace("throws Shared { return", "{ return"))
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("Example$Shared"), "{error:#}");
 
     for (body, diagnostic) in [
         (
@@ -3561,6 +3596,18 @@ fn instantiates_generic_calls_and_rejects_an_incompatible_bound() {
             &class_path,
         )
     };
+    compile_text(r#"class Example {
+        interface Left { void left(); }
+        interface Right { void right(); }
+        interface Box<T extends Left> { T get(); }
+        interface Items<T extends Number> extends java.util.List<T> {}
+        static void read(Box<? extends Right> box, Box<?> any, Items<? super Integer> items) {
+            box.get().left();
+            box.get().right();
+            any.get().left();
+            Number value = items.get(0);
+        }
+    }"#).unwrap();
     let classes = compile_text(
         r#"class Example {
              <T extends Number> Example(T value) {}
@@ -3684,6 +3731,34 @@ fn infers_assignment_target_types_after_overload_selection() {
 }
 
 #[test]
+fn distinguishes_concrete_generic_formals_in_lambda_overloads() {
+    let release = JavaVersion::Java25;
+    let classpath = ClassPath::with_platform(release);
+    let compile_call = |argument: &str| {
+        let text = format!(r#"
+            import java.util.concurrent.Callable;
+            class Example {{
+                static String choose(Integer i, Callable<Integer> f) {{ return ""; }}
+                static String choose(String s, Callable<String> f) {{ return ""; }}
+                String test() {{ return choose(null, {argument}); }}
+            }}
+        "#);
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &classpath,
+        )
+    };
+    compile_call("(Callable<String>) null").unwrap();
+    compile_call("() -> choose(null, (Callable<String>) null)").unwrap();
+    assert!(compile_call("(Callable<Long>) null").is_err());
+    assert!(compile_call("null").is_err());
+}
+
+#[test]
 fn attributes_nested_invocations_in_each_overload_context() {
     let release = JavaVersion::Java8;
     let class_path = ClassPath::with_platform(release);
@@ -3697,6 +3772,14 @@ fn attributes_nested_invocations_in_each_overload_context() {
             &class_path,
         )
     };
+    let lambda = r#"import java.util.List;
+        class Example {
+            interface Transform<T> { T apply(T input); }
+            static <T> List<T> map(Transform<T> transform) { return null; }
+            List<String> result() { return map(x -> x.trim()); }
+        }"#;
+    compile_text(lambda).unwrap();
+    assert!(compile_text(&lambda.replace("x.trim()", "x.length()")).is_err());
     let classes = compile_text(
         r#"import java.util.*;
         class Example {

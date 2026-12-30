@@ -53,8 +53,8 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.ProgressBarUI;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeEvent;
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * A Basic L&amp;F implementation of ProgressBarUI.

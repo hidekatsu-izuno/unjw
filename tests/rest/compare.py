@@ -392,7 +392,7 @@ if modules and modules[0] in ("--validation-hierarchy", "--validation-hierarchy-
     for route, status in [
         ("parent", 400), ("parent?q=ok", 200), ("inherited", 500),
         ("contract-off", 200), ("generic", 400), ("generic?q=ok", 200),
-        ("forwarded", 500),
+        ("empty", 200), ("explicit", 400), ("forwarded", 500),
         ("defaults", 400 if defaults else 200), ("invalid?q=ok", 500),
     ]:
         status = status if enabled else 200

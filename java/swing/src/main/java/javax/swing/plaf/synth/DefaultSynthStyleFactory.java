@@ -29,8 +29,8 @@ import javax.swing.plaf.FontUIResource;
 import java.awt.Font;
 import java.util.*;
 import java.util.regex.*;
-import sun.swing.plaf.synth.*;
-import sun.swing.BakedArrayList;
+import javax.swing.internal.plaf.synth.*;
+import javax.swing.internal.BakedArrayList;
 
 /**
  * Factory used for obtaining styles. Supports associating a style based on

@@ -25,7 +25,7 @@
 
 package javax.swing.plaf.synth;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import javax.swing.*;
 import java.awt.*;

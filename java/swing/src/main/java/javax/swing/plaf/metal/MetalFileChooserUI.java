@@ -35,13 +35,11 @@ import java.awt.*;
 import java.awt.event.*;
 import java.beans.*;
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.*;
 import javax.accessibility.*;
 
-import sun.awt.shell.ShellFolder;
-import sun.swing.*;
+import javax.swing.internal.*;
 
 /**
  * Metal L&amp;F implementation of a FileChooser.
@@ -1052,7 +1050,7 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
             directories.clear();
 
             File[] baseFolders = (useShellFolder)
-                    ? (File[]) ShellFolder.get("fileChooserComboBoxFolders")
+                    ? fsv.getChooserComboBoxFiles()
                     : fsv.getRoots();
             directories.addAll(Arrays.asList(baseFolders));
 
@@ -1061,41 +1059,36 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
             // for example /foo/bar/ becomes /foo/bar
             File canonical;
             try {
-                canonical = ShellFolder.getNormalizedFile(directory);
+                canonical = directory.getCanonicalFile();
             } catch (IOException e) {
                 // Maybe drive is not ready. Can't abort here.
                 canonical = directory;
             }
 
             // create File instances of each directory leading up to the top
-            try {
-                File sf = useShellFolder ? ShellFolder.getShellFolder(canonical)
-                                         : canonical;
-                File f = sf;
-                ArrayList<File> path = new ArrayList<File>(10);
-                do {
-                    path.add(f);
-                    if (directories.contains(f)) break;
-                    f = useShellFolder ? f.getParentFile() : fsv.getParentDirectory(f);
-                } while (f != null && !path.contains(f));
+            File sf = canonical;
+            File f = sf;
+            ArrayList<File> path = new ArrayList<File>(10);
+            do {
+                path.add(f);
+                if (directories.contains(f)) break;
+                f = useShellFolder ? f.getParentFile() : fsv.getParentDirectory(f);
+            } while (f != null && !path.contains(f));
 
-                int pathCount = path.size();
-                // Insert chain at appropriate place in vector
-                for (int i = 0; i < pathCount; i++) {
-                    f = path.get(i);
-                    if (directories.contains(f)) {
-                        int topIndex = directories.indexOf(f);
-                        for (int j = i-1; j >= 0; j--) {
-                            directories.insertElementAt(path.get(j), topIndex+i-j);
-                        }
-                        break;
+            int pathCount = path.size();
+            // Insert chain at appropriate place in vector
+            for (int i = 0; i < pathCount; i++) {
+                f = path.get(i);
+                if (directories.contains(f)) {
+                    int topIndex = directories.indexOf(f);
+                    for (int j = i-1; j >= 0; j--) {
+                        directories.insertElementAt(path.get(j), topIndex+i-j);
                     }
+                    break;
                 }
-                calculateDepths(useShellFolder);
-                setSelectedItem(sf);
-            } catch (FileNotFoundException ex) {
-                calculateDepths(useShellFolder);
             }
+            calculateDepths(useShellFolder);
+            setSelectedItem(sf);
         }
 
         private void calculateDepths(boolean useShellFolder) {

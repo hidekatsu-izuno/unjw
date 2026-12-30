@@ -88,6 +88,7 @@ impl Kind {
                         Some(
                             Builtin::Collections(
                                 Collection::EmptyList
+                                    | Collection::SynchronizedList
                                     | Collection::UnmodifiableList
                                     | Collection::CollSer
                                     | Collection::EmptyNavigableMap
@@ -143,6 +144,7 @@ impl Kind {
                         Some(Builtin::Collections(
                             Collection::ImmutableMap1
                                 | Collection::ImmutableMapN
+                                | Collection::SynchronizedRandomAccessList
                                 | Collection::UnmodifiableRandomAccessList
                         ))
                     );

@@ -34,8 +34,8 @@ import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.synth.SynthListUI;
 
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * Renders an item in a list.

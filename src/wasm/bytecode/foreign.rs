@@ -7,6 +7,8 @@ mod arena;
 mod array_copy;
 mod cleanup;
 mod descriptor;
+#[cfg(feature = "native-access")]
+pub(super) mod downcall;
 mod linkage;
 mod descriptor_text;
 mod descriptor_type;
@@ -194,6 +196,8 @@ impl Class {
             AddressImpl => &[ValType::I64, ValType::I32, PAYLOAD, PAYLOAD],
             CleanupEntry => &[PAYLOAD; 3],
             OptionImpl => &[ValType::I32; 2],
+            #[cfg(feature = "native-access")]
+            EmptyLookup => &[ValType::I32, PAYLOAD],
             LookupChain => &[PAYLOAD; 2],
             SegmentSplit => elements::FIELDS,
             LiveEntry | AddressEntry => &[PAYLOAD, PAYLOAD],

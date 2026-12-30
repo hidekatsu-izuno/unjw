@@ -91,8 +91,8 @@ import javax.swing.text.View;
 import javax.swing.text.ViewFactory;
 import javax.swing.text.html.parser.ParserDelegator;
 
-import sun.swing.SwingAccessor;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingAccessor;
+import javax.swing.internal.SwingContext;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 
@@ -439,9 +439,9 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
      */
     public void setStyleSheet(StyleSheet s) {
         if (s == null) {
-            AppContext.getAppContext().remove(DEFAULT_STYLES_KEY);
+            SwingContext.current().remove(DEFAULT_STYLES_KEY);
         } else {
-            AppContext.getAppContext().put(DEFAULT_STYLES_KEY, s);
+            SwingContext.current().put(DEFAULT_STYLES_KEY, s);
         }
     }
 
@@ -454,7 +454,7 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
      * @return the StyleSheet
      */
     public StyleSheet getStyleSheet() {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         StyleSheet defaultStyles = (StyleSheet) appContext.get(DEFAULT_STYLES_KEY);
 
         if (defaultStyles == null) {

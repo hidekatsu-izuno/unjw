@@ -29,8 +29,8 @@ import java.awt.*;
 import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.text.View;
-import sun.swing.SwingUtilities2;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingContext;
 
 /**
  * RadioButtonUI implementation for BasicRadioButtonUI
@@ -66,7 +66,7 @@ public class BasicRadioButtonUI extends BasicToggleButtonUI
      * @return an instance of {@code BasicRadioButtonUI}
      */
     public static ComponentUI createUI(JComponent b) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         BasicRadioButtonUI radioButtonUI =
                 (BasicRadioButtonUI) appContext.get(BASIC_RADIO_BUTTON_UI_KEY);
         if (radioButtonUI == null) {

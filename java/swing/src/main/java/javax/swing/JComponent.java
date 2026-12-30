@@ -96,10 +96,7 @@ import javax.swing.event.AncestorListener;
 import javax.swing.event.EventListenerList;
 import javax.swing.plaf.ComponentUI;
 
-import sun.awt.AWTAccessor;
-import sun.awt.SunToolkit;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 import static javax.swing.ClientPropertyKey.JComponent_ANCESTOR_NOTIFIER;
 import static javax.swing.ClientPropertyKey.JComponent_INPUT_VERIFIER;
@@ -269,9 +266,9 @@ public abstract class JComponent extends Container implements Serializable,
     static boolean DEBUG_GRAPHICS_LOADED;
 
     /**
-     * Key used to look up a value from the AppContext to determine the
+     * Key used to look up a value from the SwingContext to determine the
      * JComponent the InputVerifier is running for. That is, if
-     * AppContext.get(INPUT_VERIFIER_SOURCE_KEY) returns non-null, it
+     * SwingContext.get(INPUT_VERIFIER_SOURCE_KEY) returns non-null, it
      * indicates the EDT is calling into the InputVerifier from the
      * returned component.
      */
@@ -421,7 +418,7 @@ public abstract class JComponent extends Container implements Serializable,
     /** ActionMap. */
     private ActionMap actionMap;
 
-    /** Key used to store the default locale in an AppContext **/
+    /** Key used to store the default locale in a SwingContext **/
     private static final String defaultLocale = "JComponent.defaultLocale";
 
     private static Component componentObtainingGraphicsFrom;
@@ -433,21 +430,6 @@ public abstract class JComponent extends Container implements Serializable,
      */
     private transient Object aaHint;
     private transient Object lcdRenderingHint;
-
-    static {
-        SwingAccessor.setJComponentAccessor(new SwingAccessor.JComponentAccessor() {
-
-            @Override
-            public boolean getFlag(JComponent comp, int aFlag) {
-                return comp.getFlag(aFlag);
-            }
-
-            @Override
-            public void compWriteObjectNotify(JComponent comp) {
-                comp.compWriteObjectNotify();
-            }
-        });
-    }
 
     static Graphics safelyGetGraphics(Component c) {
         return safelyGetGraphics(c, SwingUtilities.getRoot(c));
@@ -1556,7 +1538,16 @@ public abstract class JComponent extends Container implements Serializable,
      * @since 1.4
      */
     public void requestFocus() {
-        super.requestFocus();
+        if (acceptsFocus()) {
+            super.requestFocus();
+        }
+    }
+
+    @Override
+    public void requestFocus(FocusEvent.Cause cause) {
+        if (acceptsFocus()) {
+            super.requestFocus(cause);
+        }
     }
 
     /**
@@ -1582,7 +1573,7 @@ public abstract class JComponent extends Container implements Serializable,
      * @since 1.4
      */
     public boolean requestFocus(boolean temporary) {
-        return super.requestFocus(temporary);
+        return acceptsFocus() && super.requestFocus(temporary);
     }
 
     /**
@@ -1603,7 +1594,12 @@ public abstract class JComponent extends Container implements Serializable,
      * @since 1.4
      */
     public boolean requestFocusInWindow() {
-        return super.requestFocusInWindow();
+        return acceptsFocus() && super.requestFocusInWindow();
+    }
+
+    @Override
+    public boolean requestFocusInWindow(FocusEvent.Cause cause) {
+        return acceptsFocus() && super.requestFocusInWindow(cause);
     }
 
     /**
@@ -1625,7 +1621,7 @@ public abstract class JComponent extends Container implements Serializable,
      * @since 1.4
      */
     protected boolean requestFocusInWindow(boolean temporary) {
-        return super.requestFocusInWindow(temporary);
+        return acceptsFocus() && super.requestFocusInWindow(temporary);
     }
 
     /**
@@ -2859,7 +2855,7 @@ public abstract class JComponent extends Container implements Serializable,
      * Returns the default locale used to initialize each JComponent's
      * locale property upon creation.
      *
-     * The default locale has "AppContext" scope so that applets (and
+     * The default locale has "SwingContext" scope so that applets (and
      * potentially multiple lightweight applications running in a single VM)
      * can have their own setting. An applet can safely alter its default
      * locale because it will have no affect on other applets (or the browser).
@@ -2886,7 +2882,7 @@ public abstract class JComponent extends Container implements Serializable,
      * Sets the default locale used to initialize each JComponent's locale
      * property upon creation.  The initial value is the VM's default locale.
      *
-     * The default locale has "AppContext" scope so that applets (and
+     * The default locale has "SwingContext" scope so that applets (and
      * potentially multiple lightweight applications running in a single VM)
      * can have their own setting. An applet can safely alter its default
      * locale because it will have no affect on other applets (or the browser).
@@ -3551,7 +3547,7 @@ public abstract class JComponent extends Container implements Serializable,
 
 
     // This class is used by the KeyboardState class to provide a single
-    // instance that can be stored in the AppContext.
+    // instance that can be stored in the SwingContext.
     static final class IntVector {
         int[] array = null;
         int count = 0;
@@ -3587,7 +3583,7 @@ public abstract class JComponent extends Container implements Serializable,
         private static final Object keyCodesKey =
             JComponent.KeyboardState.class;
 
-        // Get the array of key codes from the AppContext.
+        // Get the array of key codes from the SwingContext.
         static IntVector getKeyCodeArray() {
             IntVector iv =
                 (IntVector)SwingUtilities.appContextGet(keyCodesKey);
@@ -3665,57 +3661,32 @@ public abstract class JComponent extends Container implements Serializable,
       }
     }
 
-    static final sun.awt.RequestFocusController focusController =
-        new sun.awt.RequestFocusController() {
-            public boolean acceptRequestFocus(Component from, Component to,
-                                              boolean temporary, boolean focusedWindowChangeAllowed,
-                                              FocusEvent.Cause cause)
-            {
-                if (!(to instanceof JComponent target)) {
-                    return true;
-                }
-
-                if (!(from instanceof JComponent jFocusOwner)) {
-                    return true;
-                }
-
-                if (!target.getVerifyInputWhenFocusTarget()) {
-                    return true;
-                }
-
-                InputVerifier iv = jFocusOwner.getInputVerifier();
-
-                if (iv == null) {
-                    return true;
-                } else {
-                    Object currentSource = SwingUtilities.appContextGet(
-                            INPUT_VERIFIER_SOURCE_KEY);
-                    if (currentSource == jFocusOwner) {
-                        // We're currently calling into the InputVerifier
-                        // for this component, so allow the focus change.
-                        return true;
-                    }
-                    SwingUtilities.appContextPut(INPUT_VERIFIER_SOURCE_KEY,
-                                                 jFocusOwner);
-                    try {
-                        return iv.shouldYieldFocus(jFocusOwner, target);
-                    } finally {
-                        if (currentSource != null) {
-                            // We're already in the InputVerifier for
-                            // currentSource. By resetting the currentSource
-                            // we ensure that if the InputVerifier for
-                            // currentSource does a requestFocus, we don't
-                            // try and run the InputVerifier again.
-                            SwingUtilities.appContextPut(
-                                INPUT_VERIFIER_SOURCE_KEY, currentSource);
-                        } else {
-                            SwingUtilities.appContextRemove(
-                                INPUT_VERIFIER_SOURCE_KEY);
-                        }
-                    }
-                }
+    // Check the verifier before handing a Swing focus request to AWT.
+    private boolean acceptsFocus() {
+        if (!getVerifyInputWhenFocusTarget()) {
+            return true;
+        }
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                .getPermanentFocusOwner();
+        if (!(owner instanceof JComponent source) || source == this) {
+            return true;
+        }
+        InputVerifier verifier = source.getInputVerifier();
+        Object previous = SwingUtilities.appContextGet(INPUT_VERIFIER_SOURCE_KEY);
+        if (verifier == null || previous == source) {
+            return true;
+        }
+        SwingUtilities.appContextPut(INPUT_VERIFIER_SOURCE_KEY, source);
+        try {
+            return verifier.shouldYieldFocus(source, this);
+        } finally {
+            if (previous == null) {
+                SwingUtilities.appContextRemove(INPUT_VERIFIER_SOURCE_KEY);
+            } else {
+                SwingUtilities.appContextPut(INPUT_VERIFIER_SOURCE_KEY, previous);
             }
-        };
+        }
+    }
 
     /*
      * --- Accessibility Support ---
@@ -4385,9 +4356,7 @@ public abstract class JComponent extends Container implements Serializable,
      * @return true if this component is lightweight
      */
     public static boolean isLightweightComponent(Component c) {
-        // TODO we cannot call c.isLightweight() because it is incorrectly
-        // overridden in DelegateContainer on osx.
-        return AWTAccessor.getComponentAccessor().isLightweight(c);
+        return c.isLightweight();
     }
 
 
@@ -4999,7 +4968,7 @@ public abstract class JComponent extends Container implements Serializable,
      * @see RepaintManager#addDirtyRegion
      */
     public void repaint(long tm, int x, int y, int width, int height) {
-        RepaintManager.currentManager(SunToolkit.targetToAppContext(this))
+        RepaintManager.currentManager(this)
                       .addDirtyRegion(this, x, y, width, height);
     }
 
@@ -5054,7 +5023,7 @@ public abstract class JComponent extends Container implements Serializable,
             // which was causing some people grief.
             return;
         }
-        if (SunToolkit.isDispatchThreadForAppContext(this)) {
+        if (SwingUtilities.isEventDispatchThread()) {
             invalidate();
             RepaintManager.currentManager(this).addInvalidComponent(this);
         }
@@ -5065,7 +5034,7 @@ public abstract class JComponent extends Container implements Serializable,
             if (revalidateRunnableScheduled.getAndSet(true)) {
                 return;
             }
-            SunToolkit.executeOnEventHandlerThread(this, () -> {
+            SwingUtilities.invokeLater(() -> {
                 revalidateRunnableScheduled.set(false);
                 revalidate();
             });
@@ -5506,7 +5475,7 @@ public abstract class JComponent extends Container implements Serializable,
             flags &= ~(1 << aFlag);
         }
     }
-    private boolean getFlag(int aFlag) {
+    final boolean getFlag(int aFlag) {
         int mask = (1 << aFlag);
         return ((flags & mask) == mask);
     }

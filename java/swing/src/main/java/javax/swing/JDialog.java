@@ -102,7 +102,7 @@ public class JDialog extends Dialog implements WindowConstants,
                                TransferHandler.HasGetTransferHandler
 {
     /**
-     * Key into the AppContext, used to check if should provide decorations
+     * Key into the SwingContext, used to check if should provide decorations
      * by default.
      */
     private static final Object defaultLookAndFeelDecoratedKey =
@@ -651,7 +651,8 @@ public class JDialog extends Dialog implements WindowConstants,
                 getRootPane().setWindowDecorationStyle(JRootPane.PLAIN_DIALOG);
             }
         }
-        sun.awt.SunToolkit.checkAndSetPolicy(this);
+        setFocusTraversalPolicy(java.awt.KeyboardFocusManager
+                .getCurrentKeyboardFocusManager().getDefaultFocusTraversalPolicy());
     }
 
     /**

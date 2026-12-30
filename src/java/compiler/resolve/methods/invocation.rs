@@ -50,13 +50,17 @@ impl Resolver<'_, '_> {
                 } else if candidate.diamond_signature.is_some() {
                     continue;
                 }
-            } else if types.receiver.is_some()
-                && candidate.access & STATIC == 0
-                && let Some(signature) = self
-                    .candidate_signature(&candidate)
-                    .map_err(invalid_signature)?
-                && (signature.formals.iter().any(Type::uses_type_variables)
-                    || signature.result.uses_type_variables())
+            } else if let Some(signature) = self
+                .candidate_signature(&candidate)
+                .map_err(invalid_signature)?
+                // Even a non-generic method can require a concrete parameterized
+                // type. Its erased descriptor alone cannot distinguish overloads.
+                && (signature.formals.iter().any(|ty| {
+                    ty.requires_signature() && !ty.uses_type_variables()
+                }) || (types.receiver.is_some()
+                    && candidate.access & STATIC == 0
+                    && (signature.formals.iter().any(Type::uses_type_variables)
+                        || signature.result.uses_type_variables())))
             {
                 candidate.instantiation = self
                     .instantiate(source, &candidate, signature, &[], types)
@@ -90,12 +94,19 @@ impl Resolver<'_, '_> {
                 (parameter.name.clone(), Argument::Exact(argument.ty.clone()))
             })
             .collect::<Vec<_>>();
+        let mut captured_result = None;
         if candidate.access & STATIC == 0
             && let Some((receiver, ty)) = types.receiver
         {
             let owner = candidate.method.declaring_class;
             let (receiver, receiver_type) =
                 self.intersection_member_bound(source, (receiver, Some(ty)), owner);
+            if let Type::Variable(name) = &method.result
+                && !method.parameters.iter().any(|p| &p.name == name)
+            {
+                captured_result =
+                    self.captured_result(source, receiver, receiver_type, owner, name)?;
+            }
             let owner_bindings = self.member_type_bindings(receiver, receiver_type, owner)?;
             // Method type variables shadow identically named class type variables.
             bindings.extend(owner_bindings);
@@ -157,7 +168,7 @@ impl Resolver<'_, '_> {
             .iter()
             .map(|ty| ty.substitute(&bindings))
             .collect::<Vec<_>>();
-        let result = method.result.substitute(&bindings);
+        let result = captured_result.or_else(|| method.result.substitute(&bindings));
         let mut descriptor = String::from("(");
         for (ty, erased) in formals.iter().zip(erased_formals) {
             if let Some(ty) = ty {
@@ -549,42 +560,64 @@ impl Resolver<'_, '_> {
             )));
         }
 
-        if let (
-            Type::Class {
-                name: left_name,
-                arguments: left_arguments,
-                ..
-            },
-            Type::Class {
-                name: right_name,
-                arguments: right_arguments,
-                ..
-            },
-        ) = (left, right)
-            && let (Some(left), Some(right)) = (
-                self.class_from_descriptor(source, left_name),
-                self.class_from_descriptor(source, right_name),
-            )
-        {
-            let mut ancestor: Option<Class> = Some(left);
-            let mut visited = std::collections::HashSet::new();
-            while let Some(current) = ancestor.filter(|class| visited.insert(*class)) {
-                if !self.is_interface_class(current)
-                    && let Some(left) = self.project_arguments(left, left_arguments, current)?
-                    && let Some(right) = self.project_arguments(right, right_arguments, current)?
-                    && left == right
-                {
-                    return Ok(Type::Class {
-                        owner: None,
-                        name: self.binary_name(current).replace('.', "/"),
-                        arguments: left,
-                    });
+        // JLS 4.10.4: retain minimal common supertypes, including
+        // unrelated interfaces. A previous pair may already be an intersection.
+        let projected = |ty: &Type| -> anyhow::Result<Vec<(Class, Vec<Argument>)>> {
+            let bounds = match ty {
+                Type::Intersection(bounds) => bounds.as_slice(),
+                other => std::slice::from_ref(other),
+            };
+            let mut seen = std::collections::HashSet::new();
+            let mut types = Vec::new();
+            for bound in bounds {
+                let Type::Class {
+                    name, arguments, ..
+                } = bound
+                else {
+                    continue;
+                };
+                let Some(class) = self.class_from_descriptor(source, name) else {
+                    continue;
+                };
+                for &(parent, _) in self.method_owners(class).iter() {
+                    if seen.insert(parent)
+                        && let Some(args) = self.project_arguments(class, arguments, parent)?
+                    {
+                        types.push((parent, args));
+                    }
                 }
-                ancestor = self
-                    .direct_supertypes(current)
-                    .into_iter()
-                    .find(|&class| !self.is_interface_class(class));
             }
+            Ok(types)
+        };
+        let right = projected(right)?;
+        let common: Vec<_> = projected(left)?
+            .into_iter()
+            .filter(|entry| right.contains(entry))
+            .collect();
+        let mut minimal: Vec<_> = common
+            .iter()
+            .filter(|(parent, _)| {
+                !common.iter().any(|(other, _)| {
+                    other != parent
+                        && (self.is_subclass(*other, *parent)
+                            || self.binary_name(*parent) == "java.lang.Object")
+                })
+            })
+            .collect();
+        minimal.sort_by_key(|(class, _)| self.is_interface_class(*class));
+        let mut bounds: Vec<_> = minimal
+            .into_iter()
+            .map(|(class, arguments)| Type::Class {
+                owner: None,
+                name: self.binary_name(*class).replace('.', "/"),
+                arguments: arguments.clone(),
+            })
+            .collect();
+        if bounds.len() > 1 {
+            return Ok(Type::Intersection(bounds));
+        }
+        if let Some(bound) = bounds.pop() {
+            return Ok(bound);
         }
         Ok(Type::class("java/lang/Object"))
     }

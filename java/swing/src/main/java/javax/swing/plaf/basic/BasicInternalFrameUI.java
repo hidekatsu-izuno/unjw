@@ -31,8 +31,8 @@ import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.event.*;
 import java.beans.*;
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 
 /**
  * A basic L&amp;F implementation of JInternalFrame.

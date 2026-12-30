@@ -3,7 +3,7 @@
 use super::index::{CONVERT, CONVERT_LIST, CURRENT, PREFIX, VALID, flatten};
 use super::*;
 use crate::java::classfile::{
-    ClassFile, TypeAnnotationTarget as Target, TypePathStep as Step,
+    ClassFile, TypeAnnotation, TypeAnnotationTarget as Target, TypePathStep as Step,
     signatures::{self, Argument, Type},
 };
 
@@ -11,6 +11,8 @@ use crate::java::classfile::{
 pub(super) struct TargetRules<T = index::Rule> {
     pub steps: Vec<(String, u8)>,
     pub ty: String,
+    // Erasure determines metadata. All bounds participate in validator selection.
+    pub additional_bounds: Box<[String]>,
     pub arguments: Vec<String>,
     pub constraints: Vec<T>,
 }
@@ -107,7 +109,44 @@ pub(super) fn read_type(argument: &Argument) -> &Type {
     }
 }
 
-pub(super) fn element_descriptor(
+fn variable_bounds<'a>(
+    variable: &str,
+    scope: &'a Scope<'_>,
+    method: &'a [signatures::TypeParameter],
+) -> &'a [Type] {
+    let mut name = variable;
+    // Once a declaration is found, resolve its own bound in that scope
+    // or farther out. Inner names must not shadow an outer bound.
+    for declarations in std::iter::once(method).chain(scope.parameters.iter().map(Vec::as_slice)) {
+        let mut remaining = declarations.len();
+        while let Some(parameter) = declarations.iter().find(|p| p.name == name) {
+            if remaining == 0 {
+                return &[];
+            }
+            remaining -= 1;
+            match parameter.bounds.first() {
+                Some(Type::Variable(next)) => name = next,
+                _ => return &parameter.bounds,
+            }
+        }
+    }
+    &[]
+}
+
+pub(super) fn element_type(
+    ty: &Type,
+    scope: &Scope<'_>,
+    method: &[signatures::TypeParameter],
+) -> (String, Box<[String]>) {
+    if let Type::Variable(name) = ty
+        && let Some((first, rest)) = variable_bounds(name, scope, method).split_first()
+    {
+        return (descriptor(first), rest.iter().map(descriptor).collect());
+    }
+    (element_descriptor(ty, scope, method), Box::default())
+}
+
+fn element_descriptor(
     ty: &Type,
     scope: &Scope<'_>,
     method: &[signatures::TypeParameter],
@@ -118,25 +157,10 @@ pub(super) fn element_descriptor(
         arrays += 1;
         element = component;
     }
-    let Type::Variable(variable) = element else {
-        return descriptor(ty);
-    };
-    let mut name = variable.as_str();
-    // Once a declaration is found, resolve its own bound in that scope
-    // or farther out. Inner names must not shadow an outer bound.
-    for declarations in std::iter::once(method).chain(scope.parameters.iter().map(Vec::as_slice)) {
-        let mut remaining = declarations.len();
-        while let Some(parameter) = declarations.iter().find(|p| p.name == name) {
-            if remaining == 0 {
-                return descriptor(ty);
-            }
-            remaining -= 1;
-            match parameter.bounds.first() {
-                Some(Type::Variable(next)) => name = next,
-                Some(bound) => return "[".repeat(arrays) + &descriptor(bound),
-                None => return descriptor(ty),
-            }
-        }
+    if let Type::Variable(name) = element
+        && let Some(first) = variable_bounds(name, scope, method).first()
+    {
+        return "[".repeat(arrays) + &descriptor(first);
     }
     descriptor(ty)
 }
@@ -165,101 +189,142 @@ pub(super) fn extract(
     signature: Option<&str>,
     getter: bool,
 ) -> Result<Vec<TargetRules>> {
-    extract_at(
-        custom,
-        scope,
-        bytes,
-        signature,
-        if getter {
-            Target::Return
-        } else {
-            Target::Field
-        },
-    )
-}
-
-pub(super) fn extract_at(
-    custom: &custom::Registry,
-    scope: &Scope<'_>,
-    bytes: Option<&[u8]>,
-    signature: Option<&str>,
-    target: Target,
-) -> Result<Vec<TargetRules>> {
-    let mut targets: Vec<TargetRules> = Vec::new();
-    let Some(signature) = signature else {
+    let mut targets = Vec::new();
+    let (Some(signature), Some(bytes)) = (signature, bytes) else {
         return Ok(targets);
     };
-    let Some(bytes) = bytes else {
-        return Ok(targets);
+    let target = if getter {
+        Target::Return
+    } else {
+        Target::Field
     };
     let mut parsed = None;
-    let mut parameters = vec![];
-    'annotation: for a in scope.file.type_annotations(Some(bytes))? {
-        if a.target != target || a.path.is_empty() {
+    for a in scope.file.type_annotations(Some(bytes))? {
+        if a.target != target || !relevant(custom, &a) {
             continue;
         }
-        let d = a.annotation.descriptor.as_str();
-        if !custom.contains(d)
-            && !d.starts_with(PREFIX)
-            && !matches!(d, VALID | CONVERT | CONVERT_LIST)
-        {
-            continue;
-        }
-        let Some(mut ty) = parsed
-            .get_or_insert_with(|| {
-                if !matches!(target, Target::Return | Target::Parameter(_)) {
-                    return signatures::field(signature);
-                }
+        let pair = parsed.get_or_insert_with(|| {
+            if getter {
                 let method = signatures::method(signature)?;
-                parameters = method.parameters;
-                match target {
-                    Target::Parameter(n) => method.formals.into_iter().nth(n as usize),
-                    _ => Some(method.result),
-                }
-            })
-            .as_ref()
-        else {
-            continue;
-        };
-        let mut steps = Vec::new();
-        for step in a.path {
-            match step {
-                // An annotation on the bound is not on the wildcard itself.
-                Step::Wildcard => continue 'annotation,
-                Step::Inner => continue,
-                _ => {}
+                Some((method.result, method.parameters))
+            } else {
+                Some((signatures::field(signature)?, Vec::new()))
             }
-            let (
-                Step::Argument(n),
-                Type::Class {
-                    name, arguments, ..
-                },
-            ) = (step, ty)
-            else {
-                continue 'annotation;
-            };
-            let Some(argument) = arguments.get(n as usize) else {
-                continue 'annotation;
-            };
-            steps.push((name.clone(), n));
-            ty = read_type(argument);
-        }
-        if steps.is_empty() {
-            continue;
-        }
-        let constraints = flatten(custom, vec![a.annotation]);
-        if let Some(existing) = targets.iter_mut().find(|x| x.steps == steps) {
-            existing.constraints.extend(constraints);
-        } else {
-            targets.push(TargetRules {
-                steps,
-                ty: element_descriptor(ty, scope, &parameters),
-                arguments: arguments(ty, scope, &parameters),
-                constraints,
-            });
+        });
+        if let Some((ty, parameters)) = pair {
+            add_target(&mut targets, custom, scope, ty, parameters, a);
         }
     }
     Ok(targets)
+}
+
+// Parse the attribute once per method. Keep annotation order within each
+// parameter, and leave ignored XML sites untouched until they are requested.
+#[derive(Default)]
+pub(super) struct MethodTargets {
+    parameters: std::collections::BTreeMap<u8, Vec<TargetRules>>,
+    result: Vec<TargetRules>,
+}
+
+impl MethodTargets {
+    pub(super) fn read(
+        custom: &custom::Registry,
+        scope: &Scope<'_>,
+        bytes: &[u8],
+        signature: &signatures::MethodSignature,
+    ) -> Result<Self> {
+        let mut out = Self::default();
+        for a in scope.file.type_annotations(Some(bytes))? {
+            if !relevant(custom, &a) {
+                continue;
+            }
+            let (targets, ty) = match a.target {
+                Target::Parameter(n) => {
+                    let Some(ty) = signature.formals.get(n as usize) else {
+                        continue;
+                    };
+                    (out.parameters.entry(n).or_default(), ty)
+                }
+                Target::Return => (&mut out.result, &signature.result),
+                _ => continue,
+            };
+            add_target(targets, custom, scope, ty, &signature.parameters, a);
+        }
+        Ok(out)
+    }
+
+    pub(super) fn take(&mut self, target: Target, last: bool) -> Vec<TargetRules> {
+        let rules = match target {
+            Target::Parameter(n) => self.parameters.get_mut(&n),
+            Target::Return => Some(&mut self.result),
+            _ => None,
+        };
+        let Some(rules) = rules else {
+            return Vec::new();
+        };
+        if last {
+            std::mem::take(rules)
+        } else {
+            rules.clone()
+        }
+    }
+}
+
+fn relevant(custom: &custom::Registry, a: &TypeAnnotation) -> bool {
+    let d = a.annotation.descriptor.as_str();
+    !a.path.is_empty()
+        && (custom.contains(d)
+            || d.starts_with(PREFIX)
+            || matches!(d, VALID | CONVERT | CONVERT_LIST))
+}
+
+fn add_target(
+    targets: &mut Vec<TargetRules>,
+    custom: &custom::Registry,
+    scope: &Scope<'_>,
+    mut ty: &Type,
+    parameters: &[signatures::TypeParameter],
+    a: TypeAnnotation,
+) {
+    let mut steps = Vec::new();
+    for step in a.path {
+        match step {
+            // An annotation on the bound is not on the wildcard itself.
+            Step::Wildcard => return,
+            Step::Inner => continue,
+            _ => {}
+        }
+        let (
+            Step::Argument(n),
+            Type::Class {
+                name, arguments, ..
+            },
+        ) = (step, ty)
+        else {
+            return;
+        };
+        let Some(argument) = arguments.get(n as usize) else {
+            return;
+        };
+        steps.push((name.clone(), n));
+        ty = read_type(argument);
+    }
+    if steps.is_empty() {
+        return;
+    }
+    let constraints = flatten(custom, vec![a.annotation]);
+    if let Some(existing) = targets.iter_mut().find(|x| x.steps == steps) {
+        existing.constraints.extend(constraints);
+    } else {
+        let (erased, additional_bounds) = element_type(ty, scope, parameters);
+        targets.push(TargetRules {
+            steps,
+            ty: erased,
+            additional_bounds,
+            arguments: arguments(ty, scope, parameters),
+            constraints,
+        });
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -902,6 +967,7 @@ pub(super) fn path<R: Read + Seek>(
 
 pub(super) fn emit_constraint<'a, R: Read + Seek>(
     ty: &'a str,
+    additional_bounds: &[String],
     arguments: &'a [String],
     a: &index::Rule,
     layers: &mut Vec<Layer>,
@@ -923,7 +989,7 @@ pub(super) fn emit_constraint<'a, R: Read + Seek>(
         if unwrap {
             throw(B(DeclarationException), l, c);
         }
-        return custom.emit(a, ty, Some(key), layers, l, c);
+        return custom.emit(a, ty, additional_bounds, Some(key), layers, l, c);
     }
     let selected = ty
         .strip_prefix('L')
@@ -965,7 +1031,13 @@ pub(super) fn emit_constraint<'a, R: Read + Seek>(
         l,
         c,
     )?;
-    custom.emit(a, &value, Some(key), layers, l, c)?;
+    // After unwrapping, the declared bounds of the container no longer apply.
+    let bounds = if layers.len() == before {
+        additional_bounds
+    } else {
+        &[]
+    };
+    custom.emit(a, &value, bounds, Some(key), layers, l, c)?;
     if layers.len() > before {
         layers.pop().unwrap().close(c);
     }

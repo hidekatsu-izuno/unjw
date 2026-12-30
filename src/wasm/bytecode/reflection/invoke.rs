@@ -50,7 +50,7 @@ impl Adapter {
     pub fn new<R: Read + Seek>(
         member: &Member,
         call: Call,
-        target: Option<u32>,
+        caller: Option<u32>,
         linker: &mut Linker<R>,
     ) -> Result<Self> {
         let mut signature = call.signature(false, linker)?;
@@ -75,7 +75,10 @@ impl Adapter {
             });
         }
         let array = linker.classes.reference_array().unwrap();
-        let target = target.unwrap_or_else(|| linker.reflect_target(member));
+        let target = match caller {
+            Some(caller) => linker.reflect_caller_target(member, caller)?,
+            None => linker.reflect_target(member),
+        };
         let instance = member.access & STATIC == 0;
         let initializer = linker.initialize(allocation);
         // OpenJDK initializes the declaring class when it creates the accessor.
@@ -131,6 +134,11 @@ impl Adapter {
             code.push(W::LocalGet(0));
         }
         code.extend((first_local..first_local + member.params.len() as u32).map(W::LocalGet));
+        #[cfg(feature = "native-access")]
+        if let Some(owner) = caller {
+            // Keep IllegalCallerException inside Method.invoke's exception wrapper.
+            super::super::native_access::restricted(owner, &member.reference, linker, &mut code)?;
+        }
         code.push(W::Call(target));
         if let Some(result) = result {
             code.push(W::LocalSet(result));

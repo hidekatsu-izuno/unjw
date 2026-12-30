@@ -82,7 +82,7 @@ pub(in crate::wasm::bytecode) fn classes(
 fn registered_signatures_parse_for_each_profile() {
     use crate::java::classfile::signatures;
 
-    for (release, expected) in [(8, 996), (11, 1111), (17, 1180), (21, 1277), (25, 1298)] {
+    for (release, expected) in [(8, 1111), (11, 1236), (17, 1311), (21, 1408), (25, 1458)] {
         let mut platform_signatures = 0;
         for &(owner, name, descriptor) in SIGNATURES.keys() {
             let Some(signature) = lookup(owner, name, descriptor, release) else {
@@ -105,6 +105,41 @@ fn registered_signatures_parse_for_each_profile() {
             }
         }
         assert_eq!(platform_signatures, expected, "Java {release}");
+    }
+}
+
+#[test]
+fn stream_factories_preserve_generic_and_varargs_contracts() {
+    use crate::java::classfile::{VARARGS, signatures};
+
+    for (release, module) in [(8, ""), (25, "java.base")] {
+        for (owner, arity) in [("java/util/stream/Stream", 1), ("java/util/stream/Collector", 3)] {
+            let class = super::platform_class(release, module, owner).unwrap();
+            let signature = super::platform_class_signature(owner, release).unwrap();
+            assert_eq!(signatures::class(signature).unwrap().parameters.len(), arity);
+            let factories = class.methods.iter().filter(|(_, m)| m.name == "of");
+            assert_eq!(factories.clone().count(), 2);
+            for (access, method) in factories {
+                let descriptor = &method.descriptor;
+                let signature =
+                    super::platform_method_signature(owner, "of", descriptor, release).unwrap();
+                assert!(!signatures::method(signature).unwrap().parameters.is_empty());
+                assert_eq!(
+                    access & VARARGS != 0,
+                    descriptor.contains('['),
+                    "{owner}.of{descriptor}"
+                );
+            }
+        }
+        let arrays = super::platform_class(release, module, "java/util/Arrays").unwrap();
+        let (access, _) = arrays
+            .methods
+            .iter()
+            .find(|(_, m)| {
+                m.name == "stream" && m.descriptor == "([Ljava/lang/Object;)Ljava/util/stream/Stream;"
+            })
+            .unwrap();
+        assert_eq!(access & VARARGS, 0);
     }
 }
 

@@ -67,12 +67,12 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.ScrollBarUI;
 import javax.swing.plaf.UIResource;
 
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 
-import static sun.swing.SwingUtilities2.drawHLine;
-import static sun.swing.SwingUtilities2.drawRect;
-import static sun.swing.SwingUtilities2.drawVLine;
+import static javax.swing.internal.SwingUtilities2.drawHLine;
+import static javax.swing.internal.SwingUtilities2.drawRect;
+import static javax.swing.internal.SwingUtilities2.drawVLine;
 
 
 /**

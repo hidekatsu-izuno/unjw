@@ -25,7 +25,7 @@
 
 package javax.swing.text.html.parser;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import java.io.PrintStream;
 import java.io.File;
@@ -404,7 +404,7 @@ class DTD implements DTDConstants {
     }
 
     /**
-     * The hashtable key of DTDs in AppContext.
+     * The hashtable key of DTDs in SwingContext.
      */
     private static final Object DTD_HASH_KEY = new Object();
 
@@ -438,7 +438,7 @@ class DTD implements DTDConstants {
     }
 
     private static Hashtable<String, DTD> getDtdHash() {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
 
         @SuppressWarnings("unchecked")
         Hashtable<String, DTD> result = (Hashtable<String, DTD>) appContext.get(DTD_HASH_KEY);

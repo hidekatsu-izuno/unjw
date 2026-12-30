@@ -34,6 +34,7 @@ import java.applet.Applet;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.KeyboardFocusManager;
+import java.awt.KeyEventDispatcher;
 import java.awt.Window;
 import java.awt.event.*;
 import java.awt.AWTEvent;
@@ -41,9 +42,9 @@ import java.awt.Toolkit;
 
 import java.util.*;
 
-import sun.swing.UIAction;
+import javax.swing.internal.UIAction;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 /**
  * A Windows L&amp;F implementation of PopupMenuUI.  This implementation
@@ -90,6 +91,22 @@ public class BasicPopupMenuUI extends PopupMenuUI {
         }
     }
 
+    // A mnemonic handled on KEY_PRESSED must not also type into the
+    // component that receives focus when the popup closes.
+    private static void consumeTypedEvent() {
+        KeyboardFocusManager manager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        manager.addKeyEventDispatcher(new KeyEventDispatcher() {
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                manager.removeKeyEventDispatcher(this);
+                if (event.getID() == KeyEvent.KEY_TYPED) {
+                    event.consume();
+                    return true;
+                }
+                return false;
+            }
+        });
+    }
+
     public void installUI(JComponent c) {
         popupMenu = (JPopupMenu) c;
 
@@ -128,7 +145,7 @@ public class BasicPopupMenuUI extends PopupMenuUI {
         }
         popupMenu.addMenuKeyListener(menuKeyListener);
 
-        AppContext context = AppContext.getAppContext();
+        SwingContext context = SwingContext.current();
         synchronized (MOUSE_GRABBER_KEY) {
             MouseGrabber mouseGrabber = (MouseGrabber)context.get(
                                                      MOUSE_GRABBER_KEY);
@@ -394,7 +411,7 @@ public class BasicPopupMenuUI extends PopupMenuUI {
                 } else if (item.isEnabled()) {
                     // we have a menu item
                     manager.clearSelectedPath();
-                    sun.awt.SunToolkit.consumeNextKeyTyped(e);
+                    consumeTypedEvent();
                     item.doClick();
                 }
                 e.consume();
@@ -788,7 +805,7 @@ public class BasicPopupMenuUI extends PopupMenuUI {
             synchronized (MOUSE_GRABBER_KEY) {
                 MenuSelectionManager.defaultManager().removeChangeListener(this);
                 ungrabWindow();
-                AppContext.getAppContext().remove(MOUSE_GRABBER_KEY);
+                SwingContext.current().remove(MOUSE_GRABBER_KEY);
             }
         }
 
@@ -799,7 +816,7 @@ public class BasicPopupMenuUI extends PopupMenuUI {
                     AWTEvent.MOUSE_EVENT_MASK |
                     AWTEvent.MOUSE_MOTION_EVENT_MASK |
                     AWTEvent.MOUSE_WHEEL_EVENT_MASK |
-                    AWTEvent.WINDOW_EVENT_MASK | sun.awt.SunToolkit.GRAB_EVENT_MASK);
+                    AWTEvent.WINDOW_EVENT_MASK);
 
             Component invoker = newPath[0].getComponent();
             if (invoker instanceof JPopupMenu) {
@@ -811,12 +828,8 @@ public class BasicPopupMenuUI extends PopupMenuUI {
                             ? (Window) invoker
                             : SwingUtilities.getWindowAncestor(invoker));
             if(grabbedWindow != null) {
-                if(tk instanceof sun.awt.SunToolkit) {
-                    ((sun.awt.SunToolkit)tk).grab(grabbedWindow);
-                } else {
-                    grabbedWindow.addComponentListener(this);
-                    grabbedWindow.addWindowListener(this);
-                }
+                grabbedWindow.addComponentListener(this);
+                grabbedWindow.addWindowListener(this);
             }
         }
 
@@ -828,14 +841,9 @@ public class BasicPopupMenuUI extends PopupMenuUI {
         }
 
         void realUngrabWindow() {
-            Toolkit tk = Toolkit.getDefaultToolkit();
             if(grabbedWindow != null) {
-                if(tk instanceof sun.awt.SunToolkit) {
-                    ((sun.awt.SunToolkit)tk).ungrab(grabbedWindow);
-                } else {
-                    grabbedWindow.removeComponentListener(this);
-                    grabbedWindow.removeWindowListener(this);
-                }
+                grabbedWindow.removeComponentListener(this);
+                grabbedWindow.removeWindowListener(this);
                 grabbedWindow = null;
             }
         }
@@ -856,11 +864,6 @@ public class BasicPopupMenuUI extends PopupMenuUI {
         }
 
         public void eventDispatched(AWTEvent ev) {
-            if(ev instanceof sun.awt.UngrabEvent) {
-                // Popup should be canceled in case of ungrab event
-                cancelPopupMenu( );
-                return;
-            }
             if (!(ev instanceof MouseEvent)) {
                 // We are interested in MouseEvents only
                 return;
@@ -1257,7 +1260,7 @@ public class BasicPopupMenuUI extends PopupMenuUI {
         void uninstall() {
             synchronized (MENU_KEYBOARD_HELPER_KEY) {
                 MenuSelectionManager.defaultManager().removeChangeListener(this);
-                AppContext.getAppContext().remove(MENU_KEYBOARD_HELPER_KEY);
+                SwingContext.current().remove(MENU_KEYBOARD_HELPER_KEY);
             }
         }
     }

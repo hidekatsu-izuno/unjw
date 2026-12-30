@@ -2625,6 +2625,7 @@ dependencies = [
  "openssl",
  "openssl-sys",
  "png",
+ "quick-xml",
  "rayon-core",
  "regex",
  "regex-automata",

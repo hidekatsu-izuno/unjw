@@ -2,11 +2,13 @@
 //! or String.format. Only establish dormant candidates. The actual input
 //! stream must still pass the regular XML parser and declaration checks.
 mod calls;
+mod declarations;
 mod parameters;
 pub(super) use calls::trace_calls;
 pub(super) mod resources;
 use super::{Linker, Read, Seek, Settings, mapping_literal, parse, property, suppliers::Source};
 use crate::java::classfile::{ANNOTATION, ClassFile, Literal, STATIC, SYNTHETIC};
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 pub(super) fn recipe(file: &ClassFile, id: u16, release: u16) -> Option<String> {
@@ -29,6 +31,7 @@ pub(super) fn collect<R: Read + Seek>(
     l: &mut Linker<R>,
 ) -> bool {
     let mut trace = false;
+    let names = OnceCell::new();
     let root = source
         .root
         .then(|| file.validation_strings())
@@ -45,13 +48,9 @@ pub(super) fn collect<R: Read + Seek>(
             if literal.contains(['\u{1}', '%']) {
                 trace = true;
                 let recipe = calls::formatted::candidate_recipe(&literal);
-                expand(
-                    file,
-                    recipe.as_deref().unwrap_or(&literal),
-                    source.roles.get(&literal),
-                    out,
-                    l,
-                );
+                let xml = recipe.as_deref().unwrap_or(&literal);
+                let roles = source.roles.get(&literal);
+                declarations::recipes(xml, |part| expand(file, &names, part, roles, out, l));
             }
             if !literal.contains('\u{1}') {
                 out.insert(literal);
@@ -395,14 +394,16 @@ pub(super) fn expand_declaration<R: Read + Seek>(
     out: &mut BTreeSet<String>,
     l: &mut Linker<R>,
 ) {
-    if let Some((prefix, suffix)) = xml.split_once('\u{1}')
-        && !suffix.contains('\u{1}')
-        && matches!(attribute(prefix, suffix), Some(Name::Member))
-    {
-        expand_member(&format!("{prefix}{suffix}"), prefix.len(), out, l);
-    } else {
-        parameters::expand(xml, out, l);
-    }
+    declarations::each(xml, |xml| {
+        if let Some((prefix, suffix)) = xml.split_once('\u{1}')
+            && !suffix.contains('\u{1}')
+            && matches!(attribute(prefix, suffix), Some(Name::Member))
+        {
+            expand_member(&format!("{prefix}{suffix}"), prefix.len(), out, l);
+        } else {
+            parameters::expand(xml, out, l);
+        }
+    });
 }
 
 fn valid_name(value: &str) -> bool {
@@ -466,8 +467,92 @@ fn scan<'a>(text: &mut String, mut rest: &'a str, encoded: bool) -> Option<Expan
     })
 }
 
+// Multiple XML declarations often draw names from the same switch or array.
+// Build both name indexes in one pass, only if a class slot needs them.
+#[derive(Default)]
+struct Candidates {
+    standard: BTreeSet<String>,
+    qualified: BTreeSet<String>,
+}
+
+impl Candidates {
+    fn collect(file: &ClassFile) -> Self {
+        use crate::wasm::bytecode::annotation::jakarta::Class;
+        let standard: BTreeSet<_> = Class::all()
+            .filter(|class| matches!(class, Class::Validation(_, false)))
+            .filter_map(|class| class.name().rsplit('/').next())
+            .collect();
+        let mut names = Self::default();
+        for name in file.validation_strings().filter(|s| valid_name(s)) {
+            if standard.contains(name.as_str()) {
+                names.standard.insert(name.clone());
+            }
+            names.qualified.insert(name);
+        }
+        for class in file.referenced_classes() {
+            if class.starts_with("java/") || class.starts_with("jdk/") {
+                continue;
+            }
+            if let Some(simple) = class.strip_prefix("jakarta/validation/constraints/")
+                && !simple.contains(['/', '$'])
+                && valid_name(simple)
+            {
+                names.standard.insert(simple.to_owned());
+            }
+            let name = class.replace('/', ".");
+            if valid_name(&name) {
+                names.qualified.insert(name);
+            }
+        }
+        names
+    }
+}
+
+// Populate one candidate per annotation, even when several positions in
+// the same method are configurable. Mapping::combine merges the candidates
+// by site, so each parameter can choose a different rule at factory creation.
+// Never bind another class slot (e.g. a validator definition) by analogy.
+fn constraint_slot(prefix: &str, kind: Name) -> bool {
+    matches!(kind, Name::Constraint | Name::ShortConstraint)
+        && prefix
+            .rsplit_once('<')
+            .and_then(|(_, tag)| tag.split_ascii_whitespace().next())
+            .and_then(|tag| tag.rsplit(':').next())
+            == Some("constraint")
+}
+
+fn bind_name(
+    prefix: &str,
+    kind: Name,
+    value: &str,
+    mut tail: &str,
+    encoded: bool,
+) -> Option<String> {
+    let mut candidate = String::with_capacity(prefix.len() + value.len() + tail.len());
+    candidate.push_str(prefix);
+    loop {
+        candidate.push_str(value);
+        match scan(&mut candidate, tail, encoded)? {
+            Expansion::Complete => return Some(candidate),
+            Expansion::Class(next, rest)
+                if constraint_slot(prefix, kind)
+                    && constraint_slot(&candidate, next)
+                    && matches!(
+                        (kind, next),
+                        (Name::Constraint, Name::Constraint)
+                            | (Name::ShortConstraint, Name::ShortConstraint)
+                    ) =>
+            {
+                tail = rest;
+            }
+            _ => return None,
+        }
+    }
+}
+
 fn expand<R: Read + Seek>(
     file: &ClassFile,
+    names: &OnceCell<Candidates>,
     literal: &str,
     roles: Option<&BTreeSet<String>>,
     out: &mut BTreeSet<String>,
@@ -486,13 +571,7 @@ fn expand<R: Read + Seek>(
     };
     // Never generate a cross product of possible owners and members.
     let mut emit = |value: &str| {
-        let mut candidate = String::with_capacity(text.len() + value.len() + tail.len());
-        candidate.push_str(&text);
-        candidate.push_str(value);
-        if matches!(
-            scan(&mut candidate, tail, encoded),
-            Some(Expansion::Complete)
-        ) {
+        if let Some(candidate) = bind_name(&text, kind, value, tail, encoded) {
             out.insert(candidate);
         }
     };
@@ -504,42 +583,18 @@ fn expand<R: Read + Seek>(
         }
         return;
     }
+    let names = names.get_or_init(|| Candidates::collect(file));
     if matches!(kind, Name::ShortConstraint)
         || (matches!(kind, Name::Constraint) && standard_package(&local_tags(&text)))
     {
-        use crate::wasm::bytecode::annotation::jakarta::Class;
-        // A switch or an array can supply the simple name without an ldc
-        // class. Do not interpret unrelated strings as custom annotations.
-        let standard: BTreeSet<_> = Class::all()
-            .filter(|class| matches!(class, Class::Validation(_, false)))
-            .filter_map(|class| class.name().rsplit('/').next())
-            .collect();
-        for name in file.validation_strings() {
-            if standard.contains(name.as_str()) {
-                emit(&name);
-            }
-        }
-        for class in file.referenced_classes() {
-            if let Some(simple) = class.strip_prefix("jakarta/validation/constraints/")
-                && !simple.contains(['/', '$'])
-                && valid_name(simple)
-            {
-                emit(simple);
-            }
+        for name in &names.standard {
+            emit(name);
         }
         if matches!(kind, Name::ShortConstraint) {
             return;
         }
     }
-    let classes = file
-        .referenced_classes()
-        .filter(|s| !s.starts_with("java/") && !s.starts_with("jdk/"))
-        .map(|s| s.replace('/', "."));
-    let values = file.validation_strings().chain(classes);
-    for value in values {
-        if !valid_name(&value) {
-            continue;
-        }
+    for value in &names.qualified {
         match kind {
             Name::Bean if l.classes.bean_file(&value.replace('.', "/")).is_none() => continue,
             Name::Constraint if !value.starts_with("jakarta.validation.constraints.") => {
@@ -552,7 +607,7 @@ fn expand<R: Read + Seek>(
             }
             _ => {}
         }
-        emit(&value);
+        emit(value);
     }
 }
 
@@ -600,6 +655,23 @@ mod tests {
         };
         assert!(accepted(&candidate));
         assert!(!accepted(&candidate.replace("jakarta.ee", "example.org")));
+    }
+
+    #[test]
+    fn repeated_rules_do_not_bind_unrelated_class_names() {
+        use super::{Name, bind_name};
+        let start = "<v:constraint annotation='";
+        let tail = "'/></parameter><parameter><v:constraint annotation='\x01'/>";
+        let xml = bind_name(start, Name::Constraint, "NotEmpty", tail, true).unwrap();
+        assert_eq!(xml.matches("annotation='NotEmpty'").count(), 2);
+        for tag in [
+            "constraint-definition annotation",
+            "bean class",
+            "method name",
+        ] {
+            let tail = format!("'/><{tag}='\x01'/>");
+            assert!(bind_name(start, Name::Constraint, "NotEmpty", &tail, true).is_none());
+        }
     }
 
     #[test]

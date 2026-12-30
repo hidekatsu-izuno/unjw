@@ -41,6 +41,8 @@ macro_rules! runtime_methods {
 
 mod annotation;
 mod native;
+#[cfg(feature = "native-access")]
+mod native_access;
 pub use native::select_native_classes;
 mod arrays;
 mod base64;

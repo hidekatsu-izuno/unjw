@@ -43,7 +43,6 @@ import javax.swing.JComponent;
 import javax.swing.JTextArea;
 import javax.swing.event.DocumentEvent;
 
-import sun.font.BidiUtils;
 
 /**
  * A flow strategy that uses java.awt.font.LineBreakMeasurer to
@@ -124,7 +123,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
         // A print component first attaches the document using screen
         // metrics. Its printer context is available only at layout time.
         if (text.count != logical.getEndOffset() - logical.getStartOffset() ||
-                !sun.swing.SwingUtilities2.getFontRenderContext(fv.getContainer()).equals(frc)) {
+                !javax.swing.internal.SwingUtilities2.getFontRenderContext(fv.getContainer()).equals(frc)) {
             sync(fv);
             fv.layoutChanged(fv.getAxis());
         }
@@ -178,7 +177,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
                     reorder[i] = v;
                 }
 
-                BidiUtils.reorderVisually( levels, reorder );
+                java.text.Bidi.reorderVisually(levels, 0, reorder, 0, n);
                 row.replace(0, n, reorder);
             }
         }
@@ -271,7 +270,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
                 run.addAttribute(TextAttribute.RUN_DIRECTION,
                         ltr ? TextAttribute.RUN_DIRECTION_LTR : TextAttribute.RUN_DIRECTION_RTL);
                 layout = new TextLayout(run.getIterator(),
-                        sun.swing.SwingUtilities2.getFontRenderContext(fv.getContainer()));
+                        javax.swing.internal.SwingUtilities2.getFontRenderContext(fv.getContainer()));
             }
         }
         frag.setGlyphPainter(new GlyphPainter2(layout, frc));
@@ -347,7 +346,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
         text.setView(lv);
 
         Container c = fv.getContainer();
-        frc = sun.swing.SwingUtilities2.
+        frc = javax.swing.internal.SwingUtilities2.
                                     getFontRenderContext(c);
         BreakIterator iter;
         if (c instanceof JTextArea area && area.getLineWrap() &&

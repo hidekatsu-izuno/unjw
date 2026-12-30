@@ -77,6 +77,7 @@ impl Declared {
                 targets.push(container::TargetRules {
                     steps: target.steps.clone(),
                     ty: target.ty.clone(),
+                    additional_bounds: target.additional_bounds.clone(),
                     arguments: target.arguments.clone(),
                     constraints,
                 });
@@ -116,18 +117,13 @@ fn declared(
             let mut steps = path.clone();
             steps.push((name.clone(), index));
             if !child.rules.is_empty() {
+                let parameters = signature.map_or(&[][..], |s| s.parameters.as_slice());
+                let (ty, additional_bounds) = container::element_type(inner, scope, parameters);
                 targets.push(container::TargetRules {
                     steps: steps.clone(),
-                    ty: container::element_descriptor(
-                        inner,
-                        scope,
-                        signature.map_or(&[], |s| s.parameters.as_slice()),
-                    ),
-                    arguments: container::arguments(
-                        inner,
-                        scope,
-                        signature.map_or(&[], |s| s.parameters.as_slice()),
-                    ),
+                    ty,
+                    additional_bounds,
+                    arguments: container::arguments(inner, scope, parameters),
                     constraints: rules(child)?,
                 });
             }

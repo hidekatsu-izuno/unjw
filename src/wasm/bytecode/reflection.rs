@@ -671,6 +671,10 @@ fn needs_module_graph(method: &MethodRef) -> bool {
 }
 
 fn method_uses_caller(reference: &MethodRef) -> bool {
+    #[cfg(feature = "native-access")]
+    if super::native_access::is_restricted(reference) {
+        return true;
+    }
     reference.class == Builtin::Class.name()
         && (reference.name == "newInstance" && reference.descriptor == "()Ljava/lang/Object;"
             || super::resource::lookup::is_caller_for_name(reference))

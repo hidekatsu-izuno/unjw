@@ -3368,7 +3368,7 @@ impl Method {
                 super::filesystem::path::channel::socket::inherited::emit(linker, &mut code)?,
             ),
             Self::NativeLibrary { operation, system } => {
-                locals.push(operation.emit(system, linker, &mut code)?);
+                locals.extend(operation.emit(system, linker, &mut code)?);
             }
             Self::EnvironmentSnapshot => {
                 locals.extend(super::system_properties::environment(

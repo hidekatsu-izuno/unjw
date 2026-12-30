@@ -9,11 +9,11 @@ use crate::wasm::bytecode::{exceptions, instant::static_call, link::NULL_REF};
 
 const TASK: Builtin = builtin(ForkTask);
 const DELEGATE: u32 = 0;
-const RESULT: u32 = 3;
-const ACTION: u32 = 4;
-const IS_CALLABLE: u32 = 5;
-pub(super) const TIMER: u32 = 7;
-pub(super) const REPORT_FAILURE: u32 = 6;
+const RESULT: u32 = 4;
+const ACTION: u32 = 5;
+const IS_CALLABLE: u32 = 6;
+pub(super) const TIMER: u32 = 8;
+pub(super) const REPORT_FAILURE: u32 = 7;
 const GET: &str = "()Ljava/lang/Object;";
 const VALUE: &str = "(Ljava/lang/Object;)V";
 const CALL: &str = "(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/ForkJoinTask;";
@@ -480,6 +480,7 @@ pub(super) fn initialize<R: Read + Seek>(
         W::Call(init),
     ]);
     store(class, task, DELEGATE, W::LocalGet(scratch), code);
+    store(class, task, fork_join::THROWER, W::RefNull(NULL_REF), code);
     Ok(())
 }
 

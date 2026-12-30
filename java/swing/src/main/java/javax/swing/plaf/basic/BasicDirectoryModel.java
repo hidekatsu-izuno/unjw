@@ -31,7 +31,7 @@ import java.beans.PropertyChangeSupport;
 import java.io.File;
 import java.util.List;
 import java.util.Vector;
-import java.util.concurrent.Callable;
+import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.AbstractListModel;
@@ -40,7 +40,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.ListDataEvent;
 import javax.swing.filechooser.FileSystemView;
 
-import sun.awt.shell.ShellFolder;
 
 /**
  * Basic implementation of a file list.
@@ -253,7 +252,8 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
      * @param v a list of files
      */
     protected void sort(Vector<? extends File> v){
-        ShellFolder.sort(v);
+        v.sort(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(File::getName));
     }
 
     /**
@@ -330,8 +330,6 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
             final Vector<File> newFiles = new Vector<File>();
 
             // Run through the file list, add directories and selectable files to fileCache
-            // Note that this block must be OUTSIDE of Invoker thread because of
-            // deadlock possibility with custom synchronized FileSystemView
             for (File file : list) {
                 if (filechooser.accept(file)) {
                     boolean isTraversable = filechooser.isTraversable(file);
@@ -354,75 +352,72 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
 
             newFileCache.addAll(newFiles);
 
-            // To avoid loads of synchronizations with Invoker and improve performance we
-            // execute the whole block on the COM thread
-            DoChangeContents runnable = ShellFolder.invoke(new Callable<DoChangeContents>() {
-                public DoChangeContents call() {
-                    synchronized (fileCache) {
-                        int newSize = newFileCache.size();
-                        int oldSize = fileCache.size();
-
-                        if (newSize > oldSize) {
-                            //see if interval is added
-                            int start = oldSize;
-                            int end = newSize;
-                            for (int i = 0; i < oldSize; i++) {
-                                if (!sameEntry(newFileCache.get(i), fileCache.get(i))) {
-                                    start = i;
-                                    for (int j = i; j < newSize; j++) {
-                                        if (sameEntry(newFileCache.get(j), fileCache.get(i))) {
-                                            end = j;
-                                            break;
-                                        }
-                                    }
-                                    break;
-                                }
-                            }
-
-                            if (start >= 0 && end > start
-                                    && sameEntries(newFileCache.subList(end, newSize),
-                                                   fileCache.subList(start, oldSize))) {
-                                if (loadThread.isInterrupted()) {
-                                    return null;
-                                }
-                                return new DoChangeContents(newFileCache.subList(start, end),
-                                                            start, 0, 0, fid);
-                            }
-                        } else if (newSize < oldSize) {
-                            //see if interval is removed
-                            int start = -1;
-                            int end = -1;
-                            for (int i = 0; i < newSize; i++) {
-                                if (!sameEntry(newFileCache.get(i), fileCache.get(i))) {
-                                    start = i;
-                                    end = i + oldSize - newSize;
-                                    break;
-                                }
-                            }
-
-                            if (start >= 0 && end > start
-                                    && sameEntries(fileCache.subList(end, oldSize),
-                                                newFileCache.subList(start, newSize))) {
-                                if (loadThread.isInterrupted()) {
-                                    return null;
-                                }
-                                return new DoChangeContents(null, 0,
-                                        end - start, start, fid);
-                            }
-                        }
-                        if (!sameEntries(fileCache, newFileCache)) {
-                            if (loadThread.isInterrupted()) {
-                                return null;
-                            }
-                            return new DoChangeContents(newFileCache, 0, oldSize, 0, fid);
-                        }
-                        return null;
-                    }
-                }
-            });
-
+            DoChangeContents runnable = changesFor(newFileCache);
             if (runnable != null && !loadThread.isInterrupted()) {
                 SwingUtilities.invokeLater(runnable);
+            }
+        }
+
+        private DoChangeContents changesFor(Vector<File> newFileCache) {
+            synchronized (fileCache) {
+                int newSize = newFileCache.size();
+                int oldSize = fileCache.size();
+
+                if (newSize > oldSize) {
+                    //see if interval is added
+                    int start = oldSize;
+                    int end = newSize;
+                    for (int i = 0; i < oldSize; i++) {
+                        if (!sameEntry(newFileCache.get(i), fileCache.get(i))) {
+                            start = i;
+                            for (int j = i; j < newSize; j++) {
+                                if (sameEntry(newFileCache.get(j), fileCache.get(i))) {
+                                    end = j;
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                    }
+
+                    if (start >= 0 && end > start
+                            && sameEntries(newFileCache.subList(end, newSize),
+                                           fileCache.subList(start, oldSize))) {
+                        if (loadThread.isInterrupted()) {
+                            return null;
+                        }
+                        return new DoChangeContents(newFileCache.subList(start, end),
+                                                    start, 0, 0, fid);
+                    }
+                } else if (newSize < oldSize) {
+                    //see if interval is removed
+                    int start = -1;
+                    int end = -1;
+                    for (int i = 0; i < newSize; i++) {
+                        if (!sameEntry(newFileCache.get(i), fileCache.get(i))) {
+                            start = i;
+                            end = i + oldSize - newSize;
+                            break;
+                        }
+                    }
+
+                    if (start >= 0 && end > start
+                            && sameEntries(fileCache.subList(end, oldSize),
+                                        newFileCache.subList(start, newSize))) {
+                        if (loadThread.isInterrupted()) {
+                            return null;
+                        }
+                        return new DoChangeContents(null, 0,
+                                end - start, start, fid);
+                    }
+                }
+                if (!sameEntries(fileCache, newFileCache)) {
+                    if (loadThread.isInterrupted()) {
+                        return null;
+                    }
+                    return new DoChangeContents(newFileCache, 0, oldSize, 0, fid);
+                }
+                return null;
             }
         }
    }

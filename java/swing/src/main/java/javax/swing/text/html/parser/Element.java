@@ -28,7 +28,7 @@ package javax.swing.text.html.parser;
 import java.io.Serializable;
 import java.util.BitSet;
 import java.util.Map;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 /**
  * An element as described in a DTD using the ELEMENT construct.
@@ -107,14 +107,14 @@ public final class Element implements DTDConstants, Serializable {
         this.name = name;
         this.index = index;
         if (index > getMaxIndex()) {
-            AppContext.getAppContext().put(MAX_INDEX_KEY, index);
+            SwingContext.current().put(MAX_INDEX_KEY, index);
         }
     }
 
     private static final Object MAX_INDEX_KEY = new Object();
 
     static int getMaxIndex() {
-        Integer value = (Integer) AppContext.getAppContext().get(MAX_INDEX_KEY);
+        Integer value = (Integer) SwingContext.current().get(MAX_INDEX_KEY);
         return (value != null)
                 ? value.intValue()
                 : 0;

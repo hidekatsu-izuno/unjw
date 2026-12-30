@@ -13,7 +13,7 @@ mod priority_queues;
 mod trees;
 mod vectors;
 
-pub(super) use array_deques::read as read_array_deque;
+pub(super) use array_deques::{read as read_array_deque, read_blocking as read_array_blocking_queue};
 pub(super) use big_numbers::read as read_big_number;
 pub(super) use bit_sets::read as read_bit_set;
 pub(super) use enum_maps::read as read_enum_map;
@@ -22,7 +22,7 @@ pub(super) use hash_sets::read as read_hash_set;
 pub(super) use hashtables::read as read_hashtable;
 pub(super) use identity_maps::read as read_identity_hash_map;
 pub(super) use priority_queues::read as read_priority_queue;
-pub(super) use trees::read as read_tree;
+pub(super) use trees::{read as read_tree, read_skip_list, read_tree_range};
 pub(super) use vectors::read as read_vector;
 
 use super::*;
@@ -107,6 +107,12 @@ pub(super) fn apply<R: Read + Seek>(class: u32, linker: &mut Linker<R>) -> Resul
         ]);
         if builtin == Builtin::Throwable {
             apply_throwable(class, name, linker, &mut code)?;
+        } else if matches!(builtin, Builtin::Concurrent(
+            crate::wasm::bytecode::concurrent::Class::ReentrantReadWriteLock
+            | crate::wasm::bytecode::concurrent::Class::ReadLock
+            | crate::wasm::bytecode::concurrent::Class::WriteLock
+        )) {
+            linked_queues::restore_read_write_lock(builtin, class, name, linker, &mut code)?;
         } else if builtin == platform::REENTRANT_LOCK {
             // ReentrantLock.Sync.readObject resets ownership and hold count.
             // Only the concrete synchronizer's fairness survives.
@@ -119,6 +125,30 @@ pub(super) fn apply<R: Read + Seek>(class: u32, linker: &mut Linker<R>) -> Resul
                 [W::LocalGet(VALUE), W::RefTestNonNull(HeapType::Concrete(fair))],
                 &mut code,
             );
+        } else if builtin == Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::PriorityBlockingQueue) {
+            if name == "q" {
+                // Copy the saved heap and comparator, recreating the private monitor.
+                let (_, init) = crate::wasm::bytecode::collections::constructor(
+                    class, builtin, "(Ljava/util/Collection;)V", linker,
+                )?;
+                let heap = linker.classes.load_builtin(Builtin::Collections(Collection::PriorityQueue));
+                code.push(W::LocalGet(VALUE));
+                linker.checked_cast(heap, STATE, &mut code);
+                code.extend([W::LocalSet(VALUE), W::LocalGet(INSTANCE), W::LocalGet(VALUE), W::Call(init)]);
+            }
+        } else if builtin == Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::SynchronousQueue) {
+            if name == "waitingProducers" {
+                // The stream only records the handoff policy. Never restore live waiters.
+                use crate::wasm::bytecode::concurrent::Class::SyncFifoWaitQueue;
+                let fifo = linker.classes.load_builtin(Builtin::Concurrent(SyncFifoWaitQueue));
+                let (_, init) = crate::wasm::bytecode::collections::constructor(class, builtin, "(Z)V", linker)?;
+                code.extend([
+                    W::LocalGet(INSTANCE),
+                    W::LocalGet(VALUE),
+                    W::RefTestNonNull(HeapType::Concrete(fifo)),
+                    W::Call(init),
+                ]);
+            }
         } else if builtin == SINGLETON {
             let array = linker.classes.load("[Ljava/lang/Object;")?;
             put(
@@ -399,28 +429,34 @@ fn set_flag(class: u32, flag: i32, code: &mut Vec<W<'static>>) {
 
 pub(super) fn read_list<R: Read + Seek>(
     stream: u32,
+    copy_on_write: bool,
     linker: &mut Linker<R>,
 ) -> Result<(Signature, Body)> {
-    let class = linker.builtin_instance(LIST);
+    use crate::wasm::bytecode::collections::copy_on_write as cow;
+    let class = linker.builtin_instance(if copy_on_write {
+        Builtin::Collections(Collection::CopyOnWriteArrayList)
+    } else {
+        LIST
+    });
     let block = linker.classes.load_builtin(BLOCK);
     let array = linker.classes.load("[Ljava/lang/Object;")?;
     let (size, input, data, index) = (2, 3, 4, 5);
     let mut code = Vec::new();
-    scalar(stream, 4, linker, &mut code)?;
-    code.push(W::LocalSet(size));
-    // defaultReadObject makes the size visible to callbacks on nested objects.
-    put(
-        class,
-        platform::LIST_SIZE,
-        1,
-        [W::LocalGet(size)],
-        &mut code,
-    );
-    // The compatibility capacity word is retained in the stream even on JDKs
-    // which use the size field to allocate the list.
-    begin_custom(stream, block, input, linker, &mut code)?;
+    if copy_on_write {
+        let lock = linker.builtin_instance(Builtin::Object);
+        put(class, cow::LOCK, 1, [W::StructNewDefault(lock)], &mut code);
+        begin_custom(stream, block, input, linker, &mut code)?;
+        code.push(W::LocalSet(size));
+    } else {
+        scalar(stream, 4, linker, &mut code)?;
+        code.push(W::LocalSet(size));
+        // defaultReadObject makes the size visible to callbacks on nested objects.
+        put(class, platform::LIST_SIZE, 1, [W::LocalGet(size)], &mut code);
+        // ArrayList has an extra capacity word for compatibility.
+        begin_custom(stream, block, input, linker, &mut code)?;
+        code.push(W::Drop);
+    }
     code.extend([
-        W::Drop,
         W::LocalGet(size),
         W::I32Const(0),
         W::I32LtS,
@@ -429,9 +465,9 @@ pub(super) fn read_list<R: Read + Seek>(
     fail(INVALID_OBJECT, "negative ArrayList size", linker, &mut code);
     code.push(W::End);
     if linker.classes.target_release() >= 9 {
-        code.extend([W::LocalGet(size), W::If(BlockType::Empty)]);
+        if !copy_on_write { code.extend([W::LocalGet(size), W::If(BlockType::Empty)]); }
         code.extend(check_array(OBJECT_ARRAY, [W::LocalGet(size)], linker)?);
-        code.push(W::End);
+        if !copy_on_write { code.push(W::End); }
     }
     code.extend([
         W::LocalGet(size),
@@ -455,7 +491,7 @@ pub(super) fn read_list<R: Read + Seek>(
     fields::next(index, &mut code);
     put(
         class,
-        platform::LIST_ELEMENTS,
+        if copy_on_write { cow::SNAPSHOT } else { platform::LIST_ELEMENTS },
         1,
         [W::LocalGet(data)],
         &mut code,

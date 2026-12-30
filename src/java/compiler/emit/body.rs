@@ -164,6 +164,7 @@ enum LocalUse {
 
 #[derive(Clone, Default)]
 struct LambdaScope {
+    trials: Rc<expression::calls::LambdaTrials>,
     enclosing_names: HashSet<String>,
     constants: HashMap<String, control::Constant>,
     enclosing_locals: HashMap<String, Local>,

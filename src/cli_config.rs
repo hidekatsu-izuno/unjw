@@ -359,6 +359,12 @@ const RUN_WASM_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [-Dke
 const RUN_ARCHIVE_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command] [--session-store nosql:NAMESPACE[:BEAN]] [--module-path PATHS] <app.jar|app.war> [-- args...]";
 const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--listen ADDRESS] [--handler EXPORT] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
 
+const NATIVE_HELP: &str = if cfg!(feature = "native-access") {
+    "\nNative access build for trusted code. Java 25 accepts --illegal-native-access=allow|warn|deny (default warn)."
+} else {
+    ""
+};
+
 pub(crate) fn usage() -> String {
     format!(
         "\
@@ -391,7 +397,7 @@ Use --otlp-endpoint HTTPS_BASE_URL with run to export runtime spans for the bund
 Use --keep-assertions to preserve Java assertions during archive conversion.
 For wasm, --keep-class matches Java binary names. Use * within a segment or ** across packages.
 Runtime assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
-Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.
+Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.{NATIVE_HELP}
 Servlet components produced by --wasi-http-component require the unjw Servlet runtime.
 Package JVM class files in a JAR or WAR before running archive commands."
     )
@@ -410,7 +416,7 @@ Use --command with an executable WAR to run its main method directly.
 
 Use --keep-assertions to retain Java assertions when running a JAR or WAR.
 Assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
-Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.
+Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.{NATIVE_HELP}
 For embedded run, --allow-process NAME=ABSOLUTE_PATH maps a Java command to a host executable.
 Use --trace-config-sources to report Java configuration sources on stderr.
 Use --otlp-endpoint HTTPS_BASE_URL to export runtime spans for the bundled OpenTelemetry API.

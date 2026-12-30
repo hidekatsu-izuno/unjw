@@ -32,16 +32,15 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.SystemColor;
 import java.awt.Toolkit;
-import sun.awt.SunToolkit;
 
 import javax.swing.text.*;
 import javax.swing.border.*;
 import javax.swing.plaf.*;
 
 import java.net.URL;
-import sun.swing.SwingUtilities2;
-import sun.swing.DefaultLayoutStyle;
-import sun.swing.ImageIconUIResource;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.DefaultLayoutStyle;
+import javax.swing.internal.ImageIconUIResource;
 
 import java.util.StringTokenizer;
 
@@ -277,7 +276,7 @@ public abstract class LookAndFeel
         // this is a special case because the JPasswordField's ancestor hierarchy
         // includes a class outside of javax.swing, thus we cannot call setUIProperty
         // directly.
-        if (SunToolkit.isInstanceOf(c, "javax.swing.JPasswordField")) {
+        if (c instanceof JPasswordField) {
             if (!((JPasswordField)c).customSetUIProperty(propertyName, propertyValue)) {
                 c.setUIProperty(propertyName, propertyValue);
             }

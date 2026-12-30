@@ -39,9 +39,9 @@ import javax.swing.UIManager;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
-import static sun.swing.SwingUtilities2.drawHLine;
-import static sun.swing.SwingUtilities2.drawRect;
-import static sun.swing.SwingUtilities2.drawVLine;
+import static javax.swing.internal.SwingUtilities2.drawHLine;
+import static javax.swing.internal.SwingUtilities2.drawRect;
+import static javax.swing.internal.SwingUtilities2.drawVLine;
 
 
 /**

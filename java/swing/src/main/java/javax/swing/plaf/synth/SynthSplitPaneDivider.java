@@ -29,7 +29,7 @@ import java.awt.*;
 import java.beans.*;
 import javax.swing.*;
 import javax.swing.plaf.basic.*;
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 /**
  * Synth's SplitPaneDivider.

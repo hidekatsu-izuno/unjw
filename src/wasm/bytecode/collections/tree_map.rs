@@ -71,6 +71,7 @@ pub(super) const RANGE_FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
+    PAYLOAD, // original TreeMap shared by all ranges
 ];
 pub(super) const ENTRY_FIELDS: &[ValType] =
     &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD];

@@ -44,9 +44,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import sun.awt.EmbeddedFrame;
-import sun.awt.OSInfo;
-import sun.swing.SwingAccessor;
 
 import static javax.swing.ClientPropertyKey.PopupFactory_FORCE_HEAVYWEIGHT_POPUP;
 
@@ -72,19 +69,10 @@ import static javax.swing.ClientPropertyKey.PopupFactory_FORCE_HEAVYWEIGHT_POPUP
  */
 public class PopupFactory {
 
-    static {
-        SwingAccessor.setPopupFactoryAccessor(new SwingAccessor.PopupFactoryAccessor() {
-            @Override
-            public Popup getHeavyWeightPopup(PopupFactory factory, Component owner,
-                                             Component contents, int ownerX, int ownerY) {
-                return factory.getPopup(owner, contents, ownerX, ownerY, HEAVY_WEIGHT_POPUP);
-            }
-        });
-    }
     /**
      * The shared instanceof <code>PopupFactory</code> is per
-     * <code>AppContext</code>. This is the key used in the
-     * <code>AppContext</code> to locate the <code>PopupFactory</code>.
+     * <code>SwingContext</code>. This is the key used in the
+     * <code>SwingContext</code> to locate the <code>PopupFactory</code>.
      */
     private static final Object SharedInstanceKey =
         new StringBuffer("PopupFactory.SharedInstanceKey");
@@ -287,12 +275,7 @@ public class PopupFactory {
         case MEDIUM_WEIGHT_POPUP:
             return getMediumWeightPopup(owner, contents, ownerX, ownerY);
         case HEAVY_WEIGHT_POPUP:
-            Popup popup = getHeavyWeightPopup(owner, contents, ownerX, ownerY);
-            if ((OSInfo.getOSType() == OSInfo.OSType.MACOSX) && (owner != null) &&
-                (EmbeddedFrame.getAppletIfAncestorOf(owner) != null)) {
-                ((HeavyWeightPopup)popup).setCacheEnabled(false);
-            }
-            return popup;
+            return getHeavyWeightPopup(owner, contents, ownerX, ownerY);
         }
         return null;
     }
@@ -1017,11 +1000,8 @@ public class PopupFactory {
         }
 
 
-        // This implements SwingHeavyWeight so that repaints on it
-        // are processed by the RepaintManager and SwingPaintEventDispatcher.
         @SuppressWarnings("serial") // JDK-implementation class
-        private static class MediumWeightComponent extends Panel implements
-                                                           SwingHeavyWeight {
+        private static class MediumWeightComponent extends Panel {
             MediumWeightComponent() {
                 super(new BorderLayout());
             }

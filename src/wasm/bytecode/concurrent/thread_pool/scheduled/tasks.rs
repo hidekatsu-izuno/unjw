@@ -11,6 +11,20 @@ const ITERATOR: Builtin = Builtin::Collections(Collections::Iterator);
 const INSERT: &str = "(Ljava/lang/Object;)Z";
 const CANCEL: &str = "(Z)Z";
 
+// Leave room for the signed difference between an overdue task and a
+// distant deadline, as in ScheduledThreadPoolExecutor.triggerTime.
+fn limit_delay(scratch: u32, code: &mut Vec<W<'static>>) {
+    const MAX_NANOS: i64 = (i64::MAX >> 1) - 1;
+    code.extend([
+        W::LocalTee(scratch),
+        W::I64Const(MAX_NANOS),
+        W::LocalGet(scratch),
+        W::I64Const(MAX_NANOS),
+        W::I64LeS,
+        W::Select,
+    ]);
+}
+
 pub(super) fn submit<R: Read + Seek>(
     scheduler: u32,
     work: Work,
@@ -52,6 +66,7 @@ pub(super) fn submit<R: Read + Seek>(
             }
             code.extend([W::LocalGet(unit), W::LocalGet(3), W::Call(nanos)]);
             if matches!(timing, Timing::FixedDelay) {
+                limit_delay(period, code);
                 code.push(W::I64Sub);
             }
             code.push(W::LocalSet(period));
@@ -66,8 +81,9 @@ pub(super) fn submit<R: Read + Seek>(
             W::I64GeS,
             W::Select,
             W::Call(nanos),
-            W::I64Add,
         ]);
+        limit_delay(deadline, code);
+        code.push(W::I64Add);
     }
     code.push(W::LocalSet(deadline));
     field(scheduler, SEQUENCE, 0, code);

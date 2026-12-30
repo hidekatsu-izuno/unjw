@@ -254,7 +254,15 @@ pub(super) fn compile(
                 text,
             }))
             .collect::<Vec<_>>();
-        let result = parsed.compile(&files[first_new..], class_path, &modules);
+        // A compiler call from Wasm runs on a bounded guest execution stack.
+        // Give recursive parsing and attribution their own native stack.
+        let result = std::thread::scope(|scope| -> anyhow::Result<_> {
+            let worker = std::thread::Builder::new()
+                .name("java-compiler".into())
+                .stack_size(64 * 1024 * 1024)
+                .spawn_scoped(scope, || parsed.compile(&files[first_new..], class_path, &modules))?;
+            worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        });
         first_new = files.len();
         let requests = class_path.take_source_requests();
         if requests.is_empty() {

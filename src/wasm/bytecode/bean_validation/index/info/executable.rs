@@ -274,6 +274,13 @@ fn collect_variant<R: Read + Seek>(
             // A getter and an executable cannot both map the same signature.
             // Resolve each alternative in isolation, including parameter annotations.
             let count = methods_xml.map_or_else(|| getters_xml.map_or(1, Vec::len), Vec::len);
+            let generic = std::cell::OnceCell::new();
+            let signature_of = || {
+                generic
+                    .get_or_init(|| m.signature.as_deref().and_then(signatures::method))
+                    .as_ref()
+            };
+            let mut type_targets = None;
             for index in 0..count {
                 let xml_choice = (index + 1) as i32;
                 let method = methods_xml.map(|choices| &choices[index]);
@@ -311,6 +318,25 @@ fn collect_variant<R: Read + Seek>(
                     .ok()
                     .flatten();
                 let offset = arity.saturating_sub(parameters.len());
+                let mut targets = |registry: &custom::Registry,
+                                   target,
+                                   skip: bool|
+                 -> Result<Vec<container::TargetRules>> {
+                    if skip || visible.is_none() {
+                        return Ok(Vec::new());
+                    }
+                    let cached = if let Some(cached) = type_targets.as_mut() {
+                        cached
+                    } else {
+                        let (Some(bytes), Some(sig)) = (visible, signature_of()) else {
+                            return Ok(Vec::new());
+                        };
+                        type_targets.insert(container::MethodTargets::read(
+                            registry, &scope, bytes, sig,
+                        )?)
+                    };
+                    Ok(cached.take(target, index + 1 == count))
+                };
                 let mut params = Vec::new();
                 for (n, ty) in signature.formals.iter().enumerate() {
                     let name = names
@@ -339,13 +365,7 @@ fn collect_variant<R: Read + Seek>(
                         ty: container::descriptor(ty),
                         name,
                         rules: constraints,
-                        targets: container::extract_at(
-                            &registry,
-                            &scope,
-                            if skip { None } else { visible },
-                            m.signature.as_deref(),
-                            Target::Parameter(n as u8),
-                        )?,
+                        targets: targets(registry, Target::Parameter(n as u8), skip)?,
                     };
                     if let Some(extra) = declared {
                         extra.merge_targets(registry, &mut param.targets);
@@ -415,13 +435,7 @@ fn collect_variant<R: Read + Seek>(
                     },
                     name: String::new(),
                     rules: direct,
-                    targets: container::extract_at(
-                        &registry,
-                        &scope,
-                        if ignore_result { None } else { visible },
-                        m.signature.as_deref(),
-                        Target::Return,
-                    )?,
+                    targets: targets(registry, Target::Return, ignore_result)?,
                 };
                 if let Some(extra) = site {
                     extra.merge_targets(registry, &mut result.targets);
@@ -444,7 +458,7 @@ fn collect_variant<R: Read + Seek>(
                 {
                     continue;
                 }
-                if let Some(sig) = m.signature.as_deref().and_then(signatures::method) {
+                if let Some(sig) = signature_of() {
                     // Generic constructor signatures may omit synthetic leading arguments.
                     let offset = params.len().saturating_sub(sig.formals.len());
                     for (part, ty) in params[offset..].iter_mut().zip(&sig.formals) {

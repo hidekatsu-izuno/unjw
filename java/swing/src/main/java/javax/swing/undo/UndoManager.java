@@ -28,7 +28,7 @@ package javax.swing.undo;
 import javax.swing.event.*;
 import javax.swing.UIManager;
 import java.util.*;
-import sun.swing.text.UndoableEditLockSupport;
+import javax.swing.internal.text.UndoableEditLockSupport;
 
 /**
  * {@code UndoManager} manages a list of {@code UndoableEdits},

@@ -163,7 +163,8 @@ public class JApplet extends Applet implements Accessible,
         setRootPaneCheckingEnabled(true);
 
         setFocusTraversalPolicyProvider(true);
-        sun.awt.SunToolkit.checkAndSetPolicy(this);
+        setFocusTraversalPolicy(java.awt.KeyboardFocusManager
+                .getCurrentKeyboardFocusManager().getDefaultFocusTraversalPolicy());
 
         enableEvents(AWTEvent.KEY_EVENT_MASK);
     }

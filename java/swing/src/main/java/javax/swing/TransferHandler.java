@@ -36,11 +36,7 @@ import javax.swing.plaf.UIResource;
 import javax.swing.event.*;
 import javax.swing.text.JTextComponent;
 
-import sun.reflect.misc.MethodUtil;
-import sun.swing.SwingUtilities2;
-import sun.awt.AppContext;
-import sun.swing.*;
-import sun.awt.SunToolkit;
+import javax.swing.internal.*;
 
 /**
  * This class is used to handle the transfer of a <code>Transferable</code>
@@ -284,7 +280,7 @@ public class TransferHandler implements Serializable {
                           ? ((DropTargetDragEvent)source).getLocation()
                           : ((DropTargetDropEvent)source).getLocation();
 
-            if (SunToolkit.isInstanceOf(component, "javax.swing.text.JTextComponent")) {
+            if (component instanceof JTextComponent) {
                 dropLocation = SwingAccessor.getJTextComponentAccessor().
                                    dropLocationForPoint((JTextComponent)component, p);
             } else if (component instanceof JComponent) {
@@ -855,7 +851,7 @@ public class TransferHandler implements Serializable {
                 try {
                     Object value = t.getTransferData(flavor);
                     Object[] args = { value };
-                    MethodUtil.invoke(writer, comp, args);
+                    writer.invoke(comp, args);
                     return true;
                 } catch (Exception ex) {
                     System.err.println("Invocation failed");
@@ -1100,11 +1096,11 @@ public class TransferHandler implements Serializable {
     private static DropTargetListener getDropTargetListener() {
         synchronized(DropHandler.class) {
             DropHandler handler =
-                (DropHandler)AppContext.getAppContext().get(DropHandler.class);
+                (DropHandler)SwingContext.current().get(DropHandler.class);
 
             if (handler == null) {
                 handler = new DropHandler();
-                AppContext.getAppContext().put(DropHandler.class, handler);
+                SwingContext.current().put(DropHandler.class, handler);
             }
 
             return handler;
@@ -1174,7 +1170,7 @@ public class TransferHandler implements Serializable {
             Method reader = property.getReadMethod();
             Object value = null;
             try {
-                value = MethodUtil.invoke(reader, component, (Object[])null);
+                value = reader.invoke(component);
             } catch (Exception ex) {
                 throw new IOException("Property read failed: " + property.getName());
             }
@@ -1435,7 +1431,7 @@ public class TransferHandler implements Serializable {
                                         ? null
                                         : support.getDropLocation();
 
-            if (SunToolkit.isInstanceOf(component, "javax.swing.text.JTextComponent")) {
+            if (component instanceof JTextComponent) {
                 state = SwingAccessor.getJTextComponentAccessor().
                             setDropLocation((JTextComponent)component, dropLocation, state, forDrop);
             } else if (component instanceof JComponent) {
@@ -1732,11 +1728,11 @@ public class TransferHandler implements Serializable {
             if (SwingUtilities2.canAccessSystemClipboard()) {
                 return c.getToolkit().getSystemClipboard();
             }
-            Clipboard clipboard = (Clipboard)sun.awt.AppContext.getAppContext().
+            Clipboard clipboard = (Clipboard)SwingContext.current().
                 get(SandboxClipboardKey);
             if (clipboard == null) {
                 clipboard = new Clipboard("Sandboxed Component Clipboard");
-                sun.awt.AppContext.getAppContext().put(SandboxClipboardKey,
+                SwingContext.current().put(SandboxClipboardKey,
                                                        clipboard);
             }
             return clipboard;

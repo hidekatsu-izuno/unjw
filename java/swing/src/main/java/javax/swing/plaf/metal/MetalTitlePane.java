@@ -25,8 +25,7 @@
 
 package javax.swing.plaf.metal;
 
-import sun.swing.SwingUtilities2;
-import sun.awt.SunToolkit;
+import javax.swing.internal.SwingUtilities2;
 import java.awt.*;
 import java.awt.event.*;
 import java.beans.*;
@@ -1024,9 +1023,10 @@ class MetalTitlePane extends JComponent {
             systemIcon = icons.get(0);
         }
         else {
-            systemIcon = SunToolkit.getScaledIconImage(icons,
-                                                       IMAGE_WIDTH,
-                                                       IMAGE_HEIGHT);
+            Image best = icons.stream().min(java.util.Comparator.comparingInt(image ->
+                    Math.abs(image.getWidth(null) - IMAGE_WIDTH)
+                    + Math.abs(image.getHeight(null) - IMAGE_HEIGHT))).orElseThrow();
+            systemIcon = best.getScaledInstance(IMAGE_WIDTH, IMAGE_HEIGHT, Image.SCALE_SMOOTH);
         }
     }
 

@@ -29,10 +29,8 @@ import java.util.*;
 import java.awt.event.*;
 import javax.swing.event.*;
 
-import sun.awt.AppContext;
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * A MenuSelectionManager owns the selection in menu hierarchy.
@@ -63,14 +61,14 @@ public class MenuSelectionManager {
      */
     public static MenuSelectionManager defaultManager() {
         synchronized (MENU_SELECTION_MANAGER_KEY) {
-            AppContext context = AppContext.getAppContext();
+            SwingContext context = SwingContext.current();
             MenuSelectionManager msm = (MenuSelectionManager)context.get(
                                                  MENU_SELECTION_MANAGER_KEY);
             if (msm == null) {
                 msm = new MenuSelectionManager();
                 context.put(MENU_SELECTION_MANAGER_KEY, msm);
 
-                // installing additional listener if found in the AppContext
+                // installing additional listener if found in the SwingContext
                 Object o = context.get(SwingUtilities2.MENU_SELECTION_MANAGER_LISTENER_KEY);
                 if (o instanceof ChangeListener listener) {
                     msm.addChangeListener(listener);
@@ -315,9 +313,6 @@ public class MenuSelectionManager {
                                                               event.getClickCount(),
                                                               event.isPopupTrigger(),
                                                               MouseEvent.NOBUTTON);
-                        MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-                        meAccessor.setCausedByTouchEvent(exitEvent,
-                            meAccessor.isCausedByTouchEvent(event));
                         currentSelection[currentSelection.length-1].
                             processMouseEvent(exitEvent, path, this);
 
@@ -330,8 +325,6 @@ public class MenuSelectionManager {
                                                                event.getClickCount(),
                                                                event.isPopupTrigger(),
                                                                MouseEvent.NOBUTTON);
-                        meAccessor.setCausedByTouchEvent(enterEvent,
-                            meAccessor.isCausedByTouchEvent(event));
                         subElements[j].processMouseEvent(enterEvent, path, this);
                     }
                     MouseEvent mouseEvent = new MouseEvent(mc, event.getID(),event. getWhen(),
@@ -341,9 +334,6 @@ public class MenuSelectionManager {
                                                            event.getClickCount(),
                                                            event.isPopupTrigger(),
                                                            MouseEvent.NOBUTTON);
-                    MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-                    meAccessor.setCausedByTouchEvent(mouseEvent,
-                        meAccessor.isCausedByTouchEvent(event));
                     subElements[j].processMouseEvent(mouseEvent, path, this);
                     success = true;
                     event.consume();

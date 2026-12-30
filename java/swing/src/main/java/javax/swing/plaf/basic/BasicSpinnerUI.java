@@ -75,7 +75,7 @@ import javax.swing.plaf.SpinnerUI;
 import javax.swing.plaf.UIResource;
 import javax.swing.text.InternationalFormatter;
 
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 /**
  * The default Spinner UI delegate.

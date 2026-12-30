@@ -1,7 +1,9 @@
 import jakarta.validation.*;
 import jakarta.validation.constraints.*;
 import jakarta.validation.metadata.*;
+import java.io.Serializable;
 import java.lang.reflect.Method;
+import java.util.List;
 
 public class ValidationInheritedProbe {
     public static class Root<T> {
@@ -14,6 +16,35 @@ public class ValidationInheritedProbe {
         @NotBlank public T echo(@NotBlank T value) { throw new AssertionError(); }
     }
     public static class Name extends Bounded<String> {}
+    public static class Intersection<T extends Serializable & CharSequence> {
+        @Size(min=2) T name;
+        List<@Size(min=2) T> items;
+        @Size(min=2) public T getLabel() { return name; }
+        @Size(min=2) public T copy(@Size(min=2) T arg) { throw new AssertionError(); }
+    }
+    public static class Words extends Intersection<String> {}
+
+    static void intersection(Validator v) throws Exception {
+        var bean = new Words();
+        bean.name = "x";
+        bean.items = List.of(bean.name);
+        var method = Words.class.getMethod("copy", Serializable.class);
+        var ev = v.forExecutables();
+        // Direct constraints see the erasure. The container element retains both bounds.
+        for (String site : List.of("name", "label", "argument", "result", "items")) {
+            try {
+                int count = switch (site) {
+                    case "argument" -> ev.validateParameters(bean, method, new Object[]{bean.name}).size();
+                    case "result" -> ev.validateReturnValue(bean, method, bean.name).size();
+                    default -> v.validateProperty(bean, site).size();
+                };
+                System.out.println(site + "=" + count);
+            } catch (UnexpectedTypeException e) {
+                System.out.println(site + "=unexpected");
+            }
+        }
+    }
+
     static void show(Validator validator, Object bean) throws Exception {
         BeanDescriptor info = validator.getConstraintsForClass(bean.getClass());
         var methods = info.getConstrainedMethods(MethodType.NON_GETTER);
@@ -44,6 +75,7 @@ public class ValidationInheritedProbe {
             show(v,new Text());
             show(v,new Count());
             show(v,new Name());
+            intersection(v);
         }
     }
 }

@@ -59,8 +59,8 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.UIResource;
 import javax.swing.text.View;
 
-import sun.awt.AppContext;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * BasicButton implementation
@@ -107,7 +107,7 @@ public class BasicButtonUI extends ButtonUI{
      * @return an instance of {@code BasicButtonUI}
      */
     public static ComponentUI createUI(JComponent c) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         BasicButtonUI buttonUI =
                 (BasicButtonUI) appContext.get(BASIC_BUTTON_UI_KEY);
         if (buttonUI == null) {

@@ -28,6 +28,7 @@ default = ["compiler"]
 compiler = ["wasmtime/cranelift"]
 native-runtime = []
 native-access = ["dep:unjw-native-access"]
+remote-rmi = ["dep:unjw-remote-rmi"]
 trace-imports = ["wasmtime/call-hook"]
 
 # A development CLI also compiles application Wasm at startup.
@@ -109,6 +110,8 @@ lz4_flex = "0.14.2"
 memchr = "2"
 openssl = "0.10"
 openssl-sys = "0.9"
+# Reuse fastxml’s tokenizer for byte ranges in incomplete mapping templates.
+quick-xml = { version = "0.42", default-features = false }
 rayon-core = "1.13"
 regex = "1"
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "dfa-build"] }
@@ -127,6 +130,7 @@ unicode-bidi = "0.3.18"
 unicode-general-category = "1"
 unjw-kernels = { path = "crates/unjw-kernels" }
 unjw-native-access = { path = "crates/unjw-native-access", optional = true }
+unjw-remote-rmi = { path = "crates/unjw-remote-rmi", optional = true }
 url = "2.5"
 wasm-encoder = { version = "0.264", features = ["wasmparser"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }

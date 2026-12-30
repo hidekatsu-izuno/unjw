@@ -228,23 +228,10 @@ impl Resolver<'_, '_> {
         }
         instantiated.push(')');
         instantiated.push_str(&method.result.erasure);
-        let mut seen = HashSet::new();
-        let exceptions = remaining
-            .iter()
-            .flat_map(|method| &method.exceptions)
-            .filter(|exception| {
-                remaining.iter().all(|other| {
-                    other.exceptions.iter().any(|allowed| {
-                        self.assignment_conversion(source, &exception.erasure, &allowed.erasure)
-                            .is_some()
-                            && (!matches!(allowed.ty, GenericType::Variable(_))
-                                || exception.ty == allowed.ty)
-                    })
-                })
-            })
-            .filter(|exception| seen.insert(*exception))
-            .cloned()
-            .collect();
+        let exceptions = self.intersect_throws(
+            source,
+            remaining.iter().map(|method| method.exceptions.as_slice()),
+        );
         let primary = interfaces
             .iter()
             .map(|(class, _)| *class)

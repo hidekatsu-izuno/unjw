@@ -2734,6 +2734,8 @@ fn emit<'a, R: Read + Seek>(
             }
             match target {
                 Ok(Some(function)) => {
+                    #[cfg(feature = "native-access")]
+                    super::native_access::restricted(owner, method, link, code)?;
                     if matches!(kind, CallKind::Static) && !*interface
                         && method.class == "java/lang/Character" && method.name == "charCount"
                         && method.descriptor == "(I)I" && link.direct_method(function, method)

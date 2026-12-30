@@ -24,7 +24,7 @@
  */
 package javax.swing.text;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 import java.awt.*;
 import java.awt.font.FontRenderContext;
 import javax.swing.JPasswordField;

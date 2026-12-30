@@ -261,7 +261,7 @@ impl Kind {
             RecursiveTask => &[PAYLOAD],
             CountedCompleter => &[PAYLOAD, ValType::I32],
             SubmittedTask => &[PAYLOAD, PAYLOAD, ValType::I32, ValType::I32, PAYLOAD],
-            ForkTask => &[PAYLOAD, ValType::I32, ValType::I32],
+            ForkTask => &[PAYLOAD, ValType::I32, ValType::I32, PAYLOAD],
             Pool => &[
                 ValType::I32,
                 ValType::I32,

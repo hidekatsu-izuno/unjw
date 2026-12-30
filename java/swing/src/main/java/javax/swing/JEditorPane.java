@@ -1634,7 +1634,7 @@ public class JEditorPane extends JTextComponent {
     private Hashtable<String, EditorKit> typeHandlers;
 
     /*
-     * Private AppContext keys for this class's static variables.
+     * Private SwingContext keys for this class's static variables.
      */
     private static final Object kitRegistryKey =
         new StringBuffer("JEditorPane.kitRegistry");

@@ -183,6 +183,16 @@ pub(in crate::wasm::bytecode) fn factory<R: Read + Seek>(
                 code.push(W::StructNewDefault(target));
             }
             code.push(W::LocalSet(instance));
+            // StampedLock.readObject resets all transient lock state to the
+            // unlocked origin. Reuse its initializer for the private monitor.
+            let stamped = Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::StampedLock);
+            let lock = linker.classes.load_builtin(stamped);
+            if linker.classes.is_assignable(target, lock) {
+                let (_, init) = crate::wasm::bytecode::collections::constructor(
+                    lock, stamped, "()V", linker,
+                )?;
+                code.extend([W::LocalGet(instance), W::Call(init)]);
+            }
             // JMXServiceURL.readObject uses -1 for a missing port. An explicit
             // zero in the stream is valid and overwrites this sentinel.
             if linker.classes.builtin(target)

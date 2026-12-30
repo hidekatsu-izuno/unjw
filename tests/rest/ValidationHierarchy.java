@@ -21,6 +21,12 @@ public class ValidationHierarchy extends ExecutionBase.Middle implements Executi
     @GET @Path("contract-off")
     public String ignored(@QueryParam("q") String q) { return "ok"; }
 
+    @GET @Path("empty")
+    public String empty(@QueryParam("q") String q) { return "ok"; }
+
+    @GET @Path("explicit")
+    public String explicit(@QueryParam("q") String q) { return "ok"; }
+
     @GET @Path("overload")
     public String contract(@QueryParam("q") @NotNull Integer q) { return "ok"; }
 
@@ -40,6 +46,12 @@ interface ExecutionContract {
 
     @ValidateOnExecution(type=NONE)
     String ignored(@NotNull String q);
+
+    @ValidateOnExecution(type={})
+    String empty(@NotNull String q);
+
+    @ValidateOnExecution(type={NONE, NON_GETTER_METHODS})
+    String explicit(@NotNull String q);
 }
 
 interface ExecutionChild extends ExecutionContract {

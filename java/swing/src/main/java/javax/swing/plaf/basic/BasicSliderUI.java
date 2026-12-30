@@ -67,9 +67,9 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.InsetsUIResource;
 import javax.swing.plaf.SliderUI;
 
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 /**
  * A Basic L&amp;F implementation of SliderUI.

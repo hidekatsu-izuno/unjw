@@ -158,6 +158,7 @@ impl Composition {
 struct Site<'a> {
     registry: &'a Registry,
     ty: &'a str,
+    additional_bounds: &'a [String],
     key: Option<PathName>,
     layers: &'a [container::Layer],
 }
@@ -167,6 +168,7 @@ impl Registry {
         &self,
         a: &index::Rule,
         ty: &str,
+        additional_bounds: &[String],
         key: Option<PathName>,
         layers: &[container::Layer],
         l: &mut Linker<R>,
@@ -175,6 +177,7 @@ impl Registry {
         Site {
             registry: self,
             ty,
+            additional_bounds,
             key,
             layers,
         }
@@ -210,12 +213,15 @@ impl Site<'_> {
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<()> {
-        if let Some(names) = self.registry.validators(a) {
-            let include = self.registry.replacement(a).is_some_and(|r| r.0);
+        let mut builtin_type = self.ty;
+        let names = self.registry.validators(a);
+        if names.is_some() || !self.additional_bounds.is_empty() {
+            let include = names.is_none() || self.registry.replacement(a).is_some_and(|r| r.0);
             match select(
                 include.then_some(&a.annotation),
-                names,
+                names.unwrap_or_default(),
                 self.ty,
+                self.additional_bounds,
                 self.registry.cross,
                 l,
             )? {
@@ -235,10 +241,10 @@ impl Site<'_> {
                     throw(B(UnexpectedType), l, c);
                     return Ok(());
                 }
-                Some(Selected::Builtin) => {}
+                Some(Selected::Builtin(bound)) => builtin_type = bound,
             }
         }
-        let (template, message) = rules::emit(a, self.ty, &self.registry.messages, l, c)?;
+        let (template, message) = rules::emit(a, builtin_type, &self.registry.messages, l, c)?;
         c.push(W::I32Eqz);
         if suppressed {
             c.push(W::BrIf(self.registry.selection_depth.get()));

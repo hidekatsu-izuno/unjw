@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.metal;
 
-import sun.swing.SwingUtilities2;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingContext;
 
 import java.awt.*;
 import java.awt.event.*;
@@ -92,7 +92,7 @@ public class MetalToggleButtonUI extends BasicToggleButtonUI {
      * @return the {@code MetalToggleButtonUI}.
      */
     public static ComponentUI createUI(JComponent b) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         MetalToggleButtonUI metalToggleButtonUI =
                 (MetalToggleButtonUI) appContext.get(METAL_TOGGLE_BUTTON_UI_KEY);
         if (metalToggleButtonUI == null) {

@@ -206,6 +206,7 @@ impl Method {
     pub fn flags(self) -> u16 {
         match self {
             Self::Abstract => ABSTRACT,
+            Self::Of(_) => STATIC | VARARGS,
             Self::Collection(_)
             | Self::Unmodifiable(_, _)
             | Self::Summary(_)
@@ -213,7 +214,6 @@ impl Method {
             | Self::Tee
             | Self::ToCollection
             | Self::CollectingAndThen
-            | Self::Of(_)
             | Self::JsonFactory(_)
             | Self::Reduction(_)
             | Self::Numeric(_)

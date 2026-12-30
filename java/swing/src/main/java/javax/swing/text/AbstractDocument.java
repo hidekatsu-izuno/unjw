@@ -57,9 +57,8 @@ import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoableEdit;
 
-import sun.font.BidiUtils;
-import sun.swing.SwingUtilities2;
-import sun.swing.text.UndoableEditLockSupport;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.text.UndoableEditLockSupport;
 
 /**
  * An implementation of the document interface to serve as a
@@ -1271,7 +1270,9 @@ public abstract class AbstractDocument implements Document, Serializable {
             }
             bidiAnalyzer = new Bidi(seg.array, seg.offset, null, 0, seg.count,
                     bidiflag);
-            BidiUtils.getLevels(bidiAnalyzer, levels, levelsEnd);
+            for (int i = 0; i < bidiAnalyzer.getLength(); i++) {
+                levels[levelsEnd + i] = (byte) bidiAnalyzer.getLevelAt(i);
+            }
             levelsEnd += bidiAnalyzer.getLength();
 
             o =  p.getEndOffset();

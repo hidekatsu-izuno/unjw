@@ -57,23 +57,31 @@ pub(in crate::wasm::bytecode::resource::object_input::graph) fn read<R: Read + S
             callback::commit(scratch, 2, linker, &mut code);
         }
         // Rebuild the transient storage and private monitor with the saved capacity.
-        let (_, init) = crate::wasm::bytecode::collections::constructor(class, builtin, "(I)V", linker)?;
+        let (_, init) =
+            crate::wasm::bytecode::collections::constructor(class, builtin, "(I)V", linker)?;
         code.push(W::LocalGet(2));
-        field(class, crate::wasm::bytecode::concurrent::blocking_queue::CAPACITY, 2, &mut code);
+        field(
+            class,
+            crate::wasm::bytecode::concurrent::blocking_queue::CAPACITY,
+            2,
+            &mut code,
+        );
         code.push(W::Call(init));
     }
     if kind == Kind::Transfer {
         // The runtime's separate producer and consumer queues are transient.
-        let init = linker.construct(
-            class,
-            &MethodRef {
-                class: builtin.name().into(),
-                name: "<init>".into(),
-                descriptor: "()V".into(),
-            },
-            class,
-            class,
-        )?.expect("LinkedTransferQueue constructor");
+        let init = linker
+            .construct(
+                class,
+                &MethodRef {
+                    class: builtin.name().into(),
+                    name: "<init>".into(),
+                    descriptor: "()V".into(),
+                },
+                class,
+                class,
+            )?
+            .expect("LinkedTransferQueue constructor");
         code.extend([W::LocalGet(2), W::Call(init)]);
     }
     if kind == Kind::BlockingDeque {
@@ -125,4 +133,66 @@ pub(in crate::wasm::bytecode::resource::object_input::graph) fn read<R: Read + S
         },
         Body::new([PAYLOAD], code),
     ))
+}
+
+// A deserialized Sync starts unlocked. A standalone view needs a runtime
+// lock too, and subsequent views referring to this Sync must share it.
+pub(super) fn restore_read_write_lock<R: Read + Seek>(
+    builtin: Builtin,
+    class: u32,
+    name: &str,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use crate::wasm::bytecode::{
+        collections::constructor,
+        concurrent::{Class, locks::read_write as rw},
+    };
+    let root = Builtin::Concurrent(Class::ReentrantReadWriteLock);
+    let (lock, init) = constructor(class, root, "(Z)V", linker)?;
+    let sync = linker
+        .classes
+        .load_builtin(Builtin::Concurrent(Class::ReadWriteSync));
+    let fair = linker
+        .classes
+        .load_builtin(Builtin::Concurrent(Class::ReadWriteFairSync));
+    let is_fair = [
+        W::LocalGet(VALUE),
+        W::RefTestNonNull(HeapType::Concrete(fair)),
+    ];
+    if builtin != root {
+        field(sync, rw::SYNC_LOCK, VALUE, code);
+        code.extend([
+            W::LocalTee(STATE),
+            W::RefIsNull,
+            W::If(BlockType::Empty),
+            W::StructNewDefault(lock),
+            W::LocalTee(STATE),
+        ]);
+        code.extend(is_fair);
+        code.push(W::Call(init));
+        put(sync, rw::SYNC_LOCK, VALUE, [W::LocalGet(STATE)], code);
+        put(lock, rw::WIRE_SYNC, STATE, [W::LocalGet(VALUE)], code);
+        code.push(W::End);
+        put(class, 0, INSTANCE, [W::LocalGet(STATE)], code);
+    } else if name == "sync" {
+        // ObjectStreamClass orders readerLock before sync, writerLock after.
+        field(lock, rw::READ_VIEW, INSTANCE, code);
+        code.extend([W::LocalSet(STATE), W::LocalGet(INSTANCE)]);
+        code.extend(is_fair);
+        code.push(W::Call(init));
+        put(lock, rw::READ_VIEW, INSTANCE, [W::LocalGet(STATE)], code);
+        put(lock, rw::WIRE_SYNC, INSTANCE, [W::LocalGet(VALUE)], code);
+        put(sync, rw::SYNC_LOCK, VALUE, [W::LocalGet(INSTANCE)], code);
+    } else {
+        let (slot, kind) = if name == "readerLock" {
+            (rw::READ_VIEW, Class::ReadLock)
+        } else {
+            (rw::WRITE_VIEW, Class::WriteLock)
+        };
+        let view = linker.classes.load_builtin(Builtin::Concurrent(kind));
+        put(lock, slot, INSTANCE, [W::LocalGet(VALUE)], code);
+        put(view, 0, VALUE, [W::LocalGet(INSTANCE)], code);
+    }
+    Ok(())
 }

@@ -38,7 +38,7 @@ import java.util.Enumeration;
 import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.plaf.basic.BasicSliderUI;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 
 /**

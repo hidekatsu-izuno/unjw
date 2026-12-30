@@ -54,9 +54,8 @@ import java.awt.Insets;
 import java.awt.Dimension;
 import java.beans.PropertyChangeListener;
 
-import sun.reflect.misc.MethodUtil;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingAccessor;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * A table of defaults for Swing components.  Applications can set/get
@@ -842,7 +841,7 @@ public class UIDefaults extends Hashtable<Object,Object>
                     // uiClass is a system LAF if it's in java.desktop module
                     uiObject = m.invoke(null, new Object[]{target});
                 } else {
-                    uiObject = MethodUtil.invoke(m, null, new Object[]{target});
+                    uiObject = m.invoke(null, target);
                 }
             }
             catch (NoSuchMethodException e) {
@@ -1193,7 +1192,7 @@ public class UIDefaults extends Hashtable<Object,Object>
                 if (methodName != null) {
                     Class<?>[] types = getClassArray(args);
                     Method m = c.getMethod(methodName, types);
-                    return MethodUtil.invoke(m, c, args);
+                    return m.invoke(c, args);
                 } else {
                     Class<?>[] types = getClassArray(args);
                     Constructor<?> constructor = c.getConstructor(types);

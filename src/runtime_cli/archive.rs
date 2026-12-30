@@ -159,6 +159,10 @@ pub(super) struct Runtime {
     legacy_file_temporary_directory: Option<Vec<u16>>,
     environment: HashMap<String, String>,
     pub(super) processes: process::Capabilities,
+    #[cfg(feature = "native-access")]
+    native_libraries: unjw_native_access::Libraries,
+    #[cfg(feature = "native-access")]
+    native_warnings: std::collections::HashSet<String>,
     process_children: Vec<std::sync::Weak<process::HostProcess>>,
     legacy_time_zone_default: Option<legacy_time_zone::Shared>,
     date_century_start: i32,

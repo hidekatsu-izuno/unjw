@@ -48,10 +48,10 @@ import javax.swing.JMenuItem;
 import javax.swing.JRadioButton;
 import javax.swing.plaf.UIResource;
 
-import sun.swing.CachedPainter;
+import javax.swing.internal.CachedPainter;
 
-import static sun.swing.SwingUtilities2.getAndSetAntialisingHintForScaledGraphics;
-import static sun.swing.SwingUtilities2.setAntialiasingHintForScaledGraphics;
+import static javax.swing.internal.SwingUtilities2.getAndSetAntialisingHintForScaledGraphics;
+import static javax.swing.internal.SwingUtilities2.setAntialiasingHintForScaledGraphics;
 
 /**
  * Factory object that vends <code>Icon</code>s for

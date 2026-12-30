@@ -30,7 +30,6 @@ import javax.swing.text.*;
 import java.beans.*;
 import java.lang.reflect.*;
 
-import sun.reflect.misc.MethodUtil;
 
 /**
  * Component decorator that implements the view interface
@@ -162,7 +161,7 @@ public class ObjectView extends ComponentView  {
                 }
                 Object [] args = { value };
                 try {
-                    MethodUtil.invoke(writer, comp, args);
+                    writer.invoke(comp, args);
                 } catch (Exception ex) {
                     System.err.println("Invocation failed");
                     // invocation code

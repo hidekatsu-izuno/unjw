@@ -26,7 +26,6 @@ package javax.swing;
 
 import java.awt.*;
 import java.awt.image.*;
-import sun.awt.image.MultiResolutionCachedImage;
 
 /**
  * An image filter that "disables" an image by turning
@@ -50,10 +49,10 @@ public class GrayFilter extends RGBImageFilter {
      * @return  the new grayscale image created from {@code i}
      */
     public static Image createDisabledImage(Image i) {
-        if (i instanceof MultiResolutionImage) {
-            return MultiResolutionCachedImage
-                    .map((MultiResolutionImage) i,
-                         (img) -> createDisabledImageImpl(img));
+        if (i instanceof MultiResolutionImage multi) {
+            Image[] variants = multi.getResolutionVariants().stream()
+                    .map(GrayFilter::createDisabledImageImpl).toArray(Image[]::new);
+            return new java.awt.image.BaseMultiResolutionImage(variants);
         }
         return createDisabledImageImpl(i);
     }

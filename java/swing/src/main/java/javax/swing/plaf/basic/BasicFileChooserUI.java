@@ -72,11 +72,10 @@ import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.FileChooserUI;
 import javax.swing.plaf.UIResource;
 
-import sun.awt.shell.ShellFolder;
-import sun.swing.DefaultLookup;
-import sun.swing.FilePane;
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.FilePane;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 /**
  * Basic L&amp;F implementation of a FileChooser.
@@ -660,7 +659,7 @@ public class BasicFileChooserUI extends FileChooserUI {
                     File f = (File)list.getModel().getElementAt(index);
                     try {
                         // Strip trailing ".."
-                        f = ShellFolder.getNormalizedFile(f);
+                        f = f.getCanonicalFile();
                     } catch (IOException ex) {
                         // That's ok, we'll use f as is
                     }
@@ -1089,7 +1088,7 @@ public class BasicFileChooserUI extends FileChooserUI {
                 if (dir != null) {
                     try {
                         // Strip trailing ".."
-                        dir = ShellFolder.getNormalizedFile(dir);
+                        dir = dir.getCanonicalFile();
                     } catch (IOException ex) {
                         // Ok, use f as is
                     }
@@ -1415,15 +1414,7 @@ public class BasicFileChooserUI extends FileChooserUI {
         if (dir != null) {
             try {
                 File linkedTo = null;
-                if (FilePane.usesShellFolder(fc)) {
-                    ShellFolder shellFolder = ShellFolder.getShellFolder(dir);
-                    if (shellFolder.isLink()) {
-                        linkedTo = shellFolder.getLinkLocation();
-                        if (linkedTo == null) {
-                            dir = shellFolder;
-                        }
-                    }
-                } else if ( fc.getFileSystemView().isLink(dir)){
+                if (fc.getFileSystemView().isLink(dir)) {
                     linkedTo = fc.getFileSystemView().getLinkLocation(dir);
                 }
                 if (linkedTo != null) {

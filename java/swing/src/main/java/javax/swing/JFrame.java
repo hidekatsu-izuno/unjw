@@ -127,7 +127,7 @@ public class JFrame  extends Frame implements WindowConstants,
                               TransferHandler.HasGetTransferHandler
 {
     /**
-     * Key into the AppContext, used to check if should provide decorations
+     * Key into the SwingContext, used to check if should provide decorations
      * by default.
      */
     private static final Object defaultLookAndFeelDecoratedKey =
@@ -266,7 +266,8 @@ public class JFrame  extends Frame implements WindowConstants,
                 getRootPane().setWindowDecorationStyle(JRootPane.FRAME);
             }
         }
-        sun.awt.SunToolkit.checkAndSetPolicy(this);
+        setFocusTraversalPolicy(java.awt.KeyboardFocusManager
+                .getCurrentKeyboardFocusManager().getDefaultFocusTraversalPolicy());
     }
 
     /**

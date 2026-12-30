@@ -2,7 +2,7 @@
 
 mod condition;
 pub(in crate::wasm::bytecode) mod queue;
-mod read_write;
+pub(in crate::wasm::bytecode) mod read_write;
 mod semaphore;
 mod synchronizer;
 

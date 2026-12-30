@@ -22,10 +22,13 @@ use super::{
     tree_set::write,
 };
 
-const TREE: u32 = 0;
+pub(in crate::wasm::bytecode) const TREE: u32 = 0;
 // Range wrappers hold their bounded tree at TREE and use the original tree
 // as their monitor, including from projections and cursors.
-const MAP_LOCK: u32 = 5;
+pub(in crate::wasm::bytecode) const MAP_LOCK: u32 = 5;
+// Preserve the root map's identity when a range and its owner share a stream.
+pub(in crate::wasm::bytecode) const ROOT_MAP: u32 = 6;
+pub(super) const SUB_FIELDS: &[ValType] = &[PAYLOAD; 7];
 const VIEW_LOCK: u32 = 3;
 const CURSOR_LOCK: u32 = 5;
 const CLONE: &str = "()Ljava/util/concurrent/ConcurrentSkipListMap;";
@@ -239,6 +242,11 @@ impl Method {
                 invoke_tree(class, name, descriptor, 1..=n, linker, &mut code)?;
                 code.extend(std::iter::repeat_n(W::RefNull(NULL_REF), 4));
                 code.extend(get(class, MAP_LOCK, 0));
+                if linker.classes.builtin(class) == Some(Builtin::Collections(SkipListSubMap)) {
+                    code.extend(get(class, ROOT_MAP, 0));
+                } else {
+                    code.push(W::LocalGet(0));
+                }
                 code.push(W::StructNew(
                     linker.builtin_instance(Builtin::Collections(SkipListSubMap)),
                 ));

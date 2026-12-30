@@ -25,7 +25,7 @@
 
 package javax.swing.plaf.basic;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 import java.awt.*;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;

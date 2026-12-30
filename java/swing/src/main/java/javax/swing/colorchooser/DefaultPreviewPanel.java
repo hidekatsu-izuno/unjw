@@ -35,7 +35,7 @@ import java.awt.event.*;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.Serializable;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 
 /**

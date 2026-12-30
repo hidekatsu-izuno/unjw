@@ -55,8 +55,8 @@ import javax.swing.event.InternalFrameListener;
 import javax.swing.plaf.DesktopIconUI;
 import javax.swing.plaf.InternalFrameUI;
 
-import sun.awt.AppContext;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * A lightweight object that provides many of the features of
@@ -245,12 +245,12 @@ public class JInternalFrame extends JComponent implements
         new StringBuilder("InternalFramePropertyChangeListener");
 
     private static void addPropertyChangeListenerIfNecessary() {
-        if (AppContext.getAppContext().get(PROPERTY_CHANGE_LISTENER_KEY) ==
+        if (SwingContext.current().get(PROPERTY_CHANGE_LISTENER_KEY) ==
             null) {
             PropertyChangeListener focusListener =
                 new FocusPropertyChangeListener();
 
-            AppContext.getAppContext().put(PROPERTY_CHANGE_LISTENER_KEY,
+            SwingContext.current().put(PROPERTY_CHANGE_LISTENER_KEY,
                 focusListener);
 
             KeyboardFocusManager.getCurrentKeyboardFocusManager().
@@ -372,7 +372,8 @@ public class JInternalFrame extends JComponent implements
         setRootPaneCheckingEnabled(true);
         desktopIcon = new JDesktopIcon(this);
         updateUI();
-        sun.awt.SunToolkit.checkAndSetPolicy(this);
+        setFocusTraversalPolicy(java.awt.KeyboardFocusManager
+                .getCurrentKeyboardFocusManager().getDefaultFocusTraversalPolicy());
         addPropertyChangeListenerIfNecessary();
     }
 
@@ -1106,8 +1107,7 @@ public class JInternalFrame extends JComponent implements
           fireInternalFrameEvent(InternalFrameEvent.INTERNAL_FRAME_ACTIVATED);
         else {
           fireInternalFrameEvent(InternalFrameEvent.INTERNAL_FRAME_DEACTIVATED);
-          java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(
-                                               new sun.awt.UngrabEvent(this));
+            MenuSelectionManager.defaultManager().clearSelectedPath();
         }
         repaint();
     }
@@ -1804,8 +1804,7 @@ public class JInternalFrame extends JComponent implements
             firePropertyChange(IS_CLOSED_PROPERTY, Boolean.FALSE, Boolean.TRUE);
         }
         fireInternalFrameEvent(InternalFrameEvent.INTERNAL_FRAME_CLOSED);
-        java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(
-                new sun.awt.UngrabEvent(this));
+        MenuSelectionManager.defaultManager().clearSelectedPath();
     }
 
     /**

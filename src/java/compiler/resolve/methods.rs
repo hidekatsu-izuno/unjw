@@ -72,6 +72,7 @@ pub struct MethodBinding {
     pub access: u16,
     pub phase: InvocationPhase,
     pub argument_conversions: Vec<InvocationConversion>,
+    inherited_throws: Option<Vec<InvocationTypeArgument>>,
     pub(in crate::java::compiler) instantiation: Option<Instantiation>,
 }
 
@@ -393,7 +394,9 @@ impl Resolver<'_, '_> {
         &self,
         binding: &MethodBinding,
     ) -> anyhow::Result<Vec<InvocationTypeArgument>> {
-        if let Some(instantiation) = &binding.instantiation {
+        if let Some(exceptions) = &binding.inherited_throws {
+            Ok(exceptions.clone())
+        } else if let Some(instantiation) = &binding.instantiation {
             Ok(instantiation.exceptions.clone())
         } else {
             self.method_exceptions(binding.method)
@@ -577,7 +580,7 @@ impl Resolver<'_, '_> {
             (context, qualifier),
             name,
             static_context,
-            candidate,
+            (candidate, &candidates),
             (phase, argument_conversions),
             refined,
         )
@@ -821,7 +824,7 @@ impl Resolver<'_, '_> {
         (context, qualifier): (TypeId, MethodQualifier),
         name: &str,
         static_context: bool,
-        candidate: &Candidate<'_>,
+        (candidate, alternatives): (&Candidate<'_>, &[Candidate<'_>]),
         (phase, argument_conversions): (InvocationPhase, Vec<InvocationConversion>),
         refined: Option<(Instantiation, Vec<InvocationConversion>)>,
     ) -> Result<MethodBinding, MethodLookupError> {
@@ -853,7 +856,29 @@ impl Resolver<'_, '_> {
             || (candidate.instantiation.clone(), argument_conversions),
             |(instantiation, conversions)| (Some(instantiation), conversions),
         );
+        // The most specific return type selects the JVM entry point, but
+        // each override-equivalent abstract declaration constrains throws.
+        let mut inherited_throws = None;
+        if candidate.access & ABSTRACT != 0 {
+            let peers = alternatives.iter().filter(|other| {
+                other.method != candidate.method
+                    && other.access & ABSTRACT != 0
+                    && other.parameters_key() == candidate.parameters_key()
+            });
+            let mut clauses = Vec::new();
+            for peer in peers {
+                clauses.push(self.exception_clause(peer.method, peer.instantiation.as_ref())?);
+            }
+            if !clauses.is_empty() {
+                clauses.push(self.exception_clause(candidate.method, instantiation.as_ref())?);
+                inherited_throws = Some(self.intersect_throws(
+                    self.declarations.ty(context).source,
+                    clauses.iter().map(Vec::as_slice),
+                ));
+            }
+        }
         Ok(MethodBinding {
+            inherited_throws,
             method: candidate.method,
             qualifying_class,
             name: name.into(),
@@ -863,6 +888,42 @@ impl Resolver<'_, '_> {
             argument_conversions,
             instantiation,
         })
+    }
+
+    fn exception_clause(
+        &self,
+        method: MethodId,
+        instantiation: Option<&Instantiation>,
+    ) -> Result<Vec<InvocationTypeArgument>, MethodLookupError> {
+        if let Some(value) = instantiation {
+            return Ok(value.exceptions.clone());
+        }
+        self.method_exceptions(method)
+            .map_err(|error| MethodLookupError::InvalidGenericSignature(format!("{error:#}")))
+    }
+
+    fn intersect_throws<'a>(
+        &self,
+        source: usize,
+        clauses: impl Iterator<Item = &'a [InvocationTypeArgument]> + Clone,
+    ) -> Vec<InvocationTypeArgument> {
+        let mut seen = HashSet::new();
+        clauses
+            .clone()
+            .flatten()
+            .filter(|exception| {
+                clauses.clone().all(|clause| {
+                    clause.iter().any(|allowed| {
+                        self.assignment_conversion(source, &exception.erasure, &allowed.erasure)
+                            .is_some()
+                            && (!matches!(allowed.ty, GenericType::Variable(_))
+                                || exception.ty == allowed.ty)
+                    })
+                })
+            })
+            .filter(|exception| seen.insert(*exception))
+            .cloned()
+            .collect()
     }
 
     fn check_interface_super(
@@ -1073,9 +1134,10 @@ impl Resolver<'_, '_> {
         let inherited = right.method.declaring_class;
         let subclass = self.is_subclass(owner, inherited);
         if left.parameters_key() == right.parameters_key() {
-            return Ok(
-                subclass || !self.is_interface_class(owner) && self.is_interface_class(inherited)
-            );
+            return Ok(subclass
+                || left.access & ABSTRACT == 0
+                    && !self.is_interface_class(owner)
+                    && self.is_interface_class(inherited));
         }
         if !subclass
             || owner == inherited

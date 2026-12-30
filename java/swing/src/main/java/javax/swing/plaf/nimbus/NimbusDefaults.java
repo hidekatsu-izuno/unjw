@@ -26,8 +26,7 @@ package javax.swing.plaf.nimbus;
 
 import javax.swing.Painter;
 import java.awt.Graphics;
-import sun.font.FontUtilities;
-import sun.swing.plaf.synth.DefaultSynthStyle;
+import javax.swing.internal.plaf.synth.DefaultSynthStyle;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
@@ -133,7 +132,7 @@ final class NimbusDefaults {
         //regions and their states that this class will use for later lookup.
         //Additional regions can be registered later by 3rd party components.
         //These are simply the default registrations.
-        defaultFont = FontUtilities.getFontConfigFUIR("sans", Font.PLAIN, 12);
+        defaultFont = new FontUIResource(Font.SANS_SERIF, Font.PLAIN, 12);
         defaultStyle = new DefaultSynthStyle();
         defaultStyle.setFont(defaultFont);
 

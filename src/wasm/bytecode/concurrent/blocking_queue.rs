@@ -154,6 +154,16 @@ impl Method {
                 Ok(vec![ValType::I32])
             }
             Self::Remove => {
+                // LinkedBlockingQueue accepts a null removal key, whereas
+                // ConcurrentLinkedDeque.removeFirstOccurrence rejects it.
+                code.extend([
+                    W::LocalGet(1),
+                    W::RefIsNull,
+                    W::If(BlockType::Empty),
+                    W::I32Const(0),
+                    W::Return,
+                    W::End,
+                ]);
                 let remove = virtual_call(COLLECTION, "remove", INSERT, linker)?;
                 field(class, ITEMS, 0, code);
                 code.extend([

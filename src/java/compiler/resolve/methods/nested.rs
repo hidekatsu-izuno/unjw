@@ -28,7 +28,7 @@ impl Resolver<'_, '_> {
         let source = self.declarations.ty(context).source;
         let (candidates, static_context) =
             self.invocation_candidates(context, qualifier, name, types.receiver.map(|(_, ty)| ty))?;
-        let (candidate, phase, matched) = self.select_nested_overload(
+        let (candidate, phase, matched, alternatives) = self.select_nested_overload(
             source,
             candidates,
             (baseline, poly),
@@ -54,7 +54,7 @@ impl Resolver<'_, '_> {
             (context, qualifier),
             name,
             static_context,
-            &candidate,
+            (&candidate, &alternatives),
             (phase, matched.conversions),
             refined,
         )?;
@@ -72,7 +72,15 @@ impl Resolver<'_, '_> {
             &InvocationTypeArgument,
             InvocationPhase,
         ) -> Option<(InvocationValue, T)>,
-    ) -> Result<(Candidate<'a>, InvocationPhase, Matched<T>), MethodLookupError> {
+    ) -> Result<
+        (
+            Candidate<'a>,
+            InvocationPhase,
+            Matched<T>,
+            Vec<Candidate<'a>>,
+        ),
+        MethodLookupError,
+    > {
         let standalone: Vec<_> = baseline.iter().map(InvocationValue::argument).collect();
         let unconstrained = omit_poly(&standalone, poly);
         let mut alternatives = Vec::with_capacity(candidates.len());
@@ -124,7 +132,42 @@ impl Resolver<'_, '_> {
                 candidates.swap_remove(chosen),
                 phase,
                 matches.swap_remove(chosen),
+                candidates,
             ));
+        }
+        // An implicitly typed lambda may need the invocation target to
+        // type-check its body (e.g. map(x -> x.trim()) assigned to List<String>).
+        // Only retry when the declaration is unique: the assignment context
+        // must never select between overloads.
+        if let [single] = alternatives.as_slice()
+            && let Some(candidate) = single.first()
+            && candidate.generic
+            && types.explicit.is_empty()
+            && let Some(target) = types.target
+            && let Some(inferred) = self
+                .target_instantiation(source, candidate, &unconstrained, types, target)
+                .map_err(signature_error)?
+            && !single
+                .iter()
+                .any(|c| c.instantiation.as_ref() == Some(&inferred))
+            && self
+                .result_compatible(source, &inferred, target)
+                .map_err(signature_error)?
+        {
+            let mut refined = candidate.clone();
+            refined.instantiation = Some(inferred);
+            for phase in [Strict, Loose, VariableArity] {
+                if let Some(matched) = self.match_nested_arguments(
+                    source,
+                    &refined,
+                    (baseline, poly),
+                    types,
+                    phase,
+                    attribute,
+                )? {
+                    return Ok((refined, phase, matched, Vec::new()));
+                }
+            }
         }
         Err(MethodLookupError::NoApplicableMethod)
     }

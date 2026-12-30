@@ -12,7 +12,7 @@ use super::{
 };
 use crate::java::compiler::Number;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ExprId(usize);
 
 #[derive(Clone, Debug, Eq, PartialEq)]

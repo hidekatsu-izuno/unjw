@@ -28,14 +28,13 @@ import java.awt.Toolkit;
 import java.awt.event.*;
 import java.awt.dnd.DragSource;
 import javax.swing.*;
-import sun.awt.dnd.SunDragSourceContextPeer;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 /**
  * Drag gesture recognition support for classes that have a
  * <code>TransferHandler</code>. The gesture for a drag in this class is a mouse
  * press followed by movement by <code>DragSource.getDragThreshold()</code>
- * pixels. An instance of this class is maintained per AppContext, and the
+ * pixels. An instance of this class is maintained per SwingContext, and the
  * public static methods call into the appropriate instance.
  *
  * @author Shannon Hickey
@@ -54,16 +53,16 @@ class DragRecognitionSupport {
     }
 
     /**
-     * Returns the DragRecognitionSupport for the caller's AppContext.
+     * Returns the DragRecognitionSupport for the caller's SwingContext.
      */
     private static DragRecognitionSupport getDragRecognitionSupport() {
         DragRecognitionSupport support =
-            (DragRecognitionSupport)AppContext.getAppContext().
+            (DragRecognitionSupport)SwingContext.current().
                 get(DragRecognitionSupport.class);
 
         if (support == null) {
             support = new DragRecognitionSupport();
-            AppContext.getAppContext().put(DragRecognitionSupport.class, support);
+            SwingContext.current().put(DragRecognitionSupport.class, support);
         }
 
         return support;
@@ -103,9 +102,15 @@ class DragRecognitionSupport {
             return TransferHandler.NONE;
         }
 
-        return SunDragSourceContextPeer.
-            convertModifiersToDropAction(me.getModifiersEx(),
-                                         th.getSourceActions(component));
+        int actions = th.getSourceActions(component);
+        if (me.isControlDown()) {
+            return actions & (me.isShiftDown() ? TransferHandler.LINK : TransferHandler.COPY);
+        }
+        if (me.isShiftDown() || (actions & TransferHandler.MOVE) != 0) {
+            return actions & TransferHandler.MOVE;
+        }
+        return (actions & TransferHandler.COPY) != 0
+                ? TransferHandler.COPY : actions & TransferHandler.LINK;
     }
 
     /**

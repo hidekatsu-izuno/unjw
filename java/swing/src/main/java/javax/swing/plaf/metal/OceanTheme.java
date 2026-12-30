@@ -30,8 +30,8 @@ import java.net.URL;
 import java.util.*;
 import javax.swing.*;
 import javax.swing.plaf.*;
-import sun.swing.SwingUtilities2;
-import sun.swing.PrintColorUIResource;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.PrintColorUIResource;
 
 /**
  * The default theme for the {@code MetalLookAndFeel}.

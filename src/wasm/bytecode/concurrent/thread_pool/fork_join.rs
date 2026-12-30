@@ -10,6 +10,7 @@ use crate::wasm::{
 const DELEGATE: u32 = 0;
 pub(super) const TASK_TAG: u32 = 1;
 pub(super) const INTERRUPTIBLE: u32 = 2;
+pub(super) const THROWER: u32 = 3;
 const PARALLELISM: u32 = 1;
 const WORKER_FACTORY: u32 = 2;
 const EXCEPTION_HANDLER: u32 = 3;
@@ -400,15 +401,52 @@ impl Method {
                         false,
                     )?
                     .0;
+                let thread = linker.classes.load_builtin(Builtin::Thread);
+                let worker = linker.classes.load_builtin(builtin(Worker));
+                let pool = linker.classes.load_builtin(builtin(Pool));
+                let exit = private_call(pool, "processWorkerExit", WORKER_EXIT, linker)?;
+                let (failure, target, started) = (1, 2, 3);
+                code.push(W::Block(BlockType::Empty));
+                exceptions::open_catch(code);
                 code.extend([
                     W::LocalGet(0),
                     W::Call(start),
+                    W::I32Const(1),
+                    W::LocalSet(started),
                     W::LocalGet(0),
                     W::Call(run),
-                    W::LocalGet(0),
-                    W::RefNull(NULL_REF),
-                    W::Call(terminate),
+                    W::Br(2),
                 ]);
+                exceptions::close_catch(code);
+                code.extend([W::LocalSet(failure), W::End]);
+                // The delegate normally unregisters itself in Worker.run.
+                // A failed onStart never reaches that cleanup.
+                code.extend([W::LocalGet(started), W::I32Eqz, W::If(BlockType::Empty)]);
+                field(thread, threads::TARGET, 0, code);
+                code.extend([
+                    W::LocalTee(target),
+                    W::RefTestNonNull(wasm_encoder::HeapType::Concrete(worker)),
+                    W::If(BlockType::Empty),
+                ]);
+                field(worker, OWNER, target, code);
+                code.extend([
+                    W::LocalGet(target),
+                    W::I32Const(1),
+                    W::Call(exit),
+                    W::End,
+                    W::End,
+                    W::LocalGet(0),
+                    W::LocalGet(failure),
+                    W::Call(terminate),
+                    W::LocalGet(failure),
+                    W::RefIsNull,
+                    W::If(BlockType::Empty),
+                    W::Return,
+                    W::End,
+                    W::LocalGet(failure),
+                    W::Throw(exceptions::TAG),
+                ]);
+                return Ok(vec![PAYLOAD, PAYLOAD, ValType::I32]);
             }
             Self::Direct(external) => {
                 nonnull(1, linker, code);
@@ -985,12 +1023,9 @@ fn task_get<R: Read + Seek>(
     code.extend([W::I32And, W::If(BlockType::Empty)]);
     let execution = linker.exception(Builtin::ExecutionException);
     exceptions::wrap_cause(execution, error, linker, code)?;
-    code.extend([
-        W::Throw(exceptions::TAG),
-        W::End,
-        W::LocalGet(error),
-        W::Throw(exceptions::TAG),
-    ]);
+    code.extend([W::Throw(exceptions::TAG), W::End]);
+    report_failure(class, execution, error, linker, code)?;
+    code.extend([W::LocalGet(error), W::Throw(exceptions::TAG)]);
     // Completion and result are independent: complete(value) can replace
     // a successful task's raw result even after the completion notification.
     code.extend([
@@ -1003,7 +1038,129 @@ fn task_get<R: Read + Seek>(
             linker,
         )?),
     ]);
-    Ok(COMPENSATION.to_vec())
+    let mut locals = COMPENSATION.to_vec();
+    locals.extend([PAYLOAD; 2]);
+    Ok(locals)
+}
+
+// A different thread reporting the failure gets its own stack trace. Prefer
+// a public (Throwable) constructor, then try () followed by initCause.
+// Reflective failures leave the original execution exception intact.
+fn report_failure<R: Read + Seek>(
+    task: u32,
+    execution: u32,
+    error: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let (cause, copy) = (error + 1, error + 2);
+    let throwable = linker.classes.load_builtin(Builtin::Throwable);
+    let exception = linker.classes.load_builtin(Builtin::Exception);
+    let missing = linker.exception(Builtin::NoSuchMethodException);
+    let classes = linker.classes.load("[Ljava/lang/Class;")?;
+    let objects = linker.classes.load("[Ljava/lang/Object;")?;
+    let get_class = virtual_call(Builtin::Object, "getClass", "()Ljava/lang/Class;", linker)?;
+    let lookup = virtual_call(
+        Builtin::Class,
+        "getConstructor",
+        "([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;",
+        linker,
+    )?;
+    let create = virtual_call(
+        Builtin::ReflectConstructor,
+        "newInstance",
+        "([Ljava/lang/Object;)Ljava/lang/Object;",
+        linker,
+    )?;
+    let init = virtual_call(
+        Builtin::Throwable,
+        "initCause",
+        "(Ljava/lang/Throwable;)Ljava/lang/Throwable;",
+        linker,
+    )?;
+    code.extend([
+        W::LocalGet(error),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(execution)),
+        W::If(BlockType::Empty),
+    ]);
+    field(task, THROWER, 0, code);
+    code.extend([
+        W::LocalTee(cause),
+        W::RefIsNull,
+        W::LocalGet(cause),
+        W::Call(linker.current_thread()),
+        W::RefEq,
+        W::I32Or,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+    ]);
+    field(execution, exceptions::CAUSE_FIELD, error, code);
+    code.extend([W::LocalSet(cause), W::Block(BlockType::Empty)]);
+    exceptions::open_catch(code);
+    code.push(W::Block(BlockType::Empty));
+    exceptions::open_catch(code);
+    code.extend([
+        W::LocalGet(cause),
+        W::Call(get_class),
+        W::Call(linker.class_mirror(throwable).1),
+        W::ArrayNewFixed {
+            array_type_index: classes,
+            array_size: 1,
+        },
+        W::Call(lookup),
+        W::LocalGet(cause),
+        W::ArrayNewFixed {
+            array_type_index: objects,
+            array_size: 1,
+        },
+        W::Call(create),
+        W::LocalSet(copy),
+        W::Br(2),
+    ]);
+    exceptions::close_catch(code);
+    code.extend([
+        W::LocalTee(copy),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(missing)),
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(copy),
+        W::Throw(exceptions::TAG),
+        W::End,
+        W::LocalGet(cause),
+        W::Call(get_class),
+        W::ArrayNewFixed {
+            array_type_index: classes,
+            array_size: 0,
+        },
+        W::Call(lookup),
+        W::ArrayNewFixed {
+            array_type_index: objects,
+            array_size: 0,
+        },
+        W::Call(create),
+        W::LocalTee(copy),
+        W::LocalGet(cause),
+        W::Call(init),
+        W::Drop,
+        W::End,
+        W::Br(2),
+    ]);
+    exceptions::close_catch(code);
+    code.extend([
+        W::LocalTee(copy),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(exception)),
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(copy),
+        W::Throw(exceptions::TAG),
+        W::End,
+        W::LocalGet(error),
+        W::Throw(exceptions::TAG),
+        W::End,
+    ]);
+    exceptions::wrap_cause(execution, copy, linker, code)?;
+    code.extend([W::LocalSet(error), W::End, W::End]);
+    Ok(())
 }
 
 fn unwrap_execution<R: Read + Seek>(

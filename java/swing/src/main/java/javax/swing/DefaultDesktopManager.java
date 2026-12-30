@@ -39,8 +39,6 @@ import java.util.WeakHashMap;
 
 import javax.swing.JInternalFrame.JDesktopIcon;
 
-import sun.awt.AWTAccessor;
-import sun.awt.SunToolkit;
 
 /** This is an implementation of the <code>DesktopManager</code>.
   * It currently implements the basic behaviors for managing
@@ -400,21 +398,7 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
                         f.getWidth()-1, f.getHeight()-1);
               }
               g.drawRect( newX, newY, f.getWidth()-1, f.getHeight()-1);
-              /* Work around for 6635462: XOR mode may cause a SurfaceLost on first use.
-              * Swing doesn't expect that its XOR drawRect did
-              * not complete, so believes that on re-entering at
-              * the next update location, that there is an XOR rect
-              * to draw out at "currentLoc". But in fact
-              * its now got a new clean surface without that rect,
-              * so drawing it "out" in fact draws it on, leaving garbage.
-              * So only update/set currentLoc if the draw completed.
-              */
-              sun.java2d.SurfaceData sData =
-                  ((sun.java2d.SunGraphics2D)g).getSurfaceData();
-
-              if (!sData.isSurfaceLost()) {
-                  currentLoc = new Point (newX, newY);
-              }
+              currentLoc = new Point(newX, newY);
               g.dispose();
             }
         } else if (dragMode == FASTER_DRAG_MODE) {
@@ -467,13 +451,7 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
                 g.drawRect( currentBounds.x, currentBounds.y, currentBounds.width-1, currentBounds.height-1);
               }
               g.drawRect( newX, newY, newWidth-1, newHeight-1);
-
-              // Work around for 6635462, see comment in dragFrame()
-              sun.java2d.SurfaceData sData =
-                  ((sun.java2d.SunGraphics2D)g).getSurfaceData();
-              if (!sData.isSurfaceLost()) {
-                  currentBounds = new Rectangle (newX, newY, newWidth, newHeight);
-              }
+              currentBounds = new Rectangle(newX, newY, newWidth, newHeight);
 
               g.setPaintMode();
               g.dispose();
@@ -741,11 +719,6 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
 
           f.setBounds(currentBounds);
 
-          if (!floaterCollision) {
-              Rectangle r = currentBounds;
-              currentManager.notifyRepaintPerformed(parent, r.x, r.y, r.width, r.height);
-          }
-
           if(floaterCollision) {
               // since we couldn't blit we just redraw as fast as possible
               // the isDragging mucking is to avoid activating emergency
@@ -775,8 +748,6 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
           // Fix the damage
           for (int i = 0; i < dirtyRects.length; i++) {
               parent.paintImmediately(dirtyRects[i]);
-              Rectangle r = dirtyRects[i];
-              currentManager.notifyRepaintPerformed(parent, r.x, r.y, r.width, r.height);
           }
 
           // new areas of blit were exposed
@@ -789,8 +760,6 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
                   ((JInternalFrame)f).isDragging = false;
                   parent.paintImmediately(dirtyRects[i]);
                   ((JInternalFrame)f).isDragging = true;
-                  Rectangle r = dirtyRects[i];
-                  currentManager.notifyRepaintPerformed(parent, r.x, r.y, r.width, r.height);
               }
 
           }
@@ -798,15 +767,10 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
           currentManager.endPaint();
       }
 
-      // update window if it's non-opaque
-      Window topLevel = SwingUtilities.getWindowAncestor(f);
-      Toolkit tk = Toolkit.getDefaultToolkit();
-      if (!topLevel.isOpaque() &&
-          (tk instanceof SunToolkit) &&
-          ((SunToolkit)tk).needUpdateWindow())
-      {
-          AWTAccessor.getWindowAccessor().updateWindow(topLevel);
-      }
+        Window topLevel = SwingUtilities.getWindowAncestor(f);
+        if (topLevel != null && !topLevel.isOpaque()) {
+            topLevel.repaint();
+        }
    }
 
    private boolean isFloaterCollision(Rectangle moveFrom, Rectangle moveTo) {

@@ -1975,27 +1975,27 @@ mod import_table {
     macro_rules! define_imports {
         (
             $(
-                $variant:ident => $name:literal : $params:tt -> $results:tt,
+                $(#[$attr:meta])* $variant:ident => $name:literal : $params:tt -> $results:tt,
             )*
         ) => {
             #[derive(Clone, Copy, Eq, Hash, PartialEq)]
             pub enum Import {
-                $($variant,)*
+                $( $(#[$attr])* $variant,)*
             }
 
             impl Import {
                 #[cfg(test)]
-                pub(crate) const ALL: &'static [Self] = &[$(Self::$variant),*];
+                pub(crate) const ALL: &'static [Self] = &[$( $(#[$attr])* Self::$variant),*];
 
                 pub fn name(self) -> &'static str {
                     match self {
-                        $(Self::$variant => $name,)*
+                        $( $(#[$attr])* Self::$variant => $name,)*
                     }
                 }
 
                 pub fn signature(self) -> (&'static [ValType], &'static [ValType]) {
                     match self {
-                        $(Self::$variant => (&$params, &$results),)*
+                        $( $(#[$attr])* Self::$variant => (&$params, &$results),)*
                     }
                 }
             }
@@ -2669,6 +2669,16 @@ mod import_table {
         StartupProperty => "startup-property" : [ARRAY_REF] -> [NULLABLE_ARRAY],
         JaxpAccessDefaults => "jaxp-access-defaults" : [I32, NULLABLE_ARRAY, ARRAY_REF] -> [I32, NULLABLE_ARRAY, NULLABLE_ARRAY],
         JaxpSchemaDefaults => "jaxp-schema-defaults" : [I32, NULLABLE_ARRAY, ARRAY_REF] -> [I32, NULLABLE_ARRAY, NULLABLE_ARRAY],
+        #[cfg(feature = "native-access")]
+        NativeWarning => "native-warning" : [ARRAY_REF, ARRAY_REF, ARRAY_REF] -> [],
+        #[cfg(feature = "native-access")]
+        NativeOpen => "native-open" : [ARRAY_REF] -> [I32],
+        #[cfg(feature = "native-access")]
+        NativeFind => "native-find" : [I32, ARRAY_REF] -> [I64],
+        #[cfg(feature = "native-access")]
+        NativeDowncall => "native-downcall" : [I64, ARRAY_REF, ARRAY_REF] -> [I64, I32],
+        #[cfg(feature = "native-access")]
+        NativeInvoke => "native-invoke" : [I64, ARRAY_REF, ARRAY_REF, I32, I32] -> [I64, I32],
         NativeLibrary => "native-library" : [ARRAY_REF, I32, I32] -> [I32, ARRAY_REF],
         SystemLineSeparator => "system-line-separator" : [ARRAY_REF] -> [ARRAY_REF],
         SetSystemProperty => "set-system-property" : [ARRAY_REF, NULLABLE_ARRAY, I32] -> [NULLABLE_ARRAY],

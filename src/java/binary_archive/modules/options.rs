@@ -7,6 +7,8 @@ pub struct ModuleOptions {
     pub(super) roots: Vec<String>,
     access: Vec<AccessOverride>,
     native: std::collections::BTreeSet<String>,
+    #[cfg(feature = "native-access")]
+    pub(crate) illegal_native_access: Option<&'static str>,
 }
 
 #[cfg(test)]
@@ -81,6 +83,10 @@ impl ModuleOptions {
     }
 
     pub fn recognizes(option: &str) -> bool {
+        #[cfg(feature = "native-access")]
+        if option == "--illegal-native-access" {
+            return true;
+        }
         matches!(
             option,
             "--add-modules"
@@ -92,6 +98,10 @@ impl ModuleOptions {
     }
 
     pub fn is_empty(&self) -> bool {
+        #[cfg(feature = "native-access")]
+        if self.illegal_native_access.is_some() {
+            return false;
+        }
         self.roots.is_empty() && self.access.is_empty() && self.native.is_empty()
     }
 
@@ -113,6 +123,16 @@ impl ModuleOptions {
                 .split(',')
                 .all(|name| !name.is_empty() && !name.contains('='))
         };
+        #[cfg(feature = "native-access")]
+        if option == "--illegal-native-access" {
+            self.illegal_native_access = Some(match value {
+                "allow" => "allow",
+                "warn" => "warn",
+                "deny" => "deny",
+                _ => anyhow::bail!("--illegal-native-access requires allow, warn or deny"),
+            });
+            return Ok(());
+        }
         if option == "--enable-native-access" {
             ensure!(
                 active(value),

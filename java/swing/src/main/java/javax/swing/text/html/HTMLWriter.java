@@ -726,7 +726,7 @@ public class HTMLWriter extends AbstractWriter {
             if (matchNameAttribute(prev.getAttributes(), HTML.Tag.IMPLIED)
                     && prev.getElementCount() > 0) {
                 Element last = prev.getElement(prev.getElementCount() - 1);
-                if (!last.getAttributes().isDefined(sun.swing.SwingUtilities2.IMPLIED_CR)) {
+                if (!last.getAttributes().isDefined(javax.swing.internal.SwingUtilities2.IMPLIED_CR)) {
                     return false;
                 }
             }

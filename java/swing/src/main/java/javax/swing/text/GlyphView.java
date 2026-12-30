@@ -31,8 +31,8 @@ import java.util.BitSet;
 import java.util.Locale;
 
 import javax.swing.UIManager;
-import sun.swing.SwingUtilities2;
-import static sun.swing.SwingUtilities2.IMPLIED_CR;
+import javax.swing.internal.SwingUtilities2;
+import static javax.swing.internal.SwingUtilities2.IMPLIED_CR;
 
 /**
  * A GlyphView is a styled chunk of text that represents a view

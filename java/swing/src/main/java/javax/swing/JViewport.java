@@ -33,7 +33,6 @@ import static java.awt.geom.AffineTransform.TYPE_MASK_SCALE;
 import static java.awt.geom.AffineTransform.TYPE_TRANSLATION;
 import java.awt.image.AbstractMultiResolutionImage;
 import java.awt.image.ImageObserver;
-import java.awt.peer.ComponentPeer;
 import java.beans.BeanProperty;
 import java.beans.Transient;
 import javax.swing.plaf.ViewportUI;
@@ -46,8 +45,7 @@ import java.io.Serializable;
 import java.util.Arrays;
 import java.util.Collections;
 
-import sun.awt.AWTAccessor;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * The "viewport" or "porthole" through which you see the underlying
@@ -1216,10 +1214,10 @@ public class JViewport extends JComponent implements Accessible
                         g.setClip(r);
                         // Repaint the complete component if the blit succeeded
                         // and needsRepaintAfterBlit returns true.
-                        repaintAll = (windowBlitPaint(g) &&
-                                      needsRepaintAfterBlit());
+                        // AWT does not report obscured regions. After a blit,
+                        // allow a full repaint if the window was covered.
+                        repaintAll = windowBlitPaint(g);
                         g.dispose();
-                        rm.notifyRepaintPerformed(this, r.x, r.y, r.width, r.height);
                         rm.markCompletelyClean((JComponent)getParent());
                         rm.markCompletelyClean(this);
                         rm.markCompletelyClean(jview);
@@ -1563,37 +1561,6 @@ public class JViewport extends JComponent implements Accessible
                 setScrollMode(SIMPLE_SCROLL_MODE);
             }
         }
-    }
-
-    /**
-     * Returns true if the component needs to be completely repainted after
-     * a blit and a paint is received.
-     */
-    private boolean needsRepaintAfterBlit() {
-        // Find the first heavy weight ancestor. isObscured and
-        // canDetermineObscurity are only appropriate for heavy weights.
-        Component heavyParent = getParent();
-
-        while (heavyParent != null && heavyParent.isLightweight()) {
-            heavyParent = heavyParent.getParent();
-        }
-
-        if (heavyParent != null) {
-            ComponentPeer peer = AWTAccessor.getComponentAccessor()
-                                            .getPeer(heavyParent);
-
-            if (peer != null && peer.canDetermineObscurity() &&
-                                !peer.isObscured()) {
-                // The peer says we aren't obscured, therefore we can assume
-                // that we won't later be messaged to paint a portion that
-                // we tried to blit that wasn't valid.
-                // It is certainly possible that when we blited we were
-                // obscured, and by the time this is invoked we aren't, but the
-                // chances of that happening are pretty slim.
-                return false;
-            }
-        }
-        return true;
     }
 
     private Timer createRepaintTimer() {

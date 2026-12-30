@@ -224,7 +224,7 @@ public class FieldView extends PlainView {
                 width = Utilities.getTabbedTextWidth(buff, fm, 0, this, 0);
                 if (buff.count > 0) {
                     Component c = getContainer();
-                    firstLineOffset = sun.swing.SwingUtilities2.
+                    firstLineOffset = javax.swing.internal.SwingUtilities2.
                         getLeftSideBearing((c instanceof JComponent) ?
                                            (JComponent)c : null, fm,
                                            buff.array[buff.offset]);

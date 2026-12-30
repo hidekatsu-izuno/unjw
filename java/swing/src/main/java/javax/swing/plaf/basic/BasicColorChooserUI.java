@@ -35,7 +35,7 @@ import java.awt.event.*;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 /**
  * Provides the basic look and feel for a JColorChooser.

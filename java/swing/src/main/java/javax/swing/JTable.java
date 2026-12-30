@@ -113,15 +113,13 @@ import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
-import sun.swing.PrintingStatus;
-import sun.swing.SwingUtilities2;
-import sun.swing.SwingUtilities2.Section;
+import javax.swing.internal.PrintingStatus;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2.Section;
 
-import static sun.swing.SwingUtilities2.Section.LEADING;
-import static sun.swing.SwingUtilities2.Section.MIDDLE;
-import static sun.swing.SwingUtilities2.Section.TRAILING;
+import static javax.swing.internal.SwingUtilities2.Section.LEADING;
+import static javax.swing.internal.SwingUtilities2.Section.MIDDLE;
+import static javax.swing.internal.SwingUtilities2.Section.TRAILING;
 
 /**
  * The <code>JTable</code> is used to display and edit regular two-dimensional tables
@@ -3538,9 +3536,6 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                                           event.getClickCount(),
                                           event.isPopupTrigger(),
                                           MouseEvent.NOBUTTON);
-                MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-                meAccessor.setCausedByTouchEvent(newEvent,
-                    meAccessor.isCausedByTouchEvent(event));
 
                 tip = ((JComponent)component).getToolTipText(newEvent);
             }

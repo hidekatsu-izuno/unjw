@@ -92,6 +92,8 @@ pub(in crate::wasm::bytecode) struct Features {
     array: bool,
     array_factories: u8,
     pub(in crate::wasm::bytecode) layout_handles: u8,
+    #[cfg(feature = "native-access")]
+    pub(in crate::wasm::bytecode) downcall: bool,
     explicit: bool,
     pub(super) call_site: bool,
     pub(super) format_template: bool,
@@ -931,6 +933,10 @@ pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
     }
     if features.variable {
         variable::dispatch(class, array, linker, code)?;
+    }
+    #[cfg(feature = "native-access")]
+    if features.downcall {
+        super::super::foreign::downcall::dispatch(class, KIND, TARGET, &mut locals, linker, code)?;
     }
     if features.layout_handles != 0 {
         super::super::foreign::handles::dispatch(

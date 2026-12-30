@@ -25,7 +25,7 @@
 package javax.swing.text;
 
 import java.util.Vector;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 /**
  * A queue of text layout tasks.
@@ -53,7 +53,7 @@ public class LayoutQueue {
      * @return the default layout queue
      */
     public static LayoutQueue getDefaultQueue() {
-        AppContext ac = AppContext.getAppContext();
+        SwingContext ac = SwingContext.current();
         synchronized (DEFAULT_QUEUE) {
             LayoutQueue defaultQueue = (LayoutQueue) ac.get(DEFAULT_QUEUE);
             if (defaultQueue == null) {
@@ -71,7 +71,7 @@ public class LayoutQueue {
      */
     public static void setDefaultQueue(LayoutQueue q) {
         synchronized (DEFAULT_QUEUE) {
-            AppContext.getAppContext().put(DEFAULT_QUEUE, q);
+            SwingContext.current().put(DEFAULT_QUEUE, q);
         }
     }
 

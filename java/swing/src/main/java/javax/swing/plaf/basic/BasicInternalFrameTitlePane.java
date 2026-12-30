@@ -25,7 +25,7 @@
 
 package javax.swing.plaf.basic;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 import java.awt.*;
 import java.awt.event.*;
 import javax.accessibility.AccessibleContext;
@@ -38,7 +38,7 @@ import java.beans.PropertyVetoException;
 import static java.awt.RenderingHints.KEY_TEXT_ANTIALIASING;
 import static java.awt.RenderingHints.KEY_TEXT_LCD_CONTRAST;
 
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 /**
  * The class that manages a basic title bar

@@ -237,6 +237,37 @@ public class OptionalSwingKeys {
               "ctrlTab="+step+" tab="+owner()+" stillVisible="+x.popup().isVisible()));
     }
 
+    static void inputVerifier() throws Exception {
+        JTextField source = edt(() -> new JTextField(8));
+        JTextField target = edt(() -> new JTextField(8));
+        JFrame frame = edt(() -> {
+            JPanel panel = new JPanel();
+            panel.add(source);
+            panel.add(target);
+            source.setInputVerifier(new InputVerifier() {
+                public boolean verify(JComponent component) { return false; }
+            });
+            return show(panel, 300, 120);
+        });
+        try {
+            settle();
+            click(source);
+            edt(() -> {
+                if (!source.hasFocus() || target.requestFocusInWindow()) {
+                    throw new AssertionError("input verifier should veto the request");
+                }
+                target.setVerifyInputWhenFocusTarget(false);
+                target.requestFocusInWindow();
+                return null;
+            });
+            settle();
+            if (!edt(target::hasFocus)) throw new AssertionError("input verifier opt-out");
+        } finally {
+            edt(() -> { frame.dispose(); return null; });
+        }
+        System.out.println("PASS Swing input verifier");
+    }
+
     public static void main(String[] args) throws Exception {
         only.addAll(Arrays.asList(args));
         check("8265189",OptionalSwingKeys::combo);
@@ -246,5 +277,6 @@ public class OptionalSwingKeys {
         check("8065535",OptionalSwingKeys::popupEsc);
         check("6468247",OptionalSwingKeys::popupTab);
         if(failures!=0) throw new AssertionError("failed or inconclusive: "+failures);
+        if (only.isEmpty()) inputVerifier();
     }
 }

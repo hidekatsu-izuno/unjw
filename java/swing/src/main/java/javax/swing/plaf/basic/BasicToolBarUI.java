@@ -37,8 +37,8 @@ import java.util.HashMap;
 
 import javax.swing.border.*;
 import javax.swing.plaf.*;
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 
 
 /**

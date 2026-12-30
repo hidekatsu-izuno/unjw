@@ -24,7 +24,6 @@
  */
 package javax.swing.text;
 
-import sun.awt.SunToolkit;
 
 import java.io.*;
 import java.awt.*;
@@ -892,6 +891,7 @@ public class DefaultEditorKit extends EditorKit {
          *
          * @param e the action event
          */
+        @SuppressWarnings("deprecation") // ActionEvent uses legacy modifier masks
         public void actionPerformed(ActionEvent e) {
             JTextComponent target = getTextComponent(e);
             if ((target != null) && (e != null)) {
@@ -901,11 +901,10 @@ public class DefaultEditorKit extends EditorKit {
                 String content = e.getActionCommand();
                 int mod = e.getModifiers();
                 if ((content != null) && (content.length() > 0)) {
-                    boolean isPrintableMask = true;
-                    Toolkit tk = Toolkit.getDefaultToolkit();
-                    if (tk instanceof SunToolkit) {
-                        isPrintableMask = ((SunToolkit)tk).isPrintableCharacterModifiersMask(mod);
-                    }
+                    boolean ctrl = (mod & ActionEvent.CTRL_MASK) != 0;
+                    boolean alt = (mod & ActionEvent.ALT_MASK) != 0;
+                    boolean isPrintableMask = (mod & ActionEvent.META_MASK) == 0
+                            && (ctrl == alt || (mod & java.awt.event.InputEvent.ALT_GRAPH_MASK) != 0);
 
                     char c = content.charAt(0);
                     if ((isPrintableMask && (c >= 0x20) && (c != 0x7F)) ||

@@ -1,5 +1,8 @@
 //! File-name mapping and diagnostics for JNI libraries outside the archive bindings.
 
+#[cfg(feature = "native-access")]
+mod access;
+
 use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
 
 use unjw::wasm::{
@@ -19,12 +22,26 @@ pub(super) fn link<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut Runtime,
 ) -> Result<()> {
+    #[cfg(feature = "native-access")]
+    access::link(linker, runtime)?;
     let library_path_key = format!("{SYSTEM_PROPERTY_ENV_PREFIX}java.library.path");
     linker.func_wrap(
         MODULE,
         Import::NativeLibrary.name(),
         move |mut caller: Caller<'_, T>, argument: GuestArray, operation: i32, release: i32| {
             let name = units(&mut caller, &argument)?;
+            #[cfg(feature = "native-access")]
+            if matches!(operation, abi::LOAD_NAME | abi::LOAD_PATH)
+                && let Ok(text) = String::from_utf16(&name)
+                && let Some(result) = access::load(runtime(caller.data_mut()), &library_path_key,
+                    &text, operation, release)
+            {
+                let (status, message) = match result {
+                    Ok(()) => (abi::MAPPED, String::new()),
+                    Err(message) => (abi::UNBOUND, message),
+                };
+                return Ok((status, char_array(&mut caller, &argument, message.encode_utf16())?));
+            }
             let (status, result) = match operation {
                 abi::LOAD_PATH => (abi::UNBOUND, load_path(&name, release)),
                 abi::LOAD_NAME if name.contains(&filesystem::SEPARATOR) => (

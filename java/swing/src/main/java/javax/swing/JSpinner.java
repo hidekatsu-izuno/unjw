@@ -48,8 +48,6 @@ import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.text.spi.DateFormatProvider;
-import java.text.spi.NumberFormatProvider;
 import java.util.Date;
 import java.util.Locale;
 
@@ -73,8 +71,6 @@ import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.NumberFormatter;
 
-import sun.util.locale.provider.LocaleProviderAdapter;
-import sun.util.locale.provider.LocaleResources;
 
 /**
  * A single line input field that lets the user select a
@@ -1007,17 +1003,6 @@ public class JSpinner extends JComponent implements Accessible
     // PENDING(hmuller): more example javadoc
     public static class DateEditor extends DefaultEditor
     {
-        // This is here until SimpleDateFormat gets a constructor that
-        // takes a Locale: 4923525
-        private static String getDefaultPattern(Locale loc) {
-            LocaleProviderAdapter adapter = LocaleProviderAdapter.getAdapter(DateFormatProvider.class, loc);
-            LocaleResources lr = adapter.getLocaleResources(loc);
-            if (lr == null) {
-                lr = LocaleProviderAdapter.forJRE().getLocaleResources(loc);
-            }
-            return lr.getDateTimePattern(DateFormat.SHORT, DateFormat.SHORT, null);
-        }
-
         /**
          * Construct a <code>JSpinner</code> editor that supports displaying
          * and editing the value of a <code>SpinnerDateModel</code>
@@ -1035,7 +1020,8 @@ public class JSpinner extends JComponent implements Accessible
          * @see SpinnerDateModel
          */
         public DateEditor(JSpinner spinner) {
-            this(spinner, getDefaultPattern(spinner.getLocale()));
+            this(spinner, DateFormat.getDateTimeInstance(
+                    DateFormat.SHORT, DateFormat.SHORT, spinner.getLocale()));
         }
 
 
@@ -1195,21 +1181,6 @@ public class JSpinner extends JComponent implements Accessible
     // PENDING(hmuller): more example javadoc
     public static class NumberEditor extends DefaultEditor
     {
-        // This is here until DecimalFormat gets a constructor that
-        // takes a Locale: 4923525
-        private static String getDefaultPattern(Locale locale) {
-            // Get the pattern for the default locale.
-            LocaleProviderAdapter adapter;
-            adapter = LocaleProviderAdapter.getAdapter(NumberFormatProvider.class,
-                                                       locale);
-            LocaleResources lr = adapter.getLocaleResources(locale);
-            if (lr == null) {
-                lr = LocaleProviderAdapter.forJRE().getLocaleResources(locale);
-            }
-            String[] all = lr.getNumberPatterns();
-            return all[0];
-        }
-
         /**
          * Construct a <code>JSpinner</code> editor that supports displaying
          * and editing the value of a <code>SpinnerNumberModel</code>
@@ -1227,7 +1198,7 @@ public class JSpinner extends JComponent implements Accessible
          * @see SpinnerNumberModel
          */
         public NumberEditor(JSpinner spinner) {
-            this(spinner, getDefaultPattern(spinner.getLocale()));
+            this(spinner, NumberFormat.getNumberInstance(spinner.getLocale()));
         }
 
         /**
@@ -1275,7 +1246,7 @@ public class JSpinner extends JComponent implements Accessible
          * @see SpinnerNumberModel
          * @see java.text.DecimalFormat
          */
-        private NumberEditor(JSpinner spinner, DecimalFormat format) {
+        private NumberEditor(JSpinner spinner, NumberFormat format) {
             super(spinner);
             if (!(spinner.getModel() instanceof SpinnerNumberModel)) {
                 throw new IllegalArgumentException(

@@ -64,7 +64,8 @@ import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import com.sun.beans.decoder.DocumentHandler;
+import java.beans.XMLDecoder;
+import org.xml.sax.helpers.AttributesImpl;
 
 class SynthParser extends DefaultHandler {
     //
@@ -117,7 +118,8 @@ class SynthParser extends DefaultHandler {
     /**
      * Lazily created, used for anything we don't understand.
      */
-    private DocumentHandler _handler;
+    private DefaultHandler _handler;
+    private final List<String> beanIds = new ArrayList<>();
 
     /**
      * Indicates the depth of how many elements we've encountered but don't
@@ -248,6 +250,7 @@ class SynthParser extends DefaultHandler {
      */
     private void reset() {
         _handler = null;
+        beanIds.clear();
         _depth = 0;
         _mapping.clear();
         _stateInfos.clear();
@@ -263,19 +266,45 @@ class SynthParser extends DefaultHandler {
         return (_depth > 0);
     }
 
-    /**
-     * Handles beans persistence.
-     */
-    private DocumentHandler getHandler() {
-        if (_handler == null) {
-            _handler = new DocumentHandler();
-            _handler.setClassLoader(_classResourceBase.getClassLoader());
-
-            for (String key : _mapping.keySet()) {
-                _handler.setVariable(key, _mapping.get(key));
-            }
+    // XMLDecoder's SAX API exposes the decoder owner, but not its ID table.
+    // Use the Synth object map as the owner. Bind previously defined objects
+    // with <void id="..." method="get"> and publish new IDs with Map.put.
+    private void startArchive() throws SAXException {
+        _handler = XMLDecoder.createHandler(_mapping, null, _classResourceBase.getClassLoader());
+        _handler.startDocument();
+        _handler.startElement("", "", "java", new AttributesImpl());
+        for (String key : _mapping.keySet()) {
+            AttributesImpl get = new AttributesImpl();
+            get.addAttribute("", "", "method", "CDATA", "get");
+            get.addAttribute("", "", "id", "CDATA", key);
+            _handler.startElement("", "", "void", get);
+            stringArgument(key);
+            _handler.endElement("", "", "void");
         }
-        return _handler;
+    }
+
+    private void stringArgument(String key) throws SAXException {
+        _handler.startElement("", "", "string", new AttributesImpl());
+        _handler.characters(key.toCharArray(), 0, key.length());
+        _handler.endElement("", "", "string");
+    }
+
+    private void endArchive() throws SAXException {
+        for (String key : beanIds) {
+            AttributesImpl put = new AttributesImpl();
+            put.addAttribute("", "", "method", "CDATA", "put");
+            _handler.startElement("", "", "void", put);
+            stringArgument(key);
+            AttributesImpl ref = new AttributesImpl();
+            ref.addAttribute("", "", "idref", "CDATA", key);
+            _handler.startElement("", "", "object", ref);
+            _handler.endElement("", "", "object");
+            _handler.endElement("", "", "void");
+        }
+        _handler.endElement("", "", "java");
+        _handler.endDocument();
+        _handler = null;
+        beanIds.clear();
     }
 
     /**
@@ -295,13 +324,7 @@ class SynthParser extends DefaultHandler {
      * type type, this will throw an exception.
      */
     private Object lookup(String key, Class<?> type) throws SAXException {
-        Object value;
-        if (_handler != null) {
-            if (_handler.hasVariable(key)) {
-                return checkCast(_handler.getVariable(key), type);
-            }
-        }
-        value = _mapping.get(key);
+        Object value = _mapping.get(key);
         if (value == null) {
             throw new SAXException("ID " + key + " has not been defined");
         }
@@ -314,16 +337,10 @@ class SynthParser extends DefaultHandler {
      */
     private void register(String key, Object value) throws SAXException {
         if (key != null) {
-            if (_mapping.get(key) != null ||
-                     (_handler != null && _handler.hasVariable(key))) {
+            if (_mapping.containsKey(key)) {
                 throw new SAXException("ID " + key + " is already defined");
             }
-            if (_handler != null) {
-                _handler.setVariable(key, value);
-            }
-            else {
-                _mapping.put(key, value);
-            }
+            _mapping.put(key, value);
         }
     }
 
@@ -1080,52 +1097,56 @@ class SynthParser extends DefaultHandler {
     }
 
     //
-    // SAX methods, these forward to the DocumentHandler if we don't know
+    // SAX methods forward embedded bean elements to the XMLDecoder handler.
     // the element name.
     //
 
     public InputSource resolveEntity(String publicId, String systemId)
                               throws IOException, SAXException {
         if (isForwarding()) {
-            return getHandler().resolveEntity(publicId, systemId);
+            return _handler.resolveEntity(publicId, systemId);
         }
         return null;
     }
 
     public void notationDecl(String name, String publicId, String systemId) throws SAXException {
         if (isForwarding()) {
-            getHandler().notationDecl(name, publicId, systemId);
+            _handler.notationDecl(name, publicId, systemId);
         }
     }
 
     public void unparsedEntityDecl(String name, String publicId,
                                    String systemId, String notationName) throws SAXException {
         if (isForwarding()) {
-            getHandler().unparsedEntityDecl(name, publicId, systemId,
+            _handler.unparsedEntityDecl(name, publicId, systemId,
                                             notationName);
         }
     }
 
     public void setDocumentLocator(Locator locator) {
         if (isForwarding()) {
-            getHandler().setDocumentLocator(locator);
+            _handler.setDocumentLocator(locator);
         }
     }
 
     public void startDocument() throws SAXException {
         if (isForwarding()) {
-            getHandler().startDocument();
+            _handler.startDocument();
         }
     }
 
     public void endDocument() throws SAXException {
         if (isForwarding()) {
-            getHandler().endDocument();
+            _handler.endDocument();
         }
     }
 
     public void startElement(String uri, String local, String name, Attributes attributes)
                      throws SAXException {
+        if (isForwarding()) {
+            forwardElement(uri, local, name, attributes);
+            return;
+        }
         name = name.intern();
         if (name == ELEMENT_STYLE) {
             startStyle(attributes);
@@ -1173,19 +1194,30 @@ class SynthParser extends DefaultHandler {
             startInputMap(attributes);
         }
         else if (name != ELEMENT_SYNTH) {
-            if (_depth++ == 0) {
-                getHandler().startDocument();
-            }
-            getHandler().startElement(uri, local, name, attributes);
+            startArchive();
+            forwardElement(uri, local, name, attributes);
         }
+    }
+
+    private void forwardElement(String uri, String local, String name, Attributes attributes)
+            throws SAXException {
+        String id = attributes.getValue("id");
+        if (id != null) {
+            if (_mapping.containsKey(id) || beanIds.contains(id)) {
+                throw new SAXException("ID " + id + " is already defined");
+            }
+            beanIds.add(id);
+        }
+        _depth++;
+        _handler.startElement(uri, local, name, attributes);
     }
 
     public void endElement(String uri, String local, String name) throws SAXException {
         if (isForwarding()) {
-            getHandler().endElement(uri, local, name);
+            _handler.endElement(uri, local, name);
             _depth--;
             if (!isForwarding()) {
-                getHandler().startDocument();
+                endArchive();
             }
         }
         else {
@@ -1205,40 +1237,40 @@ class SynthParser extends DefaultHandler {
     public void characters(char[] ch, int start, int length)
                            throws SAXException {
         if (isForwarding()) {
-            getHandler().characters(ch, start, length);
+            _handler.characters(ch, start, length);
         }
     }
 
     public void ignorableWhitespace (char[] ch, int start, int length)
         throws SAXException {
         if (isForwarding()) {
-            getHandler().ignorableWhitespace(ch, start, length);
+            _handler.ignorableWhitespace(ch, start, length);
         }
     }
 
     public void processingInstruction(String target, String data)
                                      throws SAXException {
         if (isForwarding()) {
-            getHandler().processingInstruction(target, data);
+            _handler.processingInstruction(target, data);
         }
     }
 
     public void warning(SAXParseException e) throws SAXException {
         if (isForwarding()) {
-            getHandler().warning(e);
+            _handler.warning(e);
         }
     }
 
     public void error(SAXParseException e) throws SAXException {
         if (isForwarding()) {
-            getHandler().error(e);
+            _handler.error(e);
         }
     }
 
 
     public void fatalError(SAXParseException e) throws SAXException {
         if (isForwarding()) {
-            getHandler().fatalError(e);
+            _handler.fatalError(e);
         }
         throw e;
     }

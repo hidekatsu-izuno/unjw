@@ -19,7 +19,7 @@ mod split;
 pub(super) use split::FIELDS as SPLITERATOR_FIELDS;
 use split::{ADVANCE, COVARIANT_SPLIT, EACH, SPLIT};
 
-const HEAP: u32 = 0;
+pub(in crate::wasm::bytecode) const HEAP: u32 = 0;
 const LOCK: u32 = 1;
 const ARRAY: u32 = 1;
 const CURSOR: u32 = 2;

@@ -42,7 +42,7 @@ import javax.swing.JLabel;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicHTML;
 
-import jdk.internal.ref.CleanerFactory;
+import java.lang.ref.Cleaner;
 
 /**
  * A class which implements an arbitrary border
@@ -100,6 +100,7 @@ public class TitledBorder extends AbstractBorder
      */
     protected Color titleColor;
 
+    private static final Cleaner cleaner = Cleaner.create();
     private final JLabel label;
 
     /**
@@ -777,7 +778,7 @@ public class TitledBorder extends AbstractBorder
 
         UIManager.addPropertyChangeListener(listener);
         UIManager.getDefaults().addPropertyChangeListener(listener);
-        CleanerFactory.cleaner().register(this, () -> {
+        cleaner.register(this, () -> {
             UIManager.removePropertyChangeListener(listener);
             UIManager.getDefaults().removePropertyChangeListener(listener);
         });

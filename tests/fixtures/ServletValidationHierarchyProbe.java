@@ -56,6 +56,12 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     @ValidateOnExecution(type=ExecutableType.ALL)
     public static class Service extends Middle implements Off, Generic<String>, Refined, Specialized {
         int calls;
+        @ValidateOnExecution(type={})
+        public String empty(@NotNull String value) { return "empty"; }
+        @ValidateOnExecution(type={ExecutableType.NONE, ExecutableType.NON_GETTER_METHODS})
+        public String explicit(@NotNull String value) { throw new AssertionError(); }
+        @ValidateOnExecution(type={ExecutableType.IMPLICIT, ExecutableType.NONE})
+        public String mixed(@NotNull String value) { throw new AssertionError(); }
         @Override public String replaced(String value) { calls++; return value; }
         @NotNull public String ignored() { calls++; return null; }
         @NotNull public String overloaded(String input) { calls++; return null; }
@@ -100,6 +106,11 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
         }
     }
 
+    @Dependent public static class InvalidConstructor {
+        @Inject @NotNull @ValidateOnExecution(type={ExecutableType.IMPLICIT, ExecutableType.ALL})
+        public InvalidConstructor() { throw new AssertionError(); }
+    }
+    @Inject jakarta.enterprise.inject.Instance<InvalidConstructor> invalidConstructor;
     @Inject Enhanced enhanced;
     @Inject Sibling sibling;
     @Inject Deep deep;
@@ -134,6 +145,10 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
                 case 22: return enhanced.inherited(null);
                 case 23: return enhanced.inherited();
                 case 24: return sibling.inherited(null);
+                case 25: return service.empty(null);
+                case 26: return service.explicit(null);
+                case 27: return service.mixed(null);
+                case 28: invalidConstructor.get(); return "created";
                 default: return Boolean.toString(PolicyBase.class
                     .getMethod("inherited", String.class).isAnnotationPresent(ValidateOnExecution.class));
             }
@@ -149,7 +164,7 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         int before = service.calls;
         String result = "";
-        for (int i = 0; i < 26; i++) result += call(i) + "/";
+        for (int i = 0; i < 30; i++) result += call(i) + "/";
         res.getWriter().println(result + (service.calls - before));
     }
 }

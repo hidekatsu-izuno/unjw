@@ -53,8 +53,7 @@ import javax.accessibility.AccessibleRole;
 import javax.accessibility.AccessibleState;
 import javax.accessibility.AccessibleStateSet;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 /**
  * An implementation of the Icon interface that paints Icons
@@ -106,10 +105,7 @@ public class ImageIcon implements Icon, Serializable, Accessible {
 
     private static final Component createComponent() {
         try {
-            Component component = new Component() {};
-            // 6482575 - clear the appContext field so as not to leak it
-            AWTAccessor.getComponentAccessor().setAppContext(component, null);
-            return component;
+            return new Component() {};
         } catch (Throwable t) {
             return null;
         }
@@ -326,12 +322,12 @@ public class ImageIcon implements Icon, Serializable, Accessible {
     }
 
     /**
-     * Returns the MediaTracker for the current AppContext, creating a new
+     * Returns the MediaTracker for the current SwingContext, creating a new
      * MediaTracker if necessary.
      */
     private MediaTracker getTracker() {
         Object trackerObj;
-        AppContext ac = AppContext.getAppContext();
+        SwingContext ac = SwingContext.current();
         // Opt: Only synchronize if trackerObj comes back null?
         // If null, synchronize, re-check for null, and put new tracker
         synchronized(ac) {

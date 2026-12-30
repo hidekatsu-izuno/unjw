@@ -1068,6 +1068,7 @@ pub(super) enum Method {
     Gather(gatherer::Method),
     Abstract(u16),
     ArrayList,
+    VarargsSource,
     ArraySource(bool),
     ArraySplit(collections::Class, bool),
     DeepArrayText,
@@ -1142,7 +1143,7 @@ impl Method {
         (Arrays, "toString", "([D)Ljava/lang/String;") => Self::ArrayToString(Some(Primitive::Double)),
         (Stream, "empty", STREAM) => Self::Empty,
         (Stream, "of", "(Ljava/lang/Object;)Ljava/util/stream/Stream;") => Self::One(false),
-        (Stream, "of", "([Ljava/lang/Object;)Ljava/util/stream/Stream;") => Self::ArraySource(false),
+        (Stream, "of", "([Ljava/lang/Object;)Ljava/util/stream/Stream;") => Self::VarargsSource,
         (Stream, "ofNullable", "(Ljava/lang/Object;)Ljava/util/stream/Stream;") => Self::One(true),
         (Stream, "iterate", "(Ljava/lang/Object;Ljava/util/function/UnaryOperator;)Ljava/util/stream/Stream;") => Self::Iterate(false),
         (Stream, "iterate", "(Ljava/lang/Object;Ljava/util/function/Predicate;Ljava/util/function/UnaryOperator;)Ljava/util/stream/Stream;") => Self::Iterate(true),
@@ -1298,7 +1299,7 @@ impl Method {
             | match self {
                 Self::Gather(method) => method.flags(),
                 Self::Abstract(_) => ABSTRACT,
-                Self::ArrayList => STATIC | VARARGS,
+                Self::ArrayList | Self::VarargsSource => STATIC | VARARGS,
                 Self::ArraySource(_)
                 | Self::ArraySplit(..)
                 | Self::DeepArrayText
@@ -1370,6 +1371,7 @@ impl Method {
                 )?;
                 vec![]
             }
+            Self::VarargsSource => pipeline::array_source(false, linker, &mut code)?,
             Self::ArraySource(range) => pipeline::array_source(range, linker, &mut code)?,
             Self::DeepArrayText => {
                 code.extend([

@@ -3,9 +3,9 @@
 pub(super) mod bit_set;
 mod checked_type;
 pub(super) mod concurrent_queue;
-mod concurrent_sorted_map;
+pub(super) mod concurrent_sorted_map;
 mod concurrent_sorted_set;
-mod copy_on_write;
+pub(super) mod copy_on_write;
 mod copy_on_write_set;
 mod currency;
 pub(super) mod deque;
@@ -2458,7 +2458,8 @@ impl Class {
             Self::HashMap | Self::IdentityHashMap | Self::Hashtable => map::FIELDS,
             Self::WeakHashMap => map::WEAK_FIELDS,
             Self::ConcurrentHashMap => map::CONCURRENT_FIELDS,
-            Self::ConcurrentSkipListMap | Self::SkipListSubMap => concurrent_sorted_map::FIELDS,
+            Self::ConcurrentSkipListMap => concurrent_sorted_map::FIELDS,
+            Self::SkipListSubMap => concurrent_sorted_map::SUB_FIELDS,
             Self::ConcurrentSkipListSet => concurrent_sorted_set::FIELDS,
             Self::SkipListKeys | Self::SkipListValues | Self::SkipListEntries => {
                 concurrent_sorted_map::VIEW_FIELDS

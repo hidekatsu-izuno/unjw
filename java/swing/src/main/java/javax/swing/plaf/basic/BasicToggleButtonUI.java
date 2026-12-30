@@ -25,7 +25,7 @@
 
 package javax.swing.plaf.basic;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import java.awt.*;
 import java.awt.event.*;
@@ -64,7 +64,7 @@ public class BasicToggleButtonUI extends BasicButtonUI {
      * @return an instance of {@code BasicToggleButtonUI}
      */
     public static ComponentUI createUI(JComponent b) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         BasicToggleButtonUI toggleButtonUI =
                 (BasicToggleButtonUI) appContext.get(BASIC_TOGGLE_BUTTON_UI_KEY);
         if (toggleButtonUI == null) {

@@ -20,7 +20,7 @@ services="$work/app/WEB-INF/classes/META-INF/services"
 mkdir -p "$services"
 printf '%s\n' 'probe.ServletValidationHierarchyProbe$Extension' >"$services/jakarta.enterprise.inject.build.compatible.spi.BuildCompatibleExtension"
 jar cf "$work/app.war" -C "$work/app" .
-expected='null/null/violation/null/violation/violation/ValidationException/ValidationException/violation/violation/valid/violation/violation/overload/valid/null/violation/null/null/violation/violation/violation/violation/null/null/false/6'
+expected='null/null/violation/null/violation/violation/ValidationException/ValidationException/violation/violation/valid/violation/violation/overload/valid/null/violation/null/null/violation/violation/violation/violation/null/null/empty/violation/ValidationException/ValidationException/false/6'
 printf '%s\n' "$expected" "$expected" >"$work/expected"
 cli=target/debug/unjw
 for mode in core component; do

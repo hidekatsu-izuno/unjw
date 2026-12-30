@@ -56,7 +56,7 @@ impl Resolver<'_, '_> {
             (context, qualifier),
             name,
             static_context,
-            candidate,
+            (candidate, &candidates),
             (phase, conversions.swap_remove(position)),
             refined,
         )?;

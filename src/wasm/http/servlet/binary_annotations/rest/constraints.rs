@@ -1,6 +1,7 @@
 //! Index only the need for validation. The executable validator resolves
 //! declarations and groups, so a repeated interface does not run checks twice.
 use super::*;
+use crate::wasm::validation_xml::execution::{Execution, SELECT, getter_stem};
 use crate::java::classfile::{Method, PRIVATE, PROTECTED, TypeAnnotationTarget as Target};
 use std::collections::BTreeSet;
 
@@ -84,8 +85,6 @@ fn arguments(method: &Method) -> &str {
         .split_once(')')
         .map_or(&method.descriptor, |(args, _)| args)
 }
-
-const SELECT: &str = "Ljakarta/validation/executable/ValidateOnExecution;";
 
 pub(super) fn method(
     class: &ClassFile,
@@ -177,7 +176,22 @@ pub(super) fn method(
         return Ok(false);
     };
     let class_annotations = owner.runtime_annotations(|d| d == SELECT)?;
-    Ok(enabled(endpoint, annotations, &class_annotations, settings))
+    let getter = getter_stem(&endpoint.name, &endpoint.descriptor).is_some();
+    let mode = if getter {
+        "GETTER_METHODS"
+    } else {
+        "NON_GETTER_METHODS"
+    };
+    // Jakarta REST §7.4 enables getter-shaped resource methods by default.
+    let default = getter || settings.types.contains(mode);
+    match Execution::resolve(annotations, &class_annotations, mode, default) {
+        Execution::Enabled => Ok(true),
+        Execution::Disabled => Ok(false),
+        Execution::Invalid => {
+            validation.invalid_override = true;
+            Ok(false)
+        }
+    }
 }
 
 fn overrides(
@@ -185,7 +199,11 @@ fn overrides(
     declarations: &[(&ClassFile, Vec<RuntimeAnnotation>)],
     ancestors: &[ClassFile],
 ) -> bool {
-    let mut pending = owner.super_class.iter().chain(&owner.interfaces).collect::<Vec<_>>();
+    let mut pending = owner
+        .super_class
+        .iter()
+        .chain(&owner.interfaces)
+        .collect::<Vec<_>>();
     let mut seen = BTreeSet::new();
     while let Some(name) = pending.pop() {
         if !seen.insert(name) {
@@ -199,55 +217,4 @@ fn overrides(
         }
     }
     false
-}
-
-// Resolve the mode before emitting the servlet. Parameter binding and
-// validation of the resource bean are independent of executable checks.
-fn enabled(
-    method: &Method,
-    attrs: &[RuntimeAnnotation],
-    class: &[RuntimeAnnotation],
-    settings: &crate::wasm::validation_xml::Settings,
-) -> bool {
-    let getter = method.descriptor.starts_with("()")
-        && ((method.name.starts_with("get")
-            && method.name.len() > 3
-            && method.descriptor != "()V")
-            || (method.name.starts_with("is")
-                && method.name.len() > 2
-                && method.descriptor == "()Z"));
-    let required = if getter {
-        "GETTER_METHODS"
-    } else {
-        "NON_GETTER_METHODS"
-    };
-    for (scope, method_level) in [(attrs, true), (class, false)] {
-        let Some(annotation) = scope.iter().find(|a| a.descriptor == SELECT) else {
-            continue;
-        };
-        let Some(AnnotationValue::Array(values)) = annotation.elements.get("type") else {
-            if method_level {
-                return true;
-            }
-            continue;
-        };
-        let has = |mode: &str| {
-            values
-                .iter()
-                .any(|v| matches!(v,AnnotationValue::Enum{name,..} if name==mode))
-        };
-        if values.is_empty() {
-            continue;
-        }
-        if has("IMPLICIT") {
-            if method_level {
-                return true;
-            }
-            if values.len() == 1 {
-                continue;
-            }
-        }
-        return has("ALL") || has(required);
-    }
-    getter || settings.types.contains(required)
 }

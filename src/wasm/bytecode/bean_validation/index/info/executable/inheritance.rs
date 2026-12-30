@@ -102,11 +102,11 @@ impl Part {
             self.rules.push(inherited);
         }
         for target in &other.targets {
-            if let Some(existing) = self
-                .targets
-                .iter_mut()
-                .find(|t| t.steps == target.steps && t.ty == target.ty)
-            {
+            if let Some(existing) = self.targets.iter_mut().find(|t| {
+                t.steps == target.steps
+                    && t.ty == target.ty
+                    && t.additional_bounds == target.additional_bounds
+            }) {
                 for rule in &target.constraints {
                     if !existing.constraints.contains(rule) {
                         existing.constraints.push(rule.clone());
@@ -472,7 +472,11 @@ impl Part {
                         other
                             .targets
                             .iter()
-                            .filter(|other| target.steps == other.steps && target.ty == other.ty)
+                            .filter(|other| {
+                                target.steps == other.steps
+                                    && target.ty == other.ty
+                                    && target.additional_bounds == other.additional_bounds
+                            })
                             .map(|other| {
                                 Condition::same_rules(&target.constraints, &other.constraints)
                             }),

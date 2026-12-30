@@ -698,14 +698,15 @@ fn close_callback<R: Read + Seek>(initializing: Option<&str>, l: &mut Linker<R>,
 // type. The compiler-generated erased bridge must not count as a second match.
 #[derive(Clone, Copy)]
 enum Selected<'a> {
-    Builtin,
+    Builtin(&'a str),
     Application(&'a str),
 }
 
 fn select<'a, R: Read + Seek>(
     standard: Option<&RuntimeAnnotation>,
     names: &'a [String],
-    ty: &str,
+    ty: &'a str,
+    additional_bounds: &'a [String],
     cross: bool,
     l: &mut Linker<R>,
 ) -> Result<Option<Selected<'a>>> {
@@ -714,12 +715,30 @@ fn select<'a, R: Read + Seek>(
     } else {
         l.classes.load(internal(ty).unwrap_or(ty))?
     };
+    let mut extra = Vec::with_capacity(additional_bounds.len());
+    for bound in additional_bounds {
+        extra.push((
+            l.classes.load(internal(bound).unwrap_or(bound))?,
+            bound.as_str(),
+        ));
+    }
     let mut candidates = Vec::new();
     if !cross && let Some(a) = standard {
-        for target in rules::default_targets(a, actual, l)? {
-            candidates.push((target, Selected::Builtin));
+        for (class, bound) in std::iter::once((actual, ty)).chain(extra.iter().copied()) {
+            for target in rules::default_targets(a, class, l)? {
+                // Several interfaces may match the same built-in validator.
+                if !candidates.iter().any(|(id, _)| *id == target) {
+                    candidates.push((target, Selected::Builtin(bound)));
+                }
+            }
         }
     }
+    let accepts = |expected, l: &Linker<R>| {
+        l.classes.is_assignable(actual, expected)
+            || extra
+                .iter()
+                .any(|&(class, _)| l.classes.is_assignable(class, expected))
+    };
     for name in names {
         let Some(file) = l.classes.bean_file(name) else {
             continue;
@@ -733,7 +752,7 @@ fn select<'a, R: Read + Seek>(
         {
             if let Some(d) = signature.value {
                 let expected = l.classes.load(internal(&d).unwrap_or(&d))?;
-                if l.classes.is_assignable(actual, expected) {
+                if accepts(expected, l) {
                     candidates.push((expected, Selected::Application(name)));
                 }
             }
@@ -758,7 +777,7 @@ fn select<'a, R: Read + Seek>(
             };
             let d = container::descriptor(first);
             let expected = l.classes.load(internal(&d).unwrap_or(&d))?;
-            if l.classes.is_assignable(actual, expected) {
+            if accepts(expected, l) {
                 candidates.push((expected, Selected::Application(name)));
             }
         }

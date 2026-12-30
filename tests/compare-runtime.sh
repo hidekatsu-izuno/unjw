@@ -1178,6 +1178,7 @@ fi
 
 if [[ ${1:-} == --map-storage ]]; then
     release=8 compare_probe ConcurrentHashMapProbe
+    release=8 compare_probe ConcurrentMapViewProbe
     release=8 compare_probe IdentityHashMapProbe
     exit 0
 fi
@@ -2057,6 +2058,16 @@ fi
 
 if [[ ${1:-} == --linked-queue-serialization ]]; then
     release="$version" compare_probe LinkedQueueSerializationProbe
+    release="$version" compare_probe PriorityBlockingQueueStreamProbe
+    release="$version" compare_probe SynchronousQueueStreamProbe
+    release="$version" compare_probe SemaphoreStreamProbe
+    release="$version" compare_probe SkipListStreamProbe
+    release="$version" compare_probe TreeMapRangeStreamProbe
+    release="$version" compare_probe ArrayBlockingQueueStreamProbe
+    release="$version" compare_probe SynchronizedListStreamProbe
+    release="$version" compare_probe StampedLockStreamProbe
+    if (( version >= 25 )); then release="$version" compare_probe ReadWriteLockStreamProbe; fi
+    release="$version" compare_probe CopyOnWriteViewsProbe
     release="$version" compare_probe LinkedQueueIteratorProbe
     exit 0
 fi
@@ -2065,6 +2076,7 @@ if [[ ${1:-} == --cross-image-completion ]]; then
     release="$version" compare_probe CrossImageCompletionProbe CompletionInitializer complete
     release="$version" compare_probe CrossImageAsyncProbe AsyncInitializer async
     if (( version >= 25 )); then
+        release="$version" compare_probe ScheduledDelayLimitProbe
         release="$version" compare_probe FutureFailureMessageProbe
     fi
     exit 0
@@ -3978,6 +3990,8 @@ fi
 if [[ ${1:-} == --fork-join ]]; then
     release=8
     compare_probe ForkJoinPoolProbe
+    compare_probe ForkJoinWorkerFailureProbe
+    compare_probe ForkJoinExceptionProbe
     if (( version >= 25 )); then
         release=25
         compare_probe ForkJoinScheduleProbe

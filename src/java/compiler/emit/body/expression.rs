@@ -516,11 +516,23 @@ impl BodyEmitter<'_, '_, '_> {
             return Ok(Receiver::Type(class));
         }
 
-        let value = self.expression(get, id)?;
+        let mut value = self.expression(get, id)?;
         if value.descriptor.starts_with('[') {
             return Ok(Receiver::Array(value));
         }
         let class = self.reference_class(&value)?;
+        if matches!(value.generic_type, Some(GenericType::Variable(_))) {
+            let mut bounds = self.class.resolver.declared_bounds(
+                self.class.owner,
+                self.type_scope().parameters,
+                value.generic_type.as_ref(),
+            )?;
+            if bounds.len() > 1 {
+                value.generic_type = Some(GenericType::Intersection(bounds));
+            } else if let Some(bound @ GenericType::Class { .. }) = bounds.pop() {
+                value.generic_type = Some(bound);
+            }
+        }
         Ok(Receiver::Value(class, value))
     }
 

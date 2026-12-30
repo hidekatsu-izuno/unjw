@@ -131,6 +131,13 @@ impl<'tree> Lambda<'tree> {
         }
     }
 
+    pub(super) fn expression_id(&self) -> Option<crate::java::compiler::syntax::expression::ExprId> {
+        match self.body {
+            LambdaBody::Expression(id) if self.parameters.is_empty() => Some(*id),
+            _ => None,
+        }
+    }
+
     pub(super) fn bind(
         &self,
         emitter: &BodyEmitter<'_, '_, '_>,
@@ -162,7 +169,14 @@ impl<'tree> Lambda<'tree> {
 
         // Use the normal body emitter for attribution and capture discovery,
         // with isolated bytecode output so overload trials leave no methods.
-        let environment = Environment::new(emitter, &self.assignments, None);
+        let mut environment = Environment::new(emitter, &self.assignments, None);
+        // Only parameterless expression lambdas keep the same visible locals
+        // under different target types. Blocks and parameters start fresh trials.
+        if self.expression_id().is_some()
+            && let Some(scope) = &emitter.lambda_scope
+        {
+            environment.scope.trials = scope.trials.clone();
+        }
         let mut scratch_pool = Pool::default();
         let private_access = PrivateAccess::default();
         let captures = emitter.class.captures.clone();

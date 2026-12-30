@@ -24,7 +24,7 @@
  */
 package javax.swing.text;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 import java.io.Serializable;
 import java.lang.reflect.*;

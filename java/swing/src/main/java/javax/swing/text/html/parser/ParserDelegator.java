@@ -24,7 +24,7 @@
  */
 package javax.swing.text.html.parser;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import javax.swing.text.html.HTMLEditorKit;
 import java.io.BufferedInputStream;
@@ -62,7 +62,7 @@ public class ParserDelegator extends HTMLEditorKit.Parser implements Serializabl
     }
 
     private static synchronized DTD getDefaultDTD() {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
 
         DTD dtd = (DTD) appContext.get(DTD_KEY);
 

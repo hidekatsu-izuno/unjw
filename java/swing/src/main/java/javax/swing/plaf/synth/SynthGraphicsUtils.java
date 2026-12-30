@@ -41,9 +41,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 
-import com.sun.java.swing.SwingUtilities3;
-import sun.swing.MenuItemLayoutHelper;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingPainting;
+import javax.swing.internal.MenuItemLayoutHelper;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * Wrapper for primitive graphics calls.
@@ -565,7 +565,7 @@ public class SynthGraphicsUtils {
 
         Rectangle viewRect = new Rectangle(0, 0, mi.getWidth(), mi.getHeight());
         boolean leftToRight = SynthLookAndFeel.isLeftToRight(mi);
-        SwingUtilities3.applyInsets(viewRect, mi.getInsets(), leftToRight);
+        SwingPainting.applyInsets(viewRect, mi.getInsets(), leftToRight);
 
         SynthMenuItemLayoutHelper lh = new SynthMenuItemLayoutHelper(
                 context, accContext, mi, checkIcon, arrowIcon, viewRect,

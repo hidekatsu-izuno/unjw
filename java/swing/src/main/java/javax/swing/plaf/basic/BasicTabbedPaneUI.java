@@ -77,9 +77,9 @@ import javax.swing.plaf.TabbedPaneUI;
 import javax.swing.plaf.UIResource;
 import javax.swing.text.View;
 
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 /**
  * A Basic L&amp;F implementation of TabbedPaneUI.

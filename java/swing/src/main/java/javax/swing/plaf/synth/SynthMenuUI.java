@@ -29,7 +29,7 @@ import java.beans.*;
 import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.plaf.basic.*;
-import sun.swing.MenuItemLayoutHelper;
+import javax.swing.internal.MenuItemLayoutHelper;
 
 /**
  * Provides the Synth L&amp;F UI delegate for

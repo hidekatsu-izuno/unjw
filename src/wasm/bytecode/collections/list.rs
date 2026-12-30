@@ -168,7 +168,7 @@ impl Method {
         (AbstractCollection | ConcurrentLinkedQueue, "removeAll", ADD_ALL) => Self::AbstractMethod(abstract_methods::Method::Bulk(abstract_methods::Bulk::Remove)),
         (AbstractCollection | ConcurrentLinkedQueue, "retainAll", ADD_ALL) => Self::AbstractMethod(abstract_methods::Method::Bulk(abstract_methods::Bulk::Retain)),
         (AbstractCollection, "clear", "()V") => Self::AbstractMethod(abstract_methods::Method::Clear),
-        (AbstractCollection | ConcurrentLinkedQueue, "toString", "()Ljava/lang/String;") => Self::AbstractMethod(abstract_methods::Method::Text),
+        (AbstractCollection | ConcurrentLinkedQueue | ConcurrentCollectionView, "toString", "()Ljava/lang/String;") => Self::AbstractMethod(abstract_methods::Method::Text),
         (AbstractCollection | ConcurrentLinkedQueue, "toArray", TO_ARRAY | TYPED_ARRAY) => Self::AbstractMethod(abstract_methods::Method::ToArray(descriptor == TYPED_ARRAY)),
         (AbstractList, "add", ADD) => Self::BaseAdd,
         (AbstractList, "addAll", ADD_ALL_AT) => Self::BaseAddAllAt,

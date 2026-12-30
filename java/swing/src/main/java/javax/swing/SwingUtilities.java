@@ -24,8 +24,8 @@
  */
 package javax.swing;
 
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 import java.applet.*;
 
@@ -40,9 +40,7 @@ import javax.swing.event.MenuDragMouseEvent;
 import javax.swing.plaf.UIResource;
 import javax.swing.text.View;
 
-import sun.awt.AppContext;
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
+import javax.swing.internal.SwingContext;
 
 /**
  * A collection of utility methods for Swing.
@@ -51,7 +49,7 @@ import sun.awt.AWTAccessor.MouseEventAccessor;
  */
 public class SwingUtilities implements SwingConstants
 {
-    // These states are system-wide, rather than AppContext wide.
+    // These states are system-wide, rather tha SwingContext wide.
     private static boolean canAccessEventQueue = false;
     private static boolean eventQueueTested = false;
 
@@ -401,9 +399,6 @@ public class SwingUtilities implements SwingConstants
                                       sourceEvent.getClickCount(),
                                       sourceEvent.isPopupTrigger(),
                                       sourceEvent.getButton());
-            MouseEventAccessor meAccessor = AWTAccessor.getMouseEventAccessor();
-            meAccessor.setCausedByTouchEvent(newEvent,
-                meAccessor.isCausedByTouchEvent(sourceEvent));
         }
         return newEvent;
     }
@@ -2011,23 +2006,16 @@ public class SwingUtilities implements SwingConstants
         return (WindowListener)sharedOwnerFrame;
     }
 
-    /* Don't make these AppContext accessors public or protected --
-     * since AppContext is in sun.awt in 1.2, we shouldn't expose it
-     * even indirectly with a public API.
-     */
-    // REMIND(aim): phase out use of 4 methods below since they
-    // are just private covers for AWT methods (?)
-
     static Object appContextGet(Object key) {
-        return AppContext.getAppContext().get(key);
+        return SwingContext.current().get(key);
     }
 
     static void appContextPut(Object key, Object value) {
-        AppContext.getAppContext().put(key, value);
+        SwingContext.current().put(key, value);
     }
 
     static void appContextRemove(Object key) {
-        AppContext.getAppContext().remove(key);
+        SwingContext.current().remove(key);
     }
 
 

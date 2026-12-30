@@ -26,7 +26,7 @@ package javax.swing;
 
 import java.awt.Container;
 import javax.swing.plaf.ComponentUI;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 /**
  * <code>LayoutStyle</code> provides information about how to position
@@ -51,10 +51,10 @@ public abstract class LayoutStyle {
     public static void setInstance(LayoutStyle style) {
         synchronized(LayoutStyle.class) {
             if (style == null) {
-                AppContext.getAppContext().remove(LayoutStyle.class);
+                SwingContext.current().remove(LayoutStyle.class);
             }
             else {
-                AppContext.getAppContext().put(LayoutStyle.class, style);
+                SwingContext.current().put(LayoutStyle.class, style);
             }
         }
     }
@@ -70,7 +70,7 @@ public abstract class LayoutStyle {
     public static LayoutStyle getInstance() {
         LayoutStyle style;
         synchronized(LayoutStyle.class) {
-            style = (LayoutStyle)AppContext.getAppContext().
+            style = (LayoutStyle)SwingContext.current().
                     get(LayoutStyle.class);
         }
         if (style == null) {

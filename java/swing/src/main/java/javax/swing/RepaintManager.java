@@ -26,25 +26,14 @@ package javax.swing;
 
 
 import java.awt.*;
-import java.awt.event.*;
+import java.awt.geom.AffineTransform;
 import java.awt.image.VolatileImage;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.applet.*;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AppContext;
-import sun.awt.DisplayChangedListener;
-import sun.awt.SunToolkit;
-import sun.java2d.SunGraphicsEnvironment;
-
-import com.sun.java.swing.SwingUtilities3;
-import java.awt.geom.AffineTransform;
-import sun.java2d.SunGraphics2D;
-import sun.java2d.pipe.Region;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
-import sun.swing.SwingUtilities2.RepaintListener;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.SwingUtilities2;
 
 /**
  * This class manages repaint requests, allowing the number
@@ -68,43 +57,20 @@ public class RepaintManager
      */
     static final boolean HANDLE_TOP_LEVEL_PAINT;
 
-    private static final short BUFFER_STRATEGY_NOT_SPECIFIED = 0;
-    private static final short BUFFER_STRATEGY_SPECIFIED_ON = 1;
-    private static final short BUFFER_STRATEGY_SPECIFIED_OFF = 2;
-
-    private static final short BUFFER_STRATEGY_TYPE;
-
     /**
      * Maps from GraphicsConfiguration to VolatileImage.
      */
     private Map<GraphicsConfiguration,VolatileImage> volatileMap = new
                         HashMap<GraphicsConfiguration,VolatileImage>(1);
 
-    //
-    // As of 1.6 Swing handles scheduling of paint events from native code.
-    // That is, SwingPaintEventDispatcher is invoked on the toolkit thread,
-    // which in turn invokes nativeAddDirtyRegion.  Because this is invoked
-    // from the native thread we can not invoke any public methods and so
-    // we introduce these added maps.  So, any time nativeAddDirtyRegion is
-    // invoked the region is added to hwDirtyComponents and a work request
-    // is scheduled.  When the work request is processed all entries in
-    // this map are pushed to the real map (dirtyComponents) and then
-    // painted with the rest of the components.
-    //
-    private Map<Container,Rectangle> hwDirtyComponents;
-
     private Map<Component,Rectangle> dirtyComponents;
     private Map<Component,Rectangle> tmpDirtyComponents;
     private java.util.List<Component> invalidComponents;
-
-    // List of Runnables that need to be processed before painting from AWT.
-    private java.util.List<Runnable> runnableList;
 
     boolean   doubleBufferingEnabled = true;
 
     private Dimension doubleBufferMaxSize;
 
-    private boolean isCustomMaxBufferSizeSet = false;
 
     // Support for both the standard and volatile offscreen buffers exists to
     // provide backwards compatibility for the [rare] programs which may be
@@ -144,23 +110,6 @@ public class RepaintManager
     private int paintDepth = 0;
 
     /**
-     * Type of buffer strategy to use.  Will be one of the BUFFER_STRATEGY_
-     * constants.
-     */
-    private short bufferStrategyType;
-
-    //
-    // BufferStrategyPaintManager has the unique characteristic that it
-    // must deal with the buffer being lost while painting to it.  For
-    // example, if we paint a component and show it and the buffer has
-    // become lost we must repaint the whole window.  To deal with that
-    // the PaintManager calls into repaintRoot, and if we're still in
-    // the process of painting the repaintRoot field is set to the JRootPane
-    // and after the current JComponent.paintImmediately call finishes
-    // paintImmediately will be invoked on the repaintRoot.  In this
-    // way we don't try to show garbage to the screen.
-    //
-    /**
      * True if we're in the process of painting the dirty regions.  This is
      * set to true in <code>paintDirtyRegions</code>.
      */
@@ -182,59 +131,16 @@ public class RepaintManager
      */
     private final ProcessingRunnable processingRunnable;
 
-    /**
-     * Listener installed to detect display changes. When display changes,
-     * schedules a callback to notify all RepaintManagers of the display
-     * changes.
-     */
-    private static final DisplayChangedListener displayChangedHandler =
-            new DisplayChangedHandler();
-
     static {
-        SwingAccessor.setRepaintManagerAccessor(new SwingAccessor.RepaintManagerAccessor() {
-            @Override
-            public void addRepaintListener(RepaintManager rm, RepaintListener l) {
-                rm.addRepaintListener(l);
-            }
-            @Override
-            public void removeRepaintListener(RepaintManager rm, RepaintListener l) {
-                rm.removeRepaintListener(l);
-            }
-        });
-
         volatileImageBufferEnabled = "true".equals(System.getProperty("swing.volatileImageBufferEnabled", "true"));
         boolean headless = GraphicsEnvironment.isHeadless();
         if (volatileImageBufferEnabled && headless) {
             volatileImageBufferEnabled = false;
         }
         nativeDoubleBuffering = "true".equals(System.getProperty("awt.nativeDoubleBuffering"));
-        String bs = System.getProperty("swing.bufferPerWindow");
-        if (headless) {
-            BUFFER_STRATEGY_TYPE = BUFFER_STRATEGY_SPECIFIED_OFF;
-        }
-        else if (bs == null) {
-            BUFFER_STRATEGY_TYPE = BUFFER_STRATEGY_NOT_SPECIFIED;
-        }
-        else if ("true".equals(bs)) {
-            BUFFER_STRATEGY_TYPE = BUFFER_STRATEGY_SPECIFIED_ON;
-        }
-        else {
-            BUFFER_STRATEGY_TYPE = BUFFER_STRATEGY_SPECIFIED_OFF;
-        }
-        HANDLE_TOP_LEVEL_PAINT = "true".equals(System.getProperty("swing.handleTopLevelPaint", "true"));
-        GraphicsEnvironment ge = GraphicsEnvironment.
-                getLocalGraphicsEnvironment();
-        if (ge instanceof SunGraphicsEnvironment) {
-            ((SunGraphicsEnvironment) ge).addDisplayChangedListener(
-                    displayChangedHandler);
-        }
-        Toolkit tk = Toolkit.getDefaultToolkit();
-        if ((tk instanceof SunToolkit)
-                && ((SunToolkit) tk).isSwingBackbufferTranslucencySupported()) {
-            volatileBufferType = Transparency.TRANSLUCENT;
-        } else {
-            volatileBufferType = Transparency.OPAQUE;
-        }
+        HANDLE_TOP_LEVEL_PAINT = Boolean.parseBoolean(
+                System.getProperty("swing.handleTopLevelPaint", "true"));
+        volatileBufferType = Transparency.OPAQUE;
     }
 
     /**
@@ -246,25 +152,15 @@ public class RepaintManager
      * @return the RepaintManager object
      */
     public static RepaintManager currentManager(Component c) {
-        // Note: DisplayChangedRunnable passes in null as the component, so if
-        // component is ever used to determine the current
-        // RepaintManager, DisplayChangedRunnable will need to be modified
-        // accordingly.
-        return currentManager(AppContext.getAppContext());
-    }
-
-    /**
-     * Returns the RepaintManager for the specified AppContext.  If
-     * a RepaintManager has not been created for the specified
-     * AppContext this will return null.
-     */
-    static RepaintManager currentManager(AppContext appContext) {
-        RepaintManager rm = (RepaintManager)appContext.get(repaintManagerKey);
-        if (rm == null) {
-            rm = new RepaintManager(BUFFER_STRATEGY_TYPE);
-            appContext.put(repaintManagerKey, rm);
+        SwingContext appContext = SwingContext.current();
+        synchronized (appContext) {
+            RepaintManager rm = (RepaintManager) appContext.get(repaintManagerKey);
+            if (rm == null) {
+                rm = new RepaintManager();
+                appContext.put(repaintManagerKey, rm);
+            }
+            return rm;
         }
-        return rm;
     }
 
     /**
@@ -302,34 +198,14 @@ public class RepaintManager
      * RepaintManager.currentManager(JComponent) (normally "this").
      */
     public RepaintManager() {
-        // Because we can't know what a subclass is doing with the
-        // volatile image we immediately punt in subclasses.  If this
-        // poses a problem we'll need a more sophisticated detection algorithm,
-        // or API.
-        this(BUFFER_STRATEGY_SPECIFIED_OFF);
-    }
-
-    private RepaintManager(short bufferStrategyType) {
         // If native doublebuffering is being used, do NOT use
         // Swing doublebuffering.
         doubleBufferingEnabled = !nativeDoubleBuffering;
         synchronized(this) {
             dirtyComponents = new IdentityHashMap<Component,Rectangle>();
             tmpDirtyComponents = new IdentityHashMap<Component,Rectangle>();
-            this.bufferStrategyType = bufferStrategyType;
-            hwDirtyComponents = new IdentityHashMap<Container,Rectangle>();
         }
         processingRunnable = new ProcessingRunnable();
-    }
-
-    private void displayChanged() {
-        if (isCustomMaxBufferSizeSet) {
-            clearImages();
-        } else {
-            // Reset buffer maximum size to get valid size from updated graphics
-            // environment in getDoubleBufferMaximumSize()
-            setDoubleBufferMaximumSize(null);
-        }
     }
 
     /**
@@ -343,11 +219,6 @@ public class RepaintManager
      */
     public synchronized void addInvalidComponent(JComponent invalidComponent)
     {
-        RepaintManager delegate = getDelegate(invalidComponent);
-        if (delegate != null) {
-            delegate.addInvalidComponent(invalidComponent);
-            return;
-        }
         Component validateRoot =
             SwingUtilities.getValidateRoot(invalidComponent, true);
 
@@ -374,7 +245,7 @@ public class RepaintManager
 
         // Queue a Runnable to invoke paintDirtyRegions and
         // validateInvalidComponents.
-        scheduleProcessingRunnable(SunToolkit.targetToAppContext(invalidComponent));
+        scheduleProcessingRunnable();
     }
 
 
@@ -385,11 +256,6 @@ public class RepaintManager
      * @see #addInvalidComponent
      */
     public synchronized void removeInvalidComponent(JComponent component) {
-        RepaintManager delegate = getDelegate(component);
-        if (delegate != null) {
-            delegate.removeInvalidComponent(component);
-            return;
-        }
         if(invalidComponents != null) {
             int index = invalidComponents.indexOf(component);
             if(index != -1) {
@@ -465,7 +331,7 @@ public class RepaintManager
 
         // Queue a Runnable to invoke paintDirtyRegions and
         // validateInvalidComponents.
-        scheduleProcessingRunnable(SunToolkit.targetToAppContext(c));
+        scheduleProcessingRunnable();
     }
 
     /**
@@ -482,11 +348,6 @@ public class RepaintManager
      */
     public void addDirtyRegion(JComponent c, int x, int y, int w, int h)
     {
-        RepaintManager delegate = getDelegate(c);
-        if (delegate != null) {
-            delegate.addDirtyRegion(c, x, y, w, h);
-            return;
-        }
         addDirtyRegion0(c, x, y, w, h);
     }
 
@@ -530,71 +391,6 @@ public class RepaintManager
         addDirtyRegion0(applet, x, y, w, h);
     }
 
-    @SuppressWarnings("removal")
-    void scheduleHeavyWeightPaints() {
-        Map<Container,Rectangle> hws;
-
-        synchronized(this) {
-            if (hwDirtyComponents.size() == 0) {
-                return;
-            }
-            hws = hwDirtyComponents;
-            hwDirtyComponents =  new IdentityHashMap<Container,Rectangle>();
-        }
-        for (Container hw : hws.keySet()) {
-            Rectangle dirty = hws.get(hw);
-            if (hw instanceof Window) {
-                addDirtyRegion((Window)hw, dirty.x, dirty.y,
-                               dirty.width, dirty.height);
-            }
-            else if (hw instanceof Applet) {
-                addDirtyRegion((Applet)hw, dirty.x, dirty.y,
-                               dirty.width, dirty.height);
-            }
-            else { // SwingHeavyWeight
-                addDirtyRegion0(hw, dirty.x, dirty.y,
-                                dirty.width, dirty.height);
-            }
-        }
-    }
-
-    //
-    // This is called from the toolkit thread when a native expose is
-    // received.
-    //
-    void nativeAddDirtyRegion(AppContext appContext, Container c,
-                              int x, int y, int w, int h) {
-        if (w > 0 && h > 0) {
-            synchronized(this) {
-                Rectangle dirty = hwDirtyComponents.get(c);
-                if (dirty == null) {
-                    hwDirtyComponents.put(c, new Rectangle(x, y, w, h));
-                }
-                else {
-                    hwDirtyComponents.put(c, SwingUtilities.computeUnion(
-                                              x, y, w, h, dirty));
-                }
-            }
-            scheduleProcessingRunnable(appContext);
-        }
-    }
-
-    //
-    // This is called from the toolkit thread when awt needs to run a
-    // Runnable before we paint.
-    //
-    void nativeQueueSurfaceDataRunnable(AppContext appContext,
-                                        final Component c, final Runnable r)
-    {
-        synchronized(this) {
-            if (runnableList == null) {
-                runnableList = new LinkedList<Runnable>();
-            }
-            runnableList.add(r);
-        }
-        scheduleProcessingRunnable(appContext);
-    }
-
     /**
      * Extends the dirty region for the specified component to include
      * the new region.
@@ -623,10 +419,6 @@ public class RepaintManager
      * @return the region
      */
     public Rectangle getDirtyRegion(JComponent aComponent) {
-        RepaintManager delegate = getDelegate(aComponent);
-        if (delegate != null) {
-            return delegate.getDirtyRegion(aComponent);
-        }
         Rectangle r;
         synchronized(this) {
             r = dirtyComponents.get(aComponent);
@@ -644,11 +436,6 @@ public class RepaintManager
      * @param aComponent a component
      */
     public void markCompletelyDirty(JComponent aComponent) {
-        RepaintManager delegate = getDelegate(aComponent);
-        if (delegate != null) {
-            delegate.markCompletelyDirty(aComponent);
-            return;
-        }
         addDirtyRegion(aComponent,0,0,Integer.MAX_VALUE,Integer.MAX_VALUE);
     }
 
@@ -659,11 +446,6 @@ public class RepaintManager
      * @param aComponent a component
      */
     public void markCompletelyClean(JComponent aComponent) {
-        RepaintManager delegate = getDelegate(aComponent);
-        if (delegate != null) {
-            delegate.markCompletelyClean(aComponent);
-            return;
-        }
         synchronized(this) {
                 dirtyComponents.remove(aComponent);
         }
@@ -680,10 +462,6 @@ public class RepaintManager
      *         painted during the next paintDirtyRegions().
      */
     public boolean isCompletelyDirty(JComponent aComponent) {
-        RepaintManager delegate = getDelegate(aComponent);
-        if (delegate != null) {
-            return delegate.isCompletelyDirty(aComponent);
-        }
         Rectangle r;
 
         r = getDirtyRegion(aComponent);
@@ -715,59 +493,6 @@ public class RepaintManager
         }
     }
 
-
-    /**
-     * This is invoked to process paint requests.  It's needed
-     * for backward compatibility in so far as RepaintManager would previously
-     * not see paint requests for top levels, so, we have to make sure
-     * a subclass correctly paints any dirty top levels.
-     */
-    private void prePaintDirtyRegions() {
-        Map<Component,Rectangle> dirtyComponents;
-        java.util.List<Runnable> runnableList;
-        synchronized(this) {
-            dirtyComponents = this.dirtyComponents;
-            runnableList = this.runnableList;
-            this.runnableList = null;
-        }
-        if (runnableList != null) {
-            for (Runnable runnable : runnableList) {
-                runnable.run();
-            }
-        }
-        paintDirtyRegions();
-        if (dirtyComponents.size() > 0) {
-            // This'll only happen if a subclass isn't correctly dealing
-            // with toplevels.
-            paintDirtyRegions(dirtyComponents);
-        }
-    }
-
-    private void updateWindows(Map<Component,Rectangle> dirtyComponents) {
-        Toolkit toolkit = Toolkit.getDefaultToolkit();
-        if (!(toolkit instanceof SunToolkit &&
-              ((SunToolkit)toolkit).needUpdateWindow()))
-        {
-            return;
-        }
-
-        Set<Window> windows = new HashSet<Window>();
-        Set<Component> dirtyComps = dirtyComponents.keySet();
-        for (Component dirty : dirtyComps) {
-            Window window = dirty instanceof Window ?
-                (Window)dirty :
-                SwingUtilities.getWindowAncestor(dirty);
-            if (window != null &&
-                !window.isOpaque())
-            {
-                windows.add(window);
-            }
-        }
-
-        for (Window window : windows) {
-            AWTAccessor.getWindowAccessor().updateWindow(window);
-        }
-    }
 
     boolean isPainting() {
         return painting;
@@ -855,8 +580,6 @@ public class RepaintManager
         } finally {
             painting = false;
         }
-
-        updateWindows(tmpDirtyComponents);
 
         tmpDirtyComponents.clear();
     }
@@ -994,10 +717,6 @@ public class RepaintManager
      * @return the image
      */
     public Image getOffscreenBuffer(Component c,int proposedWidth,int proposedHeight) {
-        RepaintManager delegate = getDelegate(c);
-        if (delegate != null) {
-            return delegate.getOffscreenBuffer(c, proposedWidth, proposedHeight);
-        }
         return _getOffscreenBuffer(c, proposedWidth, proposedHeight);
     }
 
@@ -1020,19 +739,10 @@ public class RepaintManager
      */
     public Image getVolatileOffscreenBuffer(Component c,
                                             int proposedWidth,int proposedHeight) {
-        RepaintManager delegate = getDelegate(c);
-        if (delegate != null) {
-            return delegate.getVolatileOffscreenBuffer(c, proposedWidth,
-                                                        proposedHeight);
-        }
 
-        // If the window is non-opaque, it's double-buffered at peer's level
         Window w = (c instanceof Window) ? (Window)c : SwingUtilities.getWindowAncestor(c);
         if (w != null && !w.isOpaque()) {
-            Toolkit tk = Toolkit.getDefaultToolkit();
-            if ((tk instanceof SunToolkit) && (((SunToolkit)tk).needUpdateWindow())) {
-                return null;
-            }
+            return null;
         }
 
         GraphicsConfiguration config = c.getGraphicsConfiguration();
@@ -1063,13 +773,9 @@ public class RepaintManager
         DoubleBufferInfo doubleBuffer;
         int width, height;
 
-        // If the window is non-opaque, it's double-buffered at peer's level
         Window w = (c instanceof Window) ? (Window)c : SwingUtilities.getWindowAncestor(c);
-        if (!w.isOpaque()) {
-            Toolkit tk = Toolkit.getDefaultToolkit();
-            if ((tk instanceof SunToolkit) && (((SunToolkit)tk).needUpdateWindow())) {
-                return null;
-            }
+        if (w != null && !w.isOpaque()) {
+            return null;
         }
 
         if (standardDoubleBuffer == null) {
@@ -1120,10 +826,8 @@ public class RepaintManager
     public void setDoubleBufferMaximumSize(Dimension d) {
         doubleBufferMaxSize = d;
         if (doubleBufferMaxSize == null) {
-            isCustomMaxBufferSizeSet = false;
             clearImages();
         } else {
-            isCustomMaxBufferSizeSet = true;
             clearImages(d.width, d.height);
         }
     }
@@ -1267,15 +971,6 @@ public class RepaintManager
                JComponent bufferComponent, Graphics g,
                int x, int y, int w, int h) {
         PaintManager paintManager = getPaintManager();
-        if (!isPaintingThread()) {
-            // We're painting to two threads at once.  PaintManager deals
-            // with this a bit better than BufferStrategyPaintManager, use
-            // it to avoid possible exceptions/corruption.
-            if (paintManager.getClass() != PaintManager.class) {
-                paintManager = new PaintManager();
-                paintManager.repaintManager = this;
-            }
-        }
         if (!paintManager.paint(paintingComponent, bufferComponent, g,
                                 x, y, w, h)) {
             g.setClip(x, y, w, h);
@@ -1292,33 +987,6 @@ public class RepaintManager
     void copyArea(JComponent c, Graphics g, int x, int y, int w, int h,
                   int deltaX, int deltaY, boolean clip) {
         getPaintManager().copyArea(c, g, x, y, w, h, deltaX, deltaY, clip);
-    }
-
-    private java.util.List<RepaintListener> repaintListeners = new ArrayList<>(1);
-
-    private void addRepaintListener(RepaintListener l) {
-        repaintListeners.add(l);
-    }
-
-    private void removeRepaintListener(RepaintListener l) {
-        repaintListeners.remove(l);
-    }
-
-    /**
-     * Notify the attached repaint listeners that an area of the {@code c} component
-     * has been immediately repainted, that is without scheduling a repaint runnable,
-     * due to performing a "blit" (via calling the {@code copyArea} method).
-     *
-     * @param c the component
-     * @param x the x coordinate of the area
-     * @param y the y coordinate of the area
-     * @param w the width of the area
-     * @param h the height of the area
-     */
-    void notifyRepaintPerformed(JComponent c, int x, int y, int w, int h) {
-        for (RepaintListener l : repaintListeners) {
-            l.repaintPerformed(c, x, y, w, h);
-        }
     }
 
     /**
@@ -1418,43 +1086,14 @@ public class RepaintManager
 
     private synchronized PaintManager getPaintManager() {
         if (paintManager == null) {
-            PaintManager paintManager = null;
-            if (doubleBufferingEnabled && !nativeDoubleBuffering) {
-                switch (bufferStrategyType) {
-                case BUFFER_STRATEGY_NOT_SPECIFIED:
-                    Toolkit tk = Toolkit.getDefaultToolkit();
-                    if (tk instanceof SunToolkit) {
-                        SunToolkit stk = (SunToolkit) tk;
-                        if (stk.useBufferPerWindow()) {
-                            paintManager = new BufferStrategyPaintManager();
-                        }
-                    }
-                    break;
-                case BUFFER_STRATEGY_SPECIFIED_ON:
-                    paintManager = new BufferStrategyPaintManager();
-                    break;
-                default:
-                    break;
-                }
-            }
-            // null case handled in setPaintManager
-            setPaintManager(paintManager);
+            setPaintManager(null);
         }
         return paintManager;
     }
 
-    private void scheduleProcessingRunnable(AppContext context) {
+    private void scheduleProcessingRunnable() {
         if (processingRunnable.markPending()) {
-            Toolkit tk = Toolkit.getDefaultToolkit();
-            if (tk instanceof SunToolkit) {
-                SunToolkit.getSystemEventQueueImplPP(context).
-                  postEvent(new InvocationEvent(Toolkit.getDefaultToolkit(),
-                                                processingRunnable));
-            } else {
-                Toolkit.getDefaultToolkit().getSystemEventQueue().
-                      postEvent(new InvocationEvent(Toolkit.getDefaultToolkit(),
-                                                    processingRunnable));
-            }
+            EventQueue.invokeLater(processingRunnable);
         }
     }
 
@@ -1642,10 +1281,10 @@ public class RepaintManager
                     for (y = clipY, maxy = clipY + clipH; y < maxy; y += bh) {
 
                         // draw x, y, bw, bh
-                        int pixelx1 = Region.clipRound(x * scaleX + trX);
-                        int pixely1 = Region.clipRound(y * scaleY + trY);
-                        int pixelx2 = Region.clipRound((x + bw) * scaleX + trX);
-                        int pixely2 = Region.clipRound((y + bh) * scaleY + trY);
+                        int pixelx1 = SwingUtilities2.clipRound(x * scaleX + trX);
+                        int pixely1 = SwingUtilities2.clipRound(y * scaleY + trY);
+                        int pixelx2 = SwingUtilities2.clipRound((x + bw) * scaleX + trX);
+                        int pixely2 = SwingUtilities2.clipRound((y + bh) * scaleY + trY);
                         int pixelw = pixelx2 - pixelx1;
                         int pixelh = pixely2 - pixely1;
 
@@ -1746,9 +1385,7 @@ public class RepaintManager
         }
 
         private static AffineTransform getTransform(Graphics g) {
-            if (g instanceof SunGraphics2D) {
-                return ((SunGraphics2D) g).transform;
-            } else if (g instanceof Graphics2D) {
+            if (g instanceof Graphics2D) {
                 return ((Graphics2D) g).getTransform();
             }
             return null;
@@ -1759,48 +1396,6 @@ public class RepaintManager
         public Image image;
         public Dimension size;
         public boolean needsReset = false;
-    }
-
-
-    /**
-     * Listener installed to detect display changes. When display changes,
-     * schedules a callback to notify all RepaintManagers of the display
-     * changes. Only one DisplayChangedHandler is ever installed. The
-     * singleton instance will schedule notification for all AppContexts.
-     */
-    private static final class DisplayChangedHandler implements
-                                             DisplayChangedListener {
-        public void displayChanged() {
-            scheduleDisplayChanges();
-        }
-
-        public void paletteChanged() {
-        }
-
-        private static void scheduleDisplayChanges() {
-            // To avoid threading problems, we notify each RepaintManager
-            // on the thread it was created on.
-            for (AppContext context : AppContext.getAppContexts()) {
-                synchronized(context) {
-                    if (!context.isDisposed()) {
-                        EventQueue eventQueue = (EventQueue)context.get(
-                            AppContext.EVENT_QUEUE_KEY);
-                        if (eventQueue != null) {
-                            eventQueue.postEvent(new InvocationEvent(
-                                Toolkit.getDefaultToolkit(),
-                                new DisplayChangedRunnable()));
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-
-    private static final class DisplayChangedRunnable implements Runnable {
-        public void run() {
-            RepaintManager.currentManager((JComponent)null).displayChanged();
-        }
     }
 
 
@@ -1827,24 +1422,8 @@ public class RepaintManager
             synchronized (this) {
                 pending = false;
             }
-            // First pass, flush any heavy paint events into real paint
-            // events.  If there are pending heavy weight requests this will
-            // result in q'ing this request up one more time.  As
-            // long as no other requests come in between now and the time
-            // the second one is processed nothing will happen.  This is not
-            // ideal, but the logic needed to suppress the second request is
-            // more headache than it's worth.
-            scheduleHeavyWeightPaints();
-            // Do the actual validation and painting.
             validateInvalidComponents();
-            prePaintDirtyRegions();
+            paintDirtyRegions();
         }
-    }
-    private RepaintManager getDelegate(Component c) {
-        RepaintManager delegate = SwingUtilities3.getDelegateRepaintManager(c);
-        if (this == delegate) {
-            delegate = null;
-        }
-        return delegate;
     }
 }

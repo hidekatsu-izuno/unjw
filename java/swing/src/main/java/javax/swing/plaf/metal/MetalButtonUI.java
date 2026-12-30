@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.metal;
 
-import sun.swing.SwingUtilities2;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingContext;
 
 import javax.swing.*;
 import javax.swing.border.*;
@@ -87,7 +87,7 @@ public class MetalButtonUI extends BasicButtonUI {
      * @return an instance of {@code MetalButtonUI}
      */
     public static ComponentUI createUI(JComponent c) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         MetalButtonUI metalButtonUI =
                 (MetalButtonUI) appContext.get(METAL_BUTTON_UI_KEY);
         if (metalButtonUI == null) {

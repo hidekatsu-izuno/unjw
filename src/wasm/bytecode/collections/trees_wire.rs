@@ -16,6 +16,8 @@ use super::{
     tree_set::{self, ORDERING, ROOT, SIZE, STATE},
 };
 
+pub(in crate::wasm::bytecode) const RANGE_ROOT: u32 = 9;
+
 pub(in crate::wasm::bytecode) fn map_field<R: Read + Seek>(
     class: u32,
     owner: u32,

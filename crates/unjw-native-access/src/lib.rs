@@ -5,6 +5,7 @@
 mod jni;
 mod scalar;
 
+pub use jni::names as jni_names;
 use libloading::Library;
 use std::path::{Path, PathBuf};
 
@@ -32,7 +33,8 @@ impl Libraries {
     /// # Safety
     /// The application must trust the library, its dependencies, any loader
     /// search paths, initialization/destruction code and supported JNI subset.
-    pub unsafe fn open(&mut self, path: &Path, jni: bool, release: i32) -> Result<i32, String> {
+    pub unsafe fn open(&mut self, path: &Path, jni_release: Option<i32>) -> Result<i32, String> {
+        let previous_len = self.loaded.len();
         let index = if let Some(i) = self.loaded.iter().position(|e| e.path == path) {
             i
         } else {
@@ -46,9 +48,15 @@ impl Libraries {
             self.loaded.len() - 1
         };
         let entry = &mut self.loaded[index];
-        if jni && !entry.jni {
+        if let Some(release) = jni_release.filter(|_| !entry.jni) {
             // SAFETY: The library is live and the caller trusts its JNI entry points.
-            unsafe { jni::on_load(&entry.library, release)? };
+            if let Err(error) = unsafe { jni::on_load(&entry.library, release) } {
+                // Drop a failed first load, retaining any existing FFM lookup.
+                if index == previous_len {
+                    self.loaded.pop();
+                }
+                return Err(error);
+            }
             entry.jni = true;
         }
         i32::try_from(index + 1).map_err(|_| "too many native libraries".into())
@@ -102,38 +110,36 @@ impl Libraries {
         Some(-1 - index as i64)
     }
 
+    fn resolve(&mut self, token: i64) -> Option<*mut std::ffi::c_void> {
+        let (id, name) = self.symbols.get(usize::try_from(!token).ok()?)?.clone();
+        lookup(self.library(id)?, &name)
+    }
+
     /// Invoke a symbol previously found in this runtime.
     ///
     /// # Safety
     /// The descriptor must match the library's C ABI and all native function
     /// preconditions must be satisfied by the calling application.
     pub unsafe fn downcall(&mut self, token: i64, descriptor: &str, args: &[i64]) -> Option<i64> {
-        let (id, name) = self.symbols.get(usize::try_from(!token).ok()?)?.clone();
-        let function = lookup(self.library(id)?, &name)?;
+        let function = self.resolve(token)?;
         // SAFETY: The library remains loaded and the caller supplies the ABI.
         unsafe { scalar::call(function, descriptor, args, None) }
     }
 
-    /// Resolve and invoke a scalar JNI method in a loaded JNI library.
+    /// Invoke a scalar JNI method resolved through the loader lookup.
     ///
     /// # Safety
     /// The application must supply matching JNI declarations and use only
     /// the supported JNI operations for the duration of this native frame.
     pub unsafe fn invoke(
-        &self,
-        class: &str,
-        name: &str,
+        &mut self,
+        token: i64,
         descriptor: &str,
         args: &[i64],
         release: i32,
         is_static: bool,
     ) -> Option<i64> {
-        let names = jni::names(class, name, descriptor)?;
-        let function = self
-            .loaded
-            .iter()
-            .filter(|e| e.jni)
-            .find_map(|e| names.iter().find_map(|name| lookup(&e.library, name)))?;
+        let function = self.resolve(token)?;
         // SAFETY: JNI provides both leading arguments. All other types are
         // the caller's matching native method declaration.
         unsafe {

@@ -49,11 +49,10 @@ import javax.swing.border.TitledBorder;
 import javax.swing.plaf.BorderUIResource;
 import javax.swing.plaf.ColorUIResource;
 
-import sun.awt.OSInfo;
-import sun.swing.ImageIconUIResource;
+import javax.swing.internal.ImageIconUIResource;
 import javax.swing.plaf.synth.SynthIcon;
-import sun.swing.plaf.GTKKeybindings;
-import sun.swing.plaf.WindowsKeybindings;
+import javax.swing.internal.plaf.GTKKeybindings;
+import javax.swing.internal.plaf.WindowsKeybindings;
 
 /**
  * <p>The NimbusLookAndFeel class.</p>
@@ -130,7 +129,7 @@ public class NimbusLookAndFeel extends SynthLookAndFeel {
     @Override public UIDefaults getDefaults() {
         if (uiDefaults == null){
             // Detect platform
-            boolean isWindows = OSInfo.getOSType() == OSInfo.OSType.WINDOWS;
+            boolean isWindows = System.getProperty("os.name", "").startsWith("Windows");
 
             // We need to call super for basic's properties file.
             uiDefaults = super.getDefaults();

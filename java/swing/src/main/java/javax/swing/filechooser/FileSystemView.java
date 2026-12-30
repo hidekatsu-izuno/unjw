@@ -25,13 +25,11 @@
 
 package javax.swing.filechooser;
 
-import java.awt.Image;
 import java.awt.image.AbstractMultiResolutionImage;
-import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.lang.ref.WeakReference;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -42,8 +40,6 @@ import javax.swing.ImageIcon;
 import javax.swing.JFileChooser;
 import javax.swing.UIManager;
 
-import jdk.internal.ref.CleanerFactory;
-import sun.awt.shell.ShellFolder;
 
 /**
  * FileSystemView is JFileChooser's gateway to the
@@ -70,9 +66,6 @@ public abstract class FileSystemView {
     static FileSystemView unixFileSystemView = null;
     //static FileSystemView macFileSystemView = null;
     static FileSystemView genericFileSystemView = null;
-
-    private boolean useSystemExtensionHiding =
-            UIManager.getDefaults().getBoolean("FileChooser.useSystemExtensionHiding");
 
     /**
      * Returns the file system view.
@@ -110,20 +103,6 @@ public abstract class FileSystemView {
      * Constructs a FileSystemView.
      */
     public FileSystemView() {
-        final WeakReference<FileSystemView> weakReference = new WeakReference<>(this);
-        final PropertyChangeListener pcl = evt -> {
-            final FileSystemView fsv = weakReference.get();
-            if (fsv != null && evt.getPropertyName().equals("lookAndFeel")) {
-                fsv.useSystemExtensionHiding =
-                        UIManager.getDefaults().getBoolean(
-                                "FileChooser.useSystemExtensionHiding");
-            }
-        };
-
-        UIManager.addPropertyChangeListener(pcl);
-        CleanerFactory.cleaner().register(this, () -> {
-            UIManager.removePropertyChangeListener(pcl);
-        });
     }
 
     /**
@@ -132,7 +111,7 @@ public abstract class FileSystemView {
      * per drive letter, <code>C:\</code>, <code>D:\</code>, etc. Unix has one root,
      * the <code>"/"</code> directory.
      *
-     * The default implementation gets information from the <code>ShellFolder</code> class.
+     * The default implementation uses the roots reported by {@link File#listRoots()}.
      *
      * @param f a <code>File</code> object representing a directory
      * @return <code>true</code> if <code>f</code> is a root in the navigable tree.
@@ -171,7 +150,7 @@ public abstract class FileSystemView {
      * a system file browser. Example from Windows: the "M:\" directory
      * displays as "CD-ROM (M:)"
      *
-     * The default implementation gets information from the ShellFolder class.
+     * The default implementation displays file names with their extensions.
      *
      * @param f a <code>File</code> object
      * @return the file name as it would be displayed by a native file chooser
@@ -184,23 +163,7 @@ public abstract class FileSystemView {
         }
 
         String name = f.getName();
-
-        if (!name.equals("..") && !name.equals(".") &&
-                (useSystemExtensionHiding || !isFileSystem(f) || isFileSystemRoot(f)) &&
-                (f instanceof ShellFolder || f.exists())) {
-
-            try {
-                name = getShellFolder(f).getDisplayName();
-            } catch (FileNotFoundException e) {
-                return null;
-            }
-
-            if (name == null || name.length() == 0) {
-                name = f.getPath(); // e.g. "/"
-            }
-        }
-
-        return name;
+        return name.isEmpty() ? f.getPath() : name;
     }
 
     /**
@@ -208,7 +171,7 @@ public abstract class FileSystemView {
      * a system file browser. Example from Windows: the "Desktop" folder
      * is described as "Desktop".
      *
-     * Override for platforms with native ShellFolder implementations.
+     * Override for platforms with native type descriptions.
      *
      * @param f a <code>File</code> object
      * @return the file type description as it would be displayed by a native file chooser
@@ -225,7 +188,7 @@ public abstract class FileSystemView {
      * a system file browser. Example from Windows: the "M:\" directory
      * displays a CD-ROM icon.
      * <p>
-     * The default implementation gets information from the ShellFolder class.
+     * The default implementation uses the current look and feel.
      *
      * @param f a <code>File</code> object
      * @return an icon as it would be displayed by a native file chooser
@@ -233,25 +196,10 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public Icon getSystemIcon(File f) {
-        if (f == null) {
+        if (f == null || !f.exists()) {
             return null;
         }
-
-        ShellFolder sf;
-
-        try {
-            sf = getShellFolder(f);
-        } catch (FileNotFoundException e) {
-            return null;
-        }
-
-        Image img = sf.getIcon(false);
-
-        if (img != null) {
-            return new ImageIcon(img, sf.getFolderType());
-        } else {
-            return UIManager.getIcon(f.isDirectory() ? "FileView.directoryIcon" : "FileView.fileIcon");
-        }
+        return UIManager.getIcon(f.isDirectory() ? "FileView.directoryIcon" : "FileView.fileIcon");
     }
 
    /**
@@ -293,26 +241,20 @@ public abstract class FileSystemView {
             throw new IllegalArgumentException("The file reference should not be null");
         }
 
-        if(!f.exists()) {
-            return null;
+        Icon icon = getSystemIcon(f);
+        if (icon == null || (icon.getIconWidth() == width && icon.getIconHeight() == height)) {
+            return icon;
         }
-
-        ShellFolder sf;
-
+        var image = new java.awt.image.BufferedImage(width, height,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        var graphics = image.createGraphics();
         try {
-            sf = ShellFolder.getShellFolder(f);
-        } catch (FileNotFoundException e) {
-            return null;
+            graphics.scale((double) width / icon.getIconWidth(), (double) height / icon.getIconHeight());
+            icon.paintIcon(null, graphics, 0, 0);
+        } finally {
+            graphics.dispose();
         }
-
-        Image img = sf.getIcon(width, height);
-
-        if (img != null) {
-            return new ImageIcon(img, sf.getFolderType());
-        } else {
-            return UIManager.getIcon(f.isDirectory() ? "FileView.directoryIcon"
-                    : "FileView.fileIcon");
-        }
+        return new ImageIcon(image);
     }
 
     /**
@@ -326,30 +268,11 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public boolean isParent(File folder, File file) {
-        if (folder == null || file == null) {
-            return false;
-        } else if (folder instanceof ShellFolder) {
-                File parent = file.getParentFile();
-                if (parent != null && parent.equals(folder)) {
-                    return true;
-                }
-            File[] children = getFiles(folder, false);
-            for (File child : children) {
-                if (file.equals(child)) {
-                    return true;
-                }
-            }
-            return false;
-        } else {
-            return folder.equals(file.getParentFile());
-        }
+        return folder != null && file != null && folder.equals(file.getParentFile());
     }
 
     /**
-     * Returns a <code>File</code> object which is normally constructed with <code>new
-     * File(parent, fileName)</code> except when the parent and child are both
-     * special folders, in which case the <code>File</code> is a wrapper containing
-     * a ShellFolder object.
+     * Returns a file with the given name in the parent directory.
      *
      * @param parent a <code>File</code> object representing a directory or special folder
      * @param fileName a name of a file or folder which exists in <code>parent</code>
@@ -357,14 +280,6 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public File getChild(File parent, String fileName) {
-        if (parent instanceof ShellFolder) {
-            File[] children = getFiles(parent, false);
-            for (File child : children) {
-                if (child.getName().equals(fileName)) {
-                    return child;
-                }
-            }
-        }
         return createFileObject(parent, fileName);
     }
 
@@ -379,14 +294,7 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public boolean isFileSystem(File f) {
-        if (f instanceof ShellFolder) {
-            ShellFolder sf = (ShellFolder)f;
-            // Shortcuts to directories are treated as not being file system objects,
-            // so that they are never returned by JFileChooser.
-            return sf.isFileSystem() && !(sf.isLink() && sf.isDirectory());
-        } else {
-            return true;
-        }
+        return true;
     }
 
     /**
@@ -442,7 +350,7 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public boolean isFileSystemRoot(File dir) {
-        return ShellFolder.isFileSystemRoot(dir);
+        return dir != null && dir.isAbsolute() && dir.getParentFile() == null;
     }
 
     /**
@@ -484,7 +392,7 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public boolean isComputerNode(File dir) {
-        return ShellFolder.isComputerNode(dir);
+        return false;
     }
 
 
@@ -498,7 +406,10 @@ public abstract class FileSystemView {
      */
     public File[] getRoots() {
         // Don't cache this array, because filesystem might change
-        File[] roots = (File[])ShellFolder.get("roots");
+        File[] roots = File.listRoots();
+        if (roots == null) {
+            return new File[0];
+        }
 
         for (int i = 0; i < roots.length; i++) {
             if (isFileSystemRoot(roots[i])) {
@@ -530,11 +441,7 @@ public abstract class FileSystemView {
      * @since 1.4
      */
     public File getDefaultDirectory() {
-        File f = (File)ShellFolder.get("fileChooserDefaultFolder");
-        if (isFileSystemRoot(f)) {
-            f = createFileSystemRoot(f);
-        }
-        return f;
+        return getHomeDirectory();
     }
 
     /**
@@ -578,17 +485,7 @@ public abstract class FileSystemView {
      */
     public File[] getFiles(File dir, boolean useFileHiding) {
         List<File> files = new ArrayList<File>();
-
-        // add all files in dir
-        if (!(dir instanceof ShellFolder)) {
-            try {
-                dir = getShellFolder(dir);
-            } catch (FileNotFoundException e) {
-                return new File[0];
-            }
-        }
-
-        File[] names = ((ShellFolder) dir).listFiles(!useFileHiding);
+        File[] names = dir.listFiles();
 
         if (names == null) {
             return new File[0];
@@ -599,22 +496,6 @@ public abstract class FileSystemView {
                 break;
             }
 
-            if (!(f instanceof ShellFolder)) {
-                if (isFileSystemRoot(f)) {
-                    f = createFileSystemRoot(f);
-                }
-                try {
-                    f = ShellFolder.getShellFolder(f);
-                } catch (FileNotFoundException e) {
-                    // Not a valid file (wouldn't show in native file chooser)
-                    // Example: C:\pagefile.sys
-                    continue;
-                } catch (InternalError e) {
-                    // Not a valid file (wouldn't show in native file chooser)
-                    // Example C:\Winnt\Profiles\joe\history\History.IE5
-                    continue;
-                }
-            }
             if (!useFileHiding || !isHiddenFile(f)) {
                 files.add(f);
             }
@@ -636,34 +517,8 @@ public abstract class FileSystemView {
             return null;
         }
 
-        ShellFolder sf;
-
-        try {
-            sf = getShellFolder(dir);
-        } catch (FileNotFoundException e) {
-            return null;
-        }
-
-        File psf = sf.getParentFile();
-
-        if (psf == null) {
-            return null;
-        }
-
-        if (isFileSystem(psf)) {
-            File f = psf;
-            if (!f.exists()) {
-                // This could be a node under "Network Neighborhood".
-                File ppsf = psf.getParentFile();
-                if (ppsf == null || !isFileSystem(ppsf)) {
-                    // We're mostly after the exists() override for windows below.
-                    f = createFileSystemRoot(f);
-                }
-            }
-            return f;
-        } else {
-            return psf;
-        }
+        File parent = dir.getParentFile();
+        return isFileSystemRoot(parent) ? createFileSystemRoot(parent) : parent;
     }
 
     /**
@@ -675,7 +530,7 @@ public abstract class FileSystemView {
      * @since 9
      */
     public File[] getChooserComboBoxFiles() {
-        return (File[]) ShellFolder.get("fileChooserComboBoxFolders");
+        return getRoots();
     }
 
     /**
@@ -687,7 +542,7 @@ public abstract class FileSystemView {
      * @since 12
      */
     public final File[] getChooserShortcutPanelFiles() {
-        return (File[]) ShellFolder.get("fileChooserShortcutPanelFolders");
+        return new File[] { getHomeDirectory() };
     }
 
     /**
@@ -704,11 +559,7 @@ public abstract class FileSystemView {
         if (file == null) {
             throw new NullPointerException("file is null");
         }
-        try {
-            return ShellFolder.getShellFolder(file).isLink();
-        } catch (FileNotFoundException e) {
-            return false;
-        }
+        return Files.isSymbolicLink(file.toPath());
     }
 
     /**
@@ -727,29 +578,14 @@ public abstract class FileSystemView {
         if (file == null) {
             throw new NullPointerException("file is null");
         }
-        ShellFolder shellFolder;
-        try {
-            shellFolder = ShellFolder.getShellFolder(file);
-        } catch (FileNotFoundException e) {
+        if (!isLink(file)) {
             return null;
         }
-        return shellFolder.isLink() ? shellFolder.getLinkLocation() : null;
-    }
-
-    /**
-     * Throws {@code FileNotFoundException} if file not found or current thread was interrupted
-     */
-    ShellFolder getShellFolder(File f) throws FileNotFoundException {
-        if (!(f instanceof ShellFolder) && !(f instanceof FileSystemRoot) && isFileSystemRoot(f)) {
-            f = createFileSystemRoot(f);
-        }
-
         try {
-            return ShellFolder.getShellFolder(f);
-        } catch (InternalError e) {
-            System.err.println("FileSystemView.getShellFolder: f="+f);
-            e.printStackTrace();
-            return null;
+            var path = file.toPath().toAbsolutePath();
+            return path.resolveSibling(Files.readSymbolicLink(path)).normalize().toFile();
+        } catch (IOException e) {
+            throw (FileNotFoundException) new FileNotFoundException(file.getPath()).initCause(e);
         }
     }
 
@@ -849,33 +685,6 @@ class WindowsFileSystemView extends FileSystemView {
             }
         }
         return super.getChild(parent, fileName);
-    }
-
-    /**
-     * Type description for a file, directory, or folder as it would be displayed in
-     * a system file browser. Example from Windows: the "Desktop" folder
-     * is described as "Desktop".
-     *
-     * The Windows implementation gets information from the ShellFolder class.
-     */
-    public String getSystemTypeDescription(File f) {
-        if (f == null) {
-            return null;
-        }
-
-        try {
-            return getShellFolder(f).getFolderType();
-        } catch (FileNotFoundException e) {
-            return null;
-        }
-    }
-
-    /**
-     * @return the Desktop folder.
-     */
-    public File getHomeDirectory() {
-        File[] roots = getRoots();
-        return (roots.length == 0) ? null : roots[0];
     }
 
     /**

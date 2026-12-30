@@ -24,7 +24,6 @@
  */
 package javax.swing.text;
 
-import com.sun.beans.util.Cache;
 
 import java.beans.JavaBean;
 import java.beans.BeanProperty;
@@ -62,13 +61,13 @@ import javax.accessibility.*;
 
 import javax.print.attribute.*;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 
-import sun.swing.PrintingStatus;
-import sun.swing.SwingUtilities2;
-import sun.swing.text.TextComponentPrintable;
-import sun.swing.SwingAccessor;
+import javax.swing.internal.PrintingStatus;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.text.TextComponentPrintable;
+import javax.swing.internal.SwingAccessor;
 
 /**
  * <code>JTextComponent</code> is the base class for swing text
@@ -1111,7 +1110,7 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
 
     private static HashMap<String,Keymap> getKeymapTable() {
         synchronized (KEYMAP_TABLE) {
-            AppContext appContext = AppContext.getAppContext();
+            SwingContext appContext = SwingContext.current();
             @SuppressWarnings("unchecked")
             HashMap<String,Keymap> keymapTable =
                 (HashMap<String,Keymap>)appContext.get(KEYMAP_TABLE);
@@ -1665,7 +1664,7 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
     public void removeNotify() {
         super.removeNotify();
         if (getFocusedComponent() == this) {
-            AppContext.getAppContext().remove(FOCUSED_COMPONENT);
+            SwingContext.current().remove(FOCUSED_COMPONENT);
         }
     }
 
@@ -4022,14 +4021,13 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
      * Maps from class name to Boolean indicating if
      * <code>processInputMethodEvent</code> has been overridden.
      */
-    private static Cache<Class<?>,Boolean> METHOD_OVERRIDDEN
-            = new Cache<Class<?>,Boolean>(Cache.Kind.WEAK, Cache.Kind.STRONG) {
+    private static final ClassValue<Boolean> METHOD_OVERRIDDEN = new ClassValue<>() {
         /**
          * Returns {@code true} if the specified {@code type} extends {@link JTextComponent}
          * and the {@link JTextComponent#processInputMethodEvent} method is overridden.
          */
         @Override
-        public Boolean create(final Class<?> type) {
+                protected Boolean computeValue(final Class<?> type) {
             if (JTextComponent.class == type) {
                 return Boolean.FALSE;
             }
@@ -4161,7 +4159,7 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
      * value may currently have focus.
      */
     static final JTextComponent getFocusedComponent() {
-        return (JTextComponent)AppContext.getAppContext().
+        return (JTextComponent)SwingContext.current().
             get(FOCUSED_COMPONENT);
     }
 
@@ -4565,7 +4563,7 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
 
         // --- FocusListener methods -----------------------------------
         public void focusGained(FocusEvent fe) {
-            AppContext.getAppContext().put(FOCUSED_COMPONENT,
+            SwingContext.current().put(FOCUSED_COMPONENT,
                                            fe.getSource());
         }
 

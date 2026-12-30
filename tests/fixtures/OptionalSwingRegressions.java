@@ -319,28 +319,6 @@ public class OptionalSwingRegressions {
         }
     }
 
-    // JDK-4937160
-    static void motifClose() throws Exception {
-        var original = UIManager.getLookAndFeel();
-        try {
-            UIManager.setLookAndFeel("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
-            JInternalFrame frame = new JInternalFrame("frame", true, true);
-            var title = ((javax.swing.plaf.basic.BasicInternalFrameUI)frame.getUI()).getNorthPane();
-            var button = java.util.Arrays.stream(title.getComponents())
-                    .filter(c -> c.getClass().getName().endsWith("$SystemButton")).findFirst().orElseThrow();
-            for (int key : new int[]{MouseEvent.BUTTON3, MouseEvent.BUTTON1}) {
-                var press = new MouseEvent(button, MouseEvent.MOUSE_PRESSED, 1L, 0, 2, 2, 2, false, key);
-                for (var listener : button.getMouseListeners())
-                    if (listener.getClass().getName().contains("MotifInternalFrameTitlePane"))
-                        listener.mousePressed(press);
-                if (frame.isClosed() != (key == MouseEvent.BUTTON1))
-                    throw new AssertionError("Motif button " + key);
-            }
-        } finally {
-            UIManager.setLookAndFeel(original);
-        }
-    }
-
     // JDK-4861977
     static void scrolledDialog() {
         JDesktopPane desktop = new JDesktopPane();
@@ -2438,7 +2416,7 @@ public class OptionalSwingRegressions {
             var icon = window.getDesktopIcon();
             JPopupMenu previous = icon.getComponentPopupMenu();
             if (previous == null) throw new AssertionError("Missing Nimbus icon menu");
-            UIManager.setLookAndFeel("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+            UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
             SwingUtilities.updateComponentTreeUI(desktop);
             window.setIcon(true);
             JPopupMenu menu = icon.getComponentPopupMenu();
@@ -2457,7 +2435,7 @@ public class OptionalSwingRegressions {
             UIManager.getLookAndFeelDefaults().put(RenderingHints.KEY_TEXT_ANTIALIASING,
                     RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             JTable table = new JTable(1, 2);
-            UIManager.setLookAndFeel("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+            UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
             SwingUtilities.updateComponentTreeUI(table);
             JTable fresh = new JTable(1, 2);
             for (Class<?> type : new Class<?>[]{Object.class, Double.class, Boolean.class}) {
@@ -4067,35 +4045,14 @@ public class OptionalSwingRegressions {
         throw new AssertionError("missing virtual folder " + UIManager.getLookAndFeel());
     }
 
-    // JDK-6369090
-    static void folderScroll() {
-        JFileChooser chooser = new JFileChooser();
-        List<JList> lists = new ArrayList<>();
-        collectControls(chooser, JList.class, lists);
-        if (lists.size() < 2) throw new AssertionError("missing lists");
-        for (var list : lists) {
-            var viewport = (JViewport)list.getParent();
-            viewport.setExtentSize(new java.awt.Dimension(100, 100));
-            viewport.setViewSize(new java.awt.Dimension(100, 500));
-            viewport.setViewPosition(new Point(0, 300));
-        }
-        chooser.setCurrentDirectory(new File(System.getProperty("java.home")));
-        for (var list : lists) {
-            if (((JViewport)list.getParent()).getViewPosition().y != 0)
-                throw new AssertionError("old directory scroll offset");
-        }
-    }
-
     // JDK-6573293
     static void directoryTooltip() throws Exception {
         LookAndFeel original = UIManager.getLookAndFeel();
         try {
             for (String laf : new String[]{"javax.swing.plaf.metal.MetalLookAndFeel",
-                    "javax.swing.plaf.nimbus.NimbusLookAndFeel",
-                    "com.sun.java.swing.plaf.motif.MotifLookAndFeel"}) {
+                    "javax.swing.plaf.nimbus.NimbusLookAndFeel"}) {
                 UIManager.setLookAndFeel(laf);
-                if (laf.contains("motif")) folderScroll();
-                else virtualFolders();
+                virtualFolders();
                 chooserSelection();
                 JFileChooser chooser = new JFileChooser();
                 JButton approve = chooser.getUI().getDefaultButton(chooser);
@@ -5678,41 +5635,6 @@ public class OptionalSwingRegressions {
         if (!events.equals(List.of("done", "state"))) throw new AssertionError(events);
     }
 
-    // JDK-4488436, JDK-4934656
-    static void motifTitle() throws Exception {
-        LookAndFeel previous = UIManager.getLookAndFeel();
-        try {
-            UIManager.setLookAndFeel("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
-            var frame = new JInternalFrame("Title", true, true, true, true);
-            try {
-                var pane = ((javax.swing.plaf.basic.BasicInternalFrameUI)frame.getUI()).getNorthPane();
-                pane.setSize(200, pane.getPreferredSize().height);
-                frame.applyComponentOrientation(java.awt.ComponentOrientation.LEFT_TO_RIGHT);
-                pane.doLayout();
-                var original = new java.util.HashMap<java.awt.Component, Rectangle>();
-                for (var child : pane.getComponents()) original.put(child, child.getBounds());
-                frame.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
-                pane.doLayout();
-                int tips = 0;
-                for (var child : pane.getComponents()) {
-                    var r = original.get(child);
-                    if (child.getX() != pane.getWidth() - r.x - r.width || child.getWidth() != r.width)
-                        throw new AssertionError("Motif title orientation");
-                    String tip = ((JComponent)child).getToolTipText();
-                    if (tip != null && tip.equals(UIManager.getString("InternalFrame.iconButtonToolTip")))
-                        tips |= 1;
-                    if (tip != null && tip.equals(UIManager.getString("InternalFrame.maxButtonToolTip")))
-                        tips |= 2;
-                }
-                if (tips != 3) throw new AssertionError("Motif frame tooltips");
-            } finally {
-                frame.dispose();
-            }
-        } finally {
-            UIManager.setLookAndFeel(previous);
-        }
-    }
-
     // JDK-5011207
     static class CaseRename {
         static class Entry extends File {
@@ -5933,7 +5855,6 @@ public class OptionalSwingRegressions {
                 closedOnce();
                 cellAlign();
                 frameMargins();
-                motifClose();
                 scrolledDialog();
                 tallTabs();
                 resizeBorder();
@@ -6092,7 +6013,6 @@ public class OptionalSwingRegressions {
                 zoneLayout(true);
                 zoneLayout(false);
                 nullableHtmlFont();
-                motifTitle();
                 unallocatedViews();
                 labelPaint();
                 labelSubmit();

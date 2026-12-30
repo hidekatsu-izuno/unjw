@@ -37,8 +37,6 @@ import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 import java.beans.PropertyVetoException;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
@@ -78,11 +76,10 @@ import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.InsetsUIResource;
 import javax.swing.text.DefaultEditorKit;
 
-import sun.awt.AppContext;
-import sun.awt.SunToolkit;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
-import sun.swing.icon.SortArrowIcon;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.SwingAccessor;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.icon.SortArrowIcon;
 
 import static javax.swing.UIDefaults.LazyValue;
 
@@ -125,11 +122,6 @@ public abstract class BasicLookAndFeel extends LookAndFeel implements Serializab
     private Clip clipPlaying;
 
     AWTEventHelper invocator = null;
-
-    /*
-     * Listen for our AppContext being disposed
-     */
-    private PropertyChangeListener disposer = null;
 
     /**
      * Constructor for subclasses to call.
@@ -174,18 +166,6 @@ public abstract class BasicLookAndFeel extends LookAndFeel implements Serializab
         if (invocator == null) {
             invocator = new AWTEventHelper();
             needsEventHelper = true;
-
-            // Add a PropertyChangeListener to our AppContext so we're alerted
-            // when the AppContext is disposed(), at which time this laf should
-            // be uninitialize()d.
-            disposer = new PropertyChangeListener() {
-                public void propertyChange(PropertyChangeEvent prpChg) {
-                    uninitialize();
-                }
-            };
-            AppContext.getAppContext().addPropertyChangeListener(
-                                                        AppContext.GUI_DISPOSED,
-                                                        disposer);
         }
     }
 
@@ -193,7 +173,7 @@ public abstract class BasicLookAndFeel extends LookAndFeel implements Serializab
      * {@inheritDoc}
      */
     public void uninitialize() {
-        AppContext context = AppContext.getAppContext();
+        SwingContext context = SwingContext.current();
         synchronized (BasicPopupMenuUI.MOUSE_GRABBER_KEY) {
             Object grabber = context.get(BasicPopupMenuUI.MOUSE_GRABBER_KEY);
             if (grabber != null) {
@@ -211,16 +191,6 @@ public abstract class BasicLookAndFeel extends LookAndFeel implements Serializab
         if(invocator != null) {
             invocator.run();
             invocator = null;
-        }
-
-        if (disposer != null) {
-            // Note that we're likely calling removePropertyChangeListener()
-            // during the course of AppContext.firePropertyChange().
-            // However, EventListenerAggregate has code to safely modify
-            // the list under such circumstances.
-            context.removePropertyChangeListener(AppContext.GUI_DISPOSED,
-                                                 disposer);
-            disposer = null;
         }
     }
 
@@ -450,7 +420,7 @@ public abstract class BasicLookAndFeel extends LookAndFeel implements Serializab
         table.setDefaultLocale( Locale.getDefault() );
         SwingAccessor.getUIDefaultsAccessor()
                      .addInternalBundle(table,
-                             "com.sun.swing.internal.plaf.basic.resources.basic");
+                             "javax.swing.plaf.basic.resources.basic");
     }
 
     /**
@@ -1862,11 +1832,7 @@ public abstract class BasicLookAndFeel extends LookAndFeel implements Serializab
     }
 
     static int getFocusAcceleratorKeyMask() {
-        Toolkit tk = Toolkit.getDefaultToolkit();
-        if (tk instanceof SunToolkit) {
-            return ((SunToolkit)tk).getFocusAcceleratorKeyMask();
-        }
-        return ActionEvent.ALT_MASK;
+        return SwingUtilities2.getSystemMnemonicKeyMask();
     }
 
 

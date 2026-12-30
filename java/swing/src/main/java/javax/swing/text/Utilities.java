@@ -37,10 +37,10 @@ import java.text.*;
 import javax.swing.JComponent;
 import javax.swing.SwingConstants;
 import javax.swing.text.ParagraphView.Row;
-import sun.swing.SwingUtilities2;
-import static sun.swing.SwingUtilities2.drawChars;
-import static sun.swing.SwingUtilities2.getFontCharWidth;
-import static sun.swing.SwingUtilities2.getFontCharsWidth;
+import javax.swing.internal.SwingUtilities2;
+import static javax.swing.internal.SwingUtilities2.drawChars;
+import static javax.swing.internal.SwingUtilities2.getFontCharWidth;
+import static javax.swing.internal.SwingUtilities2.getFontCharsWidth;
 
 /**
  * A collection of methods to deal with various text

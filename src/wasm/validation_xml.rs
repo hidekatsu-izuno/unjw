@@ -5,6 +5,7 @@ use anyhow::Result;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek};
 
+pub(super) mod execution;
 pub(super) mod mappings;
 
 pub(super) const PATH: &str = "META-INF/validation.xml";

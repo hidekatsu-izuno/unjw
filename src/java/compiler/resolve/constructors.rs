@@ -293,7 +293,7 @@ impl Resolver<'_, '_> {
         let mut constructors = self.constructor_candidates(context, call)?;
         self.prepare_diamond(call, &types, &mut constructors.candidates)?;
         let candidates = std::mem::take(&mut constructors.candidates);
-        let (mut candidate, phase, mut matched) = self
+        let (mut candidate, phase, mut matched, _) = self
             .select_nested_overload(source, candidates, arguments, &types, &mut attribute)
             .map_err(ConstructorLookupError::Overload)?;
         if types.diamond

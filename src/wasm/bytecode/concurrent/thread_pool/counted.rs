@@ -10,8 +10,8 @@ use crate::wasm::bytecode::link::NULL_REF;
 const TASK: Builtin = builtin(ForkTask);
 const OWNER: Builtin = builtin(CountedCompleter);
 const DELEGATE: u32 = 0;
-pub(super) const PARENT: u32 = 3;
-const PENDING: u32 = 4;
+pub(super) const PARENT: u32 = 4;
+const PENDING: u32 = 5;
 const GET: &str = "()Ljava/util/concurrent/CountedCompleter;";
 const ARG: &str = "(Ljava/util/concurrent/CountedCompleter;)V";
 const INIT: &str = "(Ljava/util/concurrent/CountedCompleter;I)V";
@@ -291,6 +291,13 @@ pub(super) fn fail<R: Read + Seek>(
         W::Call(virtual_call(TASK, "isDone", "()Z", linker)?),
         W::BrIf(1),
     ]);
+    store(
+        task,
+        current,
+        fork_join::THROWER,
+        W::Call(linker.current_thread()),
+        code,
+    );
     field(task, DELEGATE, current, code);
     code.extend([
         W::LocalGet(error),

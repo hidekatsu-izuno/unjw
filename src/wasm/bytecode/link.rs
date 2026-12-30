@@ -731,6 +731,8 @@ pub(super) struct Linker<R> {
     serial_factory: Option<(u32, u32, u32)>,
     common_fork_pool: Option<u32>,
     foreign_memory: Option<(u32, u32)>,
+    #[cfg(feature = "native-access")]
+    pub(super) foreign_symbols: Option<u32>,
     pub(super) image_registry: Option<u32>,
     pub(super) image_provider_removal: bool,
     ipp_service: Option<u32>,
@@ -988,6 +990,8 @@ impl<R: Read + Seek> Linker<R> {
             print_registry: None,
             image_io_cache: None,
             foreign_memory: None,
+            #[cfg(feature = "native-access")]
+            foreign_symbols: None,
             ssl_default: None,
             https_defaults: [None; 2],
             pending_agent_member: false,
@@ -4082,7 +4086,11 @@ impl<R: Read + Seek> Linker<R> {
         self.request(Task::ReflectCallerAdapter(id, caller))
     }
 
-    fn reflect_caller_target(&mut self, member: &Member, caller: u32) -> Result<u32> {
+    pub(super) fn reflect_caller_target(&mut self, member: &Member, caller: u32) -> Result<u32> {
+        #[cfg(feature = "native-access")]
+        if super::native_access::is_restricted(&member.reference) {
+            return Ok(self.reflect_target(member));
+        }
         Ok(if resource::lookup::is_caller_for_name(&member.reference) {
             self.request(Task::ReflectForName(self.classes.defining_class(caller)))
         } else if super::language::lookup::is_original(&member.reference) {
@@ -16869,11 +16877,10 @@ fn emit_with_archive<R: Read + Seek>(
                 }
                 Task::ReflectCallerAdapter(id, caller) => {
                     let member = linker.reflection.members[id as usize].clone();
-                    let target = linker.reflect_caller_target(&member, caller)?;
                     Definition::ReflectAdapter(reflection::Adapter::new(
                         &member,
                         Call::Invoke,
-                        Some(target),
+                        Some(caller),
                         &mut linker,
                     )?)
                 }
@@ -16898,10 +16905,7 @@ fn emit_with_archive<R: Read + Seek>(
                         reference,
                         &mut linker,
                     )?;
-                    let target = caller
-                        .map(|caller| linker.reflect_caller_target(&member, caller))
-                        .transpose()?;
-                    let adapter = reflection::Adapter::new(&member, call, target, &mut linker)?;
+                    let adapter = reflection::Adapter::new(&member, call, caller, &mut linker)?;
                     Definition::Method(adapter.signature, adapter.body)
                 }
                 Task::MonitorContention => Definition::MonitorContention(
@@ -20939,13 +20943,17 @@ fn unresolved_native<R: Read + Seek>(
         super::documents::nonnull(0, linker, &mut code);
     }
     let entry = code.len();
+    #[cfg(feature = "native-access")]
+    let locals = super::native_access::jni(linker, method, &file.name, access, &mut code)?;
+    #[cfg(not(feature = "native-access"))]
+    let locals = [];
     exceptions::throw_new_with_message(
         linker.exception(Builtin::UnsatisfiedLinkError),
         W::Call(concat::word(&text, linker)),
         &mut code,
     );
     code.push(W::End);
-    let mut body = Body::new([], code);
+    let mut body = Body::new(locals, code);
     body.trace = Some(archive_runtime::stack_trace::Frame {
         class,
         method: name.clone(),

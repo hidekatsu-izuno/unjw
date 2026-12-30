@@ -60,11 +60,11 @@ import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicBorders;
 import javax.swing.text.JTextComponent;
 
-import com.sun.java.swing.SwingUtilities3;
-import sun.swing.StringUIClientPropertyKey;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingPainting;
+import javax.swing.internal.StringUIClientPropertyKey;
+import javax.swing.internal.SwingUtilities2;
 
-import static sun.java2d.pipe.Region.clipRound;
+import static javax.swing.internal.SwingUtilities2.clipRound;
 
 /**
  * Factory object that can vend Borders appropriate for the metal L &amp; F.
@@ -250,7 +250,7 @@ public class MetalBorders {
         @Override
         public final void paintBorder(Component c, Graphics g,
                                       int x, int y, int w, int h) {
-            SwingUtilities3.paintBorder(c, g,
+            SwingPainting.paintBorder(c, g,
                                         x, y, w, h,
                                         this::paintUnscaledBorder);
         }

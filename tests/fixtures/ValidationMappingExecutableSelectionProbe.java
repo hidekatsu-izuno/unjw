@@ -2,6 +2,9 @@ package example;
 
 import jakarta.validation.*;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import java.util.List;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -23,7 +26,20 @@ public class ValidationMappingExecutableSelectionProbe {
     }
     public static class Annotated {
         @NotNull public String getCode() { return ""; }
+        public List<@NotBlank String> batch(List<@NotBlank String> labels, List<@Positive Integer> ids) {
+            throw new AssertionError();
+        }
         @NotNull public String echo() { return ""; }
+    }
+
+    static void checkBatch(Validator validator) throws Exception {
+        var bean = new Annotated();
+        var v = validator.forExecutables();
+        var batch = Annotated.class.getMethod("batch", List.class, List.class);
+        int labels = v.validateParameters(bean, batch, new Object[]{List.of(""), List.of(1)}).size();
+        int ids = v.validateParameters(bean, batch, new Object[]{List.of("ok"), List.of(0)}).size();
+        int result = v.validateReturnValue(bean, batch, List.of("")).size();
+        System.out.println("batch " + labels + "/" + ids + "/" + result);
     }
 
     static void check(Validator validator) throws Exception {
@@ -83,6 +99,11 @@ public class ValidationMappingExecutableSelectionProbe {
     <method name="use"><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.NotBlank"/></parameter></method>
   </bean>
   <bean class="example.ValidationMappingExecutableSelectionProbe$Annotated" ignore-annotations="false">
+    <method name="batch">
+      <parameter type="java.util.List"/>
+      <parameter type="java.util.List" ignore-annotations="true"/>
+      <return-value ignore-annotations="true"/>
+    </method>
   </bean>
   <bean class="example.ValidationMappingExecutableSelectionProbe$Invalid"/>
 </constraint-mappings>
@@ -97,6 +118,9 @@ public class ValidationMappingExecutableSelectionProbe {
                 checkGetters(base.getValidator(), true);
                 return;
             }
+            checkBatch(base.getValidator());
+            checkBatch(selected.getValidator());
+            checkBatch(base.getValidator());
             check(base.getValidator());
             check(selected.usingContext().getValidator());
             for (String member : new String[]{"extra", "request"}) {

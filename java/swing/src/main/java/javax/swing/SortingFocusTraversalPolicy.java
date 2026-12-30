@@ -28,7 +28,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.util.*;
 import java.awt.FocusTraversalPolicy;
-import sun.util.logging.PlatformLogger;
 
 /**
  * A FocusTraversalPolicy that determines traversal order by sorting the
@@ -63,7 +62,7 @@ public class SortingFocusTraversalPolicy
     private Comparator<? super Component> comparator;
     private boolean implicitDownCycleTraversal = true;
 
-    private PlatformLogger log = PlatformLogger.getLogger("javax.swing.SortingFocusTraversalPolicy");
+    private static final System.Logger log = System.getLogger("javax.swing.SortingFocusTraversalPolicy");
 
     /**
      * Used by getComponentAfter and getComponentBefore for efficiency. In
@@ -124,8 +123,8 @@ public class SortingFocusTraversalPolicy
         try {
             index = Collections.binarySearch(cycle, aComponent, comparator);
         } catch (ClassCastException e) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### During the binary search for " + aComponent + " the exception occurred: ", e);
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### During the binary search for " + aComponent + " the exception occurred: ", e);
             }
             return -1;
         }
@@ -220,8 +219,8 @@ public class SortingFocusTraversalPolicy
                 if (getImplicitDownCycleTraversal()) {
                     retComp = cont.getFocusTraversalPolicy().getDefaultComponent(cont);
 
-                    if (retComp != null && log.isLoggable(PlatformLogger.Level.FINE)) {
-                        log.fine("### Transferred focus down-cycle to " + retComp +
+                    if (retComp != null && log.isLoggable(System.Logger.Level.DEBUG)) {
+                        log.log(System.Logger.Level.DEBUG, "### Transferred focus down-cycle to " + retComp +
                                  " in the focus cycle root " + cont);
                     }
                 } else {
@@ -232,8 +231,8 @@ public class SortingFocusTraversalPolicy
                            cont.getFocusTraversalPolicy().getDefaultComponent(cont) :
                            cont.getFocusTraversalPolicy().getLastComponent(cont));
 
-                if (retComp != null && log.isLoggable(PlatformLogger.Level.FINE)) {
-                    log.fine("### Transferred focus to " + retComp + " in the FTP provider " + cont);
+                if (retComp != null && log.isLoggable(System.Logger.Level.DEBUG)) {
+                    log.log(System.Logger.Level.DEBUG, "### Transferred focus to " + retComp + " in the FTP provider " + cont);
                 }
             }
         }
@@ -263,8 +262,8 @@ public class SortingFocusTraversalPolicy
      *         aComponent is null
      */
     public Component getComponentAfter(Container aContainer, Component aComponent) {
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Searching in " + aContainer + " for component after " + aComponent);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Searching in " + aContainer + " for component after " + aComponent);
         }
 
         if (aContainer == null || aComponent == null) {
@@ -287,8 +286,8 @@ public class SortingFocusTraversalPolicy
         // See if the component is inside of policy provider.
         Container provider = getTopmostProvider(aContainer, aComponent);
         if (provider != null) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### Asking FTP " + provider + " for component after " + aComponent);
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### Asking FTP " + provider + " for component after " + aComponent);
             }
 
             // FTP knows how to find component after the given. We don't.
@@ -298,8 +297,8 @@ public class SortingFocusTraversalPolicy
             // Null result means that we overstepped the limit of the FTP's cycle.
             // In that case we must quit the cycle, otherwise return the component found.
             if (afterComp != null) {
-                if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                    log.fine("### FTP returned " + afterComp);
+                if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                    log.log(System.Logger.Level.DEBUG, "### FTP returned " + afterComp);
                 }
                 return afterComp;
             }
@@ -308,15 +307,15 @@ public class SortingFocusTraversalPolicy
 
         List<Component> cycle = getFocusTraversalCycle(aContainer);
 
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Cycle is " + cycle + ", component is " + aComponent);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Cycle is " + cycle + ", component is " + aComponent);
         }
 
         int index = getComponentIndex(cycle, aComponent);
 
         if (index < 0) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### Didn't find component " + aComponent + " in a cycle " + aContainer);
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### Didn't find component " + aComponent + " in a cycle " + aContainer);
             }
             return getFirstComponent(aContainer);
         }
@@ -380,8 +379,8 @@ public class SortingFocusTraversalPolicy
         // See if the component is inside of policy provider.
         Container provider = getTopmostProvider(aContainer, aComponent);
         if (provider != null) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### Asking FTP " + provider + " for component after " + aComponent);
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### Asking FTP " + provider + " for component after " + aComponent);
             }
 
             // FTP knows how to find component after the given. We don't.
@@ -391,8 +390,8 @@ public class SortingFocusTraversalPolicy
             // Null result means that we overstepped the limit of the FTP's cycle.
             // In that case we must quit the cycle, otherwise return the component found.
             if (beforeComp != null) {
-                if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                    log.fine("### FTP returned " + beforeComp);
+                if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                    log.log(System.Logger.Level.DEBUG, "### FTP returned " + beforeComp);
                 }
                 return beforeComp;
             }
@@ -406,15 +405,15 @@ public class SortingFocusTraversalPolicy
 
         List<Component> cycle = getFocusTraversalCycle(aContainer);
 
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Cycle is " + cycle + ", component is " + aComponent);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Cycle is " + cycle + ", component is " + aComponent);
         }
 
         int index = getComponentIndex(cycle, aComponent);
 
         if (index < 0) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### Didn't find component " + aComponent + " in a cycle " + aContainer);
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### Didn't find component " + aComponent + " in a cycle " + aContainer);
             }
             return getLastComponent(aContainer);
         }
@@ -459,8 +458,8 @@ public class SortingFocusTraversalPolicy
     public Component getFirstComponent(Container aContainer) {
         List<Component> cycle;
 
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Getting first component in " + aContainer);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Getting first component in " + aContainer);
         }
         if (aContainer == null) {
             throw new IllegalArgumentException("aContainer cannot be null");
@@ -473,13 +472,13 @@ public class SortingFocusTraversalPolicy
         }
 
         if (cycle.size() == 0) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### Cycle is empty");
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### Cycle is empty");
             }
             return null;
         }
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Cycle is " + cycle);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Cycle is " + cycle);
         }
 
         for (Component comp : cycle) {
@@ -507,8 +506,8 @@ public class SortingFocusTraversalPolicy
      */
     public Component getLastComponent(Container aContainer) {
         List<Component> cycle;
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Getting last component in " + aContainer);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Getting last component in " + aContainer);
         }
 
         if (aContainer == null) {
@@ -522,13 +521,13 @@ public class SortingFocusTraversalPolicy
         }
 
         if (cycle.size() == 0) {
-            if (log.isLoggable(PlatformLogger.Level.FINE)) {
-                log.fine("### Cycle is empty");
+            if (log.isLoggable(System.Logger.Level.DEBUG)) {
+                log.log(System.Logger.Level.DEBUG, "### Cycle is empty");
             }
             return null;
         }
-        if (log.isLoggable(PlatformLogger.Level.FINE)) {
-            log.fine("### Cycle is " + cycle);
+        if (log.isLoggable(System.Logger.Level.DEBUG)) {
+            log.log(System.Logger.Level.DEBUG, "### Cycle is " + cycle);
         }
 
         for (int i= cycle.size() - 1; i >= 0; i--) {

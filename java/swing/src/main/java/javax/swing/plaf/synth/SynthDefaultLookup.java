@@ -24,7 +24,7 @@
  */
 package javax.swing.plaf.synth;
 
-import sun.swing.DefaultLookup;
+import javax.swing.internal.DefaultLookup;
 
 import javax.swing.JComponent;
 import javax.swing.UIManager;

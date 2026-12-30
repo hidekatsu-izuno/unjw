@@ -19,6 +19,33 @@ public class OptionalSwingDialogs {
         return false;
     }
 
+    private static void internalDialog() {
+        JFrame host = new JFrame();
+        JDesktopPane desktop = new JDesktopPane();
+        host.setContentPane(desktop);
+        JButton behind = new JButton("Behind");
+        behind.setBounds(0, 0, 85, 30);
+        desktop.add(behind);
+        host.setSize(550, 320);
+        host.setVisible(true);
+        try {
+            boolean[] blocked = {false};
+            SwingUtilities.invokeLater(() -> {
+                JInternalFrame dialog = desktop.getAllFrames()[0];
+                blocked[0] = desktop.getComponentAt(10, 10) != behind;
+                JOptionPane pane = (JOptionPane) dialog.getContentPane().getComponent(0);
+                pane.setValue(JOptionPane.OK_OPTION);
+            });
+            int result = JOptionPane.showInternalConfirmDialog(desktop, "Continue?",
+                    "Test", JOptionPane.OK_CANCEL_OPTION);
+            if (result != JOptionPane.OK_OPTION || !blocked[0] || desktop.getComponentAt(10, 10) != behind) {
+                throw new AssertionError("internal dialog modality");
+            }
+        } finally {
+            host.dispose();
+        }
+    }
+
     // JDK-4474804, JDK-6542832
     static void resizeGlass(int key) {
         JFrame host = new JFrame();
@@ -95,6 +122,7 @@ public class OptionalSwingDialogs {
             scrollFocusLoss();
             resizeGlass(MouseEvent.BUTTON3);
             resizeGlass(MouseEvent.BUTTON1);
+            internalDialog();
         });
         // JDK-4515027
         SwingUtilities.invokeAndWait(() -> {

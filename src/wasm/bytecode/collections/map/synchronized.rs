@@ -52,6 +52,7 @@ pub(in crate::wasm::bytecode) enum Bounds {
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {
     Factory(Class),
+    StreamList(bool),
     MapView(&'static str, &'static str, u32),
     Keys(&'static str),
     Range(Class, &'static str, &'static str, Bounds),
@@ -154,6 +155,8 @@ impl Method {
         (SynchronizedNavigableMap, "keySet" | "navigableKeySet", NAV_SET) => Self::Keys("navigableKeySet"),
         (SynchronizedNavigableMap, "descendingKeySet", NAV_SET) => Self::Keys("descendingKeySet"),
         (SynchronizedNavigableSet, "descendingIterator", ITERATOR) => Self::DescendingIterator,
+        (SynchronizedRandomAccessList, "writeReplace", NEXT) => Self::StreamList(false),
+        (SynchronizedList, "readResolve", NEXT) => Self::StreamList(true),
         (Collections, "synchronizedList", "(Ljava/util/List;)Ljava/util/List;") => Self::Factory(SynchronizedList),
         (SynchronizedList, "get", "(I)Ljava/lang/Object;") => Self::Delegate(LIST, "get", "(I)Ljava/lang/Object;", true),
         (SynchronizedList, "set", "(ILjava/lang/Object;)Ljava/lang/Object;") => Self::Delegate(LIST, "set", "(ILjava/lang/Object;)Ljava/lang/Object;", true),
@@ -219,6 +222,7 @@ impl Method {
     pub(super) fn access(self) -> u16 {
         match self {
             Self::Factory(_) => PUBLIC | STATIC,
+            Self::StreamList(_) => crate::java::classfile::PRIVATE,
             Self::Bridge(..) => PUBLIC | BRIDGE | SYNTHETIC,
             _ => PUBLIC,
         }
@@ -245,6 +249,28 @@ impl Method {
         mut code: Vec<W<'static>>,
     ) -> Result<Body> {
         let locals = match self {
+            Self::StreamList(restore) => {
+                // The serialized form predates RandomAccess. Restore the marker
+                // from the delegate and make the replacement its own mutex.
+                if restore {
+                    let marker = linker.classes.load_builtin(Builtin::Collections(RandomAccess));
+                    read(class, DELEGATE, 0, &mut code);
+                    linker.type_test(marker, &mut code);
+                    code.extend([W::I32Eqz, W::If(BlockType::Empty), W::LocalGet(0), W::Return, W::End]);
+                }
+                let view = linker.builtin_instance(Builtin::Collections(if restore {
+                    SynchronizedRandomAccessList
+                } else {
+                    SynchronizedList
+                }));
+                read(class, DELEGATE, 0, &mut code);
+                code.extend([
+                    W::RefNull(NULL_REF), W::RefNull(NULL_REF), W::StructNew(view),
+                    W::LocalTee(1), W::RefCastNonNull(HeapType::Concrete(view)),
+                    W::LocalGet(1), set(view, MUTEX), W::LocalGet(1),
+                ]);
+                vec![PAYLOAD]
+            }
             Self::Factory(kind) => {
                 nonnull(0, linker, &mut code);
                 let view = linker.builtin_instance(Builtin::Collections(kind));

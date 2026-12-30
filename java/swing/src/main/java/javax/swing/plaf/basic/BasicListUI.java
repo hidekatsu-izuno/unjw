@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.basic;
 
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 
 import javax.swing.*;
 import javax.swing.event.*;
@@ -41,7 +41,7 @@ import java.awt.geom.Point2D;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeEvent;
 
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 import javax.swing.plaf.basic.DragRecognitionSupport.BeforeDrag;
 
 /**

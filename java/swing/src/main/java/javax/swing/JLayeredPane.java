@@ -33,7 +33,6 @@ import java.awt.Rectangle;
 import java.beans.JavaBean;
 import java.beans.BeanProperty;
 
-import sun.awt.SunToolkit;
 
 import javax.accessibility.*;
 
@@ -200,7 +199,7 @@ public class JLayeredPane extends JComponent implements Accessible {
             for (Component c : getComponents()) {
                 layer = null;
 
-                if(SunToolkit.isInstanceOf(c, "javax.swing.JInternalFrame") ||
+                if(c instanceof JInternalFrame ||
                        (c instanceof JComponent &&
                         (layer = (Integer)((JComponent)c).
                                      getClientProperty(LAYER_PROPERTY)) != null))

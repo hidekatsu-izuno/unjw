@@ -1,7 +1,8 @@
 //! Deployment-only index. Reuse the executable validator's merged signatures
 //! so a bridge, an inherited constraint and an XML mapping agree on the target.
 use super::*;
-use crate::java::classfile::{AnnotationValue, Method, PRIVATE, SYNTHETIC};
+use crate::java::classfile::{Method, PRIVATE, SYNTHETIC};
+use crate::wasm::validation_xml::execution::{Execution, SELECT, getter_stem};
 use std::collections::{HashMap, HashSet};
 
 struct Declaration {
@@ -133,7 +134,7 @@ impl MethodChecks {
         }
         let mode = if constructor {
             "CONSTRUCTORS"
-        } else if property(&method.name, &method.descriptor).is_some() {
+        } else if getter_stem(&method.name, &method.descriptor).is_some() {
             "GETTER_METHODS"
         } else {
             "NON_GETTER_METHODS"
@@ -158,11 +159,13 @@ impl MethodChecks {
         }
         if constructor {
             let annotations = annotations.unwrap_or_default();
-            return Ok(if selected(annotations, class_annotations, mode, default) {
-                mask
-            } else {
-                0
-            });
+            return Ok(
+                match Execution::resolve(annotations, class_annotations, mode, default) {
+                    Execution::Enabled => mask,
+                    Execution::Disabled => 0,
+                    Execution::Invalid => 4,
+                },
+            );
         }
 
         // Constraints and execution settings need not occur on the same
@@ -242,13 +245,18 @@ impl MethodChecks {
                 }
                 continue;
             }
-            enabled |= if *owner == class {
-                selected(attrs, class_annotations, mode, default)
+            let selection = if *owner == class {
+                Execution::resolve(attrs, class_annotations, mode, default)
             } else {
                 let file = l.classes.file(*owner).unwrap();
                 let policy = file.runtime_annotations(|d| d == SELECT)?;
-                selected(attrs, &policy, mode, default)
+                Execution::resolve(attrs, &policy, mode, default)
             };
+            match selection {
+                Execution::Enabled => enabled = true,
+                Execution::Disabled => (),
+                Execution::Invalid => return Ok(4),
+            }
         }
         Ok(if enabled { mask } else { 0 })
     }
@@ -256,33 +264,4 @@ impl MethodChecks {
 
 fn arguments(method: &Method) -> &str {
     method.descriptor.split_once(')').unwrap().0
-}
-
-const SELECT: &str = "Ljakarta/validation/executable/ValidateOnExecution;";
-
-fn selected(
-    annotations: &[RuntimeAnnotation],
-    class_annotations: &[RuntimeAnnotation],
-    mode: &str,
-    default: bool,
-) -> bool {
-    for (scope, member) in [(annotations, true), (class_annotations, false)] {
-        let Some(a) = scope.iter().find(|a| a.descriptor == SELECT) else {
-            continue;
-        };
-        if let Some(AnnotationValue::Array(types)) = a.elements.get("type") {
-            let has = |key: &str| {
-                types
-                    .iter()
-                    .any(|v| matches!(v,AnnotationValue::Enum{name,..} if name==key))
-            };
-            if !has("IMPLICIT") {
-                return has("ALL") || has(mode);
-            }
-        }
-        if member {
-            return true;
-        }
-    }
-    default
 }

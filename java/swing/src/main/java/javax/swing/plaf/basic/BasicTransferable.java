@@ -24,7 +24,6 @@
  */
 package javax.swing.plaf.basic;
 
-import sun.datatransfer.DataFlavorUtil;
 
 import java.io.*;
 import java.awt.datatransfer.*;
@@ -172,11 +171,8 @@ class BasicTransferable implements Transferable, UIResource {
 
     private InputStream createInputStream(DataFlavor flavor, String data)
             throws IOException, UnsupportedFlavorException {
-        String cs = DataFlavorUtil.getTextCharset(flavor);
-        if (cs == null) {
-            throw new UnsupportedFlavorException(flavor);
-        }
-        return new ByteArrayInputStream(data.getBytes(cs));
+        String charset = flavor.getParameter("charset");
+        return new ByteArrayInputStream(charset == null ? data.getBytes() : data.getBytes(charset));
     }
 
     // --- richer subclass flavors ----------------------------------------------

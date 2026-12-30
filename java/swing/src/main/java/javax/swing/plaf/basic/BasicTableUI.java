@@ -34,14 +34,14 @@ import javax.swing.event.*;
 import javax.swing.plaf.*;
 import javax.swing.table.*;
 import javax.swing.plaf.basic.DragRecognitionSupport.BeforeDrag;
-import sun.swing.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2;
 
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
-import sun.swing.DefaultLookup;
-import sun.swing.UIAction;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.UIAction;
 
 /**
  * BasicTableUI implementation

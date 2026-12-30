@@ -25,7 +25,6 @@
 
 package javax.swing;
 
-import sun.awt.AWTAccessor;
 
 import javax.swing.plaf.LayerUI;
 import javax.swing.border.Border;

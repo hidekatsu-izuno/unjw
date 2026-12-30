@@ -146,6 +146,9 @@ impl<R: Read + Seek> BinaryArchive<R> {
             self.named_modules.is_empty(),
             "the archive is configured for a named module launch"
         );
+        #[cfg(feature = "native-access")]
+        ensure!(target.release() >= 24 || options.illegal_native_access.is_none(),
+            "--illegal-native-access requires Java 24 or later");
         ensure!(
             target.release() >= 17 || !options.has_native_access_option(),
             "--enable-native-access requires Java 17 or later"
@@ -194,6 +197,9 @@ impl<R: Read + Seek> BinaryArchive<R> {
             self.named_modules.is_empty(),
             "module path is already resolved"
         );
+        #[cfg(feature = "native-access")]
+        ensure!(target.release() >= 24 || options.illegal_native_access.is_none(),
+            "--illegal-native-access requires Java 24 or later");
         ensure!(
             target.release() >= 17 || !options.has_native_access_option(),
             "--enable-native-access requires Java 17 or later"

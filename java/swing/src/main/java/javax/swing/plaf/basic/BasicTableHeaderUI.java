@@ -33,7 +33,7 @@ import javax.swing.event.*;
 import javax.swing.plaf.*;
 import javax.swing.table.*;
 
-import sun.swing.*;
+import javax.swing.internal.*;
 
 /**
  * BasicTableHeaderUI implementation

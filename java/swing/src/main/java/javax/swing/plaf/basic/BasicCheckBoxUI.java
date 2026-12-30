@@ -25,7 +25,7 @@
 
 package javax.swing.plaf.basic;
 
-import sun.awt.AppContext;
+import javax.swing.internal.SwingContext;
 
 import javax.swing.*;
 
@@ -71,7 +71,7 @@ public class BasicCheckBoxUI extends BasicRadioButtonUI {
      * @return an instance of {@code BasicCheckBoxUI}
      */
     public static ComponentUI createUI(JComponent b) {
-        AppContext appContext = AppContext.getAppContext();
+        SwingContext appContext = SwingContext.current();
         BasicCheckBoxUI checkboxUI =
                 (BasicCheckBoxUI) appContext.get(BASIC_CHECK_BOX_UI_KEY);
         if (checkboxUI == null) {

@@ -287,6 +287,13 @@ unjw test -- --select-class=example.CalcTest
 
 `unjw test` compiles `src/main/java` and `src/test/java` into `<name>.jar` and `<name>-test.jar`, converts the test archive into a single Wasm module (`<name>-test.wasm`) with AOT caching, and invokes the test launcher's `main` method (default: `org.junit.platform.console.ConsoleLauncher` with `execute --scan-classpath` when no arguments follow `--`; override with `--launcher CLASS` or the `"test"` array in `unjw.config.json`).
 
+### Optional JNI and Foreign Function & Memory support
+
+The standard build does not load application native libraries. For trusted code, build
+with `--features native-access` to enable [scalar JNI and Java 25 FFM calls](docs/COMPATIBILITY.md#native-access).
+Native libraries run in the host process and have its full permissions. Only a subset
+of the JNI function table is implemented.
+
 ### Configure the Runtime & Host Permissions
 
 <a id="configure-the-runtime"></a>

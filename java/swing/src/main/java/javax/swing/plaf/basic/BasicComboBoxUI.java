@@ -34,10 +34,10 @@ import javax.swing.text.*;
 import javax.swing.event.*;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeEvent;
-import sun.awt.AppContext;
-import sun.swing.DefaultLookup;
-import sun.swing.SwingUtilities2;
-import sun.swing.UIAction;
+import javax.swing.internal.SwingContext;
+import javax.swing.internal.DefaultLookup;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.UIAction;
 
 /**
  * Basic UI implementation for JComboBox.
@@ -202,7 +202,7 @@ public class BasicComboBoxUI extends ComboBoxUI {
     // Cached the size that the display needs to render the largest item
     private Dimension cachedDisplaySize = new Dimension( 0, 0 );
 
-    // Key used for lookup of the DefaultListCellRenderer in the AppContext.
+    // Key used for lookup of the DefaultListCellRenderer in the SwingContext.
     private static final Object COMBO_UI_LIST_CELL_RENDERER_KEY =
                         new StringBuffer("DefaultListCellRendererKey");
 
@@ -240,12 +240,12 @@ public class BasicComboBoxUI extends ComboBoxUI {
     // Used for calculating the default size.
     private static ListCellRenderer<Object> getDefaultListCellRenderer() {
         @SuppressWarnings("unchecked")
-        ListCellRenderer<Object> renderer = (ListCellRenderer)AppContext.
-                         getAppContext().get(COMBO_UI_LIST_CELL_RENDERER_KEY);
+        ListCellRenderer<Object> renderer = (ListCellRenderer)SwingContext.
+                         current().get(COMBO_UI_LIST_CELL_RENDERER_KEY);
 
         if (renderer == null) {
             renderer = new DefaultListCellRenderer();
-            AppContext.getAppContext().put(COMBO_UI_LIST_CELL_RENDERER_KEY,
+            SwingContext.current().put(COMBO_UI_LIST_CELL_RENDERER_KEY,
                                            new DefaultListCellRenderer());
         }
         return renderer;

@@ -176,3 +176,56 @@ pub(super) fn coll_ser<R: Read + Seek>(
     tag(stream, TC_ENDBLOCKDATA, linker, code)?;
     Ok(vec![ValType::I32, ValType::I32, PAYLOAD, ValType::I32])
 }
+
+// A nested writeObject may change the list. Keep the same snapshot for the
+// length and all elements, including nulls and back-references.
+pub(super) fn copy_on_write<R: Read + Seek>(
+    stream: u32,
+    class: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    use crate::wasm::bytecode::collections::copy_on_write::SNAPSHOT;
+    let (array, size, index) = (2, 3, 4);
+    let storage = linker
+        .classes
+        .reference_array()
+        .expect("reference array storage");
+    field(class, SNAPSHOT, 1, code);
+    code.extend([
+        W::LocalTee(array),
+        cast(storage),
+        W::ArrayLen,
+        W::LocalSet(size),
+    ]);
+    block_size(stream, size, linker, code)?;
+    code.extend([
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(index),
+        W::LocalGet(size),
+        W::I32GeU,
+        W::BrIf(1),
+    ]);
+    write_member(
+        [
+            W::LocalGet(array),
+            cast(storage),
+            W::LocalGet(index),
+            W::ArrayGet(storage),
+        ],
+        linker,
+        code,
+    );
+    code.extend([
+        W::LocalGet(index),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(index),
+        W::Br(0),
+        W::End,
+        W::End,
+    ]);
+    tag(stream, TC_ENDBLOCKDATA, linker, code)?;
+    Ok(vec![PAYLOAD, ValType::I32, ValType::I32])
+}

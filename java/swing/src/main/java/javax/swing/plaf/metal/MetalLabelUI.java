@@ -25,8 +25,8 @@
 
 package javax.swing.plaf.metal;
 
-import sun.swing.SwingUtilities2;
-import sun.awt.AppContext;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingContext;
 
 import javax.swing.*;
 import javax.swing.plaf.*;

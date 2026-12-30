@@ -91,14 +91,11 @@ import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
-import sun.awt.AWTAccessor;
-import sun.awt.AWTAccessor.MouseEventAccessor;
-import sun.swing.SwingAccessor;
-import sun.swing.SwingUtilities2;
-import sun.swing.SwingUtilities2.Section;
+import javax.swing.internal.SwingUtilities2;
+import javax.swing.internal.SwingUtilities2.Section;
 
-import static sun.swing.SwingUtilities2.Section.LEADING;
-import static sun.swing.SwingUtilities2.Section.TRAILING;
+import static javax.swing.internal.SwingUtilities2.Section.LEADING;
+import static javax.swing.internal.SwingUtilities2.Section.TRAILING;
 
 /**
  * A control that displays a set of hierarchical data as an outline.
@@ -1633,10 +1630,6 @@ public class JTree extends JComponent implements Scrollable, Accessible
                                               event.getClickCount(),
                                               event.isPopupTrigger(),
                                               MouseEvent.NOBUTTON);
-                    MouseEventAccessor meAccessor =
-                        AWTAccessor.getMouseEventAccessor();
-                    meAccessor.setCausedByTouchEvent(newEvent,
-                        meAccessor.isCausedByTouchEvent(event));
 
                     tip = ((JComponent)rComponent).getToolTipText(newEvent);
                 }
@@ -4756,26 +4749,6 @@ public class JTree extends JComponent implements Scrollable, Accessible
         protected class AccessibleJTreeNode extends AccessibleContext
             implements Accessible, AccessibleComponent, AccessibleSelection,
             AccessibleAction {
-
-            static {
-                SwingAccessor.setAccessibleComponentAccessor(new AccessibleJTreeNodeAccessor());
-            }
-
-            private static class AccessibleJTreeNodeAccessor implements SwingAccessor.AccessibleComponentAccessor {
-
-                private AccessibleJTreeNodeAccessor() {}
-
-                @Override
-                public Accessible getCurrentAccessible(AccessibleContext ac) {
-                    if (ac instanceof AccessibleJTreeNode) {
-                        Component c = ((AccessibleJTreeNode) ac).getCurrentComponent();
-                        if (c instanceof Accessible) {
-                            return (Accessible)c;
-                        }
-                    }
-                    return null;
-                }
-            }
 
             private JTree tree = null;
             private TreeModel treeModel = null;
