@@ -7,6 +7,7 @@ mod resources;
 mod switch;
 
 use std::collections::BTreeMap;
+use super::super::ranges::{BRANCH_FALSE, BRANCH_TRUE, FLOW_CONTROLLER, FLOW_TARGET};
 
 use anyhow::{Context, Result, bail, ensure};
 
@@ -374,7 +375,7 @@ impl BodyEmitter<'_, '_, '_> {
         let bindings = self.condition(tree, condition, false, alternative)?;
         let after_test = self.next_slot;
         self.install_pattern_bindings(&bindings.yes)?;
-        self.statement(tree, then_branch)?;
+        self.marked_statement(tree, then_branch, FLOW_TARGET)?;
         let then_completes = self.reachable;
         self.end_scope(scope, after_test);
         if let Some(else_branch) = else_branch {
@@ -384,7 +385,7 @@ impl BodyEmitter<'_, '_, '_> {
             }
             self.install_pattern_bindings(&bindings.no)?;
             self.mark(alternative)?;
-            self.statement(tree, else_branch)?;
+            self.marked_statement(tree, else_branch, FLOW_TARGET)?;
             let else_completes = self.reachable;
             self.end_scope(scope, slot);
             match (then_completes, else_completes) {
@@ -489,7 +490,7 @@ impl BodyEmitter<'_, '_, '_> {
                     unlabeled_break: true,
                     break_reached: false,
                 });
-                self.statement(tree, *body)?;
+                self.marked_statement(tree, *body, FLOW_TARGET)?;
                 let exit_by_break = self.flow.targets.pop().unwrap().break_reached;
                 self.end_scope(scope, slot);
                 if self.reachable {
@@ -509,7 +510,7 @@ impl BodyEmitter<'_, '_, '_> {
                     unlabeled_break: true,
                     break_reached: false,
                 });
-                self.statement(tree, *body)?;
+                self.marked_statement(tree, *body, FLOW_TARGET)?;
                 let exit_by_break = self.flow.targets.pop().unwrap().break_reached;
                 self.mark(test)?;
                 if self.reachable {
@@ -560,7 +561,7 @@ impl BodyEmitter<'_, '_, '_> {
                     unlabeled_break: true,
                     break_reached: false,
                 });
-                self.statement(tree, *body)?;
+                self.marked_statement(tree, *body, FLOW_TARGET)?;
                 let exit_by_break = self.flow.targets.pop().unwrap().break_reached;
                 self.mark(next)?;
                 if self.reachable {
@@ -804,7 +805,7 @@ impl BodyEmitter<'_, '_, '_> {
             unlabeled_break: true,
             break_reached: false,
         });
-        let result = self.statement(tree, body);
+        let result = self.marked_statement(tree, body, FLOW_TARGET);
         self.flow.targets.pop();
         result
     }
@@ -832,10 +833,24 @@ impl BodyEmitter<'_, '_, '_> {
         target: Label,
     ) -> Result<ConditionBindings> {
         ensure!(self.expression_depth < 256, "condition too deeply nested");
+        let start = self.code.position();
         self.expression_depth += 1;
         let result = self.condition_inner(get, id, when, target);
         self.expression_depth -= 1;
+        if self.class.positions.is_some() && result.is_ok() {
+            let span = get.expression(id).span;
+            self.code.mark_range(self.class.positions, span, start..self.code.position(), FLOW_CONTROLLER);
+        }
         result
+    }
+
+    fn mark_condition_branch(&mut self, get: &dyn BodySyntax, id: ExprId, when: bool) {
+        if self.class.positions.is_some() {
+            // branch() emits an inverted three-byte test followed by goto_w.
+            let end = self.code.position();
+            let flags = if when { BRANCH_FALSE } else { BRANCH_TRUE };
+            self.code.mark_range(self.class.positions, get.expression(id).span, end-8..end-5, flags);
+        }
     }
 
     pub(super) fn emit_boolean(&mut self, get: &dyn BodySyntax, id: ExprId) -> Result<()> {
@@ -927,12 +942,14 @@ impl BodyEmitter<'_, '_, '_> {
                 let left = self.expression(get, *left)?;
                 let right = self.expression(get, *right)?;
                 self.compare(*operator, left, right, when, target)?;
+                self.mark_condition_branch(get, id, when);
                 Ok(ConditionBindings::default())
             }
             _ => {
                 self.append_assignment_expression(get, id, "Z", None)
                     .context("condition must produce a boolean")?;
                 self.branch(0x9a, 0x99, 1, when, target)?;
+                self.mark_condition_branch(get, id, when);
                 Ok(ConditionBindings::default())
             }
         }

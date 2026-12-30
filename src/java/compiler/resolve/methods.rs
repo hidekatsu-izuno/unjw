@@ -117,6 +117,9 @@ pub(in crate::java::compiler) struct InvocationScope<'a> {
     pub static_context: bool,
 }
 
+type LambdaConstraints<'a> =
+    dyn Fn(usize, FunctionalMethod) -> Vec<(GenericType, GenericType)> + 'a;
+
 #[derive(Default)]
 pub(in crate::java::compiler) struct InvocationTypes<'a> {
     pub explicit: &'a [InvocationTypeArgument],
@@ -125,6 +128,9 @@ pub(in crate::java::compiler) struct InvocationTypes<'a> {
     pub target: Option<&'a InvocationTypeArgument>,
     pub scope: Option<InvocationScope<'a>>,
     pub functional_arguments: &'a [usize],
+    pub deferred_calls: &'a [usize],
+    pub argument_methods: &'a [Option<MethodId>],
+    pub lambda_constraints: Option<&'a LambdaConstraints<'a>>,
     pub diamond: bool,
     pub infer: bool,
 }
@@ -187,6 +193,31 @@ impl Resolver<'_, '_> {
             Some(signature) => Ok(Some((**signature).clone())),
             None => self.method_generic_signature(candidate.method),
         }
+    }
+
+    pub(in crate::java::compiler) fn deprecated_method_use(
+        &self,
+        owner: TypeId,
+        method: MethodId,
+    ) -> bool {
+        let id = match method.declaring_class {
+            Class::Binary(id) => return self.classpath.ty(id).methods[method.position].deprecated,
+            Class::Source(id) => id,
+        };
+        if self.outermost(Class::Source(owner)) == self.outermost(method.declaring_class) {
+            return false;
+        }
+        let members = match self.declarations.ty(id).origin {
+            TypeOrigin::Explicit(tree) => tree.body.members.as_ref()
+                .map_or(&[][..], |body| body.declarations.as_slice()),
+            TypeOrigin::Implicit { members, .. } => members,
+        };
+        members.iter().any(|member| {
+            matches!(&member.kind, MemberKind::Method(item) if item.name.span.start == method.position)
+                && member.modifiers.iter().any(|modifier| {
+                    matches!(modifier, Modifier::Annotation(a) if a.name.last().is_some_and(|n| n.text == "Deprecated"))
+                })
+        })
     }
 
     pub(in crate::java::compiler) fn method_generic_signature(

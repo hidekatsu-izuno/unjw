@@ -7,7 +7,7 @@ pub use super::validation_xml::mappings::{
     MappingSet as ValidationMappingSet, CUSTOM_SCALARS as VALIDATION_CUSTOM_SCALARS,
 };
 mod annotation_literal;
-pub use annotation_literal::append_annotation_literal;
+pub use annotation_literal::{append_annotation_literal, append_annotation_primitive};
 pub mod tls_algorithms;
 pub mod numeric;
 pub mod range_kernel;
@@ -2912,6 +2912,7 @@ mod import_table {
         XmlSchemaCheck => "xml-schema-check" : [EXTERN_REF, EXTERN_REF, I32] -> [EXTERN, I32],
         XmlSchemaDiagnostic => "xml-schema-diagnostic" : [EXTERN_REF, I32, ARRAY_REF] -> [ARRAY_REF],
         XmlSchemaLocation => "xml-schema-location" : [EXTERN_REF, I32, I32] -> [I32],
+        ValidationLiteral => "validation-literal" : [ARRAY_REF, I64, I32, I32] -> [ARRAY_REF],
         ValidationQuote => "validation-quote" : [ARRAY_REF, I32] -> [ARRAY_REF],
         ValidationMappings => "validation-mappings" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32] -> [I32],
         XmlParseInput => "xml-parse-input" : [EXTERN_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [I32, EXTERN],
@@ -3703,6 +3704,8 @@ mod import_table {
         ScriptResult => "script-result" : [EXTERN, I32] -> [I32, I64],
         #[cfg(feature = "remote-rmi")]
         RemoteRmi => "remote-rmi" : [I64, I32, ARRAY_REF, ARRAY_REF] -> [I64],
+        #[cfg(feature = "swing")]
+        SwingRange => "swing-range" : [I32, I32, I32, I32, I32, I32, I32, I32, I32, I32, I32] -> [I32, I32, I32, I32, I32, I32],
         RmiMethodHash => "rmi-method-hash" : [ARRAY_REF] -> [I64],
         RmiIdentity => "rmi-identity" : [I32] -> [I32, I64, I32, I64],
         RmiIdentityText => "rmi-identity-text" : [I32, I64, I32, I64, I32, ARRAY_REF] -> [ARRAY_REF],
@@ -3728,6 +3731,7 @@ mod import_table {
         RestEncodedPath => "rest-encoded-path" : [I64, I32, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         RestTlsPoll => "rest-tls-poll" : [EXTERN_REF] -> [I32],
         RestTlsSubmit => "rest-tls-submit" : [EXTERN_REF, EXTERN_REF, I32] -> [I32],
+        ZonedParsedFields => "zoned-parsed-fields" : [ARRAY_REF, EXTERN_REF] -> [ARRAY_REF],
     }
 }
 
@@ -4658,7 +4662,10 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
-        assert_eq!(Import::ALL.len(), 1683);
+        let optional = 5 * usize::from(cfg!(feature = "native-access"))
+            + usize::from(cfg!(feature = "remote-rmi"))
+            + usize::from(cfg!(feature = "swing"));
+        assert_eq!(Import::ALL.len(), 1712 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {
             let name = import.name();

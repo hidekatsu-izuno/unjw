@@ -8,6 +8,10 @@ use unjw::java::compiler::{
     tokenize,
 };
 
+fn binary_current(prefer_source: bool, source: Option<u128>, class: Option<u128>) -> bool {
+    !prefer_source && matches!((source, class), (Some(s), Some(c)) if s <= c)
+}
+
 pub(super) struct Batch {
     pub classes: Vec<ClassOutput>,
     pub modules: Vec<String>,
@@ -192,8 +196,11 @@ pub(super) fn compile(
                     output.unwrap_or_default(),
                     &format!("{name}/{relative}.class"),
                 );
-                let current = matches!((compiler_modified(runtime,&path,release),compiler_modified(runtime,&dest,release)),
-                    (Some(source),Some(class)) if source <= class);
+                let current = binary_current(
+                    arguments.prefer_source,
+                    compiler_modified(runtime, &path, release),
+                    compiler_modified(runtime, &dest, release),
+                );
                 if relative == "module-info" {
                     if found {
                         continue;
@@ -224,6 +231,17 @@ pub(super) fn compile(
     // An ordinary source path supplies dependencies on demand. Files
     // discovered here are never explicit annotation-processing roots.
     for (name, candidate) in source_candidates(runtime, arguments, release)? {
+        if !arguments.prefer_source && candidate.member.is_none() && arguments.class_path.is_some() {
+            let relative = format!("{}.class", name.replace('.', "/"));
+            let binary = arguments.class_path.into_iter().flat_map(|p| p.split(':'))
+                .filter(|root| !root.is_empty())
+                .find_map(|root| compiler_modified(runtime, &join(root, &relative), release));
+            if binary.is_some() && binary_current(
+                arguments.prefer_source, compiler_modified(runtime, &candidate.path, release), binary)
+            {
+                continue;
+            }
+        }
         class_path.index_source("", name, candidates.len());
         candidates.push(candidate);
     }
@@ -239,6 +257,12 @@ pub(super) fn compile(
     )?;
     let mut parsed =
         emit::ParsedSources::new(arguments.source, arguments.target, arguments.options)?;
+    if arguments.coverage {
+        parsed.enable_character_ranges();
+    }
+    if arguments.lint_deprecation && !arguments.quiet {
+        parsed.enable_deprecation_warnings();
+    }
     if arguments.lint_unchecked && !arguments.quiet {
         parsed.enable_unchecked_warnings();
     }
@@ -269,9 +293,15 @@ pub(super) fn compile(
             let worker = std::thread::Builder::new()
                 .name("java-compiler".into())
                 .stack_size(64 * 1024 * 1024)
-                .spawn_scoped(scope, || parsed.compile(&files[first_new..], class_path, &modules))?;
+                .spawn_scoped(scope, || {
+                    if first_new == 0 && let Some(options) = arguments.doclint {
+                        options.check(inputs, names, arguments.source, class_path,
+                            arguments.quiet, arguments.warnings_as_errors)?;
+                    }
+                    Ok(parsed.compile(&files[first_new..], class_path, &modules))
+                })?;
             worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-        });
+        })?;
         first_new = files.len();
         let requests = class_path.take_source_requests();
         if requests.is_empty() {
@@ -293,6 +323,7 @@ pub(super) fn compile(
             for (locations, message) in [
                 (if arguments.lint_dep_ann && !arguments.quiet { parsed.missing_deprecated() } else { &[][..] },
                     "[dep-ann] deprecated item is not annotated with @Deprecated"),
+                (parsed.deprecated_uses(), "[deprecation] use of a deprecated method"),
                 (parsed.unchecked_conversions(), "[unchecked] unchecked conversion"),
                 (parsed.redundant_casts(), "[cast] redundant cast"),
                 (parsed.raw_types(), "[rawtypes] found raw type, missing type arguments"),
@@ -326,4 +357,15 @@ pub(super) fn compile(
             implicit.push((candidate.clone(), text));
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn source_preference_overrides_newer_binary() {
+    let flags = ["-Xprefer:source".to_owned(), "-Xprefer:newer".to_owned()];
+    let prefer = |args: &[String]| Arguments::parse(JavaVersion::Java25, args, false)
+        .unwrap_or_else(|e| panic!("{}", e.message)).prefer_source;
+    assert!(!binary_current(prefer(&flags[..1]), Some(1), Some(2)));
+    assert!(binary_current(prefer(&flags), Some(1), Some(2)));
+    assert!(!binary_current(prefer(&[]), Some(2), Some(1)));
 }

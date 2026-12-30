@@ -31,6 +31,8 @@ pub(super) fn bind<R: Read + Seek>(
         Builtin::ValueRange,
         Builtin::WeekFields,
         enum_set::PROXY,
+        Builtin::Concurrent(Atomic::LongAdderProxy),
+        Builtin::Concurrent(Atomic::DoubleAdderProxy),
         Builtin::Concurrent(Atomic::LongAccumulatorProxy),
         Builtin::Concurrent(Atomic::DoubleAccumulatorProxy),
     ] {

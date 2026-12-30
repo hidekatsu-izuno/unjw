@@ -162,6 +162,8 @@ impl BodyEmitter<'_, '_, '_> {
         let captures = self.class.captures.clone();
         let anonymous = self.class.anonymous.clone();
         let class = ClassEmitter {
+            positions: None,
+            deprecation: None,
             unchecked: None,
             casts: None,
             resolver: self.class.resolver,

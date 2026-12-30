@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::OnceLock};
 
 use unjw::wasm::archive_runtime::{
     Import, MODULE,
-    zoned_date_time::pattern::{CalendarLabels, DayPeriods},
+    zoned_date_time::pattern::{self, CalendarLabels, DayPeriods},
 };
 use jiff::{
     Timestamp,
@@ -746,6 +746,50 @@ pub(super) struct Symbols {
 }
 
 impl Symbols {
+    // The low bits select the ISO style. Other calendars override only
+    // the entries that differ on the corresponding reference JDK.
+    pub(super) fn localized_pattern(&self, style: i32) -> Option<&'static str> {
+        let index = (style & !pattern::TEXT_CALENDAR) as usize;
+        let default = *self.time_styles.get(index)?;
+        let calendar = (style >> pattern::TEXT_SHIFT) & pattern::CALENDAR;
+        if calendar == 0 || self.release < 21 {
+            return Some(default);
+        }
+        type Overrides = HashMap<(&'static str, i32), &'static str>;
+        static TEXT: [OnceLock<String>; 5] = [const { OnceLock::new() }; 5];
+        static STYLES: [OnceLock<Overrides>; 5] = [const { OnceLock::new() }; 5];
+        let release = super::string_case::release_index(self.release).unwrap_or(4);
+        let styles = STYLES[release].get_or_init(|| {
+            let data = TEXT[release].get_or_init(|| {
+                super::release_data::read_release_entry(
+                    ARCHIVE, "calendar-styles-", self.release, release,
+                )
+            });
+            let mut styles = HashMap::new();
+            for row in data.lines() {
+                let mut columns = row.splitn(3, '\t');
+                let tags = columns.next().expect("calendar style locales");
+                let mask = match columns.next().expect("calendar type") {
+                    "japanese" => pattern::JAPANESE,
+                    "roc" => pattern::MINGUO,
+                    "buddhist" => pattern::THAI,
+                    "islamic-umalqura" => pattern::HIJRAH,
+                    _ => unreachable!("unknown calendar style"),
+                };
+                let values = columns.next().expect("calendar styles");
+                for tag in tags.split(',') {
+                    styles.insert((tag, mask), values);
+                }
+            }
+            styles
+        });
+        Some(styles
+            .get(&(self.tag, calendar))
+            .and_then(|values| values.split('\t').nth(index))
+            .filter(|value| !value.is_empty())
+            .unwrap_or(default))
+    }
+
     fn abbreviated_am_pm(&self) -> &[&str] {
         // CLDR 47 distinguishes Uyghur abbreviated and wide day periods.
         if self.release >= 25 && self.tag.split('-').next() == Some("ug") {
@@ -820,8 +864,9 @@ fn grouped_labels<T: Clone>(
     result
 }
 
+const ARCHIVE: &[u8] = include_bytes!("../../runtime_data/date-format.zip");
+
 fn locales(release: i32) -> &'static Locales {
-    const ARCHIVE: &[u8] = include_bytes!("../../runtime_data/date-format.zip");
     static TEXT: [OnceLock<[String; 6]>; 5] = [const { OnceLock::new() }; 5];
     let index = super::string_case::release_index(release).unwrap_or(4);
     DATE_SYMBOLS[index].get_or_init(|| {

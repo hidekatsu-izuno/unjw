@@ -172,11 +172,20 @@ fn scalar<R: Read + Seek>(ty: &str, input: &Input, package: &str, l: &mut Linker
     Some(match ty {
         "Ljava/lang/String;" => A::String(raw.encode_utf16().collect()),
         "Ljava/lang/Class;" => {
-            let name = qualify(package, value);
-            if Builtin::by_name(&name).is_none() {
-                l.classes.bean_file(&name)?;
+            let name = crate::wasm::validation_xml::mappings::scalars::class_name(package, value)?
+                .replace('.', "/");
+            let desc = if name.starts_with('[') {
+                name
+            } else {
+                format!("L{name};")
+            };
+            if let Some(item) = desc.trim_start_matches('[').strip_prefix('L') {
+                let item = item.strip_suffix(';')?;
+                if Builtin::by_name(item).is_none() {
+                    l.classes.bean_file(item)?;
+                }
             }
-            A::Class(format!("L{name};"))
+            A::Class(desc)
         }
         "B" | "S" | "C" | "I" | "Z" => {
             use crate::wasm::validation_xml::mappings::scalars::Kind;
@@ -278,6 +287,8 @@ fn bind<R: Read + Seek>(
                     .map(|s| scalar(inner, s, package, l))
                     .collect::<Option<_>>()?,
             )
+        } else if values.is_empty() && !matches!(key.as_str(), "groups" | "payload") {
+            scalar(ty, &Input::Text(String::new()), package, l)?
         } else {
             let [s] = values.as_slice() else {
                 return None;
@@ -320,11 +331,18 @@ pub(super) fn configured<R: Read + Seek>(
     {
         let extra = catalog(l)?;
         for (owner, fields) in &extra.scalars {
-            if !fields.enums.is_empty() {
-                registry
-                    .xml_enums
-                    .insert(format!("L{owner};"), fields.enums.keys().cloned().collect());
-            }
+            let members = fields
+                .members
+                .iter()
+                .map(|(key, kind)| {
+                    let array = fields
+                        .arrays
+                        .get(key)
+                        .map(|desc| std::rc::Rc::from(desc.as_str()));
+                    (key.clone(), (*kind, array))
+                })
+                .collect();
+            registry.xml_fields.insert(format!("L{owner};"), members);
         }
         let kinds = BoundKinds::new().with_scalars(&extra.scalars);
         let Some(mut bindings) = resolve_with_kinds(&spec, kinds, l) else {

@@ -9,8 +9,8 @@ use crate::wasm::bytecode::{boxing::Primitive, documents::virtual_call, sam::Sam
 use super::{
     ATOMIC_VALUE, Builtin, Class,
     Class::{
-        DoubleAccumulator, DoubleAccumulatorProxy, DoubleAdder, LongAccumulator,
-        LongAccumulatorProxy, LongAdder,
+        DoubleAccumulator, DoubleAccumulatorProxy, DoubleAdder, DoubleAdderProxy,
+        LongAccumulator, LongAccumulatorProxy, LongAdder, LongAdderProxy,
     },
     Linker, PAYLOAD, cast, get, nonnull, set,
 };
@@ -42,6 +42,10 @@ impl Method {
 
     runtime_methods! {
         [pub(super) fn] class, name, descriptor => Self;
+        (LongAdder, "writeReplace", "()Ljava/lang/Object;") => Self(Operation::Substitute(LongAdderProxy), class),
+        (DoubleAdder, "writeReplace", "()Ljava/lang/Object;") => Self(Operation::Substitute(DoubleAdderProxy), class),
+        (LongAdderProxy, "readResolve", "()Ljava/lang/Object;") => Self(Operation::Substitute(LongAdder), class),
+        (DoubleAdderProxy, "readResolve", "()Ljava/lang/Object;") => Self(Operation::Substitute(DoubleAdder), class),
         (LongAccumulator, "writeReplace", "()Ljava/lang/Object;") => Self(Operation::Substitute(LongAccumulatorProxy), class),
         (DoubleAccumulator, "writeReplace", "()Ljava/lang/Object;") => Self(Operation::Substitute(DoubleAccumulatorProxy), class),
         (LongAccumulatorProxy, "readResolve", "()Ljava/lang/Object;") => Self(Operation::Substitute(LongAccumulator), class),
@@ -104,12 +108,14 @@ impl Method {
                 let target = linker.builtin_instance(Builtin::Concurrent(target));
                 code.extend(get(class, ATOMIC_VALUE, 0));
                 match self.1 {
-                    DoubleAccumulator => code.push(W::F64ReinterpretI64),
-                    DoubleAccumulatorProxy => code.push(W::I64ReinterpretF64),
+                    DoubleAdder | DoubleAccumulator => code.push(W::F64ReinterpretI64),
+                    DoubleAdderProxy | DoubleAccumulatorProxy => code.push(W::I64ReinterpretF64),
                     _ => {}
                 }
-                code.extend(get(class, FUNCTION, 0));
-                code.extend(get(class, IDENTITY, 0));
+                if accumulator || matches!(self.1, LongAccumulatorProxy | DoubleAccumulatorProxy) {
+                    code.extend(get(class, FUNCTION, 0));
+                    code.extend(get(class, IDENTITY, 0));
+                }
                 code.push(W::StructNew(target));
             }
             Operation::Initialize => {

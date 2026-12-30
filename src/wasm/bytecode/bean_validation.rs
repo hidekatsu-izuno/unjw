@@ -62,6 +62,11 @@ mod sequence_default;
 mod violation;
 mod xml;
 mod xml_equal;
+mod xml_array;
+
+pub(super) fn array_literal<R: Read + Seek>(l: &mut Linker<R>) -> Result<u32> {
+    descriptor_call("unjwXmlArrayLiteral", XML_ARRAY_LITERAL, l)
+}
 
 use crate::wasm::bytecode::Code;
 
@@ -73,8 +78,10 @@ enum PathName {
 
 const EMPTY: BlockType = BlockType::Empty;
 const DECIMAL_LIMIT: &str = "(Ljava/lang/String;)Ljava/math/BigDecimal;";
-const XML_PATTERN: &str = "(Ljava/lang/Object;II)Ljava/util/regex/Pattern;";
+const XML_PATTERN: &str = "(Ljava/lang/Object;IIIIILjava/lang/String;I)Ljava/util/regex/Pattern;";
 const XML_FLAGS: &str = "(Ljava/lang/Object;I)[Ljakarta/validation/constraints/Pattern$Flag;";
+const XML_ARRAY: &str = "(Ljava/lang/Object;II)Ljava/lang/Object;";
+const XML_ARRAY_LITERAL: &str = "(Ljava/lang/Object;I)Ljava/lang/String;";
 const XML_TEXT: &str = "(Ljava/lang/Object;ILjava/lang/String;)Ljava/lang/String;";
 const XML_EQUAL: &str = "(Ljava/lang/Object;IIZZ)Z";
 const XML_INTEGER: &str = "(Ljava/lang/Object;II)I";
@@ -533,6 +540,8 @@ pub(super) enum Method {
     GetDescriptor,
     LookupDescriptor(bool),
     DecimalLimit,
+    XmlArray,
+    XmlArrayLiteral,
     XmlFlags,
     XmlPattern,
     XmlText,
@@ -647,6 +656,8 @@ impl Method {
         (InterpolationContext|MessageContext,"getValidatedValue","()Ljava/lang/Object;")=>Self::Get(MessageContext,0),
         (InterpolationContext|MessageContext|Violation|Failure,"getConstraintDescriptor","()Ljakarta/validation/metadata/ConstraintDescriptor;")=>Self::GetDescriptor,
         (DescriptorImpl,"unjwDecimalLimit",DECIMAL_LIMIT)=>Self::DecimalLimit,
+        (DescriptorImpl,"unjwXmlArray",XML_ARRAY)=>Self::XmlArray,
+        (DescriptorImpl,"unjwXmlArrayLiteral",XML_ARRAY_LITERAL)=>Self::XmlArrayLiteral,
         (DescriptorImpl,"unjwXmlFlags",XML_FLAGS)=>Self::XmlFlags,
         (DescriptorImpl,"unjwXmlPattern",XML_PATTERN)=>Self::XmlPattern,
         (DescriptorImpl,"unjwXmlText",XML_TEXT)=>Self::XmlText,
@@ -811,6 +822,8 @@ impl Method {
             | Self::Bootstrap
             | Self::BaseBootstrap
             | Self::DecimalLimit
+            | Self::XmlArray
+            | Self::XmlArrayLiteral
             | Self::XmlFlags
             | Self::XmlPattern
             | Self::XmlText
@@ -1039,6 +1052,8 @@ impl Method {
             Self::Find(query) => locals = finder::emit(query, class, l, &mut c)?,
             Self::Info(query) => locals = index::info::emit(query, class, l, &mut c)?,
             Self::DecimalLimit => locals = rules::decimal_limit(l, &mut c)?,
+            Self::XmlArray => locals = xml_array::read(l, &mut c)?,
+            Self::XmlArrayLiteral => locals = xml_array::render(l, &mut c)?,
             Self::XmlFlags => locals = rules::xml_flags(l, &mut c)?,
             Self::XmlPattern => locals = rules::xml_pattern(l, &mut c)?,
             Self::XmlText => locals = index::xml_text(l, &mut c)?,

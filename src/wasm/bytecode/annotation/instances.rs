@@ -1,6 +1,7 @@
 //! AOT implementations of annotation interfaces and their captured values.
 
 mod text;
+pub(in crate::wasm::bytecode) use text::literal;
 
 use std::{
     collections::HashMap,
@@ -332,8 +333,14 @@ impl Instances {
                             | "D"
                             | "Z"
                             | "Ljava/lang/String;"
+                            | "Ljava/lang/Class;"
                             | "[Ljakarta/validation/constraints/Pattern$Flag;"
-                    ) || matches!(annotation.elements.get(&element.name),
+                    ) || (element.descriptor.starts_with('[')
+                        && matches!(
+                            annotation.elements.get(&element.name),
+                            Some(AnnotationValue::Array(_))
+                        ))
+                        || matches!(annotation.elements.get(&element.name),
                         Some(crate::java::classfile::AnnotationValue::Enum { descriptor, .. }) if descriptor == &element.descriptor),
                     "unexpected runtime annotation member"
                 );

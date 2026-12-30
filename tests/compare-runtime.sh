@@ -1520,6 +1520,7 @@ if [[ ${1:-} == --resource-streams ]]; then
 fi
 
 if [[ ${1:-} == --random-streams ]]; then
+    release="$version" compare_probe RandomSerializationProbe
     release=8 compare_probe RandomStreamProbe
     if (( version >= 17 )); then release=17 compare_probe GeneratorStreamProbe; fi
     exit 0
@@ -3376,6 +3377,9 @@ if [[ ${1:-} == --date-styles ]]; then
     compare_probe ResolverStyleProbe
     compare_probe OptionalOffsetProbe
     compare_probe LocalizedStyleProbe
+    if (( version >= 21 )); then
+        compare_probe ChronologyStyleProbe
+    fi
     exit 0
 fi
 
@@ -3711,6 +3715,7 @@ if [[ ${1:-} == --temporal-queries ]]; then
     compare_probe TemporalQueriesProbe
     compare_probe LocalTemporalFromProbe
     compare_probe TemporalFormatterParseProbe
+    compare_probe FormatterDiagnosticsProbe
     exit 0
 fi
 

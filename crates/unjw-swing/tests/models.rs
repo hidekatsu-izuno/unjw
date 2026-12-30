@@ -111,3 +111,81 @@ fn tree() {
     m.remove(&leaf).unwrap();
     assert!(leaf.parent().is_none());
 }
+#[test]
+fn text_history() {
+    let mut doc = PlainDocument::default();
+    doc.insert(0, &"𠮷\na".encode_utf16().collect::<Vec<_>>())
+        .unwrap();
+    assert_eq!(doc.line_starts().collect::<Vec<_>>(), [0, 3]);
+    doc.remove(0, 2).unwrap();
+    assert!(doc.undo());
+    assert_eq!(doc.text().len(), 4);
+    assert!(doc.redo());
+    assert_eq!(doc.text(), [10, 97]);
+    assert!(doc.undo());
+    doc.filter_newlines = true;
+    doc.insert(4, &[10]).unwrap();
+    assert!(!doc.redo());
+    assert_eq!(doc.text()[4], 32);
+    doc.set_history_limit(Some(1));
+    assert!(doc.undo());
+    assert!(!doc.undo());
+    assert!(doc.redo());
+}
+#[test]
+fn layout() {
+    let children = [
+        SizeRequirements::new(10, 20, 30, 0.),
+        SizeRequirements::new(10, 20, 30, 1.),
+    ];
+    assert_eq!(
+        SizeRequirements::aligned(&children),
+        SizeRequirements::new(20, 40, 60, 0.5)
+    );
+    assert_eq!(
+        SizeRequirements::tiled_positions(30, &children, false),
+        [
+            Allocation {
+                offset: 15,
+                span: 15
+            },
+            Allocation {
+                offset: 0,
+                span: 15
+            }
+        ]
+    );
+    assert_eq!(
+        SizeRequirements::tiled_positions(50, &children, true)[1],
+        Allocation {
+            offset: 25,
+            span: 25
+        }
+    );
+}
+#[test]
+fn button_events() {
+    for (mut b, expected) in [
+        (DefaultButtonModel::default(), "ccac"),
+        (DefaultButtonModel::toggle(), "cccica"),
+    ] {
+        let log = Rc::new(RefCell::new(String::new()));
+        let events = log.clone();
+        b.events.add(move |e| {
+            events.borrow_mut().push(match e {
+                ButtonEvent::Change(_) => 'c',
+                ButtonEvent::Item(_) => 'i',
+                ButtonEvent::Action { .. } => 'a',
+            })
+        });
+        b.set_armed(true);
+        b.set_pressed(true, 0, 0);
+        b.set_pressed(false, 1, 0);
+        assert_eq!(*log.borrow(), expected);
+        b.set_pressed(true, 2, 0);
+        b.set_enabled(false);
+        b.set_pressed(false, 3, 0);
+        assert!(!b.state().pressed && !b.state().armed);
+        assert_eq!(log.borrow().matches('a').count(), 1);
+    }
+}

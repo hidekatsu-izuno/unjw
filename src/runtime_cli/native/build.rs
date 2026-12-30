@@ -297,6 +297,9 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
     if cfg!(feature = "native-access") {
         features.push("native-access");
     }
+    if cfg!(feature = "swing") {
+        features.push("swing");
+    }
     if cfg!(feature = "remote-rmi") {
         features.push("remote-rmi");
     }

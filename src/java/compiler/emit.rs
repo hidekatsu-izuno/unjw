@@ -19,6 +19,7 @@ mod nesting;
 mod platform_class;
 mod private_access;
 mod record_class;
+mod ranges;
 #[cfg(test)]
 mod tests;
 
@@ -179,8 +180,10 @@ pub struct ParsedSources {
     release: JavaVersion,
     options: Options,
     units: Vec<(String, syntax::CompilationUnit)>,
+    positions: Option<Vec<ranges::Positions>>,
     missing_deprecated: Vec<(usize, super::Span)>,
     raw_types: Option<Vec<(usize, super::Span)>>,
+    deprecated_uses: Option<Vec<(usize, super::Span)>>,
     unchecked_conversions: Option<Vec<(usize, super::Span)>>,
     redundant_casts: Option<Vec<(usize, super::Span)>>,
 }
@@ -197,8 +200,10 @@ impl ParsedSources {
             release,
             options,
             units: Vec::new(),
+            positions: None,
             missing_deprecated: Vec::new(),
             raw_types: None,
+            deprecated_uses: None,
             unchecked_conversions: None,
             redundant_casts: None,
         })
@@ -230,11 +235,27 @@ impl ParsedSources {
                 .map(|span| (index, span)),
         );
         self.units.push((file.file_name.to_owned(), tree));
+        if let Some(positions) = &mut self.positions {
+            positions.push(ranges::Positions::new(file.text));
+        }
         Ok(())
+    }
+
+    /// Retain source positions for -Xjcov before adding the first file.
+    pub fn enable_character_ranges(&mut self) {
+        self.positions = Some(Vec::new());
     }
 
     pub fn missing_deprecated(&self) -> &[(usize, super::Span)] {
         &self.missing_deprecated
+    }
+
+    pub fn enable_deprecation_warnings(&mut self) {
+        self.deprecated_uses = Some(Vec::new());
+    }
+
+    pub fn deprecated_uses(&self) -> &[(usize, super::Span)] {
+        self.deprecated_uses.as_deref().unwrap_or_default()
     }
 
     pub fn enable_unchecked_warnings(&mut self) {
@@ -288,18 +309,21 @@ impl ParsedSources {
             })
             .collect();
         emit_sources(
-            &sources, self.source, self.release, classpath, self.options, self.raw_types.as_mut(), self.unchecked_conversions.as_mut(), self.redundant_casts.as_mut(),
+            self.positions.as_deref(),
+            &sources, self.source, self.release, classpath, self.options, self.raw_types.as_mut(), self.deprecated_uses.as_mut(), self.unchecked_conversions.as_mut(), self.redundant_casts.as_mut(),
         )
     }
 }
 
 fn emit_sources(
+    positions: Option<&[ranges::Positions]>,
     sources: &[Source<'_>],
     source: JavaVersion,
     release: JavaVersion,
     classpath: &ClassPath,
     options: Options,
     raw_types: Option<&mut Vec<(usize, super::Span)>>,
+    deprecated_uses: Option<&mut Vec<(usize, super::Span)>>,
     unchecked_conversions: Option<&mut Vec<(usize, super::Span)>>,
     redundant_casts: Option<&mut Vec<(usize, super::Span)>>,
 ) -> Result<Vec<ClassOutput>> {
@@ -412,6 +436,7 @@ fn emit_sources(
         .type_ids()
         .map(|id| declarations.ty(id).binary_name.as_str())
         .collect();
+    let deprecation = RefCell::new(Vec::new());
     let unchecked = RefCell::new(Vec::new());
     let casts = RefCell::new(Vec::new());
     let order: Vec<_> = declarations.nest_order().collect();
@@ -432,7 +457,9 @@ fn emit_sources(
                 let ty = declarations.ty(owner);
                 let name = ty.binary_name.replace('.', "/");
                 let class = ClassEmitter {
+                    positions: positions.map(|maps| &maps[ty.source]),
                     resolver: &resolver,
+                    deprecation: deprecated_uses.as_ref().map(|_| &deprecation),
                     unchecked: unchecked_conversions.as_ref().map(|_| &unchecked),
                     casts: redundant_casts.as_ref().map(|_| &casts),
                     source_annotations: &source_annotations,
@@ -517,6 +544,10 @@ fn emit_sources(
         warnings.clear();
         lint::collect(&declarations, &resolver, "rawtypes", warnings);
     }
+    if let Some(warnings) = deprecated_uses {
+        *warnings = deprecation.into_inner();
+        lint::collect(&declarations, &resolver, "deprecation", warnings);
+    }
     if let Some(warnings) = unchecked_conversions {
         *warnings = unchecked.into_inner();
         lint::collect(&declarations, &resolver, "unchecked", warnings);
@@ -584,6 +615,8 @@ fn write_nest(
 }
 
 struct ClassEmitter<'a, 'tree> {
+    positions: Option<&'a ranges::Positions>,
+    deprecation: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
     unchecked: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
     casts: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
     resolver: &'a Resolver<'a, 'tree>,

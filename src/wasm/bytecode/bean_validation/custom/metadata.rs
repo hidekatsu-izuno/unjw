@@ -301,7 +301,8 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         let values: &[(&str, u32)] = if let Some(fields) = &a.custom_offsets {
             // Reuse scratch locals of the same Wasm type across descriptors.
             let mut used = [0usize; 5];
-            for (key, &offset) in fields.iter() {
+            for (key, field) in fields.iter() {
+                let offset = field.offset;
                 let (kind, ty) = match &a.elements[key] {
                     A::Integer(n) | A::Narrow(_, n) => {
                         c.push(W::LocalGet(CONTEXT));
@@ -333,6 +334,29 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
                             Ok(())
                         })?;
                         (1, ValType::I64)
+                    }
+                    A::Array(items) => {
+                        xml_array::Array::new(
+                            field.array.as_deref().context("missing XML array type")?,
+                            items,
+                        )
+                        .context("invalid XML array default")?
+                        .emit(
+                            Some(offset),
+                            |_, c| {
+                                c.push(W::LocalGet(CONTEXT));
+                                Ok(())
+                            },
+                            l,
+                            c,
+                        )?;
+                        (2, PAYLOAD)
+                    }
+                    A::Class(desc) => {
+                        c.push(W::LocalGet(CONTEXT));
+                        index::text_value(offset, &xml_array::binary_name(desc), l, c)?;
+                        xml_array::resolve_class(l, c);
+                        (2, PAYLOAD)
                     }
                     A::Enum { descriptor, name } => {
                         let class = l

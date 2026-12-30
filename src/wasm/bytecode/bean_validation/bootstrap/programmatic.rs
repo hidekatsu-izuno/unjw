@@ -225,6 +225,56 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         W::ArrayGet(array),
         cast(bytes),
         W::LocalSet(9),
+    ]);
+    let check_classes = catalog.scalars.values().any(|fields| fields.uses_classes());
+    if check_classes {
+        // The private supplied array now has the mask in slot zero, so it
+        // already satisfies the XML readers' descriptor context contract.
+        c.push(W::Block(EMPTY));
+        exceptions::open_catch(c);
+        c.extend([
+            W::LocalGet(3),
+            W::LocalGet(9),
+            cast(bytes),
+            W::ArrayLen,
+            W::I32Const(4),
+            W::I32Sub,
+            W::LocalTee(5),
+            W::I32Const(0),
+            W::Call(descriptor_call("unjwXmlInteger", XML_INTEGER, l)?),
+            W::LocalSet(10),
+            W::Loop(EMPTY),
+            W::LocalGet(10),
+            W::I32Eqz,
+            W::BrIf(3),
+            W::LocalGet(3),
+            W::LocalGet(5),
+            W::I32Const(8),
+            W::I32Sub,
+            W::LocalTee(5),
+            W::RefNull(NULL_REF),
+            W::Call(descriptor_call("unjwXmlText", XML_TEXT, l)?),
+        ]);
+        xml_array::resolve_class(l, c);
+        c.extend([
+            W::Drop,
+            W::LocalGet(10),
+            W::I32Const(1),
+            W::I32Sub,
+            W::LocalSet(10),
+            W::Br(0),
+            W::End,
+        ]);
+        wrap(
+            "Unknown class in Configuration.addMapping()",
+            false,
+            Builtin::ClassNotFoundException,
+            l,
+            c,
+        );
+        c.push(W::End);
+    }
+    c.extend([
         W::I32Const(1),
         W::LocalSet(5),
         W::End,
@@ -244,10 +294,11 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         c.extend([
             W::RefNull(NULL_REF),
             W::RefNull(NULL_REF),
-            W::RefNull(NULL_REF), // lazy factory-local XML pattern cache
+            W::RefNull(NULL_REF), // bean XML patterns
+            W::RefNull(NULL_REF), // executable XML patterns
             W::ArrayNewFixed {
                 array_type_index: array,
-                array_size: 4,
+                array_size: 5,
             },
         ]);
     }
@@ -283,7 +334,7 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         l,
         c,
     );
-    Ok(vec![
+    let mut locals = vec![
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
@@ -292,5 +343,9 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
-    ])
+    ];
+    if check_classes {
+        locals.push(ValType::I32);
+    }
+    Ok(locals)
 }

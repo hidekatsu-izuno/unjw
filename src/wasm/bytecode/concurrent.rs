@@ -100,6 +100,8 @@ pub(super) enum Class {
     Striped64,
     LongAdder,
     DoubleAdder,
+    LongAdderProxy,
+    DoubleAdderProxy,
     LongAccumulator,
     DoubleAccumulator,
     LongAccumulatorProxy,
@@ -248,6 +250,8 @@ impl Class {
         Striped64,
         LongAdder,
         DoubleAdder,
+        LongAdderProxy,
+        DoubleAdderProxy,
         LongAccumulator,
         DoubleAccumulator,
         LongAccumulatorProxy,
@@ -433,6 +437,8 @@ impl Class {
             Striped64 => "java/util/concurrent/atomic/Striped64",
             LongAdder => "java/util/concurrent/atomic/LongAdder",
             DoubleAdder => "java/util/concurrent/atomic/DoubleAdder",
+            LongAdderProxy => "java/util/concurrent/atomic/LongAdder$SerializationProxy",
+            DoubleAdderProxy => "java/util/concurrent/atomic/DoubleAdder$SerializationProxy",
             LongAccumulator => "java/util/concurrent/atomic/LongAccumulator",
             DoubleAccumulator => "java/util/concurrent/atomic/DoubleAccumulator",
             LongAccumulatorProxy => {
@@ -618,6 +624,8 @@ impl Class {
             | AtomicReferenceArray
             | LongAdder
             | DoubleAdder
+            | LongAdderProxy
+            | DoubleAdderProxy
             | LongAccumulator
             | DoubleAccumulator
             | LongAccumulatorProxy
@@ -689,7 +697,7 @@ impl Class {
             | Observer | TransferQueue | CompletionService | BlockingDeque | Delayed => PUBLIC | ABSTRACT | INTERFACE,
             StampedRead | StampedWrite | StampedBoth => FINAL,
             Striped64 => ABSTRACT,
-            LongAccumulatorProxy | DoubleAccumulatorProxy => FINAL,
+            LongAdderProxy | DoubleAdderProxy | LongAccumulatorProxy | DoubleAccumulatorProxy => FINAL,
             BarrierGeneration => FINAL,
             LockSync | ReadWriteSync | SemaphoreSync => ABSTRACT,
             MapSegment | LockFairSync | LockNonfairSync | ReadWriteFairSync | ReadWriteNonfairSync => FINAL,
@@ -793,7 +801,8 @@ impl Class {
             ReferenceFieldUpdaterImpl => &[PAYLOAD; 4],
             LongAccumulatorProxy => &[ValType::I64, PAYLOAD, ValType::I64],
             DoubleAccumulatorProxy => &[ValType::F64, PAYLOAD, ValType::I64],
-            AtomicLong | Striped64 => &[ValType::I64],
+            AtomicLong | Striped64 | LongAdderProxy => &[ValType::I64],
+            DoubleAdderProxy => &[ValType::F64],
             LongAccumulator | DoubleAccumulator => &[PAYLOAD, ValType::I64],
             AtomicMarkableReference | AtomicStampedReference => &[PAYLOAD, ValType::I32],
             AtomicReference | AtomicLongArray | AtomicIntegerArray | AtomicReferenceArray => {

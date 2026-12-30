@@ -5,7 +5,7 @@ pub(in crate::wasm::bytecode) use crate::wasm::bytecode::desktop::widgets::{layo
 use crate::wasm::bytecode::cdi::Class::{SerializedBean, SerializedManager};
 use crate::wasm::bytecode::{
     collections::enum_set::wire as enum_set,
-    collections::{self, Class as Collection, uuid},
+    collections::{self, Class as Collection, random, uuid},
     concurrent::Class as Atomic,
     crypto::Class as CryptoClass,
     desktop::{Class as DesktopClass, color, color_space, numeric, point, rectangle},
@@ -73,6 +73,9 @@ pub(in crate::wasm::bytecode) const RELATION_NOTIFICATION: Builtin =
 
 pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u32> {
     Some(match (builtin, name) {
+        (random::OWNER, "seed") => random::SEED,
+        (random::OWNER, "nextNextGaussian") => random::GAUSSIAN,
+        (random::OWNER, "haveNextNextGaussian") => random::HAS_GAUSSIAN,
         (Builtin::ValueRange, "minSmallest") => 0,
         (Builtin::ValueRange, "minLargest") => 1,
         (Builtin::ValueRange, "maxSmallest") => 2,
@@ -209,6 +212,7 @@ pub(in crate::wasm::bytecode) fn slot(builtin: Builtin, name: &str) -> Option<u3
                 .position(|&(n, _)| n == name)
                 .map(|i| i as u32);
         }
+        (Builtin::Concurrent(Atomic::LongAdderProxy | Atomic::DoubleAdderProxy), "value") => 0,
         (
             Builtin::Concurrent(Atomic::LongAccumulatorProxy | Atomic::DoubleAccumulatorProxy),
             name,
@@ -626,6 +630,16 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
             true,
         ),
         lambda::PROXY => (8025925345765570181, lambda::FIELDS, false),
+        random::OWNER => (
+            3905348978240129619,
+            &[("haveNextNextGaussian", "Z"), ("nextNextGaussian", "D"), ("seed", "J")],
+            true,
+        ),
+        Concurrent(Atomic::ThreadLocalRandom) => (
+            -5851777807851030925,
+            &[("initialized", "Z"), ("rnd", "J")],
+            true,
+        ),
         Concurrent(Atomic::AtomicInteger) => (6214790243416807050, &[("value", "I")], false),
         Concurrent(Atomic::AtomicLong) => (1927816293512124184, &[("value", "J")], false),
         Concurrent(Atomic::AtomicReference) => (
@@ -705,6 +719,8 @@ pub(in crate::wasm::bytecode) fn descriptor(builtin: Builtin, release: u16) -> O
         Concurrent(Atomic::ConcurrentLinkedDeque) => (876323262645176354, &[], true),
         Collections(Collection::ConcurrentLinkedQueue) => (196745693267521676, &[], true),
         Concurrent(Atomic::AtomicBoolean) => (4654671469794556979, &[("value", "I")], false),
+        Concurrent(Atomic::LongAdderProxy) => (7249069246863182397, &[("value", "J")], false),
+        Concurrent(Atomic::DoubleAdderProxy) => (7249069246863182397, &[("value", "D")], false),
         Concurrent(Atomic::LongAccumulatorProxy) => (
             7249069246863182397,
             &[

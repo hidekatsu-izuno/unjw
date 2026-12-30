@@ -243,12 +243,12 @@ impl Directive {
             Region => {
                 let id = zone
                     .filter(|s| !s.starts_with(['+', '-']) && *s != "Z")
-                    .ok_or_else(|| ("Unable to extract ZoneId from temporal".into(), true))?;
+                    .ok_or_else(|| (ZONE_QUERY_ERROR.into(), true))?;
                 out.extend(id.encode_utf16());
             }
             Chronology(text) => {
                 if available & NO_CHRONOLOGY != 0 {
-                    return Err(("Unable to extract chronology from temporal".into(), true));
+                    return Err((CHRONO_QUERY_ERROR.into(), true));
                 }
                 let name = chronology(available & CALENDAR, *text, names);
                 out.extend(name.encode_utf16());

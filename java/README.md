@@ -89,6 +89,11 @@ The default selection includes the concurrency and java.time TCKs, API
 tests and compiler cases. Tests registering global time zone providers
 run in separate JVMs.
 
+When running the compiler cases on unjw, expose the Swing JAR to the guest
+and pass its guest path with `-Dcompiler.classpath=/tmp/unjw-swing.jar`.
+The compiler adds this path to the fixture classpath so it can resolve
+`javax.swing.JComponent`. JDK 25 supplies Swing through `java.desktop`.
+
 The Jakarta module uses GlassFish Embedded 8.0.0. The JSON Patch servlet
 test deploys a temporary web application and checks its HTTP response over
 loopback. Most Jakarta tests require additional infrastructure. The two
@@ -145,10 +150,8 @@ For external JMX over RMI, see the [optional Rust crate](../crates/unjw-remote-r
 
 ## Swing
 
-The [optional Rust crate](../crates/unjw-swing/) provides Swing definitions
-when compiling an application with a `--features swing` build of unjw. It is
-derived from this directory. The following JAR builds remain available for
-comparison and for applications that package their own library.
+The [optional Rust crate](../crates/unjw-swing/) implements a subset of
+the models in Rust. Java applications using more than the bounded range model still use the JAR builds below.
 
 Choose one Swing JAR. Both contain the list, combo box, bounded range,
 selection, table and tree models and events.

@@ -47,6 +47,20 @@ fn parse_set<T>(
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
+        Import::ValidationLiteral.name(),
+        |mut caller: Caller<'_, T>,
+         array: GuestArray,
+         bits: i64,
+         kind: i32,
+         release: i32|
+         -> Result<GuestArray> {
+            let mut output = Vec::new();
+            abi::append_annotation_primitive(&mut output, bits, kind as u8, release as u16);
+            char_array(&mut caller, &array, output)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::ValidationQuote.name(),
         |mut caller: Caller<'_, T>, value: GuestArray, release: i32| -> Result<GuestArray> {
             let input = units(&mut caller, &value)?;

@@ -286,8 +286,16 @@ impl Pool {
     }
 }
 
+struct CharacterRange {
+    pc: std::ops::Range<usize>,
+    start: u32,
+    end: u32,
+    flags: u16,
+}
+
 #[derive(Default)]
 pub(super) struct Code {
+    character_ranges: Vec<CharacterRange>,
     bytes: Vec<u8>,
     depth: u16,
     max_stack: u16,
@@ -300,6 +308,36 @@ pub(super) struct Code {
 }
 
 impl Code {
+    pub(super) fn mark_range(
+        &mut self,
+        positions: Option<&super::ranges::Positions>,
+        span: crate::java::compiler::Span,
+        pc: std::ops::Range<usize>,
+        flags: u16,
+    ) {
+        if !pc.is_empty() && let Some((start, end)) = positions.and_then(|map| map.range(span)) {
+            self.character_ranges.push(CharacterRange { pc, start, end, flags });
+        }
+    }
+
+    fn write_ranges(&self, out: &mut Vec<u8>, pool: &mut Pool) -> Result<()> {
+        if self.character_ranges.is_empty() {
+            return Ok(());
+        }
+        put(out, pool.utf8("CharacterRangeTable")?);
+        out.extend(u32::try_from(2 + 14 * self.character_ranges.len())?.to_be_bytes());
+        put_count(out, self.character_ranges.len())?;
+        for range in &self.character_ranges {
+            put_count(out, range.pc.start)?;
+            // Unlike an exception handler, the last byte is inclusive.
+            put_count(out, range.pc.end - 1)?;
+            out.extend(range.start.to_be_bytes());
+            out.extend(range.end.to_be_bytes());
+            put(out, range.flags);
+        }
+        Ok(())
+    }
+
     pub(super) fn op(&mut self, bytes: &[u8], pop: u16, push: u16) -> Result<()> {
         self.depth = self
             .depth
@@ -344,6 +382,11 @@ impl Code {
             self.switch_alignment = true;
         }
         let base = self.bytes.len();
+        self.character_ranges.extend(other.character_ranges.into_iter().map(|mut row| {
+            row.pc.start += base;
+            row.pc.end += base;
+            row
+        }));
         for frame in &mut other.frames {
             let handler = other
                 .handlers
@@ -860,9 +903,11 @@ pub(super) fn write(
                 let mut attributes = Vec::new();
                 put(
                     &mut attributes,
-                    u16::from(!frames.is_empty()) + type_annotation_count(&code.type_annotations),
+                    u16::from(!frames.is_empty()) + type_annotation_count(&code.type_annotations)
+                        + u16::from(!code.character_ranges.is_empty()),
                 );
                 attributes.extend(write_stack_maps(frames, &mut pool)?);
+                code.write_ranges(&mut attributes, &mut pool)?;
                 write_type_annotations(&mut attributes, &mut pool, &code.type_annotations)?;
                 put(&mut header, pool.utf8("Code")?);
                 let length = 10 + code.bytes.len() + 8 * handlers.len() + attributes.len();

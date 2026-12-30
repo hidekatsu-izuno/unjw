@@ -1,14 +1,20 @@
 //! Handwritten models based on java/swing/src/main/java in this repository.
 #![forbid(unsafe_code)]
+mod button;
+mod layout;
 mod list;
 mod range;
 mod selection;
 mod table;
+mod text;
 mod tree;
+pub use button::*;
+pub use layout::*;
 pub use list::*;
 pub use range::*;
 pub use selection::*;
 pub use table::*;
+pub use text::*;
 pub use tree::*;
 
 use std::rc::Rc;

@@ -20,6 +20,43 @@ pub(super) struct Composition {
     forward: Vec<Forward>,
 }
 
+// A child may reuse the parent slot only if its readers understand that
+// layout. Follow custom forwarding chains, including repeatable overrides.
+pub(in crate::wasm::bytecode::bean_validation) fn supports_xml_overrides<R: Read + Seek>(
+    file: &ClassFile,
+    l: &mut Linker<R>,
+) -> Option<bool> {
+    let mut pending = vec![Composition::read(file).ok()?];
+    let mut visited = std::collections::BTreeSet::new();
+    while let Some(composition) = pending.pop() {
+        for edge in composition.forward {
+            if let Some(kind) = edge.constraint.strip_prefix(index::PREFIX) {
+                match (kind, edge.attribute.as_str(), edge.signature.as_str()) {
+                    ("Min;" | "Max;", "value", "()J")
+                    | ("Size;", "min" | "max", "()I")
+                    | ("Digits;", "integer" | "fraction", "()I")
+                    | ("DecimalMin;" | "DecimalMax;", "value", "()Ljava/lang/String;")
+                    | ("DecimalMin;" | "DecimalMax;", "inclusive", "()Z")
+                    | ("Pattern;" | "Email;", "regexp", "()Ljava/lang/String;")
+                    | ("Pattern;" | "Email;", "flags", "()[Ljakarta/validation/constraints/Pattern$Flag;") => {}
+                    _ => return Some(false),
+                }
+            } else {
+                if matches!(edge.attribute.as_str(), "message" | "groups" | "payload") {
+                    return Some(false);
+                }
+                let name = internal(&edge.constraint)?;
+                if !visited.insert(name.to_owned()) {
+                    continue;
+                }
+                let child = l.classes.bean_file(name)?;
+                pending.push(Composition::read(&child).ok()?);
+            }
+        }
+    }
+    Some(true)
+}
+
 impl Registry {
     // A composed constraint exposes its children's descriptors, even if it
     // does not have a validator of its own. Include transitive parents once.
@@ -135,6 +172,20 @@ impl Composition {
             if !valid {
                 return None;
             }
+            if let Some(slot) = parent
+                .custom_offsets
+                .as_ref()
+                .and_then(|fields| fields.get(&forward.source))
+            {
+                if matches!(child.descriptor.strip_prefix(index::PREFIX),Some("Min;"|"Max;")) {
+                    // Single long slot, checked by supports_xml_overrides.
+                    child.bound_offset = Some(slot.offset);
+                } else {
+                    child.bound_offset = parent.bound_offset;
+                    let offsets = child.custom_offsets.get_or_insert_with(Default::default);
+                    std::rc::Rc::make_mut(offsets).insert(forward.attribute.clone(), slot.clone());
+                }
+            }
             child.annotation.elements.insert(
                 forward.attribute.clone(),
                 parent.elements.get(&forward.source)?.clone(),
@@ -244,7 +295,7 @@ impl Site<'_> {
                 Some(Selected::Builtin(bound)) => builtin_type = bound,
             }
         }
-        let (template, message) = rules::emit(a, builtin_type, &self.registry.messages, l, c)?;
+        let (template, message) = rules::emit(a, builtin_type, self.registry, l, c)?;
         c.push(W::I32Eqz);
         if suppressed {
             c.push(W::BrIf(self.registry.selection_depth.get()));

@@ -801,6 +801,17 @@ impl Call<'_> {
         target: Option<&InvocationTypeArgument>,
     ) -> Result<BoundCall> {
         let (values, poly) = self.arguments.baseline();
+        let argument_methods: Vec<_> = self.arguments.0.iter().map(|arg| {
+            if let Argument::Call(call) = arg
+                && let BoundArgument::Call(bound) = call.standalone.as_ref()
+            {
+                return Some(bound.method.method);
+            }
+            None
+        }).collect();
+        let deferred_calls: Vec<_> = self.arguments.0.iter().enumerate()
+            .filter_map(|(index, arg)| matches!(arg, Argument::DeferredCall(_)).then_some(index))
+            .collect();
         let generic_arguments = values
             .iter()
             .map(|value| value.generic_type.as_ref())
@@ -833,6 +844,13 @@ impl Call<'_> {
             explicit: &self.explicit,
             arguments: &generic_arguments,
             functional_arguments: &self.arguments.functional_arguments(),
+            deferred_calls: &deferred_calls,
+            argument_methods: &argument_methods,
+            lambda_constraints: Some(&|index, function| match &self.arguments.0[index] {
+                Argument::Lambda(lambda) => lambda.constraints(emitter, function).unwrap_or_default(),
+                Argument::Reference(reference) => reference.constraints(emitter, function).unwrap_or_default(),
+                _ => Vec::new(),
+            }),
             receiver,
             target,
             scope: Some(emitter.invocation_scope()),
@@ -900,6 +918,11 @@ impl Call<'_> {
     }
 
     fn emit(self, emitter: &mut BodyEmitter<'_, '_, '_>, bound: &BoundCall) -> Result<Value> {
+        if let Some(warnings) = emitter.class.deprecation
+            && emitter.class.resolver.deprecated_method_use(emitter.class.owner, bound.method.method)
+        {
+            warnings.borrow_mut().push((emitter.class.source, self.span));
+        }
         if bound.unchecked
             && let Some(warnings) = emitter.class.unchecked
         {

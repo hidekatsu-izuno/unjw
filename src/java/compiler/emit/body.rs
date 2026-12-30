@@ -858,6 +858,22 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
     }
 
     pub(super) fn statement(&mut self, tree: &dyn BodySyntax, id: StmtId) -> Result<()> {
+        self.marked_statement(tree, id, 0)
+    }
+
+    fn marked_statement(&mut self, tree: &dyn BodySyntax, id: StmtId, flags: u16) -> Result<()> {
+        use super::ranges::{BLOCK, STATEMENT};
+        let start = self.code.position();
+        self.statement_inner(tree, id)?;
+        if self.class.positions.is_some() {
+            let node = tree.statement(id);
+            let kind = if matches!(node.kind, StmtKind::Block(_)) { BLOCK } else { STATEMENT };
+            self.code.mark_range(self.class.positions, node.span, start..self.code.position(), flags | kind);
+        }
+        Ok(())
+    }
+
+    fn statement_inner(&mut self, tree: &dyn BodySyntax, id: StmtId) -> Result<()> {
         let statement = tree.statement(id);
         ensure!(
             self.reachable,

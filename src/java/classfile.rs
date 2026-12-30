@@ -1,5 +1,11 @@
 //! Structural classfile decoding shared by the bytecode linker and verifier.
 
+#[cfg(feature = "swing")]
+pub(crate) mod swing;
+#[cfg(any(feature = "swing",feature = "remote-rmi"))]
+mod native;
+#[cfg(feature = "remote-rmi")]
+pub(crate) mod remote_rmi;
 mod annotations;
 mod attribute_size;
 mod format;

@@ -1,5 +1,7 @@
 //! Per-Wasm-instance JRMP server. Guest handles never designate host sockets.
 //! The guest supplies Java object streams, JSSE and application callbacks.
+pub mod api;
+pub mod binding;
 mod endpoint;
 mod leases;
 mod wire;
@@ -24,29 +26,36 @@ struct Server {
     next_sweep: Instant,
 }
 
-// Event codes shared with RemoteJmxServer.request.
-const OPEN: i32 = 0;
-const CLOSE: i32 = 1;
-const SWEEP: i32 = 2;
-const HANDSHAKE: i32 = 3;
-const OPERATION: i32 = 4;
-const DISPATCH: i32 = 5;
-const RESOLVE: i32 = 6;
-const AUTHENTICATED: i32 = 7;
-const RELEASE: i32 = 8;
-const RENEW: i32 = 9;
-const SUCCESS: i32 = 10;
-const FAILURE: i32 = 11;
-const BEGIN_ROUND: i32 = 12;
-const ACCEPT: i32 = 13;
-const NEXT: i32 = 14;
-const DISCONNECT: i32 = 15;
-const FILTER: i32 = 16;
+// Event codes shared with the host adapter and previously compiled applications.
+pub mod event {
+    pub const OPEN: i32 = 0;
+    pub const CLOSE: i32 = 1;
+    pub const SWEEP: i32 = 2;
+    pub const HANDSHAKE: i32 = 3;
+    pub const OPERATION: i32 = 4;
+    pub const DISPATCH: i32 = 5;
+    pub const RESOLVE: i32 = 6;
+    pub const AUTHENTICATED: i32 = 7;
+    pub const RELEASE: i32 = 8;
+    pub const RENEW: i32 = 9;
+    pub const SUCCESS: i32 = 10;
+    pub const FAILURE: i32 = 11;
+    pub const BEGIN_ROUND: i32 = 12;
+    pub const ACCEPT: i32 = 13;
+    pub const NEXT: i32 = 14;
+    pub const DISCONNECT: i32 = 15;
+    pub const FILTER: i32 = 16;
+    pub const CALL_HEADER: i32 = 17;
+    pub const BOOLEAN: i32 = 18;
+    pub const NO_VALUE: i32 = 19;
+}
+use event::*;
 
 // Callback codes shared with the guest binding. A negative value instructs
 // the binding to write that many bytes verbatim, zero closes the peer.
 #[repr(i64)]
-enum Action {
+#[derive(Clone, Copy)]
+pub enum Action {
     Single = 2,
     Call,
     Ack,
@@ -162,6 +171,17 @@ impl Servers {
                 _ => return None,
             },
             DISPATCH => s.dispatch(data, now)?,
+            CALL_HEADER => {
+                let (action, bytes) = s.dispatch(data, now)?;
+                match action {
+                    n if n == Version as i64 => packet(wire::result(&[], Some(b"\0\x031.0"))),
+                    n if n == Connection as i64 => packet(wire::result(&[], Some(&bytes))),
+                    n if n == Void as i64 => packet(wire::result(&[], None)),
+                    _ => (action, bytes),
+                }
+            }
+            BOOLEAN if matches!(data, [0] | [1]) => packet(wire::result(data, None)),
+            NO_VALUE => packet(wire::result(&[], None)),
             RESOLVE if data == b"\0\x06jmxrmi" => packet(wire::stub(s, s.id)),
             RESOLVE => action(NotBound),
             AUTHENTICATED => {

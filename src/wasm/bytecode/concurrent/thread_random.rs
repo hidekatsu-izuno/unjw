@@ -36,6 +36,7 @@ const SEED_INCREMENT: i64 = 0xbb67ae8584caa73b_u64 as i64;
 #[derive(Clone, Copy)]
 pub(super) enum Method {
     Current,
+    ReadResolve,
     Constructor,
     SetSeed,
     Seed,
@@ -54,6 +55,7 @@ impl Method {
     runtime_methods! {
         [pub(super) fn] class, name, descriptor => Self;
         (Class::ThreadLocalRandom, "current", CURRENT) => Self::Current,
+        (Class::ThreadLocalRandom, "readResolve", "()Ljava/lang/Object;") => Self::ReadResolve,
         (Class::ThreadLocalRandom, "<init>", "()V") => Self::Constructor,
         (Class::ThreadLocalRandom, "setSeed", "(J)V") => Self::SetSeed,
         (Class::ThreadLocalRandom, "nextSeed", "()J") => Self::Seed,
@@ -80,7 +82,7 @@ impl Method {
     pub(super) fn flags(self) -> u16 {
         match self {
             Self::Current => PUBLIC | STATIC,
-            Self::Constructor => PRIVATE,
+            Self::Constructor | Self::ReadResolve => PRIVATE,
             Self::Seed => FINAL,
             Self::Next => PROTECTED,
             _ => PUBLIC,
@@ -94,7 +96,7 @@ impl Method {
         code: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
         match self {
-            Self::Current => {
+            Self::Current | Self::ReadResolve => {
                 let instance = linker.builtin_instance(OWNER);
                 let singleton = linker.builtin_global(
                     "java/util/concurrent/ThreadLocalRandom/instance",

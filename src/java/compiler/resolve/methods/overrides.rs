@@ -16,7 +16,9 @@ impl Resolver<'_, '_> {
         access: u16,
         exceptions: &[String],
         requires_override: bool,
-    ) -> Result<Vec<String>> {
+        check_deprecation: bool,
+    ) -> Result<(Vec<String>, Option<usize>)> {
+        let mut deprecated_override = None;
         let class = Class::Source(owner);
         let source = self.declarations.ty(owner).source;
         let receiver = self.source_class_type(owner);
@@ -68,6 +70,14 @@ impl Resolver<'_, '_> {
                 )?;
                 if !actual.subsignature_of(&inherited, self, owner)? {
                     continue;
+                }
+                if check_deprecation && deprecated_override.is_none()
+                    && self.deprecated_method_use(owner, candidate.method)
+                    && let Some(own) = self.declared_methods(class, class, name)
+                        .map_err(|error| anyhow::anyhow!("cannot resolve {name}: {error:?}"))?
+                        .into_iter().find(|own| own.descriptor == descriptor)
+                {
+                    deprecated_override = Some(own.method.position);
                 }
                 found = true;
                 let (_, result) =
@@ -180,7 +190,7 @@ impl Resolver<'_, '_> {
             !requires_override || found,
             "method {name} with @Override does not override a supertype method"
         );
-        Ok(bridges)
+        Ok((bridges, deprecated_override))
     }
 }
 

@@ -3,7 +3,32 @@ import java.util.Base64;
 import java.util.concurrent.atomic.*;
 
 public class AtomicStreamProbe {
+    private static void checkAdders(long whole, double fraction) throws Exception {
+        LongAdder longs = new LongAdder();
+        DoubleAdder doubles = new DoubleAdder();
+        longs.add(whole);
+        doubles.add(fraction);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(longs);
+            out.writeObject(doubles);
+            out.writeObject(longs);
+        }
+        System.out.println(Base64.getEncoder().encodeToString(bytes.toByteArray()));
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            LongAdder lc = (LongAdder) in.readObject();
+            DoubleAdder dc = (DoubleAdder) in.readObject();
+            if (lc == longs || dc == doubles || in.readObject() != lc
+                    || lc.sumThenReset() != whole || dc.sumThenReset() != fraction
+                    || lc.sum() != 0 || dc.sum() != 0.0
+                    || longs.sum() != whole || doubles.sum() != fraction)
+                throw new AssertionError();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        checkAdders(0, 0.0);
+        checkAdders(Long.MIN_VALUE + 5, -22.75);
         AtomicLong number = new AtomicLong(Long.MIN_VALUE + 13);
         AtomicIntegerArray ints = new AtomicIntegerArray(new int[] {1, -2, Integer.MAX_VALUE});
         AtomicLongArray longs = new AtomicLongArray(new long[] {Long.MIN_VALUE, 0, Long.MAX_VALUE});

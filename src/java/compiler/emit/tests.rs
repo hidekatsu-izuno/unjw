@@ -297,14 +297,28 @@ fn anonymous_super_argument_captures_only_initialized_outer() {
         }
     }"#;
     for release in [JavaVersion::Java8, JavaVersion::Java25] {
-        let output = compile_demo(source, release).unwrap();
-        let anonymous = output.iter().find(|class| class.internal_name == "Example$Child$1").unwrap();
+        let classpath = ClassPath::with_platform(release);
+        let compile_example = |text: &str| {
+            compile(
+                &[SourceFile {
+                    file_name: "Example.java",
+                    text: &text.encode_utf16().collect::<Vec<_>>(),
+                }],
+                release,
+                &classpath,
+            )
+        };
+        let output = compile_example(source).unwrap();
+        let anonymous = output
+            .iter()
+            .find(|class| class.internal_name == "Example$Child$1")
+            .unwrap();
         let class = ClassFile::read(&anonymous.bytes, release, false).unwrap();
         assert!(class.methods.iter().any(|method| {
             method.name == "<init>" && method.descriptor == "(LExample;)V"
         }));
         let invalid = source.replace("value = outerValue", "value = childValue");
-        assert!(compile_demo(&invalid, release).is_err());
+        assert!(compile_example(&invalid).is_err());
     }
 }
 
@@ -3894,6 +3908,33 @@ fn distinguishes_concrete_generic_formals_in_lambda_overloads() {
 }
 
 #[test]
+fn class_transform_specializes_builder_and_element_types() {
+    let release = JavaVersion::Java25;
+    let classpath = ClassPath::with_platform(release);
+    let source = r#"import java.lang.classfile.*;
+        class Example {
+            byte[] transform(ClassModel input) {
+                return ClassFile.of().transformClass(input, (builder, element) -> {
+                    builder.withVersion(57, 0);
+                    builder.with(element);
+                });
+            }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &classpath,
+        )
+    };
+    check(source).unwrap();
+    assert!(check(&source.replace("builder.with(element)", "builder.with(input)")).is_err());
+}
+
+#[test]
 fn attributes_nested_invocations_in_each_overload_context() {
     let release = JavaVersion::Java8;
     let class_path = ClassPath::with_platform(release);
@@ -3907,6 +3948,49 @@ fn attributes_nested_invocations_in_each_overload_context() {
             &class_path,
         )
     };
+    let comparing = r#"import java.util.function.Function;
+        class Example {
+            static <T, U extends Comparable<? super U>> void compare(
+                Function<? super T, ? extends U> f) {}
+            void test() {
+                compare((String s) -> s.concat(""));
+                compare(s -> s.toString());
+            }
+        }"#;
+    compile_text(comparing).unwrap();
+    assert!(compile_text(&comparing.replace("s.toString()", "new Object()")).is_err());
+    let grouping = r#"import java.util.List;
+        import java.util.Map;
+        import java.util.stream.Collectors;
+        class Example {
+            static class Entry<K,V> { String key() { return ""; } }
+            void test(List<? extends Entry<?,?>> values) {
+                Map<String,List<Entry<?,?>>> groups = values.stream().collect(
+                    Collectors.groupingBy(Entry::key, Collectors.toList()));
+            }
+        }"#;
+    compile_text(grouping).unwrap();
+    assert!(compile_text(&grouping.replace("Map<String,", "Map<Integer,")).is_err());
+    let captured = r#"class Example {
+        class Box<T> {}
+        interface Source<X extends Comparable<X>> { Box<X> value(); }
+        <Z extends Comparable<? super Z>> void use(Box<Z> value) {}
+        void test(Source<?> source) { use(source.value()); }
+    }"#;
+    compile_text(captured).unwrap();
+    assert!(compile_text(&captured.replace(" extends Comparable<X>", "")).is_err());
+    assert!(compile_text(&captured.replace("Comparable<X>", "Comparable<String>")).is_err());
+    let exceptions = r#"class Example {
+        static class A extends Exception {}
+        static class B extends Exception {}
+        interface Task<E extends Exception> { void run() throws E, B; }
+        <E extends Exception> void invoke(Task<E> t) throws E, B { t.run(); }
+        void checked() throws A, B {}
+        void test() throws A, B { invoke(this::checked); invoke(() -> checked()); }
+    }"#;
+    compile_text(exceptions).unwrap();
+    compile_text(&exceptions.replace("throws E, B", "throws B, E")).unwrap();
+    assert!(compile_text(&exceptions.replace("test() throws A, B", "test() throws B")).is_err());
     let throwing = r#"class Example {
         interface Action { void run(); }
         interface Producer<T> { T get(); }
@@ -4356,4 +4440,53 @@ fn appended_sources_resolve_again_without_reparsing_prior_units() {
     let diagnostic = error.downcast_ref::<CompileError>().unwrap();
     assert_eq!(diagnostic.source_index, 2);
     assert_eq!(diagnostic.span.unwrap().start, 18);
+}
+
+#[test]
+fn character_ranges_track_conditional_bytecode_and_source_columns() {
+    let release = JavaVersion::Java25;
+    let text = "class Example { static int f(int n) {\r\n\tif (n > 0) return 1;\n\treturn 0;\n} }"
+        .encode_utf16()
+        .collect::<Vec<_>>();
+    let classpath = ClassPath::with_platform(release);
+    for enabled in [false, true] {
+        let options = Options { compiler_release: release, parameter_names: false, source_file: true };
+        let mut sources = ParsedSources::new(release, release, options).unwrap();
+        if enabled {
+            sources.enable_character_ranges();
+        }
+        let output = sources.compile(
+            &[SourceFile { file_name: "Example.java", text: &text }],
+            &classpath,
+            &[],
+        ).unwrap();
+        let (file, model) = ClassFile::read_model(&output[0].bytes).unwrap();
+        let index = file.methods.iter().position(|m| m.name == "f").unwrap();
+        let code = &file.methods[index].code.as_ref().unwrap().bytes;
+        let rows = &model.code[index].character_ranges;
+        if !enabled {
+            assert!(rows.is_empty());
+            continue;
+        }
+        assert!(rows.iter().all(|r| r.start <= r.end && usize::from(r.end) < code.len()));
+        assert!(rows.iter().any(|r| r.flags == ranges::BLOCK));
+        assert!(rows.iter().any(|r| r.flags & ranges::FLOW_TARGET != 0));
+        assert!(rows.iter().any(|r| r.flags == ranges::FLOW_CONTROLLER));
+        let branch = rows.iter().find(|r| r.flags == ranges::BRANCH_TRUE).unwrap();
+        assert_eq!(branch.end - branch.start, 2);
+        assert_eq!(code[usize::from(branch.end) + 1], 0xc8);
+        let last = rows.iter().find(|r| r.source_start == (3 << 10) + 9).unwrap();
+        assert_eq!(last.source_end, (3 << 10) + 18);
+        assert_eq!(last.flags, ranges::STATEMENT);
+        assert_eq!(code[usize::from(last.end)], 0xac);
+    }
+}
+
+#[test]
+fn character_ranges_omit_overlong_columns_but_recover_after_newline() {
+    let text = format!("{}\nabc", "x".repeat(1024)).encode_utf16().collect::<Vec<_>>();
+    let map = ranges::Positions::new(&text);
+    use crate::java::compiler::Span;
+    assert_eq!(map.range(Span { start: 0, end: 1024 }), None);
+    assert_eq!(map.range(Span { start: 1025, end: 1028 }), Some((2049, 2052)));
 }

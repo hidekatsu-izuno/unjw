@@ -331,10 +331,11 @@ pub(super) fn apply<R: Read + Seek>(
             W::ArrayNewDefault(bytes),
             W::RefNull(NULL_REF),
             W::RefNull(NULL_REF),
-            W::RefNull(NULL_REF), // lazy factory-local XML pattern cache
+            W::RefNull(NULL_REF), // bean XML patterns
+            W::RefNull(NULL_REF), // executable XML patterns
             W::ArrayNewFixed {
                 array_type_index: array,
-                array_size: 4,
+                array_size: 5,
             },
             W::StructSet {
                 struct_type_index: factory,

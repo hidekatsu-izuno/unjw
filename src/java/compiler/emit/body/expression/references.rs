@@ -128,6 +128,33 @@ impl BodyEmitter<'_, '_, '_> {
 }
 
 impl Reference {
+    pub(super) fn constraints(
+        &self,
+        emitter: &BodyEmitter<'_, '_, '_>,
+        function: FunctionalMethod,
+    ) -> Result<Vec<(GenericType, GenericType)>> {
+        let ReferenceMember::Method(name) = &self.member else { return Ok(Vec::new()) };
+        if function.formals.iter().any(|t| t.ty.uses_type_variables()) {
+            return Ok(Vec::new());
+        }
+        let types = InvocationTypes {
+            explicit: &self.explicit,
+            scope: Some(emitter.invocation_scope()),
+            infer: true,
+            ..InvocationTypes::default()
+        };
+        let (method, returned, _) = self.bind_method(emitter, &name.text, &function, types)?;
+        let exceptions = emitter.class.resolver.invocation_exceptions(&method)?;
+        let mut constraints = emitter.exception_constraints(&exceptions, &function.exceptions);
+        if function.result.ty.uses_type_variables()
+            && let Some(ty) = returned.generic_type
+                .or_else(|| crate::java::compiler::signature::field(&returned.descriptor))
+        {
+            constraints.push((function.result.ty, ty));
+        }
+        Ok(constraints)
+    }
+
     pub(super) fn bind(
         &self,
         emitter: &BodyEmitter<'_, '_, '_>,

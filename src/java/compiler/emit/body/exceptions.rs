@@ -86,6 +86,32 @@ impl BodyEmitter<'_, '_, '_> {
         Ok(())
     }
 
+    pub(super) fn active_exceptions(&self) -> Vec<InvocationTypeArgument> {
+        self.thrown.iter().filter(|e| e.active()).map(|e| e.ty.clone()).collect()
+    }
+
+    // JLS 18.2.5: only checked exceptions not covered by a proper throws
+    // type constrain the remaining exception variables, in either order.
+    pub(super) fn exception_constraints(
+        &self,
+        thrown: &[InvocationTypeArgument],
+        allowed: &[InvocationTypeArgument],
+    ) -> Vec<(Type, Type)> {
+        let mut constraints = Vec::new();
+        for exception in thrown {
+            if self.unchecked(&exception.erasure)
+                || allowed.iter().any(|ty| !ty.ty.uses_type_variables()
+                    && self.catches_type(&exception.erasure, &ty.erasure))
+            {
+                continue;
+            }
+            for variable in allowed.iter().filter(|ty| ty.ty.uses_type_variables()) {
+                constraints.push((variable.ty.clone(), exception.ty.clone()));
+            }
+        }
+        constraints
+    }
+
     pub(super) fn check_exception_types(
         &self,
         exceptions: &[InvocationTypeArgument],

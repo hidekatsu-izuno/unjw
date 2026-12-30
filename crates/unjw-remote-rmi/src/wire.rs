@@ -75,3 +75,33 @@ pub fn stub(server: &Server, id: Id) -> Vec<u8> {
 
 // Normal return and a zero UID. Serialized guest values use the same block.
 pub const RETURN: [u8; 15] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+/// JRMP return envelope. The stream header precedes the return UID block.
+pub fn result(primitive: &[u8], text: Option<&[u8]>) -> Vec<u8> {
+    let mut out = vec![0x51, 0xac, 0xed, 0, 5];
+    let mut data = RETURN.to_vec();
+    data.extend(primitive);
+    block(&mut out, &data);
+    if let Some(text) = text {
+        out.push(0x74);
+        out.extend(text);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn primitive_and_text_replies() {
+        let mut prefix = vec![0x51, 0xac, 0xed, 0, 5, 0x77, 15];
+        prefix.extend(RETURN);
+        assert_eq!(result(&[], None), prefix);
+        let mut text = prefix.clone();
+        text.extend(b"\x74\0\x031.0");
+        assert_eq!(result(&[], Some(b"\0\x031.0")), text);
+        prefix[6] = 16;
+        prefix.push(1);
+        assert_eq!(result(&[1], None), prefix);
+    }
+}

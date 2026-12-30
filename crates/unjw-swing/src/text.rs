@@ -1,0 +1,211 @@
+use super::EventListenerList;
+
+pub trait UndoableEdit<T> {
+    fn significant(&self) -> bool {
+        true
+    }
+    fn undo(&self, target: &mut T);
+    fn redo(&self, target: &mut T);
+}
+
+pub struct UndoManager<E> {
+    edits: Vec<E>,
+    cursor: usize,
+    limit: Option<usize>,
+}
+
+impl<E> Default for UndoManager<E> {
+    fn default() -> Self {
+        Self {
+            edits: vec![],
+            cursor: 0,
+            limit: Some(100),
+        }
+    }
+}
+
+impl<E> UndoManager<E> {
+    pub fn discard_all(&mut self) {
+        self.edits.clear();
+        self.cursor = 0;
+    }
+    pub fn add(&mut self, edit: E) {
+        self.edits.truncate(self.cursor);
+        self.edits.push(edit);
+        self.cursor += 1;
+        self.trim();
+    }
+    pub fn set_limit(&mut self, limit: Option<usize>) {
+        self.limit = limit;
+        self.trim();
+    }
+    fn trim(&mut self) {
+        let Some(n) = self.limit else {
+            return;
+        };
+        if n >= self.edits.len() {
+            return;
+        }
+        let first = self
+            .cursor
+            .saturating_sub(n.div_ceil(2))
+            .min(self.edits.len() - n);
+        self.edits.truncate(first + n);
+        self.edits.drain(..first);
+        self.cursor -= first;
+    }
+    pub fn undo<T>(&mut self, target: &mut T) -> bool
+    where
+        E: UndoableEdit<T>,
+    {
+        let Some(index) = self.edits[..self.cursor].iter().rposition(E::significant) else {
+            return false;
+        };
+        for edit in self.edits[index..self.cursor].iter().rev() {
+            edit.undo(target);
+        }
+        self.cursor = index;
+        true
+    }
+    pub fn redo<T>(&mut self, target: &mut T) -> bool
+    where
+        E: UndoableEdit<T>,
+    {
+        let Some(index) = self.edits[self.cursor..].iter().position(E::significant) else {
+            return false;
+        };
+        let end = self.cursor + index + 1;
+        for edit in &self.edits[self.cursor..end] {
+            edit.redo(target);
+        }
+        self.cursor = end;
+        true
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DocumentEvent {
+    Insert(usize, usize),
+    Remove(usize, usize),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BadLocation(pub usize);
+
+struct Edit {
+    offset: usize,
+    units: Vec<u16>,
+    insert: bool,
+}
+struct Content {
+    units: Vec<u16>,
+    events: EventListenerList<DocumentEvent>,
+}
+impl Edit {
+    fn apply(&self, content: &mut Content, insert: bool) {
+        let n = self.units.len();
+        if insert {
+            content
+                .units
+                .splice(self.offset..self.offset, self.units.iter().copied());
+            content.events.fire(DocumentEvent::Insert(self.offset, n));
+        } else {
+            content.units.drain(self.offset..self.offset + n);
+            content.events.fire(DocumentEvent::Remove(self.offset, n));
+        }
+    }
+}
+impl UndoableEdit<Content> for Edit {
+    fn undo(&self, c: &mut Content) {
+        self.apply(c, !self.insert);
+    }
+    fn redo(&self, c: &mut Content) {
+        self.apply(c, self.insert);
+    }
+}
+
+/// Java document offsets count UTF-16 code units, including unpaired surrogates.
+pub struct PlainDocument {
+    content: Content,
+    history: UndoManager<Edit>,
+    pub filter_newlines: bool,
+}
+impl Default for PlainDocument {
+    fn default() -> Self {
+        Self {
+            content: Content {
+                units: vec![],
+                events: Default::default(),
+            },
+            history: Default::default(),
+            filter_newlines: false,
+        }
+    }
+}
+impl PlainDocument {
+    pub fn events(&self) -> &EventListenerList<DocumentEvent> {
+        &self.content.events
+    }
+    pub fn text(&self) -> &[u16] {
+        &self.content.units
+    }
+    pub fn line_starts(&self) -> impl Iterator<Item = usize> + '_ {
+        std::iter::once(0).chain(
+            self.text()
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &c)| (c == 10).then_some(i + 1)),
+        )
+    }
+    pub fn insert(&mut self, offset: usize, text: &[u16]) -> Result<(), BadLocation> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        if offset > self.text().len() {
+            return Err(BadLocation(offset));
+        }
+        let mut units = text.to_vec();
+        if self.filter_newlines {
+            for unit in &mut units {
+                if *unit == 10 {
+                    *unit = 32;
+                }
+            }
+        }
+        self.apply(Edit {
+            offset,
+            units,
+            insert: true,
+        });
+        Ok(())
+    }
+    pub fn remove(&mut self, offset: usize, length: usize) -> Result<(), BadLocation> {
+        if length == 0 {
+            return Ok(());
+        }
+        let end = offset.checked_add(length).ok_or(BadLocation(offset))?;
+        let units = self
+            .text()
+            .get(offset..end)
+            .ok_or(BadLocation(offset))?
+            .to_vec();
+        self.apply(Edit {
+            offset,
+            units,
+            insert: false,
+        });
+        Ok(())
+    }
+    fn apply(&mut self, edit: Edit) {
+        edit.redo(&mut self.content);
+        self.history.add(edit);
+    }
+    pub fn undo(&mut self) -> bool {
+        self.history.undo(&mut self.content)
+    }
+    pub fn redo(&mut self) -> bool {
+        self.history.redo(&mut self.content)
+    }
+    pub fn set_history_limit(&mut self, limit: Option<usize>) {
+        self.history.set_limit(limit);
+    }
+}

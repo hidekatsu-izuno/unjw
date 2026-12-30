@@ -86,8 +86,8 @@ fn class_attribute(package: &str, raw: &str) -> String {
 
 fn constraint(node: Node<'_>, ns: &str, package: &str) -> Option<Rule> {
     let name = qualify(package, &node.view().get_attribute("annotation")?);
-    let mut attributes = read_attributes(node, ns, 0)?;
     let standard = name.starts_with("jakarta/validation/constraints/");
+    let mut attributes = read_attributes(node, ns, 0, !standard)?;
     let mut needs_package = false;
     for (key, values) in &mut attributes {
         match key.as_str() {
@@ -116,7 +116,7 @@ fn constraint(node: Node<'_>, ns: &str, package: &str) -> Option<Rule> {
     })
 }
 
-fn read_attributes(node: Node<'_>, ns: &str, depth: usize) -> Option<Attributes> {
+fn read_attributes(node: Node<'_>, ns: &str, depth: usize, custom: bool) -> Option<Attributes> {
     if depth >= 128 {
         return None;
     }
@@ -142,14 +142,24 @@ fn read_attributes(node: Node<'_>, ns: &str, depth: usize) -> Option<Attributes>
             if item.children().any(|n| n.is_element()) {
                 return None;
             }
-            vec![Input::Text(
-                item.view().get_content().unwrap_or_default().to_string(),
-            )]
+            let value = item.view().get_content().unwrap_or_default().to_string();
+            // An empty element represents zero array entries. A <value/>
+            // child, on the other hand, is one explicit empty string.
+            if tag == 3 && custom && value.is_empty() {
+                Vec::new()
+            } else {
+                vec![Input::Text(value)]
+            }
         } else {
             let mut values = vec![];
             for child in elements(item, ns)? {
                 if tag == 3 && child.has_tag_name("annotation") {
-                    values.push(Input::Annotation(read_attributes(child, ns, depth + 1)?));
+                    values.push(Input::Annotation(read_attributes(
+                        child,
+                        ns,
+                        depth + 1,
+                        true,
+                    )?));
                 } else if child.has_tag_name("value") {
                     if child.children().any(|n| n.is_element()) {
                         return None;
@@ -606,6 +616,8 @@ fn flag_input(input: &Input) -> Option<(u8, u8)> {
 }
 
 pub(crate) enum BoundValue<'a> {
+    Array(scalars::Kind, &'a [Input], bool, &'a str),
+    Class(String),
     Pair([i32; 2]),
     Text {
         value: &'a str,
@@ -614,10 +626,28 @@ pub(crate) enum BoundValue<'a> {
     },
 }
 
+type ClassSlots = BTreeMap<String, [i32; 2]>;
+
 impl BoundValue<'_> {
-    fn pack(self, base: usize, text: &mut Vec<u8>) -> Option<[i32; 2]> {
+    fn pack(self, base: usize, text: &mut Vec<u8>, classes: &mut ClassSlots) -> Option<[i32; 2]> {
         let (value, exclusive, flags) = match self {
             Self::Pair(pair) => return Some(pair),
+            Self::Class(name) => {
+                if let Some(pair) = classes.get(&name) {
+                    return Some(*pair);
+                }
+                let pair = BoundValue::Text {
+                    value: &name,
+                    exclusive: false,
+                    flags: &[],
+                }
+                .pack(base, text, classes)?;
+                classes.insert(name, pair);
+                return Some(pair);
+            }
+            Self::Array(kind, values, is_enum, package) => {
+                return scalars::pack_array(kind, values, is_enum, package, classes, base, text);
+            }
             Self::Text {
                 value,
                 exclusive,
@@ -1236,6 +1266,7 @@ impl MappingSet {
         text: &mut Vec<u8>,
     ) -> bool {
         let base = mask.len();
+        let mut classes = ClassSlots::new();
         // A definition applies across beans. Its flag follows the member
         // choices and is keyed by the annotation's binary name.
         let fixed = self.beans.len()
@@ -1378,7 +1409,8 @@ impl MappingSet {
                         };
                         let matched = site.walk(supplied, kinds, partial, |_, i, pair, flag| {
                             if let Some(value) = pair {
-                                let Some([first, second]) = value.pack(base, text) else {
+                                let Some([first, second]) = value.pack(base, text, &mut classes)
+                                else {
                                     complete = false;
                                     return;
                                 };
@@ -1408,6 +1440,22 @@ impl MappingSet {
                 }
             }
             field = end;
+        }
+        // Only class-aware modules read this trailer. Resolve selected names
+        // before publishing the factory without exporting a class catalogue.
+        if !text.is_empty()
+            && kinds
+                .scalars
+                .is_some_and(|s| s.values().any(scalars::Fields::uses_classes))
+        {
+            if (i32::MAX as usize).saturating_sub(base + text.len()) < 4 + classes.len() * 8 {
+                return false;
+            }
+            for &[off, len] in classes.values() {
+                text.extend_from_slice(&off.to_le_bytes());
+                text.extend_from_slice(&len.to_le_bytes());
+            }
+            text.extend_from_slice(&(classes.len() as i32).to_le_bytes());
         }
         field == mask.len() && values.next().is_none()
     }

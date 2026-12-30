@@ -3,6 +3,7 @@
 //! can supply values but cannot choose their interpretation or slot layout.
 use super::*;
 
+pub(crate) const FLAG_ARRAY: &str = "[Ljakarta/validation/constraints/Pattern$Flag;";
 pub const CUSTOM_SCALARS: i32 = 1 << 12;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -15,6 +16,7 @@ pub(crate) enum Kind {
     Double,
     Long,
     Text,
+    Class,
 }
 
 impl Kind {
@@ -28,6 +30,7 @@ impl Kind {
             "F" => Some(Self::Float),
             "D" => Some(Self::Double),
             "J" => Some(Self::Long),
+            "Ljava/lang/Class;" => Some(Self::Class),
             "Ljava/lang/String;" => Some(Self::Text),
             _ => None,
         }
@@ -47,17 +50,18 @@ impl Kind {
             Self::Boolean => i32::from(raw.trim().eq_ignore_ascii_case("true")),
             Self::Int => raw.trim().parse().ok()?,
             Self::Float => crate::java::floating::parse(raw.trim(), false)? as i32,
-            Self::Double | Self::Long | Self::Text => return None,
+            Self::Double | Self::Long | Self::Text | Self::Class => return None,
         })
     }
     fn wide(self) -> bool {
-        matches!(self, Self::Double | Self::Text | Self::Long)
+        matches!(self, Self::Double | Self::Text | Self::Long | Self::Class)
     }
 }
 
 #[derive(Default, PartialEq)]
 pub(crate) struct Fields {
     pub members: BTreeMap<String, Kind>,
+    pub arrays: BTreeMap<String, String>,
     // Enum members use a text slot restricted to the linked constant names.
     pub enums: BTreeMap<String, BTreeSet<String>>,
     // Older catalogues required every named element to be present.
@@ -87,17 +91,24 @@ pub(crate) fn encode(schema: &Scalars) -> String {
         text.push_str(owner);
         for (name, ty) in &fields.members {
             text.push('\t');
-            text.push(match ty {
-                Kind::Byte => 'b',
-                Kind::Short => 'h',
-                Kind::Char => 'c',
-                Kind::Boolean => 'z',
-                Kind::Int => 'i',
-                Kind::Text => 's',
-                Kind::Float => 'f',
-                Kind::Double => 'd',
-                Kind::Long => 'j',
-            });
+            if let Some(desc) = fields.arrays.get(name) {
+                text.push('a');
+                text.push_str(desc);
+                text.push(':');
+            } else {
+                text.push(match ty {
+                    Kind::Byte => 'b',
+                    Kind::Short => 'h',
+                    Kind::Char => 'c',
+                    Kind::Boolean => 'z',
+                    Kind::Int => 'i',
+                    Kind::Class => 'k',
+                    Kind::Text => 's',
+                    Kind::Float => 'f',
+                    Kind::Double => 'd',
+                    Kind::Long => 'j',
+                });
+            }
             text.push_str(name);
             if let Some(names) = fields.enums.get(name) {
                 for constant in names {
@@ -131,13 +142,22 @@ impl MappingSet {
                     return false;
                 };
                 let legacy = matches!(ty, "I" | "Z");
+                let (array, name) = if ty == "a" {
+                    let Some((desc, name)) = name.split_once(':') else {
+                        return false;
+                    };
+                    (Some(desc), name)
+                } else {
+                    (None, name)
+                };
                 let kind = match ty {
                     "b" => Kind::Byte,
                     "h" => Kind::Short,
                     "c" => Kind::Char,
                     "i" | "I" => Kind::Int,
                     "z" | "Z" => Kind::Boolean,
-                    "s" => Kind::Text,
+                    "k" => Kind::Class,
+                    "s" | "a" => Kind::Text,
                     "f" => Kind::Float,
                     "d" => Kind::Double,
                     "j" => Kind::Long,
@@ -153,6 +173,12 @@ impl MappingSet {
                     {
                         return false;
                     }
+                }
+                if let Some(desc) = array {
+                    if array_kind(desc, !constants.is_empty()).is_none() {
+                        return false;
+                    }
+                    entries.arrays.insert(name.to_owned(), desc.to_owned());
                 }
                 if !constants.is_empty() {
                     entries.enums.insert(name.to_owned(), constants);
@@ -180,43 +206,156 @@ impl MappingSet {
     }
 }
 
+fn array_kind(desc: &str, is_enum: bool) -> Option<Kind> {
+    let item = desc.strip_prefix('[')?;
+    if is_enum {
+        let name = item.strip_prefix('L')?.strip_suffix(';')?;
+        return (!name.is_empty() && !matches!(name, "java/lang/String" | "java/lang/Class"))
+            .then_some(Kind::Text);
+    }
+    Kind::descriptor(item)
+}
+
 impl Fields {
-    fn parse<'a>(&self, key: &str, kind: Kind, inputs: &'a [Input]) -> Option<BoundValue<'a>> {
-        let [Input::Text(value)] = inputs else {
+    pub(crate) fn uses_classes(&self) -> bool {
+        self.members.values().any(|k| *k == Kind::Class)
+            || self.arrays.values().any(|d| d == "[Ljava/lang/Class;")
+    }
+}
+
+// Class.getName uses dotted binary names, including in array descriptors.
+pub(crate) fn class_name(package: &str, raw: &str) -> Option<String> {
+    let name = raw.trim();
+    let item = name.trim_start_matches('[');
+    let dims = name.len() - item.len();
+    if dims > 255 {
+        return None;
+    }
+    if dims > 0 && matches!(item, "B" | "C" | "D" | "F" | "I" | "J" | "S" | "Z") {
+        return Some(name.to_owned());
+    }
+    let component = if dims == 0 {
+        item
+    } else {
+        item.strip_prefix('L')?.strip_suffix(';')?
+    };
+    if component.split('.').any(str::is_empty)
+        || component.contains(['/', ';', '[', ']'])
+        || component.contains(char::is_whitespace)
+    {
+        return None;
+    }
+    let binary = class_attribute(package, component);
+    Some(if dims == 0 {
+        binary
+    } else {
+        format!("{}L{binary};", &name[..dims])
+    })
+}
+
+fn parse_one<'a>(kind: Kind, value: &'a str, package: &str) -> Option<BoundValue<'a>> {
+    Some(match kind {
+        Kind::Class => BoundValue::Class(class_name(package, value)?),
+        Kind::Text => BoundValue::Text {
+            value,
+            exclusive: false,
+            flags: &[],
+        },
+        Kind::Long | Kind::Double => {
+            let n = if kind == Kind::Double {
+                crate::java::floating::parse(value.trim(), true)? as i64
+            } else {
+                value.trim().parse::<i64>().ok()?
+            };
+            BoundValue::Pair([n as i32, (n >> 32) as i32])
+        }
+        _ => BoundValue::Pair([kind.narrow(value)?, 0]),
+    })
+}
+
+// Each array has one fixed slot (absolute offset, length). Keep its words
+// contiguous so the Wasm loop can read them with the scalar accessors.
+pub(super) fn pack_array(
+    kind: Kind,
+    inputs: &[Input],
+    is_enum: bool,
+    package: &str,
+    classes: &mut ClassSlots,
+    base: usize,
+    data: &mut Vec<u8>,
+) -> Option<[i32; 2]> {
+    let start = data.len();
+    let width = if kind.wide() { 8 } else { 4 };
+    let end = start.checked_add(inputs.len().checked_mul(width)?)?;
+    i32::try_from(base.checked_add(end)?).ok()?;
+    data.resize(end, 0);
+    for (i, input) in inputs.iter().enumerate() {
+        let Input::Text(value) = input else {
             return None;
         };
-        let mut value = value.as_str();
-        if let Some(constants) = self.enums.get(key) {
+        let value = if is_enum { value.trim() } else { value };
+        let [lo, hi] = parse_one(kind, value, package)?.pack(base, data, classes)?;
+        let at = start + i * width;
+        data[at..at + 4].copy_from_slice(&lo.to_le_bytes());
+        if width == 8 {
+            data[at + 4..at + 8].copy_from_slice(&hi.to_le_bytes());
+        }
+    }
+    Some([(base + start) as i32, inputs.len() as i32])
+}
+
+impl Fields {
+    fn parse<'a>(
+        &self,
+        key: &str,
+        kind: Kind,
+        inputs: &'a [Input],
+        package: &'a str,
+    ) -> Option<BoundValue<'a>> {
+        let names = self.enums.get(key);
+        if let Some(desc) = self.arrays.get(key) {
+            let item = array_kind(desc, names.is_some())?;
+            for input in inputs {
+                let Input::Text(value) = input else {
+                    return None;
+                };
+                let value = if let Some(names) = names {
+                    if !names.contains(value.trim()) {
+                        return None;
+                    }
+                    value.trim()
+                } else {
+                    value.as_str()
+                };
+                parse_one(item, value, package)?;
+            }
+            // Reuse the ordered ordinals and bit mask of a direct Pattern
+            // declaration. The empty string takes no space in the tail.
+            if desc == FLAG_ARRAY {
+                return Some(BoundValue::Text {value:"",exclusive:false,flags:inputs});
+            }
+            return Some(BoundValue::Array(item, inputs, names.is_some(), package));
+        }
+        let mut value = match inputs {
+            [] => "",
+            [Input::Text(value)] => value.as_str(),
+            _ => return None,
+        };
+        if let Some(names) = names {
             value = value.trim();
-            if !constants.contains(value) {
+            if !names.contains(value) {
                 return None;
             }
         }
-        Some(match kind {
-            Kind::Text => BoundValue::Text {
-                value,
-                exclusive: false,
-                flags: &[],
-            },
-            Kind::Long | Kind::Double => {
-                let n = if kind == Kind::Double {
-                    crate::java::floating::parse(value.trim(), true)? as i64
-                } else {
-                    value.trim().parse::<i64>().ok()?
-                };
-                BoundValue::Pair([n as i32, (n >> 32) as i32])
-            }
-            _ => BoundValue::Pair([kind.narrow(value)?, 0]),
-        })
+        parse_one(kind, value, package)
     }
-
     // Matching and combining candidates only need validity. Defer layout
     // and allocation until a selected rule needs its packed values.
     pub(super) fn accepts(&self, rule: &Rule) -> bool {
         let mut found = 0;
         for (name, input) in &rule.attributes {
             if let Some(kind) = self.members.get(name) {
-                if self.parse(name, *kind, input).is_none() {
+                if self.parse(name, *kind, input, &rule.package).is_none() {
                     return false;
                 }
                 found += 1;
@@ -240,7 +379,7 @@ impl Rule {
         let capacity = slots.last()?.2 / 8 + 1;
         let mut pairs = Vec::with_capacity(capacity);
         for (key, kind, offset) in slots {
-            let value = fields.parse(key, kind, self.attributes.get(key)?)?;
+            let value = fields.parse(key, kind, self.attributes.get(key)?, &self.package)?;
             if offset % 8 == 0 {
                 pairs.push(value);
             } else {
@@ -273,6 +412,32 @@ mod tests {
         );
         assert!(set.append(xml.as_bytes()));
         set
+    }
+
+    #[test]
+    fn class_names_and_factory_references() {
+        assert_eq!(
+            class_name("a/b", " Outer$Inner ").as_deref(),
+            Some("a.b.Outer$Inner")
+        );
+        assert_eq!(class_name("a/b", "[[I").as_deref(), Some("[[I"));
+        assert_eq!(
+            class_name("a/b", "[Ljava.lang.String;").as_deref(),
+            Some("[Ljava.lang.String;")
+        );
+        for bad in ["", "[", "[V", "int[]", "[Ljava/lang/String;", "a..B", "[L;"] {
+            assert!(class_name("pkg", bad).is_none());
+        }
+        let mut linked = document("java.lang.Object", "true", "java.lang.Object");
+        let input = document("example.Row", "true", "example.Row");
+        assert!(linked.set_scalar_schema(b"example/Rule\ta[Ljava/lang/Class;:label\tklimit\n"));
+        let mut text = Vec::new();
+        let mut mask = [0; 18];
+        assert!(linked.select_factory(&input, &mut mask, CUSTOM_SCALARS | 4, &mut text));
+        assert_eq!(&text[..8], &mask[10..]);
+        assert_eq!(&text[8..19], b"example.Row");
+        assert_eq!(&text[19..27], &mask[10..]);
+        assert_eq!(&text[27..], &1i32.to_le_bytes());
     }
 
     #[test]
@@ -364,6 +529,65 @@ mod tests {
     }
 
     #[test]
+    fn array_slots_keep_lengths_and_order_independent_of_the_template() {
+        let schema = b"example/Rule\tzactive\ta[Ljava/lang/String;:label\ta[I:limit\n";
+        let mut linked = document("0", "false", "");
+        assert!(linked.set_scalar_schema(schema));
+        assert_eq!(encode(&linked.scalars).as_bytes(), schema);
+        let features = CUSTOM_SCALARS | 4;
+        let mut mask = [0; 26];
+        let mut data = vec![];
+        let input = document(
+            "<value>3</value><value>-4</value><value>3</value>",
+            "true",
+            "<value>abc</value><value>字</value>",
+        );
+        assert!(linked.select_factory(&input, &mut mask, features, &mut data));
+        assert_eq!(&mask[10..18], &[26, 0, 0, 0, 2, 0, 0, 0]);
+        assert_eq!(&mask[18..26], &[48, 0, 0, 0, 3, 0, 0, 0]);
+        assert_eq!(
+            &data[..16],
+            &[42, 0, 0, 0, 3, 0, 0, 0, 45, 0, 0, 0, 3, 0, 0, 0]
+        );
+        assert_eq!(&data[16..22], "abc字".as_bytes());
+        assert_eq!(&data[22..], &[3, 0, 0, 0, 252, 255, 255, 255, 3, 0, 0, 0]);
+        let bad = document("<value>3</value><value>2147483648</value>", "true", "x");
+        assert!(!linked.select_factory(&bad, &mut [0; 26], features, &mut data));
+    }
+
+    #[test]
+    fn empty_array_and_single_empty_string_use_distinct_lengths() {
+        let mut linked = document("0", "true", "");
+        assert!(linked.set_scalar_schema(b"example/Rule\ta[Ljava/lang/String;:label\n"));
+        for (raw, n) in [("", 0i32), ("<value/>", 1), ("<value></value><value/>", 2)] {
+            let mut mask = [0; 10];
+            let mut data = vec![];
+            assert!(linked.select_factory(
+                &document("0", "true", raw),
+                &mut mask,
+                CUSTOM_SCALARS | 4,
+                &mut data
+            ));
+            assert_eq!(&mask[6..], &n.to_le_bytes());
+            assert_eq!(data.len(), 8 * n as usize);
+        }
+    }
+
+    #[test]
+    fn enum_arrays_validate_every_name() {
+        let mut linked = document("0", "false", "BLUE");
+        assert!(linked.set_scalar_schema(b"example/Rule\ta[Lexample/Mode;:label|BLUE|RED\n"));
+        for (name, ok) in [("RED", true), ("BLUE", true), ("Blue", false)] {
+            let value = format!("<value>BLUE</value><value>{name}</value>");
+            let input = document("0", "false", &value);
+            assert_eq!(
+                linked.select_factory(&input, &mut [0; 10], CUSTOM_SCALARS | 4, &mut vec![]),
+                ok
+            );
+        }
+    }
+
+    #[test]
     fn java_floating_literals_preserve_ieee_bits() {
         let mut linked = document("0", "false", "0");
         assert!(linked.set_scalar_schema(b"example/Rule\tzactive\tflabel\tdlimit\n"));
@@ -418,6 +642,9 @@ mod tests {
             "example/R\tIx\tZx",
             "example/R\tIx\tIy\tIz",
             "example/R\tSa",
+            "example/R\ta[[I:num",
+            "example/R\ta[Lexample/Mode;:item",
+            "example/R\ta[I:num|ONE",
             "example/R\tsa|ONE|ONE",
             "example/R\tsa|",
             "example/R\tia|ONE",

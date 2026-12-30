@@ -472,14 +472,14 @@ pub(super) fn default_targets<R: Read + Seek>(
 
 fn emit_limit<R: Read + Seek>(
     a: &index::Rule,
-    delta: i32,
+    key: &str,
     default: i32,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    if let Some(offset) = a.bound_offset {
+    if let Some(offset) = a.limit_offset(key) {
         index::descriptor_context(B(Engine), l, c)?;
-        index::integer_value(offset + delta, default, l, c)?;
+        index::integer_value(offset, default, l, c)?;
     } else {
         c.push(W::I32Const(default));
     }
@@ -556,6 +556,29 @@ pub(super) fn emit<R: Read + Seek>(
     if !supported {
         throw(B(UnexpectedType), l, c);
         return Ok((template, messages::Text::default()));
+    }
+    if a.custom_offsets.is_some() && matches!(kind, "Size" | "Digits") {
+        // A parent constraint can supply arbitrary ints. Check the final
+        // range, including defaults, before accepting even a null value.
+        if kind == "Size" {
+            emit_limit(a, "min", min, l, c)?;
+            c.extend([
+                W::LocalTee(INDEX),
+                W::I32Const(0),
+                W::I32LtS,
+                W::LocalGet(INDEX),
+            ]);
+            emit_limit(a, "max", max, l, c)?;
+            c.push(W::I32GtS);
+        } else {
+            for key in ["integer", "fraction"] {
+                emit_limit(a, key, integer(a, key, 0), l, c)?;
+                c.extend([W::I32Const(0), W::I32LtS]);
+            }
+        }
+        c.extend([W::I32Or, W::If(EMPTY)]);
+        throw(ERROR, l, c);
+        c.push(W::End);
     }
     c.extend([
         W::LocalGet(CURRENT),
@@ -703,9 +726,9 @@ pub(super) fn emit<R: Read + Seek>(
                 c.extend([W::I32Const(0), W::I32GtS]);
             } else {
                 c.push(W::LocalTee(INDEX));
-                emit_limit(a, 0, min, l, c)?;
+                emit_limit(a, "min", min, l, c)?;
                 c.extend([W::I32GeS, W::LocalGet(INDEX)]);
-                emit_limit(a, 4, max, l, c)?;
+                emit_limit(a, "max", max, l, c)?;
                 c.extend([W::I32LeS, W::I32And]);
             }
         }
@@ -741,9 +764,9 @@ pub(super) fn emit<R: Read + Seek>(
                 W::LocalTee(INDEX),
                 W::I32Sub,
             ]);
-            emit_limit(a, 0, integer(a, "integer", 0), l, c)?;
+            emit_limit(a, "integer", integer(a, "integer", 0), l, c)?;
             c.extend([W::I32LeS, W::LocalGet(INDEX)]);
-            emit_limit(a, 4, integer(a, "fraction", 0), l, c)?;
+            emit_limit(a, "fraction", integer(a, "fraction", 0), l, c)?;
             c.extend([W::I32LeS, W::I32And]);
         }
         _ => {
@@ -770,7 +793,7 @@ pub(super) fn emit<R: Read + Seek>(
                     decimal(None, l, c)?;
                 }
                 if kind.starts_with("Decimal") {
-                    if let Some(offset) = a.bound_offset {
+                    if let Some(offset) = a.limit_offset("value") {
                         index::descriptor_context(B(Engine), l, c)?;
                         index::text_value(offset, &bound, l, c)?;
                     } else {
@@ -799,7 +822,7 @@ pub(super) fn emit<R: Read + Seek>(
                     "(Ljava/math/BigDecimal;)I",
                     l,
                 )?));
-                if let Some(offset) = a.bound_offset.filter(|_| kind.starts_with("Decimal")) {
+                if let Some(offset) = a.limit_offset("inclusive").filter(|_| kind.starts_with("Decimal")) {
                     // For an integral comparison result, cmp > -inclusive
                     // and cmp < inclusive also cover equality without a branch.
                     let minimum = kind == "DecimalMin";
@@ -807,7 +830,11 @@ pub(super) fn emit<R: Read + Seek>(
                         c.push(W::I32Const(0));
                     }
                     index::descriptor_context(B(Engine), l, c)?;
-                    index::inclusive_value(offset, inclusive, l, c)?;
+                    if a.custom_offsets.is_some() {
+                        index::integer_value(offset, i32::from(inclusive), l, c)?;
+                    } else {
+                        index::inclusive_value(offset, inclusive, l, c)?;
+                    }
                     if minimum {
                         c.extend([W::I32Sub, W::I32GtS]);
                     } else {

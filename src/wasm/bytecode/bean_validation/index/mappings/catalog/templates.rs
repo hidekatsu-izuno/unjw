@@ -208,6 +208,10 @@ fn placeholder(prefix: &str, suffix: &str) -> Option<&'static str> {
 }
 
 fn element_key<'a>(prefix: &'a str, suffix: &str) -> Option<&'a str> {
+    member_key(prefix, suffix, false)
+}
+
+fn member_key<'a>(prefix: &'a str, suffix: &str, array: bool) -> Option<&'a str> {
     let nested = suffix.trim_start().starts_with("</value>");
     let (element, single) = if nested {
         let (_, child) = prefix
@@ -244,7 +248,7 @@ fn element_key<'a>(prefix: &'a str, suffix: &str) -> Option<&'a str> {
         .trim_matches(['"', '\'']);
     // A scalar can use either text or exactly one nested value.
     // Only the flags array can have earlier or later siblings.
-    if !single && key != "flags" {
+    if !single && !array && key != "flags" {
         return None;
     }
     Some(key)
@@ -421,7 +425,7 @@ pub(super) fn expand_declaration<R: Read + Seek>(
         {
             expand_member(&format!("{prefix}{suffix}"), prefix.len(), out, l);
         } else if let Some((prefix, suffix)) = xml.split_once('\u{1}')
-            && element_key(&local_tags(prefix), &local_tags(suffix)).is_some()
+            && member_key(&local_tags(prefix), &local_tags(suffix), true).is_some()
         {
             finite::expand_member(xml, out, l, scalars);
         } else {

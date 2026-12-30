@@ -17,6 +17,7 @@ const CHECK_VALUE: &str = "(Ljava/lang/Object;Ljakarta/validation/ConstraintVali
 
 mod comparison;
 mod composition;
+pub(super) use composition::supports_xml_overrides;
 pub(super) use comparison::Condition;
 pub(super) mod generics;
 pub(super) mod metadata;
@@ -33,7 +34,7 @@ pub(super) enum Selection {
 
 #[derive(Default)]
 pub(super) struct Registry {
-    pub(super) xml_enums: BTreeMap<String, std::collections::BTreeSet<String>>,
+    pub(super) xml_fields: BTreeMap<String, index::XmlFields>,
     definitions: BTreeMap<String, Definition>,
     direct_slots: BTreeMap<String, usize>,
     overridden: BTreeMap<String, std::collections::BTreeSet<usize>>,
@@ -853,12 +854,22 @@ pub(super) fn message(
 }
 
 pub(super) fn parameters(
-    a: &RuntimeAnnotation,
+    a: &index::Rule,
     release: u16,
 ) -> impl Iterator<Item = (&str, String)> + '_ {
     a.elements.iter().filter_map(move |(name, value)| {
         if name == "message" {
             return None;
+        }
+        // Class values are rendered by Class.toString on the resolved
+        // mirror. A placeholder only supplies the name for template binding.
+        if a.custom_offsets
+            .as_ref()
+            .is_some_and(|slots| slots.contains_key(name))
+            && (matches!(value, A::Class(_))
+                || matches!(value,A::Array(v) if matches!(v.first(),Some(A::Class(_)))))
+        {
+            return Some((name.as_str(), String::new()));
         }
         Some((name.as_str(), attribute_text(value, release)?))
     })

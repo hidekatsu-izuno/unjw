@@ -6,7 +6,7 @@ use crate::wasm::validation_xml::mappings::{qualify, scalars::Kind};
 
 fn slot(prefix: &str, suffix: &str) -> Option<(usize, String, String)> {
     let prefix = local_tags(prefix);
-    let key = element_key(&prefix, &local_tags(suffix))?;
+    let key = member_key(&prefix, &local_tags(suffix), true)?;
     let name = annotation_name(&prefix)?;
     let package = prefix
         .split_once("<default-package>")
@@ -40,16 +40,27 @@ fn values<R: Read + Seek>(
         .find(|m| m.name == key)?
         .descriptor
         .strip_prefix("()")?;
-    let plain = !owner.starts_with("jakarta/validation/")
+    let dynamic = !owner.starts_with("jakarta/validation/")
         && !matches!(key, "message" | "groups" | "payload")
-        && annotation
+        && (annotation
             .runtime_annotations(|d| {
                 !d.starts_with("Ljava/lang/annotation/") && d != "Ljakarta/validation/Constraint;"
             })
             .ok()?
-            .is_empty();
+            .is_empty()
+            || crate::wasm::bytecode::bean_validation::custom::supports_xml_overrides(
+                &annotation,
+                l,
+            )?);
+    let desc = ty;
+    let ty = ty.strip_prefix('[').unwrap_or(ty);
+    if desc != ty && !dynamic {
+        return None;
+    }
     let kind = Kind::descriptor(ty);
-    let constants = if kind.is_none() {
+    let constants = if desc == crate::wasm::validation_xml::mappings::scalars::FLAG_ARRAY {
+        Some(crate::wasm::validation_xml::mappings::PATTERN_FLAGS.iter().map(|s|s.to_string()).collect())
+    } else if kind.is_none() {
         let class = l
             .classes
             .bean_file(ty.strip_prefix('L')?.strip_suffix(';')?)?;
@@ -69,19 +80,19 @@ fn values<R: Read + Seek>(
     } else {
         None
     };
-    // Direct constraints can select each enum independently. Composed
-    // constraints still need separate candidates for their overrides.
-    if plain {
+    // Select each attribute independently when all affected validators
+    // and composing descriptors can read the same slots.
+    if dynamic {
         let fields = scalars.entry(owner.into()).or_insert_with(|| {
             let members = annotation
                 .methods
                 .iter()
                 .filter(|m| m.access & (STATIC | SYNTHETIC) == 0 && m.name != "message")
                 .filter_map(|m| {
-                    Some((
-                        m.name.clone(),
-                        Kind::descriptor(m.descriptor.strip_prefix("()")?)?,
-                    ))
+                    let kind = Kind::descriptor(m.descriptor.strip_prefix("()")?)?;
+                    // Avoid linking dynamic class lookup just because an
+                    // unrelated member has a Class-valued default.
+                    (kind != Kind::Class).then(|| (m.name.clone(), kind))
                 })
                 .collect();
             crate::wasm::validation_xml::mappings::scalars::Fields {
@@ -89,6 +100,12 @@ fn values<R: Read + Seek>(
                 ..Default::default()
             }
         });
+        if desc != ty {
+            fields.arrays.insert(key.into(), desc.into());
+            fields.members.insert(key.into(), Kind::Text);
+        } else if kind == Some(Kind::Class) {
+            fields.members.insert(key.into(), Kind::Class);
+        }
         if let Some(names) = constants {
             let first = names.first()?.clone();
             fields.members.insert(key.into(), Kind::Text);
@@ -108,6 +125,7 @@ fn values<R: Read + Seek>(
                 | Kind::Byte
                 | Kind::Short
                 | Kind::Char => "0",
+                Kind::Class => "java.lang.Object",
                 Kind::Text => "",
             }
             .to_owned(),
@@ -203,12 +221,15 @@ mod tests {
             ))
         );
         assert!(slot(&format!("{start}<v:annotation>{key}"), tail).is_none());
-        assert!(
+        // The annotation return type distinguishes arrays from scalars.
+        assert_eq!(
             slot(
                 &format!("{start}{key}"),
                 "</v:value><v:value>B</v:value></v:element>"
             )
-            .is_none()
+            .unwrap()
+            .2,
+            "mode"
         );
     }
 

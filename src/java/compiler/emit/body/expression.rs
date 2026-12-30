@@ -282,7 +282,19 @@ impl BodyEmitter<'_, '_, '_> {
             self.expression_inner(get, &expression.kind, target_type)
         };
         self.expression_depth -= 1;
-        result
+        let mut value = result?;
+        if self.class.positions.is_some() {
+            use super::super::ranges::{ASSIGNMENT, CREATE, INVOKE};
+            let flags = match expression.kind {
+                ExprKind::Assign { .. } => ASSIGNMENT,
+                ExprKind::Call { .. } => INVOKE,
+                ExprKind::NewArray { .. } | ExprKind::NewObject { .. } => CREATE,
+                _ => return Ok(value),
+            };
+            let end = value.code.position();
+            value.code.mark_range(self.class.positions, expression.span, 0..end, flags);
+        }
+        Ok(value)
     }
 
     fn expression_inner(

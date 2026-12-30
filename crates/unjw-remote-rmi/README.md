@@ -3,10 +3,11 @@
 Enable `remote-rmi` both when converting the application and when running
 the resulting Wasm. Default builds omit the crate and its host import.
 The Rust implementation handles JRMP negotiation, method dispatch, stubs
-and connection leases. Compile the [guest binding](java/unjw/management/RemoteJmxServer.java)
-with the application. It keeps the sockets under guest network policy and
-uses the application's Java object streams, TLS context, authenticator and
-MBean server. The binding requires unjw and cannot run on a stock JVM.
+and connection leases. It also assigns peer slots, schedules each accept
+round and checks the object input limits.
+The [Rust adapter](../../src/wasm/bytecode/link/remote_rmi.rs) links guest
+sockets, object streams, TLS, authentication and MBean calls. Network
+access follows the same policy as the rest of the guest application.
 
 From the checkout root, build and test with an OpenJDK client.
 
@@ -17,12 +18,15 @@ tools/low-load bash tests/compare-optional-java.sh remote-rmi
 tools/low-load bash tests/compare-management-services.sh
 ```
 
-To package an application with the feature enabled, include the binding in the same compilation as
-the entry point. For example, the test application uses the following sources.
+For Java compilation, put the [API signatures](src/api.rs) on the
+compilation class path only. The example below writes a declaration with
+no executable code. Package only the application classes. The linker
+provides the endpoint when the feature is enabled.
 
 ```sh
-tools/low-load javac --release 11 -d target/java/rmi-app \
-    crates/unjw-remote-rmi/java/unjw/management/RemoteJmxServer.java \
+tools/low-load rustc --edition 2024 crates/unjw-remote-rmi/examples/javac-api.rs -o target/javac-rmi-api
+tools/low-load target/javac-rmi-api target/java/rmi-api
+tools/low-load javac --release 11 -cp target/java/rmi-api -d target/java/rmi-app \
     tests/fixtures/OptionalJmxServer.java tests/fixtures/SslRmiHandshakeProbe.java
 tools/low-load jar cfe target/java/rmi-app.jar OptionalJmxServer -C target/java/rmi-app .
 tools/low-load target/debug/unjw wasm --java-version 25 target/java/rmi-app.jar -o target/java/rmi-app.wasm

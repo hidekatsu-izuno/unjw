@@ -1,5 +1,5 @@
 use crate::wasm::{
-    archive_runtime::floating_text_for_release,
+    archive_runtime::append_annotation_primitive,
     bytecode::{
         builder::TextBuilder, exceptions::PAYLOAD, resource::class_type::linked_canonical_name,
         standard,
@@ -142,51 +142,17 @@ impl Instances {
                     text.count += 1;
                     continue;
                 }
-                if element.descriptor == "Ljava/lang/String;" {
-                    text.flush(linker);
-                    text.parts.push(W::LocalGet(*slot));
-                    if release != 8 {
-                        let string = linker.runtime_string();
-                        let chars = linker.classes.load("[C")?;
-                        text.parts.extend(standard::backing(string, chars));
-                        text.parts.extend([
-                            W::I32Const(i32::from(release)),
-                            W::Call(
-                                linker
-                                    .import(crate::wasm::archive_runtime::Import::ValidationQuote),
-                            ),
-                            W::RefCastNonNull(HeapType::Concrete(chars)),
-                            W::StructNew(string),
-                        ]);
-                    }
-                    if let Some(concat) = text.concat {
-                        text.parts.push(W::Call(concat));
-                    }
-                    text.count += 1;
-                    continue;
-                }
                 text.flush(linker);
-                text.parts.extend([
-                    W::LocalGet(*slot),
-                    W::Call(crate::wasm::bytecode::instant::static_call(
-                        0,
-                        Builtin::String,
-                        "valueOf",
-                        match element.descriptor.as_str() {
-                            "J" => "(J)Ljava/lang/String;",
-                            "Z" => "(Z)Ljava/lang/String;",
-                            _ => "(I)Ljava/lang/String;",
-                        },
-                        linker,
-                    )?),
-                ]);
+                literal(
+                    &element.descriptor,
+                    [W::LocalGet(*slot)],
+                    linker,
+                    &mut text.parts,
+                )?;
                 if let Some(concat) = text.concat {
                     text.parts.push(W::Call(concat));
                 }
                 text.count += 1;
-                if element.descriptor == "J" && release >= 17 {
-                    text.push("L");
-                }
                 continue;
             }
             let value = annotation
@@ -211,22 +177,19 @@ impl Instances {
         let release = linker.classes.target_release();
         match value {
             Integer(value) => text.push(&value.to_string()),
-            Narrow(b'B', value) if release >= 17 => {
-                text.push(&format!("(byte)0x{:02x}", *value as u8));
+            Narrow(kind @ (b'B' | b'C'), value) => {
+                append_annotation_primitive(&mut text.chars, i64::from(*value), *kind, release)
             }
-            Narrow(b'C', value) => quoted(text, &[*value as u16], b'\'', release),
-            Narrow(b'B', value) => text.push(&(*value as i8).to_string()),
             Narrow(b'S', value) => text.push(&(*value as i16).to_string()),
             Narrow(_, _) => bail!("invalid narrow annotation value"),
             Boolean(value) => text.push(if *value { "true" } else { "false" }),
-            Long(value) => {
-                text.push(&value.to_string());
-                if release >= 17 || release == 11 && i32::try_from(*value).is_err() {
-                    text.push("L");
-                }
+            Long(value) => append_annotation_primitive(&mut text.chars, *value, b'J', release),
+            Float(bits) => {
+                append_annotation_primitive(&mut text.chars, i64::from(*bits), b'F', release)
             }
-            Float(bits) => floating(text, i64::from(*bits), false, release),
-            Double(bits) => floating(text, *bits as i64, true, release),
+            Double(bits) => {
+                append_annotation_primitive(&mut text.chars, *bits as i64, b'D', release)
+            }
             String(units) => quoted(text, units, b'"', release),
             Class(descriptor) => text.push(&class_literal(descriptor, linker)?),
             Enum { descriptor, name } => {
@@ -399,26 +362,6 @@ fn class_literal<R: Read + Seek>(descriptor: &str, linker: &mut Linker<R>) -> Re
     }
 }
 
-fn floating(text: &mut Text, bits: i64, double: bool, release: u16) {
-    let value = if double {
-        f64::from_bits(bits as u64)
-    } else {
-        f32::from_bits(bits as u32).into()
-    };
-    if release == 8 || value.is_finite() {
-        text.push(&floating_text_for_release(bits, double, release));
-        if release != 8 && !double {
-            text.push("f");
-        }
-    } else {
-        if value.is_sign_negative() && !value.is_nan() {
-            text.push("-");
-        }
-        text.push(if value.is_nan() { "0.0" } else { "1.0" });
-        text.push(if double { "/0.0" } else { "f/0.0f" });
-    }
-}
-
 fn quoted(text: &mut Text, units: &[u16], delimiter: u8, release: u16) {
     crate::wasm::archive_runtime::append_annotation_literal(
         &mut text.chars,
@@ -426,4 +369,114 @@ fn quoted(text: &mut Text, units: &[u16], delimiter: u8, release: u16) {
         delimiter,
         release,
     );
+}
+
+// The same Java literal syntax is used by scalar attributes and array items.
+pub(in crate::wasm::bytecode) fn literal<R: Read + Seek>(
+    desc: &str,
+    load: impl IntoIterator<Item = W<'static>>,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let release = linker.classes.target_release();
+    if desc.starts_with('[') {
+        code.extend(load);
+        code.extend([
+            W::I32Const(linker.classes.load(desc)? as i32),
+            W::Call(crate::wasm::bytecode::bean_validation::array_literal(
+                linker,
+            )?),
+        ]);
+    } else if desc == "Ljava/lang/String;" {
+        code.extend(load);
+        if release != 8 {
+            let string = linker.runtime_string();
+            let chars = linker.classes.load("[C")?;
+            code.extend(standard::backing(string, chars));
+            code.extend([
+                W::I32Const(i32::from(release)),
+                W::Call(linker.import(crate::wasm::archive_runtime::Import::ValidationQuote)),
+                W::RefCastNonNull(HeapType::Concrete(chars)),
+                W::StructNew(string),
+            ]);
+        }
+    } else if desc == "Ljava/lang/Class;" {
+        if release >= 21 {
+            code.push(W::Block(wasm_encoder::BlockType::Result(PAYLOAD)));
+        }
+        code.extend(load);
+        if release == 8 {
+            code.push(W::Call(linker.object_to_string()?));
+        } else {
+            let method = if release >= 21 {
+                "getCanonicalName"
+            } else {
+                "getTypeName"
+            };
+            code.push(W::Call(virtual_call(
+                Builtin::Class,
+                method,
+                "()Ljava/lang/String;",
+                linker,
+            )?));
+            if release >= 21 {
+                code.extend([
+                    W::BrOnNonNull(0),
+                    W::Call(crate::wasm::bytecode::concat::word(
+                        "<no canonical name>",
+                        linker,
+                    )),
+                    W::End,
+                ]);
+            }
+            code.extend([
+                W::Call(crate::wasm::bytecode::concat::word(".class", linker)),
+                W::Call(linker.concatenate_strings(2)),
+            ]);
+        }
+    } else if desc.starts_with('L') {
+        code.extend(load);
+        if release >= 21 {
+            code.push(W::Call(virtual_call(
+                Builtin::Enum,
+                "name",
+                "()Ljava/lang/String;",
+                linker,
+            )?));
+        }
+    } else if matches!(desc, "C" | "F" | "D" | "J") || desc == "B" && release >= 17 {
+        let chars = linker.classes.load("[C")?;
+        code.push(W::ArrayNewFixed {
+            array_type_index: chars,
+            array_size: 0,
+        });
+        code.extend(load);
+        match desc {
+            "F" => code.extend([W::I32ReinterpretF32, W::I64ExtendI32U]),
+            "D" => code.push(W::I64ReinterpretF64),
+            "J" => (),
+            _ => code.push(W::I64ExtendI32S),
+        }
+        code.extend([
+            W::I32Const(i32::from(desc.as_bytes()[0])),
+            W::I32Const(i32::from(release)),
+            W::Call(linker.import(crate::wasm::archive_runtime::Import::ValidationLiteral)),
+            W::RefCastNonNull(HeapType::Concrete(chars)),
+            W::StructNew(linker.runtime_string()),
+        ]);
+    } else {
+        code.extend(load);
+        code.push(W::Call(crate::wasm::bytecode::instant::static_call(
+            0,
+            Builtin::String,
+            "valueOf",
+            if desc == "Z" {
+                "(Z)Ljava/lang/String;"
+            } else {
+                "(I)Ljava/lang/String;"
+            },
+            linker,
+        )?));
+    }
+    Ok(())
 }

@@ -183,6 +183,7 @@ pub(super) struct BinaryAnnotation {
 }
 
 pub(super) struct BinaryMethod {
+    pub deprecated: bool,
     pub name: String,
     pub descriptor: String,
     pub access: u16,
@@ -304,6 +305,7 @@ impl BinaryType {
                     })
                     .and_then(signature::method);
                     BinaryMethod {
+                        deprecated: false,
                         exceptions: crate::wasm::platform_method_exceptions(
                             class.name,
                             &method.name,
@@ -609,6 +611,15 @@ impl ClassPath {
         namespace.sources.entry(name).or_insert(index);
     }
 
+    /// A documentation link can request a source just like a type in code.
+    pub fn resolve_documented_type(&self, module: &str, name: &str) -> bool {
+        if self.top_level(module, name).is_some() {
+            return true;
+        }
+        self.namespaces.get(module).is_some_and(|ns| ns.sources.contains_key(name))
+            || self.namespaces.values().any(|ns| ns.top_level.contains_key(name))
+    }
+
     pub fn take_source_requests(&mut self) -> Vec<usize> {
         let requested = std::mem::take(self.requested_sources.get_mut().unwrap());
         if !requested.is_empty() {
@@ -670,6 +681,7 @@ impl ClassPath {
     }
 
     fn summarize(file: ClassFile, module: &str) -> Result<(Option<String>, BinaryType)> {
+        let deprecated = file.annotated_members("Ljava/lang/Deprecated;")?;
         let annotation = if file.access & ANNOTATION != 0 {
             let mut defaults = std::collections::BTreeMap::new();
             for method in &file.methods {
@@ -749,6 +761,9 @@ impl ClassPath {
                     .methods
                     .into_iter()
                     .map(|method| BinaryMethod {
+                        deprecated: deprecated.iter().any(|item| {
+                            item.name == method.name && item.descriptor == method.descriptor
+                        }),
                         exceptions: method.exceptions,
                         name: method.name,
                         descriptor: method.descriptor,

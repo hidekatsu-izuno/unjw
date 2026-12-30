@@ -392,7 +392,7 @@ impl Method {
             Self::Parse => parse(class, linker, &mut code)?,
             Self::From => {
                 super::zoned_date_time::instant_from(class, linker, &mut code)?;
-                Vec::new()
+                vec![PAYLOAD, PAYLOAD]
             }
             Self::Field(slot) => {
                 field(class, slot, 0, &mut code);

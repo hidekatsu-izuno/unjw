@@ -186,6 +186,16 @@ pub(super) fn apply<R: Read + Seek>(class: u32, linker: &mut Linker<R>) -> Resul
         } else if builtin == platform::DESIGN_METRICS && name != "font" {
             apply_design_metrics(class, name, linker, &mut code);
         } else if let Some(slot) = platform::slot(builtin, name) {
+            if builtin == Builtin::Collections(Collection::Random) && name == "seed" {
+                code.extend([
+                    W::LocalGet(PRIMITIVE),
+                    W::I64Const(0),
+                    W::I64LtS,
+                    W::If(BlockType::Empty),
+                ]);
+                fail(CORRUPTED, "Random: invalid seed", linker, &mut code);
+                code.push(W::End);
+            }
             if builtin == Builtin::Concurrent(Concurrent::AtomicReferenceArray) {
                 let array = linker.classes.load(OBJECT_ARRAY)?;
                 code.push(W::LocalGet(VALUE));

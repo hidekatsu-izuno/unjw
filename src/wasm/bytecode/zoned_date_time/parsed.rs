@@ -6,6 +6,7 @@ use wasm_encoder::RefType;
 
 mod custom_fields;
 mod queries;
+mod text;
 mod zoned;
 pub(in crate::wasm::bytecode) use queries::{chrono_local_query, default_query};
 
@@ -34,6 +35,7 @@ pub(in crate::wasm::bytecode) enum Access {
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {
+    Text,
     Parse(bool),
     Access(Class, Access),
     SupportsUnit(Class),
@@ -54,6 +56,7 @@ impl Method {
             Self::Parse(false),
         (Formatter, "parse", "(Ljava/lang/CharSequence;Ljava/time/temporal/TemporalQuery;)Ljava/lang/Object;") =>
             Self::Parse(true),
+        (Parsed, "toString", GET_ID) => Self::Text,
         (Parsed | Zoned | OffsetDateTime | OffsetTime | ZoneOffset, "isSupported", SUPPORTS) => Self::Access(class,Access::Supports),
         (Parsed | Zoned | OffsetDateTime | OffsetTime | ZoneOffset | Chrono, "get", "(Ljava/time/temporal/TemporalField;)I") => Self::Access(class,Access::Int),
         (Parsed | Zoned | OffsetDateTime | OffsetTime | ZoneOffset | Chrono, "getLong", LONG) => Self::Access(class,Access::Long),
@@ -105,6 +108,7 @@ impl Method {
         code: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
         match self {
+            Self::Text => text::emit(class, linker, code),
             Self::Parse(query) => parse(query, class, linker, code),
             Self::Access(owner, access) => get(owner, access, class, linker, code),
             Self::SupportsUnit(owner) => zoned::supports_unit(owner, linker, code),
@@ -582,10 +586,11 @@ pub(in crate::wasm::bytecode) fn instant_from<R: Read + Seek>(
         "(JJ)Ljava/time/Instant;",
         linker,
     )?;
+    exceptions::open_catch(code);
     code.push(W::LocalGet(0));
     chrono_field(Field::InstantSeconds, linker, code);
     code.extend([W::Call(get_long), W::LocalGet(0)]);
     chrono_field(Field::NanoOfSecond, linker, code);
-    code.extend([W::Call(get), W::I64ExtendI32S, W::Call(factory)]);
-    Ok(())
+    code.extend([W::Call(get), W::I64ExtendI32S, W::Call(factory), W::Return]);
+    local_time::close_from_catch(Builtin::Instant, linker, code)
 }

@@ -2598,6 +2598,22 @@ impl<R: Read + Seek> Classes<R> {
             .class_sources
             .get_or_insert_with(|| self.archive.class_index_with_namespace(self.remap_servlet));
         let selected = sources.candidates(class);
+        #[cfg(feature = "swing")]
+        if selected.is_empty() && class.starts_with("javax/swing/")
+            && let Some(declaration) = crate::java::classfile::swing::declaration(class)
+        {
+            return Ok(declaration);
+        }
+        #[cfg(not(feature = "remote-rmi"))]
+        if selected.is_empty() && class == "unjw/management/RemoteJmxServer" {
+            anyhow::bail!("RemoteJmxServer requires a build with --features remote-rmi");
+        }
+        #[cfg(feature = "remote-rmi")]
+        if selected.is_empty() && class.starts_with("unjw/management/RemoteJmxServer")
+            && let Some(declaration) = crate::java::classfile::remote_rmi::declaration(class)
+        {
+            return Ok(declaration);
+        }
         let mut declarations: Vec<ClassFile> = Vec::new();
         for &(unit, index) in selected {
             let bytes = self.archive.read_entry(unit, index)?;

@@ -3,6 +3,7 @@
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 mod file_manager;
 mod documentation;
+mod doclint;
 mod implicit;
 #[cfg(feature = "compiler")]
 mod processing;
@@ -49,7 +50,10 @@ pub(super) fn link<T: 'static>(
         |mut caller: Caller<'_, T>, option: GuestArray, release: i32| {
             let option = String::from_utf16_lossy(&units(&mut caller, &option)?);
             let count = if matches!(option.as_str(), "-proc:none" | "-g:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none")
-                || matches!(option.as_str(), "-Xlint:options" | "-Xlint:-options" | "-Xlint:dep-ann" | "-Xlint:-dep-ann" | "-Xlint:rawtypes" | "-Xlint:-rawtypes" | "-Xlint:cast" | "-Xlint:-cast" | "-Xlint:unchecked" | "-Xlint:-unchecked")
+                || matches!(option.as_str(), "-Xlint:options" | "-Xlint:-options" | "-Xlint:dep-ann" | "-Xlint:-dep-ann" | "-Xlint:rawtypes" | "-Xlint:-rawtypes" | "-Xlint:cast" | "-Xlint:-cast" | "-Xlint:unchecked" | "-Xlint:-unchecked" | "-Xlint:deprecation" | "-Xlint:-deprecation")
+                || matches!(option.as_str(), "-Xprefer:source" | "-Xprefer:newer")
+                || doclint::Options::parse(&option).is_some()
+                || option == "-Xjcov"
                 || (release >= 12 && option == "--enable-preview")
             {
                 0
@@ -497,11 +501,15 @@ struct Arguments<'a> {
     class_path: Option<&'a str>,
     source_path: Option<&'a str>,
     implicit_classes: Option<bool>,
+    prefer_source: bool,
+    doclint: Option<doclint::Options>,
+    coverage: bool,
     quiet: bool,
     lint_options: bool,
     lint_dep_ann: bool,
     lint_raw_types: bool,
     lint_cast: bool,
+    lint_deprecation: bool,
     lint_unchecked: bool,
     preview: bool,
     warnings_as_errors: bool,
@@ -563,11 +571,15 @@ impl<'a> Arguments<'a> {
             class_path: None,
             source_path: None,
             implicit_classes: None,
+            prefer_source: false,
+            doclint: None,
+            coverage: false,
             quiet: false,
             lint_options: true,
             lint_dep_ann: release >= JavaVersion::Java11,
             lint_raw_types: false,
             lint_cast: false,
+            lint_deprecation: false,
             lint_unchecked: false,
             preview: false,
             warnings_as_errors: false,
@@ -668,17 +680,26 @@ impl<'a> Arguments<'a> {
                 "-proc:none" => {}
                 "-implicit:none" => arguments.implicit_classes = Some(false),
                 "-implicit:class" => arguments.implicit_classes = Some(true),
+                "-Xprefer:source" => arguments.prefer_source = true,
+                "-Xprefer:newer" => arguments.prefer_source = false,
+                "-Xjcov" => arguments.coverage = true,
+                _ if doclint::Options::parse(arg).is_some() => {
+                    arguments.doclint = doclint::Options::parse(arg);
+                }
                 "-nowarn" => arguments.quiet = true,
                 "-Xlint:none" => {
                     arguments.lint_options = false;
                     arguments.lint_dep_ann = false;
                     arguments.lint_raw_types = false;
                     arguments.lint_cast = false;
+                    arguments.lint_deprecation = false;
                     arguments.lint_unchecked = false;
                 }
                 "-Xlint:-options" => arguments.lint_options = false,
                 "-Xlint:options" => arguments.lint_options = true,
+                "-Xlint:deprecation" => arguments.lint_deprecation = true,
                 "-Xlint:unchecked" => arguments.lint_unchecked = true,
+                "-Xlint:-deprecation" => arguments.lint_deprecation = false,
                 "-Xlint:-unchecked" => arguments.lint_unchecked = false,
                 "-Xlint:cast" => arguments.lint_cast = true,
                 "-Xlint:-cast" => arguments.lint_cast = false,

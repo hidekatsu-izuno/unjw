@@ -21,6 +21,7 @@ enum DefaultValue {
     Integer(i32),
     Text(String),
     Inclusive(bool),
+    Array(xml_array::Array),
     Flags(Vec<String>),
 }
 
@@ -137,16 +138,8 @@ impl Condition {
                 let Some(y) = b.elements.get(key) else {
                     return Self::Fixed(false);
                 };
-                let left = a
-                    .custom_offsets
-                    .as_ref()
-                    .and_then(|fields| fields.get(key))
-                    .copied();
-                let right = b
-                    .custom_offsets
-                    .as_ref()
-                    .and_then(|fields| fields.get(key))
-                    .copied();
+                let left = a.custom_offsets.as_ref().and_then(|fields| fields.get(key));
+                let right = b.custom_offsets.as_ref().and_then(|fields| fields.get(key));
                 if left.is_none() && right.is_none() {
                     if x != y {
                         return Self::Fixed(false);
@@ -154,8 +147,8 @@ impl Condition {
                     continue;
                 }
                 let mut compare = |delta, x, y| {
-                    let x = Operand(left.map(|offset| offset + delta), x);
-                    let y = Operand(right.map(|offset| offset + delta), y);
+                    let x = Operand(left.map(|field| field.offset + delta), x);
+                    let y = Operand(right.map(|field| field.offset + delta), y);
                     if x != y {
                         comparisons.push(Self::Equal(Box::new((x, y))));
                     }
@@ -168,9 +161,27 @@ impl Condition {
                     (A::Boolean(x), A::Boolean(y)) => {
                         compare(0, Integer(i32::from(*x)), Integer(i32::from(*y)))
                     }
+                    (A::Array(x), A::Array(y)) => {
+                        let Some(desc) = left.or(right).and_then(|field| field.array.as_deref())
+                        else {
+                            return Self::Fixed(false);
+                        };
+                        let (Some(x), Some(y)) = (
+                            xml_array::Array::new(desc, x),
+                            xml_array::Array::new(desc, y),
+                        ) else {
+                            return Self::Fixed(false);
+                        };
+                        compare(0, DefaultValue::Array(x), DefaultValue::Array(y));
+                    }
                     (A::Enum { name: x, .. }, A::Enum { name: y, .. }) => {
                         compare(0, Text(x.clone()), Text(y.clone()))
                     }
+                    (A::Class(x), A::Class(y)) => compare(
+                        0,
+                        Text(xml_array::binary_name(x)),
+                        Text(xml_array::binary_name(y)),
+                    ),
                     (A::String(x), A::String(y)) => compare(
                         0,
                         Text(String::from_utf16_lossy(x)),
@@ -251,27 +262,30 @@ impl Condition {
                     };
                     Some(pair(*n as i32, (*n >> 32) as i32))
                 }
-                ["value", "inclusive"] => Some([
-                    Operand(pos, text("value")),
-                    Operand(
-                        pos,
-                        Inclusive(!matches!(
-                            rule.elements.get("inclusive"),
-                            Some(A::Boolean(false))
-                        )),
-                    ),
-                ]),
+                ["value", "inclusive"] => {
+                    let inclusive = !matches!(rule.elements.get("inclusive"),Some(A::Boolean(false)));
+                    let default = if rule.custom_offsets.is_some() {
+                        Integer(i32::from(inclusive))
+                    } else { Inclusive(inclusive) };
+                    Some([
+                        Operand(rule.limit_offset("value"),text("value")),
+                        Operand(rule.limit_offset("inclusive"),default),
+                    ])
+                }
                 ["regexp", "flags"] => Some([
-                    Operand(pos, text("regexp")),
+                    Operand(rule.limit_offset("regexp"), text("regexp")),
                     Operand(
-                        pos,
+                        rule.limit_offset("flags"),
                         Flags(rules::flag_names(rule).map(str::to_owned).collect()),
                     ),
                 ]),
-                [x, y] => Some(pair(
-                    number(x, 0),
-                    number(y, if *y == "max" { i32::MAX } else { 0 }),
-                )),
+                [x, y] => Some([
+                    Operand(rule.limit_offset(x), Integer(number(x, 0))),
+                    Operand(
+                        rule.limit_offset(y),
+                        Integer(number(y, if *y == "max" { i32::MAX } else { 0 })),
+                    ),
+                ]),
                 _ => None,
             }
         };
@@ -279,6 +293,7 @@ impl Condition {
             return Self::Fixed(false);
         };
         if let (Some(x), Some(y)) = (a.bound_offset, b.bound_offset)
+            && a.custom_offsets.is_none() && b.custom_offsets.is_none()
             && matches!(left[0].1, DefaultValue::Text(_))
         {
             let default = left.iter().zip(&right).all(|(a, b)| a.1 == b.1);
@@ -343,6 +358,13 @@ impl Condition {
                 c.push(match pair.0.1 {
                     DefaultValue::Integer(_) | DefaultValue::Inclusive(_) => W::I32Eq,
                     DefaultValue::Text(_) => W::Call(l.string_equals()),
+                    DefaultValue::Array(ref a) => W::Call(static_call(
+                        0,
+                        Builtin::by_name("java/util/Arrays").unwrap(),
+                        "equals",
+                        &format!("({0}{0})Z", a.argument()),
+                        l,
+                    )?),
                     DefaultValue::Flags(_) => W::Call(static_call(
                         0,
                         Builtin::by_name("java/util/Arrays").unwrap(),
@@ -382,6 +404,7 @@ impl Operand {
                 context(l, c)?;
                 index::text_value(offset, value, l, c)?;
             }
+            DefaultValue::Array(array) => array.emit(self.0, context, l, c)?,
             DefaultValue::Flags(names) => {
                 rules::flag_array(offset, names.iter().map(String::as_str), context, l, c)?
             }

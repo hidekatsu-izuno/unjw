@@ -175,6 +175,35 @@ impl Resolved {
             .map(|f| f.label())
     }
 
+    // Parsed.fieldValues contains the unresolved fields as well as any
+    // resolved offset and instant. The date and time are printed separately.
+    pub fn diagnostic_fields(&self) -> String {
+        let mut fields = self
+            .remaining
+            .chrono
+            .iter()
+            .map(|(f, v)| format!("{}={v}", f.label()))
+            .collect::<Vec<_>>();
+        if let Some(offset) = self.offset
+            && remaining_value(&self.remaining.chrono, Field::OffsetSeconds).is_none()
+        {
+            fields.push(format!("OffsetSeconds={offset}"));
+        }
+        if let Some(instant) = self.instant
+            && remaining_value(&self.remaining.chrono, Field::InstantSeconds).is_none()
+        {
+            fields.push(format!("InstantSeconds={instant}"));
+        }
+        if let Some(quarter) = self.remaining.quarter {
+            fields.push(format!("QuarterOfYear={quarter}"));
+        }
+        if let Some((year, week)) = self.remaining.iso_week {
+            fields.push(format!("WeekBasedYear={year}"));
+            fields.push(format!("WeekOfWeekBasedYear={week}"));
+        }
+        format!("{{{}}}", fields.join(", "))
+    }
+
     // A chronology override requires an epoch day when any date field is present.
     pub fn override_error(&self, available: i32) -> Option<String> {
         let target = available & CALENDAR;
@@ -195,16 +224,7 @@ impl Resolved {
             THAI => "ThaiBuddhist",
             _ => "ISO",
         };
-        let mut fields = self
-            .remaining
-            .chrono
-            .iter()
-            .map(|(f, v)| format!("{}={v}", f.label()))
-            .collect::<Vec<_>>();
-        if let Some(offset) = self.offset {
-            fields.push(format!("OffsetSeconds={offset}"));
-        }
-        let mut detail = format!("{{{}}},{}", fields.join(", "), name(self.calendar));
+        let mut detail = format!("{},{}", self.diagnostic_fields(), name(self.calendar));
         if let Some(zone) = self.zone_id() {
             detail.push(',');
             detail.push_str(zone);

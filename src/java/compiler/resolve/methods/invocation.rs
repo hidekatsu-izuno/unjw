@@ -46,6 +46,37 @@ fn input_type(formal: &Type, bindings: &[(&str, &Argument)]) -> Option<Type> {
     Some(result)
 }
 
+// A type variable local to one invariant argument of a deferred invocation
+// is solved by capture of that invocation's result. Defaulting it to Object
+// too early rejects e.g. Collector<T, ?, R> as Collector<T, Object, R>.
+fn deferred_capture(variable: &str, method: &MethodSignature, deferred: &[usize]) -> bool {
+    if deferred.is_empty()
+        || method.result.mentions_variable(variable)
+        || method.parameters.iter().flat_map(|p| &p.bounds).any(|b| b.mentions_variable(variable))
+    {
+        return false;
+    }
+    let mut found = false;
+    for (index, formal) in method.formals.iter().enumerate() {
+        if !formal.mentions_variable(variable) {
+            continue;
+        }
+        let Type::Class { owner: None, arguments, .. } = formal else { return false };
+        if !deferred.contains(&index) {
+            return false;
+        }
+        for arg in arguments {
+            match arg {
+                Argument::Exact(Type::Variable(name)) if name == variable && !found => found = true,
+                Argument::Exact(t) | Argument::Extends(t) | Argument::Super(t)
+                    if t.mentions_variable(variable) => return false,
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
 struct ArgumentBounds {
     lower: Vec<Vec<Type>>,
     upper: Vec<Vec<Type>>,
@@ -59,7 +90,7 @@ fn argument_capture<'a>(
     variable: &str,
     formals: &[Type],
     actuals: &'a [Option<&Type>],
-) -> Option<&'a Argument> {
+) -> Option<(usize, usize, &'a Argument)> {
     let mut capture = None;
     let mut needs_lower = false;
     for (index, formal) in formals.iter().enumerate() {
@@ -88,7 +119,7 @@ fn argument_capture<'a>(
                     if name != from || capture.is_some() {
                         return None;
                     }
-                    capture = Some(arguments.get(position)?);
+                    capture = Some((index, position, arguments.get(position)?));
                 }
                 Argument::Extends(Type::Variable(v)) if v == variable => needs_lower = true,
                 Argument::Super(Type::Variable(v)) if v == variable => {}
@@ -101,10 +132,11 @@ fn argument_capture<'a>(
             }
         }
     }
-    match capture? {
+    let (index, position, arg) = capture?;
+    match arg {
         Argument::Exact(_) => None,
         Argument::Any | Argument::Extends(_) if needs_lower => None,
-        other => Some(other),
+        other => Some((index, position, other)),
     }
 }
 
@@ -213,6 +245,56 @@ impl Resolver<'_, '_> {
         Ok(())
     }
 
+    // A call on I<?> returning Box<X> preserves the declaration bounds
+    // of X. Compare both bounds with the same symbolic capture, so that
+    // recursive bounds such as Comparable<X> retain the identity of X.
+    fn capture_satisfies_bounds(
+        &self,
+        source: usize,
+        producer: super::MethodId,
+        position: usize,
+        required: &signature::TypeParameter,
+    ) -> anyhow::Result<bool> {
+        let Some(producer_type) = self.method_generic_signature(producer)? else {
+            return Ok(false);
+        };
+        let Type::Class { arguments, .. } = &producer_type.result else {
+            return Ok(false);
+        };
+        let Some(Argument::Exact(Type::Variable(name))) = arguments.get(position) else {
+            return Ok(false);
+        };
+        let owned;
+        let parameters = match producer.declaring_class {
+            super::Class::Source(id) => {
+                let super::TypeOrigin::Explicit(tree) = self.declarations.ty(id).origin else {
+                    return Ok(false);
+                };
+                owned = self.source_type_parameters(id, &tree.parameters)?;
+                owned.as_slice()
+            }
+            super::Class::Binary(id) => {
+                let Some(signature) = &self.classpath.ty(id).signature else { return Ok(false) };
+                signature.parameters.as_slice()
+            }
+        };
+        let Some(declared) = producer_type.parameters.iter().chain(parameters).find(|p| p.name == *name)
+        else { return Ok(false) };
+        let capture = Argument::Exact(Type::Variable(name.clone()));
+        'bounds: for bound in &required.bounds {
+            let Some(target) = bound.substitute(&[(&required.name, &capture)]) else {
+                return Ok(false);
+            };
+            for actual in &declared.bounds {
+                if self.generic_bound(source, actual, &target)? {
+                    continue 'bounds;
+                }
+            }
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
     fn instantiate(
         &self,
         source: usize,
@@ -228,29 +310,29 @@ impl Resolver<'_, '_> {
         {
             return Ok(None);
         }
-        let mut bindings = method
-            .parameters
-            .iter()
-            .zip(arguments)
-            .map(|(parameter, argument)| {
-                let capture = if types.explicit.is_empty()
-                    && parameter
-                        .bounds
-                        .iter()
-                        .all(|t| *t == Type::class("java/lang/Object"))
-                {
+        let mut bindings = Vec::new();
+        let mut proven_captures = Vec::new();
+        for (parameter, argument) in method.parameters.iter().zip(arguments) {
+            let mut binding = Argument::Exact(argument.ty.clone());
+            if types.explicit.is_empty() {
+                let unbounded = parameter.bounds.iter().all(|t| *t == Type::class("java/lang/Object"));
+                if let Some((index, position, capture)) =
                     argument_capture(&parameter.name, &method.formals, types.arguments)
-                } else {
-                    None
-                };
-                (
-                    parameter.name.clone(),
-                    capture
-                        .cloned()
-                        .unwrap_or_else(|| Argument::Exact(argument.ty.clone())),
-                )
-            })
-            .collect::<Vec<_>>();
+                {
+                    if unbounded {
+                        binding = capture.clone();
+                    } else if let Some(Some(producer)) = types.argument_methods.get(index)
+                        && self.capture_satisfies_bounds(source, *producer, position, parameter)?
+                    {
+                        binding = capture.clone();
+                        proven_captures.push(parameter.name.as_str());
+                    }
+                } else if unbounded && deferred_capture(&parameter.name, &method, types.deferred_calls) {
+                    binding = Argument::Any;
+                }
+            }
+            bindings.push((parameter.name.clone(), binding));
+        }
         let mut captured_result = None;
         if candidate.access & STATIC == 0
             && let Some((receiver, ty)) = types.receiver
@@ -274,6 +356,9 @@ impl Resolver<'_, '_> {
             .collect::<Vec<_>>();
 
         for (parameter, argument) in method.parameters.iter().zip(arguments) {
+            if proven_captures.contains(&parameter.name.as_str()) {
+                continue;
+            }
             for bound in &parameter.bounds {
                 let Some(bound) = bound.substitute(&bindings) else {
                     return Ok(None);
@@ -630,6 +715,38 @@ impl Resolver<'_, '_> {
             };
             if !self.infer_from(source, &method.parameters, &mut inferred, formal, &actual)? {
                 return Ok(None);
+            }
+        }
+        if let (Some(scope), Some(constraints)) = (types.scope, types.lambda_constraints) {
+            for &index in types.functional_arguments {
+                let Some(formal) = method.formals.get(index) else { continue };
+                if !formal.uses_type_variables() {
+                    continue;
+                }
+                let Some(erasure) = formal.descriptor() else { continue };
+                let target = InvocationTypeArgument { ty: formal.clone(), erasure };
+                let Ok(function) = self.functional_method(scope.owner, &target, scope, &[]) else {
+                    continue;
+                };
+                let throws = function.exceptions.iter().map(|t| t.ty.clone()).collect::<Vec<_>>();
+                for (expected, actual) in constraints(index, function) {
+                    let exception = throws.contains(&expected);
+                    let Type::Variable(name) = expected else { continue };
+                    let Some(position) = method.parameters.iter().position(|p| p.name == name) else {
+                        continue;
+                    };
+                    if (!exception && !inferred.lower[position].is_empty()) || actual.uses_type_variables() {
+                        continue;
+                    }
+                    let actual = match actual {
+                        Type::Primitive(code) => {
+                            let Some(wrapper) = boxed(code) else { continue };
+                            wrapper
+                        }
+                        other => other,
+                    };
+                    inferred.lower[position].push(actual);
+                }
             }
         }
         inherit_lower_bounds(&method.parameters, &mut inferred.lower);

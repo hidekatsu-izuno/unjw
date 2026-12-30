@@ -28,6 +28,11 @@ pub use preset::Preset;
 pub use builder::{LookupEntry, Selector};
 pub use resolved::{Remaining, Resolved};
 
+// A failed query needs the guest temporal's Java toString() in the exception.
+pub const QUERY_FAILURE: i32 = -1;
+pub const ZONE_QUERY_ERROR: &str = "Unable to extract ZoneId from temporal";
+pub const CHRONO_QUERY_ERROR: &str = "Unable to extract Chronology from temporal";
+
 // Negative field keys are separate from ChronoField ordinals and packed week keys.
 pub const QUARTER_KEY: i32 = -1;
 pub const ISO_WEEK_KEY: i32 = -2;
@@ -1149,7 +1154,7 @@ impl Part {
         if (provider || available & required == 0) && raw.is_none() {
             let name = key.map_or("ZoneId", ChronoField::label);
             if required == ZONE && !optional {
-                return Err(("Unable to extract ZoneId from temporal".into(), false));
+                return Err((ZONE_QUERY_ERROR.into(), false));
             }
             return Err((format!("Unsupported field: {name}"), true));
         }

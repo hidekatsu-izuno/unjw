@@ -36,6 +36,8 @@ struct Bound {
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum DefaultBound {
+    Array(xml_array::Array),
+    Class(String),
     Flags(Vec<String>),
     Inclusive(bool),
     Boolean(bool),
@@ -50,9 +52,16 @@ enum DefaultBound {
 impl TemplateAnnotation<'_> {
     fn bound(&self, key: &str, value: &str) -> Option<Bound> {
         let (base, delegated) = self.bounds?;
-        if !self.descriptor.starts_with(index::PREFIX) {
-            let offset = *self.annotation.custom_offsets.as_ref()?.get(key)?;
+        if self.annotation.custom_offsets.is_some() {
+            let field = self.annotation.custom_offsets.as_ref()?.get(key)?;
+            let offset = field.offset;
             let default = match self.elements.get(key)? {
+                crate::java::classfile::AnnotationValue::Class(desc) => {
+                    DefaultBound::Class(xml_array::binary_name(desc))
+                }
+                crate::java::classfile::AnnotationValue::Array(values) => {
+                    DefaultBound::Array(xml_array::Array::new(field.array.as_deref()?, values)?)
+                }
                 crate::java::classfile::AnnotationValue::Boolean(b) => DefaultBound::Boolean(*b),
                 crate::java::classfile::AnnotationValue::Narrow(ty, n) => {
                     DefaultBound::Narrow(*ty, *n)
@@ -96,8 +105,10 @@ impl TemplateAnnotation<'_> {
             ),
             "regexp" => (base, DefaultBound::Text(value.to_owned())),
             "value" => (base, DefaultBound::Long(value.parse().ok()?)),
-            "min" | "integer" => (base, DefaultBound::Int(value.parse().ok()?)),
-            "max" | "fraction" => (base + 4, DefaultBound::Int(value.parse().ok()?)),
+            "min" | "integer" | "max" | "fraction" => (
+                self.annotation.limit_offset(key)?,
+                DefaultBound::Int(value.parse().ok()?),
+            ),
             _ => return None,
         };
         Some(Bound {
@@ -123,6 +134,16 @@ impl Bound {
                     Primitive::Char => "(C)Ljava/lang/String;",
                     _ => "(I)Ljava/lang/String;",
                 },
+                l,
+            )?));
+        } else if matches!(self.default, DefaultBound::Class(_)) {
+            c.push(W::Call(l.object_to_string()?));
+        } else if let DefaultBound::Array(array) = &self.default {
+            c.push(W::Call(static_call(
+                0,
+                Builtin::Streams(crate::wasm::bytecode::streams::Class::Arrays),
+                "toString",
+                &format!("({})Ljava/lang/String;", array.argument()),
                 l,
             )?));
         } else if matches!(self.default, DefaultBound::Flags(_)) {
@@ -154,6 +175,10 @@ impl Bound {
             }
         };
         match &self.default {
+            DefaultBound::Array(array) => {
+                array.emit(Some(self.offset), context, l, c)?;
+                Ok(None)
+            }
             DefaultBound::Flags(names) => {
                 rules::flag_array(self.offset, names.iter().map(String::as_str), context, l, c)?;
                 Ok(None)
@@ -197,6 +222,12 @@ impl Bound {
                 context(l, c)?;
                 index::integer_value(self.offset, *n, l, c)?;
                 Ok(Some(Primitive::Int))
+            }
+            DefaultBound::Class(s) => {
+                context(l, c)?;
+                index::text_value(self.offset, s, l, c)?;
+                xml_array::resolve_class(l, c);
+                Ok(None)
             }
             DefaultBound::Text(s) => {
                 context(l, c)?;

@@ -59,6 +59,10 @@ use super::{
     threads::{self, scheduler, shutdown},
 };
 
+#[cfg(feature = "swing")]
+mod swing;
+#[cfg(feature = "remote-rmi")]
+mod remote_rmi;
 mod batches;
 mod compute;
 mod isolation;
@@ -20915,6 +20919,14 @@ fn compile_method<R: Read + Seek>(
         return Ok(Definition::Method(signature, body));
     }
     if method.access & NATIVE != 0 {
+        #[cfg(feature = "swing")]
+        if file.swing_binding() {
+            return Ok(Definition::Method(signature, swing::bind(linker, class, requested)?));
+        }
+        #[cfg(feature = "remote-rmi")]
+        if file.rmi_binding() {
+            return Ok(Definition::Method(signature, remote_rmi::bind(linker, class, requested)?));
+        }
         if linker.servlet.as_ref().is_some_and(|plan| plan.session_store_removal().is_some())
             && let Some(body) = deployment::session_store::native(requested, class, linker)?
         {

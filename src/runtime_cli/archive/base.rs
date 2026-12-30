@@ -8,6 +8,11 @@ use wasmtime_wasi::I32Exit;
 
 pub(super) const fn services<T: 'static>() -> &'static [Service<T>] {
     &[
+        #[cfg(feature = "swing")]
+        |l, _, _, _| {
+            l.func_wrap(abi::MODULE, Import::SwingRange.name(), unjw_swing::update_range)?;
+            Ok(())
+        },
         |l, r, _, _| display(l, r),
         |l, r, _, _| class_lookup(l, r),
         |l, _, _, _| process_charset(l),

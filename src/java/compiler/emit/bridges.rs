@@ -32,14 +32,23 @@ impl ClassEmitter<'_, '_> {
                 );
                 continue;
             }
-            for descriptor in self.resolver.override_bridges(
+            let (descriptors, deprecated_override) = self.resolver.override_bridges(
                 self.owner,
                 &method.name,
                 (&method.descriptor, method.signature.as_deref()),
                 method.access,
                 &method.exceptions,
                 requires_override,
-            )? {
+                self.deprecation.is_some(),
+            )?;
+            if let (Some(warnings), Some(start)) = (self.deprecation, deprecated_override) {
+                let span = crate::java::compiler::Span {
+                    start,
+                    end: start + method.name.encode_utf16().count(),
+                };
+                warnings.borrow_mut().push((self.source, span));
+            }
+            for descriptor in descriptors {
                 ensure!(
                     !methods
                         .iter()

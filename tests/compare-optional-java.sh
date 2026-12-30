@@ -32,7 +32,9 @@ client() {
     server=
 }
 if [[ ${1:-swing} == remote-rmi || ${1:-swing} == all || ${1:-swing} == remote-rmi-disabled ]]; then
-    javac --release 11 -d "$work/classes" crates/unjw-remote-rmi/java/unjw/management/RemoteJmxServer.java \
+    rustc --edition 2024 crates/unjw-remote-rmi/examples/javac-api.rs -o "$work/javac-api"
+    "$work/javac-api" "$work/signatures"
+    javac --release 11 -cp "$work/signatures" -d "$work/classes" \
         tests/fixtures/{OptionalJmxServer,SslRmiHandshakeProbe}.java
     if [[ $1 == remote-rmi-disabled ]]; then
         jar cfe "$work/app.jar" OptionalJmxServer -C "$work/classes" .

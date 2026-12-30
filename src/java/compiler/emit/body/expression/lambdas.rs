@@ -136,12 +136,11 @@ impl<'tree> Lambda<'tree> {
         }
     }
 
-    pub(super) fn bind(
+    fn explicit_parameters(
         &self,
         emitter: &BodyEmitter<'_, '_, '_>,
-        target: &InvocationTypeArgument,
-    ) -> Result<BoundLambda> {
-        let explicit = self
+    ) -> Result<Vec<Option<InvocationTypeArgument>>> {
+        self
             .parameters
             .iter()
             .map(|parameter| {
@@ -157,24 +156,49 @@ impl<'tree> Lambda<'tree> {
                     .context("invalid explicit lambda parameter type")?;
                 Ok(Some(InvocationTypeArgument { ty, erasure }))
             })
-            .collect::<Result<Vec<_>>>()?;
-        let function = emitter.class.resolver.functional_method(
-            emitter.class.owner,
-            target,
-            emitter.invocation_scope(),
-            &explicit,
-        )?;
-        ensure!(
-            function.formals.len() == self.parameters.len(),
-            "lambda has an incompatible parameter count"
-        );
-        for (parameter, formal) in explicit.iter().zip(&function.formals) {
-            ensure!(
-                parameter.as_ref().is_none_or(|ty| ty == formal),
-                "explicit lambda parameter type does not match the target"
-            );
-        }
+            .collect()
+    }
 
+    // Attribute an expression body before the invocation's type arguments
+    // are fixed. The final binding still checks all conversions and bounds.
+    pub(super) fn constraints(
+        &self,
+        emitter: &BodyEmitter<'_, '_, '_>,
+        mut function: FunctionalMethod,
+    ) -> Result<Vec<(signature::Type, signature::Type)>> {
+        let explicit = self.explicit_parameters(emitter)?;
+        ensure!(explicit.len() == function.formals.len(), "incompatible lambda arity");
+        let mut constraints = Vec::new();
+        for (formal, parameter) in function.formals.iter_mut().zip(explicit) {
+            if let Some(parameter) = parameter {
+                constraints.push((formal.ty.clone(), parameter.ty.clone()));
+                *formal = parameter;
+            } else if formal.ty.uses_type_variables() {
+                formal.ty = signature::field(&formal.erasure).context("invalid lambda formal")?;
+            }
+        }
+        if let LambdaBody::Expression(id) = self.body
+            && (function.result.ty.uses_type_variables()
+                || function.exceptions.iter().any(|t| t.ty.uses_type_variables()))
+            && let Ok((value, thrown)) = self.trial(emitter, &function, |mut body| {
+                let value = body.expression(self.tree, *id)?;
+                Ok((value, body.active_exceptions()))
+            })
+        {
+            constraints.extend(emitter.exception_constraints(&thrown, &function.exceptions));
+            if let Some(actual) = value.generic_type.or_else(|| signature::field(&value.descriptor)) {
+                constraints.push((function.result.ty, actual));
+            }
+        }
+        Ok(constraints)
+    }
+
+    fn trial<T>(
+        &self,
+        emitter: &BodyEmitter<'_, '_, '_>,
+        function: &FunctionalMethod,
+        check: impl FnOnce(BodyEmitter<'_, '_, '_>) -> Result<T>,
+    ) -> Result<T> {
         // Use the normal body emitter for attribution and capture discovery,
         // with isolated bytecode output so overload trials leave no methods.
         let mut environment = Environment::new(emitter, &self.assignments, None);
@@ -190,6 +214,8 @@ impl<'tree> Lambda<'tree> {
         let captures = emitter.class.captures.clone();
         let anonymous = emitter.class.anonymous.clone();
         let scratch_class = ClassEmitter {
+            positions: None,
+            deprecation: None,
             unchecked: None,
             casts: None,
             resolver: emitter.class.resolver,
@@ -207,19 +233,45 @@ impl<'tree> Lambda<'tree> {
             captures: &captures,
             anonymous: &anonymous,
         };
-        let mut adapter = self.adapter(
+        let adapter = self.adapter(
             &scratch_class,
             &mut scratch_pool,
             emitter.type_scope(),
-            &function,
+            function,
             environment,
         )?;
-        self.emit_body(&mut adapter)?;
-        let scope = adapter
-            .lambda_scope
-            .take()
-            .expect("lambda attribution scope");
-        adapter.finish()?;
+        check(adapter)
+    }
+
+    pub(super) fn bind(
+        &self,
+        emitter: &BodyEmitter<'_, '_, '_>,
+        target: &InvocationTypeArgument,
+    ) -> Result<BoundLambda> {
+        let explicit = self.explicit_parameters(emitter)?;
+        let function = emitter.class.resolver.functional_method(
+            emitter.class.owner,
+            target,
+            emitter.invocation_scope(),
+            &explicit,
+        )?;
+        ensure!(
+            function.formals.len() == self.parameters.len(),
+            "lambda has an incompatible parameter count"
+        );
+        for (parameter, formal) in explicit.iter().zip(&function.formals) {
+            ensure!(
+                parameter.as_ref().is_none_or(|ty| ty == formal),
+                "explicit lambda parameter type does not match the target"
+            );
+        }
+
+        let scope = self.trial(emitter, &function, |mut adapter| {
+            self.emit_body(&mut adapter)?;
+            let scope = adapter.lambda_scope.take().expect("lambda attribution scope");
+            adapter.finish()?;
+            Ok(scope)
+        })?;
         for name in &scope.captures {
             emitter.capturable_local(name, &self.assignments)?;
         }

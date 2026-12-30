@@ -89,3 +89,63 @@ impl DefaultBoundedRangeModel {
         });
     }
 }
+
+/// Primitive host boundary. The guest owns the model and all listener references.
+/// Returning the updated properties together lets listeners see one consistent state.
+#[allow(clippy::too_many_arguments)]
+pub fn update_range(
+    op: i32,
+    value: i32,
+    extent: i32,
+    min: i32,
+    max: i32,
+    adjusting: i32,
+    a: i32,
+    b: i32,
+    c: i32,
+    d: i32,
+    e: i32,
+) -> (i32, i32, i32, i32, i32, i32) {
+    const INVALID: (i32, i32, i32, i32, i32, i32) = (0, 0, 0, 0, 0, -1);
+    let previous = Range {
+        value,
+        extent,
+        min,
+        max,
+        adjusting: adjusting != 0,
+    };
+    let mut model = DefaultBoundedRangeModel {
+        state: previous,
+        changes: Default::default(),
+    };
+    match op {
+        0 => {
+            let Some(initial) = DefaultBoundedRangeModel::new(a, b, c, d) else {
+                return INVALID;
+            };
+            model = initial;
+        }
+        1 => model.set_value(a),
+        2 => model.set_extent(a),
+        3 => model.set_minimum(a),
+        4 => model.set_maximum(a),
+        5 => model.set_adjusting(a != 0),
+        6 => model.set_range_properties(Range {
+            value: a,
+            extent: b,
+            min: c,
+            max: d,
+            adjusting: e != 0,
+        }),
+        _ => return INVALID,
+    }
+    let r = model.state();
+    (
+        r.value,
+        r.extent,
+        r.min,
+        r.max,
+        i32::from(r.adjusting),
+        i32::from(op != 0 && previous != r),
+    )
+}

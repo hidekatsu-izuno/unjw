@@ -149,8 +149,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          style: i32| {
             let location = locale::decimal_symbols_locale(&mut caller, &locale, release)?.0;
             let pattern = date_format::symbols(release, &location)
-                .time_styles
-                .get(style as usize)
+                .localized_pattern(style)
                 .context("invalid localized style")?;
             char_array(&mut caller, &template, pattern.encode_utf16())
         },
@@ -768,6 +767,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     )?;
     linker.func_wrap(
         MODULE,
+        Import::ZonedParsedFields.name(),
+        |mut caller: Caller<'_, T>, template: GuestArray, handle: Handle| {
+            let fields = parsed(&caller, &handle)?.diagnostic_fields();
+            char_array(&mut caller, &template, fields.encode_utf16())
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
         Import::ZonedRemainingFields.name(),
         |mut caller: Caller<'_, T>, handle: Handle, values: GuestArray| -> Result<()> {
             const END: usize = Field::NAMES.len() * 2;
@@ -993,10 +1000,7 @@ fn step_fields<T>(
                     3,
                 ));
             }
-            (
-                message.encode_utf16().collect(),
-                if missing { 2 } else { 1 },
-            )
+            render_error(message, missing)
         }
     };
     Ok((
@@ -1005,6 +1009,15 @@ fn step_fields<T>(
         0,
         status,
     ))
+}
+
+fn render_error(message: String, missing: bool) -> (Vec<u16>, i32) {
+    let status = match message.as_str() {
+        pattern::ZONE_QUERY_ERROR | pattern::CHRONO_QUERY_ERROR => pattern::QUERY_FAILURE,
+        _ if missing => 2,
+        _ => 1,
+    };
+    (message.encode_utf16().collect(), status)
 }
 
 fn render<T>(
@@ -1060,10 +1073,7 @@ fn render<T>(
     };
     let (text, status) = match result {
         Ok(text) => (text, 0),
-        Err((text, unsupported)) => (
-            text.encode_utf16().collect(),
-            if unsupported { 2 } else { 1 },
-        ),
+        Err((text, unsupported)) => render_error(text, unsupported),
     };
     Ok((char_array(&mut caller, &output, text)?, status))
 }

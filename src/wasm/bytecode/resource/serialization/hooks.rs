@@ -94,6 +94,7 @@ impl Kind {
                                     | Collection::EmptyNavigableMap
                                     | Collection::EmptyNavigableSet
                             ) | Builtin::Cdi(SerializedBean | SerializedManager)
+                                | Builtin::Concurrent(Atomic::ThreadLocalRandom)
                                 | open_wire::SIMPLE
                                 | open_wire::ATTRIBUTE_INFO
                                 | open_wire::PARAMETER_INFO
@@ -124,12 +125,14 @@ impl Kind {
                         (
                             Self::WriteReplace,
                             Some(Builtin::Concurrent(
-                                Atomic::LongAccumulator | Atomic::DoubleAccumulator
+                                Atomic::LongAdder | Atomic::DoubleAdder
+                                    | Atomic::LongAccumulator | Atomic::DoubleAccumulator
                             ))
                         ) | (
                             Self::ReadResolve,
                             Some(Builtin::Concurrent(
-                                Atomic::LongAccumulatorProxy | Atomic::DoubleAccumulatorProxy
+                                Atomic::LongAdderProxy | Atomic::DoubleAdderProxy
+                                    | Atomic::LongAccumulatorProxy | Atomic::DoubleAccumulatorProxy
                             ))
                         )
                     );

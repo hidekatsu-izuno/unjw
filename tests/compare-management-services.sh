@@ -14,7 +14,9 @@ jar cf "$web/lib/provider.jar" -C "$work/api" .
 javac --release 11 -cp "$work/api" -d "$web/classes" "$src"/{ProviderProbe,ManagementProbe}.java
 java -cp "$web/classes:$work/api" ProviderProbe >"$work/application"
 printf '%s\n' true 0 direct true reflective 0 >"$work/runtime"
-javac --release 11 crates/unjw-remote-rmi/java/unjw/management/RemoteJmxServer.java -d "$work/endpoint" \
+rustc --edition 2024 crates/unjw-remote-rmi/examples/javac-api.rs -o "$work/javac-api"
+"$work/javac-api" "$work/signatures"
+javac --release 11 -cp "$work/signatures" -d "$work/endpoint" \
     tests/fixtures/{OptionalJmxServer,SslRmiHandshakeProbe}.java
 javac --release 11 -d "$work/client" tests/fixtures/{OptionalJmxClient,SslRmiHandshakeProbe}.java
 for listener in local linked; do

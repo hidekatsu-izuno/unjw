@@ -414,6 +414,17 @@ pub(super) fn provider_labels<R: Read + Seek>(
             )?),
         ]);
     }
+    apply_calendar_labels(mask, scratch, parsing, linker, code)
+}
+
+// Consume the Chronology and add its calendar type to a style or field mask.
+fn apply_calendar_labels<R: Read + Seek>(
+    mask: u32,
+    scratch: u32,
+    parsing: bool,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
     code.extend([
         W::Call(virtual_call(
             Chronology.builtin(),
@@ -877,6 +888,36 @@ pub(super) fn render<R: Read + Seek>(
     if append.is_none() {
         code.push(W::End);
     }
+    code.extend([
+        W::LocalGet(STATUS),
+        W::I32Const(pattern::QUERY_FAILURE),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::LocalGet(TEXT),
+        W::Call(concat::word(" ", linker)),
+        W::LocalGet(1),
+        W::Call(linker.object_to_string()?),
+        W::Call(linker.concatenate_strings(3)),
+        W::LocalSet(TEXT),
+    ]);
+    for (slot, label) in [(CHRONOLOGY, " with chronology "), (ZONE_OVERRIDE, " with zone ")] {
+        field(class, slot, 0, code);
+        code.extend([
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(TEXT),
+            W::Call(concat::word(label, linker)),
+        ]);
+        field(class, slot, 0, code);
+        code.extend([
+            W::Call(linker.object_to_string()?),
+            W::Call(linker.concatenate_strings(3)),
+            W::LocalSet(TEXT),
+            W::End,
+        ]);
+    }
+    code.extend([W::I32Const(1), W::LocalSet(STATUS), W::End]);
     for (status, class) in [
         (1, Builtin::DateTimeException),
         (2, UnsupportedField.builtin()),
@@ -1496,13 +1537,18 @@ impl Localized {
                     W::Else,
                 ]);
                 code.extend(pair(1));
+                code.extend([W::End, W::End]);
+                if linker.classes.target_release() >= 21 {
+                    // Slot 2 is free once the chronology has been loaded.
+                    code.extend([W::LocalSet(4), W::LocalGet(2)]);
+                    apply_calendar_labels(4, 2, false, linker, code)?;
+                    code.push(W::LocalGet(4));
+                }
                 code.extend([
-                    W::End,
-                    W::End,
                     W::Call(linker.import(Import::ZonedLocalizedPattern)),
                     W::StructNew(linker.runtime_string()),
                 ]);
-                return Ok(Vec::new());
+                return Ok(vec![ValType::I32]);
             }
             Self::Pair => code.extend(pair(1)),
             Self::Both => code.extend(pair(0)),

@@ -41,9 +41,9 @@ use super::{Class, Class::Random};
 pub(in crate::wasm::bytecode) const OWNER: Builtin = Builtin::Collections(Random);
 pub(in crate::wasm::bytecode) const FIELDS: &[ValType] =
     &[ValType::I64, ValType::F64, ValType::I32];
-const SEED: u32 = 0;
-const GAUSSIAN: u32 = 1;
-const HAS_GAUSSIAN: u32 = 2;
+pub(in crate::wasm::bytecode) const SEED: u32 = 0;
+pub(in crate::wasm::bytecode) const GAUSSIAN: u32 = 1;
+pub(in crate::wasm::bytecode) const HAS_GAUSSIAN: u32 = 2;
 const MULTIPLIER: i64 = 0x5deece66d;
 const MASK: i64 = (1 << 48) - 1;
 const ADDEND: i64 = 11;

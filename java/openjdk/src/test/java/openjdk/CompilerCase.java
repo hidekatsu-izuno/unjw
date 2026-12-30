@@ -100,6 +100,9 @@ public abstract class CompilerCase {
         for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator)) {
             if (Files.exists(Path.of(entry))) classpath.add(entry);
         }
+        // The runtime may supply optional platform classes as separate archives.
+        String extra = System.getProperty("compiler.classpath");
+        if (extra != null && !extra.isEmpty()) classpath.add(extra);
         options.add(classpath.toString());
         if (!args.contains("--module-source-path") && !args.contains("--source-path")
                 && !args.contains("-sourcepath")) {

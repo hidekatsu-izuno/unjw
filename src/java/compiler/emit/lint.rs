@@ -184,7 +184,8 @@ pub(super) fn collect(
     let suppressed = |modifiers: &[Modifier]| {
         modifiers
             .iter()
-            .any(|m| matches!(m,Modifier::Annotation(a) if suppresses(a,key)))
+            .any(|m| matches!(m, Modifier::Annotation(a) if suppresses(a,key)
+                || (key == "deprecation" && a.name.last().is_some_and(|n| n.text == "Deprecated"))))
     };
     let hidden = |modifiers: &[VariableModifier]| {
         modifiers
@@ -451,4 +452,42 @@ fn cast_warnings_exclude_unboxing_and_suppressed_casts() {
             source.find("(B<String, String>) a").unwrap() + 1
         ]
     );
+}
+
+#[test]
+fn deprecated_methods_warn_on_overrides_and_calls_outside_suppressed_scopes() {
+    use super::{ClassPath, JavaVersion, Options, ParsedSources, SourceFile};
+    let release = JavaVersion::Java25;
+    let mut parsed = ParsedSources::new(
+        release,
+        release,
+        Options {
+            compiler_release: release,
+            source_file: true,
+            parameter_names: false,
+        },
+    )
+    .unwrap();
+    parsed.enable_deprecation_warnings();
+    let source = r#"interface Base { @Deprecated void old(); }
+        class Example implements Base {
+            public void old() {}
+            void test(Base x) { x.old(); }
+            @SuppressWarnings("deprecation") void hidden(Base x) { x.old(); }
+        }
+        class Other implements Base {
+            @SuppressWarnings("deprecation") public void old() {}
+        }"#;
+    parsed
+        .compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &source.encode_utf16().collect::<Vec<_>>(),
+            }],
+            &ClassPath::with_platform(release),
+            &[],
+        )
+        .unwrap();
+    let starts: Vec<_> = parsed.deprecated_uses().iter().map(|(_, span)| span.start).collect();
+    assert_eq!(starts, [source.find("old() {}").unwrap(), source.find("x.old()").unwrap()]);
 }

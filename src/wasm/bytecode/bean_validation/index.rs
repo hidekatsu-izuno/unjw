@@ -354,32 +354,42 @@ pub(super) fn member_choice<R: Read + Seek>(
 
 // Capture explicit attributes before Java defaults are filled in. The
 // factory never supplies omitted fields, even if another mapping does.
-type Offsets = std::rc::Rc<std::collections::BTreeMap<String, i32>>;
-fn custom_offsets(custom: &custom::Registry, a: &RuntimeAnnotation, base: i32) -> Offsets {
-    use crate::wasm::validation_xml::mappings::scalars::{Kind, layout};
-    let enums = custom.xml_enums.get(&a.descriptor);
-    let fields = a.elements.iter().filter_map(|(key, value)| {
-        let ty = match value {
-            A::Narrow(b'B', _) => Kind::Byte,
-            A::Narrow(b'S', _) => Kind::Short,
-            A::Narrow(b'C', _) => Kind::Char,
-            A::Integer(_) => Kind::Int,
-            A::Boolean(_) => Kind::Boolean,
-            A::Float(_) => Kind::Float,
-            A::Double(_) => Kind::Double,
-            A::Long(_) => Kind::Long,
-            A::String(_) if key != "message" => Kind::Text,
-            A::Enum { .. } if enums.is_some_and(|keys| keys.contains(key)) => Kind::Text,
-            _ => return None,
-        };
-        Some((key.as_str(), ty))
-    });
-    std::rc::Rc::new(
+type ArrayType = Option<std::rc::Rc<str>>;
+pub(super) type XmlFields = std::collections::BTreeMap<
+    String,
+    (
+        crate::wasm::validation_xml::mappings::scalars::Kind,
+        ArrayType,
+    ),
+>;
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct XmlSlot {
+    pub offset: i32,
+    pub array: ArrayType,
+}
+type Offsets = std::rc::Rc<std::collections::BTreeMap<String, XmlSlot>>;
+
+fn custom_offsets(custom: &custom::Registry, a: &RuntimeAnnotation, base: i32) -> Option<Offsets> {
+    use crate::wasm::validation_xml::mappings::scalars::layout;
+    let schema = custom.xml_fields.get(&a.descriptor)?;
+    let fields = a
+        .elements
+        .keys()
+        .filter_map(|key| Some((key.as_str(), schema.get(key)?.0)));
+    Some(std::rc::Rc::new(
         layout(fields)
             .into_iter()
-            .map(|(key, _, offset)| (key.to_owned(), base + offset as i32))
+            .map(|(key, _, offset)| {
+                (
+                    key.to_owned(),
+                    XmlSlot {
+                        offset: base + offset as i32,
+                        array: schema[key].1.clone(),
+                    },
+                )
+            })
             .collect(),
-    )
+    ))
 }
 
 // Group membership is contextual. Keep the original annotation intact for
@@ -404,6 +414,23 @@ impl std::ops::Deref for Rule {
 }
 
 impl Rule {
+    // Direct XML bounds pack two integers or a string with its inclusive
+    // bit. Composed constraints may forward either member independently.
+    // An absent forwarded member keeps the child's declaration.
+    pub(super) fn limit_offset(&self, key: &str) -> Option<i32> {
+        if let Some(fields) = &self.custom_offsets {
+            return Some(fields.get(key)?.offset);
+        }
+        Some(
+            self.bound_offset?
+                + if matches!(key, "max" | "fraction") {
+                    4
+                } else {
+                    0
+                },
+        )
+    }
+
     // Identical annotations can have different validators and implicit groups.
     // Check applicability and pick the validator per declaration, but expose
     // one descriptor to the result set. Prefer the interface descriptor so
@@ -498,7 +525,7 @@ fn flatten_with_offsets(
                     (bound_offset, flag_offset): (Option<i32>, Option<i32>),
                     complete: bool| {
         let custom_offsets = if complete {
-            let positions = bound_offset.map(|base| custom_offsets(custom, &annotation, base));
+            let positions = bound_offset.and_then(|base| custom_offsets(custom, &annotation, base));
             custom.complete(&mut annotation);
             positions
         } else {

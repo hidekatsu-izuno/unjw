@@ -67,8 +67,24 @@ pub(super) fn fields<R: Read + Seek>(
         ]);
         exceptions::open_catch(code);
     }
-    use crate::wasm::bytecode::concurrent::Class::{ReentrantReadWriteLock, ReadLock, WriteLock};
+    use crate::wasm::bytecode::concurrent::Class::{ReentrantReadWriteLock, ReadLock, ThreadLocalRandom, WriteLock};
     match builtin {
+        Builtin::Concurrent(ThreadLocalRandom) => {
+            // Capture the calling thread's state without advancing the generator.
+            let thread = linker.classes.load_builtin(Builtin::Thread);
+            primitive(stream, b'Z', [W::I32Const(1)], linker, code)?;
+            let seed = [
+                W::Call(linker.current_thread()),
+                cast(thread),
+                W::StructGet {
+                    struct_type_index: thread,
+                    field_index: crate::wasm::bytecode::threads::RANDOM_SEED,
+                },
+            ];
+            primitive(stream, b'J', seed, linker, code)?;
+            tag(stream, TC_ENDBLOCKDATA, linker, code)?;
+            Ok(vec![])
+        }
         Builtin::Concurrent(ReentrantReadWriteLock | ReadLock | WriteLock) => {
             linked_queues::read_write_lock(builtin, target, linker, code)
         }

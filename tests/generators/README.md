@@ -33,6 +33,19 @@ as the 24 patterns above. Name indices follow the pattern list in
 [TimeNameData.java](TimeNameData.java). The Java 8 name table is empty
 because no replacements were needed.
 
+## Calendar-specific patterns
+
+For OpenJDK 21.0.2 and 25.0.2, supply a third output path to
+`DateStyleData`, for example `"$work/calendar-styles-$version.tsv"`. This
+file groups locales by calendar type and their 24 pattern overrides.
+An empty column means that the ISO pattern for this locale and style applies.
+The four calendars are Buddhist, Japanese, Minguo and Hijrah (Umm al-Qura).
+
+Store the grouped rows in `calendar-styles-releases.tsv` in
+`src/runtime_data/date-format.zip` using the flat masks from
+`tools/bundle-release-zip.py`. The 8, 11 and 17 inputs are empty.
+Keep trailing tab characters because they represent empty overrides.
+
 ## Day-period names and intervals
 
 Run the following script through `tools/low-load` on Linux or WSL. The
