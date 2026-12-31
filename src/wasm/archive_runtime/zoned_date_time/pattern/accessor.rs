@@ -89,18 +89,10 @@ impl Part {
                 if let Some(second) = values[6] {
                     text.push_str(&format!(":{second:02}"));
                 }
-                let offset = values[7].unwrap();
-                let abs = offset.unsigned_abs();
-                if abs < 60 {
-                    text.push_str(" GMT");
-                } else {
-                    text.push_str(&format!(
-                        " {}{:02}{:02}",
-                        if offset < 0 { '-' } else { '+' },
-                        abs / 3600,
-                        abs / 60 % 60
-                    ));
-                }
+                let offset = i32::try_from(values[7].unwrap())
+                    .map_err(|_| (OFFSET_OVERFLOW.to_string(), false))?;
+                text.push(' ');
+                text.push_str(&rfc_offset(offset));
             }
             _ => unreachable!(),
         }

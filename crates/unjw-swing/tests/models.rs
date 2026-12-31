@@ -384,3 +384,67 @@ fn document_utf16_and_implicit_line_break() {
     let filtered = document_operation(vec![], Insert as i32, 0, 0, &[65, 10, 66], true).unwrap();
     assert_eq!(filtered.units.unwrap(), [65, 32, 66]);
 }
+
+#[test]
+fn caret_preserves_direction_and_bounds() {
+    use unjw_swing::{CaretOperation::*, update_caret};
+    assert_eq!(update_caret(Move as i32, 6, 4, 4, 1, 0), (4, 1, 1, 4, 0));
+    assert_eq!(update_caret(Set as i32, 6, 4, 1, 7, 0), (4, 1, 1, 4, 1));
+    assert_eq!(update_caret(Select as i32, 6, 4, 1, 5, -1), (5, 5, 5, 5, 0));
+    assert_eq!(update_caret(Select as i32, 6, 4, 1, -1, 9), (0, 6, 0, 6, 0));
+    assert_eq!(update_caret(Read as i32, 2, 4, 1, 0, 0), (2, 1, 1, 2, 0));
+}
+
+#[test]
+fn paragraph_positions() {
+    let doc = PlainDocument::from_units("a\n😀\n".encode_utf16().collect());
+    let edges: Vec<_> = doc.element_boundaries().collect();
+    assert_eq!(edges, [0, 2, 5, 6]);
+    for (pos, expected) in [(-1, 0), (1, 0), (2, 1), (4, 1), (5, 2), (100, 2)] {
+        assert_eq!(
+            paragraph_index(3, pos, |i| Ok::<_, ()>(edges[i as usize])),
+            Ok(expected)
+        );
+    }
+    assert_eq!(shift_position(0, 0, 3), 0);
+    assert_eq!(shift_position(3, 3, 2), 5);
+    assert_eq!(shift_position(4, 2, -4), 2);
+    assert_eq!(shift_position(7, 2, -4), 3);
+}
+
+#[test]
+fn split_and_merge_preserve_unaffected_lines() {
+    assert_eq!(replacement_lines(&[0, 3, 6, 9], 3, 1, 1), 0..0);
+    assert_eq!(replacement_lines(&[0, 3, 6, 9], 2, 4, 1), 1..3);
+    assert_eq!(replacement_lines(&[0, 3, 6, 9], 4, 4, 0), 1..2);
+    assert_eq!(replacement_lines(&[0, 3, 6, 9], 3, 3, 1), 0..2);
+    assert_eq!(replacement_lines(&[0, 3, 6, 9], 2, 3, 3), 0..2);
+}
+
+#[test]
+fn history_branch_and_trim() {
+    assert_eq!(
+        history_transition(5, 2, 3, true, false),
+        (vec![0, 1, 5], 3, vec![4, 3, 2])
+    );
+    assert_eq!(
+        history_transition(6, 3, 3, false, false),
+        (vec![1, 2, 3], 2, vec![5, 4, 0])
+    );
+    assert_eq!(
+        history_transition(2, 2, 0, true, false),
+        (vec![], 0, vec![2, 1, 0])
+    );
+    assert_eq!(
+        history_transition(2, 1, -1, false, true),
+        (vec![], 0, vec![0, 1])
+    );
+}
+
+#[test]
+fn column_width_changes(){
+    assert_eq!(update_column(0,-5,0,0,0,0),(0,0,0,i32::MAX));
+    assert_eq!(update_column(3,50,10,75,5,100),(50,75,50,100));
+    assert_eq!(update_column(4,10,50,75,20,100),(20,20,20,20));
+    assert_eq!(update_column(1,50,30,75,10,100),(50,75,10,100));
+}

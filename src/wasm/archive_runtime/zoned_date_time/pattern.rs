@@ -31,7 +31,10 @@ pub use resolved::{Remaining, Resolved};
 // A failed query needs the guest temporal's Java toString() in the exception.
 pub const QUERY_FAILURE: i32 = -1;
 pub const OFFSET_OVERFLOW: &str = "integer overflow";
-pub const FORMAT_OVERFLOW: i32 = 3;
+pub const FORMAT_OVERFLOW: i32 = -2;
+// Only this status supplies both halves of a message around a guest field.
+// Values >= 4 resume the renderer after a guest callback.
+pub const FIELD_NAME_FAILURE: i32 = 3;
 pub const ZONE_QUERY_ERROR: &str = "Unable to extract ZoneId from temporal";
 pub const CHRONO_QUERY_ERROR: &str = "Unable to extract Chronology from temporal";
 

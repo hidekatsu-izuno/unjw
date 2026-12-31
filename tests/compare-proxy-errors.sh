@@ -5,11 +5,12 @@ cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 probes=(ProxyNullArgumentsProbe ProxyResultErrorsProbe ProxyRejectionProbe)
-defaults=(ProxyDefaultProbe ProxyDefaultErrorsProbe ProxyDefaultAccessProbe)
+defaults=(ProxyDefaultProbe ProxyDefaultArgumentsProbe ProxyDefaultErrorsProbe ProxyDefaultAccessProbe)
 case ${1:-} in
     --restricted) probes=(ProxyRestrictedInterfaceProbe); shift ;;
     --access) probes=(ProxyDefaultAccessProbe); shift ;;
     --arguments) shift ;;
+    --default-arguments) probes=(ProxyDefaultArgumentsProbe); shift ;;
     --defaults) probes=("${defaults[@]}"); shift ;;
     --returns) probes=(ProxyReturnConflictsProbe); shift ;;
     --loaders) probes=(ProxySignatureVisibilityProbe); shift ;;

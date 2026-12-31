@@ -23,10 +23,26 @@ pub(crate) const TEXT_COMPONENT: &str = "javax/swing/text/JTextComponent";
 pub(crate) const AREA: &str = "javax/swing/JTextArea";
 pub(crate) const INPUT: &str = "javax/swing/JTextField";
 pub(crate) const PASSWORD: &str = "javax/swing/JPasswordField";
+pub(crate) const POSITION: &str = "javax/swing/text/Position";
+pub(crate) const MARK: &str = "javax/swing/text/UnjwPosition";
+pub(crate) const REV: &str = "javax/swing/text/UnjwRevision";
+pub(crate) const ELEMENT: &str = "javax/swing/text/Element";
+pub(crate) const ABSTRACT_ELEMENT: &str = "javax/swing/text/AbstractDocument$AbstractElement";
+pub(crate) const BRANCH: &str = "javax/swing/text/AbstractDocument$BranchElement";
+pub(crate) const LEAF: &str = "javax/swing/text/AbstractDocument$LeafElement";
+pub(crate) const OBJ: &str = "Ljava/lang/Object;";
+pub(crate) const GET_POS: &str = "()Ljavax/swing/text/Position;";
+pub(crate) const CREATE_POS: &str = "(I)Ljavax/swing/text/Position;";
+pub(crate) const GET_ROOT: &str = "()Ljavax/swing/text/Element;";
+pub(crate) const GET_LINE: &str = "(I)Ljavax/swing/text/Element;";
 pub(crate) fn binding(name: &str) -> bool {
     matches!(
         name,
         BASE_DOC
+            | MARK
+            | ABSTRACT_ELEMENT
+            | BRANCH
+            | LEAF
             | PLAIN
             | BAD
             | SEGMENT
@@ -41,7 +57,7 @@ pub(crate) fn binding(name: &str) -> bool {
 pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
     let a = if matches!(
         name,
-        DOC | DOC_LISTENER | DOC_EVENT | "javax/swing/text/AttributeSet"
+        DOC | POSITION | ELEMENT | DOC_LISTENER | DOC_EVENT | "javax/swing/text/AttributeSet"
     ) {
         f.access |= ABSTRACT | INTERFACE;
         PUBLIC | ABSTRACT
@@ -67,7 +83,20 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         }
         DOC_EVENT | EVENT_IMPL => {
             if name == EVENT_IMPL {
+                f.super_class = Some(undo::COMPOUND.into());
                 f.interfaces.push(DOC_EVENT.into());
+                f.declare_field(0, "change", "[C");
+                for k in ["undo", "redo"] {
+                    f.declare_method(a, k, "()V");
+                }
+                f.declare_method(a, "isSignificant", "()Z");
+                for k in [
+                    "getPresentationName",
+                    "getUndoPresentationName",
+                    "getRedoPresentationName",
+                ] {
+                    f.declare_method(a, k, "()Ljava/lang/String;");
+                }
                 f.declare_method(a, "<init>", EVENT_INIT);
                 for (field, ty) in [
                     ("document", "Ljavax/swing/text/Document;"),
@@ -87,12 +116,82 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 f.declare_method(a, key, desc);
             }
         }
+        REV => {
+            f.declare_field(0, "next", OBJ);
+            f.declare_field(0, "offset", "I");
+            f.declare_field(0, "delta", "I");
+        }
+        POSITION | MARK => {
+            if name == MARK {
+                f.interfaces.push(POSITION.into());
+                f.declare_field(0, "revision", OBJ);
+                f.declare_field(0, "offset", "I");
+            }
+            f.declare_method(a, "getOffset", "()I");
+        }
+        ELEMENT | ABSTRACT_ELEMENT | BRANCH | LEAF => {
+            if name == ABSTRACT_ELEMENT {
+                f.access |= ABSTRACT;
+                f.interfaces
+                    .extend([ELEMENT.into(), "java/io/Serializable".into()]);
+                f.declare_field(0, "document", OBJ);
+                f.declare_field(0, "parent", OBJ);
+            } else if name == BRANCH || name == LEAF {
+                f.super_class = Some(ABSTRACT_ELEMENT.into());
+                if name == BRANCH {
+                    f.declare_field(0, "bounds", "[I");
+                    f.declare_field(0, "children", "[Ljava/lang/Object;");
+                } else {
+                    f.declare_field(0, "start", OBJ);
+                    f.declare_field(0, "end", OBJ);
+                }
+            }
+            if matches!(name, ELEMENT | ABSTRACT_ELEMENT) {
+                f.declare_method(a, "getDocument", GET_DOC);
+                f.declare_method(a, "getParentElement", GET_ROOT);
+            }
+            for (key, desc) in [
+                ("isLeaf", "()Z"),
+                ("getName", "()Ljava/lang/String;"),
+                ("getElementCount", "()I"),
+                ("getElement", GET_LINE),
+                ("getElementIndex", "(I)I"),
+                ("getStartOffset", "()I"),
+                ("getEndOffset", "()I"),
+            ] {
+                f.declare_method(
+                    if name == ABSTRACT_ELEMENT {
+                        PUBLIC | ABSTRACT
+                    } else {
+                        a
+                    },
+                    key,
+                    desc,
+                );
+            }
+        }
         DOC | BASE_DOC => {
             if name == BASE_DOC {
                 f.access |= ABSTRACT;
                 f.interfaces
                     .extend([DOC.into(), "java/io/Serializable".into()]);
                 f.declare_field(PRIVATE, "units", "[C");
+                f.declare_field(PRIVATE | TRANSIENT, "undoListeners", "Ljava/lang/Object;");
+                f.declare_method(
+                    a,
+                    "getUndoableEditListeners",
+                    "()[Ljavax/swing/event/UndoableEditListener;",
+                );
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "fireUndoableEditUpdate",
+                    undo::UNDO_CALLBACK,
+                );
+                f.declare_method(NATIVE, "unjwInsert", "(I[C)V");
+                f.declare_method(NATIVE, "unjwRemove", "(II)V");
+                f.declare_field(PRIVATE | TRANSIENT, "revision", OBJ);
+                f.declare_field(PRIVATE | TRANSIENT, "root", OBJ);
+                f.declare_method(a, "getParagraphElement", GET_LINE);
                 f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
                 f.declare_field(PRIVATE, "properties", "Ljava/util/HashMap;");
                 f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
@@ -113,6 +212,18 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
             for (key, desc) in [
                 ("getLength", "()I"),
+                ("getStartPosition", GET_POS),
+                ("getEndPosition", GET_POS),
+                ("createPosition", CREATE_POS),
+                ("getDefaultRootElement", GET_ROOT),
+                (
+                    "addUndoableEditListener",
+                    "(Ljavax/swing/event/UndoableEditListener;)V",
+                ),
+                (
+                    "removeUndoableEditListener",
+                    "(Ljavax/swing/event/UndoableEditListener;)V",
+                ),
                 ("insertString", INSERT_TEXT),
                 ("remove", "(II)V"),
                 ("getText", READ),
@@ -181,6 +292,8 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.super_class = Some(component::COMPONENT.into());
             f.declare_field(PRIVATE, "document", "Ljavax/swing/text/Document;");
             f.declare_field(PRIVATE, "editable", "Z");
+            f.declare_field(PRIVATE, "dot", "I");
+            f.declare_field(PRIVATE, "mark", "I");
             f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
             for (key, desc) in [
                 ("setDocument", SET_DOC),
@@ -190,6 +303,17 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 ("getText", READ),
                 ("setEditable", "(Z)V"),
                 ("isEditable", "()Z"),
+                ("getCaretPosition", "()I"),
+                ("setCaretPosition", "(I)V"),
+                ("moveCaretPosition", "(I)V"),
+                ("getSelectionStart", "()I"),
+                ("getSelectionEnd", "()I"),
+                ("setSelectionStart", "(I)V"),
+                ("setSelectionEnd", "(I)V"),
+                ("select", "(II)V"),
+                ("selectAll", "()V"),
+                ("getSelectedText", "()Ljava/lang/String;"),
+                ("replaceSelection", "(Ljava/lang/String;)V"),
             ] {
                 f.declare_method(a, key, desc);
             }

@@ -82,7 +82,7 @@ pub(in crate::wasm::bytecode) fn classes(
 fn registered_signatures_parse_for_each_profile() {
     use crate::java::classfile::signatures;
 
-    for (release, expected) in [(8, 1111), (11, 1236), (17, 1311), (21, 1408), (25, 1458)] {
+    for (release, expected) in [(8, 1158), (11, 1288), (17, 1364), (21, 1461), (25, 1599)] {
         let mut platform_signatures = 0;
         for &(owner, name, descriptor) in SIGNATURES.keys() {
             let Some(signature) = lookup(owner, name, descriptor, release) else {

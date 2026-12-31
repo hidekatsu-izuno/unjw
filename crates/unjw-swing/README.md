@@ -18,6 +18,8 @@ Java applications can use the following operations without a Swing JAR.
 * `DefaultMutableTreeNode` and `DefaultTreeModel` support parent and child access, insertion, reparenting and removal. `TreePath` and `TreeModelEvent` support paths and notifications for edits, insertions, removals and structural changes.
 * `SizeRequirements` supports tiled and aligned layout calculations. `SwingUtilities` provides rectangle containment, intersection, union and difference.
 * `DefaultButtonModel`, `ToggleButtonModel` and `ButtonGroup` handle selection, activation, action commands, and item and change notifications. `JLabel`, `JButton`, `JToggleButton`, `JCheckBox` and `JRadioButton` expose basic properties. Buttons support programmatic clicks and model replacement.
+* `PlainDocument` supports UTF-16 edits, document properties, change listeners, and reads into a `Segment`. Positions track edits, and the default root exposes line elements with the implicit final newline. Text fields and areas support selection, caret movement, and replacement. Text areas provide logical line offsets. Password fields return independent character arrays.
+* `UndoManager` receives `UndoableEditEvent` notifications from plain documents. It supports undo, redo, history limits and discard, significant edits, and named actions. `CompoundEdit` groups application edits and replays them in order. The bindings do not yet implement the complete protected API or restore all position and element identities on undo.
 * `UIManager` lists Metal and Nimbus and selects their button and label UI classes. `MultiButtonUI` exposes auxiliary button delegates. The [local resource tables](resources/) contain English, German, Japanese and simplified Chinese strings from the Basic, Metal and Synth bundles.
 * UI resources include color, font, dimension and inset constructors, icon and border delegates, and empty borders.
 
@@ -28,7 +30,9 @@ Enable the feature both when converting an application and when running it.
 The bindings cover a subset of the Java APIs. Selecting a UI class does
 not paint the component. The complete Metal and Nimbus painters, Synth XML
 loading, windows, most widgets, accessibility and keyboard handling are
-still pending. Button action events currently use the system clock and
+still pending. The caret model covers operations outside the event dispatch
+thread. It clamps positions on access and does not yet track every
+intermediate change in an externally edited document. Button action events currently use the system clock and
 zero input modifiers. Applications requiring missing APIs still need the
 separate Java library.
 

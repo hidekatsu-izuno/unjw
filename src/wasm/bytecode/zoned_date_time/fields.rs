@@ -453,7 +453,7 @@ pub(super) fn render<R: Read + Seek>(
         W::StructNew(string),
         W::LocalSet(TEXT),
         W::LocalGet(STATUS),
-        W::I32Const(3),
+        W::I32Const(abi::pattern::FIELD_NAME_FAILURE),
         W::I32Eq,
         W::If(BlockType::Empty),
         W::LocalGet(TEXT),

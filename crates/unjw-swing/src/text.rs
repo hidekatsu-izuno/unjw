@@ -329,3 +329,151 @@ pub fn document_operation(
     }
     Ok(result)
 }
+
+/// Positions are UTF-16 offsets. A backwards selection keeps the moving
+/// endpoint (dot) before the fixed endpoint (mark).
+#[repr(i32)]
+#[derive(Clone, Copy)]
+pub enum CaretOperation {
+    Read,
+    Set,
+    Move,
+    Select,
+}
+
+/// Returns mark, dot, ordered selection bounds, and an invalid-position flag.
+pub fn update_caret(
+    op: i32,
+    length: i32,
+    mark: i32,
+    dot: i32,
+    a: i32,
+    b: i32,
+) -> (i32, i32, i32, i32, i32) {
+    use CaretOperation::*;
+    let length = length.max(0);
+    let mark = mark.clamp(0, length);
+    let dot = dot.clamp(0, length);
+    let (mark, dot, error) = if op == Read as i32 {
+        (mark, dot, 0)
+    } else if op == Select as i32 {
+        let start = a.clamp(0, length);
+        (start, b.clamp(start, length), 0)
+    } else if !(0..=length).contains(&a) {
+        (mark, dot, 1)
+    } else if op == Set as i32 {
+        (a, a, 0)
+    } else if op == Move as i32 {
+        (mark, a, 0)
+    } else {
+        (mark, dot, 1)
+    };
+    (mark, dot, mark.min(dot), mark.max(dot), error)
+}
+
+/// A Position at zero stays there. Other positions follow inserted text,
+/// and positions inside removed text collapse to the deletion point.
+pub fn shift_position(position: i32, offset: i32, delta: i32) -> i32 {
+    if position <= 0 || position < offset {
+        position.max(0)
+    } else {
+        position.saturating_add(delta).max(offset)
+    }
+}
+
+impl PlainDocument {
+    /// Includes the implicit newline, unlike JTextArea's last line.
+    pub fn element_boundaries(&self) -> impl Iterator<Item = i32> + '_ {
+        self.line_starts()
+            .chain(std::iter::once(self.text().len() + 1))
+            .map(|i| i as i32)
+    }
+}
+
+/// Find the line containing a UTF-16 offset using the cached boundaries.
+pub fn paragraph_index<E>(
+    lines: i32,
+    offset: i32,
+    mut boundary: impl FnMut(i32) -> Result<i32, E>,
+) -> Result<i32, E> {
+    let mut lo = 0;
+    let mut hi = lines;
+    while lo + 1 < hi {
+        let mid = lo + (hi - lo) / 2;
+        if boundary(mid)? <= offset {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(lo)
+}
+
+/// Map retained leaf elements across an edit. Splitting or merging a line
+/// replaces the affected range. Inserting immediately after a newline also
+/// rebuilds the preceding line, as in PlainDocument.insertUpdate.
+pub fn replacement_lines(
+    edges: &[i32],
+    previous: usize,
+    offset: i32,
+    inserted: i32,
+) -> std::ops::Range<usize> {
+    let count = edges.len().saturating_sub(1);
+    if previous == 0 {
+        return 0..count;
+    }
+    let after_break = inserted > 0 && offset > 0 && edges.binary_search(&offset).is_ok();
+    if previous == count && !after_break {
+        return 0..0;
+    }
+    let first = edges
+        .partition_point(|&p| p <= offset)
+        .saturating_sub(1 + usize::from(after_break));
+    let last = first
+        + 1
+        + count.saturating_sub(previous)
+        + usize::from(
+            after_break
+                && edges
+                    .binary_search(&offset.saturating_add(inserted))
+                    .is_err(),
+        );
+    first..last.min(count)
+}
+
+/// Map guest array indices through the same cursor and limit rules as the
+/// Rust manager. Index size denotes an incoming edit. Removed edits receive
+/// die() in the guest, where Java callbacks and object identity are available.
+pub fn history_transition(
+    size: usize,
+    cursor: usize,
+    limit: i32,
+    append: bool,
+    discard: bool,
+) -> (Vec<usize>, usize, Vec<usize>) {
+    let mut history = UndoManager {
+        edits: (0..size).collect(),
+        cursor: cursor.min(size),
+        limit: usize::try_from(limit).ok(),
+    };
+    if discard {
+        history.discard_all();
+    } else if append {
+        history.add(size);
+    } else {
+        history.trim();
+    }
+    let mut removed = vec![true; size + usize::from(append)];
+    for &i in &history.edits {
+        removed[i] = false;
+    }
+    let mut dead: Vec<_> = removed
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &old)| old.then_some(i))
+        .collect();
+    if !discard {
+        dead.reverse();
+    }
+    (history.edits, history.cursor, dead)
+}

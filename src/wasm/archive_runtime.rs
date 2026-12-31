@@ -3722,6 +3722,16 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingResource => "swing-resource" : [ARRAY_REF, ARRAY_REF, I32] -> [NULLABLE_ARRAY],
         #[cfg(feature = "swing")]
+        SwingPosition => "swing-position" : [I32, I32, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingLines => "swing-lines" : [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32, I32] -> [ARRAY_REF, ARRAY_REF],
+        #[cfg(feature = "swing")]
+        SwingParagraph => "swing-paragraph" : [ARRAY_REF, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingHistory => "swing-history" : [ARRAY_REF, I32, I32, NULLABLE_ARRAY, I32] -> [ARRAY_REF, I32, ARRAY_REF],
+        #[cfg(feature = "swing")]
+        SwingCaret => "swing-caret" : [I32, I32, I32, I32, I32, I32] -> [I32, I32, I32, I32, I32],
+        #[cfg(feature = "swing")]
         SwingText => "swing-text" : [ARRAY_REF, I32, I32, I32, NULLABLE_ARRAY, I32] -> [ARRAY_REF, I32, I32],
         #[cfg(feature = "swing")]
         SwingTree => "swing-tree" : [I32, I32, I32, I32, I32] -> [I32],
@@ -4685,7 +4695,7 @@ mod tests {
     fn import_table_names_are_unique_and_signatures_valid() {
         let optional = 5 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
-            + 11 * usize::from(cfg!(feature = "swing"));
+            + 16 * usize::from(cfg!(feature = "swing"));
         assert_eq!(Import::ALL.len(), 1714 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {

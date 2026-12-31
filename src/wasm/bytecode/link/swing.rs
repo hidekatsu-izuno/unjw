@@ -7,12 +7,14 @@ mod button;
 mod component;
 use crate::java::classfile::swing::button::*;
 use crate::java::classfile::swing::component::ABSTRACT_BUTTON;
+mod events;
 mod geometry;
 mod laf;
 mod list;
 mod path;
 mod resources;
 mod text;
+use crate::java::classfile::swing::undo::*;
 mod tree_events;
 use crate::java::classfile::swing::path::{
     PATH, TREE_ARRAY, TREE_EVENT, TREE_HELPER, TREE_LISTENER,
@@ -64,7 +66,12 @@ fn slot<R: Read + Seek>(
     .index)
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
-    if crate::java::classfile::swing::text::binding(&m.class) {
+    if crate::java::classfile::swing::events::binding(&m.class) {
+        return events::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::undo::binding(&m.class)
+        || crate::java::classfile::swing::text::binding(&m.class)
+    {
         if m.class == BASE_DOC && m.name.contains("Listener") {
             let mut c = vec![];
             nonnull(0, l, &mut c);
@@ -275,13 +282,39 @@ fn listeners<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
-    let (head_name, button_type) = if m.name.contains("ActionListener") {
+    let (head_name, button_type) = if m.name.contains("UndoableEditListener") {
+        ("undoListeners", Some((UNDO_LISTENER, UNDO_ARRAY)))
+    } else if m.name.contains("ActionListener") {
         ("actions", Some((ACTION_LISTENER, ACTION_ARRAY)))
     } else if m.name.contains("ItemListener") {
         ("items", Some((ITEM_LISTENER, ITEM_ARRAY)))
     } else {
         ("listeners", None)
     };
+    if m.class == BASE_DOC && m.name == "getListeners" {
+        let ty = l.classes.load(UNDO_LISTENER)?;
+        let getter = l
+            .virtual_call(
+                class,
+                &method(
+                    BASE_DOC,
+                    "getUndoableEditListeners",
+                    "()[Ljavax/swing/event/UndoableEditListener;",
+                ),
+                false,
+            )?
+            .0;
+        c.extend([
+            LocalGet(1),
+            Call(l.class_mirror(ty).1),
+            RefEq,
+            If(BlockType::Empty),
+            LocalGet(0),
+            Call(getter),
+            Return,
+            End,
+        ]);
+    }
     if matches!(m.class.as_str(), BUTTON | ABSTRACT_BUTTON) && m.name == "getListeners" {
         for (ty, array, key) in [
             (ACTION_LISTENER, ACTION_ARRAY, "getActionListeners"),
@@ -317,7 +350,8 @@ fn listeners<R: Read + Seek>(
     let listener = slot(l, class, m, helper, "listener", "Ljava/lang/Object;")?;
     let next = slot(l, class, m, helper, "next", "Ljava/lang/Object;")?;
     match m.name.as_str() {
-        "addDocumentListener"
+        "addUndoableEditListener"
+        | "addDocumentListener"
         | "addActionListener"
         | "addItemListener"
         | "addTreeModelListener"
@@ -351,7 +385,8 @@ fn listeners<R: Read + Seek>(
             ]);
             Ok(Body::new([PAYLOAD], c))
         }
-        "removeDocumentListener"
+        "removeUndoableEditListener"
+        | "removeDocumentListener"
         | "removeActionListener"
         | "removeItemListener"
         | "removeTreeModelListener"
@@ -402,7 +437,8 @@ fn listeners<R: Read + Seek>(
             c.extend([LocalSet(2), Br(0), End, End, End]);
             Ok(Body::new([PAYLOAD; 2], c))
         }
-        "getDocumentListeners"
+        "getUndoableEditListeners"
+        | "getDocumentListeners"
         | "getActionListeners"
         | "getItemListeners"
         | "getTreeModelListeners"

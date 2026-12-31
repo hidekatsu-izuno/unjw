@@ -137,6 +137,8 @@ pub(super) fn requires_runtime(bytes: &[u8]) -> bool {
 // Reuse the bytes inspected for launch properties when linking preloads.
 pub(super) struct Preloads<'a> {
     #[cfg(feature = "compiler")]
+    pub(super) telemetry: Option<super::otlp::Sender>,
+    #[cfg(feature = "compiler")]
     pub(super) display: Option<super::browser::Display>,
     paths: &'a [(String, PathBuf)],
     inspected: HashMap<&'a str, Vec<u8>>,
@@ -147,6 +149,8 @@ impl<'a> Preloads<'a> {
         Self {
             #[cfg(feature = "compiler")]
             display: None,
+            #[cfg(feature = "compiler")]
+            telemetry: None,
             paths,
             inspected: HashMap::new(),
         }
@@ -314,6 +318,7 @@ pub(super) fn run(
     #[cfg(feature = "compiler")]
     let host = {
         let mut host = host;
+        host.archive.telemetry = inputs.telemetry;
         host.archive.display = display.map(std::sync::Arc::new);
         host
     };

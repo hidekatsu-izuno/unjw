@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fixtures=(SwingRange SwingRangeEvents SwingSingleSelection SwingLists OptionalSwing
-          SwingTableTree SwingIntervals SwingSizes SwingPaths SwingResources SwingGeometry SwingButtons SwingComponents SwingThemes)
+          SwingTableTree SwingIntervals SwingSizes SwingPaths SwingResources SwingGeometry SwingButtons SwingComponents SwingThemes
+          SwingDocument SwingSegment SwingText SwingCaret SwingPositions SwingElements SwingUndo SwingCompoundEdit SwingState SwingEventList SwingEvents)
 sources=()
 for fixture in "${fixtures[@]}"; do
     sources+=("tests/fixtures/$fixture.java")

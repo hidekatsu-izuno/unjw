@@ -139,6 +139,7 @@ use wasmtime::{
 
 #[derive(Default)]
 pub(super) struct Runtime {
+    pub(super) telemetry: Option<super::otlp::Sender>,
     #[cfg(feature = "compiler")]
     pub(super) display: Option<std::sync::Arc<super::browser::Display>>,
     compute_jobs: array_order::Jobs,

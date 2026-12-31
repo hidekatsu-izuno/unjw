@@ -230,17 +230,7 @@ impl DateTime {
         let (hour, minute, second) = (time / 3_600, time / 60 % 60, time % 60);
         if mode == RFC_1123 {
             check_four_digit_year(year)?;
-            let offset = if self.offset == 0 {
-                "GMT".into()
-            } else {
-                let abs = offset_magnitude(self.offset);
-                format!(
-                    "{}{:02}{:02}",
-                    if self.offset < 0 { '-' } else { '+' },
-                    abs / 3_600,
-                    abs / 60 % 60
-                )
-            };
+            let offset = rfc_offset(self.offset);
             return Ok(format!(
                 "{}, {day} {} {year:04} {hour:02}:{minute:02}:{second:02} {offset}",
                 WEEKDAYS[(epoch + 3).rem_euclid(7) as usize],
@@ -325,6 +315,16 @@ fn date_text(year: i64, month: u32, day: u32) -> String {
 // signed int. JDK offset printers take only the last two hour digits.
 fn offset_magnitude(seconds: i32) -> u32 {
     seconds.unsigned_abs() % (100 * 3_600)
+}
+
+fn rfc_offset(seconds: i32) -> String {
+    // RFC 1123 prints only HHMM. If both fields vanish, use the zero text.
+    let minutes = offset_magnitude(seconds) / 60;
+    if minutes == 0 {
+        return "GMT".into();
+    }
+    let sign = if seconds < 0 { '-' } else { '+' };
+    format!("{sign}{:02}{:02}", minutes / 60, minutes % 60)
 }
 
 pub fn offset_id(seconds: i32) -> String {

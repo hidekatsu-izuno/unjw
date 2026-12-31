@@ -155,6 +155,10 @@ pub(super) fn bind<R: Read + Seek>(
                     LocalGet(1),
                     store(class, index),
                 ]);
+                for prop in ["mark", "dot"] {
+                    let pos = slot(l, class, m, TEXT_COMPONENT, prop, "I")?;
+                    c.extend([LocalGet(0), cast(class), I32Const(0), store(class, pos)]);
+                }
             }
         }
         "setEditable" | "isEditable" | "getRows" | "getColumns" | "setRows" | "setColumns" => {
@@ -172,6 +176,123 @@ pub(super) fn bind<R: Read + Seek>(
                     reject!();
                 }
                 c.extend([LocalGet(0), cast(class), LocalGet(1), store(class, index)]);
+            }
+        }
+        "setSelectionStart" | "setSelectionEnd" | "selectAll" => {
+            c.push(LocalGet(0));
+            match key {
+                "setSelectionStart" => c.extend([
+                    LocalGet(1),
+                    LocalGet(0),
+                    invoke!(TEXT_COMPONENT, "getSelectionEnd", "()I"),
+                ]),
+                "setSelectionEnd" => c.extend([
+                    LocalGet(0),
+                    invoke!(TEXT_COMPONENT, "getSelectionStart", "()I"),
+                    LocalGet(1),
+                ]),
+                _ => {
+                    c.push(I32Const(0));
+                    doc!();
+                    c.push(invoke!(DOC, "getLength", "()I"));
+                }
+            }
+            c.push(invoke!(TEXT_COMPONENT, "select", "(II)V"));
+        }
+        "setCaretPosition" | "moveCaretPosition" | "select" | "getCaretPosition"
+        | "getSelectionStart" | "getSelectionEnd" | "getSelectedText" | "replaceSelection" => {
+            use unjw_swing::CaretOperation;
+            let op = match key {
+                "setCaretPosition" => CaretOperation::Set,
+                "moveCaretPosition" => CaretOperation::Move,
+                "select" => CaretOperation::Select,
+                _ => CaretOperation::Read,
+            };
+            let mark = slot(l, class, m, name, "mark", "I")?;
+            let dot = slot(l, class, m, name, "dot", "I")?;
+            let start = next + 2;
+            let end = next + 3;
+            locals.extend([ValType::I32; 4]);
+            c.push(I32Const(op as i32));
+            doc!();
+            c.push(invoke!(DOC, "getLength", "()I"));
+            field(class, mark, 0, &mut c);
+            field(class, dot, 0, &mut c);
+            c.extend([
+                if matches!(op, CaretOperation::Read) {
+                    I32Const(0)
+                } else {
+                    LocalGet(1)
+                },
+                if key == "select" {
+                    LocalGet(2)
+                } else {
+                    I32Const(0)
+                },
+                Call(l.import(Import::SwingCaret)),
+            ]);
+            reject!();
+            c.extend([
+                LocalSet(end),
+                LocalSet(start),
+                LocalSet(next + 1),
+                LocalSet(next),
+            ]);
+            for (index, local) in [(mark, next), (dot, next + 1)] {
+                c.extend([
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(local),
+                    store(class, index),
+                ]);
+            }
+            match key {
+                "getSelectionStart" => c.push(LocalGet(start)),
+                "getSelectionEnd" => c.push(LocalGet(end)),
+                "getCaretPosition" => c.push(LocalGet(next + 1)),
+                "getSelectedText" => {
+                    c.extend([
+                        LocalGet(start),
+                        LocalGet(end),
+                        I32Eq,
+                        If(EMPTY),
+                        RefNull(NULL_REF),
+                        Return,
+                        End,
+                    ]);
+                    doc!();
+                    c.extend([
+                        LocalGet(start),
+                        LocalGet(end),
+                        LocalGet(start),
+                        I32Sub,
+                        invoke!(DOC, "getText", READ),
+                    ]);
+                }
+                "replaceSelection" => {
+                    doc!();
+                    c.extend([
+                        LocalGet(start),
+                        LocalGet(end),
+                        LocalGet(start),
+                        I32Sub,
+                        invoke!(DOC, "remove", "(II)V"),
+                    ]);
+                    // Off the event thread a removal clamps both endpoints before insertion.
+                    c.extend([
+                        LocalGet(0),
+                        invoke!(TEXT_COMPONENT, "getCaretPosition", "()I"),
+                        Drop,
+                    ]);
+                    doc!();
+                    c.extend([
+                        LocalGet(start),
+                        LocalGet(1),
+                        RefNull(NULL_REF),
+                        invoke!(DOC, "insertString", INSERT_TEXT),
+                    ]);
+                }
+                _ => {}
             }
         }
         "getText" => {
@@ -252,6 +373,9 @@ pub(super) fn bind<R: Read + Seek>(
                     LocalGet(2),
                     I32Sub,
                     invoke!(DOC, "remove", "(II)V"),
+                    LocalGet(0),
+                    invoke!(TEXT_COMPONENT, "getCaretPosition", "()I"),
+                    Drop,
                 ]);
             } else if key == "setText" {
                 c.extend([
@@ -259,6 +383,9 @@ pub(super) fn bind<R: Read + Seek>(
                     I32Const(0),
                     LocalGet(next + 1),
                     invoke!(DOC, "remove", "(II)V"),
+                    LocalGet(0),
+                    invoke!(TEXT_COMPONENT, "getCaretPosition", "()I"),
+                    Drop,
                 ]);
             } else if key == "insert" {
                 c.extend([

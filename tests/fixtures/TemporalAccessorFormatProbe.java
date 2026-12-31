@@ -5,6 +5,7 @@ import java.time.temporal.*;
 public class TemporalAccessorFormatProbe implements TemporalAccessor {
     final ZonedDateTime value = ZonedDateTime.parse("2024-12-31T15:07:03.120+01:00[Europe/Paris]");
     boolean partial;
+    long offset = 3600;
 
     public boolean isSupported(TemporalField field) {
         if (partial && (field == ChronoField.SECOND_OF_MINUTE || field == ChronoField.NANO_OF_SECOND
@@ -14,6 +15,7 @@ public class TemporalAccessorFormatProbe implements TemporalAccessor {
 
     public long getLong(TemporalField field) {
         if (!isSupported(field)) throw new UnsupportedTemporalTypeException(field.toString());
+        if (field == ChronoField.OFFSET_SECONDS) return offset;
         return value.getLong(field);
     }
 
@@ -44,6 +46,19 @@ public class TemporalAccessorFormatProbe implements TemporalAccessor {
         for (String day : new String[]{"-1", "0", "40587"}) {
             LocalDate parsed = LocalDate.parse(day, mjd);
             System.out.println(parsed + "/" + mjd.format(parsed));
+        }
+        for (long offset : new long[]{59, -59, 60, 360000, -363660, Integer.MIN_VALUE,
+                Integer.MAX_VALUE, Long.MIN_VALUE, Long.MAX_VALUE, 3600}) {
+            accessor.offset = offset;
+            try {
+                System.out.println(DateTimeFormatter.RFC_1123_DATE_TIME.format(accessor));
+            } catch (ArithmeticException ex) {
+                System.out.println(ex);
+            }
+        }
+        for (int offset : new int[]{-59, 0, 59, 60}) {
+            System.out.println(DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                    accessor.value.withZoneSameLocal(ZoneOffset.ofTotalSeconds(offset))));
         }
         accessor.partial = true;
         System.out.println(DateTimeFormatter.ISO_DATE_TIME.format(accessor));

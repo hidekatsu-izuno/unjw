@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unjw | API とテストの照合</title>
+<style>
+body{margin:3vw;color:#182f45;background:#f5f8fa;font:15px/1.6 system-ui,sans-serif}
+h1{font-size:1.6em;margin:0} a{color:#046560}
+nav,header,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}
+header,footer{justify-content:space-between}input,select,button{font:inherit;padding:7px;border:1px solid #91a8b5;background:white;border-radius:5px;color:inherit}
+button:enabled{cursor:pointer;background:#075e60;color:white}button:disabled{opacity:.45}
+input{flex:1;min-width:210px}section{overflow:auto;background:white;border-radius:8px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th,td{padding:10px;border-bottom:1px solid #dbe4eb;vertical-align:top}
+th{background:#163b50;color:white;white-space:nowrap}td:first-child{min-width:290px;max-width:45vw;overflow-wrap:anywhere}
+td:nth-child(2){white-space:nowrap}small{color:#526779}code{overflow-wrap:anywhere}summary{cursor:pointer}
+</style>
+<header><h1>unjw　API とテストの照合</h1><a href="api-audit.zip">全件と根拠を保存（TSV・ZIP）</a></header>
+<p>JDK 25 と Jakarta の公開・保護 API。初期表示は互換性表の Java SE と Jakarta の範囲です。行を開くと参照例が表示されます。検証候補には出力も含みます。実行時カバレッジは測定していません。</p>
+<nav>
+<input type="search" id="query" placeholder="クラス、メソッド、記述子で検索" aria-label="検索">
+<select id="scope" aria-label="範囲"><option value="main">互換性表の範囲</option><option value="">全範囲</option><option>java-se</option><option>jakarta</option><option>jakarta-extra</option><option>other-jdk</option><option>preview</option></select>
+<select id="decl" aria-label="宣言"><option value="yes">宣言一致</option><option value="">全宣言</option><option value="no">宣言不一致・なし</option></select>
+<select id="kind" aria-label="種別"><option value="">全種別</option><option>class</option><option>method</option><option>field</option></select>
+<select id="level" aria-label="判定"><option value="">全判定</option><option value="weak">直接使用なし</option></select>
+</nav>
+<footer><b id="summary">読み込み中…</b><div><button id="prev">前へ</button> <button id="next">次へ</button></div></footer>
+<section><table><thead><tr><th>API / JVM 記述子</th><th>判定</th><th>JUnit</th><th>tests</th><th>検証候補</th></tr></thead><tbody id="list"></tbody></table></section>
+<p>単位は JUnit のクラス・メソッド名の組、または tests のファイル。検証候補はアサーション、例外を投げる条件分岐、出力の引数に現れた単位数。型の言及だけでは直接使用に含めません。</p>
+<script>
+const byId=id=>document.getElementById(id);
+const labels={none:'参照なし',indirect:'間接のみ',use:'使用のみ',single:'検証候補 1',multiple:'検証候補 複数'};
+for(const [key,label] of Object.entries(labels)) byId('level').add(new Option(label,key));
+let rows=[],hits=[],start=0;
+function draw(){
+  byId('list').replaceChildren();
+  byId('summary').textContent=hits.length.toLocaleString()+' 件　'+(hits.length?start+1:0)+' – '+Math.min(start+100,hits.length);
+  byId('prev').disabled=!start;
+  byId('next').disabled=start+100>=hits.length;
+  for(const r of hits.slice(start,start+100)){
+    const tr=byId('list').insertRow();
+    const detail=document.createElement('details');
+    tr.insertCell().append(detail);
+    const add=(tag,txt)=>{const el=document.createElement(tag); el.textContent=txt; detail.append(el)};
+    add('summary',r[4]+(r[6]?' # '+r[6]+' '+r[7]:''));
+    add('small',[r[0],r[9],r[2],r[5],r[8],'宣言一致 '+r[10]].join(' · '));
+    add('p','assert '+r[15]+' / guard '+r[16]+' / output '+r[17]);
+    add('code',r[27]||'参照例なし');
+    for(const value of [labels[r[11]],r[12],Number(r[13])+Number(r[14]),r[18]])tr.insertCell().textContent=value;
+  }
+}
+function filter(){
+  const [scope,decl,kind,level]=['scope','decl','kind','level'].map(k=>byId(k).value);
+  const terms=byId('query').value.trim().toLowerCase().split(/\s+/);
+  hits=rows.filter(r=>(!scope||scope===r[9]||(scope==='main'&&['java-se','jakarta'].includes(r[9])))&&(!decl||decl===r[10])&&(!kind||kind===r[5])&&
+    (!level||level===r[11]||(level==='weak'&&['none','indirect'].includes(r[11])))&&
+    terms.every(t=>(r[4]+'.'+r[6]+r[7]).toLowerCase().includes(t)));
+  start=0;draw();
+}
+async function load(){
+  const bytes=Uint8Array.from(atob('PAYLOAD'),c=>c.charCodeAt(0));
+  const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  rows=text.trimEnd().split('\n').slice(1).map(s=>s.split('\t'));
+  document.querySelector('nav').oninput=filter;
+  byId('prev').onclick=()=>{start-=100;draw()};
+  byId('next').onclick=()=>{start+=100;draw()};
+  filter();
+}
+load().catch(()=>byId('summary').textContent='展開できません。ZIP 内の apis.tsv をご利用ください。');
+</script>
+</html>

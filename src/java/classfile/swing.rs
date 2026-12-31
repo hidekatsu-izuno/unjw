@@ -3,6 +3,7 @@
 use super::*;
 pub(crate) mod button;
 pub(crate) mod component;
+pub(crate) mod events;
 pub(crate) mod laf;
 pub(crate) mod list;
 pub(crate) mod path;
@@ -12,6 +13,7 @@ pub(crate) mod size;
 pub(crate) mod table;
 pub(crate) mod text;
 pub(crate) mod tree;
+pub(crate) mod undo;
 
 pub(crate) const UTILITIES: &str = "javax/swing/SwingUtilities";
 pub(crate) const SINGLE: &str = "javax/swing/DefaultSingleSelectionModel";
@@ -130,6 +132,8 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
             f.access |= INTERFACE | ABSTRACT;
         }
         size::SIZE => size::declare(&mut f),
+        _ if events::declare(&mut f, name) => {}
+        _ if undo::declare(&mut f, name) => {}
         _ if text::declare(&mut f, name) => {}
         _ if laf::declare(&mut f, name) => {}
         _ if component::declare(&mut f, name) => {}
@@ -143,6 +147,11 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         _ => return None,
     }
     let constants: &[(&str, i32)] = match name {
+        events::ANCESTOR => &[
+            ("ANCESTOR_ADDED", 1),
+            ("ANCESTOR_REMOVED", 2),
+            ("ANCESTOR_MOVED", 3),
+        ],
         "javax/swing/SwingConstants" => &[
             ("CENTER", 0),
             ("TOP", 1),
@@ -208,7 +217,9 @@ impl ClassFile {
             .iter()
             .skip(1)
             .all(|entry| matches!(entry, Constant::Number(Number::Int(_))))
-            && (text::binding(&self.name)
+            && (events::binding(&self.name)
+                || undo::binding(&self.name)
+                || text::binding(&self.name)
                 || laf::binding(&self.name)
                 || component::binding(&self.name)
                 || resources::binding(&self.name)

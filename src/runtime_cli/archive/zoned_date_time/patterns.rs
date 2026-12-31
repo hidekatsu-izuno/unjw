@@ -1009,7 +1009,7 @@ fn step_fields<T>(
                     Some(char_array(&mut caller, &output, before.encode_utf16())?),
                     Some(char_array(&mut caller, &output, after.encode_utf16())?),
                     0,
-                    3,
+                    pattern::FIELD_NAME_FAILURE,
                 ));
             }
             render_error(message, missing)

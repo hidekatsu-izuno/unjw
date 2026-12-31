@@ -1,4 +1,4 @@
-//! Host-generated spans. Only an explicit launcher argument can select a collector.
+//! Host spans and application records. Only an explicit launcher argument can select a collector.
 use super::http_host::Routing;
 #[cfg(feature = "compiler")]
 use super::network;
@@ -13,6 +13,7 @@ use wasmtime_wasi_http::{Error, WasiHttpHooks};
 const TIMEOUT: Duration = Duration::from_secs(3);
 const BATCH: usize = 128;
 
+#[derive(Clone)]
 pub(super) struct Endpoint(Uri);
 
 impl Endpoint {
@@ -56,18 +57,33 @@ impl Endpoint {
         let (tx, mut rx) = mpsc::channel(2048);
         let task = tokio::spawn(async move {
             let mut routing = Routing::default();
-            let mut spans = Vec::with_capacity(BATCH);
+            let mut batch = Vec::with_capacity(BATCH);
             while let Some(first) = rx.recv().await {
-                spans.push(first);
+                batch.push(first);
                 let _ = timeout(Duration::from_millis(200), async {
-                    while spans.len() < BATCH {
+                    while batch.len() < BATCH {
                         let Some(span) = rx.recv().await else { break };
-                        spans.push(span);
+                        batch.push(span);
                     }
                 })
                 .await;
-                self.export(&mut routing, &spans).await;
-                spans.clear();
+                let mut spans = Vec::new();
+                let mut logs = Vec::new();
+                for item in batch.drain(..) {
+                    match item {
+                        Record::Span(span) => spans.push(span),
+                        Record::Log(log) => logs.push(log),
+                    }
+                }
+                if !spans.is_empty() {
+                    self.export(&mut routing, &spans).await;
+                }
+                if !logs.is_empty() {
+                    let count = logs.len();
+                    if !matches!(timeout(TIMEOUT, self.logs(&mut routing, logs)).await, Ok(Some(()))) {
+                        eprintln!("unjw: OTLP log export failed for {count} record(s)");
+                    }
+                }
             }
         });
         (Sender(tx), task)
@@ -89,7 +105,21 @@ impl Endpoint {
             "scopeSpans":[{"scope":{"name":"unjw.runtime"},"spans":records}]
         }]}))
         .ok()?;
-        let request = Request::post(&self.0)
+        Self::send(routing, &self.0, data, "rejectedSpans").await
+    }
+
+    async fn logs(&self, routing: &mut Routing, logs: Vec<Value>) -> Option<()> {
+        let base = self.0.to_string();
+        let uri: Uri = format!("{}logs", base.strip_suffix("traces")?).parse().ok()?;
+        let data = serde_json::to_vec(&json!({"resourceLogs":[{
+            "resource":{"attributes":[{"key":"service.name","value":{"stringValue":"unjw"}}]},
+            "scopeLogs":logs
+        }]})).ok()?;
+        Self::send(routing, &uri, data, "rejectedLogRecords").await
+    }
+
+    async fn send(routing: &mut Routing, uri: &Uri, data: Vec<u8>, rejected_key: &str) -> Option<()> {
+        let request = Request::post(uri)
             .header("content-type", "application/json")
             .header("accept", "application/json")
             .header("content-length", data.len())
@@ -125,7 +155,7 @@ impl Endpoint {
         let reply: Value = serde_json::from_slice(&bytes).ok()?;
         let reply = reply.as_object()?;
         if let Some(partial) = reply.get("partialSuccess") {
-            let rejected = partial.get("rejectedSpans");
+            let rejected = partial.get(rejected_key);
             if rejected.is_some_and(|n| n != "0" && n != 0) {
                 return None;
             }
@@ -140,21 +170,30 @@ impl Endpoint {
     }
 }
 
+enum Record {
+    Span(Span),
+    Log(Value),
+}
+
 #[derive(Clone)]
-pub(super) struct Sender(mpsc::Sender<Span>);
+pub(super) struct Sender(mpsc::Sender<Record>);
 
 impl Sender {
     pub(super) fn request(&self, start: Start, method: &'static str, status: Option<u16>) {
-        // Never stall the HTTP response waiting for a collector.
-        if self
-            .0
-            .try_send(start.finish(Operation::Server(method, status)))
-            .is_err()
-        {
+        self.enqueue(Record::Span(start.finish(Operation::Server(method, status))));
+    }
+
+    pub(super) fn log(&self, log: Value) {
+        self.enqueue(Record::Log(log));
+    }
+
+    fn enqueue(&self, record: Record) {
+        // Never stall an application thread waiting for a collector.
+        if self.0.try_send(record).is_err() {
             static WARNED: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
             if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                eprintln!("unjw: dropping OTLP spans because the export queue is unavailable");
+                eprintln!("unjw: dropping OTLP records because the export queue is unavailable");
             }
         }
     }
@@ -163,7 +202,7 @@ impl Sender {
 pub(super) async fn flush(mut task: tokio::task::JoinHandle<()>) {
     if timeout(TIMEOUT, &mut task).await.is_err() {
         task.abort();
-        eprintln!("unjw: timed out flushing OTLP spans");
+        eprintln!("unjw: timed out flushing OTLP records");
     }
 }
 

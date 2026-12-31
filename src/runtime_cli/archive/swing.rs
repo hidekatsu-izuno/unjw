@@ -7,6 +7,106 @@ use wasmtime::{ArrayRef, ArrayRefPre, Caller, Rooted, Val};
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
+        Import::SwingPosition.name(),
+        unjw_swing::shift_position,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLines.name(),
+        |mut caller: Caller<'_, T>,
+         data: Rooted<ArrayRef>,
+         sample: Rooted<ArrayRef>,
+         old: Rooted<ArrayRef>,
+         offset: i32,
+         inserted: i32|
+         -> Result<(Rooted<ArrayRef>, Rooted<ArrayRef>)> {
+            let doc =
+                unjw_swing::PlainDocument::from_units(super::http::units(&mut caller, &data)?);
+            let edges: Vec<_> = doc.element_boundaries().collect();
+            let n = edges.len() - 1;
+            let previous = old.len(&caller)? as usize;
+            let changed = unjw_swing::replacement_lines(&edges, previous, offset, inserted);
+            let ty = sample.ty(&caller)?;
+            let pre = ArrayRefPre::new(&mut caller, ty);
+            let values: Vec<_> = edges.into_iter().map(Val::I32).collect();
+            let bounds = ArrayRef::new_fixed(&mut caller, &pre, &values)?;
+            if changed.is_empty() {
+                return Ok((bounds, old));
+            }
+            let ty = old.ty(&caller)?;
+            let pre = ArrayRefPre::new(&mut caller, ty);
+            let children = ArrayRef::new(&mut caller, &pre, &Val::AnyRef(None), n as u32)?;
+            for i in (0..changed.start).chain(changed.end..n) {
+                let src = if i < changed.start {
+                    i
+                } else {
+                    i + previous - n
+                };
+                let mut scope = wasmtime::RootScope::new(&mut caller);
+                let mut child = old.get(&mut scope, src as u32)?;
+                child.ensure_rooted(&mut scope)?;
+                children.set(&mut scope, i as u32, child)?;
+            }
+            Ok((bounds, children))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingParagraph.name(),
+        |mut caller: Caller<'_, T>, edges: Rooted<ArrayRef>, offset: i32| -> Result<i32> {
+            unjw_swing::paragraph_index(edges.len(&caller)? as i32 - 1, offset, |i| {
+                let Val::I32(bound) = edges.get(&mut caller, i as u32)? else {
+                    wasmtime::bail!("invalid line boundary")
+                };
+                Ok(bound)
+            })
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingHistory.name(),
+        |mut caller: Caller<'_, T>,
+         old: Rooted<ArrayRef>,
+         cursor: i32,
+         limit: i32,
+         addition: Option<Rooted<ArrayRef>>,
+         discard: i32|
+         -> Result<(Rooted<ArrayRef>, i32, Rooted<ArrayRef>)> {
+            let size = old.len(&caller)? as usize;
+            let (keep, index, dead) = unjw_swing::history_transition(
+                size,
+                cursor as usize,
+                limit,
+                addition.is_some(),
+                discard != 0,
+            );
+            let ty = old.ty(&caller)?;
+            let pre = ArrayRefPre::new(&mut caller, ty);
+            let mut copy = |indices: Vec<usize>| -> Result<Rooted<ArrayRef>> {
+                let dst =
+                    ArrayRef::new(&mut caller, &pre, &Val::AnyRef(None), indices.len() as u32)?;
+                for (i, src) in indices.into_iter().enumerate() {
+                    let mut scope = wasmtime::RootScope::new(&mut caller);
+                    let mut edit = if src == size {
+                        addition.as_ref().unwrap().get(&mut scope, 0)?
+                    } else {
+                        old.get(&mut scope, src as u32)?
+                    };
+                    edit.ensure_rooted(&mut scope)?;
+                    dst.set(&mut scope, i as u32, edit)?;
+                }
+                Ok(dst)
+            };
+            Ok((copy(keep)?, index as i32, copy(dead)?))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingCaret.name(),
+        unjw_swing::update_caret,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::SwingText.name(),
         |mut caller: Caller<'_, T>,
          data: Rooted<ArrayRef>,

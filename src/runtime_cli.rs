@@ -729,7 +729,7 @@ pub fn run_with_launch_path(
             unjw::wasm::uses_vm_launch_properties(&app),
             &mut environment,
         );
-        return run_command(otlp, || component_host::run(
+        return run_command(otlp, |_| component_host::run(
             &app,
             &module,
             invoke.as_deref(),
@@ -746,7 +746,9 @@ pub fn run_with_launch_path(
     if !processes.programs.is_empty() && !inputs.has_runtime(&app) {
         return Err("--allow-process requires an embedded Java archive command".into());
     }
-    run_command(otlp, || core_host::run(
+    run_command(otlp, |sender| {
+        inputs.telemetry = sender;
+        core_host::run(
         &app,
         &module,
         command_path,
@@ -757,16 +759,23 @@ pub fn run_with_launch_path(
         &processes,
         inputs,
         open_cache().as_ref(),
-    ))
+    )
+    })
 }
 
 #[cfg(feature = "compiler")]
 fn run_command(
     endpoint: Option<otlp::Endpoint>,
-    run: impl FnOnce() -> anyhow::Result<()>,
+    run: impl FnOnce(Option<otlp::Sender>) -> anyhow::Result<()>,
 ) -> Result<ExitCode, String> {
     let start = endpoint.as_ref().map(|_| otlp::Start::now());
-    let status = embedded_status(run());
+    let (sender, task) = endpoint.clone().map(|ep| {
+        wasmtime_wasi::runtime::in_tokio(async { ep.start() })
+    }).unzip();
+    let status = embedded_status(run(sender));
+    if let Some(task) = task {
+        wasmtime_wasi::runtime::in_tokio(otlp::flush(task));
+    }
     if let Some((endpoint, start)) = endpoint.zip(start) {
         endpoint.command(start, !status.as_ref().is_ok_and(|code| *code == ExitCode::SUCCESS));
     }

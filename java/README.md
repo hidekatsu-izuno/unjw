@@ -4,12 +4,16 @@ Use JDK 25 and Maven from the checkout root.
 
 ```sh
 tools/low-load mvn -f java/pom.xml clean verify
-tools/low-load mvn -f java/pom.xml -pl openjdk,jakartaeetcl test
+tools/low-load mvn -f java/pom.xml -pl openjdk,jakartaeetcl,others test
 ```
 
-The reactor builds `swing/target/unjw-swing.jar`. The `openjdk` and `jakartaeetcl` modules
+The reactor builds `swing/target/unjw-swing.jar`. The `openjdk`, `jakartaeetcl` and `others` modules
 bind test compilation and JUnit Jupiter execution to the Maven test lifecycle.
-Neither module produces a library JAR.
+These test modules do not produce library JARs.
+
+The [others](others/src/test/java/others) module contains original JUnit 5
+regression tests for gaps identified in the [API audit](../docs/api-audit/README.md).
+Run it independently with `tools/low-load mvn -f java/pom.xml -pl others test`.
 
 The default build runs the groups listed in each module’s `testIncludes`.
 Many source directories define classes with the same name and need separate
@@ -25,6 +29,7 @@ tools/low-load mvn -f java/pom.xml -pl openjdk clean test \
 
 | Module | License and notices |
 | --- | --- |
+| others | [Apache License 2.0](others/LICENSE) |
 | swing | [LICENSE](swing/LICENSE), [additional information](swing/ADDITIONAL_LICENSE_INFO) |
 | openjdk | [LICENSE](openjdk/LICENSE), [additional information](openjdk/ADDITIONAL_LICENSE_INFO), [assembly exception](openjdk/ASSEMBLY_EXCEPTION), [Apache 2.0](openjdk/LICENSE-APACHE-2.0) |
 | jakartaeetcl | [LICENSE](jakartaeetcl/LICENSE), [NOTICE](jakartaeetcl/NOTICE), [Apache 2.0](jakartaeetcl/LICENSE-APACHE-2.0) |
@@ -151,7 +156,7 @@ For external JMX over RMI, see the [optional Rust crate](../crates/unjw-remote-r
 ## Swing
 
 The [optional Rust crate](../crates/unjw-swing/) implements a subset of
-the models in Rust. Java bindings cover parts of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, and Metal and Nimbus selection. Swing painting is still pending. Applications using APIs outside that subset still use the JAR builds below.
+the models in Rust. Java bindings cover parts of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, plain text editing and selection, and Metal and Nimbus selection. Swing painting is still pending. Applications using APIs outside that subset still use the JAR builds below.
 
 Choose one Swing JAR. Both contain the list, combo box, bounded range,
 selection, table and tree models and events.
