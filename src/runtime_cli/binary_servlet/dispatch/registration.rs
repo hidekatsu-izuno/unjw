@@ -18,6 +18,12 @@ use crate::runtime_cli::{
 
 pub(super) fn link(linker: &mut Linker<Host>) -> Result<()> {
     linker.func_wrap(MODULE, Import::ServletRegister.name(), register_servlet)?;
+    linker.func_wrap(MODULE, Import::ServletWebSocketAdd.name(), add_websocket)?;
+    linker.func_wrap(
+        MODULE,
+        Import::ServletWebSocketRegister.name(),
+        register_websocket,
+    )?;
     linker.func_wrap(
         MODULE,
         Import::ServletRegistrationMappings.name(),
@@ -33,6 +39,61 @@ pub(super) fn link(linker: &mut Linker<Host>) -> Result<()> {
 }
 
 mod security;
+
+fn register_websocket(
+    mut caller: Caller<'_, Host>,
+    class: GuestArray,
+    path: GuestArray,
+) -> Result<()> {
+    wasmtime::ensure!(caller.data().starting, "WebSocket deployment has finished");
+    insert_websocket(&mut caller, class, path, false)
+}
+
+// Explicit registration is a Java API. Return failures to the guest so that
+// a listener can catch DeploymentException and continue with another path.
+fn add_websocket(
+    mut caller: Caller<'_, Host>,
+    operation: i32,
+    class: GuestArray,
+    path: GuestArray,
+) -> Result<i32> {
+    use unjw::wasm::archive_runtime::websocket_routes as ws;
+    if operation == ws::SELECT_ANNOTATED {
+        wasmtime::ensure!(caller.data().starting, "WebSocket deployment has finished");
+        insert_websocket(&mut caller, class, path, true)?;
+        return Ok(0);
+    }
+    if !caller.data().starting {
+        return Ok(ws::ALREADY_DEPLOYED);
+    }
+    wasmtime::ensure!(
+        matches!(operation, ws::ADD_CONFIG | ws::ADD_ANNOTATED),
+        "invalid WebSocket registration"
+    );
+    Ok(i32::from(
+        insert_websocket(&mut caller, class, path, operation == ws::ADD_ANNOTATED).is_err(),
+    ))
+}
+
+fn insert_websocket(
+    caller: &mut Caller<'_, Host>,
+    class: GuestArray,
+    path: GuestArray,
+    annotated: bool,
+) -> Result<()> {
+    use crate::runtime_cli::archive::http::units;
+    use unjw::wasm::archive_runtime::websocket_routes::Endpoint;
+    let class = String::from_utf16(&units(caller, &class)?)?.replace('.', "/");
+    let path = String::from_utf16(&units(caller, &path)?)?;
+    let registry = &mut caller.data_mut().routing.deployment.websockets;
+    let endpoint = Endpoint { class, path };
+    let result = if annotated {
+        registry.register_annotated(endpoint)
+    } else {
+        registry.register_config(endpoint)
+    };
+    result.map_err(|error| wasmtime::format_err!("{error:#}"))
+}
 
 fn startup_order(mut caller: Caller<'_, Host>, priorities: GuestArray) -> Result<i32> {
     wasmtime::ensure!(
@@ -123,7 +184,8 @@ fn registration_mappings(
                 .map_err(|error| wasmtime::Error::msg(error.to_string()))?
         }
         abi::ADD => {
-            let values: Vec<_> = crate::runtime_cli::archive::object::rooted_elems(&input, &mut caller)?;
+            let values: Vec<_> =
+                crate::runtime_cli::archive::object::rooted_elems(&input, &mut caller)?;
             if values.is_empty() {
                 return Ok((abi::INVALID, None));
             }

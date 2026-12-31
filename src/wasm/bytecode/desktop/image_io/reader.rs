@@ -132,6 +132,7 @@ pub(super) fn emit<R: Read + Seek>(
         return Ok(vec![PAYLOAD]);
     }
     if matches!(op, Op::Metadata) {
+        gif_metadata::snapshot(false, class, l, b)?;
         field(class, 12, 0, b);
         b.extend([
             literal("png", l),
@@ -257,7 +258,7 @@ pub(super) fn emit<R: Read + Seek>(
     Ok(vec![])
 }
 
-fn check_result<R: Read + Seek>(local: u32, l: &mut Linker<R>, b: &mut Vec<W<'static>>) {
+pub(super) fn check_result<R: Read + Seek>(local: u32, l: &mut Linker<R>, b: &mut Vec<W<'static>>) {
     for (status, exception) in [
         (-1, IO_ERROR),
         (crate::wasm::archive_runtime::image_storage::PROFILE_CONVERSION_ERROR,

@@ -9,6 +9,7 @@ use std::{
 
 pub(in crate::wasm::bytecode) struct Index {
     pub(super) annotated: Vec<String>,
+    pub(in crate::wasm::bytecode::websocket) server: Vec<String>,
     pub(super) endpoints: Vec<String>,
     pub(super) handlers: BTreeMap<String, Vec<(Builtin, bool)>>,
     pub(super) encoders: Vec<Plan>,
@@ -20,19 +21,28 @@ pub(super) struct Plan {
     pub(super) bindings: Vec<(Class, String)>,
 }
 
-pub(super) fn plans<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Index> {
+pub(in crate::wasm::bytecode::websocket) fn plans<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Index> {
     if let Some(entries) = &l.websocket_index {
         return entries.clone();
     }
     let mut annotated = Vec::new();
+    let mut server = Vec::new();
     let graph = l.classes.bean_subtypes(|file| {
         // Preserve parse errors for the annotated path. Programmatic
         // connections should not fail on unrelated endpoint annotations.
-        if !file
-            .runtime_annotations(|s| s == "Ljakarta/websocket/ClientEndpoint;")
-            .is_ok_and(|a| a.is_empty())
-        {
-            annotated.push(file.name.clone());
+        const CLIENT: &str = "Ljakarta/websocket/ClientEndpoint;";
+        const SERVER: &str = "Ljakarta/websocket/server/ServerEndpoint;";
+        match file.runtime_annotations(|s| matches!(s, CLIENT | SERVER)) {
+            Ok(values) => {
+                for a in values {
+                    if a.descriptor == CLIENT {
+                        annotated.push(file.name.clone());
+                    } else {
+                        server.push(file.name.clone());
+                    }
+                }
+            }
+            Err(_) => annotated.push(file.name.clone()),
         }
     });
     let endpoints = descendants(&graph, Endpoint)
@@ -49,6 +59,7 @@ pub(super) fn plans<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Index> {
         }
     }
     let plans = Rc::new(Index {
+        server,
         annotated,
         endpoints,
         handlers,

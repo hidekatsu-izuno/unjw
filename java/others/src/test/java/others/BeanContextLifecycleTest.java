@@ -16,7 +16,7 @@ class BeanContextLifecycleTest {
             assertTrue(add(child));
             assertArrayEquals(new Object[]{child}, copyChildren());
             assertEquals(1, children.size());
-            assertTrue(bcsChildren().hasNext());
+            assertSame(children.get(child), InvocationEvidence.observed(BCSChild.class, bcsChildren().next()));
             assertSame(child, getChildBeanContextChild(child));
             assertSame(child, getChildSerializable(child));
             assertNull(getChildVisibility(child));
@@ -144,6 +144,71 @@ class BeanContextLifecycleTest {
         }
     }
 
+    static class Services extends BeanContextServicesSupport {
+        void checkMembership(Object child) {
+            assertSame(children.get(child), InvocationEvidence.observed(BCSSChild.class, bcsChildren().next()));
+        }
+    }
+
+    static class ServiceInfo extends SimpleBeanInfo implements BeanContextServiceProviderBeanInfo {
+        public BeanInfo[] getServicesBeanInfo() {
+            try {
+                return new BeanInfo[]{Introspector.getBeanInfo(String.class)};
+            } catch (IntrospectionException ex) {
+                throw new AssertionError(ex);
+            }
+        }
+    }
+
+    @Test void metadataSelectsTheServiceAndOutstandingReferencesReceiveRevocation() throws Exception {
+        var context = new Services();
+        var child = new BeanContextChildSupport();
+        context.add(child);
+        context.checkMembership(child);
+        var provider = new Provider();
+        context.addService(String.class, provider);
+        BeanContextServiceProviderBeanInfo info = new ServiceInfo();
+        var description = info.getServicesBeanInfo()[0];
+        var service = description.getBeanDescriptor().getBeanClass();
+        var revoked = new ArrayList<BeanContextServiceRevokedEvent>();
+        BeanContextServiceRevokedListener listener = new BeanContextServiceRevokedListener() {
+            public void serviceRevoked(BeanContextServiceRevokedEvent event) {
+                InvocationEvidence.callback();
+                revoked.add(event);
+            }
+        };
+        var value = context.getService(child, this, service, "primary", listener);
+        assertTrue(service.isInstance(value));
+        var empty = Arrays.stream(description.getPropertyDescriptors())
+                .filter(p -> p.getName().equals("empty")).findFirst().orElseThrow();
+        assertEquals(false, empty.getReadMethod().invoke(value));
+        context.revokeService(service, provider, true);
+        assertEquals(1, revoked.size());
+        assertTrue(revoked.getFirst().isCurrentServiceInvalidNow());
+        assertSame(service, revoked.getFirst().getServiceClass());
+        assertNull(context.getService(child, this, service, "primary", listener));
+    }
+
+    static class Host extends Beans {
+        Host() { super(); }
+        void attach(BeanContextContainerProxy container, BeanContextChildComponentProxy child) {
+            container.getContainer().add(child.getComponent());
+        }
+    }
+
+    @Test void attachingAChildProxyTransfersItsViewFromTheOldContainer() {
+        var first = new java.awt.Panel();
+        var second = new java.awt.Panel();
+        var view = new java.awt.Canvas();
+        BeanContextChildComponentProxy child = () -> view;
+        var host = new Host();
+        host.attach(() -> first, child);
+        assertSame(first, view.getParent());
+        host.attach(() -> second, child);
+        assertEquals(0, first.getComponentCount());
+        assertSame(view, second.getComponent(0));
+    }
+
     @Test
     void registeredServiceIsVisibleUntilRevoked() throws Exception {
         var source = new BeanContextServicesSupport(null, Locale.US, false, true);
@@ -157,6 +222,7 @@ class BeanContextLifecycleTest {
         List<String> observed = new ArrayList<>();
         BeanContextServicesListener listener = new BeanContextServicesListener() {
             public void serviceAvailable(BeanContextServiceAvailableEvent event) {
+                InvocationEvidence.callback();
                 assertSame(source, event.getSourceAsBeanContextServices());
                 assertEquals("primary", event.getCurrentServiceSelectors().next());
                 observed.add("available");

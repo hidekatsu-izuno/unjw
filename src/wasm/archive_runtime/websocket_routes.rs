@@ -4,6 +4,87 @@ use super::servlet_path::{InvalidTarget, canonical_checked, decode_segment};
 use anyhow::{Result, ensure};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Operations for the servlet-websocket-add import. Selector errors abort
+/// deployment, whereas the explicit API returns a catchable exception.
+pub const ADD_CONFIG: i32 = 0;
+pub const ADD_ANNOTATED: i32 = 1;
+pub const SELECT_ANNOTATED: i32 = 2;
+pub const ALREADY_DEPLOYED: i32 = 2;
+
+/// Automatic registrations, in deployment order. Keep Java names in JVM form.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Endpoint {
+    pub class: String,
+    pub path: String,
+}
+
+/// Use the same validation for WAR discovery and precompiled Wasm input.
+/// Only the declarations travel in the module, never the derived index.
+#[derive(Default)]
+pub struct Registry {
+    entries: Vec<Endpoint>,
+    routes: Routes,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Archive,
+    Annotated,
+    Configuration,
+}
+
+impl Registry {
+    pub fn entries(&self) -> &[Endpoint] {
+        &self.entries
+    }
+
+    /// WSC 6.4 allows the application to explicitly submit an already
+    /// discovered annotated class. Other equivalent templates still conflict.
+    pub fn register_annotated(&mut self, endpoint: Endpoint) -> Result<()> {
+        self.insert(endpoint, Source::Annotated)
+    }
+
+    pub fn register(&mut self, endpoint: Endpoint) -> Result<()> {
+        self.insert(endpoint, Source::Archive)
+    }
+
+    pub fn register_config(&mut self, endpoint: Endpoint) -> Result<()> {
+        self.insert(endpoint, Source::Configuration)
+    }
+
+    fn insert(&mut self, endpoint: Endpoint, source: Source) -> Result<()> {
+        ensure!(
+            endpoint
+                .class
+                .split('/')
+                .all(|part| !part.is_empty() && !part.contains(['.', ';', '[', '\0'])),
+            "invalid WebSocket endpoint class"
+        );
+        if let Some((previous, origin)) =
+            self.routes
+                .insert(&endpoint.path, u32::try_from(self.entries.len())?, source)?
+        {
+            let existing = &self.entries[previous as usize];
+            ensure!(
+                source == Source::Annotated
+                    && origin != Source::Configuration
+                    && endpoint.class == existing.class
+                    && endpoint.path == existing.path,
+                "equivalent WebSocket endpoint path {}",
+                endpoint.path
+            );
+        } else {
+            self.entries.push(endpoint);
+        }
+        Ok(())
+    }
+
+    pub fn resolve(&self, target: &str) -> Result<Option<Matched<'_>>, InvalidTarget> {
+        self.routes.resolve(target)
+    }
+}
+
 #[derive(Default)]
 pub struct Routes {
     roots: BTreeMap<usize, usize>,
@@ -14,7 +95,7 @@ pub struct Routes {
 struct Node {
     exact: BTreeMap<String, usize>,
     variable: Option<usize>,
-    endpoint: Option<(u32, Vec<String>)>,
+    endpoint: Option<(u32, Vec<String>, Source)>,
 }
 
 pub struct Matched<'a> {
@@ -44,6 +125,21 @@ fn variable(name: &str) -> bool {
 
 impl Routes {
     pub fn register(&mut self, path: &str, endpoint: u32) -> Result<()> {
+        ensure!(
+            self.insert(path, endpoint, Source::Archive)?.is_none(),
+            "equivalent WebSocket endpoint path {path}"
+        );
+        Ok(())
+    }
+
+    // Return the existing slot without mutating it. This also makes repeat
+    // annotation submissions independent of the number of deployed endpoints.
+    fn insert(
+        &mut self,
+        path: &str,
+        endpoint: u32,
+        origin: Source,
+    ) -> Result<Option<(u32, Source)>> {
         ensure!(
             path.starts_with('/') && !path.contains("//") && !path.contains(['?', '#']),
             "invalid WebSocket endpoint path {path}"
@@ -92,9 +188,11 @@ impl Routes {
             }
         }
         let slot = &mut self.nodes[current].endpoint;
-        ensure!(slot.is_none(), "equivalent WebSocket endpoint path {path}");
-        *slot = Some((endpoint, captures));
-        Ok(())
+        if let Some((previous, _, source)) = slot {
+            return Ok(Some((*previous, *source)));
+        }
+        *slot = Some((endpoint, captures, origin));
+        Ok(None)
     }
 
     /// The target is relative to the context root and is still percent-encoded.
@@ -119,7 +217,7 @@ impl Routes {
                 return Ok(None);
             }
         }
-        Ok(node.endpoint.as_ref().map(|(endpoint, names)| Matched {
+        Ok(node.endpoint.as_ref().map(|(endpoint, names, _)| Matched {
             endpoint: *endpoint,
             parameters: names
                 .iter()
@@ -133,6 +231,62 @@ impl Routes {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn registry_checks_class_names_and_preserves_slot_order() {
+        let mut registry = Registry::default();
+        for (class, path, valid) in [
+            ("a//B", "/hello", false),
+            ("a/B", "/hello", true),
+            ("a/C", "/hello", false),
+            ("a/D", "/{id}", true),
+        ] {
+            assert_eq!(
+                registry
+                    .register(Endpoint {
+                        class: class.into(),
+                        path: path.into(),
+                    })
+                    .is_ok(),
+                valid
+            );
+        }
+        let hit = registry.resolve("/other").unwrap().unwrap();
+        assert_eq!(registry.entries()[hit.endpoint as usize].class, "a/D");
+    }
+    #[test]
+    fn repeated_annotation_is_idempotent_only_for_the_same_class_and_path() {
+        let mut registry = Registry::default();
+        let entry = |name: &str, path: &str| Endpoint {
+            class: name.into(),
+            path: path.into(),
+        };
+        registry.register(entry("A", "/{id}")).unwrap();
+        registry.register_annotated(entry("A", "/{id}")).unwrap();
+        assert!(registry.register_annotated(entry("B", "/{id}")).is_err());
+        assert!(registry.register_annotated(entry("A", "/{other}")).is_err());
+        assert!(registry.register(entry("A", "/{id}")).is_err());
+        assert_eq!(registry.entries().len(), 1);
+        assert_eq!(
+            registry.resolve("/ok").unwrap().unwrap().parameters[0].0,
+            "id"
+        );
+    }
+    #[test]
+    fn configuration_never_aliases_an_annotation_with_the_same_path() {
+        let entry = || Endpoint {
+            class: "A".into(),
+            path: "/same".into(),
+        };
+        let mut configured = Registry::default();
+        configured.register_config(entry()).unwrap();
+        assert!(configured.register_annotated(entry()).is_err());
+        let mut annotated = Registry::default();
+        annotated.register_annotated(entry()).unwrap();
+        annotated.register_annotated(entry()).unwrap();
+        assert!(annotated.register_config(entry()).is_err());
+        assert_eq!(annotated.entries().len(), 1);
+    }
+
     #[test]
     fn literal_priority_depends_on_position_and_length() {
         let mut routes = Routes::default();

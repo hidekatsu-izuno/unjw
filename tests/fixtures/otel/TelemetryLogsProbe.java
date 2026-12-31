@@ -1,5 +1,6 @@
 import io.opentelemetry.api.*;
 import io.opentelemetry.api.logs.*;
+import io.opentelemetry.api.trace.*;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.KeyValue;
@@ -33,7 +34,17 @@ public final class TelemetryLogsProbe {
             .setAttribute("negative", -12)
             .setAttribute("id", 42L).setAttribute("key", "v")
             .setAttribute("d", 3.5).setAttribute("b", true).setException(new Exception("example"));
-        event.emit();
+        SpanContext sc = SpanContext.createFromRemoteParent(
+            "11111111111111111111111111111111", "2222222222222222",
+            TraceFlags.getSampled(), TraceState.getDefault());
+        Context parent = Context.current().with(Span.wrap(sc));
+        LogRecordBuilder implicit = logger.logRecordBuilder().setBody("implicit");
+        try (io.opentelemetry.context.Scope scope = parent.makeCurrent()) {
+            event.emit(); // Explicit root wins over the current span.
+            implicit.emit();
+        }
+        implicit.emit(); // Reusing a builder must not leak the closed scope.
+        logger.logRecordBuilder().setContext(parent).setBody("explicit").emit();
         java.util.List<Value<?>> list = new java.util.ArrayList<>();
         Value<?> live = Value.of(list);
         Value<?> nested = Value.of(KeyValue.of("k", live), KeyValue.of("k", live));

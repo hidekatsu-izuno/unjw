@@ -1,7 +1,10 @@
 //! Java class relations shared by the Wasm instances in a store.
 
 use crate::runtime_cli::archive::object::RootedGcExt as _;
-use std::{collections::HashMap, mem};
+use std::{
+    collections::{HashMap, HashSet},
+    mem,
+};
 
 use unjw::wasm::dynamic_class::{MIRROR_COMPONENT, MIRROR_ID, MIRROR_NAME, MIRROR_SUPERCLASS};
 use wasmtime::{
@@ -223,7 +226,9 @@ impl Hierarchies {
         target: Option<Mirror>,
         target_builtin: Option<&str>,
     ) -> Result<i32> {
-        let mut visited = HashMap::<_, Vec<Mirror>>::new();
+        // find_index checks mirror identity even on a hash collision. These
+        // slots are stable for this immutable walk, never across a refresh.
+        let mut visited = HashSet::new();
         let mut pending = vec![actual];
         let mut complete = true;
         while let Some(actual) = pending.pop() {
@@ -232,23 +237,16 @@ impl Hierarchies {
             {
                 return Ok(1);
             }
-            let seen = visited
-                .entry(key(&*caller, &actual.to_anyref())?)
-                .or_default();
-            let mut repeated = false;
-            for previous in seen.iter() {
-                repeated |= Rooted::ref_eq(&*caller, previous, &actual)?;
-            }
-            if repeated {
-                continue;
-            }
-            seen.push(actual);
-            let Some(class) = self.find(caller, actual)? else {
+            let Some((hash, index)) = self.find_index(caller, actual)? else {
                 complete = false;
                 continue;
             };
+            let class = &self.0[&hash][index];
             if target_builtin.is_some() && class.builtin_name.as_deref() == target_builtin {
                 return Ok(1);
+            }
+            if class.parents.is_empty() || !visited.insert((hash, index)) {
+                continue;
             }
             for parent in &class.parents {
                 if let Some(parent) = parent.upgrade(&mut *caller)? {

@@ -13,7 +13,7 @@ class ScriptScopeTest {
     // The test language consists of a single variable name. AbstractScriptEngine
     // supplies the overload dispatch and controls the scope used for evaluation.
     private static class Lookup extends AbstractScriptEngine {
-        Lookup() {}
+        Lookup() { super(); }
         Lookup(Bindings bindings) { super(bindings); }
         public Bindings createBindings() { return new SimpleBindings(); }
         public ScriptEngineFactory getFactory() { return null; }
@@ -29,6 +29,8 @@ class ScriptScopeTest {
                 throw new ScriptException(failure);
             }
         }
+
+        ScriptContext active() { return context; }
 
         ScriptContext temporary(Bindings local) {
             return getScriptContext(local);
@@ -140,5 +142,15 @@ class ScriptScopeTest {
         manager.setBindings(values);
         manager.put("shared", 7);
         assertEquals(7, values.get("shared"));
+    }
+
+    @Test void temporaryEvaluationDoesNotReplaceTheInstalledContext() throws Exception {
+        var engine = new Lookup();
+        var installed = new SimpleScriptContext();
+        installed.setAttribute("color", "blue", ENGINE_SCOPE);
+        engine.setContext(installed);
+        assertEquals("red", engine.eval("color", new SimpleBindings(Map.of("color", "red"))));
+        assertSame(installed, engine.active());
+        assertEquals("blue", engine.eval("color"));
     }
 }

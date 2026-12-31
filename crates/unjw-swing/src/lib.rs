@@ -1,26 +1,34 @@
 //! Handwritten models based on java/swing/src/main/java in this repository.
 #![forbid(unsafe_code)]
+pub mod accessible;
 pub mod action;
+pub mod bindings;
 pub mod border;
 mod button;
+pub mod cells;
 pub mod choice;
 pub mod colorchooser;
 pub mod controls;
-pub mod desktop;
 pub mod defaults;
+pub mod desktop;
+pub mod dispatch;
 pub mod event;
 pub mod filechooser;
-pub mod group_layout;
 mod filter;
 mod geometry;
+pub mod graphics;
+pub mod group_layout;
+pub mod internal;
 mod intervals;
 mod laf;
+pub mod layer;
 mod layout;
 mod list;
-pub mod menu;
 pub mod managers;
+pub mod menu;
 pub mod panes;
 pub mod plaf;
+pub mod printing;
 pub mod progress;
 mod range;
 mod selection;
@@ -32,6 +40,7 @@ mod table;
 pub mod table_view;
 pub mod text;
 pub mod timer;
+pub mod transfer;
 mod tree;
 mod tree_selection;
 pub mod tree_view;
@@ -39,7 +48,6 @@ pub mod undo;
 pub mod utilities;
 pub mod windows;
 pub mod worker;
-pub mod transfer;
 pub use button::*;
 pub use filter::*;
 pub use geometry::*;
@@ -78,6 +86,13 @@ impl<E> EventListenerList<E> {
         self.0
             .borrow_mut()
             .retain(|(x, _)| !Rc::ptr_eq(&id.0, &x.0));
+    }
+    /// java.beans.PropertyChangeSupport uses registration order.
+    pub(crate) fn fire_property(&self, event: E) {
+        let snapshot = self.0.borrow().clone();
+        for (_, f) in snapshot {
+            f(&event)
+        }
     }
     pub fn fire(&self, event: E) {
         let snapshot = self.0.borrow().clone();

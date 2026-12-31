@@ -1,0 +1,17 @@
+E		javax_imageio_gif_stream_1.0	2	0	0	null
+E	javax_imageio_gif_stream_1.0	Version	0	0	0	The file version, either 87a or 89a
+A	Version	value	16	0	true	null	null	null	87a|89a	The version string
+E	javax_imageio_gif_stream_1.0	LogicalScreenDescriptor	0	0	0	The logical screen descriptor, except for the global color table
+A	LogicalScreenDescriptor	logicalScreenWidth	14	2	true	null	1	65535		The width in pixels of the whole picture
+A	LogicalScreenDescriptor	logicalScreenHeight	14	2	true	null	1	65535		The height in pixels of the whole picture
+A	LogicalScreenDescriptor	colorResolution	14	2	true	null	1	8		The number of bits of color resolution, between 1 and 8
+A	LogicalScreenDescriptor	pixelAspectRatio	14	2	true	null	0	255		If 0, indicates square pixels, else W/H = (value + 15)/64
+E	javax_imageio_gif_stream_1.0	GlobalColorTable	5	2	256	The global color table
+A	GlobalColorTable	sizeOfGlobalColorTable	16	2	true	null	null	null	2|4|8|16|32|64|128|256	The number of entries in the global color table
+A	GlobalColorTable	backgroundColorIndex	14	2	true	null	0	255		The index of the color table entry to be used as a background
+A	GlobalColorTable	sortFlag	16	1	true	null	null	null	TRUE|FALSE	True if the global color table is sorted by frequency
+E	GlobalColorTable	ColorTableEntry	0	0	0	A global color table entry
+A	ColorTableEntry	index	14	2	true	null	0	255		The index of the color table entry
+A	ColorTableEntry	red	14	2	true	null	0	255		The red value for the color table entry
+A	ColorTableEntry	green	14	2	true	null	0	255		The green value for the color table entry
+A	ColorTableEntry	blue	14	2	true	null	0	255		The blue value for the color table entry

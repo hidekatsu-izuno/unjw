@@ -83,6 +83,9 @@ pub(super) fn emit<R: Read + Seek>(
         return Ok(vec![]);
     }
     let read = owner == ImageReader;
+    if read && matches!(n, "getImageMetadata" | "getStreamMetadata") && d.contains("Ljava/util/Set;") {
+        return select_metadata(n == "getImageMetadata", l, c);
+    }
     if read && matches!(n, "setInput" | "reset" | "dispose") {
         use wasm_encoder::{HeapType, RefType};
         let codec = l.classes.load_builtin(Builtin::Desktop(
@@ -393,4 +396,87 @@ pub(super) fn emit<R: Read + Seek>(
         _ => throw(Builtin::UnsupportedOperationException, l, c),
     }
     Ok(locals)
+}
+
+// ImageReader's default overload validates nodeNames but returns the full
+// metadata object. Query formats in order so custom readers can short-circuit.
+fn select_metadata<R: Read + Seek>(
+    image: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    let format = if image { 2 } else { 1 };
+    let meta = format + 2;
+    let names = meta + 1;
+    let index = names + 1;
+    required(format, l, c);
+    required(format + 1, l, c);
+    c.push(W::LocalGet(0));
+    let reader = io(ImageReader);
+    if image {
+        c.push(W::LocalGet(1));
+        c.push(call(reader, "getImageMetadata", "(I)Ljavax/imageio/metadata/IIOMetadata;", l)?);
+    } else {
+        c.push(call(reader, "getStreamMetadata", "()Ljavax/imageio/metadata/IIOMetadata;", l)?);
+    }
+    let ty = api("javax/imageio/metadata/IIOMetadata");
+    let array = l.classes.load("[Ljava/lang/String;")?;
+    c.extend([
+        W::LocalTee(meta),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        NIL,
+        W::Return,
+        W::End,
+        W::LocalGet(meta),
+        call(ty, "isStandardMetadataFormatSupported", "()Z", l)?,
+        W::LocalGet(format),
+        W::Call(concat::word("javax_imageio_1.0", l)),
+        W::Call(l.string_equals()),
+        W::I32And,
+        W::If(BlockType::Empty),
+        W::LocalGet(meta),
+        W::Return,
+        W::End,
+        W::LocalGet(format),
+        W::LocalGet(meta),
+        call(ty, "getNativeMetadataFormatName", "()Ljava/lang/String;", l)?,
+        W::Call(l.string_equals()),
+        W::If(BlockType::Empty),
+        W::LocalGet(meta),
+        W::Return,
+        W::End,
+        W::Block(BlockType::Empty),
+        W::LocalGet(meta),
+        call(ty, "getExtraMetadataFormatNames", "()[Ljava/lang/String;", l)?,
+        W::LocalTee(names),
+        W::RefIsNull,
+        W::BrIf(0),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(index),
+        W::LocalGet(names),
+        cast(array),
+        W::ArrayLen,
+        W::I32GeU,
+        W::BrIf(1),
+        W::LocalGet(format),
+        W::LocalGet(names),
+        cast(array),
+        W::LocalGet(index),
+        W::ArrayGet(array),
+        W::Call(l.string_equals()),
+        W::If(BlockType::Empty),
+        W::LocalGet(meta),
+        W::Return,
+        W::End,
+        W::LocalGet(index),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(index),
+        W::Br(0),
+        W::End,
+        W::End,
+        NIL,
+    ]);
+    Ok(vec![PAYLOAD, PAYLOAD, INT])
 }

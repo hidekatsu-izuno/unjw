@@ -337,6 +337,7 @@ pub(super) enum Class {
     TiffReadParam,
     TiffDirectory,
     TiffMetadata,
+    TiffStreamMetadata,
     TiffRenderedImage,
     DeviceClip,
     PathIterator,
@@ -487,6 +488,8 @@ pub(super) enum Class {
     ShortInterleavedRaster,
     ImageColors,
     WbmpMetadata,
+    GifStreamMetadata,
+    GifImageMetadata,
 }
 
 impl Class {
@@ -725,6 +728,7 @@ impl Class {
         Self::TiffReadParam,
         Self::TiffDirectory,
         Self::TiffMetadata,
+        Self::TiffStreamMetadata,
         Self::TiffRenderedImage,
         Self::DeviceClip,
         Self::PathIterator,
@@ -875,6 +879,8 @@ impl Class {
         Self::ShortInterleavedRaster,
         Self::ImageColors,
         Self::WbmpMetadata,
+        Self::GifStreamMetadata,
+        Self::GifImageMetadata,
     ];
 
     pub fn name(self) -> &'static str {
@@ -1117,6 +1123,7 @@ impl Class {
             Self::GeoTiffTagSet => "javax/imageio/plugins/tiff/GeoTIFFTagSet",
             Self::TiffReadParam => "javax/imageio/plugins/tiff/TIFFImageReadParam",
             Self::TiffRenderedImage => "com/sun/imageio/plugins/tiff/TIFFRenderedImage",
+            Self::TiffStreamMetadata => "com/sun/imageio/plugins/tiff/TIFFStreamMetadata",
             Self::TiffMetadata => "com/sun/imageio/plugins/tiff/TIFFImageMetadata",
             Self::TiffDirectory => "javax/imageio/plugins/tiff/TIFFDirectory",
             Self::DeviceClip => "unjw/internal/DeviceClip",
@@ -1167,6 +1174,8 @@ impl Class {
             Self::Image => "java/awt/Image",
             Self::WriterIterator => "unjw/internal/WriterIterator",
             Self::PngMetadata => "com/sun/imageio/plugins/png/PNGMetadata",
+            Self::GifStreamMetadata => "com/sun/imageio/plugins/gif/GIFStreamMetadata",
+            Self::GifImageMetadata => "com/sun/imageio/plugins/gif/GIFImageMetadata",
             Self::WbmpMetadata => "com/sun/imageio/plugins/wbmp/WBMPMetadata",
             Self::CodecReader => "unjw/internal/CodecReader",
             Self::TranscoderIterator => "unjw/internal/TranscoderIterator",
@@ -1302,7 +1311,7 @@ impl Class {
             Self::ImageIoException => Builtin::IOException,
             Self::CodecReader => Builtin::ImageSpi(super::imagespi::Class::ImageReader),
             Self::CodecWriter => Builtin::ImageSpi(super::imagespi::Class::ImageWriter),
-            Self::PngMetadata | Self::WbmpMetadata | Self::TiffMetadata => Builtin::ImageMeta(super::imagemeta::Class::Metadata),
+            Self::PngMetadata | Self::WbmpMetadata | Self::GifStreamMetadata | Self::GifImageMetadata | Self::TiffStreamMetadata | Self::TiffMetadata => Builtin::ImageMeta(super::imagemeta::Class::Metadata),
             Self::TiffWriteParam => Builtin::Desktop(Self::ImageWriteParam),
             Self::ImageReadParam | Self::ImageWriteParam => Builtin::Desktop(Self::IIOParam),
             Self::JPEGImageReadParam => Builtin::Desktop(Self::ImageReadParam),
@@ -1461,6 +1470,8 @@ impl Class {
             Self::ImageWriteParam => image_params::WRITE,
             Self::ImageTypeSpecifier => &[ValType::I32, PAYLOAD, PAYLOAD],
             Self::WbmpMetadata => &[ValType::I32; 2],
+            Self::GifStreamMetadata => &[ValType::Ref(wasm_encoder::RefType::EXTERNREF)],
+            Self::GifImageMetadata => &[ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32],
             Self::PngMetadata => &[
                 ValType::I32, ValType::I32, ValType::I32, // size and packed IHDR with unit
                 ValType::I32, ValType::I32, PAYLOAD, // pHYs densities, PLTE/tRNS snapshot
@@ -1598,6 +1609,7 @@ impl Class {
             Self::TiffTagSet => &[PAYLOAD, PAYLOAD],
             Self::TiffReadParam => &[PAYLOAD, ValType::I32],
             Self::TiffDirectory => &[PAYLOAD; 3],
+            Self::TiffStreamMetadata => &[ValType::I32],
             Self::TiffMetadata => &[PAYLOAD],
             Self::TiffRenderedImage => &[PAYLOAD, ValType::I32, PAYLOAD, ValType::I32, ValType::I32, ValType::I32, ValType::I32, PAYLOAD],
             Self::DeviceClip => &[ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32],

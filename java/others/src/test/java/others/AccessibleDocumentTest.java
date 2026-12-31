@@ -2,6 +2,10 @@
 package others;
 
 import java.util.ArrayList;
+import java.awt.datatransfer.*;
+import java.awt.event.FocusAdapter;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import javax.accessibility.*;
 import javax.swing.*;
 import javax.swing.text.*;
@@ -14,7 +18,7 @@ class AccessibleDocumentTest {
             var pane = new JEditorPane("text/html", "<html>Go <a href='file:/manual'>here</a>.</html>");
             var text = assertInstanceOf(AccessibleHypertext.class, pane.getAccessibleContext().getAccessibleText());
             assertEquals(1, text.getLinkCount());
-            var link = text.getLink(0);
+            var link = new GuardedLink(text.getLink(0));
             assertTrue(link.isValid());
             int start = link.getStartIndex();
             int end = link.getEndIndex();
@@ -32,6 +36,8 @@ class AccessibleDocumentTest {
             assertEquals(java.util.List.of("file:/manual"), targets);
             pane.setText("<html>Gone</html>");
             assertFalse(link.isValid());
+            assertFalse(link.doAccessibleAction(0));
+            assertEquals(1, targets.size());
             assertEquals(0, text.getLinkCount());
         });
     }
@@ -82,5 +88,82 @@ class AccessibleDocumentTest {
         assertTrue(StyleConstants.isBold(range.attributes));
         StyleConstants.setBold(style, false);
         assertFalse(StyleConstants.isBold(range.attributes));
+    }
+
+    static class GuardedLink extends AccessibleHyperlink {
+        final AccessibleHyperlink link;
+        GuardedLink(AccessibleHyperlink link) { super(); this.link = link; }
+        public boolean isValid() { return link.isValid(); }
+        public int getAccessibleActionCount() { return link.getAccessibleActionCount(); }
+        public boolean doAccessibleAction(int i) { return isValid() && link.doAccessibleAction(i); }
+        public String getAccessibleActionDescription(int i) { return link.getAccessibleActionDescription(i); }
+        public Object getAccessibleActionObject(int i) { return link.getAccessibleActionObject(i); }
+        public Object getAccessibleActionAnchor(int i) { return link.getAccessibleActionAnchor(i); }
+        public int getStartIndex() { return link.getStartIndex(); }
+        public int getEndIndex() { return link.getEndIndex(); }
+    }
+
+    static class Editor extends JTextArea implements AccessibleStreamable {
+        final DataFlavor text = new DataFlavor("text/plain;charset=UTF-8;class=java.io.InputStream", "text");
+        final Clipboard clipboard = new Clipboard("private");
+        boolean requested;
+        public void requestFocus() { requested = true; }
+        public void cut() { getTransferHandler().exportToClipboard(this, clipboard, TransferHandler.MOVE); }
+        public void paste() {
+            assertTrue(getTransferHandler().importData(this, clipboard.getContents(this)));
+        }
+        public DataFlavor[] getMimeTypes() { return new DataFlavor[]{text}; }
+        public InputStream getStream(DataFlavor flavor) {
+            if (!text.equals(flavor)) return null;
+            return new ByteArrayInputStream(getText().getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test void accessibleEditsUseDocumentOffsetsAndExportTheUpdatedText() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var editor = new Editor();
+            editor.setText("ab東京");
+            AccessibleEditableText text = editor.getAccessibleContext().getAccessibleEditableText();
+            text.cut(2, 4);
+            assertEquals("ab", editor.getText());
+            text.paste(0);
+            assertEquals("東京ab", editor.getText());
+            AccessibleStreamable content = editor;
+            assertNull(content.getStream(DataFlavor.imageFlavor));
+            var flavor = content.getMimeTypes()[0];
+            assertTrue(flavor.isFlavorTextType());
+            try (var input = content.getStream(flavor)) {
+                assertEquals("東京ab", new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            } catch (IOException ex) { throw new UncheckedIOException(ex); }
+        });
+    }
+
+    @Test void accessibleFocusAndHitTestingTrackTheChildComponent() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var container = new JPanel(null);
+            var editor = new Editor();
+            container.setSize(100, 100);
+            editor.setBounds(10, 10, 40, 40);
+            container.add(editor);
+            AccessibleComponent component = container.getAccessibleContext().getAccessibleComponent();
+            assertSame(container, component.getAccessibleAt(new java.awt.Point(20, 20)));
+            container.addNotify();
+            try {
+                assertSame(editor, component.getAccessibleAt(new java.awt.Point(20, 20)));
+                assertSame(container, component.getAccessibleAt(new java.awt.Point(60, 60)));
+            } finally { container.removeNotify(); }
+            AccessibleComponent child = editor.getAccessibleContext().getAccessibleComponent();
+            editor.setFocusable(false);
+            assertFalse(child.isFocusTraversable());
+            editor.setFocusable(true);
+            assertTrue(child.isFocusTraversable());
+            var listener = new FocusAdapter() {};
+            child.addFocusListener(listener);
+            assertTrue(java.util.Arrays.asList(editor.getFocusListeners()).contains(listener));
+            child.requestFocus();
+            assertTrue(editor.requested);
+            child.removeFocusListener(listener);
+            assertFalse(java.util.Arrays.asList(editor.getFocusListeners()).contains(listener));
+        });
     }
 }

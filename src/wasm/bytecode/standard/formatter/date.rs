@@ -77,6 +77,12 @@ pub(super) fn argument<R: Read + Seek>(
         "(Ljava/time/temporal/TemporalField;)Z",
         linker,
     )?;
+    let get_int = virtual_call(
+        ACCESSOR,
+        "get",
+        "(Ljava/time/temporal/TemporalField;)I",
+        linker,
+    )?;
     let get_long = virtual_call(
         ACCESSOR,
         "getLong",
@@ -167,9 +173,10 @@ pub(super) fn argument<R: Read + Seek>(
     // Leave the kind as OBJECT on a missing field to produce the standard
     // IllegalFormatConversionException with the original argument class.
     // A formatter may be the first code to use ChronoField. Resolve its
-    // constants before passing them to TemporalAccessor.isSupported.
+    // constants before passing them to TemporalAccessor.get.
     let chrono = linker.classes.load_builtin(Builtin::ChronoField);
     code.extend([I32Eqz, BrIf(1), Call(linker.initialize(chrono))]);
+    exceptions::open_catch(code);
     for (field, name) in [
         (YEAR, "YEAR_OF_ERA"),
         (ISO_YEAR, "YEAR_OF_ERA"),
@@ -206,51 +213,68 @@ pub(super) fn argument<R: Read + Seek>(
         } else {
             code.push(GlobalGet(key));
         }
-        code.extend([
-            LocalSet(a.scratch),
-            LocalGet(a.arg),
-            LocalGet(a.scratch),
-            Call(supported),
-        ]);
+        code.push(LocalSet(a.scratch));
         if field == NANO {
-            let milli = linker
-                .object_constant(Builtin::ChronoField, "MILLI_OF_SECOND")
-                .index;
+            code.push(Block(empty));
+            exceptions::open_catch(code);
+        }
+        code.extend([LocalGet(a.handle), RefAsNonNull, I32Const(field as i32)]);
+        if field != MILLI {
+            code.extend([LocalGet(a.arg), LocalGet(a.scratch)]);
+        }
+        // Only epoch conversions use getLong, including milliseconds in %tQ.
+        // get() performs the accessor's own validation and may be overridden.
+        match field {
+            EPOCH => code.push(Call(get_long)),
+            MILLI => code.extend([
+                LocalGet(a.mode),
+                I32Const(1 << EPOCH),
+                I32And,
+                If(BlockType::Result(ValType::I64)),
+                // The receiver and field must be pushed inside each branch.
+                LocalGet(a.arg),
+                LocalGet(a.scratch),
+                Call(get_long),
+                Else,
+                LocalGet(a.arg),
+                LocalGet(a.scratch),
+                Call(get_int),
+                I64ExtendI32S,
+                End,
+            ]),
+            _ => code.extend([Call(get_int), I64ExtendI32S]),
+        }
+        code.push(Call(store));
+        if field == NANO {
+            // %tN falls back only for UnsupportedTemporalTypeException.
+            code.push(Br(2));
+            exceptions::close_catch(code);
+            let unsupported = linker
+                .classes
+                .load_builtin(Zone::UnsupportedField.builtin());
+            code.push(LocalTee(a.scratch));
+            linker.type_test(unsupported, code);
+            let milli = linker.object_constant(Builtin::ChronoField, "MILLI_OF_SECOND");
             code.extend([
                 I32Eqz,
                 If(empty),
-                LocalGet(a.arg),
-                GlobalGet(milli),
-                Call(supported),
-                I32Eqz,
-                BrIf(3),
+                LocalGet(a.scratch),
+                Throw(TAG),
+                End,
                 LocalGet(a.handle),
                 RefAsNonNull,
                 I32Const(NANO as i32),
                 LocalGet(a.arg),
-                GlobalGet(milli),
-                Call(get_long),
-                I64Const(1_000_000),
-                I64Mul,
+                GlobalGet(milli.index),
+                Call(get_int),
+                I32Const(1_000_000),
+                I32Mul,
+                I64ExtendI32S,
                 Call(store),
-                Else,
+                End,
             ]);
-        } else {
-            code.extend([I32Eqz, BrIf(2)]);
         }
-        code.extend([
-            LocalGet(a.handle),
-            RefAsNonNull,
-            I32Const(field as i32),
-            LocalGet(a.arg),
-            LocalGet(a.scratch),
-            Call(get_long),
-            Call(store),
-        ]);
-        if field == NANO {
-            code.push(End);
-        }
-        code.push(End);
+        code.push(End); // requested field
     }
     code.extend([
         RefNull(NULL_REF),
@@ -267,7 +291,7 @@ pub(super) fn argument<R: Read + Seek>(
     code.extend([
         LocalTee(a.text),
         RefIsNull,
-        BrIf(2),
+        BrIf(4),
         LocalGet(a.text),
         Call(virtual_call(
             ZONE_ID,
@@ -293,8 +317,13 @@ pub(super) fn argument<R: Read + Seek>(
         End,
         I32Const(abi::TEMPORAL),
         LocalSet(a.kind),
-        Br(1),
-        End,
+        Br(3),
     ]);
+    exceptions::close_catch(code);
+    // Only DateTimeException becomes IllegalFormatConversionException.
+    let date_error = linker.classes.load_builtin(Builtin::DateTimeException);
+    code.push(LocalTee(a.scratch));
+    linker.type_test(date_error, code);
+    code.extend([BrIf(1), LocalGet(a.scratch), Throw(TAG), End]);
     Ok(())
 }

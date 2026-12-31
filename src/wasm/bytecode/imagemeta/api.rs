@@ -540,7 +540,7 @@ pub(super) fn entries(k: Class) -> &'static [(&'static str, &'static str, u16)] 
                 1,
             ),
         ],
-        WbmpFormat => &[
+        WbmpFormat | BmpFormat | GifImageFormat | GifStreamFormat | PngFormat => &[
             ("getInstance", "()Ljavax/imageio/metadata/IIOMetadataFormat;", 9),
             ("canNodeAppear", "(Ljava/lang/String;Ljavax/imageio/ImageTypeSpecifier;)Z", 1),
         ],

@@ -1,0 +1,438 @@
+//! Accessible contexts whose component and container services come from AWT.
+use super::{component::*, renderer::PANE, *};
+pub(crate) const AWT_CONTEXT: &str = "java/awt/Container$AccessibleAWTContainer";
+pub(crate) const BASE_CONTEXT: &str = "javax/swing/JComponent$AccessibleJComponent";
+pub(crate) const CONTEXT_GET: &str = "()Ljavax/accessibility/AccessibleContext;";
+pub(crate) const ROLE_GET: &str = "()Ljavax/accessibility/AccessibleRole;";
+pub(crate) const STRING_GET: &str = "()Ljava/lang/String;";
+pub(crate) const BORDER_TITLE: &str = "(Ljavax/swing/border/Border;)Ljava/lang/String;";
+pub(crate) const ACCESS_BUTTON: &str = "javax/swing/AbstractButton$AccessibleAbstractButton";
+pub(crate) const ACCESS_TOGGLE: &str = "javax/swing/JToggleButton$AccessibleJToggleButton";
+pub(crate) const AWT_COMPONENT_CONTEXT: &str = "java/awt/Component$AccessibleAWTComponent";
+pub(crate) const ACCESS_ITEM: &str = "javax/swing/JMenuItem$AccessibleJMenuItem";
+pub(crate) const BINDINGS: [(&str, &str, &str); 25] = [
+    (jlist::WIDGET, jlist::ACCESS, "LIST"),
+    (scroll::PANE, scroll::ACCESS, "SCROLL_PANE"),
+    (
+        range_controls::SCROLL,
+        "javax/swing/JScrollBar$AccessibleJScrollBar",
+        "SCROLL_BAR",
+    ),
+    (
+        viewport::VIEW,
+        "javax/swing/JViewport$AccessibleJViewport",
+        "VIEWPORT",
+    ),
+    (MENU_ITEM, ACCESS_ITEM, "MENU_ITEM"),
+    (
+        CHECK_ITEM,
+        "javax/swing/JCheckBoxMenuItem$AccessibleJCheckBoxMenuItem",
+        "CHECK_BOX",
+    ),
+    (
+        RADIO_ITEM,
+        "javax/swing/JRadioButtonMenuItem$AccessibleJRadioButtonMenuItem",
+        "RADIO_BUTTON",
+    ),
+    (menu::SUBMENU, "javax/swing/JMenu$AccessibleJMenu", "MENU"),
+    (
+        root::ROOT,
+        "javax/swing/JRootPane$AccessibleJRootPane",
+        "ROOT_PANE",
+    ),
+    (
+        root::MENU,
+        "javax/swing/JMenuBar$AccessibleJMenuBar",
+        "MENU_BAR",
+    ),
+    (
+        layers::LAYERS,
+        "javax/swing/JLayeredPane$AccessibleJLayeredPane",
+        "LAYERED_PANE",
+    ),
+    (size::BOX, "javax/swing/Box$AccessibleBox", "FILLER"),
+    (
+        size::FILLER,
+        "javax/swing/Box$Filler$AccessibleBoxFiller",
+        "FILLER",
+    ),
+    (ABSTRACT_BUTTON, ACCESS_BUTTON, "SWING_COMPONENT"),
+    (PUSH, "javax/swing/JButton$AccessibleJButton", "PUSH_BUTTON"),
+    (SWITCH, ACCESS_TOGGLE, "TOGGLE_BUTTON"),
+    (
+        RADIO,
+        "javax/swing/JRadioButton$AccessibleJRadioButton",
+        "RADIO_BUTTON",
+    ),
+    (
+        CHECK,
+        "javax/swing/JCheckBox$AccessibleJCheckBox",
+        "CHECK_BOX",
+    ),
+    (LABEL, ACCESS_LABEL, "LABEL"),
+    (COMPONENT, BASE_CONTEXT, "SWING_COMPONENT"),
+    (
+        PANE,
+        "javax/swing/CellRendererPane$AccessibleCellRendererPane",
+        "PANEL",
+    ),
+    (PANEL, "javax/swing/JPanel$AccessibleJPanel", "PANEL"),
+    (
+        SEPARATOR,
+        "javax/swing/JSeparator$AccessibleJSeparator",
+        "SEPARATOR",
+    ),
+    (TIP, "javax/swing/JToolTip$AccessibleJToolTip", "TOOL_TIP"),
+    (
+        POPUP_MENU,
+        "javax/swing/JPopupMenu$AccessibleJPopupMenu",
+        "POPUP_MENU",
+    ),
+];
+pub(crate) fn binding(name: &str) -> bool {
+    matches!(name, FOCUS_HANDLER | CHILD_HANDLER | LABEL_KEY | BUTTON_KEY)
+        || BINDINGS.iter().any(|(_, context, _)| name == *context)
+}
+pub(super) fn context_accessor(f: &mut ClassFile, name: &str) {
+    if matches!(name, COMPONENT | PANE) {
+        f.declare_field(PROTECTED, "accessibleContext", icon::CONTEXT);
+    }
+    if !matches!(name, COMPONENT | ABSTRACT_BUTTON)
+        && BINDINGS.iter().any(|(owner, _, _)| *owner == name)
+    {
+        f.declare_method(PUBLIC | NATIVE, "getAccessibleContext", CONTEXT_GET);
+    }
+}
+pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
+    if matches!(name, LABEL_KEY | BUTTON_KEY) {
+        key_binding(f, name == BUTTON_KEY);
+        return true;
+    }
+    if matches!(name, FOCUS_HANDLER | CHILD_HANDLER) {
+        handler(f, name == FOCUS_HANDLER);
+        return true;
+    }
+    let Some(&(owner, _, _)) = BINDINGS.iter().find(|(_, context, _)| *context == name) else {
+        return false;
+    };
+    f.super_class = Some(
+        if owner == size::FILLER {
+            AWT_COMPONENT_CONTEXT
+        } else if matches!(owner, COMPONENT | PANE | size::BOX) {
+            AWT_CONTEXT
+        } else if matches!(owner, PUSH | SWITCH | MENU_ITEM) {
+            ACCESS_BUTTON
+        } else if matches!(owner, CHECK_ITEM | RADIO_ITEM | menu::SUBMENU) {
+            ACCESS_ITEM
+        } else if matches!(owner, CHECK | RADIO) {
+            ACCESS_TOGGLE
+        } else {
+            BASE_CONTEXT
+        }
+        .into(),
+    );
+    if matches!(owner, root::MENU | menu::SUBMENU | jlist::WIDGET) {
+        f.interfaces
+            .push("javax/accessibility/AccessibleSelection".into());
+        for (key, d) in [
+            (
+                "getAccessibleSelection",
+                "()Ljavax/accessibility/AccessibleSelection;",
+            ),
+            (
+                "getAccessibleSelection",
+                "(I)Ljavax/accessibility/Accessible;",
+            ),
+            ("getAccessibleSelectionCount", "()I"),
+            ("isAccessibleChildSelected", "(I)Z"),
+            ("addAccessibleSelection", "(I)V"),
+            ("removeAccessibleSelection", "(I)V"),
+            ("clearAccessibleSelection", "()V"),
+            ("selectAllAccessibleSelection", "()V"),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, d);
+        }
+        if matches!(owner, menu::SUBMENU | jlist::WIDGET) {
+            f.declare_method(PUBLIC | NATIVE, "getAccessibleChildrenCount", "()I");
+            f.declare_method(
+                PUBLIC | NATIVE,
+                "getAccessibleChild",
+                "(I)Ljavax/accessibility/Accessible;",
+            );
+        }
+    }
+    if owner == jlist::WIDGET {
+        jlist::accessible(f);
+    }
+    if owner == scroll::PANE {
+        f.declare_field(PROTECTED, "viewPort", viewport::VIEW_TYPE);
+        f.interfaces.extend([
+            "javax/swing/event/ChangeListener".into(),
+            "java/beans/PropertyChangeListener".into(),
+        ]);
+        f.declare_method(PUBLIC | NATIVE, "resetViewPort", "()V");
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "stateChanged",
+            "(Ljavax/swing/event/ChangeEvent;)V",
+        );
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "propertyChange",
+            "(Ljava/beans/PropertyChangeEvent;)V",
+        );
+        f.declare_method(
+            NATIVE,
+            "setScrollBarRelations",
+            "(Ljavax/swing/JScrollBar;)V",
+        );
+    }
+    if owner == range_controls::SCROLL {
+        f.interfaces
+            .push("javax/accessibility/AccessibleValue".into());
+        for (k, d) in [
+            (
+                "getAccessibleStateSet",
+                "()Ljavax/accessibility/AccessibleStateSet;",
+            ),
+            (
+                "getAccessibleValue",
+                "()Ljavax/accessibility/AccessibleValue;",
+            ),
+            ("getCurrentAccessibleValue", "()Ljava/lang/Number;"),
+            ("setCurrentAccessibleValue", "(Ljava/lang/Number;)Z"),
+            ("getMinimumAccessibleValue", "()Ljava/lang/Number;"),
+            ("getMaximumAccessibleValue", "()Ljava/lang/Number;"),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, k, d);
+        }
+    }
+    let access = if matches!(owner, SWITCH | scroll::PANE | jlist::WIDGET) {
+        PUBLIC
+    } else {
+        PROTECTED
+    };
+    f.declare_method(access | NATIVE, "<init>", &format!("(L{owner};)V"));
+    if owner == MENU_ITEM {
+        f.interfaces.push("javax/swing/event/ChangeListener".into());
+        f.declare_field(PRIVATE, "previousStates", "I");
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "stateChanged",
+            "(Ljavax/swing/event/ChangeEvent;)V",
+        );
+    }
+    if owner == POPUP_MENU {
+        f.interfaces
+            .push("java/beans/PropertyChangeListener".into());
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "propertyChange",
+            "(Ljava/beans/PropertyChangeEvent;)V",
+        );
+    }
+    if owner == SWITCH {
+        f.interfaces.push("java/awt/event/ItemListener".into());
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "itemStateChanged",
+            "(Ljava/awt/event/ItemEvent;)V",
+        );
+    }
+    if owner == ABSTRACT_BUTTON {
+        f.access |= ABSTRACT;
+        for interface in [
+            "AccessibleAction",
+            "AccessibleValue",
+            "AccessibleText",
+            "AccessibleExtendedComponent",
+        ] {
+            f.interfaces
+                .push(format!("javax/accessibility/{interface}"));
+        }
+        for (key, desc) in [
+            ("getAccessibleName", STRING_GET),
+            ("getAccessibleRelationSet", RELATIONS),
+            (
+                "getAccessibleKeyBinding",
+                "()Ljavax/accessibility/AccessibleKeyBinding;",
+            ),
+            (
+                "getAccessibleText",
+                "()Ljavax/accessibility/AccessibleText;",
+            ),
+            ("getCharCount", "()I"),
+            ("getCaretPosition", "()I"),
+            ("getSelectionStart", "()I"),
+            ("getSelectionEnd", "()I"),
+            ("getSelectedText", STRING_GET),
+            ("getToolTipText", STRING_GET),
+            ("getTitledBorderText", STRING_GET),
+            (
+                "getAccessibleIcon",
+                "()[Ljavax/accessibility/AccessibleIcon;",
+            ),
+            (
+                "getAccessibleStateSet",
+                "()Ljavax/accessibility/AccessibleStateSet;",
+            ),
+            (
+                "getAccessibleAction",
+                "()Ljavax/accessibility/AccessibleAction;",
+            ),
+            (
+                "getAccessibleValue",
+                "()Ljavax/accessibility/AccessibleValue;",
+            ),
+            ("getAccessibleActionCount", "()I"),
+            ("getAccessibleActionDescription", "(I)Ljava/lang/String;"),
+            ("doAccessibleAction", "(I)Z"),
+            ("getCurrentAccessibleValue", "()Ljava/lang/Number;"),
+            ("setCurrentAccessibleValue", "(Ljava/lang/Number;)Z"),
+            ("getMinimumAccessibleValue", "()Ljava/lang/Number;"),
+            ("getMaximumAccessibleValue", "()Ljava/lang/Number;"),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, desc);
+        }
+        return true;
+    }
+    f.declare_method(PUBLIC | NATIVE, "getAccessibleRole", ROLE_GET);
+    if owner == LABEL {
+        label_context(f);
+        f.declare_method(NATIVE, "clearLabelForRelation", "()V");
+    }
+    if owner == TIP {
+        f.declare_method(PUBLIC | NATIVE, "getAccessibleDescription", STRING_GET);
+    }
+    if owner == COMPONENT {
+        f.access |= ABSTRACT;
+        f.declare_field(PRIVATE, "labeledBy", RELATION);
+        f.declare_method(NATIVE, "clearLabelRelation", "()V");
+        f.declare_method(PUBLIC | NATIVE, "getAccessibleRelationSet", RELATIONS);
+        f.interfaces
+            .push("javax/accessibility/AccessibleExtendedComponent".into());
+        f.declare_field(0, "component", "Ljavax/swing/JComponent;");
+        f.declare_field(
+            PROTECTED,
+            "accessibleFocusHandler",
+            "Ljava/awt/event/FocusListener;",
+        );
+        f.declare_method(PROTECTED | NATIVE, "getBorderTitle", BORDER_TITLE);
+        for key in [
+            "getAccessibleName",
+            "getAccessibleDescription",
+            "getToolTipText",
+            "getTitledBorderText",
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, STRING_GET);
+        }
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "getAccessibleStateSet",
+            "()Ljavax/accessibility/AccessibleStateSet;",
+        );
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "getAccessibleKeyBinding",
+            "()Ljavax/accessibility/AccessibleKeyBinding;",
+        );
+        for (key, desc) in [
+            ("getAccessibleChildrenCount", "()I"),
+            ("getAccessibleChild", "(I)Ljavax/accessibility/Accessible;"),
+            ("addPropertyChangeListener", column::PROPERTY_CALLBACK),
+            ("removePropertyChangeListener", column::PROPERTY_CALLBACK),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, desc);
+        }
+    }
+    true
+}
+
+pub(crate) const FOCUS_HANDLER: &str =
+    "javax/swing/JComponent$AccessibleJComponent$AccessibleFocusHandler";
+pub(crate) const CHILD_HANDLER: &str =
+    "javax/swing/JComponent$AccessibleJComponent$AccessibleContainerHandler";
+pub(crate) const OWNER: &str = "Ljavax/swing/JComponent$AccessibleJComponent;";
+fn handler(f: &mut ClassFile, focus: bool) {
+    f.declare_field(PRIVATE, "context", OWNER);
+    f.declare_method(
+        PROTECTED | NATIVE,
+        "<init>",
+        "(Ljavax/swing/JComponent$AccessibleJComponent;)V",
+    );
+    let (interface, methods, desc) = if focus {
+        (
+            "java/awt/event/FocusListener",
+            ["focusGained", "focusLost"],
+            "(Ljava/awt/event/FocusEvent;)V",
+        )
+    } else {
+        (
+            "java/awt/event/ContainerListener",
+            ["componentAdded", "componentRemoved"],
+            "(Ljava/awt/event/ContainerEvent;)V",
+        )
+    };
+    f.interfaces.push(interface.into());
+    for key in methods {
+        f.declare_method(PUBLIC | NATIVE, key, desc);
+    }
+}
+pub(crate) const ACCESS_LABEL: &str = "javax/swing/JLabel$AccessibleJLabel";
+pub(crate) const LABEL_KEY: &str = "javax/swing/JLabel$AccessibleJLabel$LabelKeyBinding";
+pub(crate) const KEY_INIT: &str = "(Ljavax/swing/JLabel$AccessibleJLabel;I)V";
+pub(crate) const RELATIONS: &str = "()Ljavax/accessibility/AccessibleRelationSet;";
+pub(crate) const RELATION: &str = "Ljavax/accessibility/AccessibleRelation;";
+pub(crate) const BUTTON_KEY: &str =
+    "javax/swing/AbstractButton$AccessibleAbstractButton$ButtonKeyBinding";
+pub(crate) const BUTTON_KEY_INIT: &str =
+    "(Ljavax/swing/AbstractButton$AccessibleAbstractButton;I)V";
+fn key_binding(f: &mut ClassFile, button: bool) {
+    f.access = 0x20;
+    f.interfaces
+        .push("javax/accessibility/AccessibleKeyBinding".into());
+    f.declare_field(0, "mnemonic", "I");
+    f.declare_method(
+        NATIVE,
+        "<init>",
+        if button { BUTTON_KEY_INIT } else { KEY_INIT },
+    );
+    f.declare_method(PUBLIC | NATIVE, "getAccessibleKeyBindingCount", "()I");
+    f.declare_method(
+        PUBLIC | NATIVE,
+        "getAccessibleKeyBinding",
+        "(I)Ljava/lang/Object;",
+    );
+}
+fn label_context(f: &mut ClassFile) {
+    f.interfaces
+        .push("javax/accessibility/AccessibleText".into());
+    f.interfaces
+        .push("javax/accessibility/AccessibleExtendedComponent".into());
+    f.declare_field(PRIVATE, "labelForRelation", RELATION);
+    for (name, desc) in [
+        ("getAccessibleName", STRING_GET),
+        ("getAccessibleRelationSet", RELATIONS),
+        (
+            "getAccessibleIcon",
+            "()[Ljavax/accessibility/AccessibleIcon;",
+        ),
+        (
+            "getAccessibleKeyBinding",
+            "()Ljavax/accessibility/AccessibleKeyBinding;",
+        ),
+        (
+            "getAccessibleText",
+            "()Ljavax/accessibility/AccessibleText;",
+        ),
+        ("getCharCount", "()I"),
+        ("getCaretPosition", "()I"),
+        ("getSelectionStart", "()I"),
+        ("getSelectionEnd", "()I"),
+        ("getSelectedText", STRING_GET),
+        ("getToolTipText", STRING_GET),
+        ("getTitledBorderText", STRING_GET),
+    ] {
+        f.declare_method(PUBLIC | NATIVE, name, desc);
+    }
+}

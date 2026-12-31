@@ -135,10 +135,14 @@ impl Adapter {
         }
         code.extend((first_local..first_local + member.params.len() as u32).map(W::LocalGet));
         #[cfg(feature = "native-access")]
-        if let Some(owner) = caller {
+        let target = if let Some(owner) = caller {
             // Keep IllegalCallerException inside Method.invoke's exception wrapper.
             super::super::native_access::restricted(owner, &member.reference, linker, &mut code)?;
-        }
+            super::super::native_access::caller_target(owner, &member.reference, linker, &mut code)
+                .unwrap_or(target)
+        } else {
+            target
+        };
         code.push(W::Call(target));
         if let Some(result) = result {
             code.push(W::LocalSet(result));

@@ -59,6 +59,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
         }
         TREE_EVENT => {
+            f.declare_method(access, "toString", "()Ljava/lang/String;");
             f.super_class = Some("java/util/EventObject".into());
             for (field, ty) in [
                 ("path", PATH_TYPE),

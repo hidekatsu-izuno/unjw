@@ -13,7 +13,27 @@ const CONSUMER: u32 = 0;
 const VIEW: u32 = 1;
 const NEXT: u32 = 2;
 
-// A null action is reserved for the NIO mapping owned by this arena.
+// Host resources share the same ordering and lifetime as segment cleanups.
+// The resource token must never retain the arena or its scope.
+pub(super) fn register_resource<R: Read + Seek>(
+    sc: u32,
+    scope: u32,
+    resource: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    field(sc, 3, scope, c);
+    c.push(W::If(BlockType::Empty));
+    register(sc, scope, None, resource, l, c);
+    c.extend([W::Else, W::LocalGet(scope)]);
+    pointers::global_scope(l, c)?;
+    c.extend([W::RefEq, W::I32Eqz, W::If(BlockType::Empty)]);
+    register_auto(sc, scope, None, resource, l, c)?;
+    c.extend([W::End, W::End]);
+    Ok(())
+}
+
+// A null action identifies a host resource owned by this arena.
 // Java cleanup entries always carry a non-null Consumer and a segment.
 pub(super) fn register<R: Read + Seek>(
     sc: u32,
@@ -204,6 +224,28 @@ pub(super) fn drain<R: Read + Seek>(
         .load_builtin(Builtin::Nio(nio::Class::MappedStorage));
     field(entry, CONSUMER, CURRENT, c);
     c.extend([W::RefIsNull, W::If(BlockType::Empty)]);
+    #[cfg(feature = "native-access")]
+    {
+        let lookup = l.classes.load_builtin(Builtin::Foreign(EmptyLookup));
+        field(entry, VIEW, CURRENT, c);
+        c.extend([
+            W::RefTestNonNull(HeapType::Concrete(lookup)),
+            W::If(BlockType::Empty),
+        ]);
+        field(entry, VIEW, CURRENT, c);
+        c.extend([
+            cast(lookup),
+            W::StructGet {
+                struct_type_index: lookup,
+                field_index: 0,
+            },
+            W::Call(l.import(Import::NativeClose)),
+            W::RefNull(NULL_REF),
+            W::LocalSet(CURRENT),
+            W::Br(2),
+            W::End,
+        ]);
+    }
     field(entry, VIEW, CURRENT, c);
     c.extend([
         cast(mapped),

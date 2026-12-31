@@ -18,6 +18,7 @@ const NEWER: u32 = 4;
 const LOCAL_HEAD: u32 = THREAD_POOL + 2;
 const LOCAL_TAIL: u32 = THREAD_POOL + 3;
 pub(super) const LOCAL_COUNT: u32 = THREAD_POOL + 4;
+const CURRENT_STEAL: u32 = THREAD_POOL + 5;
 const DELEGATE: u32 = 0;
 const NEXT_TASK: &str = "()Ljava/util/concurrent/ForkJoinTask;";
 const POOL_TYPE: &str = "()Ljava/util/concurrent/ForkJoinPool;";
@@ -141,6 +142,19 @@ impl Method {
                 W::I32Eqz,
                 W::If(BlockType::Empty),
             ]);
+            let legacy = linker.classes.target_release() == 8;
+            let worker = linker.classes.load_builtin(builtin(ForkThread));
+            if legacy {
+                code.extend([
+                    W::Call(linker.current_thread()),
+                    W::RefTestNonNull(wasm_encoder::HeapType::Concrete(worker)),
+                    W::If(BlockType::Empty),
+                    W::Call(linker.current_thread()),
+                    W::LocalSet(2),
+                ]);
+                store(worker, 2, CURRENT_STEAL, W::LocalGet(1), code);
+                code.push(W::End);
+            }
             field(class, OWNER, 0, code);
             code.push(cast(pool));
             field(class, OWNER, 0, code);
@@ -169,6 +183,17 @@ impl Method {
                     linker,
                 )?),
             ]);
+            if legacy {
+                code.extend([
+                    W::LocalGet(2),
+                    W::RefIsNull,
+                    W::I32Eqz,
+                    W::If(BlockType::Empty),
+                ]);
+                store(worker, 2, CURRENT_STEAL, W::RefNull(NULL_REF), code);
+                code.push(W::End);
+                return Ok(vec![PAYLOAD; 2]);
+            }
             return Ok(vec![PAYLOAD]);
         }
 
@@ -384,6 +409,85 @@ impl Method {
         }
         Ok(locals)
     }
+}
+
+// shutdownNow drains executor wrappers, but the caller holds the original
+// tasks. Unlink each submission before invoking potentially reentrant cancel.
+// A failing override must not prevent cancellation of the remaining tasks.
+pub(super) fn cancel_pending<R: Read + Seek>(
+    pool: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let node = linker.classes.load_builtin(builtin(ForkSubmission));
+    let cancel = virtual_call(builtin(ForkTask), "cancel", "(Z)Z", linker)?;
+    let interrupt = matches!(linker.classes.target_release(), 17 | 21);
+    // Java 8 cancels the worker's current stolen task too. Later releases
+    // interrupt it and let the callable report its own outcome.
+    if linker.classes.target_release() == 8 {
+        let delegate = linker.classes.load_builtin(builtin(Pool));
+        let worker = linker.classes.load_builtin(builtin(Worker));
+        let thread = linker.classes.load_builtin(builtin(ForkThread));
+        let iterator = Builtin::Collections(Collections::Iterator);
+        field(pool, DELEGATE, 0, code);
+        code.push(W::LocalSet(2));
+        field(delegate, WORKERS, 2, code);
+        code.extend([
+            W::Call(virtual_call(
+                COLLECTION,
+                "iterator",
+                "()Ljava/util/Iterator;",
+                linker,
+            )?),
+            W::LocalSet(2),
+            W::Block(BlockType::Empty),
+            W::Loop(BlockType::Empty),
+            W::LocalGet(2),
+            W::Call(virtual_call(iterator, "hasNext", "()Z", linker)?),
+            W::I32Eqz,
+            W::BrIf(1),
+            W::LocalGet(2),
+            W::Call(virtual_call(
+                iterator,
+                "next",
+                "()Ljava/lang/Object;",
+                linker,
+            )?),
+            W::LocalSet(1),
+        ]);
+        field(worker, THREAD, 1, code);
+        code.push(W::LocalSet(1));
+        field(thread, CURRENT_STEAL, 1, code);
+        code.extend([W::LocalSet(3), W::LocalGet(3), W::RefIsNull, W::BrIf(0)]);
+        store(thread, 1, CURRENT_STEAL, W::RefNull(NULL_REF), code);
+        cancel_and_continue(cancel, 3, false, code);
+        code.extend([W::End, W::End]);
+    }
+    code.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
+    field(pool, TAIL, 0, code);
+    code.extend([W::LocalTee(1), W::RefIsNull, W::BrIf(1)]);
+    field(node, TASK, 1, code);
+    code.extend([
+        W::LocalGet(1),
+        W::Call(linker.unlink_fork()),
+        W::LocalSet(1),
+    ]);
+    cancel_and_continue(cancel, 1, interrupt, code);
+    code.extend([W::End, W::End]);
+    Ok(())
+}
+
+fn cancel_and_continue(cancel: u32, task: u32, interrupt: bool, code: &mut Vec<W<'static>>) {
+    exceptions::open_catch(code);
+    code.extend([
+        W::LocalGet(task),
+        W::I32Const(i32::from(interrupt)),
+        W::Call(cancel),
+        W::Drop,
+        W::Br(2),
+    ]);
+    exceptions::close_catch(code);
+    code.extend([W::Drop, W::Br(0)]);
 }
 
 // Unlike tryUnfork, a wait can claim its target below newer submissions.

@@ -529,16 +529,17 @@ impl Connection {
                 if !self.allow_restricted_headers && restricted(&name, &value) {
                     return Ok((op::IGNORED_HEADER, None));
                 }
-                if operation == op::SET_REQUEST_HEADER
-                    && let header::Entry::Occupied(mut entry) =
-                        self.request_headers.entry(name.clone())
-                    && let Some(last) = entry.iter_mut().last()
-                {
-                    *last = value;
-                } else {
-                    self.request_header_names
-                        .insert(name.clone(), key.to_owned());
-                    self.request_headers.append(name, value);
+                match crate::runtime_cli::http_fields::update(
+                    &mut self.request_headers,
+                    &name,
+                    value,
+                    operation == op::SET_REQUEST_HEADER,
+                ) {
+                    Ok(true) => {
+                        self.request_header_names.insert(name, key.to_owned());
+                    }
+                    Ok(false) => {}
+                    Err(()) => return Ok((op::BAD_HEADER, None)),
                 }
                 Ok((0, None))
             }

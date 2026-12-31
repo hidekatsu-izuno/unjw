@@ -380,6 +380,23 @@ fn tick<R: Read + Seek>(globals: Globals, linker: &mut Linker<R>) -> Body {
         W::End,
     ];
     stop::poll(current.clone(), stop::Delivery::Runnable, linker, &mut code);
+    if let (Some(poll), Some(countdown)) = (linker.signal_poll(), linker.signal_countdown) {
+        // Amortize host transitions on tight loops. Drive still polls at
+        // every scheduling turn, including before parking a sleeping guest.
+        code.extend([
+            W::GlobalGet(countdown),
+            W::If(BlockType::Empty),
+            W::GlobalGet(countdown),
+            W::I32Const(1),
+            W::I32Sub,
+            W::GlobalSet(countdown),
+            W::Else,
+            W::I32Const(255),
+            W::GlobalSet(countdown),
+            W::Call(poll),
+            W::End,
+        ]);
+    }
     code.extend([
         W::GlobalGet(globals.head),
         W::RefIsNull,
@@ -479,6 +496,9 @@ fn drive<R: Read + Seek>(
             W::I32And,
             W::BrIf(1),
         ]);
+    }
+    if !callback && let Some(poll) = linker.signal_poll() {
+        code.push(W::Call(poll));
     }
     code.extend([
         W::I32Const(1),
@@ -665,6 +685,11 @@ fn drive<R: Read + Seek>(
         W::LocalGet(earliest),
         W::LocalGet(now),
         W::I64Sub,
+    ]);
+    if !callback && linker.signal_poll().is_some() {
+        code.push(W::Call(linker.signal_host(crate::wasm::signals::Host::LimitWait)));
+    }
+    code.extend([
         W::Call(linker.import(Import::ThreadPark)),
         W::Br(1),
         W::End,
@@ -681,7 +706,7 @@ fn drive<R: Read + Seek>(
         W::RefIsNull,
         W::If(BlockType::Empty),
         W::GlobalGet(globals.tick_active),
-        W::I32Const(2),
+        W::I32Const(!1), // Clear the run queue bit only (stop and signal polling survive).
         W::I32And,
         W::GlobalSet(globals.tick_active),
         W::End,
@@ -852,7 +877,7 @@ fn drive<R: Read + Seek>(
         W::RefNull(NULL_REF),
         W::GlobalSet(globals.head),
         W::GlobalGet(globals.tick_active),
-        W::I32Const(2),
+        W::I32Const(!1), // Clear the run queue bit only (stop and signal polling survive).
         W::I32And,
         W::GlobalSet(globals.tick_active),
         W::RefNull(NULL_REF),

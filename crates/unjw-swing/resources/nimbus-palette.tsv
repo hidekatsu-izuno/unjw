@@ -1,0 +1,144 @@
+text	ff000000
+control	ffd6d9df
+nimbusBase	ff33628c
+nimbusBlueGrey	nimbusBase 0.032459438 -0.52518797 0.19607842 0
+nimbusOrange	ffbf6204
+nimbusGreen	ffb0b332
+nimbusRed	ffa92e22
+nimbusBorder	nimbusBlueGrey 0.0 -0.017358616 -0.11372548 0
+nimbusSelection	nimbusBase -0.010750473 -0.04875779 -0.007843137 0
+nimbusInfoBlue	ff2f5cb4
+nimbusAlertYellow	ffffdc23
+nimbusFocus	ff73a4d1
+nimbusSelectedText	ffffffff
+nimbusSelectionBackground	ff39698a
+nimbusDisabledText	ff8e8f91
+nimbusLightBackground	ffffffff
+infoText	text 0.0 0.0 0.0 0
+info	fff2f2bd
+menuText	text 0.0 0.0 0.0 0
+menu	nimbusBase 0.021348298 -0.6150531 0.39999998 0
+scrollbar	nimbusBlueGrey -0.006944418 -0.07296763 0.09019607 0
+controlText	text 0.0 0.0 0.0 0
+controlHighlight	nimbusBlueGrey 0.0 -0.07333623 0.20392156 0
+controlLHighlight	nimbusBlueGrey 0.0 -0.098526314 0.2352941 0
+controlShadow	nimbusBlueGrey -0.0027777553 -0.0212406 0.13333333 0
+controlDkShadow	nimbusBlueGrey -0.0027777553 -0.0018306673 -0.02352941 0
+textHighlight	nimbusSelectionBackground 0.0 0.0 0.0 0
+textHighlightText	nimbusSelectedText 0.0 0.0 0.0 0
+textInactiveText	nimbusDisabledText 0.0 0.0 0.0 0
+desktop	nimbusBase -0.009207249 -0.13984653 -0.07450983 0
+activeCaption	nimbusBlueGrey 0.0 -0.049920253 0.031372547 0
+inactiveCaption	nimbusBlueGrey -0.00505054 -0.055526316 0.039215684 0
+textForeground	text 0.0 0.0 0.0 0
+textBackground	nimbusSelectionBackground 0.0 0.0 0.0 0
+background	control 0.0 0.0 0.0 0
+Button[Default+Pressed].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+Button[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ToggleButton[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ToggleButton[Disabled+Selected].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+RadioButton[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+CheckBox[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ColorChooser.swatchesDefaultRecentColor	ffffffff
+ComboBox:"ComboBox.textField"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ComboBox:"ComboBox.textField"[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+ComboBox:"ComboBox.listRenderer".background	nimbusLightBackground 0.0 0.0 0.0 0
+ComboBox:"ComboBox.listRenderer"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ComboBox:"ComboBox.listRenderer"[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+ComboBox:"ComboBox.listRenderer"[Selected].background	nimbusSelectionBackground 0.0 0.0 0.0 0
+ComboBox:"ComboBox.renderer"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ComboBox:"ComboBox.renderer"[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+ComboBox:"ComboBox.renderer"[Selected].background	nimbusSelectionBackground 0.0 0.0 0.0 0
+InternalFrame:InternalFrameTitlePane[Enabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+Label[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+List.background	nimbusLightBackground 0.0 0.0 0.0 0
+List.dropLineColor	nimbusFocus 0.0 0.0 0.0 0
+List[Selected].textForeground	nimbusLightBackground 0.0 0.0 0.0 0
+List[Selected].textBackground	nimbusSelectionBackground 0.0 0.0 0.0 0
+List[Disabled+Selected].textBackground	nimbusSelectionBackground 0.0 0.0 0.0 0
+List[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+List:"List.cellRenderer"[Selected].textForeground	nimbusLightBackground 0.0 0.0 0.0 0
+List:"List.cellRenderer"[Selected].background	nimbusSelectionBackground 0.0 0.0 0.0 0
+List:"List.cellRenderer"[Disabled+Selected].background	nimbusSelectionBackground 0.0 0.0 0.0 0
+List:"List.cellRenderer"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+MenuBar:Menu[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+MenuBar:Menu[Enabled].textForeground	ff232324
+MenuBar:Menu[Selected].textForeground	ffffffff
+MenuItem[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+MenuItem[Enabled].textForeground	ff232324
+MenuItem[MouseOver].textForeground	ffffffff
+MenuItem:MenuItemAccelerator[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+MenuItem:MenuItemAccelerator[MouseOver].textForeground	ffffffff
+RadioButtonMenuItem[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+RadioButtonMenuItem[Enabled].textForeground	ff232324
+RadioButtonMenuItem[MouseOver].textForeground	ffffffff
+RadioButtonMenuItem[MouseOver+Selected].textForeground	ffffffff
+RadioButtonMenuItem:MenuItemAccelerator[MouseOver].textForeground	ffffffff
+CheckBoxMenuItem[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+CheckBoxMenuItem[Enabled].textForeground	ff232324
+CheckBoxMenuItem[MouseOver].textForeground	ffffffff
+CheckBoxMenuItem[MouseOver+Selected].textForeground	ffffffff
+CheckBoxMenuItem:MenuItemAccelerator[MouseOver].textForeground	ffffffff
+Menu[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+Menu[Enabled].textForeground	ff232324
+Menu[Enabled+Selected].textForeground	ffffffff
+Menu:MenuItemAccelerator[MouseOver].textForeground	ffffffff
+ProgressBar[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+Slider.tickColor	ff232830
+Spinner:Panel:"Spinner.formattedTextField"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+Spinner:Panel:"Spinner.formattedTextField"[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+Spinner:Panel:"Spinner.formattedTextField"[Focused+Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+TabbedPane.shadow	nimbusDisabledText 0.0 0.0 0.0 0
+TabbedPane.darkShadow	text 0.0 0.0 0.0 0
+TabbedPane.highlight	nimbusLightBackground 0.0 0.0 0.0 0
+TabbedPane:TabbedPaneTab[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TabbedPane:TabbedPaneTab[Pressed+Selected].textForeground	ffffffff
+TabbedPane:TabbedPaneTab[Focused+Pressed+Selected].textForeground	ffffffff
+Table.textForeground	ff232324
+Table.background	nimbusLightBackground 0.0 0.0 0.0 0
+Table.alternateRowColor	nimbusLightBackground 0.0 0.0 -0.05098039 0
+Table.dropLineColor	nimbusFocus 0.0 0.0 0.0 0
+Table.dropLineShortColor	nimbusOrange 0.0 0.0 0.0 0
+Table[Enabled+Selected].textForeground	nimbusLightBackground 0.0 0.0 0.0 0
+Table[Enabled+Selected].textBackground	nimbusSelectionBackground 0.0 0.0 0.0 0
+Table[Disabled+Selected].textBackground	nimbusSelectionBackground 0.0 0.0 0.0 0
+Table:"Table.cellRenderer".background	nimbusLightBackground 0.0 0.0 0.0 0
+"Table.editor".background	nimbusLightBackground 0.0 0.0 0.0 0
+"Table.editor"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+"Table.editor"[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+"Tree.cellEditor".background	nimbusLightBackground 0.0 0.0 0.0 0
+"Tree.cellEditor"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+"Tree.cellEditor"[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+TextField.background	nimbusLightBackground 0.0 0.0 0.0 0
+TextField[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TextField[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+TextField[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+FormattedTextField[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+FormattedTextField[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+FormattedTextField[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+PasswordField[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+PasswordField[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+PasswordField[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TextArea[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TextArea[Disabled+NotInScrollPane].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TextArea[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+TextArea[Disabled+NotInScrollPane].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TextPane[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+TextPane[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+EditorPane[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+EditorPane[Selected].textForeground	nimbusSelectedText 0.0 0.0 0.0 0
+ToolBar:Button[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ToolBar:ToggleButton[Disabled+Selected].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+ToolBarSeparator.textForeground	nimbusBorder 0.0 0.0 0.0 0
+Tree.textForeground	text 0.0 0.0 0.0 0
+Tree.textBackground	nimbusLightBackground 0.0 0.0 0.0 0
+Tree.background	nimbusLightBackground 0.0 0.0 0.0 0
+Tree.selectionForeground	nimbusSelectedText 0.0 0.0 0.0 0
+Tree.selectionBackground	nimbusSelectionBackground 0.0 0.0 0.0 0
+Tree.dropLineColor	nimbusFocus 0.0 0.0 0.0 0
+Tree:TreeCell[Enabled].background	nimbusLightBackground 0.0 0.0 0.0 0
+Tree:TreeCell[Enabled+Focused].background	nimbusLightBackground 0.0 0.0 0.0 0
+Tree:TreeCell[Enabled+Selected].textForeground	ffffffff
+Tree:TreeCell[Focused+Selected].textForeground	ffffffff
+Tree:"Tree.cellRenderer"[Disabled].textForeground	nimbusDisabledText 0.0 0.0 0.0 0
+RootPane.background	control 0.0 0.0 0.0 0

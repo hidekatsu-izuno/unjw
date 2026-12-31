@@ -51,6 +51,7 @@ pub(in crate::wasm::bytecode) enum Class {
     AsyncSender,
     SendCompletion,
     VoidResult,
+    HandshakeHeaders,
     PongData,
     AnnotatedEndpoint,
     AnnotatedHandler,
@@ -107,6 +108,7 @@ impl Class {
         AsyncSender,
         SendCompletion,
         VoidResult,
+        HandshakeHeaders,
         PongData,
         AnnotatedEndpoint,
         AnnotatedHandler,
@@ -165,6 +167,7 @@ impl Class {
             AsyncSender => "unjw/internal/WebSocketAsyncSender",
             SendCompletion => "unjw/internal/WebSocketSendCompletion",
             VoidResult => "unjw/internal/WebSocketVoidResult",
+            HandshakeHeaders => "unjw/internal/WebSocketHandshakeHeaders",
             PongData => "unjw/internal/WebSocketPong",
             MessageStream => "unjw/internal/WebSocketMessageStream",
             MessageWriter => "unjw/internal/WebSocketMessageWriter",
@@ -211,14 +214,15 @@ impl Class {
             | SessionException => PUBLIC,
             CloseReasonCloseCodes => PUBLIC | ENUM | FINAL,
             ContainerProvider | Endpoint => PUBLIC | ABSTRACT,
+            ClientContainer => 0,
             DefaultClientEndpointConfig
-            | ClientContainer
             | ClientSession
             | ClientListener
             | BasicSender
             | AsyncSender
             | SendCompletion
             | VoidResult
+            | HandshakeHeaders
             | PongData
             | AnnotatedEndpoint
             | AnnotatedHandler
@@ -250,6 +254,7 @@ impl Class {
             VoidResult => vec![Builtin::Sam(crate::wasm::bytecode::sam::FUNCTION)],
             AnnotatedHandler => vec![B(MessageHandlerWhole)],
             AnnotatedPartial => vec![B(MessageHandlerPartial)],
+            HandshakeHeaders => vec![B(HandshakeResponse)],
             PongData => vec![B(PongMessage)],
             ClientListener => vec![Builtin::Http(
                 crate::wasm::bytecode::http::Class::WebSocketListener,

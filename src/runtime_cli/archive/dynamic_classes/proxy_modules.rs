@@ -183,7 +183,7 @@ pub(super) fn link<T: 'static>(
             Ok(archives
                 .native_access
                 .as_ref()
-                .map_or(-1, |access| i32::from(access.allows(name.as_deref()))))
+                .map_or(-1, |access| i32::from(access.grants.allows(name.as_deref()))))
         },
     )?;
     linker.func_wrap(

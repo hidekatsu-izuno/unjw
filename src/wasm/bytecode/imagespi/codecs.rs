@@ -192,12 +192,8 @@ pub(super) fn install<R: Read + Seek>(
             };
             c.extend([
                 W::I32Const(standard as i32),
-                native.map_or(NIL, |value| W::Call(concat::word(&value, l))),
-                if read && !stream && f.key == "wbmp" {
-                    W::Call(concat::word("com.sun.imageio.plugins.wbmp.WBMPMetadataFormat", l))
-                } else {
-                    NIL
-                },
+                native.as_deref().map_or(NIL, |name| W::Call(concat::word(name, l))),
+                native.as_deref().map_or(NIL, |name| super::super::imagemeta::native_class(name, l)),
                 NIL,
                 NIL,
             ]);

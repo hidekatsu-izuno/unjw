@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, net::SocketAddr};
 
-#[cfg(any(unix, windows))]
+#[cfg(windows)]
 use std::net::{SocketAddrV4, SocketAddrV6};
 
 const IPV4: i32 = 1;
@@ -133,7 +133,8 @@ fn apply_policy(addresses: &mut Vec<SocketAddr>, family: Family, policy: i32) {
 
 #[cfg(unix)]
 fn system_lookup(name: &str, family: Family) -> Vec<SocketAddr> {
-    use std::{ffi::CString, mem::size_of, ptr};
+    use super::unix_address::{Source, read};
+    use std::{ffi::CString, ptr};
 
     let Ok(name) = CString::new(name) else {
         return Vec::new();
@@ -170,26 +171,16 @@ fn system_lookup(name: &str, family: Family) -> Vec<SocketAddr> {
     let list = Addresses(result);
     let mut addresses = Vec::new();
     let mut next = list.0;
-    // SAFETY: Only inspect the address layout matching ai_family and ai_addrlen.
+    // SAFETY: The guard keeps the list and its socket addresses alive.
+    // Each resolver record carries its own address length and family.
     unsafe {
         while let Some(entry) = next.as_ref() {
-            let length = entry.ai_addrlen as usize;
-            if !entry.ai_addr.is_null() {
-                match entry.ai_family {
-                    libc::AF_INET if length >= size_of::<libc::sockaddr_in>() => {
-                        let address = &*entry.ai_addr.cast::<libc::sockaddr_in>();
-                        let octets = address.sin_addr.s_addr.to_ne_bytes();
-                        addresses.push(SocketAddrV4::new(octets.into(), 0).into());
-                    }
-                    libc::AF_INET6 if length >= size_of::<libc::sockaddr_in6>() => {
-                        let address = &*entry.ai_addr.cast::<libc::sockaddr_in6>();
-                        let octets = address.sin6_addr.s6_addr;
-                        addresses.push(
-                            SocketAddrV6::new(octets.into(), 0, 0, address.sin6_scope_id).into(),
-                        );
-                    }
-                    _ => {}
-                }
+            let source = Source::Resolver {
+                family: entry.ai_family,
+                len: entry.ai_addrlen as usize,
+            };
+            if let Some(address) = read(entry.ai_addr, source) {
+                addresses.push(address);
             }
             next = entry.ai_next;
         }

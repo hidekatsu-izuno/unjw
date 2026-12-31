@@ -7,8 +7,39 @@ use std::{
 
 pub type Node<T> = Rc<DefaultMutableTreeNode<T>>;
 pub type TreePath<T> = Vec<Node<T>>;
-pub struct DefaultMutableTreeNode<T> {
+/// A vector/array supplies its elements as values. A map supplies keys as
+/// values, and the mapped collections as their children.
+pub struct DynamicUtilTreeNode<T> {
     pub value: T,
+    pub children: Option<Vec<Self>>,
+}
+impl<T> DynamicUtilTreeNode<T> {
+    pub fn leaf(value: T) -> Self {
+        Self {
+            value,
+            children: None,
+        }
+    }
+    pub fn branch(value: T, children: Vec<Self>) -> Self {
+        Self {
+            value,
+            children: Some(children),
+        }
+    }
+    pub fn into_node(self) -> Node<T> {
+        let node = DefaultMutableTreeNode::new(self.value, self.children.is_some());
+        node.dynamic.set(true);
+        if let Some(items) = self.children {
+            node.pending.replace(Some((Rc::downgrade(&node), items)));
+        }
+        node
+    }
+}
+type PendingChildren<T> = (Weak<DefaultMutableTreeNode<T>>, Vec<DynamicUtilTreeNode<T>>);
+pub struct DefaultMutableTreeNode<T> {
+    dynamic: Cell<bool>,
+    pending: RefCell<Option<PendingChildren<T>>>,
+    value: RefCell<Rc<T>>,
     parent: RefCell<Weak<Self>>,
     children: RefCell<Vec<Node<T>>>,
     allows_children: Cell<bool>,
@@ -24,20 +55,48 @@ pub enum TreeError {
 
 impl<T> DefaultMutableTreeNode<T> {
     pub fn new(value: T, allows_children: bool) -> Node<T> {
+        Self::with_object(Rc::new(value), allows_children)
+    }
+    pub fn user_object(&self) -> Rc<T> {
+        self.value.borrow().clone()
+    }
+    pub fn set_user_object(&self, value: T) {
+        self.value.replace(Rc::new(value));
+    }
+    fn with_object(value: Rc<T>, allows_children: bool) -> Node<T> {
         Rc::new(Self {
-            value,
+            dynamic: Cell::new(false),
+            pending: Default::default(),
+            value: RefCell::new(value),
             allows_children: Cell::new(allows_children),
             parent: Default::default(),
             children: Default::default(),
         })
     }
+    pub fn children_loaded(&self) -> bool {
+        self.pending.borrow().is_none()
+    }
+    fn load_children(&self) {
+        let Some((parent, items)) = self.pending.take() else {
+            return;
+        };
+        self.children
+            .borrow_mut()
+            .extend(items.into_iter().map(|item| {
+                let child = item.into_node();
+                child.parent.replace(parent.clone());
+                child
+            }));
+    }
     pub fn parent(&self) -> Option<Node<T>> {
         self.parent.borrow().upgrade()
     }
     pub fn child(&self, index: usize) -> Option<Node<T>> {
+        self.load_children();
         self.children.borrow().get(index).cloned()
     }
     pub fn child_count(&self) -> usize {
+        self.load_children();
         self.children.borrow().len()
     }
     pub fn path(self: &Rc<Self>) -> TreePath<T> {
@@ -64,6 +123,7 @@ pub enum TreeModelEvent<T> {
     Inserted(TreePath<T>, usize, Node<T>),
     Removed(TreePath<T>, usize, Node<T>),
     Changed(TreePath<T>),
+    StructureChanged(TreePath<T>),
 }
 pub struct DefaultTreeModel<T> {
     pub root: Node<T>,
@@ -82,7 +142,7 @@ impl<T> DefaultTreeModel<T> {
         if self.asks_allows_children {
             !node.allows_children.get()
         } else {
-            node.child_count() == 0
+            node.is_leaf()
         }
     }
     pub fn insert(&self, child: Node<T>, parent: &Node<T>, index: usize) -> Result<(), TreeError> {
@@ -149,12 +209,14 @@ impl<T> DefaultMutableTreeNode<T> {
         }
     }
     pub fn index(&self, child: &Node<T>) -> Option<usize> {
+        self.load_children();
         self.children
             .borrow()
             .iter()
             .position(|n| Rc::ptr_eq(n, child))
     }
     pub fn children(&self) -> Vec<Node<T>> {
+        self.load_children();
         self.children.borrow().clone()
     }
     pub fn insert(self: &Rc<Self>, child: Node<T>, index: usize) -> Result<(), TreeError> {
@@ -188,6 +250,7 @@ impl<T> DefaultMutableTreeNode<T> {
         Ok(child)
     }
     pub fn remove_all_children(&self) {
+        self.pending.take();
         for child in self.children.borrow_mut().drain(..) {
             *child.parent.borrow_mut() = Weak::new();
         }
@@ -227,6 +290,7 @@ impl<T> DefaultMutableTreeNode<T> {
         let mut depth = 0;
         while let Some((node, d)) = stack.pop() {
             depth = depth.max(d);
+            node.load_children();
             stack.extend(node.children.borrow().iter().map(|c| (c.clone(), d + 1)));
         }
         depth
@@ -235,6 +299,7 @@ impl<T> DefaultMutableTreeNode<T> {
         let mut stack = vec![self.clone()];
         std::iter::from_fn(move || {
             let n = stack.pop()?;
+            n.load_children();
             stack.extend(n.children.borrow().iter().rev().cloned());
             Some(n)
         })
@@ -248,6 +313,7 @@ impl<T> DefaultMutableTreeNode<T> {
                     return Some(node);
                 }
                 stack.push((node.clone(), true));
+                node.load_children();
                 stack.extend(
                     node.children
                         .borrow()
@@ -262,6 +328,7 @@ impl<T> DefaultMutableTreeNode<T> {
         let mut queue = VecDeque::from([self.clone()]);
         std::iter::from_fn(move || {
             let n = queue.pop_front()?;
+            n.load_children();
             queue.extend(n.children.borrow().iter().cloned());
             Some(n)
         })
@@ -278,6 +345,7 @@ impl<T> DefaultMutableTreeNode<T> {
         self.child(0)
     }
     pub fn last_child(&self) -> Option<Node<T>> {
+        self.load_children();
         self.children.borrow().last().cloned()
     }
     pub fn child_after(&self, node: &Node<T>) -> Option<Node<T>> {
@@ -299,7 +367,11 @@ impl<T> DefaultMutableTreeNode<T> {
         self.parent()?.child_before(self)
     }
     pub fn is_leaf(&self) -> bool {
-        self.child_count() == 0
+        if self.dynamic.get() {
+            !self.allows_children()
+        } else {
+            self.child_count() == 0
+        }
     }
     pub fn first_leaf(self: &Rc<Self>) -> Node<T> {
         let mut n = self.clone();
@@ -353,11 +425,8 @@ impl<T> DefaultMutableTreeNode<T> {
             .map(|n| n.last_leaf())
             .or_else(|| self.parent())
     }
-    pub fn shallow_clone(&self) -> Node<T>
-    where
-        T: Clone,
-    {
-        Self::new(self.value.clone(), self.allows_children())
+    pub fn shallow_clone(&self) -> Node<T> {
+        Self::with_object(self.user_object(), self.allows_children())
     }
 }
 impl<T> DefaultTreeModel<T> {
@@ -366,11 +435,99 @@ impl<T> DefaultTreeModel<T> {
         self.reload();
     }
     pub fn reload(&self) {
-        self.events.fire(TreeModelEvent::Changed(self.root.path()));
+        self.reload_node(&self.root)
+    }
+    pub fn reload_node(&self, node: &Node<T>) {
+        self.events
+            .fire(TreeModelEvent::StructureChanged(node.path()));
+    }
+    pub fn value_for_path_changed(&self, path: &[Node<T>], value: T) {
+        if let Some(node) = path.last() {
+            node.set_user_object(value);
+            self.node_changed(node)
+        }
     }
     pub fn node_changed(&self, node: &Node<T>) {
         if self.root.is_node_descendant(node) {
             self.events.fire(TreeModelEvent::Changed(node.path()));
         }
+    }
+}
+
+pub trait TreeNode<T> {
+    fn parent(&self) -> Option<Node<T>>;
+    fn child(&self, index: usize) -> Option<Node<T>>;
+    fn child_count(&self) -> usize;
+    fn index(&self, child: &Node<T>) -> Option<usize>;
+    fn allows_children(&self) -> bool;
+    fn is_leaf(&self) -> bool;
+    fn children(&self) -> Vec<Node<T>>;
+}
+impl<T> TreeNode<T> for Node<T> {
+    fn parent(&self) -> Option<Node<T>> {
+        self.as_ref().parent()
+    }
+    fn child(&self, index: usize) -> Option<Node<T>> {
+        self.as_ref().child(index)
+    }
+    fn child_count(&self) -> usize {
+        self.as_ref().child_count()
+    }
+    fn index(&self, child: &Node<T>) -> Option<usize> {
+        self.as_ref().index(child)
+    }
+    fn allows_children(&self) -> bool {
+        self.as_ref().allows_children()
+    }
+    fn is_leaf(&self) -> bool {
+        self.as_ref().is_leaf()
+    }
+    fn children(&self) -> Vec<Node<T>> {
+        self.as_ref().children()
+    }
+}
+pub trait MutableTreeNode<T>: TreeNode<T> {
+    fn set_user_object(&self, value: T);
+    fn insert_child(&self, child: Node<T>, index: usize) -> Result<(), TreeError>;
+    fn remove_child(&self, index: usize) -> Result<Node<T>, TreeError>;
+    fn detach_from_parent(&self);
+}
+impl<T> MutableTreeNode<T> for Node<T> {
+    fn set_user_object(&self, value: T) {
+        self.as_ref().set_user_object(value)
+    }
+    fn insert_child(&self, child: Node<T>, index: usize) -> Result<(), TreeError> {
+        self.insert(child, index)
+    }
+    fn remove_child(&self, index: usize) -> Result<Node<T>, TreeError> {
+        self.remove(index)
+    }
+    fn detach_from_parent(&self) {
+        self.remove_from_parent()
+    }
+}
+pub trait TreeModel<T> {
+    fn value_for_path_changed(&self, path: &[Node<T>], value: T);
+    fn root(&self) -> Node<T>;
+    fn is_leaf(&self, node: &Node<T>) -> bool;
+    fn child(&self, parent: &Node<T>, i: usize) -> Option<Node<T>> {
+        parent.child(i)
+    }
+    fn child_count(&self, parent: &Node<T>) -> usize {
+        parent.child_count()
+    }
+    fn index_of_child(&self, parent: &Node<T>, child: &Node<T>) -> Option<usize> {
+        parent.index(child)
+    }
+}
+impl<T> TreeModel<T> for DefaultTreeModel<T> {
+    fn value_for_path_changed(&self, path: &[Node<T>], value: T) {
+        DefaultTreeModel::value_for_path_changed(self, path, value)
+    }
+    fn root(&self) -> Node<T> {
+        self.root.clone()
+    }
+    fn is_leaf(&self, node: &Node<T>) -> bool {
+        DefaultTreeModel::is_leaf(self, node)
     }
 }

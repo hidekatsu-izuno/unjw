@@ -73,6 +73,14 @@ fn service_file(path: &str, remap: bool) -> bool {
     path == FILE || remap && path == LEGACY_FILE
 }
 
+/// WSC 6.2 limits each selector's input to its own WAR or nested library.
+#[derive(Default)]
+pub(in crate::wasm) struct WebSocketArchive {
+    pub selectors: Vec<String>,
+    pub programmatic: Vec<String>,
+    pub annotated: Vec<crate::wasm::archive_runtime::websocket_routes::Endpoint>,
+}
+
 struct Candidate {
     unit: usize,
     entry: usize,
@@ -85,8 +93,11 @@ pub(super) fn binary<R: Read + Seek>(
     providers: &[Provider],
     namespace: JakartaNamespace<'_>,
     platform_parents: impl Fn(&str) -> Vec<String>,
+    scan_websockets: bool,
+    websockets: &mut crate::wasm::archive_runtime::websocket_routes::Registry,
+    selections: &mut Vec<WebSocketArchive>,
 ) -> Result<Vec<BinaryInitializer>> {
-    if providers.is_empty() {
+    if providers.is_empty() && !scan_websockets {
         return Ok(Vec::new());
     }
     let included_libraries: HashSet<_> = libraries
@@ -121,6 +132,9 @@ pub(super) fn binary<R: Read + Seek>(
             },
             types,
         ));
+    }
+    if scan_websockets {
+        handled_types.insert("jakarta/websocket/server/ServerEndpoint".to_owned());
     }
     if handled_types.is_empty() {
         return Ok(initializers
@@ -163,6 +177,8 @@ pub(super) fn binary<R: Read + Seek>(
         }));
         declarations.insert(name, declarations_for_class);
     }
+    let mut automatic = Vec::new();
+    let mut archives = BTreeMap::<usize, WebSocketArchive>::new();
     for (name, candidate) in &candidates {
         if !candidate.included {
             continue;
@@ -172,6 +188,33 @@ pub(super) fn binary<R: Read + Seek>(
             continue;
         }
         let supers = ancestors(declaration, &declarations, &platform_parents);
+        if scan_websockets {
+            use crate::java::classfile::{ABSTRACT, INTERFACE, PUBLIC};
+            if declaration.access & (PUBLIC | ABSTRACT | INTERFACE) == PUBLIC {
+                if supers.contains("jakarta/websocket/server/ServerApplicationConfig") {
+                    archives
+                        .entry(candidate.unit)
+                        .or_default()
+                        .selectors
+                        .push(name.clone());
+                }
+                if supers.contains("jakarta/websocket/Endpoint") {
+                    archives
+                        .entry(candidate.unit)
+                        .or_default()
+                        .programmatic
+                        .push(name.clone());
+                }
+                for annotation in &declaration.annotations {
+                    if annotation.descriptor == "Ljakarta/websocket/server/ServerEndpoint;" {
+                        automatic.push((candidate, name, annotation));
+                    }
+                }
+            }
+        }
+        if initializers.is_empty() {
+            continue;
+        }
         let annotations: HashSet<_> = declaration
             .annotations
             .iter()
@@ -189,6 +232,35 @@ pub(super) fn binary<R: Read + Seek>(
                 initializer.handles.push(name.clone());
             }
         }
+    }
+    // WSC 6.2: a configuration can suppress all annotated endpoints. Do not
+    // validate conflicts or publish any automatic routes before that selection.
+    use crate::wasm::archive_runtime::websocket_routes::Endpoint;
+    let configured = archives.values().any(|unit| !unit.selectors.is_empty());
+    for (candidate, class, annotation) in automatic {
+        let result = (|| -> anyhow::Result<()> {
+            let Some(AnnotationValue::String(value)) = annotation.elements.get("value") else {
+                anyhow::bail!("@ServerEndpoint requires a path");
+            };
+            let endpoint = Endpoint {
+                class: class.clone(),
+                path: String::from_utf16(value)?,
+            };
+            if configured {
+                archives
+                    .entry(candidate.unit)
+                    .or_default()
+                    .annotated
+                    .push(endpoint);
+                Ok(())
+            } else {
+                websockets.register(endpoint)
+            }
+        })();
+        result.map_err(|error| candidate_error(archive, candidate, error))?;
+    }
+    if configured {
+        selections.extend(archives.into_values());
     }
     Ok(initializers
         .into_iter()
@@ -224,7 +296,9 @@ fn candidate_classes<R: Read + Seek>(
                     name.to_owned()
                 };
                 if crate::wasm::bytecode::declarations::runtime_class_exists(
-                    archive.target_release(), archive.opentelemetry, &name,
+                    archive.target_release(),
+                    archive.opentelemetry,
+                    &name,
                 ) {
                     continue;
                 }

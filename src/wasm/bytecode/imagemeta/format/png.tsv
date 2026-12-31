@@ -1,0 +1,113 @@
+E		javax_imageio_png_1.0	2	0	0	null
+E	javax_imageio_png_1.0	IHDR	0	0	0	The IHDR chunk, containing the header
+A	IHDR	width	14	2	true	null	1	2147483647		The width of the image in pixels
+A	IHDR	height	14	2	true	null	1	2147483647		The height of the image in pixels
+A	IHDR	bitDepth	16	2	true	null	null	null	1|2|4|8|16	The bit depth of the image samples
+A	IHDR	colorType	16	0	true	null	null	null	Grayscale|RGB|Palette|GrayAlpha|RGBAlpha	The color type of the image
+A	IHDR	compressionMethod	16	0	true	null	null	null	deflate	The compression used for image data, always "deflate"
+A	IHDR	filterMethod	16	0	true	null	null	null	adaptive	The filtering method used for compression, always "adaptive"
+A	IHDR	interlaceMethod	16	0	true	null	null	null	none|adam7	The interlacing method, "none" or "adam7"
+E	javax_imageio_png_1.0	PLTE	5	1	256	The PLTE chunk, containing the palette
+E	PLTE	PLTEEntry	0	0	0	A palette entry
+A	PLTEEntry	index	14	2	true	null	0	255		The index of a palette entry
+A	PLTEEntry	red	14	2	true	null	0	255		The red value of a palette entry
+A	PLTEEntry	green	14	2	true	null	0	255		The green value of a palette entry
+A	PLTEEntry	blue	14	2	true	null	0	255		The blue value of a palette entry
+E	javax_imageio_png_1.0	bKGD	3	0	0	The bKGD chunk, containing the background color
+E	bKGD	bKGD_Grayscale	0	0	0	A grayscale background color, for Gray and GrayAlpha images
+A	bKGD_Grayscale	gray	14	2	true	null	0	65535		A gray value to be used as a background
+E	bKGD	bKGD_RGB	0	0	0	An RGB background color, for RGB and RGBAlpha images
+A	bKGD_RGB	red	14	2	true	null	0	65535		A red value to be used as a background
+A	bKGD_RGB	green	14	2	true	null	0	65535		A green value to be used as a background
+A	bKGD_RGB	blue	14	2	true	null	0	65535		A blue value to be used as a background
+E	bKGD	bKGD_Palette	0	0	0	A background palette index
+A	bKGD_Palette	index	14	2	true	null	0	255		A palette index to be used as a background
+E	javax_imageio_png_1.0	cHRM	0	0	0	The cHRM chunk, containing color calibration
+A	cHRM	whitePointX	14	2	true	null	0	65535		The CIE x coordinate of the white point, multiplied by 1e5
+A	cHRM	whitePointY	14	2	true	null	0	65535		The CIE y coordinate of the white point, multiplied by 1e5
+A	cHRM	redX	14	2	true	null	0	65535		The CIE x coordinate of the red primary, multiplied by 1e5
+A	cHRM	redY	14	2	true	null	0	65535		The CIE y coordinate of the red primary, multiplied by 1e5
+A	cHRM	greenX	14	2	true	null	0	65535		The CIE x coordinate of the green primary, multiplied by 1e5
+A	cHRM	greenY	14	2	true	null	0	65535		The CIE y coordinate of the green primary, multiplied by 1e5
+A	cHRM	blueX	14	2	true	null	0	65535		The CIE x coordinate of the blue primary, multiplied by 1e5
+A	cHRM	blueY	14	2	true	null	0	65535		The CIE y coordinate of the blue primary, multiplied by 1e5
+E	javax_imageio_png_1.0	gAMA	0	0	0	The gAMA chunk, containing the image gamma
+A	gAMA	value	14	2	true	null	0	2147483647		The image gamma, multiplied by 1e5
+E	javax_imageio_png_1.0	hIST	5	1	256	The hIST chunk, containing histogram information 
+E	hIST	hISTEntry	0	0	0	A histogram entry
+A	hISTEntry	index	14	2	true	null	0	255		The palette index of this histogram entry
+A	hISTEntry	value	14	2	true	null	0	65535		The frequency of this histogram entry
+E	javax_imageio_png_1.0	iCCP	0	0	0	The iCCP chunk, containing an ICC color profile
+O	iCCP	byte	0	2147483647
+A	iCCP	profileName	1	0	true	null	null	null		The name of this ICC profile
+A	iCCP	compressionMethod	16	0	true	null	null	null	deflate	The compression method used to store this ICC profile
+E	javax_imageio_png_1.0	iTXt	5	1	2147483647	The iTXt chunk, containing internationalized text
+E	iTXt	iTXtEntry	0	0	0	A localized text entry
+A	iTXtEntry	keyword	1	0	true	null	null	null		The keyword
+A	iTXtEntry	compressionFlag	16	1	true	null	null	null	TRUE|FALSE	null
+A	iTXtEntry	compressionMethod	1	0	true	null	null	null		The compression method used to store this iTXt entry
+A	iTXtEntry	languageTag	1	0	true	null	null	null		The ISO tag describing the language this iTXt entry
+A	iTXtEntry	translatedKeyword	1	0	true	null	null	null		The translated keyword for iTXt entry
+A	iTXtEntry	text	1	0	true	null	null	null		The localized text
+E	javax_imageio_png_1.0	pHYS	0	0	0	The pHYS chunk, containing the pixel size and aspect ratio
+A	pHYS	pixelsPerUnitXAxis	14	2	true	null	0	2147483647		The number of horizontal pixels per unit, multiplied by 1e5
+A	pHYS	pixelsPerUnitYAxis	14	2	true	null	0	2147483647		The number of vertical pixels per unit, multiplied by 1e5
+A	pHYS	unitSpecifier	16	0	true	null	null	null	unknown|meter	The unit specifier for this chunk (i.e., meters)
+E	javax_imageio_png_1.0	sBIT	3	0	0	The sBIT chunk, containing significant bit information
+E	sBIT	sBIT_Grayscale	0	0	0	Significant bit information for gray samples
+A	sBIT_Grayscale	gray	14	2	true	null	0	255		The number of significant bits of the gray samples
+E	sBIT	sBIT_GrayAlpha	0	0	0	Significant bit information for gray and alpha samples
+A	sBIT_GrayAlpha	gray	14	2	true	null	0	255		The number of significant bits of the gray samples
+A	sBIT_GrayAlpha	alpha	14	2	true	null	0	255		The number of significant bits of the alpha samples
+E	sBIT	sBIT_RGB	0	0	0	Significant bit information for RGB samples
+A	sBIT_RGB	red	14	2	true	null	0	255		The number of significant bits of the red samples
+A	sBIT_RGB	green	14	2	true	null	0	255		The number of significant bits of the green samples
+A	sBIT_RGB	blue	14	2	true	null	0	255		The number of significant bits of the blue samples
+E	sBIT	sBIT_RGBAlpha	0	0	0	Significant bit information for RGBA samples
+A	sBIT_RGBAlpha	red	14	2	true	null	0	255		The number of significant bits of the red samples
+A	sBIT_RGBAlpha	green	14	2	true	null	0	255		The number of significant bits of the green samples
+A	sBIT_RGBAlpha	blue	14	2	true	null	0	255		The number of significant bits of the blue samples
+A	sBIT_RGBAlpha	alpha	14	2	true	null	0	255		The number of significant bits of the alpha samples
+E	sBIT	sBIT_Palette	0	0	0	Significant bit information for RGB palette entries
+A	sBIT_Palette	red	14	2	true	null	0	255		The number of significant bits of the red palette entries
+A	sBIT_Palette	green	14	2	true	null	0	255		The number of significant bits of the green palette entries
+A	sBIT_Palette	blue	14	2	true	null	0	255		The number of significant bits of the blue palette entries
+E	javax_imageio_png_1.0	sPLT	5	1	256	The sPLT chunk, containing a suggested palette
+E	sPLT	sPLTEntry	0	0	0	A suggested palette entry
+A	sPLTEntry	index	14	2	true	null	0	255		The index of a suggested palette entry
+A	sPLTEntry	red	14	2	true	null	0	255		The red value of a suggested palette entry
+A	sPLTEntry	green	14	2	true	null	0	255		The green value of a suggested palette entry
+A	sPLTEntry	blue	14	2	true	null	0	255		The blue value of a suggested palette entry
+A	sPLTEntry	alpha	14	2	true	null	0	255		The blue value of a suggested palette entry
+E	javax_imageio_png_1.0	sRGB	0	0	0	The sRGB chunk, containing rendering intent information
+A	sRGB	renderingIntent	16	0	true	null	null	null	Perceptual|Relative colorimetric|Saturation|Absolute colorimetric	The rendering intent
+E	javax_imageio_png_1.0	tEXt	5	1	2147483647	The tEXt chunk, containing text
+E	tEXt	tEXtEntry	0	0	0	A text entry
+A	tEXtEntry	keyword	1	0	true	null	null	null		The keyword
+A	tEXtEntry	value	1	0	true	null	null	null		The text
+E	javax_imageio_png_1.0	tIME	0	0	0	The tIME chunk, containing the image modification time
+A	tIME	year	14	2	true	null	0	65535		The year when the image was last modified
+A	tIME	month	14	2	true	null	1	12		The month when the image was last modified, 1 = January
+A	tIME	day	14	2	true	null	1	31		The day of the month when the image was last modified
+A	tIME	hour	14	2	true	null	0	23		The hour when the image was last modified
+A	tIME	minute	14	2	true	null	0	59		The minute when the image was last modified
+A	tIME	second	14	2	true	null	0	60		The second when the image was last modified, 60 = leap second
+E	javax_imageio_png_1.0	tRNS	3	0	0	The tRNS chunk, containing transparency information
+E	tRNS	tRNS_Grayscale	0	0	0	A grayscale value that should be considered transparent
+A	tRNS_Grayscale	gray	14	2	true	null	0	65535		The gray value to be considered transparent
+E	tRNS	tRNS_RGB	0	0	0	An RGB value that should be considered transparent
+A	tRNS_RGB	red	14	2	true	null	0	65535		The red value to be considered transparent
+A	tRNS_RGB	green	14	2	true	null	0	65535		The green value to be considered transparent
+A	tRNS_RGB	blue	14	2	true	null	0	65535		The blure value to be considered transparent
+E	tRNS	tRNS_Palette	0	0	0	A palette index that should be considered transparent
+A	tRNS_Palette	index	14	2	true	null	0	255		A palette index to be considered transparent
+A	tRNS_Palette	alpha	14	2	true	null	0	255		The transparency associated with the palette entry
+E	javax_imageio_png_1.0	zTXt	5	1	2147483647	The zTXt chunk, containing compressed text
+E	zTXt	zTXtEntry	0	0	0	A compressed text entry
+A	zTXtEntry	keyword	1	0	true	null	null	null		The keyword
+A	zTXtEntry	compressionMethod	16	0	true	null	null	null	deflate	The compression method
+A	zTXtEntry	text	1	0	true	null	null	null		The compressed text
+E	javax_imageio_png_1.0	UnknownChunks	5	1	2147483647	A set of unknown chunks
+E	UnknownChunks	UnknownChunk	0	0	0	Unknown chunk data stored as a byte array
+O	UnknownChunk	byte	0	2147483647
+A	UnknownChunk	type	1	0	true	null	null	null		The 4-character type of the unknown chunk

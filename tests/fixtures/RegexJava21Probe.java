@@ -13,6 +13,16 @@ public final class RegexJava21Probe {
         System.out.println(join(Pattern.compile("[0-9]+").splitWithDelimiters("a12b34", 0)));
         System.out.println(join("a12b34".splitWithDelimiters("[0-9]+", -1)));
         System.out.println(join("a12b34".splitWithDelimiters("[0-9]+", 2)));
+        for (int limit : new int[]{-1, 0, 1, 2, 3}) {
+            for (String s : new String[]{"", ",", ",,é,猫,", "💻,x", "abc"}) {
+                Pattern separator = Pattern.compile(",+");
+                StringBuilder b = new StringBuilder(s);
+                String[] split = separator.splitWithDelimiters(b, limit);
+                b.setLength(0);
+                System.out.println(join(split));
+                System.out.println(join(s.splitWithDelimiters("(?=x)", limit)));
+            }
+        }
         Matcher matcher = Pattern.compile("(?<n>[0-9]+)").matcher("a12b34");
         System.out.println("initial " + matcher.hasMatch());
         StringBuilder result = new StringBuilder();

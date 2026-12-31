@@ -445,6 +445,7 @@ pub(super) fn try_terminate<R: Read + Seek>(
 
 pub(super) fn await_termination<R: Read + Seek>(
     pool: u32,
+    monitor: u32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
@@ -452,6 +453,19 @@ pub(super) fn await_termination<R: Read + Seek>(
     const START: u32 = 4;
     const REMAINING: u32 = 5;
     nonnull(2, linker, code);
+    if linker.classes.builtin(pool) == Some(builtin(PerTaskPool)) {
+        // An already terminated per-task executor never enters the latch
+        // wait, so it leaves the caller's interrupt status intact.
+        field(pool, STATE, 0, code);
+        code.extend([
+            W::I32Const(TERMINATED),
+            W::I32Eq,
+            W::If(BlockType::Empty),
+            W::I32Const(1),
+            W::Return,
+            W::End,
+        ]);
+    }
     let nanos = virtual_call(UNIT, "toNanos", "(J)J", linker)?;
     let wait = virtual_call(Builtin::Object, "wait", "(JI)V", linker)?;
     code.extend([W::Call(interrupted(linker)?), W::If(BlockType::Empty)]);
@@ -495,7 +509,7 @@ pub(super) fn await_termination<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
-    field(pool, LOCK, 0, code);
+    field(pool, monitor, 0, code);
     code.extend([
         W::LocalGet(REMAINING),
         W::I64Const(1_000_000),

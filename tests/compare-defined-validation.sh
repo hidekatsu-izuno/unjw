@@ -37,6 +37,16 @@ elif [[ ${1:-} == --bundle-cache ]]; then
     shift
     probe=DefinedBundleCacheProbe
     bodies=(Reader Peer)
+elif [[ ${1:-} == --foreign-state ]]; then
+    shift
+    probe=DefinedForeignStateProbe
+    bodies=(Reader)
+    release=25
+elif [[ ${1:-} == --parallel-loader ]]; then
+    shift
+    probe=DefinedParallelLoaderProbe
+    bodies=(Child)
+    release=8
 elif [[ ${1:-} == --shared-services ]]; then
     shift
     probe=DefinedSharedServicesProbe

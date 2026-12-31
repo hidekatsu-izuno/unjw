@@ -36,7 +36,39 @@ public class ForkPoolTimeoutProbe {
         }
     }
 
+    static void countDelayed() throws Exception {
+        try (ForkJoinPool pool = new ForkJoinPool(1)) {
+            CountDownLatch release = new CountDownLatch(1);
+            CountDownLatch ready = new CountDownLatch(1);
+            try {
+                pool.submit(() -> {
+                    ready.countDown();
+                    return release.await(5, TimeUnit.SECONDS);
+                });
+                if (!ready.await(2, TimeUnit.SECONDS)) throw new AssertionError("no worker");
+                pool.submit(() -> 1);
+                System.out.println("queued " + pool.getDelayedTaskCount());
+                ScheduledFuture<?> timer = pool.schedule(() -> 1, 4, TimeUnit.SECONDS);
+                try {
+                    pool.submitWithTimeout(() -> 2, 4, TimeUnit.SECONDS, null);
+                    awaitCount(pool, 2);
+                } finally {
+                    timer.cancel(false);
+                }
+                awaitCount(pool, 1);
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    static void awaitCount(ForkJoinPool pool, long expected) throws Exception {
+        for (int i = 0; i < 100 && pool.getDelayedTaskCount() != expected; i++) Thread.sleep(10);
+        System.out.println("delayed " + pool.getDelayedTaskCount());
+    }
+
     public static void main(String[] args) throws Exception {
+        countDelayed();
         saturated(false);
         saturated(true);
         try (ForkJoinPool pool = new ForkJoinPool(3)) {

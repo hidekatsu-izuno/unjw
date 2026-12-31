@@ -69,6 +69,7 @@ type Poll = (
 enum Outcome {
     Open {
         stream: Upgraded,
+        headers: HeaderMap,
         protocol: String,
         reply_on_error: bool,
     },
@@ -402,7 +403,15 @@ fn poll<T>(
             stream,
             protocol,
             reply_on_error,
+            headers,
         } => {
+            // A nonempty array witness requests the successful handshake too.
+            // Normal HttpClient sockets never copy those headers into Wasm.
+            let response = if fields.len(&*caller)? != 0 {
+                Some(header_arrays(caller, fields, chars, &headers)?)
+            } else {
+                None
+            };
             let ready = Arc::clone(&runtime(caller.data_mut()).stages.ready);
             (
                 status::OPEN,
@@ -412,7 +421,7 @@ fn poll<T>(
                     frames::Socket::new(stream, ready, reply_on_error),
                 )?),
                 Some(char_array(caller, chars, protocol.encode_utf16())?),
-                None,
+                response,
                 None,
             )
         }
@@ -506,18 +515,10 @@ impl Options {
                 return Err(invalid(format!("restricted header name: \"{raw}\"")));
             }
             let value = pair[1].as_deref().unwrap_or("");
-            // Validate before trimming so a leading line break is rejected.
-            let mut value = request_headers::parse_value(&value.encode_utf16().collect::<Vec<_>>())
+            let value = crate::runtime_cli::http_fields::websocket_value(value)
                 .ok_or_else(|| invalid(format!("invalid header value: \"{value}\"")))?;
-            request_headers::ascii_value(&mut value);
-            let value = HeaderValue::from_str(
-                value
-                    .to_str()
-                    .expect("ASCII header")
-                    .trim_matches([' ', '\t']),
-            )
-            .expect("validated HTTP header");
-            fields.append(name, value);
+            crate::runtime_cli::http_fields::append(&mut fields, name, value)
+                .map_err(|()| invalid("Too many WebSocket request headers".into()))?;
         }
         let mut seen = HashSet::new();
         let mut offered = Vec::new();
@@ -614,18 +615,16 @@ async fn open(opening: Opening) -> Outcome {
             }
         }
     }
-    let mut proxy_headers = HeaderMap::new();
-    options.headers.retain(|name, value| {
-        if !name.as_str().starts_with("proxy-") {
-            return true;
-        }
-        if let Some((_, rules)) = endpoint.as_ref().zip(rules)
-            && (*name != header::PROXY_AUTHORIZATION || rules.allows(true, value.as_bytes()))
-        {
-            proxy_headers.append(name.clone(), value.clone());
-        }
-        false
-    });
+    let Ok(proxy_headers) = crate::runtime_cli::http_fields::take_proxy(
+        &mut options.headers,
+        |name, value| {
+            endpoint.as_ref().zip(rules).is_some_and(|(_, rules)| {
+                *name != header::PROXY_AUTHORIZATION || rules.allows(true, value.as_bytes())
+            })
+        },
+    ) else {
+        return Outcome::Failure(status::IO, "Too many proxy headers".into());
+    };
     let start = time::Instant::now();
     let deadline = |nanos| (nanos > 0).then(|| start + Duration::from_nanos(nanos as u64));
     let request_deadline = deadline(timeout);
@@ -791,14 +790,14 @@ fn prepare_handshake(options: &mut Options) -> Result<String> {
     crate::runtime_cli::entropy::rand_bytes(&mut bytes)?;
     let nonce = base64::encode_block(&bytes);
     let expected = crate::runtime_cli::http_upgrade::accept(&nonce);
-    options.headers.insert(KEY, nonce.parse()?);
+    options.headers.try_insert(KEY, nonce.parse()?)?;
     options
         .headers
-        .insert(VERSION_HEADER, HeaderValue::from_static(VERSION));
+        .try_insert(VERSION_HEADER, HeaderValue::from_static(VERSION))?;
     if !options.protocols.is_empty() {
         options
             .headers
-            .insert(PROTOCOL, options.protocols.join(", ").parse()?);
+            .try_insert(PROTOCOL, options.protocols.join(", ").parse()?)?;
     }
     Ok(expected)
 }
@@ -817,14 +816,14 @@ where
     let worker = runtime::spawn(connection.with_upgrades());
     options
         .headers
-        .entry(header::HOST)
+        .try_entry(header::HOST)?
         .or_insert(options.authority.parse()?);
     options
         .headers
-        .insert(header::CONNECTION, HeaderValue::from_static("Upgrade"));
+        .try_insert(header::CONNECTION, HeaderValue::from_static("Upgrade"))?;
     options
         .headers
-        .insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+        .try_insert(header::UPGRADE, HeaderValue::from_static("websocket"))?;
     let mut request = Request::builder()
         .uri(&options.target)
         .body(Empty::<Bytes>::new())?;
@@ -856,6 +855,7 @@ where
                 stream: upgraded,
                 protocol,
                 reply_on_error: options.secure,
+                headers: response.into_parts().0.headers,
             });
         }
     }

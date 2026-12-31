@@ -153,4 +153,76 @@ public class ManagedObjectTest {
         assertFalse(service.hasRelation("row"));
         server.unregisterMBean(name);
     }
+
+    @Test
+    void registeredRelationUpdatesReferencesAndReportsRejectedRoles() throws Exception {
+        var service = new RelationService(false);
+        var name = new ObjectName("sample:type=Relations");
+        server.registerMBean(service, name);
+        var bean = new ObjectName("sample:type=Counter");
+        server.registerMBean(new Counter(), bean);
+        var info = new RoleInfo("members", Counter.class.getName(), true, true, 0, 1, null);
+        service.createRelationType("group", new RoleInfo[]{info});
+        var relation = new RelationSupport("g", name, "group", null);
+        var group = new ObjectName("sample:type=Group");
+        server.registerMBean(relation, group);
+        service.addRelation(group);
+        assertTrue(relation.isInRelationService());
+        var input = new RoleList();
+        input.add(0, (Object) new Role("members", List.of(bean)));
+        input.add(new Role("unknown", List.of()));
+        var result = relation.setRoles(input);
+        assertEquals(List.of(bean), result.getRoles().asList().getFirst().getRoleValue());
+        assertEquals(RoleStatus.NO_ROLE_WITH_NAME,
+                result.getRolesUnresolved().asList().getFirst().getProblemType());
+        assertEquals(Map.of("g", List.of("members")), service.findReferencingRelations(bean, null, null));
+        relation.handleMBeanUnregistration(bean, "members");
+        assertTrue(service.findReferencingRelations(bean, null, null).isEmpty());
+        assertEquals(0, relation.getRoleCardinality("members"));
+        service.removeRelation("g");
+        assertFalse(service.hasRelation("g"));
+        // JDK 25 keeps the independently registered MBean and its management flag.
+        assertTrue(server.isRegistered(group));
+        assertTrue(relation.isInRelationService());
+        relation.setRelationServiceManagementFlag(false);
+        assertFalse(relation.isInRelationService());
+    }
+
+    @Test
+    void explicitNotificationsCarryRoleDeltasWithoutMutatingTheRelation() throws Exception {
+        var service = new RelationService(false);
+        var name = new ObjectName("sample:type=Relations");
+        server.registerMBean(service, name);
+        var info = new RoleInfo("members", Counter.class.getName(), true, true, 0, 1, null);
+        service.createRelationType("group", new RoleInfo[]{info});
+        service.createRelation("g", "group", new RoleList());
+        var events = new ArrayList<RelationNotification>();
+        service.addNotificationListener((event, data) -> events.add((RelationNotification) event), null, null);
+        RelationServiceMBean remote = JMX.newMBeanProxy(server, name, RelationServiceMBean.class);
+        remote.setPurgeFlag(true);
+        assertTrue(service.getPurgeFlag());
+        var previous = List.of(new ObjectName("sample:type=Counter"));
+        remote.sendRelationCreationNotification("g");
+        service.sendRoleUpdateNotification("g", new Role("members", List.of()), previous);
+        remote.sendRelationRemovalNotification("g", previous);
+        assertEquals(List.of(RelationNotification.RELATION_BASIC_CREATION,
+                RelationNotification.RELATION_BASIC_UPDATE, RelationNotification.RELATION_BASIC_REMOVAL),
+                events.stream().map(Notification::getType).toList());
+        assertEquals(previous, events.get(1).getOldRoleValue());
+        assertTrue(events.get(1).getNewRoleValue().isEmpty());
+        assertEquals(previous, events.get(2).getMBeansToUnregister());
+        assertTrue(service.hasRelation("g"));
+    }
+
+    @Test
+    void typedUnresolvedRolesRejectWrongElementsWithoutChangingOrder() {
+        var roles = new RoleUnresolvedList(2);
+        var missing = new RoleUnresolved("missing", null, RoleStatus.NO_ROLE_WITH_NAME);
+        var hidden = new RoleUnresolved("hidden", null, RoleStatus.ROLE_NOT_READABLE);
+        roles.add(0, hidden);
+        roles.add(0, (Object) missing);
+        assertEquals(List.of(missing, hidden), roles.asList());
+        assertThrows(IllegalArgumentException.class, () -> roles.add(1, "wrong"));
+        assertEquals(List.of(missing, hidden), roles.asList());
+    }
 }

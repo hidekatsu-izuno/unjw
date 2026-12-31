@@ -1,10 +1,469 @@
 //! Keep guest references in the caller store while remapping rows and text.
 use super::*;
+mod action;
+mod ancestor;
+mod basic_label;
+mod border;
+mod buffer;
+mod button_action;
+mod colorchooser;
+mod combo;
+mod component;
+mod constraints;
+mod event_string;
+mod filechooser;
+mod formatter;
+mod group_layout;
+mod hierarchy;
+mod icon;
+mod jlist;
+mod label;
+mod label_layout;
+mod layers;
+mod layout;
+mod menu_access;
+mod menu_bar;
+mod menu_routing;
+mod multi;
+mod popup_menu;
+mod range_controls;
+mod renderer;
+mod repaint;
+mod root;
+mod scroll;
+mod spinner;
+mod spring;
+mod spring_layout;
+mod style;
+mod tabs;
 mod tree_selection;
+mod viewport;
 use unjw_swing::{TableChange, TableEdit, TableModelEvent};
 use wasmtime::{ArrayRef, ArrayRefPre, Caller, Rooted, Val};
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLabelPosition.name(),
+        label::placement::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLabelIcons.name(),
+        label::icons::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingOceanPixel.name(),
+        unjw_swing::plaf::metal::ocean_disabled_pixel,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLabelKeys.name(),
+        basic_label::keys::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLabelPaint.name(),
+        basic_label::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingUnderline.name(),
+        basic_label::underline::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLabelSize.name(),
+        basic_label::size,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingBuffer.name(), buffer::buffer::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTrimBuffers.name(),
+        buffer::trim::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPlacement.name(),
+        unjw_swing::controls::valid_placement,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingCreateUIs.name(),
+        multi::create::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingDispatchUI.name(),
+        multi::dispatch::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingUIUpdate.name(),
+        multi::update::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMultiDefaults.name(),
+        multi::defaults::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPopupTrigger.name(),
+        unjw_swing::plaf::basic::BasicPopupMenuUI::popup_trigger,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingVisual.name(),
+        component::visual::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingVisibility.name(),
+        component::visibility::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingRepaintTarget.name(),
+        repaint::target::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPaintDirty.name(),
+        repaint::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingImmediate.name(),
+        repaint::immediate::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPaintRegion.name(),
+        repaint::region::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLabelProperty.name(),
+        label::change::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingGroupMembers.name(),
+        component::group_members::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingAccessibleClick.name(),
+        |index: i32| i32::from(unjw_swing::accessible::accessible_button_click(index)),
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingAccessibleButton.name(),
+        component::accessible_button::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingComboKey.name(), combo::key::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComboSelection.name(),
+        combo::selection::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingCommandConfigure.name(),
+        button_action::command::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonConfigure.name(),
+        button_action::configure::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonAction.name(),
+        button_action::replace::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonSelected.name(),
+        button_action::selected::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonIcon.name(),
+        component::button_icon::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingDisabledButtonIcon.name(),
+        component::disabled_button_icon::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingObservedIcon.name(),
+        component::observed_icon::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLayerChange.name(),
+        layers::change::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLayerQuery.name(),
+        layers::query::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingMenuInput.name(), menu_bar::route)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuDispatch.name(),
+        menu_bar::dispatch::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPopupInsert.name(),
+        menu_bar::insert::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuHierarchy.name(),
+        menu_bar::hierarchy::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingMenuDrag.name(), menu_bar::drag)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPopupLifecycle.name(),
+        popup_menu::lifecycle::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPopupPosition.name(),
+        popup_menu::position,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPopupOrigin.name(),
+        popup_menu::origin,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuAccess.name(),
+        menu_access::access::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuPath.name(),
+        menu_routing::path::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuRoute.name(),
+        menu_routing::route::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuState.name(),
+        menu_access::state::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuBindings.name(),
+        menu_routing::bindings::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuMouse.name(),
+        menu_routing::mouse::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuChildren.name(),
+        menu_bar::children::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMenuProperty.name(),
+        menu_bar::property::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingRootReplace.name(),
+        root::replace::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingRootLayout.name(),
+        root::layout::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingFiller.name(), layout::filler)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLayoutMeasure.name(),
+        layout::measure::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLayoutApply.name(),
+        layout::apply::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonModel.name(),
+        component::model::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonMargin.name(),
+        component::button_margin::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButtonMnemonic.name(),
+        unjw_swing::controls::button_mnemonic_key,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMnemonicKey.name(),
+        unjw_swing::controls::mnemonic_key,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSetUI.name(),
+        component::set_ui::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComponentPopup.name(),
+        component::popup_menu::<T>,
+    )?;
+    formatter::link(linker)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPreview.name(),
+        colorchooser::preview::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPreviewSize.name(),
+        colorchooser::preview_size,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPaint.name(),
+        component::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingPaintChildren.name(),
+        component::paint_children::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingChannelColor.name(),
+        unjw_swing::colorchooser::channel_color,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingLayoutLabel.name(),
+        label_layout::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingAncestor.name(),
+        ancestor::observe::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingAlignment.name(),
+        unjw_swing::validate_alignment,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComponentTree.name(),
+        hierarchy::tree::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingHierarchy.name(),
+        hierarchy::hierarchy::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMouseButton.name(),
+        hierarchy::mouse,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingRenderCell.name(),
+        renderer::render::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingScrollRectangle.name(),
+        renderer::scroll::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingRouteKey.name(),
+        action::route::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingUIParent.name(),
+        action::ui_parent::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingNotifyAction.name(),
+        action::notify::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingKeyBindings.name(),
+        action::bindings::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingActionProperties.name(),
+        action::properties::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingVisibleRectangle.name(),
+        component::visible_rectangle::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComponentSize.name(),
+        component::component_size::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingGrayPixel.name(), icon::gray_pixel)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingGrayVariants.name(),
+        icon::gray_variants::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTrackImage.name(),
+        icon::track::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingChooserPanels.name(),
+        colorchooser::panels::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingNotifyPanels.name(),
+        colorchooser::notify::<T>,
+    )?;
+    filechooser::link(linker)?;
+    event_string::link(linker)?;
+    border::link(linker)?;
+    range_controls::link(linker)?;
+    spinner::link(linker)?;
     tree_selection::link(linker)?;
     linker.func_wrap(
         abi::MODULE,
@@ -218,6 +677,106 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(abi::MODULE, Import::SwingSize.name(), size::<T>)?;
     linker.func_wrap(
         abi::MODULE,
+        Import::SwingConstraints.name(),
+        constraints::constraints::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingBaselineMap.name(),
+        constraints::map::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingScrollPart.name(),
+        scroll::part::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingScrollLayout.name(),
+        scroll::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingViewportBlit.name(),
+        viewport::blit,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingViewportVisible.name(),
+        viewport::visible,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingViewportLayout.name(),
+        viewport::layout,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingGroupEdit.name(),
+        group_layout::edit::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingGroupLayout.name(),
+        group_layout::layout::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingTabQuery.name(), tabs::query::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTabHash.name(),
+        |position: f32, alignment: i32, leader: i32| {
+            unjw_swing::text::style::TabStop {
+                position,
+                alignment,
+                leader,
+            }
+            .hash_code()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingFieldWidth.name(),
+        |count: i32, unit: i32, before: i32, after: i32, minimum: i32| {
+            unjw_swing::text::scrolling::field_width(count, unit, before, after).max(minimum)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingFieldOffset.name(),
+        |x: i32, w: i32, inset: i32, value: i32, extent: i32| {
+            let offset = unjw_swing::text::scrolling::field_offset(x, w, inset, value, extent);
+            (offset.unwrap_or_default(), i32::from(offset.is_some()))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingListQuery.name(),
+        jlist::query::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingListGeometry.name(),
+        jlist::geometry::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSpringLayout.name(),
+        spring_layout::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComponentGap.name(),
+        style::gap::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingSpring.name(), spring::spring::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingScrollSync.name(),
+        scroll::sync::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingSequence.name(), sequence::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::SwingSelection.name(),
         |mut caller: Caller<'_, T>,
          data: Rooted<ArrayRef>,
@@ -275,6 +834,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::SwingSingleSelection.name(),
         unjw_swing::update_single_selection,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSpinnerList.name(),
+        unjw_swing::spinner::list_transition,
     )?;
     linker.func_wrap(
         abi::MODULE,
@@ -475,4 +1039,94 @@ fn column_name<T: 'static>(
     let ty = sample.ty(&caller)?;
     let pre = ArrayRefPre::new(&mut caller, ty);
     Ok(ArrayRef::new_fixed(&mut caller, &pre, &values)?)
+}
+
+fn sequence<T: 'static>(
+    mut caller: Caller<'_, T>,
+    data: Rooted<ArrayRef>,
+    op: i32,
+    a: i32,
+    b: i32,
+    c: i32,
+) -> Result<(Rooted<ArrayRef>, i32, i32)> {
+    use unjw_swing::size_sequence::{self, SequenceOp as Op, SizeSequence};
+    let Some(op) = Op::decode(op) else {
+        wasmtime::bail!("invalid Swing sequence operation")
+    };
+    let len = data.len(&caller)? as usize;
+    let mut read = |i: usize| -> Result<i32> {
+        let Val::I32(x) = data.get(&mut caller, i as u32)? else {
+            wasmtime::bail!("invalid Swing sequence entry")
+        };
+        Ok(x)
+    };
+    let position = |index: i32| index.max(0) as usize;
+    match op {
+        Op::Position => return Ok((data, size_sequence::position(len, position(a), read)?, 0)),
+        Op::Index => return Ok((data, size_sequence::index(len, a, read)? as i32, 0)),
+        Op::Size | Op::Set => {
+            let size = size_sequence::position(len, position(a.wrapping_add(1)), &mut read)?
+                .wrapping_sub(size_sequence::position(len, position(a), read)?);
+            if op == Op::Set {
+                let delta = b.wrapping_sub(size);
+                size_sequence::change(len, position(a), |i| -> Result<()> {
+                    let Val::I32(x) = data.get(&mut caller, i as u32)? else {
+                        wasmtime::bail!("invalid Swing sequence entry")
+                    };
+                    data.set(&mut caller, i as u32, Val::I32(x.wrapping_add(delta)))?;
+                    Ok(())
+                })?;
+            }
+            return Ok((data, size, 0));
+        }
+        _ => (),
+    }
+    let count = match op {
+        Op::Fill => a,
+        Op::Insert => (len as i32).wrapping_add(b),
+        Op::Remove => (len as i32).wrapping_sub(b),
+        _ => len as i32,
+    };
+    if count < 0 {
+        return Ok((data, 0, 1));
+    }
+    if matches!(op, Op::Insert | Op::Remove)
+        && (a < 0 || b < 0 || a as usize > len || (op == Op::Remove && a > count))
+    {
+        return Ok((data, 0, 2));
+    }
+    let ty = data.ty(&caller)?;
+    let pre = ArrayRefPre::new(&mut caller, ty);
+    let out = ArrayRef::new(&mut caller, &pre, &Val::I32(0), count as u32)?;
+    let values = if op == Op::Fill {
+        SizeSequence::new(count as usize, b).into_partial_sums()
+    } else {
+        let mut values = Vec::with_capacity(len);
+        for i in 0..len {
+            let Val::I32(x) = data.get(&mut caller, i as u32)? else {
+                wasmtime::bail!("invalid Swing sequence entry")
+            };
+            values.push(x)
+        }
+        if op == Op::Load {
+            SizeSequence::from_sizes(values).into_partial_sums()
+        } else {
+            let mut seq = SizeSequence::from_partial_sums(values);
+            match op {
+                Op::Insert => seq.insert_entries(a as usize, b as usize, c),
+                Op::Remove => seq.remove_entries(a as usize, b as usize),
+                Op::Sizes => (),
+                _ => unreachable!(),
+            }
+            if op == Op::Sizes {
+                seq.sizes()
+            } else {
+                seq.into_partial_sums()
+            }
+        }
+    };
+    for (i, value) in values.into_iter().enumerate() {
+        out.set(&mut caller, i as u32, Val::I32(value))?
+    }
+    Ok((out, 0, 0))
 }

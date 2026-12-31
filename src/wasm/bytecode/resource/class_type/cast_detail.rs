@@ -35,9 +35,8 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
     code.extend(field(mirror, TARGET, NAME));
     code.push(W::Call(concat::word(" (", linker)));
     code.extend(field(mirror, SOURCE, NAME));
-    code.extend(field(mirror, SOURCE, resource::lookup::MODULE));
-    code.extend(field(mirror, TARGET, resource::lookup::MODULE));
-    code.extend([W::RefEq, W::If(BlockType::Result(PAYLOAD))]);
+    same_module(mirror, linker, &mut code);
+    code.push(W::If(BlockType::Result(PAYLOAD)));
     code.push(W::Call(concat::word(" and ", linker)));
     code.extend(field(mirror, TARGET, NAME));
     code.push(W::Call(concat::word(" are in ", linker)));
@@ -56,6 +55,67 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         W::End,
     ]);
     Ok((signature, Body::new([PAYLOAD; 3], code)))
+}
+
+// Only used while formatting a failed cast. A late image can have its own
+// module metadata (including image-local numeric IDs). A defining loader
+// can own at most one module of a given name, and one unnamed module.
+fn same_module<R: Read + Seek>(mirror: u32, linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
+    let shared = linker.classes.shared_builtin_state();
+    let (left, right, name) = (LOADER, LABEL, MODULE);
+    code.extend(field(mirror, SOURCE, resource::lookup::MODULE));
+    if shared {
+        code.push(W::LocalTee(left));
+    }
+    code.extend(field(mirror, TARGET, resource::lookup::MODULE));
+    if !shared {
+        code.push(W::RefEq);
+        return;
+    }
+    let module = linker
+        .classes
+        .load_builtin(Builtin::Language(language::Class::Module));
+    code.extend([
+        W::LocalTee(right),
+        W::RefEq,
+        W::If(BlockType::Result(ValType::I32)),
+        W::I32Const(1),
+        W::Else,
+        W::LocalGet(left),
+        W::RefIsNull,
+        W::LocalGet(right),
+        W::RefIsNull,
+        W::I32Or,
+        W::If(BlockType::Result(ValType::I32)),
+        W::I32Const(0),
+        W::Else,
+    ]);
+    code.extend(field(module, left, language::module::LOADER));
+    code.extend(field(module, right, language::module::LOADER));
+    code.extend([W::RefEq, W::If(BlockType::Result(ValType::I32))]);
+    code.extend(field(module, left, 0));
+    code.extend([
+        W::LocalTee(name),
+        W::RefIsNull,
+        W::If(BlockType::Result(ValType::I32)),
+    ]);
+    code.extend(field(module, right, 0));
+    code.extend([
+        W::RefIsNull,
+        W::Else,
+        W::LocalGet(name),
+        W::RefCastNonNull(HeapType::Concrete(linker.runtime_string())),
+    ]);
+    code.extend(field(module, right, 0));
+    code.extend([
+        W::Call(linker.string_equals()),
+        W::End,
+        W::Else,
+        W::I32Const(0),
+        W::End,
+        W::End,
+        W::End,
+    ]);
 }
 
 fn location<R: Read + Seek>(

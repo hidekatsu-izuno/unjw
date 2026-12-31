@@ -89,9 +89,6 @@ impl Process {
             libc::SIG_IGN => IGNORE,
             _ => return Err(()),
         };
-        if previous == IGNORE && matches!(NAMES[number], "HUP" | "INT" | "TERM") {
-            return Ok(Some((IGNORE, IGNORE)));
-        }
         if disposition != previous {
             PENDING[index].store(false, Ordering::Release);
             set_action(host_number, disposition)?;
@@ -158,34 +155,24 @@ fn set_action(number: libc::c_int, disposition: u8) -> Result<(), ()> {
         .map_err(|_| ())
 }
 
+// Only explicit registrations on a standalone command may affect the
+// process. In particular, never change termination or fault handlers.
 fn host_number(name: &str) -> Option<libc::c_int> {
-    Some(match name {
-        "HUP" => libc::SIGHUP,
-        "INT" => libc::SIGINT,
-        "TRAP" => libc::SIGTRAP,
-        "ABRT" => libc::SIGABRT,
-        "USR1" => libc::SIGUSR1,
-        "USR2" => libc::SIGUSR2,
-        "PIPE" => libc::SIGPIPE,
-        "ALRM" => libc::SIGALRM,
-        "TERM" => libc::SIGTERM,
-        "CHLD" => libc::SIGCHLD,
-        "CONT" => libc::SIGCONT,
-        "TSTP" => libc::SIGTSTP,
-        "TTIN" => libc::SIGTTIN,
-        "TTOU" => libc::SIGTTOU,
-        "URG" => libc::SIGURG,
-        "XCPU" => libc::SIGXCPU,
-        "XFSZ" => libc::SIGXFSZ,
-        "VTALRM" => libc::SIGVTALRM,
-        "PROF" => libc::SIGPROF,
-        "WINCH" => libc::SIGWINCH,
-        "IO" => libc::SIGIO,
-        "SYS" => libc::SIGSYS,
-        #[cfg(all(target_os = "linux", any(target_arch = "x86", target_arch = "x86_64")))]
-        "STKFLT" => libc::SIGSTKFLT,
-        #[cfg(all(target_os = "linux", any(target_arch = "x86", target_arch = "x86_64")))]
-        "PWR" => libc::SIGPWR,
-        _ => return None,
-    })
+    match name {
+        "USR1" => Some(libc::SIGUSR1),
+        "USR2" => Some(libc::SIGUSR2),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_user_signals_reach_the_process() {
+        let mapped = super::NAMES
+            .iter()
+            .filter_map(|s| super::host_number(s))
+            .collect::<Vec<_>>();
+        assert_eq!(mapped, [libc::SIGUSR1, libc::SIGUSR2]);
+    }
 }

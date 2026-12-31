@@ -139,6 +139,7 @@ public class ForkCompensationProbe {
                     return result + "/" + newer.join() + "/" + target.join();
                 }).get(4, TimeUnit.SECONDS));
             }
+            if (legacy()) return;
             System.out.println(pool.submit(() -> {
                 try {
                     ForkJoinTask.adapt(() -> {}).quietlyJoin();
@@ -178,9 +179,20 @@ public class ForkCompensationProbe {
         }
     }
 
+    static boolean legacy() {
+        return "11".equals(System.getProperty("java.specification.version"));
+    }
+
     public static void main(String[] args) throws Exception {
         reentrantAdvance();
         localTasks();
+        // The 11 reference can spin indefinitely on a saturated rejection.
+        // Keep successful compensation and local joins in that comparison.
+        if (legacy()) {
+            run(0, true);
+            overlap(2, 3, 1);
+            return;
+        }
         run(1, false);
         run(1, true);
         run(0, true);

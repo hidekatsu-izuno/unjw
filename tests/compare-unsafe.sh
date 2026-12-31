@@ -9,10 +9,10 @@ release=$("$java" -XX:-UsePerfData -XshowSettings:properties -version 2>&1 |
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/classes"
-if (($# == 0)); then set -- Arrays Fields Allocate Initialize Native Runtime; fi
+if (($# == 0)); then set -- Arrays Fields Allocate Initialize Native Runtime Ordering; fi
 for test in "$@"; do
     case "$test" in
-        Arrays|Fields|Allocate|AllocatePages|Initialize|Native|Runtime) ;;
+        Arrays|Fields|Allocate|AllocatePages|Initialize|Native|Runtime|Ordering) ;;
         *) echo "Unknown comparison probe $test" >&2; exit 2 ;;
     esac
     if [[ $test == Initialize ]] && ((release >= 22)); then continue; fi

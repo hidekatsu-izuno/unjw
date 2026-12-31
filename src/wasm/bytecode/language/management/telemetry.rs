@@ -278,7 +278,7 @@ impl Class {
         match self {
             Disabled(signals::Kind::LoggerProvider) => &[ValType::I32],
             Disabled(signals::Kind::LoggerBuilder | signals::Kind::Logger) => &[PAYLOAD; 3],
-            Disabled(signals::Kind::LogRecordBuilder) => &[PAYLOAD; 11],
+            Disabled(signals::Kind::LogRecordBuilder) => &[PAYLOAD; 15],
             LogAttribute => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32],
             LogVisitor => &[PAYLOAD],
             ContextImpl => &[PAYLOAD; 3],

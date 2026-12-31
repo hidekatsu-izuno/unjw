@@ -2,6 +2,8 @@
 
 pub(in crate::runtime_cli) mod interfaces;
 pub(super) mod lookup;
+#[cfg(unix)]
+mod unix_address;
 mod ports;
 mod proxy;
 mod reachability;

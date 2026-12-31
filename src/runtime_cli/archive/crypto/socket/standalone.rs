@@ -170,7 +170,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let mut guard = host_ref::<Pending, _>(&caller, &handle, "invalid REST exchange")?
                     .lock_unpoisoned();
                 let e = guard.as_mut().context("closed REST exchange")?;
-                e.response_headers.append(key, value);
+                if crate::runtime_cli::http_fields::append(&mut e.response_headers, key, value)
+                    .is_err()
+                {
+                    return Ok(0);
+                }
             }
             Ok(1)
         },

@@ -27,11 +27,15 @@ public class CdiObserverTest implements Extension {
         var events = new ArrayList<String>();
         var source = new ObserverMethodConfiguratorImpl<String>(this);
         ObserverMethodConfigurator<String> config = source;
-        config.read(getClass().getMethod("receive", String.class))
+        var method = getClass().getMethod("receive", String.class);
+        var annotation = method.getParameters()[0].getAnnotation(Observes.class);
+        config.read(method)
                 .priority(123).notifyWith(context -> events.add(context.getEvent()));
         ObserverMethod<String> observer = source.complete();
         assertEquals(String.class, observer.getObservedType());
         assertEquals(TransactionPhase.AFTER_SUCCESS, observer.getTransactionPhase());
+        assertEquals(annotation.during(), observer.getTransactionPhase());
+        assertEquals(annotation.notifyObserver(), observer.getReception());
         assertEquals(Set.of(NamedLiteral.of("source")), observer.getObservedQualifiers());
         var target = new ObserverMethodConfiguratorImpl<String>(this);
         ObserverMethodConfigurator<String> copy = target;

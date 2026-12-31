@@ -6,7 +6,7 @@ use std::{
     sync::OnceLock,
 };
 
-use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+use socket2::{Domain, Protocol, SockAddr, SockAddrStorage, Socket, Type};
 
 use super::super::{
     Datagrams, abi,
@@ -204,7 +204,7 @@ impl SocketFile {
         let group = ipv6(group);
         let socket = &self.socket;
         let result = if let Some(source) = source {
-            let request = libc::group_source_req {
+            let request = GroupSourceRequest {
                 gsr_interface: interface,
                 gsr_group: storage(group, interface),
                 gsr_source: storage(ipv6(source), interface),
@@ -262,10 +262,28 @@ fn in_addr(address: Ipv4Addr) -> libc::in_addr {
     }
 }
 
-fn storage(address: Ipv6Addr, interface: u32) -> libc::sockaddr_storage {
-    let mut address = SockAddr::from(SocketAddrV6::new(address, 0, 0, interface)).as_storage();
-    // SAFETY: socket2's storage wraps the host sockaddr_storage, fully initialized by SockAddr.
-    unsafe { *address.view_as::<libc::sockaddr_storage>() }
+// Keep socket2's transparent sockaddr_storage wrapper intact, including
+// the IPv6 scope ID. Verify the Linux ABI on each supported architecture.
+#[repr(C)]
+struct GroupSourceRequest {
+    gsr_interface: u32,
+    gsr_group: SockAddrStorage,
+    gsr_source: SockAddrStorage,
+}
+
+const _: () = {
+    use libc::group_source_req as Kernel;
+    use std::mem::{align_of, offset_of, size_of};
+    type Request = GroupSourceRequest;
+    assert!(size_of::<Request>() == size_of::<Kernel>());
+    assert!(align_of::<Request>() == align_of::<Kernel>());
+    assert!(offset_of!(Request, gsr_interface) == offset_of!(Kernel, gsr_interface));
+    assert!(offset_of!(Request, gsr_group) == offset_of!(Kernel, gsr_group));
+    assert!(offset_of!(Request, gsr_source) == offset_of!(Kernel, gsr_source));
+};
+
+fn storage(address: Ipv6Addr, interface: u32) -> SockAddrStorage {
+    SockAddr::from(SocketAddrV6::new(address, 0, 0, interface)).as_storage()
 }
 
 fn set_option<T>(socket: &Socket, level: i32, option: i32, value: &T) -> io::Result<()> {

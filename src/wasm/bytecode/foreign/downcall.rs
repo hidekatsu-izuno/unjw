@@ -69,12 +69,19 @@ pub(super) fn library<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result
         l,
         c,
     );
+    let lookup = l.builtin_instance(LOOKUP);
+    let scope = l.classes.load_builtin(Builtin::Foreign(HeapScope));
+    // A separate, scope-free token lets the common Cleaner reclaim automatic
+    // arenas. The user-visible lookup must hold the actual scope alive.
     c.extend([
         LocalGet(3),
-        LocalGet(2),
-        StructNew(l.builtin_instance(LOOKUP)),
+        RefNull(NULL_REF),
+        StructNew(lookup),
+        LocalSet(4),
     ]);
-    Ok(vec![PAYLOAD, ValType::I32])
+    cleanup::register_resource(scope, 2, 4, l, c)?;
+    c.extend([LocalGet(3), LocalGet(2), StructNew(lookup)]);
+    Ok(vec![PAYLOAD, ValType::I32, PAYLOAD])
 }
 
 // An ordinary segment made from an address must not acquire a symbol's
@@ -167,7 +174,12 @@ fn validate_symbol<R: Read + Seek>(local: u32, l: &mut Linker<R>, c: &mut Code) 
     check_segment(heap, local, l, c)
 }
 
-fn validate_layout<R: Read + Seek>(layout: u32, l: &mut Linker<R>, c: &mut Code) {
+fn validate_layout<R: Read + Seek>(
+    layout: u32,
+    position: Option<(u32, u32)>,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) {
     c.push(Block(E));
     for p in Primitive::VALUES {
         let ty = l.builtin_instance(Builtin::Foreign(Impl(p)));
@@ -176,6 +188,18 @@ fn validate_layout<R: Read + Seek>(layout: u32, l: &mut Linker<R>, c: &mut Code)
             RefTestNonNull(HeapType::Concrete(ty)),
             If(E),
         ]);
+        if let Some((index, fixed)) = position
+            && !matches!(p, Primitive::Int | Primitive::Long | Primitive::Double)
+        {
+            // A fixed-arity call uses -1 (unsigned MAX) as the boundary.
+            c.extend([LocalGet(index), LocalGet(fixed), I32GeU]);
+            reject_message(
+                Builtin::IllegalArgumentException,
+                "Invalid variadic argument layout",
+                l,
+                c,
+            );
+        }
         field(ty, 0, layout, c);
         let size = match p {
             Primitive::Byte | Primitive::Boolean => 1,
@@ -212,25 +236,85 @@ pub(super) fn bind<R: Read + Seek>(
     let layout = sig + 1;
     let list = layout + 1;
     let index = list + 1;
+    let fixed = index + 1;
+    let variadic = fixed + 1;
+    let critical = variadic + 1;
+    let capture = critical + 1;
     nonnull(desc, l, c);
     nonnull(options, l, c);
     if bound {
         validate_symbol(1, l, c)?;
     }
-    c.extend([
-        LocalGet(options),
-        cast(l.classes.load("[Ljava/lang/foreign/Linker$Option;")?),
-        ArrayLen,
-    ]);
-    reject(Builtin::UnsupportedOperationException, l, c);
     let descriptor = l.builtin_instance(Builtin::Foreign(DescriptorImpl));
-    field(descriptor, 0, desc, c);
-    c.extend([LocalTee(layout), RefIsNull, I32Eqz, If(E)]);
-    validate_layout(layout, l, c);
-    c.push(End);
+    let array = l.classes.load("[Ljava/lang/foreign/Linker$Option;")?;
+    let option = l.builtin_instance(Builtin::Foreign(OptionImpl));
+    let size = virtual_call(LIST, "size", "()I", l)?;
     field(descriptor, 1, desc, c);
+    // Reuse the layout local for each option until descriptor validation.
     c.extend([
         LocalSet(list),
+        I32Const(-1),
+        LocalSet(fixed),
+        Block(E),
+        Loop(E),
+        LocalGet(index),
+        LocalGet(options),
+        cast(array),
+        ArrayLen,
+        I32GeU,
+        BrIf(1),
+        LocalGet(options),
+        cast(array),
+        LocalGet(index),
+        ArrayGet(array),
+        LocalSet(layout),
+    ]);
+    nonnull(layout, l, c);
+    field(option, 0, layout, c);
+    c.extend([I32Eqz, If(E), LocalGet(variadic), RefIsNull, I32Eqz]);
+    reject(Builtin::IllegalArgumentException, l, c);
+    field(option, 1, layout, c);
+    c.extend([LocalTee(fixed), LocalGet(list), Call(size), I32GtU]);
+    reject(Builtin::IllegalArgumentException, l, c);
+    c.extend([LocalGet(layout), LocalSet(variadic), Else]);
+    field(option, 0, layout, c);
+    c.extend([I32Const(1), I32Eq, If(E)]);
+    c.extend([LocalGet(critical), RefIsNull, I32Eqz]);
+    reject(Builtin::IllegalArgumentException, l, c);
+    c.extend([LocalGet(layout), LocalSet(critical), Else]);
+    c.extend([LocalGet(capture), RefIsNull, I32Eqz]);
+    reject(Builtin::IllegalArgumentException, l, c);
+    field(option, 1, layout, c);
+    c.push(I32Eqz);
+    reject_message(
+        Builtin::IllegalArgumentException,
+        "No call state specified",
+        l,
+        c,
+    );
+    if !cfg!(unix) {
+        throw(Builtin::UnsupportedOperationException, l, c);
+    }
+    c.extend([
+        LocalGet(layout),
+        LocalSet(capture),
+        End,
+        End,
+        LocalGet(index),
+        I32Const(1),
+        I32Add,
+        LocalSet(index),
+        Br(0),
+        End,
+        End,
+        I32Const(0),
+        LocalSet(index),
+    ]);
+    field(descriptor, 0, desc, c);
+    c.extend([LocalTee(layout), RefIsNull, I32Eqz, If(E)]);
+    validate_layout(layout, None, l, c);
+    c.push(End);
+    c.extend([
         Block(E),
         Loop(E),
         LocalGet(index),
@@ -243,7 +327,7 @@ pub(super) fn bind<R: Read + Seek>(
         Call(virtual_call(LIST, "get", "(I)Ljava/lang/Object;", l)?),
         LocalSet(layout),
     ]);
-    validate_layout(layout, l, c);
+    validate_layout(layout, Some((index, fixed)), l, c);
     c.extend([
         LocalGet(index),
         I32Const(1),
@@ -253,6 +337,14 @@ pub(super) fn bind<R: Read + Seek>(
         End,
         End,
     ]);
+    // libffi does not support a C function with no named parameters.
+    c.extend([LocalGet(fixed), I32Eqz]);
+    reject_message(
+        Builtin::UnsupportedOperationException,
+        "Variadic calls require a named parameter",
+        l,
+        c,
+    );
     c.extend([
         LocalGet(desc),
         Call(virtual_call(
@@ -269,25 +361,41 @@ pub(super) fn bind<R: Read + Seek>(
             l,
         )?),
         LocalSet(sig),
+    ]);
+    // The capture buffer precedes scalar arguments, after an optional
+    // symbol. Neither parameter is part of the native function signature.
+    let segment = l.classes.load_builtin(Builtin::Foreign(Segment));
+    let classes = l.classes.load("[Ljava/lang/Class;")?;
+    let insert = virtual_call(
+        method_type::BUILTIN,
+        "insertParameterTypes",
+        "(I[Ljava/lang/Class;)Ljava/lang/invoke/MethodType;",
+        l,
+    )?;
+    c.extend([LocalGet(capture), RefIsNull, I32Eqz, If(E)]);
+    // Store critical(true) in place of the capture option to permit a
+    // heap-backed buffer without widening the per-handle metadata.
+    c.extend([LocalGet(critical), RefIsNull, I32Eqz, If(E)]);
+    field(option, 1, critical, c);
+    c.extend([If(E), LocalGet(critical), LocalSet(capture), End, End, End]);
+    c.extend([
+        LocalGet(capture),
+        RefIsNull,
+        I32Eqz,
+        I32Const(i32::from(!bound)),
+        I32Add,
+        LocalTee(index),
+        If(E),
+        LocalGet(ty),
+        I32Const(0),
+        Call(l.class_mirror(segment).1),
+        LocalGet(index),
+        ArrayNew(classes),
+        Call(insert),
+        LocalSet(ty),
+        End,
         LocalGet(ty),
     ]);
-    if !bound {
-        let segment = l.classes.load_builtin(Builtin::Foreign(Segment));
-        c.extend([
-            I32Const(0),
-            Call(l.class_mirror(segment).1),
-            ArrayNewFixed {
-                array_type_index: l.classes.load("[Ljava/lang/Class;")?,
-                array_size: 1,
-            },
-            Call(virtual_call(
-                method_type::BUILTIN,
-                "insertParameterTypes",
-                "(I[Ljava/lang/Class;)Ljava/lang/invoke/MethodType;",
-                l,
-            )?),
-        ]);
-    }
     l.handle_features.downcall = true;
     c.extend([
         if bound {
@@ -296,16 +404,99 @@ pub(super) fn bind<R: Read + Seek>(
             RefNull(NULL_REF)
         },
         LocalGet(sig),
+        LocalGet(variadic),
+        LocalGet(capture),
         ArrayNewFixed {
             array_type_index: l.classes.load("[Ljava/lang/Object;")?,
-            array_size: 2,
+            array_size: 4,
         },
         I32Const(KIND),
         I32Const(0),
         RefNull(NULL_REF),
         StructNew(l.builtin_instance(method_handle::HANDLE)),
     ]);
-    Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
+    Ok(vec![
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        ValType::I32,
+        ValType::I32,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+    ])
+}
+
+// Check the complete output region before making a call with potential
+// external effects. No guest memory or pointer is passed to native code.
+fn capture_segment<R: Read + Seek>(
+    option: u32,
+    segment: u32,
+    offset: u32,
+    array: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let heap = l.builtin_instance(Builtin::Foreign(Heap));
+    c.extend([
+        LocalGet(1),
+        cast(array),
+        LocalGet(offset),
+        ArrayGet(array),
+        LocalSet(segment),
+        LocalGet(offset),
+        I32Const(1),
+        I32Add,
+        LocalSet(offset),
+    ]);
+    nonnull(segment, l, c);
+    c.extend([
+        LocalGet(segment),
+        RefTestNonNull(HeapType::Concrete(heap)),
+        I32Eqz,
+    ]);
+    reject(Builtin::ClassCastException, l, c);
+    field(heap, READ_ONLY, segment, c);
+    reject_message(
+        Builtin::IllegalArgumentException,
+        "Attempt to write a read-only segment",
+        l,
+        c,
+    );
+    native(heap, segment, l, c);
+    c.push(If(E));
+    address(heap, segment, c);
+    c.push(I64Eqz);
+    reject_message(
+        Builtin::IllegalArgumentException,
+        "Capture segment is NULL",
+        l,
+        c,
+    );
+    c.push(Else);
+    field(
+        l.builtin_instance(Builtin::Foreign(OptionImpl)),
+        0,
+        option,
+        c,
+    );
+    c.extend([I32Const(1), I32Ne]);
+    reject_message(
+        Builtin::IllegalArgumentException,
+        "Heap segment not allowed",
+        l,
+        c,
+    );
+    c.push(End);
+    field(heap, SIZE, segment, c);
+    c.extend([I32Const(4), I32LtU]);
+    reject(Builtin::IndexOutOfBoundsException, l, c);
+    address(heap, segment, c);
+    storage::limit_alignment(segment, l, c)?;
+    c.extend([I64Const(3), I64And, I64Eqz, I32Eqz]);
+    reject(Builtin::IllegalArgumentException, l, c);
+    check_segment(heap, segment, l, c)
 }
 
 pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
@@ -323,6 +514,8 @@ pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
     let index = offset + 1;
     let tag = index + 1;
     let bits = tag + 1;
+    let capture = bits + 1;
+    let errno = capture + 1;
     locals.extend([
         PAYLOAD,
         PAYLOAD,
@@ -331,6 +524,8 @@ pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
         ValType::I32,
         ValType::I32,
         ValType::I64,
+        PAYLOAD,
+        ValType::I32,
     ]);
     let array = l.classes.load("[Ljava/lang/Object;")?;
     let chars = l.classes.load("[C")?;
@@ -355,6 +550,18 @@ pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
         End,
     ]);
     validate_symbol(symbol, l, c)?;
+    field(class, target, 0, c);
+    c.extend([
+        cast(array),
+        I32Const(3),
+        ArrayGet(array),
+        LocalTee(sig),
+        RefIsNull,
+        I32Eqz,
+        If(E),
+    ]);
+    capture_segment(sig, capture, offset, array, l, c)?;
+    c.push(End);
     field(class, target, 0, c);
     c.extend([cast(array), I32Const(1), ArrayGet(array)]);
     c.extend(standard::backing(l.runtime_string(), chars));
@@ -416,14 +623,56 @@ pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
     ]);
     let heap = l.builtin_instance(Builtin::Foreign(Heap));
     address(heap, symbol, c);
+    c.extend([LocalGet(sig), cast(chars), LocalGet(args), cast(longs)]);
+    field(class, target, 0, c);
     c.extend([
-        LocalGet(sig),
-        cast(chars),
-        LocalGet(args),
-        cast(longs),
+        cast(array),
+        I32Const(2),
+        ArrayGet(array),
+        LocalTee(symbol),
+        RefIsNull,
+        If(BlockType::Result(ValType::I32)),
+        I32Const(-1),
+        Else,
+    ]);
+    field(
+        l.builtin_instance(Builtin::Foreign(OptionImpl)),
+        1,
+        symbol,
+        c,
+    );
+    c.extend([
+        End,
+        LocalGet(capture),
+        RefIsNull,
+        I32Eqz,
         Call(l.import(Import::NativeDowncall)),
+        LocalSet(errno),
         LocalSet(tag),
         LocalSet(bits),
+        LocalGet(capture),
+        RefIsNull,
+        I32Eqz,
+        LocalGet(tag),
+        I32Eqz,
+        I32Eqz,
+        I32And,
+        If(E),
+    ]);
+    let int = l.object_constant(Builtin::Foreign(Value), "JAVA_INT");
+    c.extend([
+        Call(l.initialize(int.owner)),
+        LocalGet(capture),
+        GlobalGet(int.index),
+        I64Const(0),
+        LocalGet(errno),
+        Call(virtual_call(
+            Builtin::Foreign(Segment),
+            "set",
+            "(Ljava/lang/foreign/ValueLayout$OfInt;JI)V",
+            l,
+        )?),
+        End,
     ]);
     for p in Primitive::VALUES {
         c.extend([
@@ -448,4 +697,36 @@ pub(in crate::wasm::bytecode) fn dispatch<R: Read + Seek>(
     throw(Builtin::IllegalArgumentException, l, c);
     c.push(End);
     Ok(())
+}
+
+// Capture the defining loader at lookup creation. find() can later run
+// from a class belonging to a different loader.
+pub(in crate::wasm::bytecode) fn caller_lookup<R: Read + Seek>(
+    l: &mut Linker<R>,
+) -> Result<crate::wasm::bytecode::Body> {
+    const LOADER: u32 = 10;
+    let sc = l.builtin_instance(Builtin::Foreign(HeapScope));
+    let get_loader = virtual_call(
+        Builtin::Class,
+        "getClassLoader",
+        "()Ljava/lang/ClassLoader;",
+        l,
+    )?;
+    let c = vec![
+        LocalGet(0),
+        Call(l.native_loader_id()),
+        StructNewDefault(sc),
+        LocalTee(1),
+        cast(sc),
+        LocalGet(0),
+        Call(get_loader),
+        StructSet {
+            struct_type_index: sc,
+            field_index: LOADER,
+        },
+        LocalGet(1),
+        StructNew(l.builtin_instance(LOOKUP)),
+        End,
+    ];
+    Ok(crate::wasm::bytecode::Body::new([PAYLOAD], c))
 }

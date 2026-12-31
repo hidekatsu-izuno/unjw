@@ -195,8 +195,11 @@ impl Op {
             ]),
             Self::Critical => {
                 let ty = l.builtin_instance(Builtin::Foreign(OptionImpl));
-                for flag in [1, 0] {
-                    let slot = l.global(Slot::Ref(ty));
+                for (flag, key) in [
+                    (1, "java/lang/foreign/Linker$Option/criticalHeap"),
+                    (0, "java/lang/foreign/Linker$Option/critical"),
+                ] {
+                    let slot = l.builtin_global(key, Slot::Ref(ty));
                     if flag == 1 {
                         c.extend([LocalGet(0), If(E)]);
                     }
@@ -275,6 +278,11 @@ impl Op {
                 return Ok(vec![ValType::I32, PAYLOAD]);
             }
             Self::State => {
+                let slot = l.builtin_global(
+                    "java/lang/foreign/Linker$Option/captureStateLayout",
+                    Slot::Ref(crate::wasm::bytecode::classes::OBJECT),
+                );
+                c.extend([GlobalGet(slot), RefIsNull, If(E)]);
                 let int = l.object_constant(Builtin::Foreign(Value), "JAVA_INT");
                 let array = l.classes.load("[Ljava/lang/foreign/MemoryLayout;")?;
                 c.extend([
@@ -298,6 +306,9 @@ impl Op {
                         "([Ljava/lang/foreign/MemoryLayout;)Ljava/lang/foreign/StructLayout;",
                         l,
                     )?),
+                    GlobalSet(slot),
+                    End,
+                    GlobalGet(slot),
                 ]);
             }
             Self::Equals => {
@@ -337,7 +348,10 @@ fn canonical<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result
         "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
         l,
     )?;
-    let slot = l.global(Slot::Ref(crate::wasm::bytecode::classes::OBJECT));
+    let slot = l.builtin_global(
+        "java/lang/foreign/Linker/canonicalLayouts",
+        Slot::Ref(crate::wasm::bytecode::classes::OBJECT),
+    );
     c.extend([
         GlobalGet(slot),
         RefIsNull,

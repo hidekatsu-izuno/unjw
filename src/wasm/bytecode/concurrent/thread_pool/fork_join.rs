@@ -327,8 +327,16 @@ impl Method {
                         "(Ljava/lang/Object;)V",
                         linker,
                     )?),
-                    W::End,
                 ]);
+                // A callback may have completed the task with a fallback
+                // value. Interrupt the running callable without cancelling it.
+                use super::super::future_task;
+                let owner = linker.classes.load_builtin(task);
+                let future = linker.classes.load_builtin(future_task::TASK);
+                field(owner, DELEGATE, 1, code);
+                code.push(W::LocalSet(1));
+                future_task::interrupt_runner(future, 1, linker, code)?;
+                code.push(W::End);
                 return Ok(vec![PAYLOAD]);
             }
             Self::WorkerRun => {
@@ -472,27 +480,7 @@ impl Method {
                 return Ok(vec![ValType::I32]);
             }
             Self::Policy => timeout::cancel_on_shutdown(class, linker, code)?,
-            Self::Delayed => {
-                let queue = virtual_call(builtin(Pool), "getQueue", QUEUE_TYPE, linker)?;
-                let count = virtual_call(COLLECTION, "size", "()I", linker)?;
-                field(class, DELEGATE, 0, code);
-                code.extend([W::Call(queue), W::Call(count), W::I64ExtendI32U]);
-                field(class, TIMER_POOL, 0, code);
-                code.extend([
-                    W::RefIsNull,
-                    W::If(BlockType::Result(ValType::I64)),
-                    W::I64Const(0),
-                    W::Else,
-                ]);
-                field(class, TIMER_POOL, 0, code);
-                code.extend([
-                    W::Call(queue),
-                    W::Call(count),
-                    W::I64ExtendI32U,
-                    W::End,
-                    W::I64Add,
-                ]);
-            }
+            Self::Delayed => return timeout::count(class, linker, code),
             Self::Text => return text(class, linker, code),
             Self::NewTask(run) => {
                 code.push(W::LocalGet(1));
@@ -586,11 +574,7 @@ impl Method {
                     } else {
                         code.push(W::Drop);
                     }
-                    code.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
-                    field(class, HEAD, 0, code);
-                    code.extend([W::RefIsNull, W::BrIf(1)]);
-                    field(class, HEAD, 0, code);
-                    code.extend([W::Call(linker.unlink_fork()), W::Br(0), W::End, W::End]);
+                    fork_queue::cancel_pending(class, linker, code)?;
                 } else {
                     forward(class, builtin(Pool), "shutdown", "()V", 0, linker, code)?;
                 }
@@ -604,9 +588,12 @@ impl Method {
                         "()Ljava/util/List;",
                         linker,
                     )?));
-                    if scheduled {
-                        return Ok(vec![PAYLOAD]);
-                    }
+                    let scratch = if linker.classes.target_release() == 8 {
+                        3
+                    } else {
+                        1
+                    };
+                    return Ok(vec![PAYLOAD; scratch]);
                 }
             }
             Self::Close => {
@@ -1072,7 +1059,7 @@ fn task_get<R: Read + Seek>(
         )?),
         W::I32Or,
     ]);
-    if args == 0 || linker.classes.target_release() >= 21 {
+    if args == 0 || linker.classes.target_release() != 17 {
         code.extend([
             W::If(BlockType::Result(ValType::I32)),
             W::I32Const(1),

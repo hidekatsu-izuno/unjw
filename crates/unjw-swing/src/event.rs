@@ -418,9 +418,124 @@ impl<E: 'static> SwingPropertyChangeSupport<E> {
     ) {
         if self.notify_on_edt && !on_edt {
             let list = self.listeners.clone();
-            invoke_later(Box::new(move || list.fire(event)));
+            invoke_later(Box::new(move || list.fire_property(event)));
         } else {
-            self.listeners.fire(event);
+            self.listeners.fire_property(event);
         }
+    }
+}
+
+impl<S> std::fmt::Display for ListDataEvent<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "javax.swing.event.ListDataEvent[type={},index0={},index1={}]",
+            self.kind as i32, self.index0, self.index1
+        )
+    }
+}
+impl<S: std::fmt::Display> std::fmt::Display for ListSelectionEvent<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "javax.swing.event.ListSelectionEvent[ source={} firstIndex= {} lastIndex= {} isAdjusting= {} ]",
+            self.source, self.first_index, self.last_index, self.value_is_adjusting
+        )
+    }
+}
+impl<S, P: std::fmt::Display, N: std::fmt::Display> TreeModelEvent<S, P, N> {
+    pub fn describe(&self, class_name: &str, hash_code: i32) -> String {
+        let path = self
+            .path
+            .as_ref()
+            .map(|item| item.to_string().encode_utf16().collect::<Vec<_>>());
+        let children = self.children.as_ref().map(|children| {
+            children
+                .iter()
+                .map(|item| item.to_string().encode_utf16().collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        });
+        String::from_utf16_lossy(
+            &EventDescription::Tree {
+                hash: hash_code,
+                path: path.as_deref(),
+                indices: self.child_indices.as_deref(),
+                children: children.as_deref(),
+            }
+            .describe(&class_name.encode_utf16().collect::<Vec<_>>()),
+        )
+    }
+}
+
+/// Preserve arbitrary UTF-16 from application objects, including unpaired
+/// surrogates. The dynamic class name and hash are supplied by the VM.
+pub enum EventDescription<'a> {
+    List {
+        kind: i32,
+        first: i32,
+        last: i32,
+    },
+    Selection {
+        source: &'a [u16],
+        first: i32,
+        last: i32,
+        adjusting: bool,
+    },
+    Tree {
+        hash: i32,
+        path: Option<&'a [u16]>,
+        indices: Option<&'a [i32]>,
+        children: Option<&'a [Vec<u16>]>,
+    },
+}
+impl EventDescription<'_> {
+    pub fn describe(self, class_name: &[u16]) -> Vec<u16> {
+        let mut result = class_name.to_vec();
+        match self {
+            Self::List { kind, first, last } => {
+                result.extend(format!("[type={kind},index0={first},index1={last}]").encode_utf16())
+            }
+            Self::Selection {
+                source,
+                first,
+                last,
+                adjusting,
+            } => {
+                result.extend("[ source=".encode_utf16());
+                result.extend_from_slice(source);
+                result.extend(
+                    format!(" firstIndex= {first} lastIndex= {last} isAdjusting= {adjusting} ]")
+                        .encode_utf16(),
+                );
+            }
+            Self::Tree {
+                hash,
+                path,
+                indices,
+                children,
+            } => {
+                result.extend(format!(" {hash}").encode_utf16());
+                if let Some(path) = path {
+                    result.extend(" path ".encode_utf16());
+                    result.extend_from_slice(path);
+                }
+                if let Some(indices) = indices {
+                    result.extend(" indices [ ".encode_utf16());
+                    for i in indices {
+                        result.extend(format!("{i} ").encode_utf16());
+                    }
+                    result.push(93);
+                }
+                if let Some(children) = children {
+                    result.extend(" children [ ".encode_utf16());
+                    for child in children {
+                        result.extend_from_slice(child);
+                        result.push(32);
+                    }
+                    result.push(93);
+                }
+            }
+        }
+        result
     }
 }

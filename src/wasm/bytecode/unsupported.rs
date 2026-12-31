@@ -15,7 +15,7 @@ use super::{
     link::Linker,
 };
 use crate::java::classfile::{ABSTRACT, FINAL, INTERFACE, PUBLIC, STATIC};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::io::{Read, Seek};
 use wasm_encoder::{BlockType, HeapType, Instruction as W, ValType};
 
@@ -155,15 +155,11 @@ impl Method {
                     nonnull(1, l, &mut c);
                     // Linux signal numbers are guest values. Construction never
                     // registers a native handler in the Wasmtime host process.
-                    for (number, label) in [
-                        "HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "BUS", "FPE", "KILL", "USR1",
-                        "SEGV", "USR2", "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP",
-                        "TSTP", "TTIN", "TTOU", "URG", "XCPU", "XFSZ", "VTALRM", "PROF", "WINCH",
-                        "IO", "PWR", "SYS",
-                    ]
-                    .iter()
-                    .enumerate()
-                    .chain([(16, &"CLD"), (28, &"POLL")])
+                    for (number, label) in crate::wasm::signals::NAMES
+                        .iter()
+                        .enumerate()
+                        .skip(1)
+                        .chain([(17, &"CLD"), (29, &"POLL")])
                     {
                         c.extend([
                             W::LocalGet(1),
@@ -179,7 +175,7 @@ impl Method {
                             },
                             W::LocalGet(0),
                             cast(class),
-                            W::I32Const(number as i32 + 1),
+                            W::I32Const(number as i32),
                             W::StructSet {
                                 struct_type_index: class,
                                 field_index: 1,
@@ -244,7 +240,7 @@ fn dispatch<R: Read + Seek>(
         W::GlobalGet(registry),
         W::RefIsNull,
         W::If(BlockType::Empty),
-        W::I32Const(32),
+        W::I32Const(crate::wasm::signals::NAMES.len() as i32),
         W::ArrayNewDefault(array),
         W::GlobalSet(registry),
         W::End,
@@ -265,14 +261,21 @@ fn dispatch<R: Read + Seek>(
     field(task, 0, pair, &mut c);
     c.extend([W::End, W::LocalSet(previous)]);
     let default = l.object_constant(handler, "SIG_DFL").index;
+    let command = register && l.browser.is_none() && l.servlet_deployment().is_none();
     if register {
-        for number in [9, 19] {
-            field(class, 1, 0, &mut c);
-            c.extend([W::I32Const(number), W::I32Eq, W::If(BlockType::Empty)]);
-            field(class, 0, 0, &mut c);
-            c.push(W::LocalSet(previous));
-            signal_error("Signal already used by VM or OS: SIG", previous, l, &mut c);
-            c.push(W::End);
+        c.extend([
+            W::I32Const(crate::wasm::signals::RESERVED as i32),
+            W::I32Const(1),
+        ]);
+        field(class, 1, 0, &mut c);
+        c.extend([W::I32Shl, W::I32And, W::If(BlockType::Empty)]);
+        field(class, 0, 0, &mut c);
+        c.push(W::LocalSet(previous));
+        signal_error("Signal already used by VM or OS: SIG", previous, l, &mut c);
+        c.push(W::End);
+        if command {
+            let ignored = l.object_constant(handler, "SIG_IGN").index;
+            register_process(class, previous, default, ignored, l, &mut c);
         }
         c.push(W::GlobalGet(registry));
         c.push(cast(array));
@@ -307,15 +310,134 @@ fn dispatch<R: Read + Seek>(
         c.push(W::LocalSet(previous));
         signal_error("Unhandled signal: SIG", previous, l, &mut c);
         c.push(W::End);
-        start_handler(task, pair, previous, l, &mut c)?;
+        start_handler(task, pair, previous, false, l, &mut c)?;
     }
     c.push(W::End);
     Ok(Body::new(
         [PAYLOAD, PAYLOAD]
             .into_iter()
-            .chain((!register).then_some(ValType::I64)),
+            .chain((!register).then_some(ValType::I64))
+            .chain(command.then_some(ValType::I32)),
         c,
     ))
+}
+
+// Keep the process registration and the guest handler pair consistent:
+// never replace the Java handler when the OS rejected the change.
+fn register_process<R: Read + Seek>(
+    class: u32,
+    previous: u32,
+    default: u32,
+    ignored: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) {
+    use crate::wasm::signals::Host;
+    const STATUS: u32 = 4;
+    l.enable_signal_poll();
+    let active = l.thread_globals().tick_active;
+    c.push(W::I32Const(1));
+    field(class, 1, 0, c);
+    c.extend([
+        W::I32Shl,
+        W::I32Const(USER_SIGNALS),
+        W::I32And,
+        W::If(BlockType::Empty),
+    ]);
+    field(class, 1, 0, c);
+    c.extend([
+        W::I64Const(0),
+        W::I64Const(1),
+        W::I64Const(2),
+        W::LocalGet(1),
+        W::GlobalGet(ignored),
+        W::RefEq,
+        W::Select,
+        W::LocalGet(1),
+        W::GlobalGet(default),
+        W::RefEq,
+        W::Select,
+        W::Call(l.signal_host(Host::Register)),
+        W::I32WrapI64,
+        W::LocalTee(STATUS),
+        W::I32Const(-1),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+    ]);
+    field(class, 0, 0, c);
+    c.push(W::LocalSet(previous));
+    signal_error("Signal already used by VM or OS: SIG", previous, l, c);
+    c.extend([
+        W::End,
+        W::LocalGet(STATUS),
+        W::I32Const(1),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::GlobalGet(ignored),
+        W::LocalSet(previous),
+        W::End,
+        W::I32Const(1),
+    ]);
+    field(class, 1, 0, c);
+    c.extend([
+        W::I32Shl,
+        W::LocalSet(STATUS),
+        W::GlobalGet(active),
+        W::LocalGet(STATUS),
+        W::I32Const(-1),
+        W::I32Xor,
+        W::I32And,
+        W::I32Const(0),
+        W::LocalGet(STATUS),
+        W::LocalGet(1),
+        W::GlobalGet(default),
+        W::RefEq,
+        W::LocalGet(1),
+        W::GlobalGet(ignored),
+        W::RefEq,
+        W::I32Or,
+        W::Select,
+        W::I32Or,
+        W::GlobalSet(active),
+        W::End,
+    ]);
+}
+
+const USER_SIGNALS: i32 = (1 << 10) | (1 << 12);
+
+pub(super) fn poll_signals<R: Read + Seek>(l: &mut Linker<R>) -> Result<Body> {
+    let array = l.classes.load("[Ljava/lang/Object;")?;
+    let registry = l
+        .signal_handlers
+        .context("signal registry not initialized")?;
+    let task = l.builtin_instance(Builtin::Unsupported(SignalTask));
+    let mut c = vec![
+        W::GlobalGet(l.thread_globals().tick_active),
+        W::I32Const(USER_SIGNALS),
+        W::I32And,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::Return,
+        W::End,
+        W::Call(l.signal_host(crate::wasm::signals::Host::Pending)),
+        W::LocalTee(0),
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::Return,
+        W::End,
+        W::GlobalGet(registry),
+        cast(array),
+        W::LocalGet(0),
+        W::ArrayGet(array),
+        W::LocalTee(1),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::Return,
+        W::End,
+    ];
+    start_handler(task, 1, 2, true, l, &mut c)?;
+    c.push(W::End);
+    Ok(Body::new([ValType::I32, PAYLOAD, PAYLOAD, ValType::I64], c))
 }
 
 fn signal_error<R: Read + Seek>(
@@ -341,6 +463,7 @@ fn start_handler<R: Read + Seek>(
     task: u32,
     pair: u32,
     worker: u32,
+    from_process: bool,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<()> {
@@ -375,11 +498,20 @@ fn start_handler<R: Read + Seek>(
     fields[threads::ID as usize] = W::LocalGet(3);
     fields[threads::LOADER as usize] = W::Call(l.loader(l.application_loader()));
     fields[threads::TARGET as usize] = W::LocalGet(pair);
-    fields[threads::STATE as usize] = W::I32Const(threads::NEW);
+    fields[threads::STATE as usize] = W::I32Const(if from_process {
+        threads::RUNNABLE
+    } else {
+        threads::NEW
+    });
     c.extend(fields);
-    c.extend([
-        W::StructNew(thread),
-        W::Call(virtual_call(Builtin::Thread, "start", "()V", l)?),
-    ]);
+    c.push(W::StructNew(thread));
+    if from_process {
+        // The driver may have no current Java thread while all tasks sleep.
+        c.push(W::LocalSet(worker));
+        let entry = l.thread_op(threads::scheduler::Operation::Worker);
+        threads::scheduler::spawn(worker, entry, l, c);
+    } else {
+        c.push(W::Call(virtual_call(Builtin::Thread, "start", "()V", l)?));
+    }
     Ok(())
 }

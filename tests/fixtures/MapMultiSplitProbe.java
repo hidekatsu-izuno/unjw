@@ -2,7 +2,42 @@ import java.util.Spliterator;
 import java.util.stream.*;
 
 public class MapMultiSplitProbe {
+    static void partition(Spliterator<?> tail) {
+        Spliterator<?> head = tail.trySplit();
+        if (head == null) throw new AssertionError("missing mapMulti split");
+        StringBuilder first = new StringBuilder();
+        StringBuilder last = new StringBuilder();
+        head.tryAdvance(n -> first.append(n).append(','));
+        tail.tryAdvance(n -> last.append(n).append(','));
+        head.forEachRemaining(n -> first.append(n).append(','));
+        tail.forEachRemaining(n -> last.append(n).append(','));
+        System.out.println(first.append('/').append(last));
+    }
+
+    static void parallel() {
+        partition(Stream.of(1, 2, 3, 4).parallel().<Integer>mapMulti((n, out) -> {
+            out.accept(n);
+            out.accept(-n);
+        }).spliterator());
+        partition(Stream.of(1, 2, 3, 4).parallel().mapMultiToInt((n, out) -> out.accept(n)).spliterator());
+        partition(Stream.of(1, 2, 3, 4).parallel().mapMultiToLong((n, out) -> out.accept(n)).spliterator());
+        partition(Stream.of(1, 2, 3, 4).parallel().mapMultiToDouble((n, out) -> out.accept(n)).spliterator());
+        partition(IntStream.range(1, 5).parallel().mapMulti((n, out) -> {
+            out.accept(n);
+            out.accept(-n);
+        }).spliterator());
+        partition(LongStream.range(1, 5).parallel().mapMulti((n, out) -> {
+            out.accept(n);
+            out.accept(-n);
+        }).spliterator());
+        partition(DoubleStream.of(1, 2, 3, 4).parallel().mapMulti((n, out) -> {
+            out.accept(n);
+            out.accept(-n);
+        }).spliterator());
+    }
+
     public static void main(String[] args) {
+        parallel();
         StringBuilder trace = new StringBuilder();
         Spliterator<String> ref = Stream.of("a", "b").<String>mapMulti((s, out) -> {
             trace.append('[');

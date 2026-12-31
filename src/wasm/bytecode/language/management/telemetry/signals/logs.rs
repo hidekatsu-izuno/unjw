@@ -3,7 +3,7 @@
 use super::*;
 use crate::wasm::{
     archive_runtime::Import,
-    bytecode::{concurrent, concat::word, documents::cast},
+    bytecode::{concat::word, concurrent, documents::cast},
 };
 
 #[derive(Clone, Copy)]
@@ -37,6 +37,7 @@ pub(super) fn lookup(class: Class, name: &str, desc: &str) -> Option<Action> {
             Set(3)
         }
         (Disabled(LogRecordBuilder), "setBody") => Set(10),
+        (Disabled(LogRecordBuilder), "setContext") => Set(11),
         (Disabled(LogRecordBuilder), "setSeverityText") => Set(4),
         (Disabled(LogRecordBuilder), "setEventName") => Set(5),
         (Disabled(LogRecordBuilder), "setSeverity") => Set(6),
@@ -229,7 +230,7 @@ impl Action {
                     field(class, i, 0, c);
                 }
                 if k == LogRecordBuilder {
-                    for _ in 3..11 {
+                    for _ in 3..15 {
                         c.push(W::RefNull(NULL_REF));
                     }
                 }
@@ -255,6 +256,7 @@ impl Action {
                 ]);
             }
             Emit => {
+                trace::log_context(class, l, c)?;
                 c.extend([
                     W::LocalGet(0),
                     cast(class),
@@ -268,8 +270,20 @@ impl Action {
                         false,
                     )?),
                     W::Call(l.import(Import::TelemetryLog)),
-                    W::If(BlockType::Empty),
                 ]);
+                // The builder may be emitted again under a different scope.
+                for field_index in 12..15 {
+                    c.extend([
+                        W::LocalGet(0),
+                        cast(class),
+                        W::RefNull(NULL_REF),
+                        W::StructSet {
+                            struct_type_index: class,
+                            field_index,
+                        },
+                    ]);
+                }
+                c.extend([W::If(BlockType::Empty)]);
                 c.extend(exceptions::throw_new(
                     l.exception(Builtin::StackOverflowError),
                 ));
@@ -393,7 +407,9 @@ impl Action {
                 ]);
             }
         }
-        Ok(if matches!(self, Typed) {
+        Ok(if matches!(self, Emit) {
+            vec![PAYLOAD]
+        } else if matches!(self, Typed) {
             vec![ValType::I32]
         } else {
             vec![]

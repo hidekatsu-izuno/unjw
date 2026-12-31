@@ -32,7 +32,7 @@ pub(super) struct Indexed {
     indices: Vec<u8>,
 }
 
-fn table_size(flags: u8) -> usize {
+pub(super) fn table_size(flags: u8) -> usize {
     if flags & 128 == 0 {
         0
     } else {
@@ -40,7 +40,7 @@ fn table_size(flags: u8) -> usize {
     }
 }
 
-fn header_end(data: &[u8]) -> Option<usize> {
+pub(super) fn header_end(data: &[u8]) -> Option<usize> {
     Some(13 + table_size(*data.get(10)?))
 }
 
@@ -499,6 +499,10 @@ fn encode_frame(
     // omit it for opaque single-frame images without timing metadata.
     if transparent.is_none() && bytes.get(header..header + 3) == Some(&[0x21, 0xf9, 4]) {
         bytes.drain(header..header + 8);
+    } else if transparent.is_some() {
+        // ImageIO uses disposal method "none" for a synthesized control
+        // extension. The gif crate defaults to "doNotDispose".
+        *bytes.get_mut(header + 3)? = 1;
     }
     Some(bytes)
 }

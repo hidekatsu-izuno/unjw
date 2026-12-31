@@ -1,4 +1,5 @@
 //! Viewport geometry, scroll panes, split panes, and layered containers.
+pub mod scroll;
 use crate::{
     EventListenerList, Rectangle as Rect,
     controls::{JScrollBar, Orientation},
@@ -35,6 +36,7 @@ pub enum ScrollMode {
 }
 #[derive(Default)]
 pub struct JViewport {
+    pub component: crate::controls::JComponent,
     position: Point,
     view_size: Dimension,
     extent: Dimension,
@@ -85,45 +87,71 @@ impl JViewport {
         }
     }
     fn position_adjustment(parent: i32, child: i32, at: i32) -> i32 {
-        let remaining = parent - child;
-        if (at >= 0 && at <= remaining) || (at <= 0 && at >= remaining) {
+        let far = at.wrapping_add(child);
+        if (at >= 0 && far <= parent) || (at <= 0 && far >= parent) {
             0
         } else if (at > 0 && child <= parent) || (at < 0 && child >= parent) {
-            remaining - at
+            parent.wrapping_sub(far)
         } else {
-            -at
+            at.wrapping_neg()
         }
     }
-    fn clamp(&self, p: Point, ltr: bool) -> Point {
-        let end = self.view_size.width - self.extent.width;
-        Point {
-            x: if !ltr && end < 0 {
-                end
-            } else {
-                p.x.clamp(0, end.max(0))
-            },
-            y: p.y
-                .clamp(0, (self.view_size.height - self.extent.height).max(0)),
+    /// A detached view may not have valid bounds yet. In that case the
+    /// requested movement is applied without clipping to the current size.
+    pub fn visible_position(
+        position: Point,
+        viewport: Dimension,
+        extent: Dimension,
+        view_size: Dimension,
+        rect: Rect,
+        valid: bool,
+        ltr: bool,
+    ) -> Point {
+        let dx = Self::position_adjustment(viewport.width, rect.width, rect.x);
+        let dy = Self::position_adjustment(viewport.height, rect.height, rect.y);
+        if dx == 0 && dy == 0 {
+            return position;
         }
+        let mut p = Point {
+            x: position.x.wrapping_sub(dx),
+            y: position.y.wrapping_sub(dy),
+        };
+        if valid {
+            let clamp = |n: i32, span: i32, total: i32| {
+                if n.wrapping_add(span) > total {
+                    total.wrapping_sub(span).max(0)
+                } else {
+                    n.max(0)
+                }
+            };
+            p.x = if ltr {
+                clamp(p.x, extent.width, view_size.width)
+            } else {
+                ViewportLayout::rtl(p.x, extent.width, view_size.width)
+            };
+            p.y = clamp(p.y, extent.height, view_size.height);
+        }
+        p
     }
     pub fn scroll_rect_to_visible(&mut self, rect: Rect, ltr: bool) {
-        let dx = Self::position_adjustment(self.extent.width, rect.width, rect.x);
-        let dy = Self::position_adjustment(self.extent.height, rect.height, rect.y);
-        if dx != 0 || dy != 0 {
-            self.set_view_position(self.clamp(
-                Point {
-                    x: self.position.x - dx,
-                    y: self.position.y - dy,
-                },
-                ltr,
-            ));
-        }
+        self.set_view_position(Self::visible_position(
+            self.position,
+            self.extent,
+            self.extent,
+            self.view_size,
+            rect,
+            true,
+            ltr,
+        ))
     }
     pub fn compute_blit(&self, dx: i32, dy: i32) -> Option<(Rect, Point, Rect)> {
+        Self::blit(self.extent, dx, dy)
+    }
+    pub fn blit(extent: Dimension, dx: i32, dy: i32) -> Option<(Rect, Point, Rect)> {
         let Dimension {
             width: w,
             height: h,
-        } = self.extent;
+        } = extent;
         if dx == 0 && dy != 0 && dy.unsigned_abs() < h.max(0) as u32 {
             let d = dy.abs();
             Some((
@@ -145,30 +173,65 @@ impl JViewport {
 }
 pub struct ViewportLayout;
 impl ViewportLayout {
+    fn rtl(x: i32, extent: i32, width: i32) -> i32 {
+        let end = width.wrapping_sub(extent);
+        if extent > width {
+            end
+        } else {
+            x.min(end).max(0)
+        }
+    }
+    pub fn geometry(
+        mut p: Point,
+        viewport: Dimension,
+        extent: Dimension,
+        mut size: Dimension,
+        tracks: Option<(bool, bool)>,
+        ltr: bool,
+    ) -> (Point, Dimension) {
+        if let Some((width, height)) = tracks {
+            if width {
+                size.width = viewport.width;
+            }
+            if height {
+                size.height = viewport.height;
+            }
+        }
+        if tracks.is_some() && !ltr {
+            p.x = Self::rtl(p.x, extent.width, size.width);
+        } else if p.x.wrapping_add(extent.width) > size.width {
+            p.x = size.width.wrapping_sub(extent.width).max(0);
+        }
+        if p.y.wrapping_add(extent.height) > size.height {
+            p.y = size.height.wrapping_sub(extent.height).max(0);
+        }
+        if tracks.is_none() {
+            if p.x == 0 {
+                size.width = size.width.max(viewport.width)
+            }
+            if p.y == 0 {
+                size.height = size.height.max(viewport.height)
+            }
+        }
+        (p, size)
+    }
     pub fn layout(
         viewport: &mut JViewport,
-        mut pref: Dimension,
+        pref: Dimension,
         scrollable: Option<&dyn Scrollable>,
         ltr: bool,
     ) {
-        let e = viewport.extent;
-        if let Some(s) = scrollable {
-            if s.tracks_viewport_width() {
-                pref.width = e.width
-            }
-            if s.tracks_viewport_height() {
-                pref.height = e.height
-            }
-        } else {
-            if viewport.position.x == 0 {
-                pref.width = pref.width.max(e.width);
-            }
-            if viewport.position.y == 0 {
-                pref.height = pref.height.max(e.height);
-            }
-        }
-        viewport.set_view_size(pref);
-        viewport.set_view_position(viewport.clamp(viewport.position, ltr || scrollable.is_none()));
+        let tracks = scrollable.map(|s| (s.tracks_viewport_width(), s.tracks_viewport_height()));
+        let (p, size) = Self::geometry(
+            viewport.position,
+            viewport.extent,
+            viewport.extent,
+            pref,
+            tracks,
+            ltr,
+        );
+        viewport.set_view_position(p);
+        viewport.set_view_size(size);
     }
 }
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -184,7 +247,11 @@ impl ScrollBarPolicy {
     }
 }
 pub struct JScrollPane {
+    pub component: crate::controls::JComponent,
     pub viewport: JViewport,
+    pub row_header: Option<JViewport>,
+    pub column_header: Option<JViewport>,
+    pub viewport_border: crate::border::Insets,
     pub vertical: JScrollBar,
     pub horizontal: JScrollBar,
     pub vertical_policy: ScrollBarPolicy,
@@ -195,7 +262,11 @@ pub struct JScrollPane {
 impl Default for JScrollPane {
     fn default() -> Self {
         Self {
+            component: Default::default(),
             viewport: Default::default(),
+            row_header: None,
+            column_header: None,
+            viewport_border: Default::default(),
             vertical: Default::default(),
             horizontal: JScrollBar::new(Orientation::Horizontal, 0, 10, 0, 100).unwrap(),
             vertical_policy: Default::default(),
@@ -207,11 +278,34 @@ impl Default for JScrollPane {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScrollPaneLayout {
+    pub row_header: Option<Rect>,
+    pub column_header: Option<Rect>,
+    pub upper_left: Rect,
+    pub upper_right: Rect,
+    pub lower_left: Rect,
+    pub lower_right: Rect,
+    pub viewport_border: Rect,
     pub viewport: Rect,
     pub horizontal: Option<Rect>,
     pub vertical: Option<Rect>,
 }
 impl JScrollPane {
+    pub fn sync_headers(&mut self) {
+        let pos = self.viewport.view_position();
+        if let Some(row) = &mut self.row_header {
+            row.set_view_position(Point { x: 0, y: pos.y });
+        }
+        if let Some(column) = &mut self.column_header {
+            column.set_view_position(Point {
+                x: if self.left_to_right {
+                    pos.x
+                } else {
+                    pos.x.max(0)
+                },
+                y: 0,
+            });
+        }
+    }
     pub fn layout(
         &mut self,
         bounds: Rect,
@@ -219,58 +313,52 @@ impl JScrollPane {
         scrollable: Option<&dyn Scrollable>,
         bar: Dimension,
     ) -> ScrollPaneLayout {
-        let tracks_x = scrollable.is_some_and(Scrollable::tracks_viewport_width);
-        let tracks_y = scrollable.is_some_and(Scrollable::tracks_viewport_height);
-        let mut v = self
-            .vertical_policy
-            .visible(!tracks_y && pref.height > bounds.height);
-        let h = self
-            .horizontal_policy
-            .visible(!tracks_x && pref.width > bounds.width - if v { bar.width } else { 0 });
-        let height = (bounds.height - if h { bar.height } else { 0 }).max(0);
-        v |= self
-            .vertical_policy
-            .visible(!tracks_y && pref.height > height);
-        let width = (bounds.width - if v { bar.width } else { 0 }).max(0);
-        let x = if v && !self.left_to_right {
-            bounds.x + bar.width
-        } else {
-            bounds.x
+        let measures = scroll::Measures {
+            view: pref,
+            row: self.row_header.as_ref().map(JViewport::view_size),
+            column: self.column_header.as_ref().map(JViewport::view_size),
+            border: self.viewport_border,
+            vertical: Some(bar),
+            horizontal: Some(bar),
+            tracks_x: scrollable.is_some_and(Scrollable::tracks_viewport_width),
+            tracks_y: scrollable.is_some_and(Scrollable::tracks_viewport_height),
+            vertical_policy: self.vertical_policy,
+            horizontal_policy: self.horizontal_policy,
+            ..Default::default()
         };
-        self.viewport.set_extent_size(Dimension::new(width, height));
+        let layout = measures.place(bounds, self.left_to_right);
+        let viewport = layout.viewport;
+        self.viewport.component.bounds = viewport;
+        self.viewport
+            .set_extent_size(Dimension::new(viewport.width, viewport.height));
         ViewportLayout::layout(&mut self.viewport, pref, scrollable, self.left_to_right);
         let size = self.viewport.view_size;
         let pos = self.viewport.position;
-        self.vertical.set_values(pos.y, height, 0, size.height);
-        self.horizontal.set_values(
-            if self.left_to_right {
-                pos.x
-            } else {
-                size.width - width - pos.x
-            },
-            width,
-            0,
-            size.width,
-        );
-        ScrollPaneLayout {
-            viewport: Rect::new(x, bounds.y, width, height),
-            horizontal: h.then(|| Rect::new(x, bounds.y + height, width, bar.height)),
-            vertical: v.then(|| {
-                Rect::new(
-                    if self.left_to_right {
-                        x + width
-                    } else {
-                        bounds.x
-                    },
-                    bounds.y,
-                    bar.width,
-                    height,
-                )
-            }),
+        self.vertical
+            .set_values(pos.y, viewport.height, 0, size.height);
+        let x = if self.left_to_right {
+            pos.x
+        } else {
+            size.width.wrapping_sub(viewport.width).wrapping_sub(pos.x)
+        };
+        self.horizontal.set_values(x, viewport.width, 0, size.width);
+        for (header, bounds) in [
+            (&mut self.row_header, layout.row_header),
+            (&mut self.column_header, layout.column_header),
+        ] {
+            if let (Some(header), Some(r)) = (header, bounds) {
+                header.component.bounds = r;
+                header.set_extent_size(Dimension::new(r.width, r.height));
+            }
         }
+        self.sync_headers();
+        self.vertical.component.bounds = layout.vertical.unwrap_or_default();
+        self.horizontal.component.bounds = layout.horizontal.unwrap_or_default();
+        layout
     }
 }
 pub struct JSplitPane<C> {
+    pub component: crate::controls::JComponent,
     pub first: Option<C>,
     pub second: Option<C>,
     pub orientation: Orientation,
@@ -287,6 +375,7 @@ impl<C> Default for JSplitPane<C> {
     fn default() -> Self {
         Self {
             first: None,
+            component: Default::default(),
             second: None,
             orientation: Default::default(),
             size: Default::default(),
@@ -403,4 +492,152 @@ impl<C> JLayeredPane<C> {
     pub fn remove_all(&mut self) {
         self.children.clear()
     }
+}
+
+pub struct ScrollPaneConstants;
+impl ScrollPaneConstants {
+    pub const VIEWPORT: &str = "VIEWPORT";
+    pub const VERTICAL_SCROLLBAR: &str = "VERTICAL_SCROLLBAR";
+    pub const HORIZONTAL_SCROLLBAR: &str = "HORIZONTAL_SCROLLBAR";
+    pub const ROW_HEADER: &str = "ROW_HEADER";
+    pub const COLUMN_HEADER: &str = "COLUMN_HEADER";
+    pub const LOWER_LEFT_CORNER: &str = "LOWER_LEFT_CORNER";
+    pub const LOWER_RIGHT_CORNER: &str = "LOWER_RIGHT_CORNER";
+    pub const UPPER_LEFT_CORNER: &str = "UPPER_LEFT_CORNER";
+    pub const UPPER_RIGHT_CORNER: &str = "UPPER_RIGHT_CORNER";
+    pub const LOWER_LEADING_CORNER: &str = "LOWER_LEADING_CORNER";
+    pub const LOWER_TRAILING_CORNER: &str = "LOWER_TRAILING_CORNER";
+    pub const UPPER_LEADING_CORNER: &str = "UPPER_LEADING_CORNER";
+    pub const UPPER_TRAILING_CORNER: &str = "UPPER_TRAILING_CORNER";
+    pub const VERTICAL_SCROLLBAR_POLICY: &str = "VERTICAL_SCROLLBAR_POLICY";
+    pub const HORIZONTAL_SCROLLBAR_POLICY: &str = "HORIZONTAL_SCROLLBAR_POLICY";
+    pub const VERTICAL_SCROLLBAR_AS_NEEDED: i32 = 20;
+    pub const VERTICAL_SCROLLBAR_NEVER: i32 = 21;
+    pub const VERTICAL_SCROLLBAR_ALWAYS: i32 = 22;
+    pub const HORIZONTAL_SCROLLBAR_AS_NEEDED: i32 = 30;
+    pub const HORIZONTAL_SCROLLBAR_NEVER: i32 = 31;
+    pub const HORIZONTAL_SCROLLBAR_ALWAYS: i32 = 32;
+}
+
+/// Operations which inspect the actual AWT child order, including components
+/// added by subclasses and application overrides of getLayer.
+pub trait LayeredChildren {
+    type Node: Copy;
+    type Error;
+    fn count(&mut self) -> Result<i32, Self::Error>;
+    fn child(&mut self, i: i32) -> Result<Self::Node, Self::Error>;
+    fn layer(&mut self, c: Self::Node) -> Result<i32, Self::Error>;
+    fn explicit_layer(&mut self, c: Self::Node) -> Result<Option<i32>, Self::Error>;
+    fn same(&mut self, a: Self::Node, b: Self::Node) -> Result<bool, Self::Error>;
+    fn index(&mut self, c: Self::Node) -> Result<i32, Self::Error> {
+        for i in 0..self.count()? {
+            let v = self.child(i)?;
+            if self.same(c, v)? {
+                return Ok(i);
+            }
+        }
+        Ok(-1)
+    }
+    fn position(&mut self, c: Self::Node) -> Result<i32, Self::Error> {
+        let start = self.index(c)?;
+        if start < 0 {
+            return Ok(-1);
+        }
+        let layer = self.layer(c)?;
+        let mut pos = 0;
+        for i in (0..start).rev() {
+            let child = self.child(i)?;
+            if self.layer(child)? != layer {
+                break;
+            }
+            pos += 1;
+        }
+        Ok(pos)
+    }
+    fn extreme(&mut self, highest: bool) -> Result<i32, Self::Error> {
+        let n = self.count()?;
+        if n == 0 {
+            return Ok(0);
+        }
+        let v = self.child(if highest { 0 } else { n - 1 })?;
+        self.layer(v)
+    }
+    fn members(&mut self, layer: i32) -> Result<Vec<Self::Node>, Self::Error> {
+        let mut out = Vec::new();
+        for i in 0..self.count()? {
+            let v = self.child(i)?;
+            let current = self.layer(v)?;
+            if current == layer {
+                out.push(v)
+            } else if current < layer || !out.is_empty() {
+                break;
+            }
+        }
+        Ok(out)
+    }
+    fn insert_index(
+        &mut self,
+        skip: Option<Self::Node>,
+        layer: i32,
+        position: i32,
+    ) -> Result<i32, Self::Error> {
+        let mut start = 0;
+        let mut end = 0;
+        for i in 0..self.count()? {
+            let v = self.child(i)?;
+            if let Some(c) = skip
+                && self.same(c, v)?
+            {
+                continue;
+            }
+            let current = self.layer(v)?;
+            if current < layer {
+                break;
+            }
+            if current > layer {
+                start += 1
+            }
+            end += 1;
+        }
+        Ok(if position < 0 {
+            end
+        } else {
+            start + position.min(end - start)
+        })
+    }
+    fn optimized(&mut self) -> Result<bool, Self::Error> {
+        for i in 0..self.count()? {
+            let v = self.child(i)?;
+            if let Some(layer) = self.explicit_layer(v)?
+                && layer != JLayeredPane::<()>::FRAME_CONTENT_LAYER
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// Update the layer property even before a component is attached. Changing
+/// only the layer of a detached component must not insert it into a pane.
+pub fn change_layer<H, E>(
+    host: &mut H,
+    layer: i32,
+    position: i32,
+    current: impl FnOnce(&mut H) -> Result<i32, E>,
+    existing: impl FnOnce(&mut H) -> Result<i32, E>,
+    assign: impl FnOnce(&mut H) -> Result<(), E>,
+    attached: impl FnOnce(&mut H) -> Result<bool, E>,
+    index: impl FnOnce(&mut H) -> Result<i32, E>,
+    move_child: impl FnOnce(&mut H, i32) -> Result<(), E>,
+    repaint: impl FnOnce(&mut H) -> Result<(), E>,
+) -> Result<(), E> {
+    if current(host)? != layer || existing(host)? != position {
+        assign(host)?;
+        if attached(host)? {
+            let at = index(host)?;
+            move_child(host, at)?;
+        }
+    }
+    repaint(host)
 }

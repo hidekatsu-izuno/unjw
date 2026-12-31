@@ -12,14 +12,103 @@ pub(crate) const DEFAULTS: &str = "javax/swing/UIDefaults";
 pub(crate) const UI: &str = "javax/swing/plaf/ComponentUI";
 pub(crate) const BUTTON_UI: &str = "javax/swing/plaf/ButtonUI";
 pub(crate) const LABEL_UI: &str = "javax/swing/plaf/LabelUI";
-pub(crate) const MULTI_BUTTON: &str = "javax/swing/plaf/multi/MultiButtonUI";
+pub(crate) const DELEGATES: &str = "Ljava/util/Vector;";
+pub(crate) const CREATE_UIS: &str = "(Ljavax/swing/plaf/ComponentUI;Ljava/util/Vector;Ljavax/swing/JComponent;)Ljavax/swing/plaf/ComponentUI;";
+pub(crate) const UIS_TO_ARRAY: &str = "(Ljava/util/Vector;)[Ljavax/swing/plaf/ComponentUI;";
+pub(crate) const MULTI_COMPONENTS: [(&str, &str); 15] = [
+    (super::combo::BOX, "javax/swing/plaf/multi/MultiComboBoxUI"),
+    (super::jlist::WIDGET, "javax/swing/plaf/multi/MultiListUI"),
+    (
+        "javax/swing/JScrollPane",
+        "javax/swing/plaf/multi/MultiScrollPaneUI",
+    ),
+    (
+        "javax/swing/JViewport",
+        "javax/swing/plaf/multi/MultiViewportUI",
+    ),
+    (
+        "javax/swing/JColorChooser",
+        "javax/swing/plaf/multi/MultiColorChooserUI",
+    ),
+    (
+        "javax/swing/JPopupMenu",
+        "javax/swing/plaf/multi/MultiPopupMenuUI",
+    ),
+    (
+        "javax/swing/AbstractButton",
+        "javax/swing/plaf/multi/MultiButtonUI",
+    ),
+    ("javax/swing/JLabel", "javax/swing/plaf/multi/MultiLabelUI"),
+    (
+        "javax/swing/JSpinner",
+        "javax/swing/plaf/multi/MultiSpinnerUI",
+    ),
+    (
+        "javax/swing/JProgressBar",
+        "javax/swing/plaf/multi/MultiProgressBarUI",
+    ),
+    (
+        "javax/swing/JSlider",
+        "javax/swing/plaf/multi/MultiSliderUI",
+    ),
+    (
+        "javax/swing/JScrollBar",
+        "javax/swing/plaf/multi/MultiScrollBarUI",
+    ),
+    ("javax/swing/JPanel", "javax/swing/plaf/multi/MultiPanelUI"),
+    (
+        "javax/swing/JToolTip",
+        "javax/swing/plaf/multi/MultiToolTipUI",
+    ),
+    (
+        "javax/swing/JSeparator",
+        "javax/swing/plaf/multi/MultiSeparatorUI",
+    ),
+];
+pub(crate) fn multi_parent(name: &str) -> Option<&'static str> {
+    macro_rules! delegates { ($($ty:literal),*) => {
+        match name { $(concat!("javax/swing/plaf/multi/Multi",$ty,"UI") => Some(concat!("javax/swing/plaf/",$ty,"UI")),)* _=>None }
+    }}
+    delegates!(
+        "Button",
+        "ColorChooser",
+        "ComboBox",
+        "DesktopIcon",
+        "DesktopPane",
+        "FileChooser",
+        "InternalFrame",
+        "Label",
+        "List",
+        "MenuBar",
+        "MenuItem",
+        "OptionPane",
+        "Panel",
+        "PopupMenu",
+        "ProgressBar",
+        "RootPane",
+        "ScrollBar",
+        "ScrollPane",
+        "Separator",
+        "Slider",
+        "Spinner",
+        "SplitPane",
+        "TabbedPane",
+        "TableHeader",
+        "Table",
+        "Text",
+        "ToolBar",
+        "ToolTip",
+        "Tree",
+        "Viewport"
+    )
+}
 pub(crate) const UI_ARRAY: &str = "[Ljavax/swing/plaf/ComponentUI;";
 pub(crate) const GET_UI: &str = "(Ljavax/swing/JComponent;)Ljavax/swing/plaf/ComponentUI;";
 pub(crate) const GET_DEFAULTS: &str = "()Ljavax/swing/UIDefaults;";
 pub(crate) const GET_LAF: &str = "()Ljavax/swing/LookAndFeel;";
 pub(crate) const SET_LAF: &str = "(Ljavax/swing/LookAndFeel;)V";
 pub(crate) const GET_TEXT: &str = "()Ljava/lang/String;";
-pub(crate) const UI_CLASSES: [(&str, &str, &str); 5] = [
+pub(crate) const UI_CLASSES: [(&str, &str, &str); 25] = [
     (
         "ButtonUI",
         "javax/swing/plaf/metal/MetalButtonUI",
@@ -45,6 +134,98 @@ pub(crate) const UI_CLASSES: [(&str, &str, &str); 5] = [
         "javax/swing/plaf/metal/MetalLabelUI",
         "javax/swing/plaf/synth/SynthLabelUI",
     ),
+    (
+        "PanelUI",
+        "javax/swing/plaf/basic/BasicPanelUI",
+        "javax/swing/plaf/synth/SynthPanelUI",
+    ),
+    (
+        "SeparatorUI",
+        "javax/swing/plaf/metal/MetalSeparatorUI",
+        "javax/swing/plaf/synth/SynthSeparatorUI",
+    ),
+    (
+        "ToolTipUI",
+        "javax/swing/plaf/metal/MetalToolTipUI",
+        "javax/swing/plaf/synth/SynthToolTipUI",
+    ),
+    (
+        "PopupMenuUI",
+        "javax/swing/plaf/basic/BasicPopupMenuUI",
+        "javax/swing/plaf/synth/SynthPopupMenuUI",
+    ),
+    (
+        "SpinnerUI",
+        "javax/swing/plaf/basic/BasicSpinnerUI",
+        "javax/swing/plaf/synth/SynthSpinnerUI",
+    ),
+    (
+        "ProgressBarUI",
+        "javax/swing/plaf/metal/MetalProgressBarUI",
+        "javax/swing/plaf/synth/SynthProgressBarUI",
+    ),
+    (
+        "SliderUI",
+        "javax/swing/plaf/metal/MetalSliderUI",
+        "javax/swing/plaf/synth/SynthSliderUI",
+    ),
+    (
+        "ScrollBarUI",
+        "javax/swing/plaf/metal/MetalScrollBarUI",
+        "javax/swing/plaf/synth/SynthScrollBarUI",
+    ),
+    (
+        "ColorChooserUI",
+        "javax/swing/plaf/basic/BasicColorChooserUI",
+        "javax/swing/plaf/synth/SynthColorChooserUI",
+    ),
+    (
+        "ScrollPaneUI",
+        "javax/swing/plaf/metal/MetalScrollPaneUI",
+        "javax/swing/plaf/synth/SynthScrollPaneUI",
+    ),
+    (
+        "ViewportUI",
+        "javax/swing/plaf/basic/BasicViewportUI",
+        "javax/swing/plaf/synth/SynthViewportUI",
+    ),
+    (
+        "RootPaneUI",
+        "javax/swing/plaf/metal/MetalRootPaneUI",
+        "javax/swing/plaf/synth/SynthRootPaneUI",
+    ),
+    (
+        "MenuBarUI",
+        "javax/swing/plaf/metal/MetalMenuBarUI",
+        "javax/swing/plaf/synth/SynthMenuBarUI",
+    ),
+    (
+        "MenuItemUI",
+        "javax/swing/plaf/basic/BasicMenuItemUI",
+        "javax/swing/plaf/synth/SynthMenuItemUI",
+    ),
+    (
+        "CheckBoxMenuItemUI",
+        "javax/swing/plaf/basic/BasicCheckBoxMenuItemUI",
+        "javax/swing/plaf/synth/SynthCheckBoxMenuItemUI",
+    ),
+    (
+        "RadioButtonMenuItemUI",
+        "javax/swing/plaf/basic/BasicRadioButtonMenuItemUI",
+        "javax/swing/plaf/synth/SynthRadioButtonMenuItemUI",
+    ),
+    (
+        "MenuUI",
+        "javax/swing/plaf/basic/BasicMenuUI",
+        "javax/swing/plaf/synth/SynthMenuUI",
+    ),
+    (
+        "PopupMenuSeparatorUI",
+        "javax/swing/plaf/metal/MetalPopupMenuSeparatorUI",
+        "javax/swing/plaf/synth/SynthSeparatorUI",
+    ),
+    ("ListUI", super::jlist::BASIC, super::jlist::SYNTH),
+    ("ComboBoxUI", super::combo::METAL, super::combo::SYNTH),
 ];
 pub(crate) fn ui_parent(name: &str) -> Option<&'static str> {
     const B: &str = "javax/swing/plaf/basic/BasicButtonUI";
@@ -52,12 +233,76 @@ pub(crate) fn ui_parent(name: &str) -> Option<&'static str> {
     const R: &str = "javax/swing/plaf/basic/BasicRadioButtonUI";
     const L: &str = "javax/swing/plaf/basic/BasicLabelUI";
     Some(match name {
+        "javax/swing/plaf/basic/BasicColorChooserUI" => "javax/swing/plaf/ColorChooserUI",
+        "javax/swing/plaf/synth/SynthColorChooserUI" => {
+            "javax/swing/plaf/basic/BasicColorChooserUI"
+        }
+        super::combo::BASIC => super::combo::UI,
+        super::combo::METAL | super::combo::SYNTH => super::combo::BASIC,
+        super::jlist::BASIC => super::jlist::TYPE_UI,
+        super::jlist::SYNTH => super::jlist::BASIC,
         BUTTON_UI | LABEL_UI => UI,
-        B | MULTI_BUTTON => BUTTON_UI,
+        "javax/swing/plaf/MenuItemUI" => BUTTON_UI,
+        _ if delegate_methods(name).is_some() => UI,
+        "javax/swing/plaf/basic/BasicSpinnerUI" => "javax/swing/plaf/SpinnerUI",
+        "javax/swing/plaf/synth/SynthSpinnerUI" => "javax/swing/plaf/basic/BasicSpinnerUI",
+        "javax/swing/plaf/basic/BasicProgressBarUI" => "javax/swing/plaf/ProgressBarUI",
+        "javax/swing/plaf/synth/SynthProgressBarUI"
+        | "javax/swing/plaf/metal/MetalProgressBarUI" => {
+            "javax/swing/plaf/basic/BasicProgressBarUI"
+        }
+        "javax/swing/plaf/basic/BasicSliderUI" => "javax/swing/plaf/SliderUI",
+        "javax/swing/plaf/synth/SynthSliderUI" | "javax/swing/plaf/metal/MetalSliderUI" => {
+            "javax/swing/plaf/basic/BasicSliderUI"
+        }
+        "javax/swing/plaf/basic/BasicScrollBarUI" => "javax/swing/plaf/ScrollBarUI",
+        "javax/swing/plaf/synth/SynthScrollBarUI" | "javax/swing/plaf/metal/MetalScrollBarUI" => {
+            "javax/swing/plaf/basic/BasicScrollBarUI"
+        }
+        "javax/swing/plaf/basic/BasicRootPaneUI" => "javax/swing/plaf/RootPaneUI",
+        "javax/swing/plaf/metal/MetalRootPaneUI" | "javax/swing/plaf/synth/SynthRootPaneUI" => {
+            "javax/swing/plaf/basic/BasicRootPaneUI"
+        }
+        "javax/swing/plaf/basic/BasicMenuBarUI" => "javax/swing/plaf/MenuBarUI",
+        "javax/swing/plaf/metal/MetalMenuBarUI" | "javax/swing/plaf/synth/SynthMenuBarUI" => {
+            "javax/swing/plaf/basic/BasicMenuBarUI"
+        }
+        "javax/swing/plaf/basic/BasicMenuItemUI" => "javax/swing/plaf/MenuItemUI",
+        "javax/swing/plaf/synth/SynthMenuItemUI" => "javax/swing/plaf/basic/BasicMenuItemUI",
+        "javax/swing/plaf/basic/BasicCheckBoxMenuItemUI"
+        | "javax/swing/plaf/basic/BasicRadioButtonMenuItemUI" => {
+            "javax/swing/plaf/basic/BasicMenuItemUI"
+        }
+        "javax/swing/plaf/synth/SynthCheckBoxMenuItemUI"
+        | "javax/swing/plaf/synth/SynthRadioButtonMenuItemUI" => {
+            "javax/swing/plaf/synth/SynthMenuItemUI"
+        }
+        "javax/swing/plaf/metal/MetalPopupMenuSeparatorUI" => {
+            "javax/swing/plaf/metal/MetalSeparatorUI"
+        }
+        "javax/swing/plaf/basic/BasicMenuUI" => "javax/swing/plaf/basic/BasicMenuItemUI",
+        "javax/swing/plaf/synth/SynthMenuUI" => "javax/swing/plaf/basic/BasicMenuUI",
+        B => BUTTON_UI,
         T => B,
         R => T,
         "javax/swing/plaf/basic/BasicCheckBoxUI" => R,
         L => LABEL_UI,
+        "javax/swing/plaf/basic/BasicScrollPaneUI" => "javax/swing/plaf/ScrollPaneUI",
+        "javax/swing/plaf/metal/MetalScrollPaneUI" | "javax/swing/plaf/synth/SynthScrollPaneUI" => {
+            "javax/swing/plaf/basic/BasicScrollPaneUI"
+        }
+        "javax/swing/plaf/basic/BasicViewportUI" => "javax/swing/plaf/ViewportUI",
+        "javax/swing/plaf/synth/SynthViewportUI" => "javax/swing/plaf/basic/BasicViewportUI",
+        "javax/swing/plaf/basic/BasicPanelUI" => "javax/swing/plaf/PanelUI",
+        "javax/swing/plaf/synth/SynthPanelUI" => "javax/swing/plaf/basic/BasicPanelUI",
+        "javax/swing/plaf/basic/BasicSeparatorUI" | "javax/swing/plaf/synth/SynthSeparatorUI" => {
+            "javax/swing/plaf/SeparatorUI"
+        }
+        "javax/swing/plaf/metal/MetalSeparatorUI" => "javax/swing/plaf/basic/BasicSeparatorUI",
+        "javax/swing/plaf/basic/BasicToolTipUI" => "javax/swing/plaf/ToolTipUI",
+        "javax/swing/plaf/synth/SynthToolTipUI" | "javax/swing/plaf/metal/MetalToolTipUI" => {
+            "javax/swing/plaf/basic/BasicToolTipUI"
+        }
         "javax/swing/plaf/metal/MetalButtonUI" | "javax/swing/plaf/synth/SynthButtonUI" => B,
         "javax/swing/plaf/metal/MetalToggleButtonUI" => T,
         "javax/swing/plaf/metal/MetalRadioButtonUI" => R,
@@ -66,18 +311,66 @@ pub(crate) fn ui_parent(name: &str) -> Option<&'static str> {
         "javax/swing/plaf/synth/SynthRadioButtonUI" => UI_CLASSES[1].2,
         "javax/swing/plaf/synth/SynthCheckBoxUI" => UI_CLASSES[2].2,
         "javax/swing/plaf/metal/MetalLabelUI" | "javax/swing/plaf/synth/SynthLabelUI" => L,
-        _ => return None,
+        "javax/swing/plaf/basic/BasicPopupMenuUI" => POPUP_UI,
+        "javax/swing/plaf/synth/SynthPopupMenuUI" => "javax/swing/plaf/basic/BasicPopupMenuUI",
+        _ => return multi_parent(name),
     })
 }
 pub(crate) fn binding(name: &str) -> bool {
     matches!(
         name,
-        MANAGER | INFO | LAF | BASIC | METAL | SYNTH | NIMBUS | MULTI | DEFAULTS | UI
+        MENU_DRAG
+            | LABEL_ACTION
+            | POPUP
+            | FACTORY
+            | MANAGER
+            | INFO
+            | LAF
+            | BASIC
+            | METAL
+            | SYNTH
+            | NIMBUS
+            | MULTI
+            | DEFAULTS
+            | UI
     ) || ui_parent(name).is_some()
 }
 pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
     let a = PUBLIC | NATIVE;
     match name {
+        MENU_DRAG => {
+            f.interfaces
+                .push("javax/swing/event/MenuDragMouseListener".into());
+            f.declare_field(PRIVATE, "item", "Ljavax/swing/JMenuItem;");
+            f.declare_field(PRIVATE, "ui", "Ljavax/swing/plaf/basic/BasicMenuItemUI;");
+            f.declare_method(a, "<init>", DRAG_INIT);
+            for event in menu::ITEM_MOUSE {
+                f.declare_method(
+                    a,
+                    &format!("menuDragMouse{event}"),
+                    "(Ljavax/swing/event/MenuDragMouseEvent;)V",
+                );
+            }
+        }
+        LABEL_ACTION => label_action(f),
+        POPUP => {
+            f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
+            f.declare_method(PROTECTED | NATIVE, "<init>", POPUP_INIT);
+            f.declare_method(a, "show", "()V");
+            f.declare_method(a, "hide", "()V");
+        }
+        FACTORY => {
+            f.declare_field(PRIVATE | STATIC, "factory", "Ljavax/swing/PopupFactory;");
+            f.declare_method(a, "<init>", "()V");
+            f.declare_method(a | STATIC, "getSharedInstance", GET_FACTORY);
+            f.declare_method(
+                a | STATIC,
+                "setSharedInstance",
+                "(Ljavax/swing/PopupFactory;)V",
+            );
+            f.declare_method(a, "getPopup", GET_POPUP);
+            f.declare_method(PROTECTED | NATIVE, "getPopup", GET_HEAVY);
+        }
         MANAGER => {
             f.declare_field(PRIVATE | STATIC, "look", "Ljavax/swing/LookAndFeel;");
             f.declare_field(PRIVATE | STATIC, "aux", "Ljava/util/Vector;");
@@ -94,6 +387,13 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 ("getUI", GET_UI),
                 ("getLookAndFeelDefaults", GET_DEFAULTS),
                 ("getDefaults", GET_DEFAULTS),
+                (
+                    "getBorder",
+                    "(Ljava/lang/Object;)Ljavax/swing/border/Border;",
+                ),
+                ("getColor", "(Ljava/lang/Object;)Ljava/awt/Color;"),
+                ("getIcon", "(Ljava/lang/Object;)Ljavax/swing/Icon;"),
+                ("getFont", "(Ljava/lang/Object;)Ljava/awt/Font;"),
                 ("getString", "(Ljava/lang/Object;)Ljava/lang/String;"),
                 (
                     "getString",
@@ -133,7 +433,39 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 );
             }
             f.declare_method(a, "<init>", "()V");
+            if name == MULTI {
+                f.declare_method(a, "getDefaults", GET_DEFAULTS);
+                f.declare_method(a | STATIC, "createUIs", CREATE_UIS);
+                f.declare_method(PROTECTED | NATIVE | STATIC, "uisToArray", UIS_TO_ARRAY);
+            }
+            if matches!(name, LAF | METAL) {
+                f.declare_field(PRIVATE | STATIC, "layoutStyle", super::style::STYLE_TYPE);
+                f.declare_method(a, "getLayoutStyle", super::style::GET);
+            }
+            if matches!(name, LAF | METAL | NIMBUS) {
+                f.declare_method(a, "getDisabledIcon", DISABLED_ICON);
+                if name != NIMBUS {
+                    f.declare_method(a, "getDisabledSelectedIcon", DISABLED_ICON);
+                }
+            }
             if name == LAF {
+                for (key, desc) in [
+                    (
+                        "installColors",
+                        "(Ljavax/swing/JComponent;Ljava/lang/String;Ljava/lang/String;)V",
+                    ),
+                    (
+                        "installColorsAndFont",
+                        "(Ljavax/swing/JComponent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+                    ),
+                    (
+                        "installBorder",
+                        "(Ljavax/swing/JComponent;Ljava/lang/String;)V",
+                    ),
+                    ("uninstallBorder", "(Ljavax/swing/JComponent;)V"),
+                ] {
+                    f.declare_method(a | STATIC, key, desc);
+                }
                 f.declare_field(PRIVATE, "defaults", "Ljavax/swing/UIDefaults;");
                 for key in ["initialize", "uninitialize"] {
                     f.declare_method(a, key, "()V");
@@ -156,16 +488,146 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(a, "getUI", GET_UI);
         }
         _ if name == UI || ui_parent(name).is_some() => {
+            if let Some(methods) = delegate_methods(name) {
+                f.access |= ABSTRACT;
+                for &(key, desc) in methods {
+                    f.declare_method(PUBLIC | ABSTRACT, key, desc)
+                }
+            }
             if matches!(name, UI | BUTTON_UI | LABEL_UI) {
                 f.access |= ABSTRACT;
             }
             if let Some(parent) = ui_parent(name) {
                 f.super_class = Some(parent.into());
             }
-            f.declare_method(a, "<init>", "()V");
-            if name == MULTI_BUTTON {
-                f.declare_field(PRIVATE, "uis", UI_ARRAY);
-                f.declare_method(a, "<init>", "([Ljavax/swing/plaf/ComponentUI;)V");
+            let ctor = if f.access & ABSTRACT != 0 && name != UI {
+                PROTECTED | NATIVE
+            } else {
+                a
+            };
+            f.declare_method(ctor, "<init>", "()V");
+            if name == super::combo::BASIC {
+                for &(k, d) in delegate_methods(super::combo::UI).unwrap() {
+                    f.declare_method(a, k, d);
+                }
+                for k in ["installUI", "uninstallUI"] {
+                    f.declare_method(a, k, "(Ljavax/swing/JComponent;)V");
+                }
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "createEditor",
+                    "()Ljavax/swing/ComboBoxEditor;",
+                );
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "createRenderer",
+                    "()Ljavax/swing/ListCellRenderer;",
+                );
+            }
+            if name == super::combo::METAL {
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "createEditor",
+                    "()Ljavax/swing/ComboBoxEditor;",
+                );
+            }
+            if name == super::jlist::BASIC {
+                f.declare_field(0, "handler", super::jlist::HANDLER_TYPE);
+                for &(k, d) in delegate_methods(super::jlist::TYPE_UI).unwrap() {
+                    f.declare_method(a, k, d);
+                }
+                f.declare_method(
+                    a,
+                    "getPreferredSize",
+                    "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;",
+                );
+                for k in ["installUI", "uninstallUI"] {
+                    f.declare_method(a, k, "(Ljavax/swing/JComponent;)V");
+                }
+            }
+            if name == super::scroll::BASIC {
+                super::scroll::ui(f);
+            }
+            if matches!(name, BASIC_SCROLL_BAR | METAL_SCROLL_BAR | SYNTH_SCROLL_BAR) {
+                f.declare_method(
+                    a,
+                    "getPreferredSize",
+                    "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;",
+                );
+            }
+            if name == METAL_LABEL {
+                f.declare_method(PROTECTED | NATIVE, "paintDisabledText", LABEL_DRAW);
+            }
+            if name == BASIC_ITEM {
+                f.declare_field(PROTECTED, "menuItem", "Ljavax/swing/JMenuItem;");
+                f.declare_field(
+                    PROTECTED,
+                    "menuDragMouseListener",
+                    "Ljavax/swing/event/MenuDragMouseListener;",
+                );
+                f.declare_field(PROTECTED, "oldBorderPainted", "Z");
+                for k in ["installUI", "uninstallUI"] {
+                    f.declare_method(a, k, "(Ljavax/swing/JComponent;)V");
+                }
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "createMenuDragMouseListener",
+                    CREATE_MENU_DRAG,
+                );
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "doClick",
+                    "(Ljavax/swing/MenuSelectionManager;)V",
+                );
+            }
+            if name == BASIC_LABEL {
+                label_ui(f);
+                f.declare_method(a, "installUI", "(Ljavax/swing/JComponent;)V");
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "installComponents",
+                    "(Ljavax/swing/JLabel;)V",
+                );
+            }
+            if name == "javax/swing/plaf/basic/BasicButtonUI" {
+                f.declare_field(PROTECTED, "defaultTextIconGap", "I");
+                f.declare_field(PROTECTED, "defaultTextShiftOffset", "I");
+            }
+            if name == "javax/swing/plaf/basic/BasicPopupMenuUI" {
+                f.declare_method(a, "isPopupTrigger", "(Ljava/awt/event/MouseEvent;)Z");
+            }
+            if name == POPUP_UI || multi_parent(name) == Some(POPUP_UI) {
+                for &(key, desc) in POPUP_METHODS {
+                    f.declare_method(a, key, desc);
+                }
+            }
+            if name == TEXT_DELEGATE || multi_parent(name) == Some(TEXT_DELEGATE) {
+                for &(key, desc) in TEXT_EXTRA {
+                    f.declare_method(a, key, desc);
+                }
+                if name == TEXT_DELEGATE {
+                    f.declare_method(a,"getToolTipText2D","(Ljavax/swing/text/JTextComponent;Ljava/awt/geom/Point2D;)Ljava/lang/String;");
+                }
+            }
+            if name == UI {
+                f.declare_method(a, "getBaseline", "(Ljavax/swing/JComponent;II)I");
+                f.declare_method(
+                    a,
+                    "getBaselineResizeBehavior",
+                    "(Ljavax/swing/JComponent;)Ljava/awt/Component$BaselineResizeBehavior;",
+                );
+            }
+            if name == UI || multi_parent(name).is_some() {
+                for &(key, desc) in COMPONENT_METHODS {
+                    f.declare_method(a, key, desc);
+                }
+            }
+            if let Some(parent) = multi_parent(name) {
+                for &(key, desc) in delegate_methods(parent).unwrap_or_default() {
+                    f.declare_method(a, key, desc);
+                }
+                f.declare_field(PROTECTED, "uis", DELEGATES);
+                f.declare_method(a | STATIC, "createUI", GET_UI);
                 f.declare_method(a, "getUIs", "()[Ljavax/swing/plaf/ComponentUI;");
             }
         }
@@ -173,3 +635,275 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
     }
     true
 }
+
+// Extension points for UI delegates supplied by an application. Only the
+// abstract methods belong here. The component receives the application's
+// implementation through normal virtual dispatch.
+fn delegate_methods(name: &str) -> Option<&'static [(&'static str, &'static str)]> {
+    Some(match name.strip_prefix("javax/swing/plaf/")? {
+        "ColorChooserUI" | "DesktopIconUI" | "DesktopPaneUI" | "InternalFrameUI" | "MenuBarUI"
+        | "MenuItemUI" | "PanelUI" | "PopupMenuUI" | "ProgressBarUI" | "RootPaneUI"
+        | "ScrollBarUI" | "ScrollPaneUI" | "SeparatorUI" | "SliderUI" | "SpinnerUI"
+        | "TableHeaderUI" | "TableUI" | "ToolBarUI" | "ToolTipUI" | "ViewportUI" => &[],
+        "ComboBoxUI" => &[
+            ("setPopupVisible", "(Ljavax/swing/JComboBox;Z)V"),
+            ("isPopupVisible", "(Ljavax/swing/JComboBox;)Z"),
+            ("isFocusTraversable", "(Ljavax/swing/JComboBox;)Z"),
+        ],
+        "FileChooserUI" => &[
+            (
+                "getAcceptAllFileFilter",
+                "(Ljavax/swing/JFileChooser;)Ljavax/swing/filechooser/FileFilter;",
+            ),
+            (
+                "getFileView",
+                "(Ljavax/swing/JFileChooser;)Ljavax/swing/filechooser/FileView;",
+            ),
+            (
+                "getApproveButtonText",
+                "(Ljavax/swing/JFileChooser;)Ljava/lang/String;",
+            ),
+            (
+                "getDialogTitle",
+                "(Ljavax/swing/JFileChooser;)Ljava/lang/String;",
+            ),
+            ("rescanCurrentDirectory", "(Ljavax/swing/JFileChooser;)V"),
+            (
+                "ensureFileIsVisible",
+                "(Ljavax/swing/JFileChooser;Ljava/io/File;)V",
+            ),
+        ],
+        "ListUI" => &[
+            ("locationToIndex", "(Ljavax/swing/JList;Ljava/awt/Point;)I"),
+            ("indexToLocation", "(Ljavax/swing/JList;I)Ljava/awt/Point;"),
+            (
+                "getCellBounds",
+                "(Ljavax/swing/JList;II)Ljava/awt/Rectangle;",
+            ),
+        ],
+        "OptionPaneUI" => &[
+            ("selectInitialValue", "(Ljavax/swing/JOptionPane;)V"),
+            ("containsCustomComponents", "(Ljavax/swing/JOptionPane;)Z"),
+        ],
+        "SplitPaneUI" => &[
+            ("resetToPreferredSizes", "(Ljavax/swing/JSplitPane;)V"),
+            ("setDividerLocation", "(Ljavax/swing/JSplitPane;I)V"),
+            ("getDividerLocation", "(Ljavax/swing/JSplitPane;)I"),
+            ("getMinimumDividerLocation", "(Ljavax/swing/JSplitPane;)I"),
+            ("getMaximumDividerLocation", "(Ljavax/swing/JSplitPane;)I"),
+            (
+                "finishedPaintingChildren",
+                "(Ljavax/swing/JSplitPane;Ljava/awt/Graphics;)V",
+            ),
+        ],
+        "TabbedPaneUI" => &[
+            ("tabForCoordinate", "(Ljavax/swing/JTabbedPane;II)I"),
+            (
+                "getTabBounds",
+                "(Ljavax/swing/JTabbedPane;I)Ljava/awt/Rectangle;",
+            ),
+            ("getTabRunCount", "(Ljavax/swing/JTabbedPane;)I"),
+        ],
+        "TextUI" => &[
+            (
+                "modelToView",
+                "(Ljavax/swing/text/JTextComponent;I)Ljava/awt/Rectangle;",
+            ),
+            (
+                "modelToView",
+                "(Ljavax/swing/text/JTextComponent;ILjavax/swing/text/Position$Bias;)Ljava/awt/Rectangle;",
+            ),
+            (
+                "viewToModel",
+                "(Ljavax/swing/text/JTextComponent;Ljava/awt/Point;)I",
+            ),
+            (
+                "viewToModel",
+                "(Ljavax/swing/text/JTextComponent;Ljava/awt/Point;[Ljavax/swing/text/Position$Bias;)I",
+            ),
+            (
+                "getNextVisualPositionFrom",
+                "(Ljavax/swing/text/JTextComponent;ILjavax/swing/text/Position$Bias;I[Ljavax/swing/text/Position$Bias;)I",
+            ),
+            ("damageRange", "(Ljavax/swing/text/JTextComponent;II)V"),
+            (
+                "damageRange",
+                "(Ljavax/swing/text/JTextComponent;IILjavax/swing/text/Position$Bias;Ljavax/swing/text/Position$Bias;)V",
+            ),
+            (
+                "getEditorKit",
+                "(Ljavax/swing/text/JTextComponent;)Ljavax/swing/text/EditorKit;",
+            ),
+            (
+                "getRootView",
+                "(Ljavax/swing/text/JTextComponent;)Ljavax/swing/text/View;",
+            ),
+        ],
+        "TreeUI" => &[
+            (
+                "getPathBounds",
+                "(Ljavax/swing/JTree;Ljavax/swing/tree/TreePath;)Ljava/awt/Rectangle;",
+            ),
+            (
+                "getPathForRow",
+                "(Ljavax/swing/JTree;I)Ljavax/swing/tree/TreePath;",
+            ),
+            (
+                "getRowForPath",
+                "(Ljavax/swing/JTree;Ljavax/swing/tree/TreePath;)I",
+            ),
+            ("getRowCount", "(Ljavax/swing/JTree;)I"),
+            (
+                "getClosestPathForLocation",
+                "(Ljavax/swing/JTree;II)Ljavax/swing/tree/TreePath;",
+            ),
+            ("isEditing", "(Ljavax/swing/JTree;)Z"),
+            ("stopEditing", "(Ljavax/swing/JTree;)Z"),
+            ("cancelEditing", "(Ljavax/swing/JTree;)V"),
+            (
+                "startEditingAtPath",
+                "(Ljavax/swing/JTree;Ljavax/swing/tree/TreePath;)V",
+            ),
+            (
+                "getEditingPath",
+                "(Ljavax/swing/JTree;)Ljavax/swing/tree/TreePath;",
+            ),
+        ],
+        _ => return None,
+    })
+}
+
+pub(crate) const COMPONENT_METHODS: &[(&str, &str)] = &[
+    ("installUI", "(Ljavax/swing/JComponent;)V"),
+    ("uninstallUI", "(Ljavax/swing/JComponent;)V"),
+    ("paint", "(Ljava/awt/Graphics;Ljavax/swing/JComponent;)V"),
+    ("update", "(Ljava/awt/Graphics;Ljavax/swing/JComponent;)V"),
+    (
+        "getPreferredSize",
+        "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;",
+    ),
+    (
+        "getMinimumSize",
+        "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;",
+    ),
+    (
+        "getMaximumSize",
+        "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;",
+    ),
+    ("contains", "(Ljavax/swing/JComponent;II)Z"),
+    ("getAccessibleChildrenCount", "(Ljavax/swing/JComponent;)I"),
+    (
+        "getAccessibleChild",
+        "(Ljavax/swing/JComponent;I)Ljavax/accessibility/Accessible;",
+    ),
+];
+pub(crate) const TEXT_DELEGATE: &str = "javax/swing/plaf/TextUI";
+const TEXT_EXTRA: &[(&str, &str)] = &[
+    (
+        "getToolTipText",
+        "(Ljavax/swing/text/JTextComponent;Ljava/awt/Point;)Ljava/lang/String;",
+    ),
+    (
+        "modelToView2D",
+        "(Ljavax/swing/text/JTextComponent;ILjavax/swing/text/Position$Bias;)Ljava/awt/geom/Rectangle2D;",
+    ),
+    (
+        "viewToModel2D",
+        "(Ljavax/swing/text/JTextComponent;Ljava/awt/geom/Point2D;[Ljavax/swing/text/Position$Bias;)I",
+    ),
+];
+pub(crate) const POPUP_UI: &str = "javax/swing/plaf/PopupMenuUI";
+pub(crate) const POPUP: &str = "javax/swing/Popup";
+pub(crate) const FACTORY: &str = "javax/swing/PopupFactory";
+pub(crate) const GET_FACTORY: &str = "()Ljavax/swing/PopupFactory;";
+pub(crate) const POPUP_INIT: &str = "(Ljava/awt/Component;Ljava/awt/Component;II)V";
+pub(crate) const GET_POPUP: &str =
+    "(Ljava/awt/Component;Ljava/awt/Component;II)Ljavax/swing/Popup;";
+pub(crate) const GET_HEAVY: &str =
+    "(Ljava/awt/Component;Ljava/awt/Component;IIZ)Ljavax/swing/Popup;";
+const POPUP_METHODS: &[(&str, &str)] = &[
+    (
+        "getPopup",
+        "(Ljavax/swing/JPopupMenu;II)Ljavax/swing/Popup;",
+    ),
+    ("isPopupTrigger", "(Ljava/awt/event/MouseEvent;)Z"),
+];
+pub(crate) const BASIC_SCROLL_BAR: &str = "javax/swing/plaf/basic/BasicScrollBarUI";
+pub(crate) const METAL_SCROLL_BAR: &str = "javax/swing/plaf/metal/MetalScrollBarUI";
+pub(crate) const SYNTH_SCROLL_BAR: &str = "javax/swing/plaf/synth/SynthScrollBarUI";
+pub(crate) const BASIC_LABEL: &str = "javax/swing/plaf/basic/BasicLabelUI";
+pub(crate) const METAL_LABEL: &str = "javax/swing/plaf/metal/MetalLabelUI";
+pub(crate) const LABEL_LAYOUT: &str = "(Ljavax/swing/JLabel;Ljava/awt/FontMetrics;Ljava/lang/String;Ljavax/swing/Icon;Ljava/awt/Rectangle;Ljava/awt/Rectangle;Ljava/awt/Rectangle;)Ljava/lang/String;";
+pub(crate) const LABEL_DRAW: &str =
+    "(Ljavax/swing/JLabel;Ljava/awt/Graphics;Ljava/lang/String;II)V";
+fn label_ui(f: &mut ClassFile) {
+    let access = PUBLIC | NATIVE;
+    f.declare_method(STATIC | NATIVE, "labelInputMap", MAP_FN);
+    f.declare_method(STATIC | NATIVE, "labelActionMap", LABEL_ARG);
+    for key in [
+        "installDefaults",
+        "installListeners",
+        "uninstallDefaults",
+        "uninstallComponents",
+        "uninstallListeners",
+        "installKeyboardActions",
+        "uninstallKeyboardActions",
+    ] {
+        f.declare_method(PROTECTED | NATIVE, key, "(Ljavax/swing/JLabel;)V");
+    }
+    f.interfaces
+        .push("java/beans/PropertyChangeListener".into());
+    f.declare_method(
+        access,
+        "propertyChange",
+        "(Ljava/beans/PropertyChangeEvent;)V",
+    );
+    f.declare_method(access, "uninstallUI", "(Ljavax/swing/JComponent;)V");
+    f.declare_method(PROTECTED | NATIVE, "layoutCL", LABEL_LAYOUT);
+    for name in ["paintEnabledText", "paintDisabledText"] {
+        f.declare_method(PROTECTED | NATIVE, name, LABEL_DRAW);
+    }
+    for name in ["getPreferredSize", "getMaximumSize", "getMinimumSize"] {
+        f.declare_method(
+            access,
+            name,
+            "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;",
+        );
+    }
+    f.declare_method(
+        access,
+        "paint",
+        "(Ljava/awt/Graphics;Ljavax/swing/JComponent;)V",
+    );
+    f.declare_method(access, "getBaseline", "(Ljavax/swing/JComponent;II)I");
+    f.declare_method(
+        access,
+        "getBaselineResizeBehavior",
+        "(Ljavax/swing/JComponent;)Ljava/awt/Component$BaselineResizeBehavior;",
+    );
+}
+
+pub(crate) const LABEL_ACTION: &str = "javax/swing/plaf/basic/BasicLabelUI$Actions";
+pub(crate) const MAP_FN: &str = "(Ljavax/swing/JLabel;IZ)Ljavax/swing/InputMap;";
+pub(crate) const LABEL_ARG: &str = "(Ljavax/swing/JLabel;)V";
+pub(super) fn label_action(f: &mut ClassFile) {
+    f.access = 0x20;
+    f.super_class = Some(super::action::ACTION.into());
+    f.declare_field(PRIVATE, "operation", "I");
+    f.declare_method(NATIVE, "<init>", "(Ljava/lang/String;I)V");
+    f.declare_method(
+        PUBLIC | NATIVE,
+        "actionPerformed",
+        "(Ljava/awt/event/ActionEvent;)V",
+    );
+}
+
+pub(crate) const DISABLED_ICON: &str =
+    "(Ljavax/swing/JComponent;Ljavax/swing/Icon;)Ljavax/swing/Icon;";
+
+pub(crate) const BASIC_ITEM: &str = "javax/swing/plaf/basic/BasicMenuItemUI";
+pub(crate) const MENU_DRAG: &str = "javax/swing/plaf/basic/BasicMenuItemUI$Handler";
+pub(crate) const CREATE_MENU_DRAG: &str =
+    "(Ljavax/swing/JMenuItem;)Ljavax/swing/event/MenuDragMouseListener;";
+pub(crate) const DRAG_INIT: &str =
+    "(Ljavax/swing/plaf/basic/BasicMenuItemUI;Ljavax/swing/JMenuItem;)V";

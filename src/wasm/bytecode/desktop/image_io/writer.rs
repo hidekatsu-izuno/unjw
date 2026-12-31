@@ -5,7 +5,7 @@ use super::*;
 use crate::wasm::bytecode::{collections, documents::field, imagespi::Class as Spi};
 const WRITER: Builtin = Builtin::Desktop(CodecWriter);
 
-pub(super) const ENCODE: &str = "(Ljava/awt/image/RenderedImage;Ljava/lang/String;Ljavax/imageio/stream/ImageOutputStream;Ljavax/imageio/ImageWriteParam;Ljava/lang/Object;I)Z";
+pub(super) const ENCODE: &str = "(Ljava/awt/image/RenderedImage;Ljava/lang/String;Ljavax/imageio/stream/ImageOutputStream;Ljavax/imageio/ImageWriteParam;Ljava/lang/Object;ILjavax/imageio/metadata/IIOMetadata;)Z";
 pub(super) const LOOKUP: &str = "(Ljava/lang/String;)Ljava/util/Iterator;";
 pub(super) const WRITE: &str = "(Ljavax/imageio/metadata/IIOMetadata;Ljavax/imageio/IIOImage;Ljavax/imageio/ImageWriteParam;)V";
 
@@ -123,6 +123,7 @@ pub(super) fn write<R: Read + Seek>(
         W::End,
         W::End,
     ]);
+    tiff_stream::prepare(class, l, b)?;
     b.push(W::LocalGet(3));
     // Tag 347 is optional. An empty byte array requests encoder defaults,
     // whereas null keeps each JPEG strip or tile self-contained.
@@ -173,6 +174,7 @@ pub(super) fn write<R: Read + Seek>(
     b.extend([
         W::LocalGet(5),
         W::LocalGet(gif::MODE),
+        W::LocalGet(1),
         W::Call(static_call(class, WRITER, "encode", ENCODE, l)?),
         W::I32Eqz,
         W::If(BlockType::Empty),
@@ -355,7 +357,16 @@ pub(super) fn options<R: Read + Seek>(
         W::I32Or,
         W::End,
     ]);
+    if l.classes.target_release() >= 9 {
+        b.extend([W::LocalGet(1), literal("tiff", l), W::Call(l.string_equals()),
+            W::If(BlockType::Result(ValType::I32))]);
+        tiff_stream::option(l, b);
+        b.push(W::Else);
+    }
     field(common, CODEC_FLAG, 3, b);
+    if l.classes.target_release() >= 9 {
+        b.push(W::End);
+    }
     b.extend([W::LocalGet(4), W::RefIsNull, W::I32Eqz]);
     field(common, 12, 3, b);
     b.push(W::ArrayNewFixed {

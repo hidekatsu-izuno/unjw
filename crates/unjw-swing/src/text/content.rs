@@ -82,7 +82,7 @@ pub type GapContent = TextContent<true>;
 pub type StringContent = TextContent<false>;
 pub struct TextContent<const GAP: bool> {
     data: GapVector,
-    marks: RefCell<Vec<Mark>>,
+    marks: Marks,
 }
 pub struct ContentEdit {
     offset: usize,
@@ -102,24 +102,14 @@ impl<const GAP: bool> TextContent<GAP> {
         data.replace(0, 0, &[10]);
         Self {
             data,
-            marks: RefCell::new(Vec::new()),
+            marks: Marks::default(),
         }
     }
     pub fn length(&self) -> usize {
         self.data.length()
     }
     pub fn create_position(&self, offset: usize) -> Position {
-        let mut marks = self.marks.borrow_mut();
-        if GAP {
-            for mark in marks.iter().filter_map(Weak::upgrade) {
-                if mark.get() == offset {
-                    return Position(mark);
-                }
-            }
-        }
-        let p = Rc::new(Cell::new(offset));
-        marks.push(Rc::downgrade(&p));
-        Position(p)
+        self.marks.position(offset, GAP)
     }
     pub fn get_chars(
         &self,
@@ -136,18 +126,7 @@ impl<const GAP: bool> TextContent<GAP> {
         Ok(self.get_chars(offset, len, false)?.into_owned())
     }
     fn replace(&mut self, offset: usize, remove: usize, units: &[u16]) -> Vec<(Mark, usize)> {
-        let mut saved = Vec::new();
-        self.marks.get_mut().retain(|m| {
-            let Some(p) = m.upgrade() else { return false };
-            let at = p.get();
-            if remove != 0 && (offset..=offset + remove).contains(&at) {
-                saved.push((m.clone(), at));
-                p.set(offset);
-            } else if at >= offset && at != 0 {
-                p.set(at - remove + units.len())
-            }
-            true
-        });
+        let saved = self.marks.update(offset, remove, units.len());
         self.data.replace(offset, remove, units);
         if !GAP {
             self.data.shift_gap(self.length())
@@ -212,5 +191,40 @@ impl ContentEdit {
     }
     pub fn redo<const GAP: bool>(&mut self, c: &mut TextContent<GAP>) -> bool {
         self.apply(c, true)
+    }
+}
+pub(super) type SavedPositions = Vec<(Mark, usize)>;
+#[derive(Default)]
+pub(super) struct Marks(RefCell<Vec<Mark>>);
+impl Marks {
+    pub fn position(&self, offset: usize, reuse: bool) -> Position {
+        let mut marks = self.0.borrow_mut();
+        if reuse {
+            for mark in marks.iter().filter_map(Weak::upgrade) {
+                if mark.get() == offset {
+                    return Position(mark);
+                }
+            }
+        }
+        let p = Rc::new(Cell::new(offset));
+        marks.push(Rc::downgrade(&p));
+        Position(p)
+    }
+
+    pub fn update(&mut self, offset: usize, remove: usize, insert: usize) -> SavedPositions {
+        let mut saved = Vec::new();
+        self.0.get_mut().retain(|m| {
+            let Some(p) = m.upgrade() else { return false };
+            let at = p.get();
+            if remove != 0 && (offset..=offset + remove).contains(&at) {
+                saved.push((m.clone(), at));
+                p.set(offset);
+            } else if at >= offset && at != 0 {
+                p.set(at - remove + insert)
+            }
+            true
+        });
+
+        saved
     }
 }

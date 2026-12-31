@@ -4,9 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-fixtures=(SwingRange SwingRangeEvents SwingSingleSelection SwingLists OptionalSwing
-          SwingTableTree SwingIntervals SwingSizes SwingPaths SwingResources SwingGeometry SwingButtons SwingComponents SwingThemes
-          SwingDocument SwingSegment SwingText SwingCaret SwingPositions SwingElements SwingUndo SwingCompoundEdit SwingState SwingEventList SwingEvents SwingColumns SwingUndoHooks SwingMenus SwingPropertyEvents SwingLineChanges SwingSorter SwingEnums SwingFilter SwingTableSorter SwingTableData SwingWrappedRows SwingFrame SwingTableVectors SwingTreeSelection)
+fixtures=(SwingRange SwingRangeControls SwingScrollBar SwingRangeEvents SwingSingleSelection SwingSpinner SwingNumericSpinner SwingDateSpinner SwingLists OptionalSwing
+          SwingTableTree SwingIntervals SwingSizes SwingContainerLayout SwingBox SwingLayers SwingRoot SwingMenuBar SwingMenuItem SwingMenuToggle SwingPopupItems SwingSubmenu SwingMenuListeners SwingPopupLifecycle SwingAccessibleMenu SwingMenuRoute SwingMenuKeys SwingMenuState SwingMenuMouse SwingMenuFactory SwingMenuPack SwingSpring SwingConstraints SwingSpringLayout SwingLayoutStyle SwingGroups SwingGroupGaps SwingGroupBaseline SwingListWidget SwingListGeometry SwingListRenderer SwingListEvents SwingAccessibleList SwingFieldActions SwingComboWidget SwingComboEvents SwingComboUI SwingCommandBinding SwingTextViewport SwingTabs SwingEditor SwingViewport SwingViewportLayout SwingScrollPane SwingScrollLayout SwingScrollSync SwingMetalScroll SwingAccessibleScroll SwingSizeSequence SwingContracts SwingDelegates SwingPaths SwingResources SwingBorders SwingMatte SwingRelief SwingStroke SwingTitle SwingNimbusBorder SwingFileFilter SwingFileSystem SwingImageIcon SwingGray SwingColorModel SwingColorChooser SwingGeometry SwingButtons SwingButtonText SwingButtonMargin SwingAccessibleButton SwingButtonAction SwingButtonIcons SwingButtonModel SwingButtonGroupAccess SwingButtonInit SwingAction SwingKeyStroke SwingMaps SwingMapUI SwingKeyboard SwingKeyRoute SwingRenderer SwingAccessible SwingAccessibleEvents SwingHierarchy SwingHit SwingBounds SwingVisual SwingRepaint SwingBuffers SwingImmediate SwingComponentEvents SwingAncestor SwingLabelLayout SwingLabel SwingLabelIcons SwingLabelPosition SwingBasicLabel SwingLookInstall SwingLabelKeys SwingAccessibleLabel SwingComponents SwingComponentSize SwingVisible SwingPaint SwingPreview SwingPanel SwingMulti SwingDispatch SwingPopup SwingUIHooks SwingFormatted SwingTextSettings SwingMask SwingFormatBounds SwingSpinnerWidget SwingThemes
+          SwingDocument SwingSegment SwingText SwingCaret SwingPositions SwingElements SwingUndo SwingCompoundEdit SwingState SwingEventList SwingEventStrings SwingEvents SwingColumns SwingUndoHooks SwingMenus SwingPropertyEvents SwingLineChanges SwingSorter SwingEnums SwingFilter SwingTableSorter SwingTableData SwingWrappedRows SwingFrame SwingTableVectors SwingTreeSelection)
 sources=()
 for fixture in "${fixtures[@]}"; do
     sources+=("tests/fixtures/$fixture.java")
@@ -22,8 +22,8 @@ if [[ ${1:-} == disabled ]]; then
     grep -E 'javax[./]swing[./](DefaultBoundedRangeModel|event[./]ChangeListener)' "$work/output"
     exit
 fi
-javac --release 25 -d "$work/app" tests/fixtures/SwingSelectedIndices.java
-fixtures+=(SwingSelectedIndices)
+javac --release 25 -cp "$work/app" -d "$work/app" tests/fixtures/SwingAnnotation.java tests/fixtures/SwingVerify.java tests/fixtures/SwingTransparency.java tests/fixtures/SwingGrayVariants.java tests/fixtures/SwingFileIcon.java tests/fixtures/SwingSelectedIndices.java tests/fixtures/SwingCallbacks.java
+fixtures+=(SwingAnnotation SwingSelectedIndices SwingCallbacks SwingFileIcon SwingGrayVariants SwingTransparency SwingVerify)
 # A focused run still uses the same patched reference and application JAR.
 if (( $# )); then
     for requested in "$@"; do
@@ -34,26 +34,14 @@ if (( $# )); then
     done
     fixtures=("$@")
 fi
-# Use the local implementation for the reference, including SwingUtilities
-# and its package-private dependencies. Never put it on the guest classpath.
-src=java/swing/src/main/java
-find "$src" -name '*.java' -print | LC_ALL=C sort >"$work/reference-sources"
-javac --patch-module "java.desktop=$src" -proc:none -encoding UTF-8 \
-    -d "$work/models" @"$work/reference-sources"
-while IFS= read -r -d '' file; do
-    dest="$work/models/${file#"$src"/}"
-    mkdir -p "$(dirname "$dest")"
-    cp "$file" "$dest"
-done < <(find "$src" -type f ! -name '*.java' -print0)
-javac --patch-module "java.desktop=$work/models:tests/fixtures/swing-host" \
-    -d "$work/host" tests/fixtures/swing-host/SwingHost.java
+bash tests/compile-swing-reference.sh "$work"
 failed=0
 for fixture in "${fixtures[@]}"; do
     jar cfe "$work/app.jar" "$fixture" -C "$work/app" .
     java -Djava.awt.headless=true --patch-module "java.desktop=$work/models:$work/host" \
         -cp "$work/app.jar" javax.swing.SwingHost "$fixture" >"$work/reference"
     releases=(8 25)
-    if [[ $fixture == SwingSelectedIndices ]]; then releases=(25); fi
+    if [[ $fixture == SwingAnnotation || $fixture == SwingSelectedIndices || $fixture == SwingCallbacks || $fixture == SwingFileIcon || $fixture == SwingGrayVariants || $fixture == SwingTransparency || $fixture == SwingVerify ]]; then releases=(25); fi
     for release in "${releases[@]}"; do
         if "$cli" run --java-version "$release" "$work/app.jar" >"$work/guest" &&
             diff -u "$work/reference" "$work/guest"; then

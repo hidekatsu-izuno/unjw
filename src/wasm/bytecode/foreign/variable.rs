@@ -326,7 +326,10 @@ fn make<R: Read + Seek>(
     }
     throw(Builtin::IllegalArgumentException, l, c);
     c.push(W::End);
-    let cache = l.global(Slot::Ref(objects));
+    let cache = l.builtin_global(
+        "java/lang/foreign/ValueLayout/rootVarHandles",
+        Slot::Ref(objects),
+    );
     c.extend([
         W::LocalGet(CACHE_INDEX),
         W::If(BlockType::Empty),

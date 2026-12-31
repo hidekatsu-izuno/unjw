@@ -21,11 +21,11 @@ for path in directory.glob("*.tif"):
             continue
         extra = 2 if order == "3" else 0
     data = path.read_bytes()
-    assert data[:4] == b"II*\x00", path
-    start, = struct.unpack_from("<I", data, 4)
-    count, = struct.unpack_from("<H", data, start)
-    tags = {tag: (ty, n, value) for tag, ty, n, value in
-            struct.iter_unpack("<HHII", data[start+2:start+2+12*count])}
+    assert data[:4] == b"MM\x00*", path
+    start, = struct.unpack_from(">I", data, 4)
+    count, = struct.unpack_from(">H", data, start)
+    tags = {tag: (ty, n, value >> 16 if ty == 3 and n == 1 else value) for tag, ty, n, value in
+            struct.iter_unpack(">HHII", data[start+2:start+2+12*count])}
     assert tags[258] == (3, 2, depth * 0x10001), path
     assert tags[277] == (3, 1, 2) and tags[262] == (3, 1, 1), path
     assert tags[338] == (3, 1, extra), path
@@ -82,7 +82,7 @@ for java in "$@"; do
         continue
     fi
     (cd "$ref"; "$java" -Djava.awt.headless=true -jar "$work/$probe.jar") >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$runtime::." "$work/app.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     "$java" -Djava.awt.headless=true -jar "$work/$probe.jar" "$runtime/image1.tif" "$runtime/image2.tif" >"$work/expected"
@@ -96,14 +96,14 @@ for java in "$@"; do
     diff -u "$work/expected" "$work/actual"
     lazy=(Deflate.tif TileDeflate.tif TilePalette4.tif TileTables.tif Damaged.tif)
     (cd "$ref"; "$java" -Djava.awt.headless=true -jar "$work/lazy.jar" "${lazy[@]}") >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/lazy.jar" -o "$work/lazy.wasm"
+    "$cli" wasm --java-version "$version" "$work/lazy.jar" -o "$work/lazy.wasm"
     "$cli" run --allow-dir "$ref::." "$work/lazy.wasm" -- "${lazy[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS ImageTiffLazyProbe (Java $version)"
     modes=(Raw LZW ZLib Deflate PackBits TileRaw TileLZW TileZLib TileDeflate TilePackBits JPEG TileJPEG Shared TileShared RLE T4 T6 TileRLE TileT4 TileT6)
     mkdir "$ref/write" "$runtime/write"
     (cd "$ref/write"; "$java" -Djava.awt.headless=true -jar "$work/writer.jar" "${modes[@]}") >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/writer.jar" -o "$work/writer.wasm"
+    "$cli" wasm --java-version "$version" "$work/writer.jar" -o "$work/writer.wasm"
     "$cli" run --allow-dir "$runtime/write::." "$work/writer.wasm" -- "${modes[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     for dir in "$ref" "$runtime"; do
@@ -117,7 +117,7 @@ for java in "$@"; do
     echo "PASS $probe (Java $version)"
     for suite in bands gray; do
         (cd "$ref"; "$java" -Djava.awt.headless=true -jar "$work/$suite.jar") >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/$suite.jar" -o "$work/$suite.wasm"
+        "$cli" wasm --java-version "$version" "$work/$suite.jar" -o "$work/$suite.wasm"
         "$cli" run --allow-dir "$runtime::." "$work/$suite.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         (cd "$runtime"; "$java" -Djava.awt.headless=true -jar "$work/$suite.jar" check) >"$work/actual"
@@ -134,7 +134,7 @@ for java in "$@"; do
     files=("${palettes[@]/%/.tif}")
     (cd "$ref"; "$java" -Djava.awt.headless=true -cp "$work/reference" TiffStripWriter "${palettes[@]}")
     for file in "${files[@]}"; do cp "$ref/$file" "$runtime/$file"; done
-    "$cli" compile --java-version "$version" "$work/palette.jar" -o "$work/palette.wasm"
+    "$cli" wasm --java-version "$version" "$work/palette.jar" -o "$work/palette.wasm"
     (cd "$ref"; "$java" -Djava.awt.headless=true -jar "$work/palette.jar" "${files[@]}") >"$work/expected"
     "$cli" run --allow-dir "$runtime::." "$work/palette.wasm" -- "${files[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
@@ -146,7 +146,7 @@ for java in "$@"; do
     inputs=(type2-0123.tif type3-0123.tif type3-0123-tile.tif type3-3012.tif
             Palette1.tif Palette2.tif TilePalette4.tif TilePalette8.tif)
     (cd "$ref"; "$java" -Djava.awt.headless=true -jar "$work/dest.jar" "${inputs[@]}") >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/dest.jar" -o "$work/dest.wasm"
+    "$cli" wasm --java-version "$version" "$work/dest.jar" -o "$work/dest.wasm"
     "$cli" run --allow-dir "$ref::." "$work/dest.wasm" -- "${inputs[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS ImageTiffDestinationProbe (Java $version)"

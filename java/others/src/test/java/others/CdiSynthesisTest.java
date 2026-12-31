@@ -36,7 +36,7 @@ public class CdiSynthesisTest {
             assertEquals(Log.class, params.get("type", Class.class));
             assertArrayEquals(new Class<?>[]{Log.class}, params.get("types", Class[].class));
             assertEquals("east", params.get("label", Label.class).value());
-            assertEquals("east", params.get("tags", Annotation[].class)[0] instanceof Label l ? l.value() : "");
+            assertEquals("east", assertInstanceOf(Label.class, params.get("tags", Annotation[].class)[0]).value());
             log.entries.add("created");
             return new Message(params.get("text", String.class), log);
         }
@@ -71,6 +71,32 @@ public class CdiSynthesisTest {
         }
     }
 
+    // Wrap the callbacks so the log records both Weld dispatch and application handling.
+    public static class TracedCreator implements SyntheticBeanCreator<Message> {
+        private final SyntheticBeanCreator<Message> delegate = new Creator();
+        public Message create(Instance<Object> instances, Parameters params) {
+            var message = delegate.create(instances, params);
+            message.log.entries.add("published");
+            return message;
+        }
+    }
+
+    public static class TracedObserver implements SyntheticObserver<Message> {
+        private final SyntheticObserver<Message> delegate = new Recorder();
+        public void observe(EventContext<Message> context, Parameters params) throws Exception {
+            context.getEvent().log.entries.add("observing");
+            delegate.observe(context, params);
+        }
+    }
+
+    public static class TracedDisposer implements SyntheticBeanDisposer<Message> {
+        private final SyntheticBeanDisposer<Message> delegate = new Disposer();
+        public void dispose(Message value, Instance<Object> instances, Parameters params) {
+            delegate.dispose(value, instances, params);
+            value.log.entries.add("released");
+        }
+    }
+
     public static class Register implements BuildCompatibleExtension {
         @Synthesis
         public void register(SyntheticComponents components, Types types) {
@@ -84,7 +110,7 @@ public class CdiSynthesisTest {
                     .alternative(false).name("notification")
                     .withParam("text", "hello").withParam("type", log).withParam("types", classes)
                     .withParam("label", live).withParam("tags", new AnnotationInfo[]{label})
-                    .createWith(Creator.class).disposeWith(Disposer.class);
+                    .createWith(TracedCreator.class).disposeWith(TracedDisposer.class);
             components.<Message>addObserver(message)
                     .declaringClass(log).qualifier(live).priority(42).async(false)
                     .transactionPhase(TransactionPhase.IN_PROGRESS)
@@ -97,12 +123,12 @@ public class CdiSynthesisTest {
                     .withParam("type", log).withParam("types", classes)
                     .withParam("label", label).withParam("live", live)
                     .withParam("tags", new AnnotationInfo[]{label}).withParam("liveTags", new Label[]{live})
-                    .observeWith(Recorder.class);
+                    .observeWith(TracedObserver.class);
         }
     }
 
     @Test void qualifiedEventReachesObserverBeforeDisposal() {
-        var extension = new LiteExtensionTranslator(List.of(Register.class), getClass().getClassLoader());
+        var extension = new LiteExtensionTranslator(Set.of(Register.class), getClass().getClassLoader());
         try (var deployment = new CdiDeployment(extension, Log.class)) {
             var manager = deployment.manager;
             assertEquals(1, manager.getBeans("notification").size());
@@ -113,11 +139,11 @@ public class CdiSynthesisTest {
             Message value = east.get();
             assertEquals("hello", value.text);
             manager.getEvent().fire(value);
-            assertEquals(List.of("created"), value.log.entries);
+            assertEquals(List.of("created", "published"), value.log.entries);
             manager.getEvent().select(Message.class, label).fire(value);
-            assertEquals(List.of("created", "hello:2:7:0.25"), value.log.entries);
+            assertEquals(List.of("created", "published", "observing", "hello:2:7:0.25"), value.log.entries);
             east.destroy(value);
-            assertEquals(List.of("created", "hello:2:7:0.25", "disposed:hello"), value.log.entries);
+            assertEquals(List.of("created", "published", "observing", "hello:2:7:0.25", "disposed:hello", "released"), value.log.entries);
         }
     }
 }

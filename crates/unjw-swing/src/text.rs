@@ -1,12 +1,17 @@
-pub mod view;
-pub mod html;
-pub mod rtf;
+pub mod components;
+pub mod content;
+pub mod document;
 pub mod editor;
 pub mod formatter;
-pub mod styled;
+pub mod grid;
+pub mod html;
+pub mod rtf;
+pub mod scrolling;
 pub mod style;
-pub mod content;
-pub mod components;
+pub mod styled;
+pub mod tabs;
+pub mod view;
+pub mod zones;
 use super::EventListenerList;
 
 pub trait UndoableEdit<T> {
@@ -89,7 +94,7 @@ impl<E> UndoManager<E> {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DocumentEvent {
     Insert(usize, usize),
     Remove(usize, usize),
@@ -98,34 +103,51 @@ pub enum DocumentEvent {
 pub struct BadLocation(pub usize);
 
 struct Edit {
+    positions: std::cell::RefCell<content::SavedPositions>,
     offset: usize,
     units: Vec<u16>,
     insert: bool,
 }
 struct Content {
+    marks: content::Marks,
     units: Vec<u16>,
     events: EventListenerList<DocumentEvent>,
+    caret_updates: EventListenerList<(DocumentEvent, usize, bool)>,
 }
 impl Edit {
-    fn apply(&self, content: &mut Content, insert: bool) {
+    fn apply(&self, content: &mut Content, insert: bool, replay: bool) {
         let n = self.units.len();
         if insert {
+            content.marks.update(self.offset, 0, n);
+            for (mark, at) in self.positions.borrow_mut().drain(..) {
+                if let Some(m) = mark.upgrade() {
+                    m.set(at)
+                }
+            }
             content
                 .units
                 .splice(self.offset..self.offset, self.units.iter().copied());
-            content.events.fire(DocumentEvent::Insert(self.offset, n));
         } else {
+            *self.positions.borrow_mut() = content.marks.update(self.offset, n, 0);
             content.units.drain(self.offset..self.offset + n);
-            content.events.fire(DocumentEvent::Remove(self.offset, n));
         }
+        let event = if insert {
+            DocumentEvent::Insert(self.offset, n)
+        } else {
+            DocumentEvent::Remove(self.offset, n)
+        };
+        content.events.fire(event);
+        content
+            .caret_updates
+            .fire((event, content.units.len(), replay));
     }
 }
 impl UndoableEdit<Content> for Edit {
     fn undo(&self, c: &mut Content) {
-        self.apply(c, !self.insert);
+        self.apply(c, !self.insert, true);
     }
     fn redo(&self, c: &mut Content) {
-        self.apply(c, self.insert);
+        self.apply(c, self.insert, true);
     }
 }
 
@@ -134,16 +156,20 @@ pub struct PlainDocument {
     content: Content,
     history: UndoManager<Edit>,
     pub filter_newlines: bool,
+    pub tab_size: Option<i32>,
 }
 impl Default for PlainDocument {
     fn default() -> Self {
         Self {
             content: Content {
+                marks: Default::default(),
                 units: vec![],
                 events: Default::default(),
+                caret_updates: Default::default(),
             },
             history: Default::default(),
             filter_newlines: false,
+            tab_size: Some(8),
         }
     }
 }
@@ -178,6 +204,7 @@ impl PlainDocument {
             }
         }
         self.apply(Edit {
+            positions: Default::default(),
             offset,
             units,
             insert: true,
@@ -195,6 +222,7 @@ impl PlainDocument {
             .ok_or(BadLocation(offset))?
             .to_vec();
         self.apply(Edit {
+            positions: Default::default(),
             offset,
             units,
             insert: false,
@@ -202,7 +230,7 @@ impl PlainDocument {
         Ok(())
     }
     fn apply(&mut self, edit: Edit) {
-        edit.redo(&mut self.content);
+        edit.apply(&mut self.content, edit.insert, false);
         self.history.add(edit);
     }
     pub fn undo(&mut self) -> bool {
@@ -461,3 +489,12 @@ pub fn history_window(size: i32, cursor: i32, limit: i32) -> (i32, i32) {
     let first = history_start(size, cursor.max(0) as usize, n);
     (first as i32, (first + n) as i32)
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StateInvariantError(pub String);
+impl std::fmt::Display for StateInvariantError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for StateInvariantError {}

@@ -19,6 +19,8 @@ class ExecutorFactoryTest {
             Future<String> name = pool.submit(() -> Thread.currentThread().getName());
             assertEquals("scheduled-1", name.get(10, SECONDS));
             ScheduledFuture<?> later = pool.schedule(() -> {}, 1, DAYS);
+            assertSame(later, InvocationEvidence.observed(ScheduledFuture.class, later));
+            assertTrue(later.getDelay(HOURS) > 0);
             assertTrue(later.cancel(false));
             assertThrows(CancellationException.class, later::get);
             assertEquals(1, created.get());

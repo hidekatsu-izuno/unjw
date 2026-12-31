@@ -8,6 +8,7 @@ pub(super) mod fork_join;
 pub(in crate::wasm::bytecode) mod fork_queue;
 mod fork_task;
 mod lifecycle;
+mod per_task;
 mod scheduled;
 
 use std::io::{Read, Seek};
@@ -97,6 +98,8 @@ pub(in crate::wasm::bytecode) enum Kind {
     AdaptedCallable,
     Pool,
     Worker,
+    PerTaskPool,
+    PerTaskRunner,
     Handler,
     Abort,
     CallerRuns,
@@ -149,6 +152,8 @@ pub(in crate::wasm::bytecode) fn signature(
 impl Kind {
     pub(super) fn name(self) -> &'static str {
         match self {
+            PerTaskPool => "unjw/internal/ThreadPerTaskExecutor",
+            PerTaskRunner => "unjw/internal/ThreadPerTaskRunner",
             ForkPool => "java/util/concurrent/ForkJoinPool",
             ForkFactory => "java/util/concurrent/ForkJoinPool$ForkJoinWorkerThreadFactory",
             ManagedBlocker => "java/util/concurrent/ForkJoinPool$ManagedBlocker",
@@ -197,7 +202,7 @@ impl Kind {
         match self {
             ForkThread => Builtin::Thread,
             SubmittedTask | RecursiveTask | RecursiveAction | CountedCompleter => builtin(ForkTask),
-            Pool | ForkPool => Builtin::Concurrent(Class::AbstractExecutorService),
+            Pool | ForkPool | PerTaskPool => Builtin::Concurrent(Class::AbstractExecutorService),
             DelegatedScheduled | FinalizableSingle | AutoShutdownSingle => builtin(Delegated),
             ScheduledPool => builtin(Pool),
             ScheduledTask => super::future_task::TASK,
@@ -214,7 +219,8 @@ impl Kind {
             | AdaptedCallable => FINAL,
             ForkFactory | ManagedBlocker | Handler | ScheduledService | ScheduledFuture
             | RunnableScheduled => PUBLIC | ABSTRACT | INTERFACE,
-            Worker | ScheduledTask | AutoShutdownAction | ForkSubmission | ForkTimeout => FINAL,
+            Worker | PerTaskPool | PerTaskRunner | ScheduledTask | AutoShutdownAction
+            | ForkSubmission | ForkTimeout => FINAL,
             Delegated | DelegatedScheduled | FinalizableSingle | AutoShutdownSingle
             | DelayedWorkQueue => 0,
             _ => PUBLIC,
@@ -229,7 +235,9 @@ impl Kind {
             SubmittedTask => &[super::executor::RUNNABLE_FUTURE],
             TaskComputation => &[Builtin::Sam(sam::CALLABLE), Builtin::Sam(sam::RUNNABLE)],
             AdaptedCallable => &[Builtin::Sam(sam::CALLABLE)],
-            Worker | AutoShutdownAction | ForkSubmission | ForkTimeout => &[Builtin::Sam(sam::RUNNABLE)],
+            Worker | PerTaskRunner | AutoShutdownAction | ForkSubmission | ForkTimeout => {
+                &[Builtin::Sam(sam::RUNNABLE)]
+            }
             Delegated | ScheduledService => &[super::executor::EXECUTOR_SERVICE],
             ScheduledFuture => &[
                 Builtin::Concurrent(Class::Delayed),
@@ -255,8 +263,9 @@ impl Kind {
         match self {
             ForkPool => fork_join::FIELDS,
             ForkSubmission => &[PAYLOAD; 5],
-            ForkTimeout => &[PAYLOAD; 2],
-            ForkThread => &[PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, ValType::I32],
+            PerTaskPool => &[ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD],
+            PerTaskRunner | ForkTimeout => &[PAYLOAD; 2],
+            ForkThread => &[PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD],
             ForkAdapter | TaskComputation | AdaptedCallable => &[PAYLOAD],
             RecursiveTask => &[PAYLOAD],
             CountedCompleter => &[PAYLOAD, ValType::I32],
@@ -292,6 +301,11 @@ pub(super) enum Method {
     Init(bool, bool),
     Factory { cached: bool, supplied: bool },
     PerTask(bool),
+    StartTask,
+    RunTask,
+    TrackTask(bool),
+    StopTasks(bool),
+    AwaitTasks,
     Reject(Kind),
     PolicyInit,
     Execute,
@@ -328,7 +342,12 @@ pub(super) enum Method {
 impl Method {
     pub(super) fn since(self) -> u16 {
         match self {
-            Self::PerTask(_) => 21,
+            Self::PerTask(_)
+            | Self::StartTask
+            | Self::RunTask
+            | Self::TrackTask(_)
+            | Self::StopTasks(_)
+            | Self::AwaitTasks => 21,
             Self::Fork(method) => method.since(),
             Self::Queue(fork_queue::Method::WorkerSubmission) => 9,
             Self::Task(method) => method.since(),
@@ -366,6 +385,12 @@ impl Method {
         (Class::Executors, "newCachedThreadPool", NEW_CACHED | NEW_CACHED_FACTORY) => Self::Factory { cached: true, supplied: descriptor == NEW_CACHED_FACTORY },
         (Class::Pool(Pool), "<init>", INIT | INIT_FACTORY | INIT_HANDLER | INIT_COMPLETE) =>
             Self::Init(matches!(descriptor, INIT_FACTORY | INIT_COMPLETE), matches!(descriptor, INIT_HANDLER | INIT_COMPLETE)),
+        (Class::Pool(PerTaskPool), "execute", EXECUTE) => Self::StartTask,
+        (Class::Pool(PerTaskRunner), "run", "()V") => Self::RunTask,
+        (Class::Pool(PerTaskPool), "register" | "finish", "(Ljava/lang/Thread;)V") => Self::TrackTask(name == "register"),
+        (Class::Pool(PerTaskPool), "shutdown", "()V") => Self::StopTasks(false),
+        (Class::Pool(PerTaskPool), "shutdownNow", "()Ljava/util/List;") => Self::StopTasks(true),
+        (Class::Pool(PerTaskPool), "awaitTermination", WAIT) => Self::AwaitTasks,
         (Class::Pool(Pool), "execute", EXECUTE) => Self::Execute,
         (Class::Pool(Pool), "addWorker", ADD_WORKER) => Self::AddWorker,
         (Class::Pool(Pool), "tryTerminate", "()V") => Self::TryTerminate,
@@ -375,8 +400,8 @@ impl Method {
         (Class::Pool(Worker), "run", "()V") => Self::Work,
         (Class::Pool(Pool | ScheduledPool), "shutdown", "()V") => Self::Shutdown(false),
         (Class::Pool(Pool | ScheduledPool), "shutdownNow", "()Ljava/util/List;") => Self::Shutdown(true),
-        (Class::Pool(Pool), "isShutdown", "()Z") => Self::ShutdownState(false),
-        (Class::Pool(Pool), "isTerminated", "()Z") => Self::ShutdownState(true),
+        (Class::Pool(Pool | PerTaskPool), "isShutdown", "()Z") => Self::ShutdownState(false),
+        (Class::Pool(Pool | PerTaskPool), "isTerminated", "()Z") => Self::ShutdownState(true),
         (Class::Pool(Pool), "isTerminating", "()Z") => Self::Terminating,
         (Class::Pool(Pool), "awaitTermination", WAIT) => Self::Await,
         (Class::Pool(Pool), "getPoolSize", "()I") => Self::PoolSize,
@@ -444,6 +469,7 @@ impl Method {
             | Self::Purge
             | Self::TaskCount
             | Self::Set(_) => Some(LOCK),
+            Self::TrackTask(_) | Self::StopTasks(_) | Self::AwaitTasks => Some(per_task::MONITOR),
             Self::Scheduled(method) => method.lock(),
             _ => None,
         }
@@ -461,7 +487,7 @@ impl Method {
             Self::Counted(method) => method.emit(class, linker, code),
             Self::Queue(method) => method.emit(class, linker, code),
             Self::Init(factory, handler) => init(class, factory, handler, linker, code),
-            Self::Factory { cached, supplied } => factory(cached, supplied, false, linker, code),
+            Self::Factory { cached, supplied } => factory(cached, supplied, linker, code),
             Self::PerTask(virtual_threads) => {
                 let mut locals = Vec::new();
                 if virtual_threads {
@@ -486,9 +512,8 @@ impl Method {
                     locals.push(PAYLOAD);
                 }
                 nonnull(0, linker, code);
-                // A direct handoff queue and zero keep-alive retire each worker
-                // immediately after its task. Hide pool configuration from callers.
-                locals.extend(factory(true, true, true, linker, code)?);
+                per_task::create(class, linker, code)?;
+                locals.push(PAYLOAD);
                 code.push(W::StructNew(linker.builtin_instance(builtin(Delegated))));
                 Ok(locals)
             }
@@ -501,7 +526,14 @@ impl Method {
             Self::EnsurePrestart => execute::ensure_prestart(class, linker, code),
             Self::WorkerExit => lifecycle::worker_exit(class, linker, code),
             Self::Shutdown(stop) => lifecycle::shutdown(class, stop, linker, code),
-            Self::Await => lifecycle::await_termination(class, linker, code),
+            Self::StartTask => per_task::execute(class, linker, code),
+            Self::RunTask => per_task::run(class, linker, code),
+            Self::TrackTask(register) => per_task::track(class, register, linker, code),
+            Self::StopTasks(now) => per_task::shutdown(class, now, linker, code),
+            Self::AwaitTasks => {
+                lifecycle::await_termination(class, per_task::MONITOR, linker, code)
+            }
+            Self::Await => lifecycle::await_termination(class, LOCK, linker, code),
             Self::CoreTimeout => lifecycle::core_timeout(class, linker, code),
             Self::KeepAlive(write) => lifecycle::keep_alive(class, write, linker, code),
             Self::Prestart(all) => configuration::prestart(class, all, linker, code),
@@ -663,7 +695,6 @@ fn init<R: Read + Seek>(
 fn factory<R: Read + Seek>(
     cached: bool,
     has_factory: bool,
-    per_task: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
@@ -697,7 +728,7 @@ fn factory<R: Read + Seek>(
         } else {
             W::LocalGet(0)
         },
-        W::I64Const(if cached && !per_task { 60 } else { 0 }),
+        W::I64Const(if cached { 60 } else { 0 }),
         W::Call(linker.initialize(unit.owner)),
         W::GlobalGet(unit.index),
         W::StructNewDefault(queue),

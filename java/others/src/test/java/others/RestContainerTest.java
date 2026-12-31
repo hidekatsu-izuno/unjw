@@ -154,8 +154,14 @@ class RestContainerTest {
 
     @Test
     void genericEntityPreservesTheElementType() {
-        GenericEntity<List<String>> entity = new GenericEntity<List<String>>(List.of("sample")) {};
-        GenericType<List<String>> type = new GenericType<List<String>>() {};
+        class Names extends GenericEntity<List<String>> {
+            Names(List<String> names) { super(names); }
+        }
+        class NameType extends GenericType<List<String>> {
+            NameType() { super(); }
+        }
+        GenericEntity<List<String>> entity = new Names(List.of("sample"));
+        GenericType<List<String>> type = new NameType();
         assertEquals(type.getType(), entity.getType());
         assertTrue(type.toString().contains("java.lang.String"));
         assertTrue(entity.toString().contains("sample"));

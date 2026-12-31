@@ -1432,14 +1432,19 @@ impl Method {
                     &mut code,
                     &mut locals,
                 );
-                layout.path_units(0, &mut code);
-                layout.path_units(1, &mut code);
-                code.extend([
-                    W::I32Const(operation),
-                    W::Call(linker.import(Import::NioPathNumber)),
-                ]);
                 if equality {
-                    code.push(W::I32Eqz);
+                    // UnixPath stores normalized, valid Unicode. Equality needs
+                    // neither the UTF-8 ordering nor a round trip to the host.
+                    code.extend(field(layout.path, 0, 0));
+                    code.extend(field(layout.path, 1, 0));
+                    code.push(W::Call(linker.string_equals()));
+                } else {
+                    layout.path_units(0, &mut code);
+                    layout.path_units(1, &mut code);
+                    code.extend([
+                        W::I32Const(operation),
+                        W::Call(linker.import(Import::NioPathNumber)),
+                    ]);
                 }
             }
             Self::Iter => {

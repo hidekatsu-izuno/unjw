@@ -100,7 +100,9 @@ PYTHON
         # provider is order-dependent or traverses unrelated properties.
         case "$main" in
             ValidationMappingMessagePolicyProbe)
-                "${UNJW_CLI:-target/debug/unjw}" run --java-version "$version" "$work/app.jar" -- '+ 7' ;;
+                local template='${validatedValue + 7}/${validatedValue-2}/${ validatedValue * 3 }/${validatedValue + 9223372036854775807}/${validatedValue + }/{value}/${ validatedValue }'
+                "$java" -cp "$deps:$work/app.jar" "$entry" "$template" >> "$work/expected"
+                "${UNJW_CLI:-target/debug/unjw}" run --java-version "$version" "$work/app.jar" -- "$template" >> "$work/actual" ;;
             ValidationMappingTextProbe|ValidationMappingScalarsProbe|ValidationMappingFiniteProbe|ValidationMappingEnumsProbe|ValidationMappingFloatingProbe|ValidationMappingArraysProbe|ValidationMappingClassesProbe|ValidationMappingOverridesProbe|ValidationMappingLimitsProbe|ValidationMappingDecimalsProbe|ValidationMappingNestedProbe|ValidationMappingPatternOverridesProbe|ValidationConfigurationStateProbe|ValidationStreamProbe|ValidationMappingProbe|ValidationMappingCallProbe|ValidationMappingDefinitionProbe|ValidationMappingCombinedProbe|ValidationMappingExecutableSelectionProbe|ValidationMappingVariantsProbe|ValidationTraversalProbe|ValidationTargetProbe|ValidationForwardProbe|ValidationRuntimeExtractorProbe|ValidationStandardExtractorProbe)
                 "${UNJW_CLI:-target/debug/unjw}" run --java-version "$version" "$work/app.jar" -- spec ;;
         esac

@@ -261,3 +261,41 @@ pub fn default_column_name(mut index: usize) -> String {
     }
     letters.into_iter().rev().collect()
 }
+
+pub trait AbstractTableModel<T>: crate::table_view::TableModel<T> {
+    fn listeners(&self) -> &EventListenerList<TableModelEvent>;
+    fn fire_table_changed(&self, event: TableModelEvent) {
+        self.listeners().fire(event)
+    }
+    fn fire_table_structure_changed(&self) {
+        self.fire_table_changed(TableModelEvent::Structure)
+    }
+    fn fire_table_rows_inserted(&self, first: usize, last: usize) {
+        self.fire_table_changed(TableModelEvent::Insert(first, last))
+    }
+    fn fire_table_rows_deleted(&self, first: usize, last: usize) {
+        self.fire_table_changed(TableModelEvent::Delete(first, last))
+    }
+    fn fire_table_rows_updated(&self, first: usize, last: usize) {
+        self.fire_table_changed(TableModelEvent::Update {
+            first,
+            last,
+            column: None,
+        })
+    }
+    fn fire_table_cell_updated(&self, row: usize, column: usize) {
+        self.fire_table_changed(TableModelEvent::Update {
+            first: row,
+            last: row,
+            column: Some(column),
+        })
+    }
+    fn fire_table_data_changed(&self) {
+        self.fire_table_rows_updated(0, i32::MAX as usize)
+    }
+}
+impl<T> AbstractTableModel<T> for DefaultTableModel<T> {
+    fn listeners(&self) -> &EventListenerList<TableModelEvent> {
+        &self.events
+    }
+}

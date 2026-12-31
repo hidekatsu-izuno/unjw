@@ -1,0 +1,48 @@
+E		javax_imageio_bmp_1.0	2	0	0	null
+E	javax_imageio_bmp_1.0	ImageDescriptor	0	0	0	null
+A	ImageDescriptor	bmpVersion	1	0	true	null	null	null		null
+A	ImageDescriptor	width	14	2	true	null	0	65535		null
+A	ImageDescriptor	height	14	2	true	null	1	65535		null
+A	ImageDescriptor	bitsPerPixel	14	2	true	null	1	65535		null
+A	ImageDescriptor	compression	1	2	false	null	null	null		null
+A	ImageDescriptor	imageSize	14	2	true	null	1	65535		null
+E	javax_imageio_bmp_1.0	PixelsPerMeter	0	0	0	Resolution in pixels per unit distance
+A	PixelsPerMeter	X	14	2	false	null	1	65535		null
+A	PixelsPerMeter	Y	14	2	false	null	1	65535		null
+E	javax_imageio_bmp_1.0	ColorsUsed	0	0	0	Number of color indexes in the color table actually used
+A	ColorsUsed	value	14	2	true	null	0	65535		null
+E	javax_imageio_bmp_1.0	ColorsImportant	0	0	0	Number of color indexes considered important for display
+A	ColorsImportant	value	14	2	false	null	0	65535		null
+E	javax_imageio_bmp_1.0	BI_BITFIELDS_Mask	0	0	0	null
+A	BI_BITFIELDS_Mask	red	14	2	false	null	0	65535		null
+A	BI_BITFIELDS_Mask	green	14	2	false	null	0	65535		null
+A	BI_BITFIELDS_Mask	blue	14	2	false	null	0	65535		null
+E	javax_imageio_bmp_1.0	ColorSpace	0	0	0	null
+A	ColorSpace	value	14	2	false	null	0	65535		null
+E	javax_imageio_bmp_1.0	LCS_CALIBRATED_RGB	0	0	0	null
+A	LCS_CALIBRATED_RGB	redX	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	redY	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	redZ	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	greenX	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	greenY	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	greenZ	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	blueX	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	blueY	14	4	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB	blueZ	14	4	false	null	0	65535		null
+E	javax_imageio_bmp_1.0	LCS_CALIBRATED_RGB_GAMMA	0	0	0	null
+A	LCS_CALIBRATED_RGB_GAMMA	red	14	2	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB_GAMMA	green	14	2	false	null	0	65535		null
+A	LCS_CALIBRATED_RGB_GAMMA	blue	14	2	false	null	0	65535		null
+E	javax_imageio_bmp_1.0	Intent	0	0	0	Rendering intent
+A	Intent	value	14	2	false	null	0	65535		null
+E	javax_imageio_bmp_1.0	Palette	5	2	256	The color palette
+A	Palette	sizeOfPalette	1	2	true	null	null	null		null
+A	Palette	sortFlag	16	1	true	null	null	null	TRUE|FALSE	null
+E	Palette	PaletteEntry	0	0	0	null
+A	PaletteEntry	index	14	2	true	null	0	255		null
+A	PaletteEntry	red	14	2	true	null	0	255		null
+A	PaletteEntry	green	14	2	true	null	0	255		null
+A	PaletteEntry	blue	14	2	true	null	0	255		null
+E	javax_imageio_bmp_1.0	CommentExtensions	5	1	2147483647	null
+E	CommentExtensions	CommentExtension	0	0	0	null
+A	CommentExtension	value	1	0	true	null	null	null		null

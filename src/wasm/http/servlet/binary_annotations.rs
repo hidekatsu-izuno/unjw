@@ -42,6 +42,10 @@ pub(super) fn scan<R: Read + Seek>(
     namespace: JakartaNamespace<'_>,
     generated: &mut std::collections::BTreeMap<String, Vec<u8>>,
 ) -> crate::wasm::Result<DeploymentAnnotations> {
+    // A direct implementation or annotation must reference the server API.
+    // A match is only a scan hint. Resolve actual types in the SCI hierarchy
+    // pass, including indirect implementations and the legacy namespace.
+    let websocket = memchr::memmem::Finder::new(b"/websocket/server/");
     let mut rest = rest::Resources::default();
     let mut deployment = DeploymentAnnotations::default();
     let (mut servlets, mut filters, mut listeners) =
@@ -50,6 +54,9 @@ pub(super) fn scan<R: Read + Seek>(
         for entry in entries {
             let result = (|| -> Result<()> {
                 let bytes = archive.read_entry(unit, entry)?;
+                if !deployment.websocket_candidates && websocket.find(&bytes).is_some() {
+                    deployment.websocket_candidates = true;
+                }
                 let mut members = Vec::new();
                 let annotations = declarations_with_members(
                     &bytes,

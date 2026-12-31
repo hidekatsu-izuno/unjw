@@ -140,6 +140,9 @@ use wasmtime::{
 
 #[derive(Default)]
 pub(super) struct Runtime {
+    // Late class and proxy images share the entry image's dispositions.
+    // Only the standalone command host enables OS delivery.
+    pub(super) signals: super::signals::Signals,
     pub(super) telemetry: Option<super::otlp::Sender>,
     #[cfg(feature = "compiler")]
     pub(super) display: Option<std::sync::Arc<super::browser::Display>>,
@@ -165,6 +168,12 @@ pub(super) struct Runtime {
     pub(super) processes: process::Capabilities,
     #[cfg(feature = "native-access")]
     native_libraries: unjw_native_access::Libraries,
+    #[cfg(feature = "native-access")]
+    native_loaders: HashMap<i32, wasmtime::WeakGcRef>,
+    #[cfg(feature = "native-access")]
+    native_loader_epoch: u64,
+    #[cfg(feature = "native-access")]
+    native_loader_count: i32,
     #[cfg(feature = "native-access")]
     native_warnings: std::collections::HashSet<String>,
     process_children: Vec<std::sync::Weak<process::HostProcess>>,
@@ -316,6 +325,20 @@ pub(super) fn bind_archive_resolvers<T: 'static>(
 }
 
 impl Runtime {
+    #[cfg(feature = "native-access")]
+    fn prune_native_loaders(&mut self, epoch: u64) {
+        if epoch == self.native_loader_epoch { return; }
+        self.native_loader_epoch = epoch;
+        self.native_loaders.retain(|&loader, reference| {
+            if reference.is_cleared() {
+                self.native_libraries.release_loader(loader);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
     // JDK 25 initializes all exception disclosure categories together.
     // Keep that snapshot local to the guest, including across dynamic images.
     fn exception_details(&mut self) -> ExceptionDetails {

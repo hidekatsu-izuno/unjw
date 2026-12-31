@@ -55,9 +55,36 @@ def exchange(sock, path, strict=False):
             headers[name.lower()] = value.strip()
         key = headers[b"sec-websocket-key"] + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         accept = base64.b64encode(hashlib.sha1(key).digest())
+        if path == b"/denied":
+            expect(headers[b"x-probe"], b"configured")
+            sock.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            return
+        extra = b""
+        if path == b"/configured":
+            expect(headers[b"sec-websocket-protocol"], b"probe")
+            expect(headers[b"x-probe"], b"configured")
+            extra = b"X-Reply: one\r\nX-Reply: two\r\n"
         sock.sendall(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\n"
                      b"Upgrade: websocket\r\nSec-WebSocket-Protocol: probe\r\n"
-                     b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+                     + extra + b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+        if path == b"/configured":
+            expect(receive(stream)[0], 0x88)
+            sock.sendall(b"\x88\x02\x03\xe8")
+            return
+        if path == b"/opening-failure":
+            # No exception text or local-only 1006 on the wire.
+            expect(receive(stream), (0x88, b"\x03\xe9"))
+            return
+        if path == b"/blocked":
+            # Leave the frame unread until the client finishes both deadline checks.
+            return
+        if path == b"/live":
+            for _ in range(4):
+                expect(message(stream, 1), b"ok")
+            expect(message(stream, 1), b"42")
+            expect(receive(stream)[0], 0x88)
+            sock.sendall(b"\x88\x02\x03\xe8")
+            return
         if path == b"/idle":
             sock.settimeout(20)
             expect(receive(stream), (0x81, b"ready"))
@@ -210,6 +237,34 @@ def exchange(sock, path, strict=False):
 
 
 def serve(server, context, mode, client):
+    if mode == "--jakarta-configurator":
+        conn, _ = server.accept()
+        with conn:
+            exchange(conn, b"/denied")
+        for _ in range(3):
+            conn, _ = server.accept()
+            with conn:
+                exchange(conn, b"/configured")
+        return
+    if mode == "--jakarta-opening":
+        conn, _ = server.accept()
+        with conn:
+            exchange(conn, b"/opening-failure")
+        return
+    if mode == "--jakarta-terminal":
+        for path in [b"/invalid", b"/utf8"]:
+            conn, _ = server.accept()
+            with conn:
+                exchange(conn, path)
+        return
+    if mode == "--jakarta-deadline":
+        from contextlib import ExitStack
+        with ExitStack() as sockets:
+            server.settimeout(90)
+            for path in (b"/blocked", b"/blocked", b"/live"):
+                conn = sockets.enter_context(server.accept()[0])
+                exchange(conn, path)
+        return
     if mode in ("--jakarta", "--jakarta-codecs"):
         if mode == "--jakarta-codecs":
             paths = [b"/codecs", b"/codec-reply", b"/codec-streams"]
@@ -269,14 +324,16 @@ if __name__ == "__main__":
         command = command[3:]
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
+        if mode == "--jakarta-deadline":
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
         server.listen()
-        if mode in ("--jakarta", "--jakarta-codecs", "--jakarta-tls"):
+        if mode in ("--jakarta", "--jakarta-codecs", "--jakarta-tls", "--jakarta-deadline", "--jakarta-terminal", "--jakarta-opening", "--jakarta-configurator"):
             if mode != "--jakarta-tls":
                 command = command[1:]
             command = [arg.replace("{port}", str(server.getsockname()[1])) for arg in command]
         server.settimeout(12)
         command.append(str(server.getsockname()[1]))
-        if mode in ("--jakarta", "--jakarta-codecs") and "--allow-outgoing" in command:
+        if mode in ("--jakarta", "--jakarta-codecs", "--jakarta-configurator") and "--allow-outgoing" in command:
             command.append("unjw")
         if context:
             command.append(mode)

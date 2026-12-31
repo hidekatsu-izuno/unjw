@@ -168,7 +168,8 @@ fn entry(
         && let Some(exchange) = active(&mut caller, token)
         && exchange.response_trailers.collecting
     {
-        exchange.response_trailers.fields.append(name, value);
+        // As with an invalid trailer name, omit a field the transport cannot represent.
+        let _ = exchange.response_trailers.fields.try_append(name, value);
     }
     Ok(())
 }

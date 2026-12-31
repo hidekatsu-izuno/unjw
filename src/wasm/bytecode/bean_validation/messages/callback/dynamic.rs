@@ -1,6 +1,14 @@
 //! Interpolate a replacement template supplied by an application. Read only
 //! the input, never the value or attribute strings appended to the output.
 use super::*;
+#[path = "dynamic_integer.rs"]
+mod integer;
+const INDEX: u32 = TMP + 1;
+const LIMIT: u32 = TMP + 2;
+const OP: u32 = TMP + 3;
+const DIGIT: u32 = TMP + 4;
+const RHS: u32 = TMP + 5;
+const LHS: u32 = TMP + 6;
 
 const INPUT: u32 = 1;
 const ID: u32 = 4;
@@ -314,6 +322,9 @@ pub(super) fn emit<R: Read + Seek>(
         ]);
         super::super::interpolation::coerce_text(CURRENT, l, c)?;
         c.extend([W::Br(1), W::End]);
+    }
+    if mode == Mode::Forwarded {
+        integer::emit(class, l, c)?;
     }
     // Forwarded XML messages retain unrecognized expressions verbatim.
     // Only an explicitly delegated template uses the general EL context.

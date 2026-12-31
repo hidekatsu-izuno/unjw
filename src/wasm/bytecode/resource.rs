@@ -72,12 +72,17 @@ pub(super) const LOADER_PARENT: u32 = 2;
 const LOADER_NAME: u32 = crate::wasm::dynamic_class::CLASS_LOADER_NAME;
 const ASSERTION_STATE: u32 = 4;
 const LOADER_PARALLEL: u32 = 5;
-const LOADER_LOCKS: u32 = 6;
+// Private, lazy per-loader cache. String keys are class loading locks;
+// Class keys are JNDI initial context factories. Neither key can equal the other.
+pub(super) const LOADER_CACHE: u32 = 6;
 const LOADER_INITIATED: u32 = 7;
 const LOADER_PACKAGES: u32 = 8;
 const LOADER_DOMAIN: u32 = 9;
 // Child layers share their module and package namespace with the loader.
 pub(super) const LOADER_MODULES: u32 = 10;
+
+#[cfg(feature = "native-access")]
+pub(super) const LOADER_NATIVE_ID: u32 = 11;
 
 pub(super) const LOADER_FIELDS: &[ValType] = &[
     ValType::I32,
@@ -91,6 +96,8 @@ pub(super) const LOADER_FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
+    #[cfg(feature = "native-access")]
+    ValType::I32,
 ];
 
 fn loader_visibility_targets(scope: u8) -> &'static [u8] {
@@ -804,11 +811,10 @@ impl LoaderMethod {
             Self::RegisterParallel => {
                 unreachable!("caller-sensitive class-loader registration requires the Java caller")
             }
-            Self::IsParallel => code.extend([
-                W::LocalGet(0),
-                W::Call(linker.object_class_function()),
-                W::Call(linker.loader_parallel_status()),
-            ]),
+            Self::IsParallel => {
+                code.extend([W::LocalGet(0), W::Call(linker.object_class_function())]);
+                parallel::status(linker, &mut code);
+            }
             Self::ResolveClass => super::documents::nonnull(1, linker, &mut code),
             Self::SetSigners => class_type::set_signers(linker, &mut code),
             Self::DefineClass(overload) => return overload.emit(linker, code),
@@ -1214,7 +1220,7 @@ pub(in crate::wasm::bytecode) fn enforce_class_initiation<R: Read + Seek>(
 
 const CLASS_MAP: Builtin = Builtin::Collections(super::collections::Class::HashMap);
 
-fn class_map_call<R: Read + Seek>(
+pub(super) fn class_map_call<R: Read + Seek>(
     linker: &mut Linker<R>,
     name: &str,
     descriptor: &str,

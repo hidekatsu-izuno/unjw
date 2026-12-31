@@ -1,5 +1,6 @@
 //! CSS declarations, descendant matching and Swing length units.
 use super::{Attributes, HTMLDocument, Node, Tag};
+mod shorthand;
 pub struct CSS;
 impl CSS {
     pub fn length(value: &str, reference: f32, em: f32, w3c: bool) -> Option<f32> {
@@ -109,7 +110,7 @@ impl CSS {
     }
 }
 pub struct CSSParser;
-fn split(input: &str, separator: char) -> Vec<&str> {
+pub(super) fn split(input: &str, separator: char) -> Vec<&str> {
     let mut start = 0;
     let mut quote = None;
     let mut escaped = false;
@@ -134,7 +135,7 @@ fn split(input: &str, separator: char) -> Vec<&str> {
             '"' | '\'' => quote = Some(ch),
             '(' | '[' => depth += 1,
             ')' | ']' if depth > 0 => depth -= 1,
-            c if c == separator && depth == 0 => {
+            c if (c == separator || separator == ' ' && c.is_ascii_whitespace()) && depth == 0 => {
                 out.push(input[start..i].trim());
                 start = i + c.len_utf8()
             }
@@ -158,9 +159,27 @@ impl CSSParser {
             }
             if matches!(
                 key.as_str(),
+                "border" | "border-top" | "border-bottom" | "border-left" | "border-right"
+            ) {
+                shorthand::border(&mut out, &key, value);
+                continue;
+            }
+            if key == "font" {
+                shorthand::font(&mut out, value);
+                continue;
+            }
+            if key == "background" {
+                shorthand::background(&mut out, value);
+                continue;
+            }
+            if matches!(
+                key.as_str(),
                 "padding" | "margin" | "border-width" | "border-style" | "border-color"
             ) {
-                let items: Vec<_> = value.split_whitespace().collect();
+                let items: Vec<_> = split(value, ' ')
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect();
                 let indices = match items.len() {
                     1 => [0, 0, 0, 0],
                     2 => [0, 1, 0, 1],
@@ -208,8 +227,21 @@ impl CSSParser {
         out
     }
 }
-#[derive(Default)]
+const POINTS: [i32; 7] = [8, 10, 12, 14, 18, 24, 36];
+impl Default for StyleSheet {
+    fn default() -> Self {
+        Self {
+            rules: vec![],
+            base: None,
+            w3c_length_units: false,
+            base_size: 4,
+            points: POINTS,
+        }
+    }
+}
 pub struct StyleSheet {
+    base_size: i32,
+    points: [i32; 7],
     rules: Vec<(String, Attributes)>,
     pub base: Option<String>,
     pub w3c_length_units: bool,
@@ -249,8 +281,93 @@ impl StyleSheet {
             + 100 * selector.matches('.').count()
             + 10000 * selector.matches('#').count()
     }
+    fn size_index(&self, value: &str) -> Option<i32> {
+        let n = value.parse::<i32>().ok()?;
+        Some(if value.starts_with(['+', '-']) {
+            self.base_size.wrapping_add(n)
+        } else {
+            n
+        })
+    }
+    pub fn set_base_font_size(&mut self, value: &str) -> bool {
+        let Some(i) = self.size_index(value) else {
+            return false;
+        };
+        self.base_size = i.clamp(0, 7);
+        true
+    }
+    pub fn point_size(&self, value: &str) -> Option<i32> {
+        Some(self.points[self.size_index(value)?.clamp(1, 7) as usize - 1])
+    }
+    pub fn index_of_size(points: f32) -> usize {
+        POINTS
+            .iter()
+            .position(|&p| points <= p as f32)
+            .map_or(7, |i| i + 1)
+    }
     pub fn add_rule(&mut self, input: &str) {
-        self.rules.extend(CSSParser::rules(input))
+        match input {
+            "BASE_SIZE_DISABLE" => self.points = POINTS,
+            "W3C_LENGTH_UNITS_ENABLE" => self.w3c_length_units = true,
+            "W3C_LENGTH_UNITS_DISABLE" => self.w3c_length_units = false,
+            _ if input.starts_with("BASE_SIZE ") => {
+                if let Ok(base) = input[10..].parse::<i32>() {
+                    self.points = POINTS.map(|n| (base.wrapping_mul(n) / POINTS[3]).max(4))
+                }
+            }
+            _ => self.rules.extend(CSSParser::rules(input)),
+        }
+    }
+    /// The embedding application resolves linked sheets in its own URL namespace.
+    pub fn load_document(
+        &mut self,
+        doc: &HTMLDocument,
+        mut load: impl FnMut(Option<&str>, &str) -> Option<String>,
+    ) {
+        self.base = doc.base.clone();
+        for (i, node) in doc.nodes().iter().enumerate() {
+            let Some((tag, attrs)) = node.element() else {
+                continue;
+            };
+            if !matches!(tag.0.as_str(), "style" | "link") {
+                continue;
+            }
+            if attrs
+                .get("type")
+                .is_some_and(|s| !s.eq_ignore_ascii_case("text/css"))
+            {
+                continue;
+            }
+            if attrs.get("media").is_some_and(|s| {
+                !s.split(',').any(|part| {
+                    matches!(
+                        part.trim().to_ascii_lowercase().as_str(),
+                        "all" | "screen" | ""
+                    )
+                })
+            }) {
+                continue;
+            }
+            if tag.0 == "link" {
+                if attrs
+                    .get("rel")
+                    .is_some_and(|s| s.eq_ignore_ascii_case("stylesheet"))
+                    && let Some(href) = attrs.get("href")
+                    && let Some(css) = load(self.base.as_deref(), href)
+                {
+                    self.add_rule(&css)
+                }
+            } else if let Some(range) = doc.range(i) {
+                let source = doc.nodes()[range]
+                    .iter()
+                    .filter_map(|node| match node {
+                        Node::Text(s) | Node::Comment(s) => Some(s.as_str()),
+                        _ => None,
+                    })
+                    .collect::<String>();
+                self.add_rule(&source);
+            }
+        }
     }
     pub fn remove_style(&mut self, name: &str) {
         self.rules.retain(|(s, _)| s != name)
@@ -267,10 +384,54 @@ impl StyleSheet {
                 _ => (),
             }
         }
+        let mut result = Attributes::new();
+        for (i, &(parent, attributes)) in parents.iter().enumerate() {
+            let mut inherited = self.cascade(parent, attributes, &parents[..i]);
+            inherited.retain(|name, _| Self::inherited(name));
+            result.extend(inherited);
+        }
+        result.extend(self.cascade(tag, attrs, &parents));
+        Some(result)
+    }
+    fn inherited(key: &str) -> bool {
+        matches!(
+            key,
+            "color"
+                | "font"
+                | "font-family"
+                | "font-size"
+                | "font-style"
+                | "font-variant"
+                | "font-weight"
+                | "letter-spacing"
+                | "line-height"
+                | "list-style"
+                | "list-style-image"
+                | "list-style-position"
+                | "list-style-type"
+                | "text-align"
+                | "text-decoration"
+                | "text-indent"
+                | "text-transform"
+                | "word-spacing"
+                | "white-space"
+                | "border-spacing"
+                | "caption-side"
+        )
+    }
+    pub(crate) fn cascade(
+        &self,
+        tag: &Tag,
+        attrs: &Attributes,
+        parents: &[(&Tag, &Attributes)],
+    ) -> Attributes {
         let mut found = vec![];
         for (selector, declaration) in &self.rules {
             let mut pieces = selector.split_whitespace().rev();
-            if !matches_selector(pieces.next()?, tag, attrs) {
+            if !pieces
+                .next()
+                .is_some_and(|p| matches_selector(p, tag, attrs))
+            {
                 continue;
             }
             let mut remaining = parents.iter().rev();
@@ -286,6 +447,6 @@ impl StyleSheet {
         if let Some(inline) = attrs.get("style") {
             result.extend(CSSParser::declaration(inline))
         }
-        Some(result)
+        result
     }
 }

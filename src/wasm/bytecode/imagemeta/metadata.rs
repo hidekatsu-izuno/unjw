@@ -336,15 +336,7 @@ fn resolve<T: Read + Seek>(class: u32, l: &mut Linker<T>, c: &mut Code) -> Resul
     next(3, c);
     c.extend([W::End, W::End, W::LocalGet(2), W::RefIsNull]);
     check("Unsupported format name", l, c);
-    c.extend([
-        W::LocalGet(2),
-        lit("com.sun.imageio.plugins.wbmp.WBMPMetadataFormat", l),
-        W::Call(l.string_equals()),
-        W::If(E),
-        W::Call(static_call(class, B(WbmpFormat), "getInstance", RESULT, l)?),
-        W::Return,
-        W::End,
-    ]);
+    native_format(class, l, c, |c| c.push(W::LocalGet(2)))?;
     // A dynamic Method.invoke here would root every reflective entry point
     // even when the application only asks for the standard format. Resolve
     // the documented public static format factories once per deployment.

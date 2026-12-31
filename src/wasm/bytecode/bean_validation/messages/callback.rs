@@ -116,7 +116,10 @@ pub(in crate::wasm::bytecode::bean_validation) fn interpolate_forwarded<R: Read 
         W::LocalSet(4),
     ]);
     templates(class, Mode::Forwarded, l, c)?;
-    Ok(template_locals(4))
+    let mut locals = template_locals(4);
+    locals.extend([ValType::I32; 4]);
+    locals.extend([ValType::I64; 2]);
+    Ok(locals)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -10,11 +10,13 @@ case ${1:-} in
     --restricted) probes=(ProxyRestrictedInterfaceProbe); shift ;;
     --access) probes=(ProxyDefaultAccessProbe); shift ;;
     --arguments) shift ;;
+    --casts) probes=(ProxyCastProbe); shift ;;
+    --named-casts) probes=(ProxyNamedCastProbe); shift ;;
     --default-arguments) probes=(ProxyDefaultArgumentsProbe); shift ;;
     --defaults) probes=("${defaults[@]}"); shift ;;
     --returns) probes=(ProxyReturnConflictsProbe); shift ;;
     --loaders) probes=(ProxySignatureVisibilityProbe); shift ;;
-    *) probes+=("${defaults[@]}" ProxySignatureVisibilityProbe ProxyReturnConflictsProbe ProxyRestrictedInterfaceProbe) ;;
+    *) probes+=(ProxyCastProbe ProxyNamedCastProbe "${defaults[@]}" ProxySignatureVisibilityProbe ProxyReturnConflictsProbe ProxyRestrictedInterfaceProbe) ;;
 esac
 if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for probe in "${probes[@]}"; do
@@ -26,6 +28,10 @@ for probe in "${probes[@]}"; do
         minimum=17
         javac --release "$minimum" -d "$work/$probe" "tests/fixtures/$probe.java"
         mv "$work/$probe/HiddenProxyInterface.class" "$work/$probe/hidden.bin"
+    elif [[ $probe == ProxyNamedCastProbe ]]; then
+        minimum=11
+        javac --release "$minimum" -Xlint:-options -d "$work/$probe" \
+            tests/fixtures/ProxyCastProbe.java "tests/fixtures/$probe.java"
     elif [[ $probe == ProxySignatureVisibilityProbe ]]; then
         minimum=11
         javac --release "$minimum" -Xlint:-options -d "$work/$probe" \

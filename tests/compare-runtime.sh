@@ -832,7 +832,7 @@ PYZIP
     fi
     # Only the reference JVM needs workarounds for known OpenJDK bugs.
     case "$name" in
-        CalendarProbe|HttpCookieParseProbe|InstantUntilProbe|LocaleExtensionProbe)
+        CalendarProbe|HttpCookieParseProbe|IdentityHashMapProbe|InstantUntilProbe|LocaleExtensionProbe|RegexAsciiProbe)
             vm_options+=(-Dunjw.reference=true) ;;
     esac
     local file_encoding=UTF-8
@@ -1163,6 +1163,9 @@ fi
 
 if [[ ${1:-} == --multicast-options ]]; then
     release=8 compare_probe MulticastSendProbe
+    if [[ -r /proc/net/if_inet6 ]] && grep -Eq '^0{31}1 .* lo$' /proc/net/if_inet6; then
+        release=8 compare_probe MulticastSourceProbe
+    fi
     if (( version >= 11 )); then release=11 compare_probe MulticastInterfaceProbe; fi
     exit 0
 fi
@@ -1180,6 +1183,7 @@ fi
 
 if [[ ${1:-} == --map-storage ]]; then
     release=8 compare_probe ConcurrentHashMapProbe
+    release=8 compare_probe ConcurrentMapRemapProbe
     release=8 compare_probe ConcurrentMapViewProbe
     release=8 compare_probe IdentityHashMapProbe
     exit 0
@@ -1193,6 +1197,8 @@ fi
 
 if [[ ${1:-} == --format-errors ]]; then
     release=8 compare_probe FormatExceptionProbe
+    release=8 compare_probe FormatterFieldRangeProbe
+    release=8 compare_probe FormatterTemporalProbe
     exit 0
 fi
 
@@ -3550,6 +3556,8 @@ fi
 if [[ ${1:-} == --partial-date-format ]]; then
     release=8
     compare_probe PartialDateFormatProbe
+    compare_probe DateNumberWidthProbe
+    compare_probe DateIntegerBoundaryProbe
     exit 0
 fi
 
@@ -4076,6 +4084,7 @@ if [[ ${1:-} == --map-multi ]]; then
         release=11 compare_probe StreamGuardedIterateProbe
     fi
     release=8 compare_probe StreamPipelineSplitProbe
+    release=8 compare_probe StreamFlatMapSplitProbe
     release=8 compare_probe StreamSupportSplitProbe
     release=8 compare_probe StreamSliceSplitProbe
     release=8 compare_probe StreamSortedSplitProbe
@@ -4236,6 +4245,10 @@ if [[ ${1:-} == --regex-width ]]; then
     compare_probe RegexAppendProbe
     compare_probe RegexSplitWidthProbe
     compare_probe RegexBulkProbe
+    if (( version >= 21 )); then
+        release=21
+        compare_probe RegexJava21Probe
+    fi
     exit 0
 fi
 

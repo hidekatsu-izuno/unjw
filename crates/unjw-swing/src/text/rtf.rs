@@ -117,6 +117,7 @@ struct State {
     paragraph: SimpleAttributeSet,
     ignore: bool,
     unicode_fallback: usize,
+    tab: TabStop,
     table: &'static [u16; 256],
 }
 impl Default for State {
@@ -128,6 +129,7 @@ impl Default for State {
             paragraph: Default::default(),
             ignore: false,
             unicode_fallback: 1,
+            tab: TabStop::new(0.),
             table: &ANSI,
         }
     }
@@ -225,6 +227,10 @@ impl RTFReader {
                 }
                 Token::Keyword(k, v) => {
                     let n = v.unwrap_or(1);
+                    if let Some(attr) = RTFAttributes::DOCUMENT.iter().find(|a| a.name() == k) {
+                        attr.set(&mut doc.document_attributes, v);
+                        continue;
+                    }
                     match k {
                         "fonttbl" => state.fonts = true,
                         "colortbl" => state.colors = true,
@@ -252,7 +258,39 @@ impl RTFReader {
                         "pca" => state.table = &PCA,
                         "next" => state.table = &NEXT,
                         "plain" => state.attrs = Default::default(),
-                        "pard" => state.paragraph = Default::default(),
+                        "pard" => {
+                            state.paragraph = Default::default();
+                            state.tab = TabStop::new(0.)
+                        }
+                        "tqr" => state.tab.alignment = TabStop::ALIGN_RIGHT,
+                        "tqc" => state.tab.alignment = TabStop::ALIGN_CENTER,
+                        "tqdec" => state.tab.alignment = TabStop::ALIGN_DECIMAL,
+                        "tldot" => state.tab.leader = TabStop::LEAD_DOTS,
+                        "tlhyph" => state.tab.leader = TabStop::LEAD_HYPHENS,
+                        "tlul" => state.tab.leader = TabStop::LEAD_UNDERLINE,
+                        "tlth" => state.tab.leader = TabStop::LEAD_THICKLINE,
+                        "tleq" => state.tab.leader = TabStop::LEAD_EQUALS,
+                        "tx" | "tb" => {
+                            let mut tabs = match state.paragraph.get_attribute(&TabSet) {
+                                Some(Value::Tabs(tabs)) => tabs,
+                                _ => Default::default(),
+                            };
+                            if k == "tb" {
+                                state.tab.alignment = TabStop::ALIGN_BAR
+                            }
+                            state.tab.position = n as f32 / 20.;
+                            tabs.0.push(std::rc::Rc::new(state.tab));
+                            state.tab = TabStop::new(0.);
+                            state.paragraph.add_attribute(TabSet, Value::Tabs(tabs))
+                        }
+                        "widctlpar" | "nowidctlpar" => state.paragraph.add_attribute(
+                            Custom("widowctrl".into()),
+                            Value::Bool(k == "widctlpar"),
+                        ),
+                        "caps" | "outl" | "scaps" | "shad" | "v" | "deleted" => state
+                            .attrs
+                            .add_attribute(Custom(k.into()), Value::Bool(n != 0)),
+
                         "uc" => state.unicode_fallback = n.max(0) as usize,
                         "u" => {
                             text.push(n as u16);
@@ -325,6 +363,9 @@ impl RTFGenerator {
             return Err(BadLocation(range.start));
         }
         let mut output = String::from("{\\rtf1\\ansi\\uc1\n");
+        for attr in RTFAttributes::DOCUMENT {
+            attr.write(&doc.document_attributes, &mut output)
+        }
         let mut fonts = Vec::new();
         let mut colors = Vec::new();
         for run in doc.runs() {
@@ -387,7 +428,40 @@ impl RTFGenerator {
                     write!(output, "\\{k}{value}").unwrap()
                 }
             }
+            if let Some(Value::Tabs(tabs)) = p.get_attribute(&TabSet) {
+                for tab in tabs.0 {
+                    output.push_str(match tab.alignment {
+                        TabStop::ALIGN_RIGHT => "\\tqr",
+                        TabStop::ALIGN_CENTER => "\\tqc",
+                        TabStop::ALIGN_DECIMAL => "\\tqdec",
+                        _ => "",
+                    });
+                    output.push_str(match tab.leader {
+                        TabStop::LEAD_DOTS => "\\tldot",
+                        TabStop::LEAD_HYPHENS => "\\tlhyph",
+                        TabStop::LEAD_UNDERLINE => "\\tlul",
+                        TabStop::LEAD_THICKLINE => "\\tlth",
+                        TabStop::LEAD_EQUALS => "\\tleq",
+                        _ => "",
+                    });
+                    let k = if tab.alignment == TabStop::ALIGN_BAR {
+                        "tb"
+                    } else {
+                        "tx"
+                    };
+                    write!(output, "\\{k}{}", (tab.position * 20.).round() as i32).unwrap();
+                }
+            }
+            if let Some(Value::Bool(flag)) = p.get_attribute(&Custom("widowctrl".into())) {
+                output.push_str(if flag { "\\widctlpar" } else { "\\nowidctlpar" })
+            }
             let a = &run.attributes;
+            for key in ["caps", "outl", "scaps", "shad", "v", "deleted"] {
+                if a.flag(Custom(key.into())) {
+                    output.push('\\');
+                    output.push_str(key)
+                }
+            }
             let family = a.font_family();
             if let Some(i) = fonts.iter().position(|s| s == &family) {
                 write!(output, "\\f{i}").unwrap()
@@ -436,10 +510,81 @@ impl RTFEditorKit {
     pub const CONTENT_TYPE: &'static str = "text/rtf";
     pub fn read(input: &[u8]) -> Result<DefaultStyledDocument, BadLocation> {
         let mut doc = DefaultStyledDocument::default();
+        doc.set_history_limit(Some(0));
         RTFReader::read(&mut doc, 0, input)?;
+        doc.set_history_limit(Some(100));
         Ok(doc)
     }
     pub fn write(doc: &DefaultStyledDocument) -> Result<Vec<u8>, BadLocation> {
         RTFGenerator::write(doc, 0..doc.length())
     }
+}
+
+pub struct AbstractFilter<'a> {
+    pub translation: &'a [u16; 256],
+    pub specials: &'a [bool; 256],
+}
+impl AbstractFilter<'_> {
+    pub fn write(&self, bytes: &[u8], mut text: impl FnMut(u16), mut special: impl FnMut(u8)) {
+        for &b in bytes {
+            let i = b as usize;
+            if self.specials[i] {
+                special(b)
+            } else if self.translation[i] != 0 {
+                text(self.translation[i])
+            }
+        }
+    }
+}
+pub struct Constants;
+impl Constants {
+    pub const TABS: &str = "tabs";
+    pub const CHARACTER_SET: &str = "rtfCharacterSet";
+    pub const STYLE_TYPE: &str = "style:type";
+    pub const STYLE_NEXT: &str = "style:nextStyle";
+    pub const STYLE_ADDITIVE: &str = "style:additive";
+    pub const STYLE_HIDDEN: &str = "style:hidden";
+    pub const WIDOW_CONTROL: &str = "widowctrl";
+}
+pub type MockAttributeSet = SimpleAttributeSet;
+#[derive(Clone, Copy)]
+pub enum RTFAttribute {
+    Measure(&'static str, i32),
+    Flag(&'static str),
+}
+impl RTFAttribute {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Measure(k, _) | Self::Flag(k) => k,
+        }
+    }
+    pub fn set(self, target: &mut SimpleAttributeSet, param: Option<i32>) {
+        let value = match self {
+            Self::Measure(_, default) => Value::Float(param.unwrap_or(default) as f32 / 20.),
+            Self::Flag(_) => Value::Bool(param != Some(0)),
+        };
+        target.add_attribute(StyleConstants::Custom(self.name().into()), value)
+    }
+    pub fn write(self, source: &dyn AttributeSet, out: &mut String) {
+        let k = self.name();
+        match source.get_attribute(&StyleConstants::Custom(k.into())) {
+            Some(Value::Bool(true)) => write!(out, "\\{k}").unwrap(),
+            Some(Value::Float(v)) => write!(out, "\\{k}{}", (v * 20.).round() as i32).unwrap(),
+            _ => {}
+        }
+    }
+}
+pub struct RTFAttributes;
+impl RTFAttributes {
+    pub const DOCUMENT: [RTFAttribute; 9] = [
+        RTFAttribute::Measure("paperw", 12240),
+        RTFAttribute::Measure("paperh", 15840),
+        RTFAttribute::Measure("margl", 1800),
+        RTFAttribute::Measure("margr", 1800),
+        RTFAttribute::Measure("margt", 1440),
+        RTFAttribute::Measure("margb", 1440),
+        RTFAttribute::Measure("gutter", 0),
+        RTFAttribute::Flag("landscape"),
+        RTFAttribute::Flag("widowctrl"),
+    ];
 }

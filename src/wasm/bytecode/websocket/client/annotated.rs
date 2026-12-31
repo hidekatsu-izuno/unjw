@@ -1,7 +1,9 @@
 //! Compile annotated clients to direct, typed callbacks. An unrelated invalid
 //! endpoint must not prevent the application or another client from starting.
 use super::*;
-use crate::java::classfile::{AnnotationValue, ClassFile, INTERFACE, PUBLIC, STATIC};
+use crate::java::classfile::{
+    AnnotationValue, ClassFile, INTERFACE, PUBLIC, RuntimeAnnotation, STATIC,
+};
 use crate::wasm::bytecode::boxing::Primitive;
 use std::rc::Rc;
 
@@ -30,6 +32,7 @@ struct Callback {
 pub(in crate::wasm::bytecode) struct Plan {
     name: String,
     constructible: bool,
+    configurator: Option<String>,
     protocols: Vec<String>,
     encoders: Vec<String>,
     decoders: Vec<String>,
@@ -44,6 +47,7 @@ fn parse_callback(
     annotation: &str,
     custom: bool,
     decoders: &[&index::Plan],
+    parameter_annotations: &[Vec<RuntimeAnnotation>],
 ) -> Option<Callback> {
     let (mut parameters, result) = desc.strip_prefix('(')?.split_once(')')?;
     let mut args = Vec::new();
@@ -57,7 +61,34 @@ fn parse_callback(
     let mut config = false;
     let mut error = false;
     let mut reason = false;
+    let mut attributes = parameter_annotations.iter();
     while !parameters.is_empty() {
+        // A path argument is independent of the message body, even for
+        // boolean (last fragment) and String (text message).
+        if let Some(path) = attributes.next().and_then(|annotations| {
+            annotations
+                .iter()
+                .find(|a| a.descriptor == "Ljakarta/websocket/server/PathParam;")
+        }) {
+            let AnnotationValue::String(_) = path.elements.get("value")? else {
+                return None;
+            };
+            if let Some(rest) = parameters.strip_prefix('L') {
+                let (ty, tail) = rest.split_once(';')?;
+                if ty != "java/lang/String"
+                    && Primitive::by_wrapper(ty).is_none_or(|p| p == Primitive::Void)
+                {
+                    return None;
+                }
+                parameters = tail;
+            } else {
+                if Primitive::of(parameters.as_bytes()[0])? == Primitive::Void {
+                    return None;
+                }
+                parameters = &parameters[1..];
+            }
+            continue;
+        }
         if let Some(tail) = parameters.strip_prefix('Z') {
             if partial {
                 return None;
@@ -222,12 +253,53 @@ fn inspect(file: &ClassFile, codecs: &index::Index) -> Result<Option<Plan>> {
     else {
         return Ok(None);
     };
+    inspect_endpoint(file, annotation, Some(codecs), false).map(Some)
+}
+
+pub(in crate::wasm::bytecode) fn validate_server<R: Read + Seek>(
+    class: &str,
+    linker: &mut Linker<R>,
+) -> Result<String> {
+    use anyhow::{Context, ensure};
+    let file = linker
+        .classes
+        .bean_file(class)
+        .context("missing WebSocket endpoint class")?;
+    let annotation = file
+        .runtime_annotations(|s| s == "Ljakarta/websocket/server/ServerEndpoint;")?
+        .pop()
+        .context("missing @ServerEndpoint")?;
+    // Do not scan the class path for codecs when only built-in types are used.
+    let codecs = matches!(annotation.elements.get("decoders"), Some(AnnotationValue::Array(values)) if !values.is_empty())
+        .then(|| index::plans(linker));
+    let Some(AnnotationValue::String(path)) = annotation.elements.get("value") else {
+        anyhow::bail!("missing @ServerEndpoint path");
+    };
+    let path = String::from_utf16(path)?;
+    let plan = inspect_endpoint(&file, annotation, codecs.as_deref(), true)?;
+    ensure!(
+        plan.constructible,
+        "{class} needs a public no-argument constructor"
+    );
+    if let Some(error) = plan.error {
+        anyhow::bail!("{class}: {error}");
+    }
+    Ok(path)
+}
+
+fn inspect_endpoint(
+    file: &ClassFile,
+    annotation: RuntimeAnnotation,
+    codecs: Option<&index::Index>,
+    server: bool,
+) -> Result<Plan> {
     let mut plan = Plan {
         name: file.name.clone(),
         constructible: file
             .methods
             .iter()
             .any(|m| m.name == "<init>" && m.descriptor == "()V" && m.access & PUBLIC != 0),
+        configurator: None,
         protocols: vec![],
         encoders: vec![],
         decoders: vec![],
@@ -241,6 +313,8 @@ fn inspect(file: &ClassFile, codecs: &index::Index) -> Result<Option<Plan>> {
     }
     for (key, value) in annotation.elements {
         match (key.as_str(), value) {
+            ("value", AnnotationValue::String(_)) if server => {}
+            ("configurator", AnnotationValue::Class(_)) if server => {}
             ("subprotocols", AnnotationValue::Array(values)) => {
                 for value in values {
                     if let AnnotationValue::String(s) = value {
@@ -265,13 +339,22 @@ fn inspect(file: &ClassFile, codecs: &index::Index) -> Result<Option<Plan>> {
             }
             ("configurator", AnnotationValue::Class(name))
                 if name == "Ljakarta/websocket/ClientEndpointConfig$Configurator;" => {}
+            ("configurator", AnnotationValue::Class(name)) => {
+                plan.configurator = name
+                    .strip_prefix('L')
+                    .and_then(|s| s.strip_suffix(';'))
+                    .map(str::to_owned);
+                if plan.configurator.is_none() {
+                    plan.error = Some("Invalid WebSocket configurator");
+                }
+            }
             _ => plan.error = Some("Unsupported WebSocket codec or configurator"),
         }
     }
     let decoders = plan
         .decoders
         .iter()
-        .filter_map(|name| codecs.decoders.iter().find(|d| &d.name == name))
+        .filter_map(|name| codecs?.decoders.iter().find(|d| &d.name == name))
         .collect::<Vec<_>>();
     for m in &file.methods {
         let mut annotated = false;
@@ -285,6 +368,11 @@ fn inspect(file: &ClassFile, codecs: &index::Index) -> Result<Option<Plan>> {
             ) {
                 continue;
             }
+            let parameter_annotations = if server {
+                file.runtime_parameter_annotations(&m.name, &m.descriptor)?
+            } else {
+                None
+            };
             let Some(mut callback) = parse_callback(
                 &file.name,
                 &m.name,
@@ -292,6 +380,7 @@ fn inspect(file: &ClassFile, codecs: &index::Index) -> Result<Option<Plan>> {
                 &a.descriptor,
                 !plan.encoders.is_empty(),
                 &decoders,
+                parameter_annotations.as_deref().unwrap_or_default(),
             ) else {
                 plan.error = Some("Unsupported WebSocket callback signature");
                 continue;
@@ -316,7 +405,7 @@ fn inspect(file: &ClassFile, codecs: &index::Index) -> Result<Option<Plan>> {
             plan.callbacks.push(callback);
         }
     }
-    Ok(Some(plan))
+    Ok(plan)
 }
 
 fn plans<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Vec<Plan>>> {
@@ -336,6 +425,48 @@ fn plans<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Vec<Plan>>> {
     let plans = Rc::new(plans);
     l.websocket_clients = Some(plans.clone());
     Ok(plans)
+}
+
+fn instantiate<R: Read + Seek>(
+    class: u32,
+    name: &str,
+    target: u32,
+    message: &str,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let ty = l.allocate(class, name)?;
+    let init = l
+        .construct(
+            class,
+            &MethodRef {
+                class: name.to_owned(),
+                name: "<init>".into(),
+                descriptor: "()V".into(),
+            },
+            ty,
+            ty,
+        )?
+        .ok_or_else(|| anyhow::anyhow!("missing endpoint constructor"))?;
+    c.push(Block(E));
+    exceptions::open_catch(c);
+    c.extend([
+        Call(l.initialize(ty)),
+        l.new_object(ty),
+        LocalTee(target),
+        Call(init),
+        Br(2),
+    ]);
+    exceptions::close_catch(c);
+    c.push(LocalSet(3));
+    c.extend(exceptions::new_throwable(
+        l.exception(B(DeploymentException)),
+        LocalGet(3),
+        Call(concat::word(message, l)),
+        true,
+    ));
+    c.extend([Throw(exceptions::TAG), End]);
+    Ok(())
 }
 
 pub(super) fn connect<R: Read + Seek>(
@@ -374,37 +505,39 @@ pub(super) fn connect<R: Read + Seek>(
                 c.push(End);
                 continue;
             }
-            let ty = l.allocate(class, &plan.name)?;
-            let init = l
-                .construct(
-                    class,
-                    &MethodRef {
-                        class: plan.name.clone(),
-                        name: "<init>".into(),
-                        descriptor: "()V".into(),
-                    },
-                    ty,
-                    ty,
-                )?
-                .ok_or_else(|| anyhow::anyhow!("missing endpoint constructor"))?;
-            c.push(Block(E));
-            exceptions::open_catch(c);
-            c.extend([
-                Call(l.initialize(ty)),
-                l.new_object(ty),
-                LocalTee(1),
-                Call(init),
-                Br(2),
-            ]);
-            exceptions::close_catch(c);
-            c.push(LocalSet(3));
-            c.extend(exceptions::new_throwable(
-                l.exception(B(DeploymentException)),
-                LocalGet(3),
-                Call(concat::word("WebSocket endpoint construction failed", l)),
-                true,
-            ));
-            c.extend([Throw(exceptions::TAG), End]);
+            instantiate(
+                class,
+                &plan.name,
+                1,
+                "WebSocket endpoint construction failed",
+                l,
+                c,
+            )?;
+        }
+        if let Some(name) = &plan.configurator {
+            let valid = l.classes.bean_file(name).is_some_and(|file| {
+                file.access & (PUBLIC | ABSTRACT | INTERFACE) == PUBLIC
+                    && file.methods.iter().any(|m| {
+                        m.name == "<init>" && m.descriptor == "()V" && m.access & PUBLIC != 0
+                    })
+            });
+            if !valid || {
+                let ty = l.classes.load(name)?;
+                let base = l.classes.load_builtin(B(ClientEndpointConfigConfigurator));
+                !l.classes.is_assignable(ty, base)
+            } {
+                reject("Invalid WebSocket client configurator", l, c);
+                c.push(End);
+                continue;
+            }
+            instantiate(
+                class,
+                name,
+                3,
+                "WebSocket configurator construction failed",
+                l,
+                c,
+            )?;
         }
         let builder = B(ClientEndpointConfigBuilder);
         c.extend([
@@ -420,6 +553,13 @@ pub(super) fn connect<R: Read + Seek>(
                 l,
             )?),
         ]);
+        if plan.configurator.is_some() {
+            c.extend([
+                LocalGet(3),
+                Call(virtual_call(builder, "configurator",
+                    "(Ljakarta/websocket/ClientEndpointConfig$Configurator;)Ljakarta/websocket/ClientEndpointConfig$Builder;", l)?),
+            ]);
+        }
         for (method, items) in [
             ("preferredSubprotocols", &plan.protocols),
             ("encoders", &plan.encoders),

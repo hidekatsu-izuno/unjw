@@ -450,4 +450,24 @@ public class CdiAnnotationValueTest {
         var cast = assertInstanceOf(ClassCastException.class, invocation.getCause());
         assertTrue(cast.getMessage().contains(Nested[].class.getName()));
     }
+
+    public @interface Selections {
+        Nested[] value();
+        Nested first();
+        Nested second();
+    }
+
+    @Test void namedAndDefaultMembersKeepTheSourceOfEachNestedAnnotation() throws Exception {
+        var live = Sample.class.getAnnotation(Nested.class);
+        AnnotationInfo built = builder(Nested.class).value("configured").build();
+        var selection = builder(Selections.class).value(new Nested[]{live})
+                .member("first", built).member("second", live).build();
+        assertEquals("configured", selection.member("first").asNestedAnnotation().value().asString());
+        assertEquals("live", selection.member("second").asNestedAnnotation().value().asString());
+        assertEquals("live", selection.value().asArray().getFirst().asNestedAnnotation().value().asString());
+        var untyped = builder(Selections.class).value(new AnnotationInfo[]{built})
+                .member("first", live).member("second", built).build();
+        var error = assertThrows(jakarta.enterprise.inject.spi.DefinitionException.class, untyped::value);
+        assertInstanceOf(ClassCastException.class, error.getCause().getCause());
+    }
 }

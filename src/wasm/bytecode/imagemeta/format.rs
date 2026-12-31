@@ -72,14 +72,14 @@ pub(super) fn emit<T: Read + Seek>(
     l: &mut Linker<T>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
-    let Method(_, name, d, _) = m;
+    let Method(owner, name, d, _) = m;
     let n = args(d);
     let tmp = n + 1;
     let el = l.builtin_instance(B(ElementSpec));
     let val = l.builtin_instance(B(ValueSpec));
     match name {
         "getStandardFormatInstance" => return standard::emit(Standard, class, el, val, l, c),
-        "getInstance" => return standard::emit(WbmpFormat, class, el, val, l, c),
+        "getInstance" => return standard::emit(owner, class, el, val, l, c),
         "canNodeAppear" => c.push(W::I32Const(1)),
         "getRootName" => get(class, 0, c),
         "getResourceBaseName" => get(class, 1, c),

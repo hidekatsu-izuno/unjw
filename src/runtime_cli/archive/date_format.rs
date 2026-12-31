@@ -646,7 +646,9 @@ impl Program {
                     return (output, start, end, Some(message));
                 }
                 Item::Number(number) => {
-                    let decimal = format!("{number:0count$}");
+                    // SimpleDateFormat pads integral fields through DecimalFormat,
+                    // whose primitive integer output is limited to 309 digits.
+                    let decimal = format!("{number:0width$}", width = count.min(309));
                     output.extend(decimal.bytes().map(|byte| {
                         if byte.is_ascii_digit() {
                             self.context.zero as u16 + u16::from(byte - b'0')

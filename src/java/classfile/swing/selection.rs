@@ -60,6 +60,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(access, "valueChanged", CHANGED_DESC);
         }
         SELECTION_EVENT => {
+            f.declare_method(access, "toString", "()Ljava/lang/String;");
             f.super_class = Some("java/util/EventObject".into());
             f.declare_method(access, "<init>", "(Ljava/lang/Object;IIZ)V");
             for (key, getter, ty) in [

@@ -104,7 +104,7 @@ pub(in crate::runtime_cli) const SYSTEM_GROUPS: &[System] = &[
         Ok(())
     },
     |linker, _| {
-        signals::link_core(linker, |host| &mut host.signals)?;
+        signals::link_core(linker, |host| &mut host.archive.signals)?;
         Ok(())
     },
     register_native_memory_files,

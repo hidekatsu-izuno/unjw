@@ -28,65 +28,84 @@ impl MultiLookAndFeel {
     ) -> Option<MultiUI<U>> {
         Some(MultiUI::new(primary?, aux.into_iter().flatten().collect()))
     }
+    pub const UI_IDS: &[&str] = &[
+        "ButtonUI",
+        "CheckBoxUI",
+        "CheckBoxMenuItemUI",
+        "ColorChooserUI",
+        "ComboBoxUI",
+        "DesktopIconUI",
+        "DesktopPaneUI",
+        "EditorPaneUI",
+        "FileChooserUI",
+        "FormattedTextFieldUI",
+        "InternalFrameUI",
+        "LabelUI",
+        "ListUI",
+        "MenuUI",
+        "MenuBarUI",
+        "MenuItemUI",
+        "OptionPaneUI",
+        "PanelUI",
+        "PasswordFieldUI",
+        "PopupMenuUI",
+        "PopupMenuSeparatorUI",
+        "ProgressBarUI",
+        "RadioButtonUI",
+        "RadioButtonMenuItemUI",
+        "RootPaneUI",
+        "ScrollBarUI",
+        "ScrollPaneUI",
+        "SeparatorUI",
+        "SliderUI",
+        "SpinnerUI",
+        "SplitPaneUI",
+        "TabbedPaneUI",
+        "TableUI",
+        "TableHeaderUI",
+        "TextAreaUI",
+        "TextFieldUI",
+        "TextPaneUI",
+        "ToggleButtonUI",
+        "ToolBarUI",
+        "ToolBarSeparatorUI",
+        "ToolTipUI",
+        "TreeUI",
+        "ViewportUI",
+    ];
     pub fn delegate_class(id: &str) -> Option<String> {
+        if !Self::UI_IDS.contains(&id) {
+            return None;
+        }
         let base = id.strip_suffix("UI")?;
-        matches!(
-            base,
-            "Button"
-                | "CheckBox"
-                | "CheckBoxMenuItem"
-                | "ColorChooser"
-                | "ComboBox"
-                | "DesktopIcon"
-                | "DesktopPane"
-                | "EditorPane"
-                | "FileChooser"
-                | "FormattedTextField"
-                | "InternalFrame"
-                | "Label"
-                | "List"
-                | "Menu"
-                | "MenuBar"
-                | "MenuItem"
-                | "OptionPane"
-                | "Panel"
-                | "PasswordField"
-                | "PopupMenu"
-                | "PopupMenuSeparator"
-                | "ProgressBar"
-                | "RadioButton"
-                | "RadioButtonMenuItem"
-                | "RootPane"
-                | "ScrollBar"
-                | "ScrollPane"
-                | "Separator"
-                | "Slider"
-                | "Spinner"
-                | "SplitPane"
-                | "TabbedPane"
-                | "Table"
-                | "TableHeader"
-                | "TextArea"
-                | "TextField"
-                | "TextPane"
-                | "ToggleButton"
-                | "ToolBar"
-                | "ToolBarSeparator"
-                | "ToolTip"
-                | "Tree"
-                | "Viewport"
-        )
-        .then(|| {
-            let ty = match base {
-                "CheckBox" | "RadioButton" | "ToggleButton" => "Button",
-                "Menu" | "CheckBoxMenuItem" | "RadioButtonMenuItem" => "MenuItem",
-                "PopupMenuSeparator" | "ToolBarSeparator" => "Separator",
-                "EditorPane" | "FormattedTextField" | "PasswordField" | "TextArea"
-                | "TextField" | "TextPane" => "Text",
-                _ => base,
-            };
-            format!("javax.swing.plaf.multi.Multi{ty}UI")
-        })
+        let ty = match base {
+            "CheckBox" | "RadioButton" | "ToggleButton" => "Button",
+            "Menu" | "CheckBoxMenuItem" | "RadioButtonMenuItem" => "MenuItem",
+            "PopupMenuSeparator" | "ToolBarSeparator" => "Separator",
+            "EditorPane" | "FormattedTextField" | "PasswordField" | "TextArea" | "TextField"
+            | "TextPane" => "Text",
+            _ => base,
+        };
+        Some(format!("javax.swing.plaf.multi.Multi{ty}UI"))
+    }
+}
+
+impl crate::defaults::LookAndFeel for MultiLookAndFeel {
+    fn theme(&self) -> crate::Theme {
+        crate::Theme::Multi
+    }
+    fn is_supported(&self) -> bool {
+        true
+    }
+    fn defaults(&self) -> crate::defaults::UIDefaults {
+        let mut table = crate::defaults::UIDefaults::default();
+        for &key in Self::UI_IDS {
+            table.put(
+                key,
+                Self::delegate_class(key).map(crate::defaults::Value::Text),
+            );
+        }
+        table
     }
 }
 macro_rules! forward{
@@ -155,4 +174,56 @@ impl<C: Component, U: TextUI<C> + ?Sized> TextUI<C> for MultiUI<U> {
     forward! {model_to_view(c:&C,pos:usize,bias:Bias)->Option<Rectangle>;view_to_model(c:&C,point:Point)->Option<(usize,Bias)>;
     next_visual_position_from(c:&C,pos:usize,bias:Bias,direction:i32)->Option<(usize,Bias)>;
     damage_range(c:&mut C,start:usize,end:usize,a:Bias,b:Bias);editor_kit(c:&C)->usize;root_view(c:&C)->usize;tooltip_text(c:&C,point:Point)->Option<String>;}
+}
+
+/// Bridge to a caller-owned vector. Resolve and append one delegate at a
+/// time so that a failing application callback leaves earlier entries intact.
+pub trait DelegateSource {
+    type Ui: Copy;
+    type Error;
+    fn primary(&mut self) -> Result<Option<Self::Ui>, Self::Error>;
+    fn auxiliary_count(&mut self) -> Result<usize, Self::Error>;
+    fn auxiliary(&mut self, index: usize) -> Result<Option<Self::Ui>, Self::Error>;
+    fn append(&mut self, delegate: Self::Ui) -> Result<(), Self::Error>;
+    fn count(&mut self) -> Result<usize, Self::Error>;
+    fn first(&mut self) -> Result<Option<Self::Ui>, Self::Error>;
+}
+impl MultiLookAndFeel {
+    pub fn populate<S: DelegateSource>(
+        source: &mut S,
+        wrapper: Option<S::Ui>,
+    ) -> Result<Option<S::Ui>, S::Error> {
+        let Some(primary) = source.primary()? else {
+            return Ok(None);
+        };
+        source.append(primary)?;
+        for i in 0..source.auxiliary_count()? {
+            if let Some(ui) = source.auxiliary(i)? {
+                source.append(ui)?
+            }
+        }
+        if source.count()? == 1 {
+            source.first()
+        } else {
+            Ok(wrapper)
+        }
+    }
+}
+
+/// Read the vector length again after each callback. A subclass may change
+/// its protected vector during a call. Value-returning methods always query
+/// element zero, including when a subclass has supplied an empty vector.
+pub fn dispatch_live<C, R, E>(
+    context: &mut C,
+    returns_value: bool,
+    mut count: impl FnMut(&mut C) -> Result<i32, E>,
+    mut invoke: impl FnMut(&mut C, i32) -> Result<R, E>,
+) -> Result<Option<R>, E> {
+    let primary = returns_value.then(|| invoke(context, 0)).transpose()?;
+    let mut index = i32::from(returns_value);
+    while index < count(context)? {
+        invoke(context, index)?;
+        index += 1;
+    }
+    Ok(primary)
 }

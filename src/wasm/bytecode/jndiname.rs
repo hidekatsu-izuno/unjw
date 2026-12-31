@@ -16,6 +16,19 @@ use Class::*;
 use anyhow::Result;
 use std::io::{Read, Seek};
 use wasm_encoder::{BlockType, HeapType, Instruction as W, RefType, ValType};
+// The name imports reserve MIN_VALUE for the no-index append overload.
+// Map all explicit negative indices to -1 on insertion, preserving the
+// host's argument checks and exception order without changing the ABI.
+pub(super) fn insertion_index(c: &mut Vec<W<'static>>) {
+    c.extend([
+        W::LocalGet(1),
+        W::LocalGet(1),
+        W::I32Const(31),
+        W::I32ShrS,
+        W::I32Or,
+    ]);
+}
+
 const HANDLE: ValType = ValType::Ref(RefType::EXTERNREF);
 const INVALID: Builtin = Builtin::Naming(naming::Class::InvalidNameException);
 const VECTOR: Builtin = Builtin::Collections(collections::Class::Vector);
@@ -257,11 +270,11 @@ impl Method {
             c.push(W::RefNull(HeapType::EXTERN))
         }
         c.push(W::I32Const(op));
-        c.push(if indexed {
-            W::LocalGet(1)
+        if indexed && matches!(op, 11 | 12) {
+            insertion_index(c);
         } else {
-            W::I32Const(i32::MIN)
-        });
+            c.push(if indexed { W::LocalGet(1) } else { W::I32Const(i32::MIN) });
+        }
         if op == 11 || (op == 0 && d.starts_with("(Ljava/lang/String;")) {
             nonnull(1 + u32::from(indexed), l, c);
             c.push(W::LocalGet(1 + u32::from(indexed)))

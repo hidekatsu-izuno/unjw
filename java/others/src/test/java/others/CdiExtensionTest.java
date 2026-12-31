@@ -4,7 +4,7 @@ package others;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.build.compatible.spi.*;
 import org.jboss.weld.lite.extension.translator.LiteExtensionTranslator;
-import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,7 +22,7 @@ public class CdiExtensionTest {
     }
 
     @Test void enhancementChangesLookupByName() {
-        var extension = new LiteExtensionTranslator(List.of(Rewrite.class), getClass().getClassLoader());
+        var extension = new LiteExtensionTranslator(Set.of(Rewrite.class), getClass().getClassLoader());
         try (var deployment = new CdiDeployment(extension, Source.class)) {
             assertEquals(1, deployment.manager.getBeans("source").size());
             assertEquals("ok", deployment.manager.createInstance().select(Source.class).get().text());

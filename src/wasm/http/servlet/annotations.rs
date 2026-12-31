@@ -8,6 +8,7 @@ use super::descriptor::Registration;
 
 #[derive(Default)]
 pub(super) struct DeploymentAnnotations {
+    pub websocket_candidates: bool,
     pub resource_lookups: Vec<(String, String, Option<String>)>,
     pub data_sources: Vec<crate::java::classfile::RuntimeAnnotation>,
     pub servlets: Vec<AnnotatedServlet>,

@@ -1,23 +1,16 @@
 //! Registration and class-name monitors for parallel-capable class loaders.
 
-use std::{
-    collections::BTreeMap,
-    io::{Read, Seek},
-};
+use std::io::{Read, Seek};
 
 use anyhow::Result;
 use wasm_encoder::{BlockType, HeapType, Instruction as W, ValType};
 
 use crate::java::classfile::MethodRef;
-use crate::wasm::bytecode::{
-    Body,
-    classes::{Classes, OBJECT},
-    documents,
-    reflection::CLASS_ID,
-};
+use crate::wasm::bytecode::{Body, classes::OBJECT, documents};
+use crate::wasm::dynamic_class::{MIRROR_KIND, PARALLEL_LOADER_KIND};
 
 use super::{
-    Builtin, LOADER_LOCKS, LOADER_PARALLEL, Linker, PAYLOAD, class_map_call, ensure_class_map,
+    Builtin, LOADER_CACHE, LOADER_PARALLEL, Linker, PAYLOAD, class_map_call, ensure_class_map,
     exceptions, loader_method,
 };
 
@@ -38,52 +31,43 @@ pub(super) fn initialize<R: Read + Seek>(
         W::RefCastNonNull(HeapType::Concrete(class)),
         W::LocalGet(0),
         W::Call(linker.object_class_function()),
-        W::Call(linker.loader_parallel_status()),
-        W::StructSet {
-            struct_type_index: class,
-            field_index: LOADER_PARALLEL,
-        },
     ]);
+    status(linker, code);
+    code.push(W::StructSet {
+        struct_type_index: class,
+        field_index: LOADER_PARALLEL,
+    });
 }
 
-pub(in crate::wasm::bytecode) fn status<R: Read + Seek>(
-    classes: &Classes<R>,
-    flags: &BTreeMap<u32, u32>,
-) -> Body {
-    let mirror = classes.loaded(Builtin::Class.name()).expect("class mirror");
-    let mut code = Vec::new();
-    documents::field(mirror, CLASS_ID, 0, &mut code);
-    code.push(W::LocalSet(1));
-    for builtin in [
-        Builtin::ClassLoader,
-        Builtin::SecureClassLoader,
-        Builtin::UrlClassLoader,
-        Builtin::FactoryUrlClassLoader,
-        Builtin::ArchiveClassLoader,
-        Builtin::LayerClassLoader,
-        Builtin::BootClassLoader,
-        Builtin::BootJarUrlClassLoader,
-    ] {
-        if let Some(id) = classes.loaded(builtin.name()) {
-            match_id(id, [W::I32Const(1)], &mut code);
-        }
+pub(in crate::wasm::bytecode) fn builtin_kind(class: Option<Builtin>) -> i32 {
+    match class {
+        Some(
+            Builtin::ClassLoader
+            | Builtin::SecureClassLoader
+            | Builtin::UrlClassLoader
+            | Builtin::FactoryUrlClassLoader
+            | Builtin::ArchiveClassLoader
+            | Builtin::LayerClassLoader
+            | Builtin::BootClassLoader
+            | Builtin::BootJarUrlClassLoader,
+        ) => PARALLEL_LOADER_KIND,
+        _ => 0,
     }
-    for (&id, &flag) in flags {
-        match_id(id, [W::GlobalGet(flag)], &mut code);
-    }
-    code.extend([W::I32Const(0), W::End]);
-    Body::new([ValType::I32], code)
 }
 
-fn match_id(id: u32, result: [W<'static>; 1], code: &mut Vec<W<'static>>) {
+pub(super) fn status<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
+    let mirror = linker.builtin_instance(Builtin::Class);
     code.extend([
-        W::LocalGet(1),
-        W::I32Const(id as i32),
-        W::I32Eq,
-        W::If(BlockType::Empty),
+        W::RefCastNonNull(HeapType::Concrete(mirror)),
+        W::StructGet {
+            struct_type_index: mirror,
+            field_index: MIRROR_KIND,
+        },
+        W::I32Const(PARALLEL_LOADER_KIND),
+        W::I32And,
+        W::I32Eqz,
+        W::I32Eqz,
     ]);
-    code.extend(result);
-    code.extend([W::Return, W::End]);
 }
 
 pub(in crate::wasm::bytecode) fn register<R: Read + Seek>(
@@ -96,16 +80,30 @@ pub(in crate::wasm::bytecode) fn register<R: Read + Seek>(
         code.push(W::I32Const(1));
     } else if linker.classes.is_subclass(caller, base) {
         let parent = linker.classes.parent(caller).expect("loader superclass");
-        let flag = linker.loader_parallel_flag(caller);
+        let mirror = linker.builtin_instance(Builtin::Class);
+        code.push(W::Call(linker.class_mirror(parent).1));
+        status(linker, &mut code);
         code.extend([
-            W::Call(linker.class_mirror(parent).1),
-            W::Call(linker.loader_parallel_status()),
-            W::If(BlockType::Empty),
-            W::I32Const(1),
-            W::GlobalSet(flag),
-            W::End,
-            W::GlobalGet(flag),
+            W::If(BlockType::Result(ValType::I32)),
+            W::Call(linker.class_mirror(caller).1),
+            W::LocalTee(0),
+            W::RefCastNonNull(HeapType::Concrete(mirror)),
         ]);
+        documents::field(mirror, MIRROR_KIND, 0, &mut code);
+        code.extend([
+            W::I32Const(PARALLEL_LOADER_KIND),
+            W::I32Or,
+            W::StructSet {
+                struct_type_index: mirror,
+                field_index: MIRROR_KIND,
+            },
+            W::I32Const(1),
+            W::Else,
+            W::I32Const(0),
+            W::End,
+        ]);
+        code.push(W::End);
+        return Body::new([PAYLOAD], code);
     } else {
         let error = if linker.classes.target_release() == 8 {
             Builtin::ClassCastException
@@ -157,7 +155,7 @@ pub(super) fn lock<R: Read + Seek>(
         W::End,
     ]);
     documents::nonnull(1, linker, code);
-    ensure_class_map(LOADER_LOCKS, MAP, linker, code)?;
+    ensure_class_map(LOADER_CACHE, MAP, linker, code)?;
     code.extend([
         W::LocalGet(MAP),
         W::LocalGet(1),

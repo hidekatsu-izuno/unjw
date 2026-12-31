@@ -52,6 +52,8 @@ class PrintAttributeSetTest {
         HashDocAttributeSet copy = new HashDocAttributeSet(set);
         assertThrows(UnmodifiableSetException.class, () -> readOnly.add(second));
         assertTrue(mutable.add(second));
+        assertSame(second, InvocationEvidence.observed(DocAttribute.class,
+                readOnly.get(first.getCategory())));
         assertTrue(readOnly.containsValue(second));
         assertFalse(readOnly.containsValue(first));
         assertTrue(copy.containsValue(first));
@@ -75,6 +77,8 @@ class PrintAttributeSetTest {
         HashPrintRequestAttributeSet copy = new HashPrintRequestAttributeSet(set);
         assertThrows(UnmodifiableSetException.class, () -> readOnly.add(second));
         assertTrue(mutable.add(second));
+        assertSame(second, InvocationEvidence.observed(PrintRequestAttribute.class,
+                readOnly.get(first.getCategory())));
         assertTrue(readOnly.containsValue(second));
         assertFalse(readOnly.containsValue(first));
         assertTrue(copy.containsValue(first));
@@ -98,6 +102,8 @@ class PrintAttributeSetTest {
         HashPrintJobAttributeSet copy = new HashPrintJobAttributeSet(set);
         assertThrows(UnmodifiableSetException.class, () -> readOnly.add(second));
         assertTrue(mutable.add(second));
+        assertSame(second, InvocationEvidence.observed(PrintJobAttribute.class,
+                readOnly.get(first.getCategory())));
         assertTrue(readOnly.containsValue(second));
         assertFalse(readOnly.containsValue(first));
         assertTrue(copy.containsValue(first));
@@ -121,6 +127,8 @@ class PrintAttributeSetTest {
         HashPrintServiceAttributeSet copy = new HashPrintServiceAttributeSet(set);
         assertThrows(UnmodifiableSetException.class, () -> readOnly.add(second));
         assertTrue(mutable.add(second));
+        assertSame(second, InvocationEvidence.observed(PrintServiceAttribute.class,
+                readOnly.get(first.getCategory())));
         assertTrue(readOnly.containsValue(second));
         assertFalse(readOnly.containsValue(first));
         assertTrue(copy.containsValue(first));

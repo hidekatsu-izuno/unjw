@@ -2,6 +2,8 @@
 
 mod bulk;
 mod defaults;
+mod reservation;
+pub(in crate::wasm::bytecode) use reservation::{Reservation, ReservationBody};
 mod traverser;
 mod view;
 
@@ -33,7 +35,7 @@ pub(in crate::wasm::bytecode) const FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
-    ValType::I32,
+    PAYLOAD,
 ];
 
 #[derive(Clone, Copy)]
@@ -219,7 +221,8 @@ impl Method {
                 Vec::new()
             }
             Self::Clear => {
-                check_update(class, linker, &mut code);
+                wait_for_update(class, None, linker, &mut code);
+                reject_recursive(linker, &mut code);
                 clear(class, table::Shape::Concurrent, linker, &mut code)?;
                 Vec::new()
             }
@@ -377,12 +380,32 @@ pub(super) fn check_arguments<R: Read + Seek>(
     }
 }
 
-pub(super) fn check_update<R: Read + Seek>(
+// Wait before looking up a node. Return whether the current thread
+// owns a reservation, so a no-op conditional update can still return.
+pub(super) fn wait_for_update<R: Read + Seek>(
     class: u32,
+    hash: Option<u32>,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) {
     read(class, REMAPPING, 0, code);
+    code.extend([
+        W::RefIsNull,
+        W::If(BlockType::Result(ValType::I32)),
+        W::I32Const(0),
+        W::Else,
+        W::LocalGet(0),
+        hash.map_or(W::I32Const(0), W::LocalGet),
+        W::I32Const(i32::from(hash.is_none())),
+        W::Call(linker.map_reservation(Reservation::Wait)),
+        W::End,
+    ]);
+}
+
+pub(super) fn reject_recursive<R: Read + Seek>(
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
     code.push(W::If(BlockType::Empty));
     code.extend(exceptions::new_throwable(
         linker.exception(Builtin::IllegalStateException),
@@ -416,6 +439,11 @@ fn compute<R: Read + Seek>(
         W::LocalGet(1),
         W::Call(linker.map_helper(Helper::Hash)),
         W::LocalTee(hash),
+    ]);
+    let recursive = result + 2;
+    wait_for_update(class, Some(hash), linker, code);
+    code.push(W::LocalSet(recursive));
+    code.extend([
         W::Call(linker.map_helper(Storage::Concurrent.lookup())),
         W::LocalTee(node),
         W::RefIsNull,
@@ -432,7 +460,8 @@ fn compute<R: Read + Seek>(
         }
         code.extend([W::If(BlockType::Empty), W::LocalGet(old), W::Return, W::End]);
     }
-    check_update(class, linker, code);
+    code.push(W::LocalGet(recursive));
+    reject_recursive(linker, code);
     if merge {
         code.extend([
             W::LocalGet(old),
@@ -443,10 +472,13 @@ fn compute<R: Read + Seek>(
             W::Else,
         ]);
     }
-    receiver(class, 0, code);
+    let original_table = result + 1;
+    read(class, TABLE, 0, code);
     code.extend([
-        W::I32Const(1),
-        set(class, REMAPPING),
+        W::LocalSet(original_table),
+        W::LocalGet(0),
+        W::LocalGet(hash),
+        W::Call(linker.map_reservation(Reservation::Enter)),
         W::Block(BlockType::Empty),
     ]);
     exceptions::open_catch(code);
@@ -478,9 +510,41 @@ fn compute<R: Read + Seek>(
     ]);
     exceptions::close_catch(code);
     code.push(W::LocalSet(result));
-    release_guard(class, code);
-    code.extend([W::LocalGet(result), W::Throw(TAG), W::End]);
-    release_guard(class, code);
+    let leave = linker.map_reservation(Reservation::Leave);
+    code.extend([
+        W::LocalGet(0),
+        W::LocalGet(hash),
+        W::Call(leave),
+        W::LocalGet(result),
+        W::Throw(TAG),
+        W::End,
+        W::LocalGet(0),
+        W::LocalGet(hash),
+        W::Call(leave),
+    ]);
+    // Concurrent resize copies nodes for weak iterators. The old node
+    // may no longer be part of the live table after a callback yields.
+    if op != Compute::Absent {
+        read(class, TABLE, 0, code);
+        code.extend([
+            W::LocalGet(original_table),
+            W::RefEq,
+            W::I32Eqz,
+            W::LocalGet(node),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::I32And,
+            W::If(BlockType::Empty),
+            W::LocalGet(0),
+        ]);
+        read(node_type, NODE_KEY, node, code);
+        code.extend([
+            W::LocalGet(hash),
+            W::Call(linker.map_helper(Storage::Concurrent.lookup())),
+            W::LocalSet(node),
+            W::End,
+        ]);
+    }
     if merge {
         code.push(W::End);
     }
@@ -517,12 +581,7 @@ fn compute<R: Read + Seek>(
         W::End,
         W::LocalGet(result),
     ]);
-    Ok(vec![ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD])
-}
-
-fn release_guard(class: u32, code: &mut Vec<W<'static>>) {
-    receiver(class, 0, code);
-    code.extend([W::I32Const(0), set(class, REMAPPING)]);
+    Ok(vec![ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
 }
 
 fn traverse<R: Read + Seek>(

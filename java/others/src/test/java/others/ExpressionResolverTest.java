@@ -98,12 +98,14 @@ public class ExpressionResolverTest {
     @Test
     void beanNameResolutionUpdatesOnlyTheTopLevelBinding() {
         var values = new HashMap<String, Object>(Map.of("item", "before"));
-        var resolver = new BeanNameELResolver(new BeanNameResolver() {
+        class Names extends BeanNameResolver {
+            Names() { super(); }
             public boolean isNameResolved(String name) { return values.containsKey(name); }
             public Object getBean(String name) { return values.get(name); }
             public boolean isReadOnly(String name) { return false; }
             public void setBeanValue(String name, Object value) { values.put(name, value); }
-        });
+        }
+        var resolver = new BeanNameELResolver(new Names());
         assertEquals(String.class, resolver.getCommonPropertyType(context, null));
         assertEquals(String.class, resolver.getType(context, null, "item"));
         assertFalse(resolver.isReadOnly(context, null, "item"));

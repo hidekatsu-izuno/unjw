@@ -2,7 +2,7 @@
 //! references the guest heap, the servlet request or command arguments.
 use super::{
     GuestRef, Object, Runtime, http,
-    object::{Payload, RootedGcExt as _},
+    object::{Payload, PayloadType, RootedGcExt as _},
 };
 use serde_json::{Value, json};
 use std::{
@@ -243,6 +243,18 @@ fn log<T>(c: &mut Caller<'_, T>, builder: Object, read: &Reader) -> Result<Encod
         scope["version"] = version.into();
     }
     let mut record = json!({});
+    if builder.ty(&*c)?.payload_fields().len() >= 15
+        && let Some(trace) = text(c, &builder, 12)?
+        && let Some(span) = text(c, &builder, 13)?
+        && let Some(flags) = text(c, &builder, 14)?
+        && let Ok(flags) = u8::from_str_radix(&flags, 16)
+    {
+        record["traceId"] = trace.into();
+        record["spanId"] = span.into();
+        if flags != 0 {
+            record["flags"] = flags.into();
+        }
+    }
     for (slot, key) in [(8, "timeUnixNano"), (9, "observedTimeUnixNano")] {
         let timestamp = if let Some(n) = object(c, &builder, slot)? {
             n.payload_field(&mut *c, 0)?

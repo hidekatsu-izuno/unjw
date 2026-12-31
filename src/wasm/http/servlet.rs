@@ -9,7 +9,7 @@ pub(in crate::wasm) use descriptor::{
 };
 mod fragments;
 pub(super) mod initializers;
-pub(in crate::wasm) use initializers::BinaryInitializer;
+pub(in crate::wasm) use initializers::{BinaryInitializer, WebSocketArchive};
 pub(super) mod request;
 pub(super) mod response;
 pub(super) mod runtime;

@@ -7,7 +7,13 @@ release=$("$java" -XshowSettings:properties -version 2>&1 |
     awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-javac --release 25 -Xlint:-options -d "$work/classes" tests/fixtures/ForkBulkInterruptProbe.java
+probe=tests/fixtures/ForkBulkInterruptProbe.java
+if (( release <= 21 )); then
+    # Earlier ForkJoinPool.invokeAll used the uninterruptible algorithm.
+    sed 's/invokeAllUninterruptibly/invokeAll/g' "$probe" > "$work/ForkBulkInterruptProbe.java"
+    probe="$work/ForkBulkInterruptProbe.java"
+fi
+javac --release "$release" -Xlint:-options -d "$work/classes" "$probe"
 jar cfe "$work/probe.jar" ForkBulkInterruptProbe -C "$work/classes" .
 "$java" -jar "$work/probe.jar" >"$work/expected"
 "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"

@@ -18,12 +18,13 @@ impl Operation {
     pub(super) fn emit<R: Read + Seek>(
         self,
         system: bool,
+        caller: bool,
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
         let mut locals = vec![PAYLOAD];
         let argument = u32::from(!system);
-        let text = argument + 1;
+        let text = argument + 1 + u32::from(caller);
         let release = linker.classes.target_release();
         if !system {
             documents::nonnull(0, linker, code);
@@ -54,14 +55,35 @@ impl Operation {
         }
         code.push(W::End);
 
+        if caller && matches!(self, Self::LoadName) {
+            // Reuse the result locals for the loader, its path and the operation.
+            lookup(argument, text, text + 1, linker, code)?;
+        }
         code.extend(standard::text(argument, string, chars));
         code.extend([
-            W::I32Const(match self {
-                Self::LoadPath => abi::LOAD_PATH,
-                Self::LoadName => abi::LOAD_NAME,
-                Self::MapName => abi::MAP_NAME,
-            }),
+            if caller && matches!(self, Self::LoadName) {
+                W::LocalGet(text + 1)
+            } else {
+                W::I32Const(match self {
+                    Self::LoadPath => abi::LOAD_PATH,
+                    Self::LoadName => abi::LOAD_NAME,
+                    Self::MapName => abi::MAP_NAME,
+                })
+            },
             W::I32Const(i32::from(release)),
+        ]);
+        #[cfg(feature = "native-access")]
+        if caller {
+            code.extend([
+                W::LocalGet(argument + 1),
+                W::Call(linker.native_loader_id()),
+            ]);
+        } else {
+            code.push(W::I32Const(unjw_native_access::LOADER));
+        }
+        #[cfg(not(feature = "native-access"))]
+        code.push(W::I32Const(-1));
+        code.extend([
             W::Call(linker.import(Import::NativeLibrary)),
             W::StructNew(string),
             W::LocalSet(text),
@@ -100,4 +122,77 @@ impl Operation {
         }
         Ok(locals)
     }
+}
+
+#[cfg(feature = "native-access")]
+pub(in crate::wasm::bytecode) fn load_from<R: Read + Seek>(
+    system: bool,
+    named: bool,
+    linker: &mut Linker<R>,
+) -> Result<Body> {
+    let mut code = Vec::new();
+    let operation = if named {
+        Operation::LoadName
+    } else {
+        Operation::LoadPath
+    };
+    let locals = operation.emit(system, true, linker, &mut code)?;
+    code.push(W::End);
+    Ok(Body::new(locals, code))
+}
+
+fn lookup<R: Read + Seek>(
+    name: u32,
+    scratch: u32,
+    operation: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let loader = linker.classes.load_builtin(Builtin::ClassLoader);
+    let find = documents::virtual_call_from(
+        loader,
+        Builtin::ClassLoader,
+        "findLibrary",
+        MAPPED_NAME,
+        linker,
+    )?;
+    let get_loader = documents::virtual_call(
+        Builtin::Class,
+        "getClassLoader",
+        "()Ljava/lang/ClassLoader;",
+        linker,
+    )?;
+    let index = documents::virtual_call(Builtin::String, "indexOf", "(I)I", linker)?;
+    code.extend([
+        W::I32Const(abi::LOAD_NAME),
+        W::LocalSet(operation),
+        W::Block(BlockType::Empty),
+        // Let the ordinary name validation reject a separator before any
+        // application callback. A bootstrap caller has no loader to consult.
+        W::LocalGet(name),
+        W::I32Const(i32::from(
+            crate::wasm::archive_runtime::filesystem::SEPARATOR,
+        )),
+        W::Call(index),
+        W::I32Const(0),
+        W::I32GeS,
+        W::BrIf(0),
+        W::LocalGet(name + 1),
+        W::Call(get_loader),
+        W::LocalTee(scratch),
+        W::RefIsNull,
+        W::BrIf(0),
+        W::LocalGet(scratch),
+        W::LocalGet(name),
+        W::Call(find),
+        W::LocalTee(scratch),
+        W::RefIsNull,
+        W::BrIf(0),
+        W::LocalGet(scratch),
+        W::LocalSet(name),
+        W::I32Const(abi::LOAD_FROM_LOADER),
+        W::LocalSet(operation),
+        W::End,
+    ]);
+    Ok(())
 }

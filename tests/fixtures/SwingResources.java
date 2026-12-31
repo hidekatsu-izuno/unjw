@@ -20,6 +20,11 @@ public class SwingResources {
         System.out.println(empty.getInteriorRectangle(null, 8, 5, 14, 19));
         System.out.println(AbstractBorder.getInteriorRectangle(null, null, 1, 2, 3, 4));
         System.out.println(BorderFactory.createEmptyBorder(3, 1, 4, 1).getBorderInsets(null).bottom);
+        System.out.println(BorderFactory.createEmptyBorder() == BorderFactory.createEmptyBorder());
+        System.out.println(BorderUIResource.getEtchedBorderUIResource() == BorderUIResource.getEtchedBorderUIResource());
+        System.out.println(((BevelBorder)BorderUIResource.getLoweredBevelBorderUIResource()).getBevelType());
+        System.out.println(((BevelBorder)BorderUIResource.getRaisedBevelBorderUIResource()).getBevelType());
+        System.out.println(((LineBorder)BorderUIResource.getBlackLineBorderUIResource()).getLineColor() == Color.black);
         Icon icon = new IconUIResource(new Icon() {
             public int getIconHeight() { return 7; }
             public int getIconWidth() { return 9; }

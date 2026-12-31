@@ -18,13 +18,15 @@ class LocalJmxConnectionTest {
     private final String type = ManagedObjectTest.Counter.class.getName();
     private final String[] signature = {"int"};
     private final MarshalledObject<Object[]> args = new MarshalledObject<>(new Object[]{7});
+    private final RMIServerImpl server;
     private final RMIConnectionImpl connection;
     private final RMIConnectionImpl_Stub stub;
     private int closures;
 
     LocalJmxConnectionTest() throws Exception {
         // No objects are exported, so closing requires no RMI transport cleanup.
-        var server = new RMIJRMPServerImpl(0, null, null, Map.of()) {
+        server = new RMIJRMPServerImpl(0, null, null, Map.of()) {
+            @Override protected void closeServer() {}
             @Override protected void clientClosed(RMIConnection client) {
                 closures++;
             }
@@ -46,7 +48,11 @@ class LocalJmxConnectionTest {
     }
 
     @AfterEach void close() throws IOException {
-        connection.close();
+        try {
+            connection.close();
+        } finally {
+            server.close();
+        }
         assertEquals(1, closures);
     }
 
@@ -146,5 +152,65 @@ class LocalJmxConnectionTest {
                 () -> connection.removeNotificationListener(delegate, listener, null));
         assertThrows(ListenerNotFoundException.class,
                 () -> stub.removeNotificationListener(delegate, listener, null, null, null));
+    }
+
+    @Test void remoteInterfaceUpdatesAreVisibleToFilteredQueries() throws Exception {
+        RMIConnection client = stub;
+        var instance = client.createMBean(type, name, null);
+        assertEquals(instance, client.getObjectInstance(name, null));
+        assertEquals(type, client.getMBeanInfo(name, null).getClassName());
+        assertTrue(client.isInstanceOf(name, type, null));
+        var query = new MarshalledObject<>(Query.gt(Query.attr("Value"), Query.value(10)));
+        assertTrue(client.queryMBeans(name, query, null).isEmpty());
+        client.setAttribute(name, new MarshalledObject<>(new Attribute("Value", 4)), null);
+        assertEquals(11, client.invoke(name, "add", args, signature, null));
+        assertEquals(Set.of(instance), client.queryMBeans(name, query, null));
+        var reset = new AttributeList();
+        reset.add(new Attribute("Value", 0));
+        assertEquals(reset, client.setAttributes(name, new MarshalledObject<>(reset), null));
+        assertEquals(reset, client.getAttributes(name, new String[]{"Value"}, null));
+        assertTrue(client.queryMBeans(name, query, null).isEmpty());
+    }
+
+    @Test void exactRemovalPreservesOtherSubscriptionsForTheSameListener() throws Exception {
+        var listener = new ObjectName("local:type=Sink");
+        var sink = new Sink();
+        beans.registerMBean(sink, listener);
+        var delegate = MBeanServerDelegate.DELEGATE_NAME;
+        RMIConnection client = stub;
+        client.addNotificationListener(delegate, listener, null, null, null);
+        client.addNotificationListener(delegate, listener, null, new MarshalledObject<>("tag"), null);
+        client.createMBean(type, name, null);
+        assertEquals(2, sink.getCount());
+        client.removeNotificationListener(delegate, listener, null, null, null);
+        client.unregisterMBean(name, null);
+        assertEquals(3, sink.getCount());
+        client.removeNotificationListener(delegate, listener, null);
+        client.createMBean(type, name, null);
+        assertEquals(3, sink.getCount());
+    }
+
+    @Test void bufferedNotificationsCarryOnlyActiveListenerIds() throws Exception {
+        var delegate = MBeanServerDelegate.DELEGATE_NAME;
+        var names = new ObjectName[]{delegate};
+        var filters = new MarshalledObject<?>[]{null};
+        var original = connection.addNotificationListeners(names, filters, null);
+        var added = stub.addNotificationListeners(names, filters, null);
+        assertNotEquals(original[0], added[0]);
+        connection.removeNotificationListeners(delegate, original, null);
+        long cursor = stub.fetchNotifications(-1, 10, 0).getNextSequenceNumber();
+        stub.createMBean(type, name, null);
+        var result = stub.fetchNotifications(cursor, 10, 1000);
+        var batch = result.getTargetedNotifications();
+        assertEquals(1, batch.length);
+        assertEquals(added[0], batch[0].getListenerID());
+        var registration = assertInstanceOf(MBeanServerNotification.class, batch[0].getNotification());
+        assertEquals(name, registration.getMBeanName());
+        assertTrue(batch[0].toString().contains(registration.toString()));
+        assertTrue(result.toString().contains("nnotifs=1"));
+        stub.removeNotificationListeners(delegate, added, null);
+        stub.unregisterMBean(name, null);
+        assertEquals(0, stub.fetchNotifications(result.getNextSequenceNumber(), 10, 0)
+                .getTargetedNotifications().length);
     }
 }

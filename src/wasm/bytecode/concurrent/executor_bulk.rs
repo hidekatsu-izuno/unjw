@@ -223,30 +223,36 @@ pub(super) fn invoke_all<R: Read + Seek>(
     }
 
     if join {
-        // Workers pop their newest submissions first. The returned list
-        // stays in input order. quietlyJoin restores the interrupt flag.
+        // Java 8 and 11 join in input order. Later versions join the
+        // newest submissions first. The returned list stays in input order.
         let get = virtual_call(LIST, "get", "(I)Ljava/lang/Object;", linker)?;
         let join_task = virtual_call(builtin(ForkTask), "quietlyJoin", "()V", linker)?;
-        code.extend([
-            W::LocalGet(locals.list),
-            W::Call(size),
-            W::LocalSet(locals.index),
-            W::Block(BlockType::Empty),
-            W::Loop(BlockType::Empty),
-            W::LocalGet(locals.index),
-            W::I32Eqz,
-            W::BrIf(1),
-            W::LocalGet(locals.list),
-            W::LocalGet(locals.index),
-            W::I32Const(1),
-            W::I32Sub,
-            W::LocalTee(locals.index),
-            W::Call(get),
-            W::Call(join_task),
-            W::Br(0),
-            W::End,
-            W::End,
-        ]);
+        if linker.classes.target_release() <= 11 {
+            loop_over_list(&locals, linker, code)?;
+            code.extend([W::LocalGet(locals.future), W::Call(join_task)]);
+            repeat(&locals, code);
+        } else {
+            code.extend([
+                W::LocalGet(locals.list),
+                W::Call(size),
+                W::LocalSet(locals.index),
+                W::Block(BlockType::Empty),
+                W::Loop(BlockType::Empty),
+                W::LocalGet(locals.index),
+                W::I32Eqz,
+                W::BrIf(1),
+                W::LocalGet(locals.list),
+                W::LocalGet(locals.index),
+                W::I32Const(1),
+                W::I32Sub,
+                W::LocalTee(locals.index),
+                W::Call(get),
+                W::Call(join_task),
+                W::Br(0),
+                W::End,
+                W::End,
+            ]);
+        }
     } else {
         await_futures(&locals, timed, linker, code)?;
     }

@@ -75,7 +75,19 @@ pub(in crate::wasm::bytecode::websocket) fn listen<R: Read + Seek>(
             ]);
         }
         "onError" => {
-            c.extend([LocalGet(local), LocalGet(2), Call(reporter(l)?)]);
+            // The HTTP listener receives onError only after a terminal abort.
+            // WSC 2.1.5-1 requires onClose even if Endpoint.onError throws.
+            // Reuse normal close delivery and teardown. 1006 is local only.
+            // Recoverable codec errors call reportFailure directly.
+            c.extend([
+                LocalGet(local),
+                LocalGet(2),
+                Call(reporter(l)?),
+                LocalGet(0),
+                LocalGet(1),
+            ]);
+            abnormal_close("WebSocket transport failure", l, c)?;
+            return Ok(vec![PAYLOAD]);
         }
         "onClose" => {
             field(session, ENDPOINT, local, c);
@@ -151,14 +163,31 @@ pub(in crate::wasm::bytecode::websocket) fn listen<R: Read + Seek>(
             Call(reporter(l)?),
             End,
         ]);
-    }
-    if cleanup {
         open::finish(local, l, c)?;
-    }
-    if name == "onClose" {
         c.push(RefNull(NULL_REF));
     }
     Ok(vec![PAYLOAD])
+}
+
+// The caller supplies the listener and its socket. Use the same endpoint
+// notification, exception handling and final cleanup as a peer close.
+pub(super) fn abnormal_close<R: Read + Seek>(
+    reason: &str,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    c.extend([
+        I32Const(1006),
+        Call(concat::word(reason, l)),
+        Call(virtual_call(
+            Builtin::Http(Http::WebSocketListener),
+            "onClose",
+            "(Ljava/net/http/WebSocket;ILjava/lang/String;)Ljava/util/concurrent/CompletionStage;",
+            l,
+        )?),
+        Drop,
+    ]);
+    Ok(())
 }
 
 pub(super) fn reporter<R: Read + Seek>(l: &mut Linker<R>) -> Result<u32> {

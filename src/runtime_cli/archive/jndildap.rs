@@ -155,7 +155,11 @@ fn key((ty, v): &(String, Value)) -> (String, String) {
     )
 }
 fn parse(s: &str) -> Result<Rdn, i32> {
-    if s.is_empty() || split(s, ",;")?.len() != 1 {
+    // Rdn("") is also the initial value used by Rdn(Attributes).
+    if s.is_empty() {
+        return Ok(Vec::new());
+    }
+    if split(s, ",;")?.len() != 1 {
         return Err(1);
     }
     let mut vals = vec![];
@@ -217,7 +221,7 @@ impl Dn {
     ) -> Result<(i32, Value), i32> {
         let rdn = op >= 100;
         let op = op % 100;
-        let i = if index == i32::MIN {
+        let i = if index == i32::MIN && matches!(op, 11 | 12) {
             self.parts.len()
         } else {
             index as usize
@@ -234,7 +238,11 @@ impl Dn {
             0 if rdn => self.parts.push(parse(&s)?),
             0 => {
                 if !s.is_empty() {
-                    for part in split(&s, ",;")?.into_iter().rev() {
+                    for (position, part) in split(&s, ",;")?.into_iter().rev().enumerate() {
+                        // Only the trailing component may be an empty RDN.
+                        if part.is_empty() && position != 0 {
+                            return Err(1);
+                        }
                         self.parts.push(parse(part)?);
                     }
                 }
@@ -252,7 +260,7 @@ impl Dn {
             }
             2 => {
                 n = if rdn {
-                    self.parts[0].len()
+                    self.parts.first().ok_or(3)?.len()
                 } else {
                     self.parts.len()
                 } as i32
@@ -306,8 +314,13 @@ impl Dn {
                 self.parts = vec![self.parts.get(i).ok_or(3)?.clone()];
                 self.original = None
             }
-            16 => out = self.parts[0].get(i).ok_or(3)?.0.clone(),
-            17 => return Ok((0, self.parts[0].get(i).ok_or(3)?.1.clone())),
+            16 | 17 => {
+                let (kind, value) = self.parts.first().and_then(|part| part.get(i)).ok_or(3)?;
+                if op == 17 {
+                    return Ok((0, value.clone()));
+                }
+                out = kind.clone();
+            }
             18 => out = escape(&input),
             19 => return Ok((0, decode(&s)?)),
             20 => {
@@ -320,8 +333,9 @@ impl Dn {
                 self.parts.push(vec![(s, input)])
             }
             21 => {
-                self.parts[0].push((s, input));
-                self.parts[0].sort_by_key(key)
+                let part = self.parts.first_mut().ok_or(1)?;
+                part.push((s, input));
+                part.sort_by_key(key)
             }
             _ => return Err(1),
         }

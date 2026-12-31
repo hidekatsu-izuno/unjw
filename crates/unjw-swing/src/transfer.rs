@@ -160,3 +160,393 @@ impl TransferHandler {
             .is_ok_and(|v| set(property, v))
     }
 }
+
+use crate::{
+    Node, Rectangle,
+    choice::{DropMode, JList, ListOrientation},
+    internal::{Section, SwingUtilities2},
+    plaf::{Component, ListUI},
+    table_view::JTable,
+    tree_view::JTree,
+};
+use std::rc::Rc;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListDropLocation {
+    pub point: Point,
+    pub index: Option<usize>,
+    pub insert: bool,
+}
+impl<T> JList<T>
+where
+    Self: Component,
+{
+    pub fn drop_location_for_point(&self, ui: &dyn ListUI<Self>, p: Point) -> ListDropLocation {
+        let insert = matches!(self.drop_mode(), DropMode::Insert | DropMode::OnOrInsert);
+        let n = self.model.items().len();
+        let cell = ui
+            .location_to_index(self, p)
+            .and_then(|i| Some((i, ui.cell_bounds(self, i, i)?)));
+        let Some((i, b)) = cell else {
+            return ListDropLocation {
+                point: p,
+                index: insert.then_some(n),
+                insert,
+            };
+        };
+        if !insert {
+            let inside = b.contains(Rectangle::new(p.x, p.y, 1, 1));
+            return ListDropLocation {
+                point: p,
+                index: inside.then_some(i),
+                insert: false,
+            };
+        }
+        let three = self.drop_mode() == DropMode::OnOrInsert;
+        let section = if self.layout_orientation == ListOrientation::HorizontalWrap {
+            if i + 1 == n && p.y >= b.y.saturating_add(b.height) {
+                Section::Trailing
+            } else {
+                SwingUtilities2::lies_in_horizontal(b, p, !self.component.right_to_left, three)
+            }
+        } else {
+            SwingUtilities2::lies_in_vertical(b, p, three)
+        };
+        ListDropLocation {
+            point: p,
+            index: Some(i + usize::from(section == Section::Trailing)),
+            insert: section != Section::Middle,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TableDropLocation {
+    pub point: Point,
+    pub row: Option<usize>,
+    pub column: Option<usize>,
+    pub insert_row: bool,
+    pub insert_column: bool,
+}
+impl<T: Ord> JTable<T> {
+    pub fn drop_location_for_point(
+        &self,
+        p: Point,
+        mode: DropMode,
+        preferred: Option<Rectangle>,
+    ) -> TableDropLocation {
+        use DropMode::*;
+        let width = self.component.bounds.width;
+        let row = self.row_at_point(p.y);
+        let col = self.column_at_point(p.x, width);
+        let at = |row, column, insert_row, insert_column| TableDropLocation {
+            point: p,
+            row,
+            column,
+            insert_row,
+            insert_column,
+        };
+        let invalid = at(None, None, false, false);
+        if matches!(mode, UseSelection | On) {
+            if row.is_none()
+                || col.is_none()
+                || self.component.client_property::<bool>("Table.isFileList") == Some(&true)
+                    && preferred.is_some_and(|r| !r.contains(Rectangle::new(p.x, p.y, 1, 1)))
+            {
+                return invalid;
+            }
+            return at(row, col, false, false);
+        }
+        if row.is_none() && col.is_none() {
+            return if matches!(mode, Insert | OnOrInsert) {
+                at(Some(0), Some(0), true, true)
+            } else {
+                invalid
+            };
+        }
+        let mut cell = if let Some(c) = col {
+            self.cell_rect(row.unwrap_or(0), c, true)
+        } else if self.column_count() > 0 {
+            let b = self.cell_rect(row.unwrap(), 0, true);
+            Rectangle::new(if self.left_to_right { width } else { 0 }, b.y, 0, b.height)
+        } else {
+            let i = row.unwrap();
+            Rectangle::new(
+                0,
+                (0..i).map(|r| self.row_height_at(r)).sum(),
+                0,
+                self.row_height_at(i),
+            )
+        };
+        if !self.left_to_right && col.is_some() {
+            cell.x += width - self.columns.total_column_width()
+        }
+        let horizontal =
+            SwingUtilities2::lies_in_horizontal(cell, p, self.left_to_right, mode != InsertCols);
+        let shift_col = horizontal == Section::Trailing;
+        let column = match col {
+            Some(c) => Some(c + usize::from(shift_col)),
+            None => shift_col.then_some(0),
+        };
+        if matches!(mode, InsertCols | OnOrInsertCols) {
+            if row.is_none() {
+                return invalid;
+            }
+            if col.is_none() {
+                // The checkout uses the column count as the row for INSERT_COLS.
+                return if mode == InsertCols {
+                    at(Some(self.column_count()), None, false, true)
+                } else {
+                    at(row, Some(self.column_count()), false, true)
+                };
+            }
+            return at(row, column, false, horizontal != Section::Middle);
+        }
+        let rows_only = matches!(mode, InsertRows | OnOrInsertRows);
+        let insert_col = !rows_only && horizontal != Section::Middle;
+        let column = if rows_only { col } else { column };
+        let Some(r) = row else {
+            return at(Some(self.row_count()), column, true, insert_col);
+        };
+        let three = mode != InsertRows && (mode != Insert || insert_col);
+        let vertical = SwingUtilities2::lies_in_vertical(cell, p, three);
+        at(
+            Some(r + usize::from(vertical == Section::Trailing)),
+            column,
+            vertical != Section::Middle,
+            insert_col,
+        )
+    }
+}
+
+pub struct TreeDropLocation<T> {
+    pub point: Point,
+    pub target: Option<Node<T>>,
+    pub child_index: Option<usize>,
+}
+impl<T> JTree<T> {
+    pub fn drop_location_for_point(
+        &self,
+        p: Point,
+        mode: DropMode,
+        nearest: Option<(usize, Rectangle)>,
+    ) -> TreeDropLocation<T> {
+        let at = |target, child_index| TreeDropLocation {
+            point: p,
+            target,
+            child_index,
+        };
+        let root = &self.model.root;
+        let can_insert = !self.model.is_leaf(root) && self.is_expanded(root);
+        let insert = matches!(mode, DropMode::Insert | DropMode::OnOrInsert);
+        let rows = self.visible_nodes();
+        let Some((i, b)) = nearest.filter(|(i, _)| *i < rows.len()) else {
+            return if insert && can_insert {
+                at(Some(root.clone()), Some(0))
+            } else {
+                at(None, None)
+            };
+        };
+        let node = &rows[i];
+        if !insert {
+            return at(
+                (p.y >= b.y && p.y < b.y.saturating_add(b.height)).then(|| node.clone()),
+                None,
+            );
+        }
+        let check = mode == DropMode::OnOrInsert || !self.model.is_leaf(node);
+        let child = match SwingUtilities2::lies_in_vertical(b, p, check) {
+            Section::Middle => return at(Some(node.clone()), None),
+            Section::Leading => node,
+            Section::Trailing => {
+                let Some(next) = rows.get(i + 1) else {
+                    return if can_insert {
+                        at(Some(root.clone()), Some(root.child_count()))
+                    } else {
+                        at(None, None)
+                    };
+                };
+                if let Some(previous) = node.parent()
+                    && !next
+                        .parent()
+                        .is_some_and(|parent| Rc::ptr_eq(&previous, &parent))
+                {
+                    let end = previous.child_count();
+                    return at(Some(previous), Some(end));
+                }
+                next
+            }
+        };
+        if let Some(parent) = child.parent() {
+            let index = parent.index(child);
+            at(Some(parent), index)
+        } else {
+            at(
+                (check || !self.model.is_leaf(root)).then(|| root.clone()),
+                None,
+            )
+        }
+    }
+}
+
+/// A drag may pass through many locations. Save the original selection once
+/// and restore it on exit or rejection, including the keyboard range anchor.
+pub struct DropSelection {
+    selected: std::collections::BTreeSet<usize>,
+    anchor: Option<usize>,
+    lead: Option<usize>,
+}
+impl DropSelection {
+    fn preview(
+        state: &mut Option<Self>,
+        selection: &mut crate::DefaultListSelectionModel,
+        index: Option<usize>,
+    ) {
+        state.get_or_insert_with(|| Self {
+            selected: selection.selected().clone(),
+            anchor: selection.anchor(),
+            lead: selection.lead(),
+        });
+        selection.update(index, index, index.into_iter().collect())
+    }
+    fn finish(
+        state: &mut Option<Self>,
+        selection: &mut crate::DefaultListSelectionModel,
+        accepted: bool,
+    ) {
+        if let Some(old) = state.take()
+            && !accepted
+        {
+            selection.update(old.anchor, old.lead, old.selected)
+        }
+    }
+}
+impl<T> JList<T> {
+    pub fn set_drop_location(
+        &mut self,
+        location: Option<ListDropLocation>,
+        state: &mut Option<DropSelection>,
+        accepted: bool,
+    ) {
+        if let Some(at) = location {
+            if self.drop_mode() == DropMode::UseSelection {
+                DropSelection::preview(state, &mut self.selection, at.index)
+            }
+        } else {
+            DropSelection::finish(state, &mut self.selection, accepted)
+        }
+        self.component
+            .put_client_property("dropLocation".into(), location);
+    }
+}
+#[derive(Default)]
+pub struct TableDropState {
+    rows: Option<DropSelection>,
+    columns: Option<DropSelection>,
+}
+impl<T: Ord> JTable<T> {
+    pub fn set_drop_location(
+        &mut self,
+        mode: DropMode,
+        location: Option<TableDropLocation>,
+        state: &mut TableDropState,
+        accepted: bool,
+    ) {
+        if let Some(at) = location {
+            if mode == DropMode::UseSelection {
+                DropSelection::preview(&mut state.rows, &mut self.rows, at.row);
+                DropSelection::preview(&mut state.columns, &mut self.columns.selection, at.column);
+            }
+        } else {
+            DropSelection::finish(&mut state.rows, &mut self.rows, accepted);
+            DropSelection::finish(&mut state.columns, &mut self.columns.selection, accepted);
+        }
+        self.component
+            .put_client_property("dropLocation".into(), location);
+    }
+}
+
+pub struct TreeDropState<T> {
+    anchor: Option<crate::TreePath<T>>,
+    lead: Option<crate::TreePath<T>>,
+    selected: Option<Vec<Node<T>>>,
+    expand: Option<(Node<T>, u64)>,
+}
+impl<T> Default for TreeDropState<T> {
+    fn default() -> Self {
+        Self {
+            selected: None,
+            expand: None,
+            anchor: None,
+            lead: None,
+        }
+    }
+}
+impl<T> TreeDropState<T> {
+    pub fn hover(&mut self, tree: &JTree<T>, row: Option<usize>, now: u64) {
+        let node = row.and_then(|i| tree.visible_nodes().get(i).cloned());
+        let Some(node) = node.filter(|n| !tree.model.is_leaf(n) && !tree.is_expanded(n)) else {
+            self.expand = None;
+            return;
+        };
+        if !self
+            .expand
+            .as_ref()
+            .is_some_and(|(old, _)| Rc::ptr_eq(old, &node))
+        {
+            self.expand = Some((node, now.saturating_add(2000)))
+        }
+    }
+    pub fn advance(&mut self, tree: &mut JTree<T>, now: u64) -> bool {
+        if self.expand.as_ref().is_some_and(|(_, time)| now >= *time) {
+            let (node, _) = self.expand.take().unwrap();
+            return tree.row_for_path(&node.path()) >= 0 && tree.expand(&node);
+        }
+        false
+    }
+}
+impl<T: 'static> JTree<T> {
+    pub fn set_drop_location(
+        &mut self,
+        mode: DropMode,
+        location: Option<TreeDropLocation<T>>,
+        state: &mut TreeDropState<T>,
+        accepted: bool,
+    ) {
+        if let Some(at) = &location {
+            if mode == DropMode::UseSelection {
+                state.selected.get_or_insert_with(|| {
+                    state.anchor = self.anchor_selection_path.clone();
+                    state.lead = self.lead_selection_path.clone();
+                    self.selection
+                        .selection_paths()
+                        .into_iter()
+                        .filter_map(|mut p| p.pop())
+                        .collect()
+                });
+                if let Some(n) = &at.target {
+                    self.set_selection_path(&n.path())
+                } else {
+                    self.clear_selection()
+                }
+            }
+        } else {
+            state.expand = None;
+            let anchor = state.anchor.take();
+            let lead = state.lead.take();
+            if let Some(original) = state.selected.take()
+                && !accepted
+            {
+                self.selection.edit(
+                    crate::TreeSelectionEdit::Replace,
+                    &original,
+                    &self.visible_nodes(),
+                );
+                self.anchor_selection_path = anchor;
+                self.lead_selection_path = lead;
+                self.component.repaint();
+            }
+        }
+        self.component
+            .put_client_property("dropLocation".into(), location);
+    }
+}

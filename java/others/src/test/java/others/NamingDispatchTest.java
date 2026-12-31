@@ -30,6 +30,43 @@ public class NamingDispatchTest {
         final NamingException failure = new ServiceUnavailableException("offline");
     }
 
+    private static class Deferred extends InitialContext {
+        Deferred() throws NamingException { super(true); }
+        void connect(Hashtable<String, Object> env) throws NamingException {
+            assertFalse(gotDefault);
+            assertNull(defaultInitCtx);
+            init(env);
+            assertTrue(gotDefault);
+            assertSame(env.get("test.recorder"), myProps.get("test.recorder"));
+            assertSame(defaultInitCtx, getDefaultInitCtx());
+            assertSame(defaultInitCtx, getURLOrDefaultInitCtx("a/b"));
+            assertSame(defaultInitCtx, getURLOrDefaultInitCtx(new CompositeName("a/b")));
+        }
+    }
+
+    @Test void explicitInitializationCachesTheProviderAcrossStringAndNameLookups() throws NamingException {
+        var context = new Deferred();
+        context.connect(environment());
+        assertSame(provider.failure, assertThrows(NamingException.class, () -> context.lookup("a/b")));
+        assertEquals("lookup", provider.operation);
+        assertEquals("a/b", provider.arguments[0]);
+        Name name = new CompositeName("a/b");
+        assertSame(provider.failure, assertThrows(NamingException.class, () -> context.lookup(name)));
+        assertSame(name, provider.arguments[0]);
+    }
+
+    @Test void clonedReferenceKeepsItsOriginalFactoryLocation() {
+        class MutableReference extends Reference {
+            MutableReference() { super("example.Item", "example.Factory", "file:/original/"); }
+            void relocate() { classFactoryLocation = "file:/updated/"; }
+        }
+        var reference = new MutableReference();
+        var copy = (Reference) reference.clone();
+        reference.relocate();
+        assertEquals("file:/original/", copy.getFactoryClassLocation());
+        assertEquals("file:/updated/", reference.getFactoryClassLocation());
+    }
+
     private final Recorder provider = new Recorder();
 
     private Hashtable<String, Object> environment() {

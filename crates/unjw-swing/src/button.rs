@@ -1,4 +1,33 @@
 use super::EventListenerList;
+use std::{
+    cell::RefCell,
+    rc::{Rc, Weak},
+};
+
+type ButtonRef = Rc<RefCell<DefaultButtonModel>>;
+#[derive(Default)]
+pub(crate) struct GroupSelection(RefCell<Option<ButtonRef>>);
+impl GroupSelection {
+    pub fn selection(&self) -> Option<ButtonRef> {
+        self.0.borrow().clone()
+    }
+    pub fn clear(&self) -> Option<ButtonRef> {
+        self.0.take()
+    }
+    pub fn select(&self, model: &ButtonRef) {
+        if self.selection().is_some_and(|old| Rc::ptr_eq(model, &old)) {
+            return;
+        }
+        let previous = self.0.replace(Some(model.clone()));
+        if let Some(old) = previous {
+            old.borrow_mut().set_selected(false)
+        }
+    }
+}
+struct GroupMembership {
+    group: Weak<GroupSelection>,
+    model: Weak<RefCell<DefaultButtonModel>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ButtonState {
@@ -24,6 +53,7 @@ pub enum ButtonEvent {
 pub struct DefaultButtonModel {
     state: ButtonState,
     toggle: bool,
+    membership: Option<GroupMembership>,
     pub action_command: Option<String>,
     pub events: EventListenerList<ButtonEvent>,
 }
@@ -39,6 +69,7 @@ impl Default for DefaultButtonModel {
                 mnemonic: 0,
             },
             toggle: false,
+            membership: None,
             action_command: None,
             events: Default::default(),
         }
@@ -58,7 +89,10 @@ impl DefaultButtonModel {
         self.events.fire(ButtonEvent::Change(self.state));
     }
     pub fn set_armed(&mut self, armed: bool) {
-        if self.state.enabled && self.state.armed != armed {
+        self.set_navigation_armed(armed, false);
+    }
+    pub fn set_navigation_armed(&mut self, armed: bool, allow_disabled: bool) {
+        if (self.state.enabled || allow_disabled) && self.state.armed != armed {
             self.state.armed = armed;
             self.change();
         }
@@ -86,7 +120,42 @@ impl DefaultButtonModel {
         }
         self.change();
     }
-    pub fn set_selected(&mut self, selected: bool) {
+    pub(crate) fn set_group(&mut self, group: Option<&Rc<GroupSelection>>, model: &ButtonRef) {
+        self.membership = group.map(|group| GroupMembership {
+            group: Rc::downgrade(group),
+            model: Rc::downgrade(model),
+        });
+    }
+    pub(crate) fn update_from_action(&mut self, selected: bool) {
+        if !self.toggle || self.state.selected == selected {
+            return;
+        }
+        if !selected
+            && let Some(m) = &self.membership
+            && let Some(group) = m.group.upgrade()
+            && group
+                .selection()
+                .is_some_and(|old| Weak::ptr_eq(&Rc::downgrade(&old), &m.model))
+        {
+            group.clear();
+        }
+        self.set_selected(selected)
+    }
+    pub fn is_toggle(&self) -> bool {
+        self.toggle
+    }
+    pub fn set_selected(&mut self, mut selected: bool) {
+        if self.toggle
+            && let Some(member) = &self.membership
+            && let (Some(group), Some(model)) = (member.group.upgrade(), member.model.upgrade())
+        {
+            if selected {
+                group.select(&model)
+            }
+            selected = group
+                .selection()
+                .is_some_and(|current| Rc::ptr_eq(&current, &model))
+        }
         if self.state.selected == selected {
             return;
         }
@@ -163,7 +232,7 @@ pub fn update_button(
     };
     let yes = value != 0;
     match property {
-        1 => model.set_armed(yes),
+        1 => model.set_navigation_armed(yes, toggle == 2),
         2 => model.set_selected(yes),
         4 => {
             if toggle != 0 && !yes && old.enabled && old.armed && old.pressed {
@@ -187,4 +256,80 @@ pub fn update_button(
         1
     };
     ((mask & !31) | state.mask(), state.mnemonic, event)
+}
+
+pub trait ButtonModel {
+    fn state(&self) -> ButtonState;
+    fn set_armed(&mut self, value: bool);
+    fn set_selected(&mut self, value: bool);
+    fn set_enabled(&mut self, value: bool);
+    fn set_pressed(&mut self, value: bool, when: i64, modifiers: i32);
+    fn set_rollover(&mut self, value: bool);
+    fn set_mnemonic(&mut self, key: i32);
+    fn set_action_command(&mut self, command: Option<String>);
+    fn action_command(&self) -> Option<&str>;
+    fn listeners(&self) -> &EventListenerList<ButtonEvent>;
+    fn is_armed(&self) -> bool {
+        self.state().armed
+    }
+    fn is_selected(&self) -> bool {
+        self.state().selected
+    }
+    fn is_enabled(&self) -> bool {
+        self.state().enabled
+    }
+    fn is_pressed(&self) -> bool {
+        self.state().pressed
+    }
+    fn is_rollover(&self) -> bool {
+        self.state().rollover
+    }
+    fn mnemonic(&self) -> i32 {
+        self.state().mnemonic
+    }
+}
+impl ButtonModel for DefaultButtonModel {
+    fn state(&self) -> ButtonState {
+        self.state
+    }
+    fn set_armed(&mut self, value: bool) {
+        self.set_armed(value)
+    }
+    fn set_selected(&mut self, value: bool) {
+        self.set_selected(value)
+    }
+    fn set_enabled(&mut self, value: bool) {
+        self.set_enabled(value)
+    }
+    fn set_pressed(&mut self, value: bool, when: i64, modifiers: i32) {
+        self.set_pressed(value, when, modifiers)
+    }
+    fn set_rollover(&mut self, value: bool) {
+        self.set_rollover(value)
+    }
+    fn set_mnemonic(&mut self, key: i32) {
+        self.set_mnemonic(key)
+    }
+    fn set_action_command(&mut self, command: Option<String>) {
+        self.action_command = command
+    }
+    fn action_command(&self) -> Option<&str> {
+        self.action_command.as_deref()
+    }
+    fn listeners(&self) -> &EventListenerList<ButtonEvent> {
+        &self.events
+    }
+}
+
+#[test]
+fn disabled_navigation_never_enables_a_click() {
+    let mut m = DefaultButtonModel::default();
+    m.set_enabled(false);
+    m.set_armed(true);
+    assert!(!m.state().armed);
+    m.set_navigation_armed(true, true);
+    m.set_pressed(true, 1, 0);
+    assert!(m.state().armed && !m.state().pressed && !m.state().enabled);
+    m.set_navigation_armed(false, true);
+    assert!(!m.state().armed);
 }

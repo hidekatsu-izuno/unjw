@@ -50,6 +50,20 @@ public class DefinedInterfaceProbe {
     static void exercise(MethodHandles.Lookup lookup, Class<?> diamond, Class<?> root) throws Throwable {
         Class<?> type = lookup.lookupClass();
         Object receiver = type.getMethod("create").invoke(null);
+        // Root is reached through both arms. The second copy has the
+        // same binary name, but belongs to a different defining loader.
+        Class<?> anotherRoot = new ClassLoader(DefinedInterfaceProbe.class.getClassLoader()) {
+            Class<?> define(byte[] data) {
+                return defineClass(null, data, 0, data.length);
+            }
+        }.define(bytes("Root"));
+        for (Class<?> target : new Class<?>[] {
+                diamond, root, Linked.class, anotherRoot, Runnable.class, Object.class}) {
+            boolean expected = target != anotherRoot && target != Runnable.class;
+            if (target.isAssignableFrom(type) != expected || target.isInstance(receiver) != expected)
+                throw new AssertionError(target.getName());
+        }
+        System.out.println("diamond identity " + type.isHidden());
         check(lookup, receiver, diamond, "direct");
         check(lookup, receiver, diamond, "specific");
         check(lookup, receiver, diamond, "inherited");

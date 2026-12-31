@@ -1,3 +1,4 @@
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,7 +18,7 @@ public class ForkBulkInterruptProbe {
         });
         if (before) caller.interrupt();
         else interrupter.start();
-        List<Callable<Integer>> jobs = List.of(() -> {
+        List<Callable<Integer>> jobs = Arrays.asList(() -> {
             calls.incrementAndGet();
             start.countDown();
             if (!before) interrupter.join();
@@ -41,18 +42,22 @@ public class ForkBulkInterruptProbe {
     }
 
     public static void main(String[] args) throws Exception {
-        try (ForkJoinPool pool = new ForkJoinPool(1)) {
+        ForkJoinPool pool = new ForkJoinPool(1);
+        try {
             check(pool, true);
             check(pool, false);
             System.out.println(pool.submit(() -> {
                 StringBuilder order = new StringBuilder();
-                List<Callable<Integer>> jobs = List.of(() -> order.append('A').length(),
+                List<Callable<Integer>> jobs = Arrays.asList(() -> order.append('A').length(),
                         () -> order.append('B').length());
                 List<Future<Integer>> results = pool.invokeAllUninterruptibly(jobs);
                 return order + "/" + results.get(0).get() + "/" + results.get(1).get();
             }).get(4, TimeUnit.SECONDS));
             Thread.currentThread().interrupt();
-            System.out.println(pool.invokeAllUninterruptibly(List.of()).size() + "/" + Thread.interrupted());
+            System.out.println(pool.invokeAllUninterruptibly(java.util.Collections.emptyList()).size() + "/" + Thread.interrupted());
+        } finally {
+            pool.shutdownNow();
+            if (!pool.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("shutdown");
         }
     }
 }

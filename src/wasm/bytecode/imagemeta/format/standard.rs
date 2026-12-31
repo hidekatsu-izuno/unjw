@@ -23,6 +23,30 @@ pub(super) fn emit<T: Read + Seek>(
             include_str!("standard.tsv"),
             "javax/imageio/metadata/IIOMetadataFormatImpl/standard",
         ),
+        PngFormat => (
+            "javax_imageio_png_1.0",
+            "com.sun.imageio.plugins.png.PNGMetadataFormatResources",
+            include_str!("png.tsv"),
+            "javax/imageio/metadata/IIOMetadataFormatImpl/png",
+        ),
+        GifImageFormat => (
+            "javax_imageio_gif_image_1.0",
+            "com.sun.imageio.plugins.gif.GIFImageMetadataFormatResources",
+            include_str!("gif_image.tsv"),
+            "javax/imageio/metadata/IIOMetadataFormatImpl/gif_image",
+        ),
+        GifStreamFormat => (
+            "javax_imageio_gif_stream_1.0",
+            "com.sun.imageio.plugins.gif.GIFStreamMetadataFormatResources",
+            include_str!("gif_stream.tsv"),
+            "javax/imageio/metadata/IIOMetadataFormatImpl/gif_stream",
+        ),
+        BmpFormat => (
+            "javax_imageio_bmp_1.0",
+            "com.sun.imageio.plugins.bmp.BMPMetadataFormatResources",
+            include_str!("bmp.tsv"),
+            "javax/imageio/metadata/IIOMetadataFormatImpl/bmp",
+        ),
         WbmpFormat => (
             "javax_imageio_wbmp_1.0",
             "com.sun.imageio.plugins.wbmp.WBMPMetadataFormatResources",
@@ -87,6 +111,22 @@ pub(super) fn emit<T: Read + Seek>(
                 options,
                 description,
             ] => {
+                let max = if l.classes.target_release() == 8
+                    && parent == "PlainTextExtension"
+                    && matches!(name, "characterCellWidth" | "characterCellHeight")
+                {
+                    "65535"
+                } else {
+                    max
+                };
+                let description = if l.classes.target_release() <= 17
+                    && parent == "LogicalScreenDescriptor"
+                    && name == "colorResolution"
+                {
+                    "The number of bits of color resolution, beteen 1 and 8"
+                } else {
+                    description
+                };
                 if kind == "16" {
                     create(class, LIST, 1, l, c)?;
                     for s in options.split('|') {
@@ -126,6 +166,30 @@ pub(super) fn emit<T: Read + Seek>(
                     put.clone(),
                     W::Drop,
                 ])
+            }
+            ["O", parent, "byte", min, max] => {
+                c.extend([
+                    W::LocalGet(0),
+                    lit(parent, l),
+                    find.clone(),
+                    cast(el),
+                    W::I32Const(32),
+                    W::I32Const(0),
+                    W::I32Const(0),
+                    NIL,
+                    NIL,
+                    NIL,
+                    NIL,
+                    number(min),
+                    number(max),
+                    W::Call(
+                        l.primitive_mirror(crate::wasm::bytecode::boxing::Primitive::Byte)
+                            .1,
+                    ),
+                    NIL,
+                    W::StructNew(val),
+                    write(el, 5),
+                ]);
             }
             _ => unreachable!("invalid standard schema"),
         }

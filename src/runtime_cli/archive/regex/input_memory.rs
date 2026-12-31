@@ -61,8 +61,7 @@ fn input_vector_peaks() -> Result<()> {
                 SWAP.set(0);
                 staged.prepare();
                 let staged_peak = SWAP.get().max(live(&staged).1);
-                let mut direct =
-                    array.with_i16_range(&mut store, 0, n, |slice| Input::cached(slice, true))?;
+                let mut direct = copy_input(&mut store, &array, n, true)?;
                 assert_eq!(direct.bytes(), staged.bytes());
                 let (buffers, bytes) = live(&direct);
                 let expected = if pos.is_none() { n } else { 3 * n };
@@ -146,5 +145,222 @@ fn compact_input_checks_both_widths_across_chunks() -> Result<()> {
         }
     }));
     assert_eq!(parts, 2);
+    Ok(())
+}
+
+#[test]
+fn packed_matcher_inputs() -> Result<()> {
+    let engine = Engine::new(Config::new().wasm_gc(true))?;
+    let mut store = Store::new(&engine, ());
+    let mut linker = Linker::new(&engine);
+    matcher_ops(&mut linker)?;
+    let step = linker
+        .get(&mut store, MODULE, Import::RegexStep.name())
+        .unwrap()
+        .into_func()
+        .unwrap()
+        .typed::<(Handle, Handle, GuestArray, i32, i32), i32>(&store)?;
+    let fast = linker
+        .get(&mut store, MODULE, Import::RegexFastMatch.name())
+        .unwrap()
+        .into_func()
+        .unwrap()
+        .typed::<(Handle, GuestArray, GuestArray, i32), i32>(&store)?;
+    let ty = |kind| ArrayType::new(&engine, FieldType::new(Mutability::Var, kind));
+    let narrow = ArrayRefPre::new(&mut store, ty(StorageType::I8));
+    let wide = ArrayRefPre::new(&mut store, ty(StorageType::I16));
+    let ints = ArrayRefPre::new(&mut store, ty(StorageType::ValType(wasmtime::ValType::I32)));
+    let groups = ArrayRef::new(&mut store, &ints, &Val::I32(-1), 4)?;
+
+    for (pattern, prefix, suffix, expected) in [
+        ("id=([0-9]+)", b'x', &b"id=42"[..], true),
+        ("(?iu)(\u{212a})", 0xff, &b"k"[..], true),
+        ("(?<=\u{e9})(\u{ff})", 0xe9, &[0xff][..], true),
+        ("(\u{ff})\\1", 0, &[0xff, 0xff][..], true),
+        ("(\u{ff})\\1", 0, &[0xff, 0xfe][..], false),
+    ] {
+        let source: Vec<_> = pattern.encode_utf16().collect();
+        let program =
+            Arc::new(Program::compile(&source, 0, 25).unwrap_or_else(|e| panic!("{}", e.message)));
+        let handle = ExternRef::new(&mut store, program.clone())?;
+        for len in [32, 4096, 65535, 65536, 65537] {
+            let mut bytes = vec![prefix; len - suffix.len()];
+            bytes.extend_from_slice(suffix);
+            let units: Vec<_> = bytes.iter().copied().map(u16::from).collect();
+            let mut reference = Matcher::new(len);
+            assert_eq!(
+                reference.search(&program, &units, abi::FIND, 0),
+                i32::from(expected)
+            );
+            let a = ArrayRef::new_from_i8_slice(&mut store, &narrow, &bytes)?;
+            let b = ArrayRef::new_from_i16_slice(&mut store, &wide, &units)?;
+            for (input, narrow) in [(a, true), (b, false)] {
+                let state = ExternRef::new(&mut store, Matcher::new(len))?;
+                let call = (handle, state, input, abi::STRING_INPUT | abi::FIND, 0);
+                assert_eq!(step.call(&mut store, call)?, i32::from(expected));
+                let current = state
+                    .data_mut(&mut store)?
+                    .unwrap()
+                    .downcast_mut::<Matcher>()
+                    .unwrap();
+                current.resolve_ends();
+                assert_eq!(current.groups, reference.groups);
+                assert_eq!(
+                    (current.ends.hit, current.ends.required),
+                    (reference.ends.hit, reference.ends.required)
+                );
+                if len > MAX_CACHED_UNITS {
+                    assert!(current.input.is_none());
+                } else if narrow {
+                    let cached = current.input.as_ref().unwrap();
+                    assert_eq!(live(cached), (1, len));
+                    assert_eq!(cached.bytes(), bytes);
+                }
+                assert_eq!(step.call(&mut store, call)?, 0);
+            }
+        }
+    }
+    // Warm the ASCII full-match route, then compare both representations
+    // including the sentinel that asks Java matching to take over.
+    let source: Vec<_> = "id=([0-9]+)".encode_utf16().collect();
+    let program =
+        Arc::new(Program::compile(&source, 0, 25).unwrap_or_else(|e| panic!("{}", e.message)));
+    assert!(
+        program
+            .ascii
+            .as_ref()
+            .unwrap()
+            .get_fast(ascii::Mode::Full, 1024)
+            .is_some()
+    );
+    let pattern = ExternRef::new(&mut store, program)?;
+    for (bytes, status) in [(&b"id=42"[..], 1), (&b"id=X"[..], 0), (&b"id=\xff"[..], -1)] {
+        let units: Vec<_> = bytes.iter().copied().map(u16::from).collect();
+        let a = ArrayRef::new_from_i8_slice(&mut store, &narrow, bytes)?;
+        let b = ArrayRef::new_from_i16_slice(&mut store, &wide, &units)?;
+        for input in [a, b] {
+            assert_eq!(
+                fast.call(&mut store, (pattern, input, groups, abi::MATCHES))?,
+                status
+            );
+            if status == 1 {
+                let mut got = [0; 4];
+                groups.copy_i32_range_to_slice(&mut store, 0, &mut got)?;
+                assert_eq!(got, [0, 5, 3, 5]);
+            }
+        }
+    }
+    assert!(copy_input(&mut store, &groups, 4, false).is_err());
+    Ok(())
+}
+
+#[test]
+fn packed_split_offsets() -> Result<()> {
+    let engine = Engine::new(Config::new().wasm_gc(true))?;
+    let mut store = Store::new(&engine, ());
+    let mut linker = Linker::new(&engine);
+    split_op(&mut linker)?;
+    let split = linker
+        .get(&mut store, MODULE, Import::RegexSplitOffsets.name())
+        .unwrap()
+        .into_func()
+        .unwrap()
+        .typed::<(Handle, GuestArray, i32, i32, GuestArray), Option<GuestArray>>(&store)?;
+    let ty = |kind| ArrayType::new(&engine, FieldType::new(Mutability::Var, kind));
+    let narrow = ArrayRefPre::new(&mut store, ty(StorageType::I8));
+    let wide = ArrayRefPre::new(&mut store, ty(StorageType::I16));
+    let ints = ArrayRefPre::new(&mut store, ty(StorageType::ValType(wasmtime::ValType::I32)));
+    let template = ArrayRef::new(&mut store, &ints, &Val::I32(0), 0)?;
+    for (expr, input, limit, delimiters, expected) in [
+        (",", "é,ÿ,", 0, 0, Some(&[0, 1, 2, 3][..])),
+        (
+            "[,:]+",
+            "é,:ÿ,",
+            -1,
+            1,
+            Some(&[0, 1, 1, 3, 3, 4, 4, 5, 5, 5][..]),
+        ),
+        ("(?<=é),", "é,ÿ,", 2, 0, Some(&[0, 1, 2, 4][..])),
+        ("ÿ", "éÿ,", -1, 0, Some(&[0, 1, 2, 3][..])),
+        (",", ",,", 0, 0, Some(&[][..])),
+        (",", "é,ÿ", 1, 0, None),
+        ("猫", "éÿ", 0, 0, None),
+    ] {
+        let source: Vec<_> = expr.encode_utf16().collect();
+        let program =
+            Arc::new(Program::compile(&source, 0, 25).unwrap_or_else(|e| panic!("{}", e.message)));
+        let handle = ExternRef::new(&mut store, program)?;
+        let units: Vec<_> = input.encode_utf16().collect();
+        let bytes: Vec<_> = units.iter().map(|&u| u8::try_from(u).unwrap()).collect();
+        let a = ArrayRef::new_from_i8_slice(&mut store, &narrow, &bytes)?;
+        let b = ArrayRef::new_from_i16_slice(&mut store, &wide, &units)?;
+        for array in [a, b] {
+            let result = split.call(&mut store, (handle, array, limit, delimiters, template))?;
+            let got = if let Some(array) = result {
+                let mut buf = vec![0; array.len(&store)? as usize];
+                array.copy_i32_range_to_slice(&mut store, 0, &mut buf)?;
+                Some(buf)
+            } else {
+                None
+            };
+            assert_eq!(got.as_deref(), expected, "{expr} on {input}");
+        }
+    }
+    Ok(())
+}
+
+/// Run separately from correctness tests. Compare the former i16-only
+/// preparation and packed copies on identical code units in one Store.
+#[test]
+#[ignore = "relative timings depend on host load"]
+fn packed_input_timing() -> Result<()> {
+    use std::{hint::black_box, time::Instant};
+    let engine = Engine::new(Config::new().wasm_gc(true))?;
+    let mut store = Store::new(&engine, ());
+    let ty = |kind| ArrayType::new(&engine, FieldType::new(Mutability::Var, kind));
+    let narrow = ArrayRefPre::new(&mut store, ty(StorageType::I8));
+    let wide = ArrayRefPre::new(&mut store, ty(StorageType::I16));
+    for n in [32usize, 4096, 65536] {
+        for ch in ['a', 'é', '猫'] {
+            let units = vec![ch as u16; n];
+            let b = ArrayRef::new_from_i16_slice(&mut store, &wide, &units)?;
+            let a = if let Ok(byte) = u8::try_from(ch) {
+                Some(ArrayRef::new_from_i8_slice(
+                    &mut store,
+                    &narrow,
+                    &vec![byte; n],
+                )?)
+            } else {
+                None
+            };
+            let rounds = (262144 / n).max(10);
+            let mut timings = [vec![], vec![], vec![]];
+            for trial in 0..12 {
+                for i in 0..3 {
+                    let mode = (trial + i) % 3;
+                    if mode == 2 && a.is_none() {
+                        continue;
+                    }
+                    let start = Instant::now();
+                    for _ in 0..rounds {
+                        let input = match mode {
+                            0 => b.with_i16_range(&mut store, 0, n, |s| Input::cached(s, true))?,
+                            1 => copy_input(&mut store, &b, n, true)?,
+                            _ => copy_input(&mut store, &a.unwrap(), n, true)?,
+                        };
+                        black_box(input);
+                    }
+                    if trial >= 3 {
+                        timings[mode].push(start.elapsed().as_nanos() / rounds as u128);
+                    }
+                }
+            }
+            let median = timings.map(|mut t| {
+                t.sort_unstable();
+                t.get(4).copied()
+            });
+            println!("prepare ns {ch} {n} old/i16/i8 {median:?}");
+        }
+    }
     Ok(())
 }

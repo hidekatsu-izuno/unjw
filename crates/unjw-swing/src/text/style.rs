@@ -34,8 +34,11 @@ impl TabSet {
         self.0.iter().rposition(|t| Rc::ptr_eq(t, tab))
     }
     pub fn tab_index_after(&self, x: f32) -> Option<usize> {
-        let i = self.0.partition_point(|stop| x > stop.position);
-        (i < self.0.len()).then_some(i)
+        let index = super::tabs::first_after(self.0.len() as i32, x, |i| {
+            Ok::<_, std::convert::Infallible>(self.0[i as usize].position)
+        })
+        .unwrap();
+        usize::try_from(index).ok()
     }
     pub fn tab_after(&self, x: f32) -> Option<&TabStop> {
         Some(&self.0[self.tab_index_after(x)?])

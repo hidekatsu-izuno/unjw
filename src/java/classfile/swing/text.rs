@@ -1,4 +1,8 @@
 use super::*;
+pub(crate) const TAB_STOP: &str = "javax/swing/text/TabStop";
+pub(crate) const TAB_SET: &str = "javax/swing/text/TabSet";
+pub(crate) const TAB_ARRAY: &str = "[Ljavax/swing/text/TabStop;";
+pub(crate) const GET_TAB: &str = "(I)Ljavax/swing/text/TabStop;";
 pub(crate) const DOC: &str = "javax/swing/text/Document";
 pub(crate) const BASE_DOC: &str = "javax/swing/text/AbstractDocument";
 pub(crate) const PLAIN: &str = "javax/swing/text/PlainDocument";
@@ -41,7 +45,9 @@ pub(crate) const GET_LINE: &str = "(I)Ljavax/swing/text/Element;";
 pub(crate) fn binding(name: &str) -> bool {
     matches!(
         name,
-        BASE_DOC
+        TAB_SET
+            | TAB_STOP
+            | BASE_DOC
             | LINE_CHANGE
             | MARK
             | ABSTRACT_ELEMENT
@@ -74,7 +80,74 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         PUBLIC | NATIVE
     };
     match name {
-        "javax/swing/text/AttributeSet" => {}
+        TAB_SET | TAB_STOP => {
+            use unjw_swing::text::style::TabStop;
+            f.interfaces.push("java/io/Serializable".into());
+            f.declare_method(a, "hashCode", "()I");
+            f.declare_method(a, "equals", "(Ljava/lang/Object;)Z");
+            f.declare_method(a, "toString", "()Ljava/lang/String;");
+            if name == TAB_STOP {
+                let leaders = [
+                    ("LEAD_NONE", TabStop::LEAD_NONE),
+                    ("LEAD_DOTS", TabStop::LEAD_DOTS),
+                    ("LEAD_HYPHENS", TabStop::LEAD_HYPHENS),
+                    ("LEAD_UNDERLINE", TabStop::LEAD_UNDERLINE),
+                    ("LEAD_THICKLINE", TabStop::LEAD_THICKLINE),
+                    ("LEAD_EQUALS", TabStop::LEAD_EQUALS),
+                ];
+                for (name, value) in TabStop::ALIGNMENTS
+                    .into_iter()
+                    .map(|(k, v, _)| (k, v))
+                    .chain(leaders)
+                {
+                    let idx = f.pool.entries.len() as u16;
+                    f.pool.entries.push(Constant::Number(Number::Int(value)));
+                    f.declare_field(PUBLIC | STATIC | FINAL, name, "I");
+                    f.fields.last_mut().unwrap().constant = Some(idx);
+                }
+                f.declare_method(a, "<init>", "(F)V");
+                f.declare_method(a, "<init>", "(FII)V");
+                for (field, method, ty) in [
+                    ("position", "getPosition", "F"),
+                    ("alignment", "getAlignment", "I"),
+                    ("leader", "getLeader", "I"),
+                ] {
+                    f.declare_field(PRIVATE, field, ty);
+                    f.declare_method(a, method, &format!("(){ty}"));
+                }
+            } else {
+                f.declare_field(PRIVATE, "tabs", TAB_ARRAY);
+                f.declare_field(PRIVATE, "hashCode", "I");
+                for (method, d) in [
+                    ("<init>", "([Ljavax/swing/text/TabStop;)V"),
+                    ("getTabCount", "()I"),
+                    ("getTab", GET_TAB),
+                    ("getTabAfter", "(F)Ljavax/swing/text/TabStop;"),
+                    ("getTabIndex", "(Ljavax/swing/text/TabStop;)I"),
+                    ("getTabIndexAfter", "(F)I"),
+                ] {
+                    f.declare_method(a, method, d);
+                }
+            }
+        }
+        "javax/swing/text/AttributeSet" => {
+            for (key, desc) in [
+                ("getAttributeCount", "()I"),
+                ("isDefined", "(Ljava/lang/Object;)Z"),
+                ("isEqual", "(Ljavax/swing/text/AttributeSet;)Z"),
+                ("copyAttributes", "()Ljavax/swing/text/AttributeSet;"),
+                ("getAttribute", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+                ("getAttributeNames", "()Ljava/util/Enumeration;"),
+                (
+                    "containsAttribute",
+                    "(Ljava/lang/Object;Ljava/lang/Object;)Z",
+                ),
+                ("containsAttributes", "(Ljavax/swing/text/AttributeSet;)Z"),
+                ("getResolveParent", "()Ljavax/swing/text/AttributeSet;"),
+            ] {
+                f.declare_method(a, key, desc)
+            }
+        }
         DOC_LISTENER => {
             f.interfaces.push("java/util/EventListener".into());
             for key in ["insertUpdate", "removeUpdate", "changedUpdate"] {
@@ -178,6 +251,9 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                     f.declare_field(0, "end", OBJ);
                 }
             }
+            if name == ELEMENT {
+                f.declare_method(a, "getAttributes", "()Ljavax/swing/text/AttributeSet;");
+            }
             if matches!(name, ELEMENT | ABSTRACT_ELEMENT) {
                 f.declare_method(a, "getDocument", GET_DOC);
                 f.declare_method(a, "getParentElement", GET_ROOT);
@@ -203,6 +279,11 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
         }
         DOC | BASE_DOC => {
+            if name == DOC {
+                string_constant(f, PUBLIC, "StreamDescriptionProperty", "stream");
+                string_constant(f, PUBLIC, "TitleProperty", "title");
+                f.declare_method(a, "getRootElements", "()[Ljavax/swing/text/Element;");
+            }
             if name == BASE_DOC {
                 f.access |= ABSTRACT;
                 f.interfaces
@@ -320,6 +401,19 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
         }
         TEXT_COMPONENT => {
+            f.interfaces.push("javax/swing/Scrollable".into());
+            for (key, desc) in [
+                (
+                    "getPreferredScrollableViewportSize",
+                    "()Ljava/awt/Dimension;",
+                ),
+                ("getScrollableUnitIncrement", "(Ljava/awt/Rectangle;II)I"),
+                ("getScrollableBlockIncrement", "(Ljava/awt/Rectangle;II)I"),
+                ("getScrollableTracksViewportWidth", "()Z"),
+                ("getScrollableTracksViewportHeight", "()Z"),
+            ] {
+                f.declare_method(a, key, desc);
+            }
             f.access |= ABSTRACT;
             f.super_class = Some(component::COMPONENT.into());
             f.declare_field(PRIVATE, "document", "Ljavax/swing/text/Document;");
@@ -380,8 +474,49 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             for desc in variants {
                 f.declare_method(a, "<init>", desc);
             }
+            if name == INPUT {
+                super::component::declare_action(f);
+                f.declare_field(PRIVATE, "command", "Ljava/lang/String;");
+                f.declare_field(PRIVATE, "columnWidth", "I");
+                for (k, d) in [
+                    ("addActionListener", "(Ljava/awt/event/ActionListener;)V"),
+                    ("removeActionListener", "(Ljava/awt/event/ActionListener;)V"),
+                    ("getActionListeners", "()[Ljava/awt/event/ActionListener;"),
+                    ("setActionCommand", "(Ljava/lang/String;)V"),
+                    ("postActionEvent", "()V"),
+                    ("isValidateRoot", "()Z"),
+                    ("setDocument", SET_DOC),
+                    ("getPreferredSize", "()Ljava/awt/Dimension;"),
+                    ("setFont", "(Ljava/awt/Font;)V"),
+                    ("scrollRectToVisible", "(Ljava/awt/Rectangle;)V"),
+                ] {
+                    f.declare_method(a, k, d);
+                }
+                for (k, d) in [
+                    ("fireActionPerformed", "()V"),
+                    ("getColumnWidth", "()I"),
+                    ("createDefaultModel", GET_DOC),
+                ] {
+                    f.declare_method(PROTECTED | NATIVE, k, d);
+                }
+                f.declare_field(PRIVATE, "alignment", "I");
+                f.declare_field(PRIVATE, "visibility", "Ljavax/swing/BoundedRangeModel;");
+                f.declare_method(
+                    a,
+                    "getHorizontalVisibility",
+                    "()Ljavax/swing/BoundedRangeModel;",
+                );
+                for prop in ["ScrollOffset", "HorizontalAlignment"] {
+                    f.declare_method(a, &format!("get{prop}"), "()I");
+                    f.declare_method(a, &format!("set{prop}"), "(I)V");
+                }
+            }
             if name == PASSWORD {
                 f.declare_method(a, "getPassword", "()[C");
+                f.declare_field(PRIVATE, "echo", "C");
+                f.declare_method(a, "getEchoChar", "()C");
+                f.declare_method(a, "setEchoChar", "(C)V");
+                f.declare_method(a, "echoCharIsSet", "()Z");
             } else {
                 for prop in if name == AREA {
                     &["Rows", "Columns"][..]
@@ -394,7 +529,38 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 }
             }
             if name == AREA {
+                for name in ["columnWidth", "rowHeight"] {
+                    f.declare_field(PRIVATE, name, "I");
+                }
+                for (k, d) in [
+                    ("getColumnWidth", "()I"),
+                    ("getRowHeight", "()I"),
+                    ("createDefaultModel", GET_DOC),
+                ] {
+                    f.declare_method(PROTECTED | NATIVE, k, d);
+                }
+                for (k, d) in [
+                    ("setDocument", SET_DOC),
+                    ("setFont", "(Ljava/awt/Font;)V"),
+                    ("getPreferredSize", "()Ljava/awt/Dimension;"),
+                    (
+                        "getPreferredScrollableViewportSize",
+                        "()Ljava/awt/Dimension;",
+                    ),
+                    ("getScrollableUnitIncrement", "(Ljava/awt/Rectangle;II)I"),
+                    ("getScrollableTracksViewportWidth", "()Z"),
+                ] {
+                    f.declare_method(a, k, d);
+                }
+                f.declare_field(PRIVATE, "tabSize", "Ljava/lang/Integer;");
+                for prop in ["LineWrap", "WrapStyleWord"] {
+                    f.declare_field(PRIVATE, prop, "Z");
+                    f.declare_method(a, &format!("get{prop}"), "()Z");
+                    f.declare_method(a, &format!("set{prop}"), "(Z)V");
+                }
                 for (key, desc) in [
+                    ("setTabSize", "(I)V"),
+                    ("getTabSize", "()I"),
                     ("getLineCount", "()I"),
                     ("getLineOfOffset", "(I)I"),
                     ("getLineStartOffset", "(I)I"),

@@ -13,6 +13,25 @@ public class SwingComponents {
         label.putClientProperty("key", null);
         System.out.println(label.getClientProperty("key"));
         JButton push = new JButton("Run");
+        Icon icon = new Icon() {
+            public int getIconWidth() { return 4; }
+            public int getIconHeight() { return 4; }
+            public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) { }
+        };
+        push.setRolloverEnabled(false);
+        push.setRolloverSelectedIcon(icon);
+        push.setDisabledIcon(icon);
+        push.setSelectedIcon(icon);
+        push.setPressedIcon(icon);
+        push.setDisabledSelectedIcon(icon);
+        System.out.println(push.isRolloverEnabled() && push.getRolloverSelectedIcon() == icon
+            && push.getDisabledIcon() == icon && push.getSelectedIcon() == icon
+            && push.getPressedIcon() == icon && push.getDisabledSelectedIcon() == icon);
+        System.out.println(push.isFocusPainted() + " " + push.isContentAreaFilled() + " " + push.isBorderPainted());
+        push.setFocusPainted(false);
+        push.setContentAreaFilled(false);
+        push.setBorderPainted(false);
+        System.out.println(push.isFocusPainted() + " " + push.isContentAreaFilled() + " " + push.isBorderPainted());
         push.addActionListener(e -> System.out.println(e.getActionCommand() + " " + (e.getSource() == push)));
         push.doClick(0);
         push.setActionCommand("custom");
@@ -21,6 +40,9 @@ public class SwingComponents {
         push.doClick(0);
         System.out.println(push.isEnabled() + " " + push.getUIClassID());
         JCheckBox check = new JCheckBox("test");
+        System.out.println(check.isBorderPainted() + " " + check.isBorderPaintedFlat());
+        check.setBorderPaintedFlat(true);
+        System.out.println(check.isBorderPaintedFlat());
         check.addItemListener(e -> System.out.println(e.getStateChange() + " " + (e.getItem() == check)));
         check.addActionListener(e -> System.out.println(e.getActionCommand()));
         check.doClick(0);

@@ -93,6 +93,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.interfaces.push("java/awt/ItemSelectable".into());
         }
         BUTTON => {
+            f.declare_field(0, "menuItem", "Z");
             f.interfaces
                 .extend([BUTTON_API.into(), "java/io/Serializable".into()]);
             for (key, ty) in [

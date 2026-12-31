@@ -1,5 +1,7 @@
 //! ServletContainerInitializer callbacks before listener and component startup.
 
+pub(super) mod websocket;
+
 use std::io::{Read, Seek};
 
 use anyhow::{Context, Result, ensure};

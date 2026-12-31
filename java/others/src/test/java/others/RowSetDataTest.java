@@ -6,8 +6,12 @@ import java.sql.*;
 import java.util.List;
 import javax.sql.RowSet;
 import javax.sql.RowSetEvent;
+import javax.sql.RowSetInternal;
 import javax.sql.RowSetListener;
 import javax.sql.rowset.*;
+import javax.sql.rowset.spi.*;
+import javax.sql.rowset.serial.SerialJavaObject;
+import javax.sql.rowset.serial.SerialRef;
 import javax.sql.rowset.serial.SerialDatalink;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -197,6 +201,148 @@ class RowSetDataTest {
             base.removeRowSetListener(listener);
             assertTrue(rows.next());
             assertEquals(List.of("set", "move"), events);
+        }
+    }
+
+    @Test void registryTracksTemporaryProviderUntilUnregistration() throws Exception {
+        String id = "others.test.TemporarySyncProvider";
+        SyncFactory.registerProvider(id);
+        try {
+            assertTrue(registered(id));
+        } finally {
+            SyncFactory.unregisterProvider(id);
+        }
+        assertFalse(registered(id));
+    }
+
+    private boolean registered(String id) throws SQLException {
+        var providers = SyncFactory.getRegisteredProviders();
+        while (providers.hasMoreElements()) {
+            if (id.equals(providers.nextElement().getProviderID())) return true;
+        }
+        return false;
+    }
+
+    @Test void conflictResolverCanBeReplacedButCannotBeCleared() throws Exception {
+        var first = new SyncProviderException().getSyncResolver();
+        var second = new SyncProviderException().getSyncResolver();
+        var failure = new SyncProviderException(first);
+        assertSame(first, failure.getSyncResolver());
+        failure.setSyncResolver(second);
+        assertSame(second, failure.getSyncResolver());
+        assertThrows(IllegalArgumentException.class, () -> failure.setSyncResolver(null));
+        assertSame(second, failure.getSyncResolver());
+        assertThrows(IllegalArgumentException.class, () -> new SyncProviderException((SyncResolver) null));
+    }
+
+    @Test void metadataInstalledThroughInternalInterfaceDrivesInsertion() throws Exception {
+        try (var rows = factory.createCachedRowSet()) {
+            var schema = new RowSetMetaDataImpl();
+            schema.setColumnCount(1);
+            schema.setColumnType(1, Types.INTEGER);
+            schema.setColumnName(1, "ID");
+            ((RowSetInternal) rows).setMetaData(schema);
+            rows.moveToInsertRow();
+            rows.updateInt("ID", 17);
+            rows.insertRow();
+            rows.moveToCurrentRow();
+            rows.beforeFirst();
+            assertTrue(rows.next());
+            assertEquals(17, rows.getInt(1));
+            Joinable join = rows;
+            join.setMatchColumn(1);
+            assertThrows(SQLException.class, () -> join.unsetMatchColumn(2));
+            join.unsetMatchColumn(1);
+            assertThrows(SQLException.class, join::getMatchColumnIndexes);
+            join.setMatchColumn("ID");
+            join.unsetMatchColumn("ID");
+            assertThrows(SQLException.class, join::getMatchColumnNames);
+        }
+    }
+
+    @Test void serialReferenceCloneReturnsTheStoredReferenceWithoutDereferencing() throws Exception {
+        Ref ref = new Ref() {
+            private Object value = 11;
+            public String getBaseTypeName() { return "NUMBER"; }
+            public Object getObject() { return value; }
+            public Object getObject(java.util.Map<String, Class<?>> map) { return value; }
+            public void setObject(Object next) { value = next; }
+        };
+        var wrapped = new SerialRef(ref);
+        var copy = (SerialRef) wrapped.clone();
+        assertNotSame(wrapped, copy);
+        assertEquals("NUMBER", copy.getBaseTypeName());
+        assertTrue(wrapped.equals(copy));
+        assertEquals(wrapped.hashCode(), copy.hashCode());
+        assertEquals(11, wrapped.getObject());
+        // The JDK 25 clone retains the stored object without the live delegate.
+        assertSame(ref, copy.getObject());
+        assertEquals(11, ((Ref) copy.getObject()).getObject());
+    }
+
+    @Test void equalSerialObjectsCanBeUsedAsKeys() throws Exception {
+        var original = new SerialJavaObject("item");
+        var equivalent = new SerialJavaObject(new String("item"));
+        assertEquals(original.hashCode(), equivalent.hashCode());
+        assertTrue(java.util.Set.of(original).contains(equivalent));
+    }
+
+    @SuppressWarnings("deprecation")
+    private static class Streams extends BaseRowSet {
+        Streams() { super(); initParams(); }
+        void bind() throws SQLException {
+            binaryStream = new java.io.ByteArrayInputStream(new byte[]{-1, 0});
+            asciiStream = new java.io.ByteArrayInputStream(new byte[]{65});
+            unicodeStream = new java.io.ByteArrayInputStream(new byte[]{0, 66});
+            charStream = new java.io.StringReader("東京");
+            setBinaryStream(1, binaryStream, 2);
+            setAsciiStream(2, asciiStream, 1);
+            setUnicodeStream(3, unicodeStream, 2);
+            setCharacterStream(4, charStream, 2);
+        }
+        void checkParameterTypes() throws SQLException {
+            var parameters = getParams();
+            assertEquals(4, parameters.length);
+            assertArrayEquals(new Object[]{binaryStream, 2, BINARY_STREAM_PARAM}, (Object[]) parameters[0]);
+            assertArrayEquals(new Object[]{asciiStream, 1, ASCII_STREAM_PARAM}, (Object[]) parameters[1]);
+            assertArrayEquals(new Object[]{unicodeStream, 2, UNICODE_STREAM_PARAM}, (Object[]) parameters[2]);
+            assertArrayEquals(new Object[]{charStream, 2}, (Object[]) parameters[3]);
+        }
+        void checkUnsupportedEvents() {
+            assertThrows(SQLException.class, this::notifyRowChanged);
+            assertThrows(SQLException.class, this::notifyRowSetChanged);
+        }
+    }
+
+    @Test void streamBindingsKeepTheirKindAndLengthAndRequireARowSetForEvents() throws Exception {
+        var streams = new Streams();
+        streams.bind();
+        streams.checkParameterTypes();
+        streams.clearParameters();
+        assertEquals(0, streams.getParams().length);
+        streams.checkUnsupportedEvents();
+    }
+
+    @Test void updatesAndCursorMovesAreDeliveredOnlyToTheSubscribedObserver() throws Exception {
+        try (var rows = factory.createCachedRowSet()) {
+            var calls = new java.util.ArrayList<String>();
+            RowSetListener listener = (RowSetListener) java.lang.reflect.Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[]{RowSetListener.class}, (proxy, method, args) -> {
+                        if (method.getName().equals("equals")) return proxy == args[0];
+                        assertSame(rows, ((RowSetEvent) args[0]).getSource());
+                        calls.add(method.getName());
+                        InvocationEvidence.record(method);
+                        return null;
+                    });
+            rows.addRowSetListener(listener);
+            populate(rows, 1);
+            assertTrue(rows.next());
+            rows.updateLong(1, 42);
+            rows.updateRow();
+            assertEquals(42, rows.getLong(1));
+            rows.removeRowSetListener(listener);
+            rows.next();
+            assertEquals(List.of("rowSetChanged", "cursorMoved", "rowChanged"), calls);
         }
     }
 }

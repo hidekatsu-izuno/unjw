@@ -3,6 +3,9 @@ pub(super) mod lookup;
 mod pairs;
 mod png_metadata;
 mod wbmp_metadata;
+mod gif_metadata;
+mod tiff_stream;
+use tiff_stream::CONVERT as CONVERT_STREAM;
 mod provider;
 mod reader;
 use provider::{FROM_IMAGE, Spec, WRITERS};
@@ -45,9 +48,14 @@ pub(in crate::wasm::bytecode) enum Method {
     PngTree,
     PngReset,
     WbmpTree,
+    GifTree,
+    TiffStreamTree,
+    TiffStreamReset,
+    TiffStreamMerge,
+    WriterStream(bool),
+    StreamMetadata,
     ReadOnlyMetadata,
     MetadataFlag(bool),
-    MetadataNull,
     View(reader::lazy::Op),
     Open,
     Spec(Spec),
@@ -137,13 +145,19 @@ impl Method {
         (TiffRenderedImage,"getData","()Ljava/awt/image/Raster;")=>Self::View(reader::lazy::Op::All),
         (TiffRenderedImage,"getData","(Ljava/awt/Rectangle;)Ljava/awt/image/Raster;")=>Self::View(reader::lazy::Op::Region),
         (CodecReader,"getImageMetadata","(I)Ljavax/imageio/metadata/IIOMetadata;")=>Self::Reader(reader::Op::Metadata),
-        (CodecReader,"getStreamMetadata","()Ljavax/imageio/metadata/IIOMetadata;")=>Self::MetadataNull,
+        (CodecReader,"getStreamMetadata","()Ljavax/imageio/metadata/IIOMetadata;")=>Self::StreamMetadata,
         (PngMetadata,"getAsTree","(Ljava/lang/String;)Lorg/w3c/dom/Node;")=>Self::PngTree,
-        (PngMetadata,"isReadOnly","()Z")=>Self::MetadataFlag(false),
+        (PngMetadata | TiffStreamMetadata,"isReadOnly","()Z")=>Self::MetadataFlag(false),
+        (TiffStreamMetadata,"getAsTree","(Ljava/lang/String;)Lorg/w3c/dom/Node;")=>Self::TiffStreamTree,
+        (TiffStreamMetadata,"mergeTree","(Ljava/lang/String;Lorg/w3c/dom/Node;)V")=>Self::TiffStreamMerge,
+        (TiffStreamMetadata,"reset","()V")=>Self::TiffStreamReset,
+        (CodecWriter,"getDefaultStreamMetadata","(Ljavax/imageio/ImageWriteParam;)Ljavax/imageio/metadata/IIOMetadata;")=>Self::WriterStream(false),
+        (CodecWriter,"convertStreamMetadata",CONVERT_STREAM)=>Self::WriterStream(true),
+        (GifStreamMetadata | GifImageMetadata,"getAsTree","(Ljava/lang/String;)Lorg/w3c/dom/Node;")=>Self::GifTree,
         (WbmpMetadata,"getAsTree","(Ljava/lang/String;)Lorg/w3c/dom/Node;")=>Self::WbmpTree,
-        (WbmpMetadata,"isReadOnly","()Z")=>Self::MetadataFlag(true),
-        (WbmpMetadata,"reset","()V")=>Self::ReadOnlyMetadata,
-        (WbmpMetadata,"setFromTree" | "mergeTree","(Ljava/lang/String;Lorg/w3c/dom/Node;)V")=>Self::ReadOnlyMetadata,
+        (WbmpMetadata | GifImageMetadata | GifStreamMetadata,"isReadOnly","()Z")=>Self::MetadataFlag(true),
+        (WbmpMetadata | GifImageMetadata | GifStreamMetadata,"reset","()V")=>Self::ReadOnlyMetadata,
+        (WbmpMetadata | GifImageMetadata | GifStreamMetadata,"setFromTree" | "mergeTree","(Ljava/lang/String;Lorg/w3c/dom/Node;)V")=>Self::ReadOnlyMetadata,
         (PngMetadata,"reset","()V")=>Self::PngReset,
         (CodecReader,"getWidth","(I)I")=>Self::Reader(reader::Op::Dimension(14)),
         (CodecReader,"getHeight","(I)I")=>Self::Reader(reader::Op::Dimension(15)),
@@ -181,9 +195,10 @@ impl Method {
                 | Self::TranscoderIter(_)
                 | Self::RemoveProvider
                 | Self::Reader(_)
-                | Self::PngTree | Self::WbmpTree | Self::ReadOnlyMetadata | Self::MetadataFlag(_) | Self::MetadataNull | Self::PngReset
+                | Self::PngTree | Self::WbmpTree | Self::GifTree | Self::StreamMetadata | Self::ReadOnlyMetadata | Self::MetadataFlag(_) | Self::PngReset
                 | Self::View(_)
                 | Self::WriterWrite
+                | Self::TiffStreamTree | Self::TiffStreamMerge | Self::TiffStreamReset | Self::WriterStream(_)
                 | Self::WriterMetadata
                 | Self::WriterParams
         ) {
@@ -293,6 +308,20 @@ impl Method {
                 }
                 Ok(vec![])
             }
+            Self::GifTree => gif_metadata::tree(class, linker, code),
+            Self::TiffStreamTree => tiff_stream::tree(class, linker, code),
+            Self::TiffStreamMerge => tiff_stream::merge(class, linker, code),
+            Self::TiffStreamReset => {
+                super::super::threads::store(class, 0, 7, W::I32Const(0), code);
+                Ok(vec![])
+            }
+            Self::WriterStream(convert) => tiff_stream::writer(class, convert, linker, code),
+            Self::StreamMetadata => {
+                tiff_stream::read(class, linker, code)?;
+                gif_metadata::snapshot(true, class, linker, code)?;
+                code.push(W::RefNull(NULL_REF));
+                Ok(vec![ValType::I32])
+            }
             Self::WbmpTree => wbmp_metadata::tree(class, linker, code),
             Self::ReadOnlyMetadata => {
                 throw(Builtin::IllegalStateException, linker, code);
@@ -300,10 +329,6 @@ impl Method {
             }
             Self::MetadataFlag(read_only) => {
                 code.push(W::I32Const(i32::from(read_only)));
-                Ok(vec![])
-            }
-            Self::MetadataNull => {
-                code.push(W::RefNull(NULL_REF));
                 Ok(vec![])
             }
             Self::Open => reader::open(class, linker, code),
@@ -777,7 +802,7 @@ fn write<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let width = if options { 6 } else { 3 };
+    let width = if options { 7 } else { 3 };
     let height = width + 1;
     let out = width + 2;
     let status = width + 3;
@@ -858,6 +883,7 @@ fn write<R: Read + Seek>(
         code.extend([W::LocalGet(4), W::RefTestNonNull(HeapType::Concrete(png)), W::If(BlockType::Empty)]);
         field(png, 13, 4, code);
         code.extend([W::LocalSet(text), W::End]);
+        writer::gif::output_metadata(text, linker, code);
         writer::options(out, status, cache, linker, code)?;
         code.push(W::LocalSet(out));
         if let Some(origin) = origin {
@@ -1292,12 +1318,12 @@ fn write<R: Read + Seek>(
     if options {
         code.extend([
             W::LocalGet(4),
-            W::RefIsNull,
+            W::RefTestNonNull(HeapType::Concrete(bytes)),
             W::If(BlockType::Result(PAYLOAD)),
+            W::LocalGet(4),
+            W::Else,
             W::I32Const(0),
             W::ArrayNewDefault(bytes),
-            W::Else,
-            W::LocalGet(4),
             W::End,
             cast(bytes),
         ]);
@@ -1345,7 +1371,7 @@ fn write<R: Read + Seek>(
         exceptions::open_catch(code);
         // The encoder has finished using width and status. Track the GIF
         // section across the catch without calling back into a failing stream.
-        writer::gif::write_stream(output, out, width, status, linker, code)?;
+        writer::gif::write_stream(output, out, width, height, status, linker, code)?;
         code.push(W::Br(2));
         exceptions::close_catch(code);
         code.push(W::LocalSet(cache));

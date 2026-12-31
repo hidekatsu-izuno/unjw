@@ -66,7 +66,9 @@ fn context<R>(
             .last()
     }) {
         detail.push_str(&format!(" at {operation:?}"));
-        if let wasmparser::Operator::StructSet { struct_type_index, .. } = operation
+        if let wasmparser::Operator::StructSet {
+            struct_type_index, ..
+        } = operation
             && struct_type_index < classes.count()
         {
             detail.push_str(&format!(" ({})", classes.name(struct_type_index)));
@@ -76,6 +78,22 @@ fn context<R>(
         {
             detail.push_str(&format!(" ({callee})"));
         }
+    }
+    // Keep the last few producers visible even for synthetic helpers that
+    // have no Java method name. Avoid emitting string or data contents.
+    if let Ok(reader) = body.get_operators_reader() {
+        let mut recent = std::collections::VecDeque::new();
+        for (operation, _) in reader
+            .into_iter_with_offsets()
+            .map_while(|op| op.ok())
+            .take_while(|(_, position)| *position < offset)
+        {
+            if recent.len() == 10 {
+                recent.pop_front();
+            }
+            recent.push_back(operation);
+        }
+        detail.push_str(&format!(" after {recent:?}"));
     }
     detail
 }
@@ -93,6 +111,9 @@ fn describe_task<R>(task: &Task, classes: &Classes<R>) -> Option<String> {
         | Task::MonitorBody(method)
         | Task::VarHandleAccess(method)
         | Task::ProxyInvoke(_, _, method) => Some(method_name(method)),
+        Task::HandleDispatch => Some("method handle dispatch".into()),
+        Task::Import(import) => Some(import.name().into()),
+        Task::ReflectHelper(_) => Some("reflection helper".into()),
         Task::Virtual(call) => Some(format!("dispatch for {}", method_name(&call.method))),
         Task::Initialize(class) => Some(format!("{}.<clinit>", classes.name(*class))),
         _ => None,

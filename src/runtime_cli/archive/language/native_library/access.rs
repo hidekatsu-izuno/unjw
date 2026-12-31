@@ -9,8 +9,9 @@ pub(super) fn load(
     name: &str,
     op: i32,
     release: i32,
+    loader: i32,
 ) -> Option<Result<(), String>> {
-    let file = if op == abi::LOAD_PATH {
+    let file = if matches!(op, abi::LOAD_PATH | abi::LOAD_FROM_LOADER) {
         if !Path::new(name).is_absolute() {
             return None;
         }
@@ -46,7 +47,7 @@ pub(super) fn load(
     };
     // SAFETY: This binary explicitly enables in-process native code. As in
     // Java, the program must trust its library path and the JNI implementation.
-    let loaded = unsafe { rt.native_libraries.open(&path, Some(release)) };
+    let loaded = unsafe { rt.native_libraries.open_for(&path, Some(release), loader) };
     if loaded.is_err() && !path.is_absolute() {
         return None;
     }
@@ -68,7 +69,13 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         MODULE,
         Import::NativeWarning.name(),
-        move |mut caller: Caller<'_, T>, module: GuestArray, owner: GuestArray, method: GuestArray| -> Result<()> {
+        move |mut caller: Caller<'_, T>, module: GuestArray, owner: GuestArray, method: GuestArray| -> Result<i32> {
+            use unjw::wasm::archive_runtime::module_access::NativeMode;
+            match runtime(caller.data_mut()).defined_classes.native_mode() {
+                NativeMode::Allow => return Ok(0),
+                NativeMode::Deny => return Ok(1),
+                NativeMode::Warn => {}
+            }
             let module = string(&mut caller, &module)?;
             if runtime(caller.data_mut()).native_warnings.insert(module.clone()) {
                 let owner = string(&mut caller, &owner)?;
@@ -83,7 +90,7 @@ pub(super) fn link<T: 'static>(
                 eprintln!("WARNING: Use --enable-native-access={module} to avoid a warning for callers in this module");
                 eprintln!("WARNING: Restricted methods will be blocked in a future release unless native access is enabled\n");
             }
-            Ok(())
+            Ok(0)
         },
     )?;
     linker.func_wrap(
@@ -98,6 +105,26 @@ pub(super) fn link<T: 'static>(
                     .open(Path::new(&name), None)
             }
             .unwrap_or(-1))
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::NativeLoader.name(),
+        move |mut caller: Caller<'_, T>, loader: wasmtime::Rooted<wasmtime::StructRef>| -> Result<i32> {
+            let weak = wasmtime::WeakGcRef::new_phantom(&mut caller, loader.to_anyref())?;
+            let rt = runtime(caller.data_mut());
+            let Some(count) = rt.native_loader_count.checked_add(1) else { return Ok(0); };
+            rt.native_loader_count = count;
+            let id = unjw_native_access::LOADER - count;
+            rt.native_loaders.insert(id, weak);
+            Ok(id)
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::NativeClose.name(),
+        move |mut caller: Caller<'_, T>, id: i32| {
+            runtime(caller.data_mut()).native_libraries.close_lookup(id);
         },
     )?;
     linker.func_wrap(
@@ -117,15 +144,24 @@ pub(super) fn link<T: 'static>(
         move |mut caller: Caller<'_, T>,
               id: i64,
               descriptor: GuestArray,
-              args: GuestArray|
-              -> Result<(i64, i32)> {
+              args: GuestArray,
+              fixed: i32,
+              capture: i32|
+              -> Result<(i64, i32, i32)> {
+            let fixed = match fixed {
+                -1 => None,
+                n if n > 0 => Some(n as usize),
+                _ => return Ok((0, 0, 0)),
+            };
             let descriptor = string(&mut caller, &descriptor)?;
             let args = words(&mut caller, &args)?;
             let libs = &mut runtime(caller.data_mut()).native_libraries;
+            let mut errno = 0;
+            let state = (capture != 0).then_some(&mut errno);
             // SAFETY: the Java FFM caller is responsible for matching the C ABI.
-            let value = unsafe { libs.downcall(id, &descriptor, &args) };
-            Ok(value.map_or((0, 0), |v| {
-                (v, descriptor.as_bytes().last().copied().unwrap_or(0) as i32)
+            let value = unsafe { libs.downcall(id, &descriptor, &args, fixed, state) };
+            Ok(value.map_or((0, 0, 0), |v| {
+                (v, descriptor.as_bytes().last().copied().unwrap_or(0) as i32, errno)
             }))
         },
     )?;

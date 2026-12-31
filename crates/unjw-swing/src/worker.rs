@@ -30,6 +30,7 @@ struct Shared<T, V> {
     interrupt: bool,
     result: Option<Result<Arc<T>, WorkerError>>,
     queue: Vec<WorkerEvent<V>>,
+    notify: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 pub struct SwingWorker<T, V> {
     inner: Arc<(Mutex<Shared<T, V>>, Condvar)>,
@@ -52,6 +53,7 @@ impl<T, V> Default for SwingWorker<T, V> {
                     interrupt: false,
                     result: None,
                     queue: vec![],
+                    notify: None,
                 }),
                 Condvar::new(),
             )),
@@ -61,6 +63,12 @@ impl<T, V> Default for SwingWorker<T, V> {
 impl<T, V> SwingWorker<T, V> {
     fn lock(&self) -> std::sync::MutexGuard<'_, Shared<T, V>> {
         self.inner.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    fn request_dispatch(s: std::sync::MutexGuard<'_, Shared<T, V>>, first: bool) {
+        if first && let Some(notify) = s.notify.clone() {
+            drop(s);
+            notify();
+        }
     }
     pub fn state(&self) -> StateValue {
         let s = self.lock();
@@ -97,7 +105,9 @@ impl<T, V> SwingWorker<T, V> {
                 return true;
             }
         }
+        let first = s.queue.is_empty();
         s.queue.push(WorkerEvent::Progress(old, value));
+        Self::request_dispatch(s, first);
         true
     }
     pub fn publish(&self, mut chunks: Vec<V>) {
@@ -108,7 +118,9 @@ impl<T, V> SwingWorker<T, V> {
                 return;
             }
         }
-        s.queue.push(WorkerEvent::Process(chunks))
+        let first = s.queue.is_empty();
+        s.queue.push(WorkerEvent::Process(chunks));
+        Self::request_dispatch(s, first);
     }
     pub fn dispatch(&self, mut listener: impl FnMut(WorkerEvent<V>)) {
         let events = std::mem::take(&mut self.lock().queue);
@@ -138,7 +150,9 @@ impl<T, V> SwingWorker<T, V> {
                 return false;
             }
             s.state = Started;
-            s.queue.push(WorkerEvent::State(Pending, Started))
+            let first = s.queue.is_empty();
+            s.queue.push(WorkerEvent::State(Pending, Started));
+            Self::request_dispatch(s, first);
         }
         let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| task(self)))
             .unwrap_or(Err(WorkerError::Failed));
@@ -146,10 +160,12 @@ impl<T, V> SwingWorker<T, V> {
         if !s.cancelled {
             s.result = Some(value.map(Arc::new))
         }
+        let first = s.queue.is_empty();
         s.queue.push(WorkerEvent::Done);
         s.state = Done;
         s.queue.push(WorkerEvent::State(Started, Done));
         self.inner.1.notify_all();
+        Self::request_dispatch(s, first);
         true
     }
     pub fn get(&self, timeout: Option<Duration>) -> Result<Arc<T>, WorkerError> {
@@ -180,5 +196,28 @@ impl<T: Send + Sync + 'static, V: Send + 'static> SwingWorker<T, V> {
         submit(Box::new(move || {
             worker.run(task);
         }))
+    }
+}
+
+impl<T: Send + Sync + 'static, V: Send + 'static> SwingWorker<T, V> {
+    /// Deliver callbacks in batches on the host dispatch thread. Avoid
+    /// scheduling extra wakeups until the current batch has been taken.
+    pub fn dispatch_on(
+        &self,
+        poster: crate::dispatch::EventPoster,
+        listener: impl Fn(&crate::internal::SwingContext, WorkerEvent<V>) + Send + Sync + 'static,
+    ) {
+        let weak = Arc::downgrade(&self.inner);
+        let listener = Arc::new(listener);
+        let mut s = self.lock();
+        s.notify = Some(Arc::new(move || {
+            if let Some(inner) = weak.upgrade() {
+                let listener = listener.clone();
+                let _ = poster
+                    .invoke_later(move |ctx| Self { inner }.dispatch(|event| listener(ctx, event)));
+            }
+        }));
+        let pending = !s.queue.is_empty();
+        Self::request_dispatch(s, pending);
     }
 }

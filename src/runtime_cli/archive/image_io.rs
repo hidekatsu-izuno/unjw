@@ -483,6 +483,9 @@ fn encode<T>(
         _ => 4,
     };
     let mut rgba = Vec::with_capacity((width * height * components) as usize);
+    // Slot 14 is codec-specific. TIFF uses -1 for an explicit little-endian stream.
+    let little_endian = tiff && optimize == -1;
+    let sample_bytes = |v: u16| if little_endian { v.to_le_bytes() } else { v.to_be_bytes() };
     let mut packed = [0i32; 4096];
     let mut copy = |mut offset: i32, mut count: i32| -> Result<()> {
         while count > 0 {
@@ -500,7 +503,7 @@ fn encode<T>(
                     for &band in &tiff_order[..tiff_channels] {
                         let sample = pair[band / 2] >> ((band % 2) * 16);
                         if wide {
-                            rgba.extend((sample as u16).to_le_bytes());
+                            rgba.extend(sample_bytes(sample as u16));
                         } else {
                             rgba.push(sample as u8);
                         }
@@ -510,7 +513,7 @@ fn encode<T>(
                 for pixel in packed[..span].iter().step_by(dx as usize) {
                     if single_kind != 0 {
                         if single_kind == 11 {
-                            rgba.extend((*pixel as u16).to_le_bytes());
+                            rgba.extend(sample_bytes(*pixel as u16));
                         } else {
                             rgba.push(*pixel as u8);
                         }
@@ -582,9 +585,17 @@ fn encode<T>(
         } else {
             gif_codec::encode(width, height, rgba, interlaced)
         };
-        let Some(bytes) = encoded else {
+        let Some(mut bytes) = encoded else {
             return Ok((template, -1));
         };
+        if let Some(metadata) = text {
+            use wasmtime::error::Context;
+            let output = metadata.data(&caller)?.and_then(|v| v.downcast_ref::<reader::gif_metadata::Output>())
+                .context("GIF output metadata")?;
+            if output.apply(&mut bytes, kind == 10).is_none() {
+                return Ok((template, -1));
+            }
+        }
         return Ok((bytes_array(&mut caller, &template, &bytes)?, 1));
     }
     let quality = quality.clamp(0, 100) as u8;
@@ -687,6 +698,7 @@ fn encode<T>(
         };
         let Some(bytes) = tiff::encode(
             tiff::Source {
+                little_endian,
                 width,
                 height,
                 pixels: &rgba,

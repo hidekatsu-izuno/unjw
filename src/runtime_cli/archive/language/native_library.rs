@@ -28,13 +28,19 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         MODULE,
         Import::NativeLibrary.name(),
-        move |mut caller: Caller<'_, T>, argument: GuestArray, operation: i32, release: i32| {
+        move |mut caller: Caller<'_, T>, argument: GuestArray, operation: i32, release: i32, _loader: i32| {
             let name = units(&mut caller, &argument)?;
             #[cfg(feature = "native-access")]
-            if matches!(operation, abi::LOAD_NAME | abi::LOAD_PATH)
+            if operation != abi::MAP_NAME {
+                use wasmtime::AsContext;
+                let epoch = caller.as_context().gc_weak_collection_epoch();
+                runtime(caller.data_mut()).prune_native_loaders(epoch);
+            }
+            #[cfg(feature = "native-access")]
+            if matches!(operation, abi::LOAD_NAME | abi::LOAD_PATH | abi::LOAD_FROM_LOADER)
                 && let Ok(text) = String::from_utf16(&name)
                 && let Some(result) = access::load(runtime(caller.data_mut()), &library_path_key,
-                    &text, operation, release)
+                    &text, operation, release, _loader)
             {
                 let (status, message) = match result {
                     Ok(()) => (abi::MAPPED, String::new()),
@@ -44,6 +50,16 @@ pub(super) fn link<T: 'static>(
             }
             let (status, result) = match operation {
                 abi::LOAD_PATH => (abi::UNBOUND, load_path(&name, release)),
+                abi::LOAD_FROM_LOADER => {
+                    let absolute = String::from_utf16(&name)
+                        .is_ok_and(|p| std::path::Path::new(&p).is_absolute());
+                    let prefix = if absolute {
+                        "Can't load "
+                    } else {
+                        "ClassLoader.findLibrary failed to return an absolute path: "
+                    };
+                    (abi::UNBOUND, message(prefix, &name))
+                }
                 abi::LOAD_NAME if name.contains(&filesystem::SEPARATOR) => (
                     abi::UNBOUND,
                     message(

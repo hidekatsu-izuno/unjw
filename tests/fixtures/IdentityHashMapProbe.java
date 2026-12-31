@@ -81,8 +81,16 @@ public final class IdentityHashMapProbe {
         map.put(first, value);
         map.put(second, equalValue);
         map.put("retained", "other");
-        check(map.keySet().removeAll(Collections.singleton(new String("key"))));
-        check(map.size() == 1);
+        // JDK-6588783: the reference removes equal but distinct keys.
+        boolean reference = Boolean.getBoolean("unjw.reference");
+        check(map.keySet().removeAll(Collections.singleton(new String("key"))) == reference);
+        check(map.size() == (reference ? 1 : 3));
+        if (!reference) {
+            check(map.keySet().removeAll(Collections.singleton(first)));
+            check(!map.containsKey(first) && map.containsKey(second));
+            check(map.keySet().removeAll(Collections.singleton(second)));
+        }
+        check(map.size() == 1 && map.containsKey("retained"));
         map.put(first, value);
         map.put(second, equalValue);
         Set<Map.Entry<String, String>> byKey =

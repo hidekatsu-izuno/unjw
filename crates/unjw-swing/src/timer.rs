@@ -75,10 +75,18 @@ impl Timer {
         }
     }
     pub fn stop(&self, queue: &mut TimerQueue) {
-        self.notify.set(false);
-        if let Some(k) = self.deadline.take() {
+        if let Some(k) = self.deadline.get() {
+            if !queue
+                .waiting
+                .get(&k)
+                .is_some_and(|t| std::ptr::eq(t.as_ref(), self))
+            {
+                return;
+            }
+            self.deadline.set(None);
             queue.waiting.remove(&k);
         }
+        self.notify.set(false);
     }
     pub fn restart(self: &Rc<Self>, queue: &mut TimerQueue, now: u64) {
         self.stop(queue);
@@ -100,6 +108,13 @@ impl TimerQueue {
     }
     pub fn next_deadline(&self) -> Option<u64> {
         self.waiting.first_key_value().map(|(k, _)| k.0)
+    }
+    // A nested event loop cannot deliver another coalesced callback until
+    // the current one returns. Waiting on that deadline spins at zero delay.
+    pub(crate) fn next_wakeup(&self) -> Option<u64> {
+        self.waiting
+            .iter()
+            .find_map(|(&(time, _), t)| (!t.is_coalesce() || !t.notify.get()).then_some(time))
     }
     pub fn expire(&mut self, now: u64) {
         // Reschedule only after this batch so a zero delay cannot starve the queue.
@@ -139,6 +154,30 @@ impl Drop for TimerQueue {
     fn drop(&mut self) {
         for timer in self.waiting.values() {
             timer.deadline.set(None);
+            timer.notify.set(false);
+        }
+        for timer in &self.pending {
+            timer.notify.set(false)
+        }
+    }
+}
+
+impl TimerQueue {
+    /// Move pending actions out before delivering them. A callback may
+    /// stop or restart its timer without borrowing the timer queue again.
+    pub fn post_pending(&mut self, queue: &crate::dispatch::EventQueue, when: i64) {
+        for timer in self.pending.drain(..) {
+            queue.invoke_later(move |_| {
+                if timer.notify.get() {
+                    timer.listeners.fire(TimerEvent {
+                        when,
+                        command: timer.action_command(),
+                    });
+                    if timer.is_coalesce() {
+                        timer.notify.set(false)
+                    }
+                }
+            })
         }
     }
 }

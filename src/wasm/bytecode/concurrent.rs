@@ -364,6 +364,8 @@ impl Class {
         Pool(thread_pool::Kind::AdaptedCallable),
         Pool(thread_pool::Kind::Pool),
         Pool(thread_pool::Kind::Worker),
+        Pool(thread_pool::Kind::PerTaskPool),
+        Pool(thread_pool::Kind::PerTaskRunner),
         Pool(thread_pool::Kind::Handler),
         Pool(thread_pool::Kind::Abort),
         Pool(thread_pool::Kind::CallerRuns),

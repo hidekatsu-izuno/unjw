@@ -342,14 +342,14 @@ pub(super) fn parse(
     Ok(parse_value(&units(caller, value)?).map(|value| (name, value)))
 }
 
-pub(super) fn parse_value(value: &[u16]) -> Option<HeaderValue> {
+fn parse_value(value: &[u16]) -> Option<HeaderValue> {
     let bytes = value
         .iter()
         .copied()
         .map(u8::try_from)
         .collect::<std::result::Result<Vec<_>, _>>()
         .ok()?;
-    HeaderValue::from_bytes(&bytes).ok()
+    HeaderValue::from_maybe_shared(hyper::body::Bytes::from(bytes)).ok()
 }
 
 pub(in crate::runtime_cli) fn prepare_http1<B>(
@@ -395,7 +395,7 @@ pub(in crate::runtime_cli) fn prepare_http1<B>(
     Ok(())
 }
 
-pub(super) fn ascii_value(value: &mut HeaderValue) {
+fn ascii_value(value: &mut HeaderValue) {
     if value.as_bytes().is_ascii() {
         return;
     }

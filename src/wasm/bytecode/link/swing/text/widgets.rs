@@ -31,6 +31,29 @@ pub(super) fn bind<R: Read + Seek>(
             c.push(End);
         }};
     }
+    if key.starts_with("getScrollable")
+        || key == "getPreferredScrollableViewportSize"
+        || (matches!(name, INPUT | AREA)
+            && matches!(
+                key,
+                "addActionListener"
+                    | "removeActionListener"
+                    | "getActionListeners"
+                    | "setActionCommand"
+                    | "postActionEvent"
+                    | "fireActionPerformed"
+                    | "getColumnWidth"
+                    | "getRowHeight"
+                    | "getPreferredSize"
+                    | "setFont"
+                    | "scrollRectToVisible"
+                    | "isValidateRoot"
+                    | "createDefaultModel"
+                    | "setDocument"
+            ))
+    {
+        return super::field_input::bind(l, class, m, c);
+    }
     match key {
         "<init>" if name == TEXT_COMPONENT => {
             let parent = "javax/swing/JComponent";
@@ -66,10 +89,65 @@ pub(super) fn bind<R: Read + Seek>(
                 .construct(class, &method(PLAIN, "<init>", "()V"), id, id)?
                 .context("default document")?;
             locals.push(PAYLOAD);
+            if name == INPUT {
+                let range = "javax/swing/DefaultBoundedRangeModel";
+                let id = l.allocate(class, range)?;
+                let ctor = l
+                    .construct(class, &method(range, "<init>", "()V"), id, id)?
+                    .context("field visibility")?;
+                let index = slot(
+                    l,
+                    class,
+                    m,
+                    INPUT,
+                    "visibility",
+                    "Ljavax/swing/BoundedRangeModel;",
+                )?;
+                let align = slot(l, class, m, INPUT, "alignment", "I")?;
+                c.extend([
+                    l.new_object(id),
+                    LocalTee(next),
+                    Call(ctor),
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(next),
+                    store(class, index),
+                    LocalGet(0),
+                    cast(class),
+                    I32Const(10),
+                    store(class, align),
+                ]);
+            } else if name == PASSWORD {
+                let echo = slot(l, class, m, PASSWORD, "echo", "C")?;
+                let ui = "javax/swing/UIManager";
+                let synth = l.classes.load("javax/swing/plaf/synth/SynthLookAndFeel")?;
+                c.extend([
+                    LocalGet(0),
+                    cast(class),
+                    I32Const(42),
+                    I32Const(0x2022),
+                    Call(l.call(
+                        class,
+                        &method(ui, "getLookAndFeel", "()Ljavax/swing/LookAndFeel;"),
+                        false,
+                    )?),
+                    RefTestNonNull(HeapType::Concrete(synth)),
+                    Select,
+                    store(class, echo),
+                ]);
+            }
             if has_doc {
                 c.extend([LocalGet(1), LocalTee(next), RefIsNull, If(EMPTY)]);
             }
-            c.extend([l.new_object(id), LocalTee(next), Call(init)]);
+            if matches!(name, INPUT | AREA) {
+                c.extend([
+                    LocalGet(0),
+                    invoke!(name, "createDefaultModel", GET_DOC),
+                    LocalSet(next),
+                ]);
+            } else {
+                c.extend([l.new_object(id), LocalTee(next), Call(init)]);
+            }
             if has_doc {
                 c.push(End);
             }
@@ -110,6 +188,111 @@ pub(super) fn bind<R: Read + Seek>(
                 ]);
             }
         }
+        "getTabSize" => {
+            locals.push(PAYLOAD);
+            doc!();
+            c.extend([
+                literal(l, "tabSize"),
+                invoke!(DOC, "getProperty", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+                LocalTee(next),
+                RefIsNull,
+                If(BlockType::Result(ValType::I32)),
+                I32Const(8),
+                Else,
+                LocalGet(next),
+                invoke!("java/lang/Integer", "intValue", "()I"),
+                End,
+            ]);
+        }
+        "setTabSize" => {
+            let tab = slot(l, class, m, AREA, "tabSize", "Ljava/lang/Integer;")?;
+            c.extend([
+                LocalGet(0),
+                cast(class),
+                LocalGet(1),
+                Call(l.call(
+                    class,
+                    &method("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+                    false,
+                )?),
+                store(class, tab),
+            ]);
+            doc!();
+            c.push(literal(l, "tabSize"));
+            field(class, tab, 0, &mut c);
+            c.push(invoke!(
+                DOC,
+                "putProperty",
+                "(Ljava/lang/Object;Ljava/lang/Object;)V"
+            ));
+        }
+        "getHorizontalVisibility" | "getScrollOffset" | "setScrollOffset" => {
+            let index = slot(
+                l,
+                class,
+                m,
+                INPUT,
+                "visibility",
+                "Ljavax/swing/BoundedRangeModel;",
+            )?;
+            field(class, index, 0, &mut c);
+            if key.ends_with("Offset") {
+                if next == 2 {
+                    c.push(LocalGet(1));
+                }
+                c.push(Call(
+                    l.virtual_call(
+                        class,
+                        &method(
+                            "javax/swing/BoundedRangeModel",
+                            if next == 2 { "setValue" } else { "getValue" },
+                            &m.descriptor,
+                        ),
+                        true,
+                    )?
+                    .0,
+                ));
+            }
+        }
+        "getHorizontalAlignment"
+        | "setHorizontalAlignment"
+        | "getEchoChar"
+        | "setEchoChar"
+        | "echoCharIsSet"
+        | "getLineWrap"
+        | "setLineWrap"
+        | "getWrapStyleWord"
+        | "setWrapStyleWord" => {
+            let (prop, ty) = match name {
+                PASSWORD => ("echo", "C"),
+                INPUT => ("alignment", "I"),
+                _ => (&key[3..], "Z"),
+            };
+            let index = slot(l, class, m, name, prop, ty)?;
+            if next == 1 {
+                field(class, index, 0, &mut c);
+                if key == "echoCharIsSet" {
+                    c.extend([I32Eqz, I32Eqz]);
+                }
+            } else {
+                if name == INPUT {
+                    c.extend([
+                        I32Const(1),
+                        LocalGet(1),
+                        Call(l.import(Import::SwingPlacement)),
+                        I32Eqz,
+                        If(EMPTY),
+                    ]);
+                    exceptions::throw_new_with_message(
+                        l.exception(Builtin::IllegalArgumentException),
+                        literal(l, "horizontalAlignment"),
+                        &mut c,
+                    );
+                    c.push(End);
+                }
+                c.extend([LocalGet(0), cast(class), LocalGet(1), store(class, index)]);
+            }
+        }
         "getUIClassID" => c.push(literal(
             l,
             match name {
@@ -131,6 +314,31 @@ pub(super) fn bind<R: Read + Seek>(
                 field(class, index, 0, &mut c);
             } else {
                 nonnull(1, l, &mut c);
+                let area = l.classes.load(AREA)?;
+                let tab = slot(l, area, m, AREA, "tabSize", "Ljava/lang/Integer;")?;
+                c.extend([
+                    LocalGet(0),
+                    RefTestNonNull(HeapType::Concrete(area)),
+                    If(EMPTY),
+                ]);
+                field(area, tab, 0, &mut c);
+                c.extend([
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(1),
+                    literal(l, "tabSize"),
+                ]);
+                field(area, tab, 0, &mut c);
+                c.extend([
+                    invoke!(
+                        DOC,
+                        "putProperty",
+                        "(Ljava/lang/Object;Ljava/lang/Object;)V"
+                    ),
+                    End,
+                    End,
+                ]);
                 let input = l.classes.load(INPUT)?;
                 c.extend([
                     LocalGet(0),

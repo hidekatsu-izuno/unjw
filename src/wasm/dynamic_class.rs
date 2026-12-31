@@ -609,6 +609,14 @@ pub const LOADER_CALLBACKS: &[LoaderCallback] = {
             "unjw.loader.resources",
             Some(Enumeration),
         ),
+        #[cfg(feature = "native-access")]
+        callback(
+            Loader,
+            "findLibrary",
+            "(Ljava/lang/String;)Ljava/lang/String;",
+            "unjw.loader.find-library",
+            None,
+        ),
         callback(
             Loader,
             "findResource",
@@ -785,6 +793,8 @@ pub enum ProxyRejection {
 
 pub const PROXY_CLASS_KIND: i32 = 64;
 pub(crate) const LAMBDA_CLASS_KIND: i32 = 128;
+// Registration belongs to the defining Class, including across Wasm images.
+pub(crate) const PARALLEL_LOADER_KIND: i32 = 256;
 pub const UNLINKED: i32 = 2;
 pub const INSTANTIATION: i32 = 3;
 pub const BODY_EXCEPTION: i32 = 32;

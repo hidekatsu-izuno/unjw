@@ -37,7 +37,6 @@ pub(super) struct Host {
     direct_files: direct::Files,
     zip_streams: zip_stream::Streams,
     terminal_echo: terminal_echo::Echo,
-    signals: signals::Signals,
     files_before_open: HashSet<u32>,
     opened_files: HashMap<i32, (u32, Weak<File>)>,
     descriptor_aliases: descriptor_aliases::Aliases,
@@ -214,6 +213,7 @@ pub(super) fn host(
     let mounts = unix_filesystem::mounts(&mut wasi)?;
     let mut archive =
         super::archive::Runtime::command(bytes, path, arguments, environment, mounts, cache)?;
+    archive.signals = signals::Signals::for_command();
     archive.share_command_streams(&datagrams);
     archive.processes = processes.clone();
     Ok(Host {
@@ -228,7 +228,6 @@ pub(super) fn host(
         direct_files: direct::Files::default(),
         zip_streams: zip_stream::Streams::default(),
         terminal_echo: terminal_echo::Echo::for_inherited_stdin(),
-        signals: signals::Signals::for_command(),
         files_before_open: HashSet::new(),
         opened_files: HashMap::new(),
         descriptor_aliases: descriptor_aliases::Aliases::default(),
@@ -319,6 +318,10 @@ pub(super) fn run(
     let host = {
         let mut host = host;
         host.archive.telemetry = inputs.telemetry;
+        // Browser sessions share the HTTP process, including its signal handlers.
+        if display.is_some() {
+            host.archive.signals = signals::Signals::default();
+        }
         host.archive.display = display.map(std::sync::Arc::new);
         host
     };

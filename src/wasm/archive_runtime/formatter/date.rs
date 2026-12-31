@@ -33,6 +33,8 @@ pub fn request(conversion: u8, release: i32) -> i32 {
         b'M' => 1 << MINUTE,
         b'S' => 1 << SECOND,
         b'L' => 1 << MILLI,
+        // Java 8 asks TemporalAccessor for milliseconds even if nanos exist.
+        b'N' if release == 8 => 1 << MILLI,
         b'N' => 1 << NANO,
         b'p' => 1 << AM_PM,
         b'R' => (1 << HOUR) | (1 << MINUTE),

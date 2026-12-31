@@ -133,7 +133,7 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 | [JDK-6394757](https://bugs.openjdk.org/browse/JDK-6394757) | 大文字小文字を区別しない `TreeSet` の `removeAll` が、引数のリストの長さにより異なる結果を返す。 | ソート済み集合では引数の `contains` を使って削除対象を判定する。 |
 | [JDK-6250140](https://bugs.openjdk.org/browse/JDK-6250140) | 自然順の `TreeSet` で、集合より短いリストに null があると `removeAll` が例外になる。 | 集合の各要素がリストに含まれるかを調べ、null を比較器に渡さない。 |
 | [JDK-8244572](https://bugs.openjdk.org/browse/JDK-8244572) | キーの比較方法が異なる `HashMap` と `TreeMap` の比較で、`equals` がエントリー集合の比較と食い違う。 | 受け手の `entrySet().equals` に従って判定する。 |
-| [JDK-6588783](https://bugs.openjdk.org/browse/JDK-6588783) | `IdentityHashMap.keySet().removeAll` が値の等しい別のオブジェクトを指定してもキーを削除する。 | 引数の要素と同一の参照を持つキーのみを削除する。 |
+| [JDK-6588783](https://bugs.openjdk.org/browse/JDK-6588783) | `IdentityHashMap.keySet().removeAll` が値の等しい別のオブジェクトを指定してもキーを削除する。 | 引数の要素と同一の参照を持つキーのみを削除する。[比較試験](../tests/fixtures/IdentityHashMapProbe.java) では OpenJDK 8・11・17・21・25 と unjw の期待値を分ける。 |
 | [JDK-8393186](https://bugs.openjdk.org/browse/JDK-8393186) | 逆順の `SortedSet` で `headSet(3).tailSet(4)` が 6、5、4 を返す。 | 入れ子の `tailSet` でも開始位置を適用し、元の範囲内の 4 だけを返す。 |
 | [JDK-5102290](https://bugs.openjdk.org/browse/JDK-5102290) | `Properties.storeToXML` が改ページ文字を含む値を XML 1.0 の文書に出力する。 | キー・値・コメントに XML 1.0 で表せない文字があれば、出力前に `IOException` を送出する。文字コードで直接表せない補助文字はコードポイント単位で数値参照にする。 |
 | [JDK-4742399](https://bugs.openjdk.org/browse/JDK-4742399) | ログの `XMLFormatter` がメッセージ中の制御文字を出力し、XML が不正になる。 | XML 1.0 で使えない文字を U+FFFD に置換し、タブ・改行・正しいサロゲートペアを保持する。 |
@@ -1049,6 +1049,14 @@ OpenJDK 25 では [16 ビット RGB・RGBA の部分画像](../tests/fixtures/Im
 
 unjw は選択後の成分数でタグと画素を出力する。2 成分では RGB の `[2,0]` は青と赤をグレーと補助サンプルとして、RGBA の `[0,3]` は赤とアルファをグレーと透過として保存する。OpenJDK 25 の `TIFFDecompressor` は各 8 ビットの 2 成分をグレーとアルファとして読み込む。補助サンプル（`ExtraSamples=0`）の値が 0 の場合、OpenJDK では透明、unjw では不透明となる。[読戻し試験](../tests/fixtures/ImageTiffBandsProbe.java)では元画像のラスターにある各成分を期待値にする。
 
+<a id="tiff-stream-format"></a>
+
+## TIFF のストリーム形式定義を取得できない
+
+[再現コード](../tests/fixtures/ImageTiffStreamProbe.java)で OpenJDK 11・17・21・25 を確認した。TIFF の `ImageWriter.getDefaultStreamMetadata(null)` が返すオブジェクトは、`getMetadataFormatNames()` に `javax_imageio_tiff_stream_1.0` を列挙する。この名前で `getAsTree` と `mergeTree` を呼ぶと `ByteOrder` を取得・変更できる。
+
+一方、同じ名前の `getMetadataFormat` は `IllegalStateException: Can't obtain format` を送出する。原因は `NullPointerException`。OpenJDK 25 の例外メッセージでは、形式定義のクラスを取得できず、null に対して `Class.getMethod` を呼び出している。バイト順を指定した TIFF の保存と再読み込みは成功する。
+
 ## TIFF の標準メタデータ
 
 [再現コード](../tests/fixtures/OpenJdkTiffIssues.java) は `TIFFDirectory` と標準ツリー `javax_imageio_1.0` の変換だけを行う。
@@ -1420,3 +1428,27 @@ OpenJDK 21・25 で [ImagePngTextProbe](../tests/fixtures/ImagePngTextProbe.java
 [比較用画像](../tests/fixtures/ImagePngTextProbe.java) に、展開するとそれぞれ 262,145 バイトになる ASCII 本文を `zTXt` と圧縮 `iTXt` で格納した。比較した OpenJDK 8・11・17・25 では読み込み時も再保存後も各 262,144 文字、21.0.2+13 では各 262,145 文字になった。21 系の全更新版に共通する差とは限らない。
 
 unjw は Java 21 設定を含め、全版で圧縮本文 1 件につき展開後 256 KiB までを使用する。比較スクリプトの `--png-text` では、Java 21 の参照 JVM だけに `limit-reference` を渡してこの差を補正する。unjw の出力には補正を行わない。テストクラスを引数なしで直接実行すると各 JVM の実際の長さとハッシュ値を確認できる。
+
+<a id="ffm-capture-state"></a>
+## FFM で取得対象を指定しない場合の JVM 異常終了と、読み取り専用領域への書き込み
+
+Linux x86-64 の OpenJDK 25.0.2+10 で、整数を 1 個受けて整数を返す C 関数に対して `Linker.Option.captureCallState("errno")` を指定した。呼び出し状態の保存先にアリーナで確保した領域の `asReadOnly()` を渡すと、呼び出しは成功し、保存先の整数が 1 から 37 に変化した。`critical(true)` を併用しても同じだった。通常のヒープ配列は単独指定で拒否され、`critical(true)` 併用時は受け付けられた。
+
+続けて取得名を一つも指定せず `captureCallState()` を渡すと、ハンドルの型を表示する前に HotSpot の内部エラーでプロセスが終了した。Java 例外としては捕捉できなかった。単独での再現性や他の JDK 版は未確認。通常の自動比較にはこの異常終了ケースを含めない。
+
+unjw は空の取得指定をハンドル作成時に、読み取り専用の保存先を外部関数の実行前に、それぞれ `IllegalArgumentException` で拒否する。[専用の試験](../tests/fixtures/NativeCallsProbe.java)は unjw 側だけでこの 2 件を実行し、C 側の値が変化しないことも確認する。
+
+<a id="fork-join-saturation"></a>
+
+## OpenJDK 11 の ForkJoinPool が補充ワーカーの上限で待ち続ける
+
+Linux 版 OpenJDK 11.0.33.1 で、並列度、コア数、最大スレッド数、最低実行可能数をすべて 1、飽和時の判定関数を null とした。唯一のワーカーから次の処理を実行すると、1 秒後もワーカーは RUNNABLE で、`ForkJoinPool.tryCompensate` から `Thread.yield` を呼んでいた。別の比較でも 6 秒以内に終了しなかった。
+
+```java
+ForkJoinPool.managedBlock(new ForkJoinPool.ManagedBlocker() {
+    public boolean isReleasable() { return false; }
+    public boolean block() { return true; }
+});
+```
+
+OpenJDK 17・21・25 は `block()` を呼ぶ前に `RejectedExecutionException` を送出した。unjw は Java 11 設定でもこの例外を返す方針とする。[比較試験](../tests/fixtures/ForkCompensationProbe.java)では Java 11 の参照実装が停止する組み合わせを除外し、ローカルタスクの取得、待機の許可、補充に余裕のある場合を比較する。

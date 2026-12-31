@@ -22,6 +22,7 @@ mod views;
 mod weak;
 pub(in crate::wasm::bytecode) mod wire;
 
+pub(in crate::wasm::bytecode) use concurrent::{Reservation, ReservationBody};
 pub(super) use concurrent::{
     FIELDS as CONCURRENT_FIELDS, TRAVERSER_FIELDS as CONCURRENT_TRAVERSER_FIELDS,
 };
@@ -1018,15 +1019,27 @@ fn apply<R: Read + Seek>(
         W::LocalGet(1),
         W::Call(spread),
         W::LocalTee(hash),
+    ]);
+    let writing = shared && !matches!(op, Key::Get | Key::Default | Key::Contains);
+    let recursive = hash + 1;
+    if writing {
+        concurrent::wait_for_update(class, Some(hash), linker, code);
+        code.push(W::LocalSet(recursive));
+    }
+    let check_write = |linker: &mut Linker<R>, code: &mut Vec<W<'static>>| {
+        if writing {
+            code.push(W::LocalGet(recursive));
+            concurrent::reject_recursive(linker, code);
+        }
+    };
+    code.extend([
         W::Call(lookup),
         W::LocalTee(node),
         W::RefIsNull,
         W::If(BlockType::Empty),
     ]);
     if matches!(op, Key::Put | Key::PutIfAbsent) {
-        if shared {
-            concurrent::check_update(class, linker, code);
-        }
+        check_write(linker, code);
         code.extend([
             W::LocalGet(0),
             W::LocalGet(1),
@@ -1044,7 +1057,10 @@ fn apply<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
-    let locals = vec![PAYLOAD, ValType::I32];
+    let mut locals = vec![PAYLOAD, ValType::I32];
+    if writing {
+        locals.push(ValType::I32);
+    }
     match op {
         Key::Get | Key::Default => {
             if ordered {
@@ -1067,15 +1083,11 @@ fn apply<R: Read + Seek>(
                 read(node_type, value, node, code);
                 code.extend([W::Return, W::End]);
             }
-            if shared {
-                concurrent::check_update(class, linker, code);
-            }
+            check_write(linker, code);
             exchange_value(node_type, value, node, 2, code);
         }
         Key::Remove => {
-            if shared {
-                concurrent::check_update(class, linker, code);
-            }
+            check_write(linker, code);
             read(node_type, value, node, code);
             code.extend([
                 W::LocalGet(0),
@@ -1105,9 +1117,7 @@ fn apply<R: Read + Seek>(
                 W::Return,
                 W::End,
             ]);
-            if shared {
-                concurrent::check_update(class, linker, code);
-            }
+            check_write(linker, code);
             if op == Key::RemoveMatch {
                 code.extend([
                     W::LocalGet(0),

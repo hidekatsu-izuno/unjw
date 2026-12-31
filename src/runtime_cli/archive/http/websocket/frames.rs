@@ -169,6 +169,8 @@ struct Outbound {
     payload: Vec<u8>,
     data: bool,
     task: WriteCompletion,
+    // Cancelling or finishing this frame also cancels its deadline.
+    _deadline: Option<AbortOnDropJoinHandle<()>>,
 }
 
 pub(in crate::runtime_cli::archive) struct SendTask {
@@ -187,9 +189,21 @@ impl SendTask {
     }
 
     fn set(&self, result: WriteResult) {
-        *self.result.lock_unpoisoned() = Some(result);
+        self.try_set(result);
+    }
+
+    fn try_set(&self, result: WriteResult) -> bool {
+        let mut slot = self.result.lock_unpoisoned();
+        // The guest can already have taken the result when a cancelled
+        // WriteCompletion drops. The completion bit is permanent.
+        if self.complete.load(Ordering::Acquire) {
+            return false;
+        }
+        *slot = Some(result);
         self.complete.store(true, Ordering::Release);
+        drop(slot);
         self.ready.notify_waiters();
+        true
     }
 
     pub(in crate::runtime_cli::archive) fn completed(&self) -> Arc<AtomicBool> {
@@ -266,7 +280,57 @@ impl Socket {
         self.state.read.notify_one();
     }
 
-    fn send(&self, kind: u8, data: Vec<u8>, last: bool, parameter: i32, task: Arc<SendTask>) {
+    fn write_deadline(
+        self: &Arc<Self>,
+        millis: i64,
+        task: &Arc<SendTask>,
+    ) -> Option<AbortOnDropJoinHandle<()>> {
+        if millis <= 0 {
+            return None;
+        }
+        let limit = std::time::Duration::from_millis(millis as u64);
+        let start = tokio::time::Instant::now();
+        let socket = Arc::downgrade(self);
+        let task = Arc::downgrade(task);
+        Some(runtime::spawn(async move {
+            // Include time behind pending control frames and batch flushes.
+            // Avoid overflowing Instant for very large caller-supplied limits.
+            loop {
+                let remaining = limit.saturating_sub(start.elapsed());
+                if remaining.is_zero() {
+                    break;
+                }
+                tokio::time::sleep(remaining.min(std::time::Duration::from_secs(86400))).await;
+            }
+            let (Some(socket), Some(task)) = (socket.upgrade(), task.upgrade()) else {
+                return;
+            };
+            const MESSAGE: &str = "WebSocket send timed out";
+            {
+                let mut state = socket.state.status.lock_unpoisoned();
+                if state.aborted || !task.try_set(Err((status::TIMEOUT, MESSAGE.into()))) {
+                    return;
+                }
+                // A prefix may already be on the wire, so another frame
+                // cannot safely follow the timed-out write.
+                state.output_closed = true;
+            }
+            socket
+                .state
+                .publish(Event::Failure(status::FRAME_IO, MESSAGE.into()));
+            socket.tasks.lock_unpoisoned().take();
+        }))
+    }
+
+    fn send(
+        self: &Arc<Self>,
+        kind: u8,
+        data: Vec<u8>,
+        last: bool,
+        parameter: i32,
+        timeout: i64,
+        task: Arc<SendTask>,
+    ) {
         let mut status = self.state.status.lock_unpoisoned();
         let data_frame = matches!(kind, wire::TEXT | wire::BINARY);
         let control = matches!(kind, wire::PING | wire::PONG);
@@ -314,6 +378,7 @@ impl Socket {
             last,
             payload: data,
             data: data_frame,
+            _deadline: self.write_deadline(timeout, &task),
             task: WriteCompletion(Some(task)),
         }));
     }
@@ -336,6 +401,7 @@ impl Socket {
                 payload: wire::close_payload(code, b""),
                 data: false,
                 task: WriteCompletion(None),
+                _deadline: None,
             }));
         }
         status.output_closed = true;
@@ -512,6 +578,7 @@ async fn write_frames(
                     payload,
                     data: false,
                     task: WriteCompletion(None),
+                    _deadline: None,
                 }
             }
             Command::ProtocolClose(code, sent) => {
@@ -547,6 +614,7 @@ async fn write_frames(
             wire::write(&mut stream, frame.opcode, frame.last, &mut frame.payload).await
         }
         .map_err(|error| (status::IO, error.to_string()));
+        let error = result.as_ref().err().map(|(_, detail)| detail.clone());
         {
             let mut status = state.status.lock_unpoisoned();
             if result.is_ok() {
@@ -557,9 +625,9 @@ async fn write_frames(
             } else if frame.task.0.is_some() && matches!(frame.opcode, wire::PING | wire::PONG) {
                 status.sent_control = false;
             }
+            // Publish completion before the next data frame can be admitted.
+            frame.task.finish(result);
         }
-        let error = result.as_ref().err().map(|(_, detail)| detail.clone());
-        frame.task.finish(result);
         if let Some(error) = error {
             state.publish(Event::Failure(status::FRAME_IO, error));
             break;
@@ -668,7 +736,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
     linker.func_wrap(
         abi::MODULE,
         Import::StartWebSocketWrite.name(),
-        |mut caller: Caller<'_, T>, handle: Handle, data: GuestArray, kind: i32, param: i32| {
+        |mut caller: Caller<'_, T>,
+         handle: Handle,
+         data: GuestArray,
+         kind: i32,
+         param: i32,
+         timeout: i64| {
             let socket = object::<Arc<Socket>, _>(&caller, &handle)?.clone();
             let task = Arc::new(SendTask::new(&socket.state.ready));
             if kind == status::JAKARTA_BATCH {
@@ -689,7 +762,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
             } else {
                 match outgoing(&mut caller, &data, kind, param) {
                     Ok((opcode, last, data)) => {
-                        socket.send(opcode, data, last, param, Arc::clone(&task))
+                        socket.send(opcode, data, last, param, timeout, Arc::clone(&task))
                     }
                     Err(error) => task.set(Err(error)),
                 }
@@ -912,6 +985,7 @@ mod batch_tests {
                     payload: vec![b'x'],
                     data: true,
                     task: completion,
+                    _deadline: None,
                 }),
             };
             assert!(state.writer.send(command).is_ok());

@@ -18,13 +18,19 @@ final class CdiDeployment implements Deployment, AutoCloseable {
     final BeanManager manager;
 
     CdiDeployment(Extension extension, Class<?>... classes) {
+        this(extension, null, List.of(), classes);
+    }
+
+    CdiDeployment(Extension extension, org.jboss.weld.ejb.spi.EjbServices ejbs,
+                  List<EjbDescriptor<?>> descriptors, Class<?>... classes) {
+        if (ejbs != null) services.add(org.jboss.weld.ejb.spi.EjbServices.class, ejbs);
         extensions = List.of(MetadataImpl.from(extension));
         archive = new BeanDeploymentArchive() {
             private final ServiceRegistry local = new SimpleServiceRegistry();
             public Collection<BeanDeploymentArchive> getBeanDeploymentArchives() { return List.of(); }
             public Collection<String> getBeanClasses() { return Arrays.stream(classes).map(Class::getName).toList(); }
             public BeansXml getBeansXml() { return BeansXml.EMPTY_BEANS_XML; }
-            public Collection<EjbDescriptor<?>> getEjbs() { return List.of(); }
+            public Collection<EjbDescriptor<?>> getEjbs() { return descriptors; }
             public ServiceRegistry getServices() { return local; }
             public String getId() { return "others"; }
         };

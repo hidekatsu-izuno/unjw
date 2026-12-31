@@ -18,7 +18,7 @@ pub(super) const POOL_FIELDS: &[ValType] =
     &[ValType::I32, ValType::I32, ValType::I32, ValType::I64];
 
 const SCHEDULER: u32 = crate::wasm::bytecode::concurrent::future_task::FIELDS.len() as u32;
-const DEADLINE: u32 = SCHEDULER + 1;
+pub(super) const DEADLINE: u32 = SCHEDULER + 1;
 const PERIOD: u32 = DEADLINE + 1;
 const ORDER: u32 = PERIOD + 1;
 const DECORATED: u32 = ORDER + 1;

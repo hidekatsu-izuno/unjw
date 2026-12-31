@@ -1,5 +1,6 @@
 //! Springs share their operands. Setting a sum distributes strain back
 //! through the same operands used by other constraints.
+pub mod layout;
 use std::{cell::Cell, rc::Rc};
 pub const UNSET: i32 = i32::MIN;
 #[derive(Clone)]
@@ -57,35 +58,8 @@ impl Spring {
         Self::minus(Self::max(Self::minus(a), Self::minus(b)))
     }
     fn read(&self, i: usize) -> i32 {
-        use Kind::*;
-        let cache = &self.0.values[i];
-        if cache.get() != UNSET {
-            return cache.get();
-        }
-        let opposite = if i < 3 { 2 - i } else { i };
-        match &self.0.kind {
-            Static(v) => v[if i == 3 { 1 } else { i }],
-            Component(get) => {
-                let v = get();
-                if i == 2 {
-                    v[2].min(i16::MAX as i32)
-                } else {
-                    v[i.min(1)]
-                }
-            }
-            Negative(s) => s.read(opposite).wrapping_neg(),
-            Scale(s, k) => round(s.read(if *k < 0.0 { opposite } else { i }) as f32 * k),
-            Sum(a, b) | Max(a, b) => {
-                let (x, y) = (a.read(i), b.read(i));
-                let value = if matches!(&self.0.kind, Sum(..)) {
-                    x.wrapping_add(y)
-                } else {
-                    x.max(y)
-                };
-                cache.set(value);
-                value
-            }
-        }
+        let Ok(value) = Local(&self.0).read(i);
+        value
     }
     pub fn minimum_value(&self) -> i32 {
         self.read(0)
@@ -99,52 +73,185 @@ impl Spring {
     pub fn value(&self) -> i32 {
         self.read(3)
     }
-    fn span(&self, contract: bool) -> f64 {
-        f64::from(if contract {
-            self.read(1).wrapping_sub(self.read(0))
-        } else {
-            self.read(2).wrapping_sub(self.read(1))
-        })
-    }
     pub fn strain(&self) -> f64 {
-        let delta = self.value().wrapping_sub(self.preferred_value());
-        f64::from(delta) / self.span(self.value() < self.preferred_value())
+        let Ok(v) = Local(&self.0).strain();
+        v
     }
     pub fn set_strain(&self, strain: f64) {
-        self.set_value(
-            self.preferred_value()
-                .wrapping_add((strain * self.span(strain < 0.0)) as i32),
-        )
+        let Ok(value) = Local(&self.0).strained_value(Operand::This, strain);
+        self.set_value(value)
     }
     pub fn set_value(&self, size: i32) {
-        use Kind::*;
-        match &self.0.kind {
-            Negative(s) => s.set_value(size.wrapping_neg()),
-            Scale(s, k) => s.set_value(if size == UNSET {
-                UNSET
-            } else {
-                round(size as f32 / k)
-            }),
-            Static(_) | Component(_) => self.0.values[3].set(size),
-            Sum(a, b) | Max(a, b) => {
-                if self.0.values[3].replace(size) == size {
-                    return;
-                }
-                if size == UNSET {
-                    for slot in &self.0.values[..3] {
-                        slot.set(UNSET);
-                    }
-                    a.set_value(UNSET);
-                    b.set_value(UNSET);
-                } else if matches!(&self.0.kind, Sum(..)) {
-                    a.set_strain(self.strain());
-                    b.set_value(size.wrapping_sub(a.value()));
+        let Ok(()) = Local(&self.0).assign(size);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Operation {
+    Constant,
+    Component,
+    Negative,
+    Scale(f32),
+    Sum,
+    Maximum,
+}
+#[derive(Clone, Copy)]
+pub enum Operand {
+    This,
+    First,
+    Second,
+}
+
+/// A spring may have application-defined operands. Only read the requested
+/// bound, and write caches before calling a setter on an operand.
+pub trait SpringRuntime {
+    type Error;
+    fn operation(&self) -> Operation;
+    fn cached(&mut self, i: usize) -> Result<i32, Self::Error>;
+    fn cache(&mut self, i: usize, n: i32) -> Result<(), Self::Error>;
+    fn bound(&mut self, i: usize) -> Result<i32, Self::Error>;
+    fn get(&mut self, operand: Operand, i: usize) -> Result<i32, Self::Error>;
+    fn set(&mut self, operand: Operand, size: i32) -> Result<(), Self::Error>;
+
+    fn read(&mut self, i: usize) -> Result<i32, Self::Error> {
+        use Operand::*;
+        use Operation::*;
+        let cached = self.cached(i)?;
+        if cached != UNSET {
+            return Ok(cached);
+        }
+        let opposite = if i < 3 { 2 - i } else { i };
+        let op = self.operation();
+        Ok(match op {
+            Constant | Component => {
+                let bound = self.bound(if i == 3 { 1 } else { i })?;
+                if op == Component && i == 2 {
+                    bound.min(i16::MAX as i32)
                 } else {
-                    a.set_value(size);
-                    b.set_value(size);
+                    bound
                 }
             }
+            Negative => self.get(First, opposite)?.wrapping_neg(),
+            Scale(k) => round(self.get(First, if k < 0.0 { opposite } else { i })? as f32 * k),
+            Sum | Maximum => {
+                let x = self.get(First, i)?;
+                let y = self.get(Second, i)?;
+                let n = if op == Sum {
+                    x.wrapping_add(y)
+                } else {
+                    x.max(y)
+                };
+                self.cache(i, n)?;
+                n
+            }
+        })
+    }
+    fn span(&mut self, operand: Operand, contract: bool) -> Result<f64, Self::Error> {
+        let index = if contract { 1 } else { 2 };
+        Ok(f64::from(
+            self.get(operand, index)?
+                .wrapping_sub(self.get(operand, index - 1)?),
+        ))
+    }
+    fn strain(&mut self) -> Result<f64, Self::Error> {
+        use Operand::This;
+        let delta = self.get(This, 3)?.wrapping_sub(self.get(This, 1)?);
+        let contract = self.get(This, 3)? < self.get(This, 1)?;
+        Ok(f64::from(delta) / self.span(This, contract)?)
+    }
+    fn strained_value(&mut self, operand: Operand, strain: f64) -> Result<i32, Self::Error> {
+        let pref = self.get(operand, 1)?;
+        Ok(pref.wrapping_add((strain * self.span(operand, strain < 0.0)?) as i32))
+    }
+    fn assign(&mut self, size: i32) -> Result<(), Self::Error> {
+        use Operand::*;
+        use Operation::*;
+        let op = self.operation();
+        match op {
+            Negative => return self.set(First, size.wrapping_neg()),
+            Scale(k) => {
+                return self.set(
+                    First,
+                    if size == UNSET {
+                        UNSET
+                    } else {
+                        round(size as f32 / k)
+                    },
+                );
+            }
+            _ => (),
         }
+        if self.cached(3)? == size {
+            return Ok(());
+        }
+        self.cache(3, size)?;
+        if matches!(op, Constant | Component) {
+            return Ok(());
+        }
+        if size == UNSET {
+            for i in 0..3 {
+                self.cache(i, UNSET)?;
+            }
+        } else if op == Sum {
+            let strain = self.strain()?;
+            let first = self.strained_value(First, strain)?;
+            self.set(First, first)?;
+            let remainder = size.wrapping_sub(self.get(First, 3)?);
+            return self.set(Second, remainder);
+        }
+        self.set(First, size)?;
+        self.set(Second, size)
+    }
+}
+
+struct Local<'a>(&'a Node);
+impl Local<'_> {
+    fn operand(&self, which: Operand) -> &Spring {
+        match (which, &self.0.kind) {
+            (
+                Operand::First,
+                Kind::Negative(a) | Kind::Scale(a, _) | Kind::Sum(a, _) | Kind::Max(a, _),
+            ) => a,
+            (Operand::Second, Kind::Sum(_, b) | Kind::Max(_, b)) => b,
+            _ => unreachable!(),
+        }
+    }
+}
+impl SpringRuntime for Local<'_> {
+    type Error = std::convert::Infallible;
+    fn operation(&self) -> Operation {
+        match &self.0.kind {
+            Kind::Static(_) => Operation::Constant,
+            Kind::Component(_) => Operation::Component,
+            Kind::Scale(_, k) => Operation::Scale(*k),
+            Kind::Negative(_) => Operation::Negative,
+            Kind::Sum(..) => Operation::Sum,
+            Kind::Max(..) => Operation::Maximum,
+        }
+    }
+    fn cached(&mut self, i: usize) -> Result<i32, Self::Error> {
+        Ok(self.0.values[i].get())
+    }
+    fn cache(&mut self, i: usize, n: i32) -> Result<(), Self::Error> {
+        self.0.values[i].set(n);
+        Ok(())
+    }
+    fn bound(&mut self, i: usize) -> Result<i32, Self::Error> {
+        Ok(match &self.0.kind {
+            Kind::Static(v) => v[i],
+            Kind::Component(f) => f()[i],
+            _ => unreachable!(),
+        })
+    }
+    fn get(&mut self, which: Operand, i: usize) -> Result<i32, Self::Error> {
+        if matches!(which, Operand::This) {
+            return self.read(i);
+        }
+        Ok(self.operand(which).read(i))
+    }
+    fn set(&mut self, which: Operand, n: i32) -> Result<(), Self::Error> {
+        self.operand(which).set_value(n);
+        Ok(())
     }
 }
 
@@ -170,6 +277,299 @@ impl Edge {
         )
     }
 }
+impl Edge {
+    pub const ALL: [Self; 9] = [
+        Self::West,
+        Self::North,
+        Self::East,
+        Self::South,
+        Self::Width,
+        Self::Height,
+        Self::HorizontalCenter,
+        Self::VerticalCenter,
+        Self::Baseline,
+    ];
+    pub fn name(self) -> &'static str {
+        [
+            "West",
+            "North",
+            "East",
+            "South",
+            "Width",
+            "Height",
+            "HorizontalCenter",
+            "VerticalCenter",
+            "Baseline",
+        ][self as usize]
+    }
+    pub fn axis(self) -> usize {
+        self.vertical() as usize
+    }
+    pub fn pair(self) -> (Self, Self) {
+        if self.vertical() {
+            (Self::North, Self::Height)
+        } else {
+            (Self::West, Self::Width)
+        }
+    }
+}
+
+/// Last two explicit constraints per axis. Derived springs are invalidated
+/// together whenever an explicit constraint is displaced or removed.
+#[derive(Default, Clone, Copy)]
+pub struct History(pub [Option<Edge>; 4]);
+impl History {
+    pub fn edges(&self, edge: Edge) -> &[Option<Edge>] {
+        let i = 2 * edge.axis();
+        &self.0[i..i + 2]
+    }
+    pub fn push(&mut self, edge: Edge, present: bool) -> bool {
+        let i = 2 * edge.axis();
+        let [mut a, mut b] = [self.0[i], self.0[i + 1]];
+        let invalidate = if a == Some(edge) || (b.is_some() && b != Some(edge) && present) {
+            a = b;
+            b = None;
+            true
+        } else if b == Some(edge) {
+            b = None;
+            true
+        } else {
+            false
+        };
+        if present {
+            if a.is_none() {
+                a = Some(edge)
+            } else {
+                b = Some(edge)
+            }
+        }
+        self.0[i] = a;
+        self.0[i + 1] = b;
+        invalidate
+    }
+    pub fn rotate(&mut self, edge: Edge) {
+        let i = 2 * edge.axis();
+        self.0.swap(i, i + 1);
+    }
+}
+
+/// Build derived constraints from the caller's own spring objects. A guest
+/// implementation caches these objects to preserve reference identity.
+pub trait ConstraintRuntime {
+    type Error;
+    type Node;
+    fn history(&self) -> History;
+    fn lookup(&mut self, edge: Edge) -> Result<Option<Self::Node>, Self::Error>;
+    fn remember(&mut self, edge: Edge, node: &Self::Node) -> Result<(), Self::Error>;
+    fn combine(
+        &mut self,
+        a: Self::Node,
+        b: Self::Node,
+        subtract: bool,
+    ) -> Result<Self::Node, Self::Error>;
+    fn scaled(&mut self, s: Self::Node, factor: f32) -> Result<Self::Node, Self::Error>;
+    fn baseline(&mut self, s: Self::Node, inverse: bool) -> Result<Self::Node, Self::Error>;
+
+    fn resolve_edge(&mut self, edge: Edge) -> Result<Option<Self::Node>, Self::Error> {
+        use Edge::*;
+        if let Some(node) = self.lookup(edge)? {
+            return Ok(Some(node));
+        }
+        let history = self.history();
+        let has = |e| history.edges(edge).contains(&Some(e));
+        let (start, size) = edge.pair();
+        let (end, center) = if edge.vertical() {
+            (South, VerticalCenter)
+        } else {
+            (East, HorizontalCenter)
+        };
+        macro_rules! get {
+            ($e:expr) => {{
+                let Some(node) = self.resolve_edge($e)? else {
+                    return Ok(None);
+                };
+                node
+            }};
+        }
+        let node = if edge == end || edge == center || edge == Baseline {
+            let a = get!(start);
+            let b = get!(size);
+            let b = if edge == center {
+                self.scaled(b, 0.5)?
+            } else if edge == Baseline {
+                self.baseline(b, false)?
+            } else {
+                b
+            };
+            self.combine(a, b, false)?
+        } else if edge == start {
+            if has(end) && has(size) {
+                let a = get!(end);
+                let b = get!(size);
+                self.combine(a, b, true)?
+            } else if has(center) && has(size) {
+                let a = get!(center);
+                let b = get!(size);
+                let b = self.scaled(b, 0.5)?;
+                self.combine(a, b, true)?
+            } else if has(center) && has(end) {
+                let a = get!(center);
+                let b = get!(end);
+                let a = self.scaled(a, 2.0)?;
+                self.combine(a, b, true)?
+            } else if has(Baseline) && (has(size) || has(end)) {
+                let a = get!(Baseline);
+                let b = get!(if has(size) { size } else { end });
+                let b = self.baseline(b, false)?;
+                let s = self.combine(a, b, true)?;
+                if has(size) { s } else { self.scaled(s, 2.0)? }
+            } else {
+                return Ok(None);
+            }
+        } else {
+            let anchor = if has(end) {
+                end
+            } else if has(center) {
+                center
+            } else if has(Baseline) {
+                Baseline
+            } else {
+                return Ok(None);
+            };
+            let a = get!(anchor);
+            let b = get!(start);
+            let s = self.combine(a, b, true)?;
+            if anchor == center {
+                self.scaled(s, 2.0)?
+            } else if anchor == Baseline {
+                self.baseline(s, true)?
+            } else {
+                s
+            }
+        };
+        self.remember(edge, &node)?;
+        Ok(Some(node))
+    }
+}
+pub trait ConstraintStore: ConstraintRuntime {
+    fn write(&mut self, edge: Edge, node: Option<Self::Node>) -> Result<(), Self::Error>;
+    fn save_history(&mut self, history: History) -> Result<(), Self::Error>;
+    fn default_spring(&mut self, edge: Edge) -> Result<Self::Node, Self::Error>;
+
+    fn assign_edge(&mut self, edge: Edge, node: Option<Self::Node>) -> Result<(), Self::Error> {
+        let mut h = self.history();
+        let invalid = h.push(edge, node.is_some());
+        self.write(edge, node)?;
+        if invalid {
+            for e in Edge::ALL {
+                if e.axis() == edge.axis() && !h.edges(edge).contains(&Some(e)) {
+                    self.write(e, None)?;
+                }
+            }
+        }
+        self.save_history(h)
+    }
+    fn apply_defaults(&mut self) -> Result<(), Self::Error> {
+        for start in [Edge::West, Edge::North] {
+            let (_, size) = start.pair();
+            let history = self.history();
+            match history.edges(start) {
+                [None, None] => {
+                    let origin = self.default_spring(start)?;
+                    self.assign_edge(start, Some(origin))?;
+                    let span = self.default_spring(size)?;
+                    self.assign_edge(size, Some(span))?;
+                }
+                [Some(_), None] => {
+                    let edge = if self.resolve_edge(size)?.is_none() {
+                        size
+                    } else {
+                        start
+                    };
+                    let node = self.default_spring(edge)?;
+                    self.assign_edge(edge, Some(node))?;
+                    let mut h = self.history();
+                    h.rotate(edge);
+                    self.save_history(h)?;
+                }
+                _ => (),
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn height_from_baseline(preferred: i32, baseline: i32, target: i32, behavior: i32) -> i32 {
+    if baseline == target {
+        return preferred;
+    }
+    let delta = target.wrapping_sub(baseline);
+    match behavior {
+        1 => preferred.wrapping_add(delta),
+        2 => preferred.wrapping_add(delta.wrapping_mul(2)),
+        _ => UNSET,
+    }
+}
+
+struct ChildResolver<'a> {
+    layout: &'a SpringLayout,
+    id: usize,
+    child: &'a Constraints,
+    path: &'a mut HashSet<Target>,
+    cache: &'a mut HashMap<Target, Spring>,
+}
+impl ConstraintRuntime for ChildResolver<'_> {
+    type Node = Spring;
+    type Error = ();
+    fn history(&self) -> History {
+        let mut h = History::default();
+        for (edge, _) in self.child.axes.iter().flatten() {
+            h.push(*edge, true);
+        }
+        h
+    }
+    fn lookup(&mut self, edge: Edge) -> Result<Option<Spring>, ()> {
+        if let Some(s) = self.cache.get(&(self.id, edge)) {
+            return Ok(Some(s.clone()));
+        }
+        let Some((_, binding)) = self.child.axes[edge.axis()].iter().find(|p| p.0 == edge) else {
+            return Ok(None);
+        };
+        let s = match binding {
+            Binding::Direct(s) => s.clone(),
+            Binding::Relative(anchor, pad) => Spring::sum(
+                pad.clone(),
+                self.layout
+                    .resolve(*anchor, self.path, self.cache)
+                    .ok_or(())?,
+            ),
+        };
+        self.remember(edge, &s)?;
+        Ok(Some(s))
+    }
+    fn remember(&mut self, edge: Edge, node: &Spring) -> Result<(), ()> {
+        self.cache.insert((self.id, edge), node.clone());
+        Ok(())
+    }
+    fn combine(&mut self, a: Spring, b: Spring, subtract: bool) -> Result<Spring, ()> {
+        Ok(if subtract {
+            Spring::difference(a, b)
+        } else {
+            Spring::sum(a, b)
+        })
+    }
+    fn scaled(&mut self, s: Spring, factor: f32) -> Result<Spring, ()> {
+        Ok(Spring::scale(s, factor))
+    }
+    fn baseline(&mut self, s: Spring, inverse: bool) -> Result<Spring, ()> {
+        Ok(if inverse {
+            (self.child.height_from_baseline)(s)
+        } else {
+            (self.child.baseline)(s)
+        })
+    }
+}
+
 type Target = (usize, Edge);
 #[derive(Clone)]
 enum Binding {
@@ -240,65 +640,24 @@ impl SpringLayout {
         path: &mut HashSet<Target>,
         cache: &mut HashMap<Target, Spring>,
     ) -> Option<Spring> {
-        use Edge::*;
         if let Some(s) = cache.get(&target) {
             return Some(s.clone());
         }
+        let (id, edge) = target;
+        let child = self.children.get(&id)?;
         if !path.insert(target) {
             return None;
         }
-        let (id, edge) = target;
-        let child = self.children.get(&id)?;
-        let axis = &child.axes[edge.vertical() as usize];
-        let has = |e| axis.iter().any(|p| p.0 == e);
-        let (start, end, size, center) = if edge.vertical() {
-            (North, South, Height, VerticalCenter)
-        } else {
-            (West, East, Width, HorizontalCenter)
-        };
-        let mut get = |e| self.resolve((id, e), path, cache);
-        let result = if let Some((_, binding)) = axis.iter().find(|p| p.0 == edge) {
-            match binding {
-                Binding::Direct(s) => s.clone(),
-                Binding::Relative(anchor, pad) => {
-                    Spring::sum(pad.clone(), self.resolve(*anchor, path, cache)?)
-                }
-            }
-        } else if edge == end {
-            Spring::sum(get(start)?, get(size)?)
-        } else if edge == center {
-            Spring::sum(get(start)?, Spring::scale(get(size)?, 0.5))
-        } else if edge == Baseline {
-            Spring::sum(get(start)?, (child.baseline)(get(size)?))
-        } else if edge == start {
-            if has(end) && has(size) {
-                Spring::difference(get(end)?, get(size)?)
-            } else if has(center) && has(size) {
-                Spring::difference(get(center)?, Spring::scale(get(size)?, 0.5))
-            } else if has(center) && has(end) {
-                Spring::difference(Spring::scale(get(center)?, 2.), get(end)?)
-            } else if has(Baseline) && has(size) {
-                Spring::difference(get(Baseline)?, (child.baseline)(get(size)?))
-            } else if has(Baseline) && has(end) {
-                Spring::scale(
-                    Spring::difference(get(Baseline)?, (child.baseline)(get(end)?)),
-                    2.,
-                )
-            } else {
-                return None;
-            }
-        } else if has(end) {
-            Spring::difference(get(end)?, get(start)?)
-        } else if has(center) {
-            Spring::scale(Spring::difference(get(center)?, get(start)?), 2.)
-        } else if has(Baseline) {
-            (child.height_from_baseline)(Spring::difference(get(Baseline)?, get(start)?))
-        } else {
-            return None;
-        };
+        let result = ChildResolver {
+            layout: self,
+            id,
+            child,
+            path,
+            cache,
+        }
+        .resolve_edge(edge);
         path.remove(&target);
-        cache.insert(target, result.clone());
-        Some(result)
+        result.ok().flatten()
     }
     pub fn layout_container(
         &self,

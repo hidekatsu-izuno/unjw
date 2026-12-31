@@ -274,7 +274,7 @@ fn merge<R: Read + Seek>(
 }
 
 // Use the Java constructor so getOffendingNode retains the caller's DOM identity.
-fn tree_error<R: Read + Seek>(
+pub(in crate::wasm::bytecode::desktop) fn tree_error<R: Read + Seek>(
     class: u32,
     node: u32,
     temp: u32,

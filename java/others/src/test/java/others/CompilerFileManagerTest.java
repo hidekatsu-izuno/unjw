@@ -132,4 +132,95 @@ class CompilerFileManagerTest {
             assertEquals(source, manager.asPath(byPath));
         }
     }
+
+    @Test void commandLineCompilerReportsVersionAndRejectsBadOptions() {
+        var javac = java.util.spi.ToolProvider.findFirst("javac").orElseThrow();
+        assertEquals("javac", javac.name());
+        var output = new StringWriter();
+        var errors = new StringWriter();
+        var out = new PrintWriter(output, true);
+        var err = new PrintWriter(errors, true);
+        assertEquals(0, javac.run(out, err, "--version"));
+        assertTrue(output.toString().startsWith("javac " + Runtime.version().feature()));
+        assertEquals("", errors.toString());
+        assertEquals(2, javac.run(out, err, "--nonexistent-option"));
+        assertTrue(errors.toString().contains("--nonexistent-option"));
+    }
+
+    @Test void failedCompilationLeavesThePreviousClassIntact() throws Exception {
+        var javac = java.util.spi.ToolProvider.findFirst("javac").orElseThrow();
+        var source = folder.resolve("Value.java");
+        var binary = folder.resolve("Value.class");
+        var diagnostics = new StringWriter();
+        var writer = new PrintWriter(diagnostics, true);
+        Files.writeString(source, "public class Value { int value = 12; }");
+        assertEquals(0, javac.run(writer, writer, "-proc:none", source.toString()));
+        byte[] compiled = Files.readAllBytes(binary);
+        assertEquals(0xcafebabe, java.nio.ByteBuffer.wrap(compiled).getInt());
+        Files.writeString(source, "public class Value { int value = ; }");
+        assertEquals(1, javac.run(writer, writer, "-proc:none", source.toString()));
+        assertTrue(diagnostics.toString().contains("Value.java:1"));
+        assertArrayEquals(compiled, Files.readAllBytes(binary));
+    }
+
+    @Test void forwardingManagerLoadsAServiceFromTheConfiguredClassPath() throws Exception {
+        StandardJavaFileManager.PathFactory local = (first, more) -> folder.resolve(Path.of(first, more));
+        var source = local.getPath("src", "demo", "Action.java");
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, """
+                package demo;
+                public class Action implements Runnable {
+                    private boolean ran;
+                    public void run() { ran = true; }
+                    public String toString() { return ran ? "done" : "waiting"; }
+                }
+                """);
+        var descriptor = local.getPath("META-INF", "services", "java.lang.Runnable");
+        Files.createDirectories(descriptor.getParent());
+        Files.writeString(descriptor, "demo.Action\n");
+        try (var standard = compiler.getStandardFileManager(null, Locale.ROOT, UTF_8)) {
+            standard.setLocationFromPaths(CLASS_OUTPUT, List.of(folder));
+            standard.setLocationFromPaths(CLASS_PATH, List.of(folder));
+            var sources = standard.getJavaFileObjects(source);
+            assertTrue(compiler.getTask(null, standard, null, List.of("-proc:none"), null, sources).call());
+            var forwarding = new ForwardingJavaFileManager<StandardJavaFileManager>(standard) {};
+            var action = forwarding.getServiceLoader(CLASS_PATH, Runnable.class).stream()
+                    .filter(p -> p.type().getName().equals("demo.Action")).findFirst().orElseThrow().get();
+            assertEquals("waiting", action.toString());
+            action.run();
+            assertEquals("done", action.toString());
+        }
+    }
+
+    @Test void documentationTaskResolvesModuleTypesAndRejectsLateConfiguration() throws Exception {
+        DocumentationTool docs = ToolProvider.getSystemDocumentationTool();
+        var source = SimpleJavaFileObject.forSource(URI.create("mem:///demo/Row.java"),
+                "package demo; /** Query row. */ public interface Row { /** Row date. */ java.sql.Date date(); }");
+        var messages = new StringWriter();
+        try (var files = docs.getStandardFileManager(null, Locale.ROOT, UTF_8)) {
+            var options = List.of("-quiet", "--no-platform-links", "--add-modules", "java.sql", "-d", folder.toString());
+            var task = docs.getTask(messages, files, null, null, options, List.of(source));
+            assertTrue(task.call(), messages::toString);
+            var html = Files.readString(folder.resolve("demo/Row.html"));
+            assertTrue(html.contains("Query row."));
+            assertTrue(html.contains("java.sql.Date"));
+            assertThrows(IllegalStateException.class, () -> task.addModules(List.of("java.base")));
+        }
+    }
+
+    @Test void sourceObjectDerivesACompilableClassNameFromItsPath() throws Exception {
+        class Generated extends SimpleJavaFileObject {
+            Generated(URI location) { super(location, SOURCE); }
+            @Override public CharSequence getCharContent(boolean ignoreErrors) {
+                String file = Path.of(uri.getPath()).getFileName().toString();
+                return "public class " + file.substring(0, file.length() - kind.extension.length()) + " {}";
+            }
+        }
+        var unit = new Generated(URI.create("mem:///nested/Auto.java"));
+        try (var files = compiler.getStandardFileManager(null, Locale.ROOT, UTF_8)) {
+            files.setLocationFromPaths(CLASS_OUTPUT, List.of(folder));
+            assertTrue(compiler.getTask(null, files, null, List.of("-proc:none"), null, List.of(unit)).call());
+            assertTrue(Files.size(folder.resolve("Auto.class")) > 0);
+        }
+    }
 }

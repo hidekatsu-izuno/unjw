@@ -24,7 +24,7 @@ mod modifier;
 pub(super) mod module;
 pub(super) mod module_metadata;
 pub(super) mod module_reader;
-mod native_library;
+pub(super) mod native_library;
 mod runtime_version;
 mod objects;
 pub(super) mod package;
@@ -3368,7 +3368,7 @@ impl Method {
                 super::filesystem::path::channel::socket::inherited::emit(linker, &mut code)?,
             ),
             Self::NativeLibrary { operation, system } => {
-                locals.extend(operation.emit(system, linker, &mut code)?);
+                locals.extend(operation.emit(system, false, linker, &mut code)?);
             }
             Self::EnvironmentSnapshot => {
                 locals.extend(super::system_properties::environment(

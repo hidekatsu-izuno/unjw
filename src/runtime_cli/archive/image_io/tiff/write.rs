@@ -1,4 +1,4 @@
-//! Classic little-endian TIFF. Offset and count tables are patched as each
+//! Classic TIFF in the stream metadata's byte order. Offset and count tables are patched as each
 //! independently compressed tile or strip is appended.
 use super::*;
 
@@ -8,6 +8,7 @@ pub(in crate::runtime_cli::archive::image_io) struct Source<'a> {
     pub height: i32,
     pub alpha: AlphaType,
     pub wide: bool,
+    pub little_endian: bool,
     pub gray_extra: Option<u16>,
     pub single_kind: i32,
     pub palette: &'a [i32],
@@ -115,14 +116,24 @@ pub(in crate::runtime_cli::archive::image_io) fn encode(
                 0
             },
     );
-    out.extend_from_slice(b"II*\0\x08\0\0\0");
-    out.extend(count.to_le_bytes());
+    let short = |v: u16| if image.little_endian { v.to_le_bytes() } else { v.to_be_bytes() };
+    let long = |v: u32| if image.little_endian { v.to_le_bytes() } else { v.to_be_bytes() };
+    out.extend_from_slice(if image.little_endian { b"II" } else { b"MM" });
+    out.extend(short(42));
+    out.extend(long(8));
+    out.extend(short(count));
     let mut entry = |tag: u16, kind: u16, n: usize, value: usize| {
-        out.extend(tag.to_le_bytes());
-        out.extend(kind.to_le_bytes());
-        out.extend((n as u32).to_le_bytes());
+        out.extend(short(tag));
+        out.extend(short(kind));
+        out.extend(long(n as u32));
         let pos = out.len();
-        out.extend((value as u32).to_le_bytes());
+        // Inline SHORTs occupy the first bytes of the field in either order.
+        if kind == 3 && n <= 2 {
+            out.extend(short(value as u16));
+            out.extend(short((value >> 16) as u16));
+        } else {
+            out.extend(long(value as u32));
+        }
         if n == 1 { pos } else { value }
     };
     entry(256, 4, 1, w);
@@ -225,12 +236,12 @@ pub(in crate::runtime_cli::archive::image_io) fn encode(
                 } else {
                     (255 * i / (colors - 1)) as u8
                 };
-                out.extend((u16::from(value) * 257).to_le_bytes());
+                out.extend(short(u16::from(value) * 257));
             }
         }
     } else if channels > 2 {
         for _ in 0..channels {
-            out.extend((sample_bits as u16).to_le_bytes());
+            out.extend(short(sample_bits as u16));
         }
     }
     out.resize(pixels, 0);
@@ -341,7 +352,7 @@ pub(in crate::runtime_cli::archive::image_io) fn encode(
         let len = out.len() - start;
         for (base, value) in [(offsets, start), (sizes, len)] {
             let at = base + 4 * i;
-            out[at..at + 4].copy_from_slice(&u32::try_from(value).ok()?.to_le_bytes());
+            out[at..at + 4].copy_from_slice(&long(u32::try_from(value).ok()?));
         }
     }
     if let Some(at) = shared_entry {
@@ -352,8 +363,8 @@ pub(in crate::runtime_cli::archive::image_io) fn encode(
             out.push(0);
         }
         let offset = u32::try_from(out.len()).ok()?;
-        out[at..at + 4].copy_from_slice(&u32::try_from(shared.len()).ok()?.to_le_bytes());
-        out[at + 4..at + 8].copy_from_slice(&offset.to_le_bytes());
+        out[at..at + 4].copy_from_slice(&long(u32::try_from(shared.len()).ok()?));
+        out[at + 4..at + 8].copy_from_slice(&long(offset));
         out.extend_from_slice(&shared);
     }
     Some(out)

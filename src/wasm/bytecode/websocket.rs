@@ -3,8 +3,12 @@ mod api;
 mod client;
 mod close;
 mod config;
-pub(super) use client::annotated::Plan as ClientPlan;
+pub(super) use client::annotated::{Plan as ClientPlan, validate_server};
 pub(super) use client::index::Index as ClientIndex;
+pub(super) use client::defaults as container_defaults;
+pub(super) fn server_classes<R: Read + Seek>(l: &mut Linker<R>) -> Vec<String> {
+    client::index::plans(l).server.clone()
+}
 
 use super::{
     Body,
@@ -34,7 +38,7 @@ impl Class {
             AnnotatedEndpoint => &[PAYLOAD, ValType::I32],
             AnnotatedPartial => &[PAYLOAD, ValType::I32, PAYLOAD],
             AnnotatedHandler => &[PAYLOAD, ValType::I32, PAYLOAD, ValType::I32, ValType::I64],
-            BasicSender | ClientListener | PongData => &[PAYLOAD],
+            BasicSender | ClientListener | HandshakeHeaders | PongData => &[PAYLOAD],
             AsyncSender => &[PAYLOAD, ValType::I64],
             SendCompletion => &[PAYLOAD, PAYLOAD],
             ClientContainer => &[
@@ -84,6 +88,7 @@ impl Method {
             AsyncSender => matches!(owner, RemoteEndpoint | RemoteEndpointAsync),
             AnnotatedHandler => owner == MessageHandlerWhole,
             AnnotatedPartial => owner == MessageHandlerPartial,
+            HandshakeHeaders => owner == HandshakeResponse,
             PongData => owner == PongMessage,
             BasicSender => matches!(owner, RemoteEndpoint | RemoteEndpointBasic),
             _ => class == owner,
@@ -134,7 +139,7 @@ impl Method {
             }
             (ClientSession, _) => locals = client::session(class, name, desc, l, c)?,
             (BasicSender | AsyncSender, _) => locals = client::send(class, name, desc, l, c)?,
-            (PongData, "getApplicationData") => field(class, 0, 0, c),
+            (HandshakeHeaders, "getHeaders") | (PongData, "getApplicationData") => field(class, 0, 0, c),
             (VoidResult, "apply") => c.push(RefNull(NULL_REF)),
             (SendCompletion, "accept") => {
                 field(class, 1, 0, c);

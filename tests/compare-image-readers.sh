@@ -14,9 +14,25 @@ elif [[ ${1:-} == --destination-types ]]; then
 elif [[ ${1:-} == --sample-model ]]; then
     shift
     probe=ImageSampleModelProbe
+elif [[ ${1:-} == --metadata-selection ]]; then
+    shift
+    probe=ImageMetadataSelectionProbe
+elif [[ ${1:-} == --tiff-stream ]]; then
+    shift
+    probe=ImageTiffStreamProbe
+elif [[ ${1:-} == --gif-rewrite ]]; then
+    shift
+    probe=ImageGifRewriteProbe
+elif [[ ${1:-} == --gif-metadata ]]; then
+    shift
+    probe=ImageGifMetadataProbe
 elif [[ ${1:-} == --wbmp-metadata ]]; then
     shift
     probe=ImageWbmpMetadataProbe
+elif [[ ${1:-} == --bmp-format || ${1:-} == --gif-format || ${1:-} == --png-format ]]; then
+    native=${1#--}
+    shift
+    probe=ImageNativeFormatProbe
 elif [[ ${1:-} == --bmp-raster ]]; then
     shift
     probe=ImageBmpRasterProbe
@@ -44,7 +60,11 @@ elif [[ ${1:-} == --gray-key ]]; then
 fi
 if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 sources=("tests/fixtures/$probe.java")
-if [[ $probe == ImageWideWriterProbe ]]; then
+if [[ $probe == ImageGifRewriteProbe ]]; then
+    sources+=(tests/fixtures/Image{GifMetadata,PartialWrite}Probe.java)
+elif [[ $probe == ImageMetadataSelectionProbe ]]; then
+    sources+=(tests/fixtures/ImageMetadataProbe.java)
+elif [[ $probe == ImageWideWriterProbe ]]; then
     sources+=(tests/fixtures/Image{PngWide,CodecBands}Probe.java)
 fi
 javac --release 8 -Xlint:-options -d "$work/classes" "${sources[@]}"
@@ -153,6 +173,7 @@ for java in "$@"; do
         echo "PASS $probe (Java $version, RLE4, RLE8, embedded PNG and JPEG, V5 profiles)"
         continue
     fi
+    if [[ $probe == ImageNativeFormatProbe ]]; then formats=("${native%-format}"); fi
     reference_args=("${formats[@]}")
     if [[ $probe == ImageBmpBandsProbe ]]; then
         reference_args=()

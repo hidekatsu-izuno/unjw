@@ -109,6 +109,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
         }
         DATA => {
+            f.declare_method(access, "toString", "()Ljava/lang/String;");
             f.super_class = Some("java/util/EventObject".into());
             f.declare_method(access, "<init>", "(Ljava/lang/Object;III)V");
             for (key, getter) in [

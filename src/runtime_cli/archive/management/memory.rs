@@ -41,6 +41,11 @@ pub(in crate::runtime_cli) fn report_gc<T: 'static>(
     mut store: impl AsContextMut<Data = T>,
     runtime: fn(&mut T) -> &mut Runtime,
 ) {
+    #[cfg(feature = "native-access")]
+    {
+        let epoch = store.as_context().gc_weak_collection_epoch();
+        runtime(store.as_context_mut().data_mut()).prune_native_loaders(epoch);
+    }
     let Some(previous) = runtime(store.as_context_mut().data_mut()).memory.verbose else {
         return;
     };

@@ -649,7 +649,10 @@ fn call<T: 'static>(
                     .rooted_array(&mut *store)?
                     .context("invalid HTTP cookie fields")?;
                 for (name, value) in pair_arrays(&mut *store, &pairs)? {
-                    if let Some((name, value)) = header_value_pair(&mut *store, &name, &value)? {
+                    // Only these two names are consumed by the HTTP and legacy cookie paths.
+                    if let Some((name, value)) = header_value_pair(&mut *store, &name, &value)?
+                        && matches!(name.as_str(), "cookie" | "cookie2")
+                    {
                         headers.append(name, value);
                     }
                 }

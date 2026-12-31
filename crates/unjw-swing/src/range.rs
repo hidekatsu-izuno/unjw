@@ -149,3 +149,55 @@ pub fn update_range(
         i32::from(op != 0 && previous != r),
     )
 }
+
+pub trait BoundedRangeModel {
+    fn state(&self) -> Range;
+    fn set_range_properties(&mut self, state: Range);
+    fn set_minimum(&mut self, min: i32);
+    fn set_maximum(&mut self, max: i32);
+    fn set_value(&mut self, value: i32);
+    fn set_extent(&mut self, extent: i32);
+    fn set_adjusting(&mut self, adjusting: bool);
+    fn listeners(&self) -> &EventListenerList<Range>;
+    fn minimum(&self) -> i32 {
+        self.state().min
+    }
+    fn maximum(&self) -> i32 {
+        self.state().max
+    }
+    fn value(&self) -> i32 {
+        self.state().value
+    }
+    fn extent(&self) -> i32 {
+        self.state().extent
+    }
+    fn adjusting(&self) -> bool {
+        self.state().adjusting
+    }
+}
+impl BoundedRangeModel for DefaultBoundedRangeModel {
+    fn state(&self) -> Range {
+        self.state
+    }
+    fn set_range_properties(&mut self, state: Range) {
+        self.set_range_properties(state)
+    }
+    fn set_minimum(&mut self, min: i32) {
+        self.set_minimum(min)
+    }
+    fn set_maximum(&mut self, max: i32) {
+        self.set_maximum(max)
+    }
+    fn set_value(&mut self, value: i32) {
+        self.set_value(value)
+    }
+    fn set_extent(&mut self, extent: i32) {
+        self.set_extent(extent)
+    }
+    fn set_adjusting(&mut self, adjusting: bool) {
+        self.set_adjusting(adjusting)
+    }
+    fn listeners(&self) -> &EventListenerList<Range> {
+        &self.changes
+    }
+}

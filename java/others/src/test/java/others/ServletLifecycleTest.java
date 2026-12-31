@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ServletLifecycleTest {
     private static class Bytes extends ServletOutputStream {
+        Bytes() { super(); }
         private final ByteArrayOutputStream output = new ByteArrayOutputStream();
         public void write(int b) { output.write(b); }
         public boolean isReady() { return true; }
@@ -59,10 +60,15 @@ class ServletLifecycleTest {
 
     @Test
     void genericServletInstallsConfigurationBeforeInit() throws Exception {
-        GenericServlet servlet = new GenericServlet() {
-            public void init() { events.add(getServletName()); }
+        class Configured extends GenericServlet {
+            Configured() { super(); }
+            public void init() throws ServletException {
+                super.init();
+                events.add(getServletName());
+            }
             public void service(ServletRequest request, ServletResponse response) { events.add("service"); }
-        };
+        }
+        GenericServlet servlet = new Configured();
         servlet.init(endpoint(ServletConfig.class));
         ServletConfig config = servlet;
         assertEquals("sample", config.getServletName());
@@ -93,7 +99,8 @@ class ServletLifecycleTest {
 
     @Test
     void filterDelegatesToTheChainOnlyForHttpInputs() throws Exception {
-        HttpFilter filter = new HttpFilter() {};
+        class Passthrough extends HttpFilter { Passthrough() { super(); } }
+        HttpFilter filter = new Passthrough();
         Filter api = filter;
         FilterConfig config = endpoint(FilterConfig.class);
         api.init(config);
@@ -131,5 +138,124 @@ class ServletLifecycleTest {
         assertSame(request, event.getSuppliedRequest());
         assertSame(response, event.getSuppliedResponse());
         assertNull(event.getThrowable());
+    }
+
+    private static class Defaults extends HttpServlet {
+        Defaults() { super(); }
+        void trace(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
+            super.doTrace(request, response);
+        }
+        void handle(String verb, HttpServletRequest input, HttpServletResponse output)
+                throws IOException, ServletException {
+            switch (verb) {
+                case "GET" -> super.doGet(input, output);
+                case "POST" -> super.doPost(input, output);
+                case "PUT" -> super.doPut(input, output);
+                case "DELETE" -> super.doDelete(input, output);
+                default -> throw new IllegalArgumentException(verb);
+            }
+        }
+    }
+
+    @Test void unsupportedMethodsReportErrorsAccordingToProtocol() throws Exception {
+        var defaults = new Defaults();
+        var output = endpoint(HttpServletResponse.class);
+        var current = endpoint(HttpServletRequest.class);
+        var legacy = new HttpServletRequestWrapper(current) {
+            @Override public String getProtocol() { return "HTTP/1.0"; }
+        };
+        for (var verb : List.of("GET", "POST", "PUT", "DELETE")) {
+            events.clear();
+            defaults.handle(verb, current, output);
+            defaults.handle(verb, legacy, output);
+            assertEquals(List.of("error 405", "error 400"), events, verb);
+        }
+    }
+
+    @Test void wrappedResponsePassesTrailerSupplierThroughWithoutEagerEvaluation() {
+        var target = (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{HttpServletResponse.class}, new java.lang.reflect.InvocationHandler() {
+                    private Object trailers;
+                    public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+                        return switch (method.getName()) {
+                            case "setTrailerFields" -> { trailers = args[0]; yield null; }
+                            case "getTrailerFields" -> trailers;
+                            default -> throw new AssertionError(method);
+                        };
+                    }
+                });
+        HttpServletResponse response = new HttpServletResponseWrapper(target);
+        response.setTrailerFields(() -> Map.of("X-Count", Integer.toString(events.size())));
+        events.add("written");
+        assertEquals(Map.of("X-Count", "1"), response.getTrailerFields().get());
+    }
+
+    @Test void traceReflectsPublicHeaderValuesAndOmitsPrivateHeaders() throws Exception {
+        var headers = new LinkedHashMap<String, List<String>>();
+        headers.put("X-Label", List.of("east", "west"));
+        headers.put("Cookie", List.of("sample=private"));
+        headers.put("Authorization", List.of("private"));
+        var request = new HttpServletRequestWrapper(endpoint(HttpServletRequest.class)) {
+            public String getMethod() { return "TRACE"; }
+            public String getRequestURI() { return "/items"; }
+            public Enumeration<String> getHeaderNames() { return Collections.enumeration(headers.keySet()); }
+            public String getHeader(String name) { return headers.get(name).getFirst(); }
+            public Enumeration<String> getHeaders(String name) { return Collections.enumeration(headers.get(name)); }
+        };
+        var body = new Bytes();
+        var response = new HttpServletResponseWrapper(endpoint(HttpServletResponse.class)) {
+            public ServletOutputStream getOutputStream() { return body; }
+            public void setContentType(String type) { events.add(type); }
+            public void setContentLength(int length) { events.add(Integer.toString(length)); }
+        };
+        new Defaults().trace(request, response);
+        String result = body.text();
+        assertTrue(result.startsWith("TRACE /items HTTP/1.1\r\n"));
+        assertTrue(result.contains("east"));
+        assertTrue(result.contains("west"));
+        assertFalse(result.contains("private"));
+        assertEquals(List.of("message/http", Integer.toString(result.length())), events);
+    }
+
+    @Test void genericFilterInitializesWithConfigBeforeDelegating() throws Exception {
+        class Tracker extends GenericFilter {
+            Tracker() { super(); }
+            @Override public void init() throws ServletException {
+                super.init();
+                events.add(getFilterName());
+            }
+            @Override public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
+                    throws IOException, ServletException {
+                events.add("filter");
+                chain.doFilter(req, res);
+            }
+        }
+        GenericFilter filter = new Tracker();
+        FilterConfig config = endpoint(FilterConfig.class);
+        filter.init(config);
+        assertSame(config, filter.getFilterConfig());
+        filter.doFilter(endpoint(ServletRequest.class), endpoint(ServletResponse.class),
+                (request, response) -> events.add("chain"));
+        assertEquals(List.of("sample", "filter", "chain"), events);
+    }
+
+    @Test void asyncWrapperPreservesTheRequestAndResponsePassedByTheCaller() {
+        var context = endpoint(AsyncContext.class);
+        var response = endpoint(ServletResponse.class);
+        ServletRequest request = (ServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{ServletRequest.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("startAsync")) {
+                        assertInstanceOf(ServletRequestWrapper.class, args[0]);
+                        assertSame(response, args[1]);
+                        events.add("started");
+                        return context;
+                    }
+                    if (method.getName().equals("getAsyncContext")) return context;
+                    throw new AssertionError(method);
+                });
+        var wrapper = new ServletRequestWrapper(request);
+        assertSame(context, wrapper.startAsync(wrapper, response));
+        assertSame(request.getAsyncContext(), wrapper.getAsyncContext());
+        assertEquals(List.of("started"), events);
     }
 }

@@ -1,8 +1,11 @@
 //! Public delegate contracts, UI resources, and multiplexing support.
+mod installed;
+pub use installed::*;
 pub mod basic;
 pub mod metal;
 pub mod multi;
 pub mod nimbus;
+pub mod synth;
 use crate::{
     Rectangle,
     action::{ActionMap, ComponentInputMap, InputMap},
@@ -35,6 +38,12 @@ pub type InputMapUIResource<V> = Resource<InputMap<V>>;
 pub type ComponentInputMapUIResource<C, V> = Resource<ComponentInputMap<C, V>>;
 pub type BorderUIResource<B> = Resource<B>;
 impl<B: Border> Border for Resource<B> {
+    fn title(&self) -> Option<&str> {
+        self.0.title()
+    }
+    fn is_titled(&self) -> bool {
+        self.0.is_titled()
+    }
     fn insets(&self) -> Insets {
         self.0.insets()
     }
@@ -183,4 +192,25 @@ pub trait TextUI<C: Component>: ComponentUI<C> {
     fn editor_kit(&self, c: &C) -> usize;
     fn root_view(&self, c: &C) -> usize;
     fn tooltip_text(&self, c: &C, point: Point) -> Option<String>;
+}
+pub use crate::layer::LayerUI;
+
+/// Delegate callbacks may re-enter the component. Uninstall sees the old
+/// delegate and install sees the replacement, even on a same-instance reset.
+pub fn replace_ui<C, U: Copy, E>(
+    component: &mut C,
+    current: Option<U>,
+    next: Option<U>,
+    uninstall: impl FnOnce(&mut C, U) -> Result<(), E>,
+    assign: impl FnOnce(&mut C, Option<U>) -> Result<(), E>,
+    install: impl FnOnce(&mut C, U) -> Result<(), E>,
+) -> Result<(), E> {
+    if let Some(ui) = current {
+        uninstall(component, ui)?;
+    }
+    assign(component, next)?;
+    if let Some(ui) = next {
+        install(component, ui)?;
+    }
+    Ok(())
 }

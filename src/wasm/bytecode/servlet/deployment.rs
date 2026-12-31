@@ -176,6 +176,7 @@ pub(in crate::wasm::bytecode) struct Plan {
     filters: Option<Filters>,
     context: Context,
     initializers: initializers::Plan,
+    websocket_start: Vec<W<'static>>,
     pub(super) listeners: listeners::Plan,
     pub(super) listener_callbacks: Option<std::rc::Rc<LifecycleMethods>>,
     session_store: Option<session_store::Adapter>,
@@ -342,6 +343,8 @@ impl RequestCallbacks {
 }
 
 struct Context {
+    websocket_name: u32,
+    websocket_container: u32,
     jsp: Vec<W<'static>>,
     class: u32,
     global: u32,
@@ -409,6 +412,9 @@ impl Plan {
         mut deployment: BinaryDeployment,
         linker: &mut Linker<R>,
     ) -> Result<(Self, Vec<u8>)> {
+        for endpoint in deployment.mappings.websockets.entries() {
+            crate::wasm::bytecode::websocket::validate_server(&endpoint.class, linker)?;
+        }
         injection::resource::prepare(&mut deployment.context.environment, linker)?;
         linker.bean_discovery.environment = std::mem::take(&mut deployment.context.environment);
         let may_dispatch_async = deployment.may_dispatch_async();
@@ -446,6 +452,7 @@ impl Plan {
         let registrations = registration::Plan::new(&deployment, linker)?;
         let has_initializers = !deployment.initializers.is_empty();
         let initializers = initializers::Plan::new(deployment.initializers, linker)?;
+        let websocket_start = initializers::websocket::startup(deployment.websocket_archives, linker)?;
         if !deployment.annotated_servlets.is_empty() {
             let servlet = linker.classes.load_builtin(Builtin::Servlet(Class::Http));
             for name in deployment.annotated_servlets {
@@ -636,6 +643,7 @@ impl Plan {
             filters,
             context: Context::new(deployment.context, registrations, linker)?,
             initializers,
+            websocket_start,
             listeners,
             listener_callbacks: deployment
                 .deployment_annotations
@@ -739,6 +747,7 @@ impl Plan {
                 self.context.start(&mut code);
                 code.extend_from_slice(&self.cdi_lifecycle.start);
                 self.initializers.start(self.context.global, &mut code);
+                code.extend_from_slice(&self.websocket_start);
                 self.listeners.start(self.context.global, &mut code);
                 throw_failure(&mut code);
                 if let Some(filters) = &self.filters {
@@ -1386,6 +1395,10 @@ impl Context {
         let class = linker.builtin_instance(Builtin::Servlet(Class::ContextImpl));
         let jsp = jsp_configuration(&context, linker)?;
         Ok(Self {
+            websocket_name: text("jakarta.websocket.server.ServerContainer", linker),
+            websocket_container: linker.builtin_instance(Builtin::WebSocketServer(
+                crate::wasm::bytecode::websocket_server::Class::Container,
+            )),
             jsp,
             class,
             global: linker.global(Value::Ref(class)),
@@ -1434,12 +1447,15 @@ impl Context {
             W::RefNull(NULL_REF),
             W::StructNew(self.file),
         ]);
+        code.push(W::Call(self.websocket_name));
+        crate::wasm::bytecode::websocket::container_defaults(code);
+        code.extend([W::RefNull(NULL_REF), W::StructNew(self.websocket_container)]);
         if let Some(libraries) = &self.ordered_libraries {
             libraries.emit(self.attribute, code);
         } else {
             code.push(W::RefNull(NULL_REF));
         }
-        code.push(W::StructNew(self.attribute));
+        code.extend([W::StructNew(self.attribute), W::StructNew(self.attribute)]);
         code.push(W::I32Const(self.session_timeout));
         self.registrations.emit(code);
         code.push(

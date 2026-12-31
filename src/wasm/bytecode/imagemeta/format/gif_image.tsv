@@ -1,0 +1,38 @@
+E		javax_imageio_gif_image_1.0	2	0	0	null
+E	javax_imageio_gif_image_1.0	ImageDescriptor	0	0	0	The image descriptor
+A	ImageDescriptor	imageLeftPosition	14	2	true	null	0	65535		The X offset of the image relative to the screen origin
+A	ImageDescriptor	imageTopPosition	14	2	true	null	0	65535		The Y offset of the image relative to the screen origin
+A	ImageDescriptor	imageWidth	14	2	true	null	1	65535		The width of the image
+A	ImageDescriptor	imageHeight	14	2	true	null	1	65535		The height of the image
+A	ImageDescriptor	interlaceFlag	16	1	true	null	null	null	TRUE|FALSE	True if the image is stored using interlacing
+E	javax_imageio_gif_image_1.0	LocalColorTable	5	2	256	The local color table
+A	LocalColorTable	sizeOfLocalColorTable	16	2	true	null	null	null	2|4|8|16|32|64|128|256	The number of entries in the local color table
+A	LocalColorTable	sortFlag	16	1	true	null	null	null	TRUE|FALSE	True if the local color table is sorted by frequency
+E	LocalColorTable	ColorTableEntry	0	0	0	A local color table entry
+A	ColorTableEntry	index	14	2	true	null	0	255		The index of the color table entry
+A	ColorTableEntry	red	14	2	true	null	0	255		The red value for the color table entry
+A	ColorTableEntry	green	14	2	true	null	0	255		The green value for the color table entry
+A	ColorTableEntry	blue	14	2	true	null	0	255		The blue value for the color table entry
+E	javax_imageio_gif_image_1.0	GraphicControlExtension	0	0	0	A graphic control extension
+A	GraphicControlExtension	disposalMethod	16	0	true	null	null	null	none|doNotDispose|restoreToBackgroundColor|restoreToPrevious|undefinedDisposalMethod4|undefinedDisposalMethod5|undefinedDisposalMethod6|undefinedDisposalMethod7	The disposal method for this frame
+A	GraphicControlExtension	userInputFlag	16	1	true	null	null	null	TRUE|FALSE	True if the frame should be advanced based on user input
+A	GraphicControlExtension	transparentColorFlag	16	1	true	null	null	null	TRUE|FALSE	True if a transparent color exists
+A	GraphicControlExtension	delayTime	14	2	true	null	0	65535		The time to delay between frames, in hundredths of a second
+A	GraphicControlExtension	transparentColorIndex	14	2	true	null	0	255		The transparent color, if transparentColorFlag is true
+E	javax_imageio_gif_image_1.0	PlainTextExtension	0	0	0	A plain text (text grid) extension
+A	PlainTextExtension	textGridLeft	14	2	true	null	0	65535		The X offset of the text grid
+A	PlainTextExtension	textGridTop	14	2	true	null	0	65535		The Y offset of the text grid
+A	PlainTextExtension	textGridWidth	14	2	true	null	1	65535		The number of columns in the text grid
+A	PlainTextExtension	textGridHeight	14	2	true	null	1	65535		The number of rows in the text grid
+A	PlainTextExtension	characterCellWidth	14	2	true	null	1	255		The width of a character cell
+A	PlainTextExtension	characterCellHeight	14	2	true	null	1	255		The height of a character cell
+A	PlainTextExtension	textForegroundColor	14	2	true	null	0	255		The text foreground color index
+A	PlainTextExtension	textBackgroundColor	14	2	true	null	0	255		The text background color index
+E	javax_imageio_gif_image_1.0	ApplicationExtensions	5	1	2147483647	A set of application extensions
+E	ApplicationExtensions	ApplicationExtension	0	0	0	An application extension
+O	ApplicationExtension	byte	0	2147483647
+A	ApplicationExtension	applicationID	1	0	true	null	null	null		The application ID
+A	ApplicationExtension	authenticationCode	1	0	true	null	null	null		The authentication code
+E	javax_imageio_gif_image_1.0	CommentExtensions	5	1	2147483647	A set of comments
+E	CommentExtensions	CommentExtension	0	0	0	A comment
+A	CommentExtension	value	1	0	true	null	null	null		The comment

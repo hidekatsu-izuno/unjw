@@ -48,6 +48,7 @@ impl FormatterDate {
             b'M' => format!("{min:02}"),
             b'S' => format!("{sec:02}"),
             b'L' => format!("{ms:03}"),
+            b'N' if self.release == 8 => format!("{ms:03}000000"),
             b'N' => format!("{:09}", nanos % 1_000_000_000),
             b'p' => return Some(period.encode_utf16().collect()),
             b'R' => format!("{hour:02}:{min:02}"),
@@ -164,25 +165,33 @@ impl FormatterDate {
         if conversion == b'z' {
             return Some(self.digits(&offset_text(f[OFFSET] as i32, 2)));
         }
+        if conversion == b'N' {
+            // Calendar supplies milliseconds. Formatter multiplies as a Java int.
+            let nanos = if self.release == 8 {
+                (f[MILLI] as i32).wrapping_mul(1_000_000)
+            } else if calendar {
+                (f[NANO] as i32).wrapping_mul(1_000_000)
+            } else {
+                f[NANO] as i32
+            };
+            return Some(self.digits(&format!("{nanos:09}")));
+        }
         let mut hour = f[HOUR];
         if matches!(conversion, b'I' | b'l' | b'r' | b'p') {
+            if !(0..=1).contains(&f[AM_PM]) {
+                return None;
+            }
             hour = f[CLOCK] % 12 + 12 * f[AM_PM];
         }
         if !(0..24).contains(&hour)
             || !(0..60).contains(&f[MINUTE])
             || !(0..60).contains(&f[SECOND])
             || !(0..1000).contains(&f[MILLI])
-            || !(0..1_000_000_000).contains(&f[NANO])
         {
             return None;
         }
-        let nanos = if calendar {
-            f[NANO] * 1_000_000
-        } else {
-            f[NANO]
-        };
         let millis = ((hour * 60 + f[MINUTE]) * 60 + f[SECOND]) * 1000 + f[MILLI];
-        if let Some(result) = self.render_time(millis * 1_000_000 + nanos, conversion) {
+        if let Some(result) = self.render_time(millis * 1_000_000, conversion) {
             return Some(result);
         }
         let name = if let Some(zone) = zone {

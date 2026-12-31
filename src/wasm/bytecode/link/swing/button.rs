@@ -222,6 +222,87 @@ pub(super) fn bind<R: Read + Seek>(
             End,
             End,
         ]);
+        if m.class == ABSTRACT_BUTTON && key == "fireItemStateChanged" {
+            let state = "javax/accessibility/AccessibleState";
+            let context = slot(
+                l,
+                class,
+                m,
+                crate::java::classfile::swing::component::COMPONENT,
+                "accessibleContext",
+                "Ljavax/accessibility/AccessibleContext;",
+            )?;
+            let selected = l
+                .field(
+                    class,
+                    m,
+                    &FieldRef {
+                        class: state.into(),
+                        name: "SELECTED".into(),
+                        descriptor: format!("L{state};"),
+                    },
+                    true,
+                    false,
+                )?
+                .index;
+            let id = l.classes.load(state)?;
+            let fire = invoke!(
+                "javax/accessibility/AccessibleContext",
+                "firePropertyChange",
+                "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"
+            );
+            let boxed = l.call(
+                class,
+                &method("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+                false,
+            )?;
+            field(class, context, 0, &mut c);
+            c.extend([
+                LocalTee(2),
+                RefIsNull,
+                If(EMPTY),
+                Return,
+                End,
+                LocalGet(1),
+                invoke!("java/awt/event/ItemEvent", "getStateChange", "()I"),
+                I32Const(1),
+                I32Eq,
+                LocalSet(3),
+                Call(l.initialize(id)),
+                LocalGet(2),
+                Call(
+                    l.string_literal(&"AccessibleState".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+            ]);
+            for old in [true, false] {
+                c.push(LocalGet(3));
+                if old {
+                    c.push(I32Eqz);
+                }
+                c.extend([
+                    If(BlockType::Result(PAYLOAD)),
+                    GlobalGet(selected),
+                    Else,
+                    RefNull(NULL_REF),
+                    End,
+                ]);
+            }
+            c.extend([
+                fire.clone(),
+                LocalGet(2),
+                Call(
+                    l.string_literal(&"AccessibleValue".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+                LocalGet(3),
+                I32Eqz,
+                Call(boxed),
+                LocalGet(3),
+                Call(boxed),
+                fire,
+            ]);
+        }
     } else {
         let mask = slot(l, class, m, BUTTON, "stateMask", "I")?;
         let mnemonic = slot(l, class, m, BUTTON, "mnemonic", "I")?;
@@ -294,15 +375,21 @@ pub(super) fn bind<R: Read + Seek>(
                         }
                         field(class, mask, 0, &mut c);
                         field(class, mnemonic, 0, &mut c);
-                        c.extend([
-                            I32Const(property),
-                            LocalGet(1),
-                            I32Const(i32::from(release && pass == 0)),
-                            Call(transition),
-                            LocalSet(4),
-                            LocalSet(3),
-                            LocalSet(2),
-                        ]);
+                        c.extend([I32Const(property), LocalGet(1)]);
+                        if property == 1 {
+                            field(
+                                class,
+                                slot(l, class, m, BUTTON, "menuItem", "Z")?,
+                                0,
+                                &mut c,
+                            );
+                            c.push(If(BlockType::Result(ValType::I32)));
+                            super::menu_item::disabled_navigation(l, class, &mut c)?;
+                            c.extend([I32Const(2), I32Mul, Else, I32Const(0), End]);
+                        } else {
+                            c.push(I32Const(i32::from(release && pass == 0)));
+                        }
+                        c.extend([Call(transition), LocalSet(4), LocalSet(3), LocalSet(2)]);
                         if pass == 1 {
                             c.push(End);
                         }

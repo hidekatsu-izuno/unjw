@@ -98,14 +98,7 @@ impl Op {
             let sc = l.classes.load_builtin(Builtin::Foreign(HeapScope));
             layout.view_backing(0, c);
             c.push(W::LocalSet(STORAGE));
-            field(sc, 3, OWNER, c);
-            c.push(W::If(BlockType::Empty));
-            cleanup::register(sc, OWNER, None, STORAGE, l, c);
-            c.extend([W::Else, W::LocalGet(OWNER)]);
-            pointers::global_scope(l, c)?;
-            c.extend([W::RefEq, W::I32Eqz, W::If(BlockType::Empty)]);
-            cleanup::register_auto(sc, OWNER, None, STORAGE, l, c)?;
-            c.extend([W::End, W::End]);
+            cleanup::register_resource(sc, OWNER, STORAGE, l, c)?;
             return Ok(vec![PAYLOAD; 2]);
         }
         let array = l.classes.load("[B")?;

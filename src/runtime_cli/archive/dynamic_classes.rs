@@ -127,6 +127,11 @@ pub(super) struct DefinedClasses {
 }
 
 impl DefinedClasses {
+    #[cfg(feature = "native-access")]
+    pub(super) fn native_mode(&self) -> unjw::wasm::archive_runtime::module_access::NativeMode {
+        self.archive_classes.native_access.as_ref().map(|policy| policy.mode).unwrap_or_default()
+    }
+
     pub(super) fn boot_module_bindings(
         &self,
     ) -> (
@@ -1827,6 +1832,9 @@ fn instantiate_image<T: 'static>(
     let module = module.map_err(|error| anyhow::anyhow!("{error:#}"))?;
     let mut linker = Linker::new(caller.engine());
     super::link(&mut linker, state, wasi).map_err(|error| anyhow::anyhow!("{error:#}"))?;
+    if module.imports().any(|import| import.module() == unjw::wasm::signals::MODULE) {
+        crate::runtime_cli::signals::link_core(&mut linker, move |host| &mut state(host).signals)?;
+    }
     linkage::bind_module(&mut *caller, state, wasi, &mut linker, &module)?;
     let instance = linker
         .instantiate(&mut *caller, &module)

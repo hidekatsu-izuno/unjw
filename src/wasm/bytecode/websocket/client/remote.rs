@@ -39,12 +39,6 @@ pub(in crate::wasm::bytecode::websocket) fn send<R: Read + Seek>(
     if callback {
         nonnull(2, l, c);
     }
-    if callback || future {
-        field(class, 1, 0, c);
-        c.extend([I64Const(0), I64GtS, If(E)]);
-        unsupported("WebSocket async send timeout", l, c);
-        c.push(End);
-    }
     let partial = desc.ends_with(";Z)V");
     let kind = if name == "sendText" { 1 } else { 2 };
     if matches!(name, "sendText" | "sendBinary") {
@@ -60,10 +54,31 @@ pub(in crate::wasm::bytecode::websocket) fn send<R: Read + Seek>(
         },
         LocalGet(1),
     ]);
-    if matches!(name, "sendText" | "sendBinary") {
-        c.push(if partial { LocalGet(2) } else { I32Const(1) });
+    if callback || future {
+        let (method, timed) = if name == "sendText" {
+            (
+                "unjwJakartaText",
+                "(Ljava/lang/String;J)Ljava/util/concurrent/CompletableFuture;",
+            )
+        } else {
+            (
+                "unjwJakartaBinary",
+                "(Ljava/nio/ByteBuffer;J)Ljava/util/concurrent/CompletableFuture;",
+            )
+        };
+        field(class, 1, 0, c);
+        c.push(Call(virtual_call(
+            Builtin::Http(Http::WebSocketImpl),
+            method,
+            timed,
+            l,
+        )?));
+    } else {
+        if matches!(name, "sendText" | "sendBinary") {
+            c.push(if partial { LocalGet(2) } else { I32Const(1) });
+        }
+        c.push(Call(virtual_call(SOCKET, name, signature, l)?));
     }
-    c.push(Call(virtual_call(SOCKET, name, signature, l)?));
     if callback {
         field(class, 0, 0, c);
         c.extend([

@@ -251,13 +251,21 @@ impl Method {
             c.push(W::RefNull(HeapType::EXTERN))
         }
         c.push(W::I32Const(op + if owner == Rdn { 100 } else { 0 }));
-        c.push(if indexed {
-            W::LocalGet(1)
+        if indexed && matches!(op, 11 | 12) {
+            super::jndiname::insertion_index(c);
+        } else if indexed {
+            // Java 8's list access distinguishes negative get/remove indices.
+            if l.classes.target_release() == 8 && matches!(op, 3 | 13 | 15) {
+                c.extend([W::LocalGet(1), W::I32Const(0), W::I32LtS, W::If(BlockType::Empty)]);
+                throw(Builtin::ArrayIndexOutOfBoundsException, l, c);
+                c.push(W::End);
+            }
+            c.push(W::LocalGet(1));
         } else if matches!(op, 16 | 17) {
-            W::I32Const(0)
+            c.push(W::I32Const(0));
         } else {
-            W::I32Const(i32::MIN)
-        });
+            c.push(W::I32Const(i32::MIN));
+        }
         let source = match op {
             0 | 11 | 19 => Some(argc),
             20 => Some(1),

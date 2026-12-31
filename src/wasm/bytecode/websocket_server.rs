@@ -1,5 +1,6 @@
 //! Server endpoint metadata and handshaking policies. Endpoint instances,
 //! user properties and negotiated extensions remain ordinary guest objects.
+mod registration;
 use super::{
     Body,
     collections::Class as C,
@@ -19,6 +20,7 @@ use wasm_encoder::{BlockType, HeapType, Instruction as W, ValType};
 pub(super) enum Class {
     HandshakeRequest,
     ServerApplicationConfig,
+    Container,
     ServerContainer,
     ServerEndpointConfig,
     Builder,
@@ -30,6 +32,7 @@ impl Class {
     pub const ALL: &[Self] = &[
         HandshakeRequest,
         ServerApplicationConfig,
+        Container,
         ServerContainer,
         ServerEndpointConfig,
         Builder,
@@ -40,6 +43,7 @@ impl Class {
         match self {
             HandshakeRequest => "jakarta/websocket/server/HandshakeRequest",
             ServerApplicationConfig => "jakarta/websocket/server/ServerApplicationConfig",
+            Container => "unjw/internal/WebSocketServerContainer",
             ServerContainer => "jakarta/websocket/server/ServerContainer",
             ServerEndpointConfig => "jakarta/websocket/server/ServerEndpointConfig",
             Builder => "jakarta/websocket/server/ServerEndpointConfig$Builder",
@@ -51,15 +55,19 @@ impl Class {
         match self {
             Builder => PUBLIC | FINAL,
             Configurator => PUBLIC,
-            Config => FINAL,
+            Config | Container => FINAL,
             _ => PUBLIC | INTERFACE | ABSTRACT,
         }
     }
     pub fn parent(self) -> Builtin {
-        Builtin::Object
+        match self {
+            Container => Builtin::WebSocket(websocket::Class::ClientContainer),
+            _ => Builtin::Object,
+        }
     }
     pub fn interfaces(self) -> Vec<Builtin> {
         match self {
+            Container => vec![Builtin::WebSocketServer(ServerContainer)],
             ServerContainer => vec![Builtin::WebSocket(websocket::Class::WebSocketContainer)],
             ServerEndpointConfig => vec![Builtin::WebSocket(websocket::Class::EndpointConfig)],
             Config => vec![Builtin::WebSocketServer(ServerEndpointConfig)],
@@ -68,6 +76,7 @@ impl Class {
     }
     pub fn fields(self) -> &'static [ValType] {
         match self {
+            Container => &[PAYLOAD],
             Builder => &[PAYLOAD; 7],
             Config => &[PAYLOAD; 8],
             _ => &[],
@@ -118,6 +127,8 @@ pub(super) fn checked_exceptions(
 #[derive(Clone, Copy)]
 pub(super) enum Method {
     Abstract,
+    Add(bool),
+    Upgrade,
     Create,
     Build,
     Set(u32),
@@ -139,6 +150,9 @@ impl Method {
         (HandshakeRequest,"getHttpSession","()Ljava/lang/Object;")=>Self::Abstract,
         (HandshakeRequest,"getQueryString",TEXT)=>Self::Abstract,
         (ServerApplicationConfig,"getEndpointConfigs"|"getAnnotatedEndpointClasses",SET)=>Self::Abstract,
+        (Container,"addEndpoint","(Ljava/lang/Class;)V")=>Self::Add(true),
+        (Container,"addEndpoint","(Ljakarta/websocket/server/ServerEndpointConfig;)V")=>Self::Add(false),
+        (Container,"upgradeHttpToWebSocket","(Ljava/lang/Object;Ljava/lang/Object;Ljakarta/websocket/server/ServerEndpointConfig;Ljava/util/Map;)V")=>Self::Upgrade,
         (ServerContainer,"addEndpoint","(Ljava/lang/Class;)V"|"(Ljakarta/websocket/server/ServerEndpointConfig;)V")=>Self::Abstract,
         (ServerContainer,"upgradeHttpToWebSocket","(Ljava/lang/Object;Ljava/lang/Object;Ljakarta/websocket/server/ServerEndpointConfig;Ljava/util/Map;)V")=>Self::Abstract,
         (ServerEndpointConfig,"getEndpointClass","()Ljava/lang/Class;")=>Self::Abstract,
@@ -193,6 +207,8 @@ impl Method {
         let mut locals = vec![];
         match self {
             Self::Abstract => c.push(Unreachable),
+            Self::Add(annotated) => locals = registration::add(class, annotated, l, c)?,
+            Self::Upgrade => c.extend(exceptions::throw_new(l.exception(Builtin::UnsupportedOperationException))),
             Self::Empty => {}
             Self::Origin => c.push(I32Const(1)),
             Self::Read(slot) => field(class, slot, 0, c),

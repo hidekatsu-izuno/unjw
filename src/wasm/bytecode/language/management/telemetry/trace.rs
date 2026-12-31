@@ -516,6 +516,62 @@ fn invalid<R: Read + Seek>(span: bool, l: &mut Linker<R>, c: &mut Vec<W<'static>
     }
     c.extend([W::GlobalSet(slot), W::End, W::GlobalGet(slot)]);
 }
+// The context is selected at emit time. Read through the public interfaces
+// so application-provided Span and SpanContext implementations also work.
+pub(super) fn log_context<R: Read + Seek>(
+    class: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    field(class, 11, 0, c);
+    c.extend([
+        W::LocalTee(1),
+        W::RefIsNull,
+        W::If(BlockType::Result(PAYLOAD)),
+        current_context(class, l)?,
+        W::Else,
+        W::LocalGet(1),
+        W::End,
+    ]);
+    singleton(KeyImpl, l, c);
+    c.extend([
+        call(Context, "get", GET, l)?,
+        W::LocalTee(1),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        call(Span, "getSpanContext", SC, l)?,
+        W::LocalTee(1),
+        call(SpanContext, "isValid", "()Z", l)?,
+        W::If(BlockType::Empty),
+    ]);
+    for (i, getter) in ["getTraceId", "getSpanId", "getTraceFlags"]
+        .into_iter()
+        .enumerate()
+    {
+        c.extend([W::LocalGet(0), cast(class), W::LocalGet(1)]);
+        if i == 2 {
+            c.extend([
+                call(SpanContext, getter, FLAGS, l)?,
+                call(Flags, "asHex", STR, l)?,
+            ]);
+        } else {
+            c.push(call(SpanContext, getter, STR, l)?);
+        }
+    }
+    // Keep each receiver/value pair on the operand stack until all
+    // application getters succeed. A thrown exception leaves no partial IDs.
+    for field_index in (12..15).rev() {
+        c.push(W::StructSet {
+            struct_type_index: class,
+            field_index,
+        });
+    }
+    c.extend([W::End, W::End]);
+    Ok(())
+}
+
 fn inject<R: Read + Seek>(l: &mut Linker<R>, c: &mut Vec<W<'static>>) -> Result<Vec<ValType>> {
     for i in [1, 3] {
         c.extend([

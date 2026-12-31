@@ -6,6 +6,25 @@ use lz4_flex::frame::{FrameDecoder, FrameEncoder, FrameInfo};
 use serde::{Deserialize, Serialize};
 
 pub const NATIVE_SECTION: &str = "unjw.module-native-access";
+/// A class defined at run time must inherit the originating deployment's
+/// policy, even though its own synthetic archive has no launcher options.
+#[derive(Default, Deserialize, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum NativeMode {
+    Allow,
+    #[default]
+    Warn,
+    Deny,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct NativePolicy {
+    #[serde(flatten)]
+    pub grants: Targets,
+    #[serde(default)]
+    pub mode: NativeMode,
+}
+
 pub const MODULE_NAME: usize = 0;
 pub const MODULE_LOADER: usize = 1;
 pub const MODULE_ID: usize = 2;

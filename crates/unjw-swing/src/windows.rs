@@ -229,6 +229,13 @@ pub enum PaneValue<T> {
     Custom(T),
 }
 pub struct JOptionPane<T> {
+    dialog_listener: Option<crate::ListenerId>,
+    pub component: crate::controls::JComponent,
+    pub focused_option: Option<usize>,
+    pub input_focused: bool,
+    pub pending_input: Option<T>,
+    input_index: Option<usize>,
+    pub(crate) first_input_row: usize,
     pub message: T,
     pub message_type: MessageType,
     pub option_type: OptionType,
@@ -246,6 +253,13 @@ impl<T: Clone + PartialEq> JOptionPane<T> {
     pub fn new(message: T) -> Self {
         Self {
             message,
+            component: Default::default(),
+            dialog_listener: None,
+            focused_option: None,
+            input_focused: false,
+            pending_input: None,
+            input_index: None,
+            first_input_row: 0,
             message_type: Default::default(),
             option_type: Default::default(),
             icon: None,
@@ -264,6 +278,9 @@ impl<T: Clone + PartialEq> JOptionPane<T> {
     }
     pub fn set_selection_values(&mut self, values: Option<Vec<T>>) {
         self.selection_values = values;
+        self.pending_input = None;
+        self.first_input_row = 0;
+        self.input_index = None;
         self.changes.fire("selectionValues");
         if self.selection_values.is_some() && !self.wants_input {
             self.wants_input = true;
@@ -303,6 +320,94 @@ impl<T: Clone + PartialEq> JOptionPane<T> {
                 .as_ref()
                 .and_then(|v| options.iter().rposition(|o| o == v)),
             None => Some(0),
+        }
+    }
+    pub fn reset_input(&mut self) {
+        self.input_value = PaneValue::Uninitialized;
+        self.first_input_row = 0;
+        self.input_index = None;
+        self.pending_input = None;
+        if let Some(values) = self.selection_values() {
+            let index = values
+                .iter()
+                .position(|v| Some(v) == self.initial_selection_value.as_ref())
+                .or_else(|| (values.len() < 20).then_some(0));
+            if let Some(index) = index {
+                self.select_input(index);
+            }
+        } else {
+            self.pending_input = self.initial_selection_value.clone()
+        }
+    }
+    pub fn selected_input_index(&self) -> Option<usize> {
+        let values = self.selection_values()?;
+        self.input_index
+            .filter(|&i| values.get(i) == self.pending_input.as_ref())
+            .or_else(|| {
+                values
+                    .iter()
+                    .position(|v| Some(v) == self.pending_input.as_ref())
+            })
+    }
+    pub fn select_input(&mut self, index: usize) -> bool {
+        let Some(value) = self.selection_values().and_then(|v| v.get(index)) else {
+            return false;
+        };
+        self.pending_input = Some(value.clone());
+        self.input_index = Some(index);
+        self.first_input_row = self.first_input_row.clamp(index.saturating_sub(9), index);
+        self.component.repaint();
+        true
+    }
+    pub fn confirm_list_input(&mut self, index: usize) -> bool {
+        if !self.select_input(index) {
+            return false;
+        }
+        self.input_value = PaneValue::Custom(self.pending_input.clone().unwrap());
+        self.changes.fire("inputValue");
+        self.value = PaneValue::Standard(0);
+        self.changes.fire("value");
+        true
+    }
+    pub fn accept_input(&mut self, index: usize) -> bool {
+        self.choose(index, self.pending_input.clone())
+    }
+    fn prepare_dialog(&mut self) {
+        self.value = PaneValue::Uninitialized;
+        self.reset_input();
+        self.focused_option = self.initial_index();
+        self.input_focused = self.wants_input;
+    }
+    pub fn show_option_dialog<C>(
+        &mut self,
+        mut dialog: JDialog<C>,
+        host: impl FnOnce(&mut Self, &JDialog<C>),
+    ) -> i32 {
+        self.prepare_dialog();
+        dialog.modal = true;
+        dialog.resizable = false;
+        if dialog.undecorated {
+            dialog.window.root.decoration_style = self.decoration()
+        }
+        dialog.window.set_visible(true);
+        host(self, &dialog);
+        if self.value == PaneValue::Uninitialized {
+            self.close()
+        }
+        dialog.window.dispose();
+        self.result()
+    }
+    pub fn show_input_dialog<C>(
+        &mut self,
+        dialog: JDialog<C>,
+        host: impl FnOnce(&mut Self, &JDialog<C>),
+    ) -> Option<T> {
+        self.wants_input = true;
+        self.option_type = OptionType::OkCancel;
+        self.show_option_dialog(dialog, host);
+        match &self.input_value {
+            PaneValue::Custom(value) => Some(value.clone()),
+            _ => None,
         }
     }
     pub fn choose(&mut self, index: usize, input: Option<T>) -> bool {
@@ -347,5 +452,220 @@ impl<T: Clone + PartialEq> JOptionPane<T> {
                 .map_or(-1, |i| i as i32),
             _ => -1,
         }
+    }
+}
+
+impl JOptionPane<String> {
+    /// The host returns the pressed button index, or None for a window close.
+    pub fn show_text_input_dialog<C>(
+        &mut self,
+        dialog: JDialog<C>,
+        host: impl FnOnce(&JDialog<C>, &mut crate::text::components::JTextField) -> Option<usize>,
+    ) -> Option<String> {
+        self.set_selection_values(None);
+        self.show_input_dialog(dialog, |pane, dialog| {
+            let initial = pane
+                .pending_input
+                .as_deref()
+                .unwrap_or_default()
+                .encode_utf16()
+                .collect::<Vec<_>>();
+            let mut field = crate::text::components::JTextField::new(&initial, 20);
+            field.text.select_all();
+            if let Some(index) = host(dialog, &mut field) {
+                pane.pending_input = Some(String::from_utf16_lossy(field.text.text()));
+                pane.accept_input(index);
+            }
+        })
+    }
+}
+
+pub struct JApplet<C> {
+    pub root: JRootPane<C>,
+    pub root_pane_checking_enabled: bool,
+    pub transfer_handler: Option<usize>,
+    pub children: Vec<Rc<C>>,
+    pub content_children: Vec<Rc<C>>,
+    pub layout: Option<usize>,
+    pub content_layout: Option<usize>,
+    pub changes: EventListenerList<&'static str>,
+}
+impl<C> JApplet<C> {
+    pub fn new(content: Rc<C>, glass: Rc<C>) -> Self {
+        Self {
+            root: JRootPane::new(content, glass),
+            root_pane_checking_enabled: true,
+            transfer_handler: None,
+            children: vec![],
+            content_children: vec![],
+            layout: None,
+            content_layout: None,
+            changes: Default::default(),
+        }
+    }
+    pub fn set_transfer_handler(&mut self, handler: Option<usize>) {
+        if self.transfer_handler != handler {
+            self.transfer_handler = handler;
+            self.changes.fire("transferHandler")
+        }
+    }
+    pub fn set_menu_bar(&mut self, bar: Option<Rc<C>>) {
+        self.root.set_menu_bar(bar)
+    }
+    pub fn add(&mut self, child: Rc<C>, index: Option<usize>) -> bool {
+        let children = if self.root_pane_checking_enabled {
+            &mut self.content_children
+        } else {
+            &mut self.children
+        };
+        let i = index.unwrap_or(children.len());
+        if i > children.len() {
+            return false;
+        }
+        children.insert(i, child);
+        true
+    }
+    pub fn remove(&mut self, child: &Rc<C>) -> bool {
+        for list in [&mut self.content_children, &mut self.children] {
+            if let Some(i) = list.iter().position(|c| Rc::ptr_eq(c, child)) {
+                list.remove(i);
+                return true;
+            }
+        }
+        false
+    }
+    pub fn set_layout(&mut self, layout: Option<usize>) {
+        if self.root_pane_checking_enabled {
+            self.content_layout = layout
+        } else {
+            self.layout = layout
+        }
+    }
+}
+impl<C> RootPaneContainer<C> for JApplet<C> {
+    fn root_pane(&self) -> &JRootPane<C> {
+        &self.root
+    }
+    fn root_pane_mut(&mut self) -> &mut JRootPane<C> {
+        &mut self.root
+    }
+}
+
+use crate::{
+    desktop::{Frame, JDesktopPane, JInternalFrame},
+    panes::{Dimension, JLayeredPane},
+};
+use std::cell::RefCell;
+
+impl<T: Clone + PartialEq> JOptionPane<T> {
+    /// Parent and visible bounds use desktop coordinates. A missing parent
+    /// centers the frame in the visible portion of the desktop itself.
+    pub fn create_internal_frame(
+        &mut self,
+        title: String,
+        desktop: &mut JDesktopPane,
+        preferred: Dimension,
+        parent: Option<Rectangle>,
+        visible: Rectangle,
+    ) -> Frame {
+        let area = if visible.width > 0 && visible.height > 0 {
+            visible
+        } else {
+            Rectangle::new(0, 0, desktop.size.width, desktop.size.height)
+        };
+        let parent = parent.unwrap_or(area);
+        let fit = |origin: i32, span: i32, start: i32, len: i32, size: i32| {
+            let centered = origin + (span - size) / 2;
+            centered.clamp(start, (start + len - size).max(start))
+        };
+        let mut frame = JInternalFrame::new(title, false, true, false, false);
+        frame.bounds = Rectangle::new(
+            fit(parent.x, parent.width, area.x, area.width, preferred.width),
+            fit(
+                parent.y,
+                parent.height,
+                area.y,
+                area.height,
+                preferred.height,
+            ),
+            preferred.width,
+            preferred.height,
+        );
+        frame.component.bounds = frame.bounds;
+        frame.component.put_client_property(
+            "JInternalFrame.frameType".into(),
+            Some("optionDialog".to_owned()),
+        );
+        frame.component.put_client_property(
+            "JInternalFrame.messageType".into(),
+            Some(self.message_type as i32),
+        );
+        let frame = Rc::new(RefCell::new(frame));
+        desktop.add_frame(
+            frame.clone(),
+            JLayeredPane::<RefCell<JInternalFrame>>::MODAL_LAYER,
+        );
+        let weak = Rc::downgrade(&frame);
+        if let Some(old) = self.dialog_listener.take() {
+            self.changes.remove(&old)
+        }
+        let listener = self.changes.add(move |name| {
+            if *name == "value"
+                && let Some(frame) = weak.upgrade()
+                && let Ok(mut f) = frame.try_borrow_mut()
+                && f.visible
+            {
+                let _ = f.set_closed(true);
+                f.visible = false
+            }
+        });
+        self.dialog_listener = Some(listener);
+        frame
+    }
+    /// Dispatch queued tasks without keeping a mutable borrow of the pane or
+    /// desktop. The host routes input through EventQueue::accepts_input.
+    pub fn show_modal_internal_dialog(
+        pane: &Rc<RefCell<Self>>,
+        desktop: &Rc<RefCell<JDesktopPane>>,
+        frame: &Frame,
+        queue: &crate::dispatch::EventQueue,
+        desktop_id: usize,
+        frame_id: usize,
+    ) -> i32 {
+        struct Restore<'a> {
+            desktop: &'a RefCell<JDesktopPane>,
+            frame: &'a Frame,
+            previous: Option<Frame>,
+        }
+        impl Drop for Restore<'_> {
+            fn drop(&mut self) {
+                let mut desktop = self.desktop.borrow_mut();
+                desktop.remove_frame(self.frame);
+                if let Some(previous) = self.previous.as_ref()
+                    && desktop.layers.index_of(previous).is_some()
+                    && previous.borrow().visible
+                {
+                    let _ = desktop.activate(previous);
+                }
+            }
+        }
+        let previous = desktop.borrow().selected_frame().cloned();
+        let _restore = Restore {
+            desktop,
+            frame,
+            previous,
+        };
+        pane.borrow_mut().prepare_dialog();
+        frame.borrow_mut().show();
+        let _ = desktop.borrow_mut().activate(frame);
+        queue.modal_loop(desktop_id, frame_id, || {
+            frame.borrow().visible
+                && desktop.borrow().layers.index_of(frame).is_some()
+                && matches!(pane.borrow().value, PaneValue::Uninitialized)
+        });
+        if matches!(pane.borrow().value, PaneValue::Uninitialized) {
+            pane.borrow_mut().close()
+        }
+        pane.borrow().result()
     }
 }

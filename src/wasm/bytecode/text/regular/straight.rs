@@ -153,9 +153,16 @@ pub(super) fn emit<R: Read + Seek>(
             }
             code.push(W::BrIf(0));
         }
+        // Inline steps use i16 loads. A narrow array goes directly to
+        // RegexFastMatch instead of widening it or duplicating the loop.
+        code.extend(standard::string_storage(input, string));
+        code.extend([
+            W::RefTestNonNull(HeapType::Concrete(chars)),
+            W::I32Eqz,
+            W::BrIf(0),
+        ]);
         code.extend(standard::text(input, string, chars));
         code.extend([
-            cast(chars),
             W::LocalTee(text),
             W::ArrayLen,
             W::LocalSet(len),

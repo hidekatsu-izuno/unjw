@@ -1853,7 +1853,9 @@ fn request_headers<T>(
         let Some((name, value)) = request_headers::parse(caller, &name, &value)? else {
             return Ok(None);
         };
-        headers.append(name, value);
+        if crate::runtime_cli::http_fields::append(&mut headers, name, value).is_err() {
+            return Ok(None);
+        }
     }
     Ok(Some(headers))
 }

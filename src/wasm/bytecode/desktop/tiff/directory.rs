@@ -1,6 +1,6 @@
 //! Tag set lists, directory fields ordered by tag number and nested IFDs.
 use super::*;
-mod metadata;
+pub(in crate::wasm::bytecode::desktop) mod metadata;
 use metadata::PARSE;
 mod standard;
 use crate::java::classfile::{BRIDGE, SYNTHETIC};

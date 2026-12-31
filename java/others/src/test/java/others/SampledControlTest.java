@@ -13,28 +13,51 @@ import static javax.sound.sampled.AudioFormat.Encoding.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SampledControlTest {
+    private static final class Toggle extends BooleanControl.Type {
+        Toggle() { super("Toggle"); }
+    }
+    private static final class Choice extends EnumControl.Type {
+        Choice() { super("Mode"); }
+    }
+    private static final class Output extends CompoundControl.Type {
+        Output() { super("Output"); }
+    }
+    private static final class Trim extends FloatControl.Type {
+        Trim() { super("Trim"); }
+    }
+    private static final class Level extends Control.Type {
+        Level() { super("Level"); }
+    }
+    private static final class Meter extends Control {
+        Meter(Type type) { super(type); }
+    }
+    private static final class Room extends ReverbType {
+        Room() { super("room", 1000, -3f, 2000, -6f, 4000); }
+    }
+
     private static class Switch extends BooleanControl {
         Switch() { super(Type.MUTE, false); }
         Switch(Type type) { super(type, true, "enabled", "disabled"); }
     }
 
     private static class Volume extends FloatControl {
-        Volume() { super(Type.VOLUME, 0, 1, 0.25f, 200, 0.5f, "level"); }
+        Volume() { this(Type.VOLUME); }
+        Volume(Type type) { super(type, 0, 1, 0.25f, 200, 0.5f, "level"); }
     }
 
     private static class Mode extends EnumControl {
-        Mode() { super(new Type("Mode") {}, new String[]{"mono", "stereo"}, "mono"); }
+        Mode() { super(new Choice(), new String[]{"mono", "stereo"}, "mono"); }
     }
 
     private static class Group extends CompoundControl {
-        Group(Control[] members) { super(new Type("Output") {}, members); }
+        Group(Control[] members) { super(new Output(), members); }
     }
 
     @Test
     void switchesAndChoicesRespectLabelsAndAllowedValues() {
         BooleanControl mute = new Switch();
         assertFalse(mute.getValue());
-        BooleanControl.Type type = new BooleanControl.Type("Toggle") {};
+        BooleanControl.Type type = new Toggle();
         BooleanControl toggle = new Switch(type);
         assertEquals("enabled", toggle.getStateLabel(true));
         assertEquals("disabled", toggle.getStateLabel(false));
@@ -52,7 +75,7 @@ class SampledControlTest {
         group.getMemberControls()[0] = toggle;
         assertSame(mute, group.getMemberControls()[0]);
         assertTrue(group.toString().contains("Output"));
-        Control basic = new Control(new Control.Type("Level") {}) {};
+        Control basic = new Meter(new Level());
         assertTrue(basic.toString().contains("Level"));
     }
 
@@ -99,7 +122,7 @@ class SampledControlTest {
         assertEquals("1.2", mixer.getVersion());
         assertTrue(mixer.toString().contains("sample"));
         assertFalse(mixer.equals(new Mixer.Info("sample", "vendor", "description", "1.2") {}));
-        ReverbType effect = new ReverbType("room", 1000, -3f, 2000, -6f, 4000) {};
+        ReverbType effect = new Room();
         assertEquals("room", effect.getName());
         assertEquals(1000, effect.getEarlyReflectionDelay());
         assertEquals(-3f, effect.getEarlyReflectionIntensity());
@@ -108,6 +131,22 @@ class SampledControlTest {
         assertEquals(4000, effect.getDecayTime());
         assertTrue(effect.toString().contains("room"));
         assertFalse(effect.equals(null));
+    }
+
+    @Test
+    void equalDescriptionsDoNotMergeIndependentControlsOrEffects() {
+        var left = new Volume(new Trim());
+        var right = new Volume(new Trim());
+        assertEquals(left.getType().toString(), right.getType().toString());
+        var controls = java.util.Map.of(left.getType(), left, right.getType(), right);
+        controls.get(left.getType()).setValue(0.75f);
+        assertEquals(0.5f, right.getValue());
+        assertEquals(0.75f, left.getValue());
+        ReverbType first = new Room();
+        ReverbType second = new Room();
+        assertEquals(first.toString(), second.toString());
+        assertEquals(System.identityHashCode(first), first.hashCode());
+        assertFalse(java.util.Set.of(first).contains(second));
     }
 
     @Test

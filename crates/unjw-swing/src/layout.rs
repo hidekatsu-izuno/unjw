@@ -18,7 +18,7 @@ impl SizeRequirements {
             minimum,
             preferred,
             maximum,
-            alignment: alignment.clamp(0., 1.),
+            alignment: validate_alignment(alignment),
         }
     }
     pub fn tiled(children: &[Self]) -> Self {
@@ -294,4 +294,121 @@ impl<T> SwingBox<T> {
             .requests(&children, horizontal, ltr)
             .layout(size, insets)
     }
+}
+
+impl<T> SwingBox<T> {
+    pub fn horizontal_box() -> Self {
+        Self::new(Axis::X)
+    }
+    pub fn vertical_box() -> Self {
+        Self::new(Axis::Y)
+    }
+}
+
+impl crate::controls::JComponent {
+    pub fn set_preferred_size(&mut self, size: Option<Dimension>) {
+        let old = std::mem::replace(&mut self.preferred_size, size);
+        if old != size {
+            self.changed("preferredSize", old, size);
+            self.revalidate()
+        }
+    }
+    pub fn set_minimum_size(&mut self, size: Option<Dimension>) {
+        let old = std::mem::replace(&mut self.minimum_size, size);
+        if old != size {
+            self.changed("minimumSize", old, size);
+            self.revalidate()
+        }
+    }
+    pub fn set_maximum_size(&mut self, size: Option<Dimension>) {
+        let old = std::mem::replace(&mut self.maximum_size, size);
+        if old != size {
+            self.changed("maximumSize", old, size);
+            self.revalidate()
+        }
+    }
+    pub fn set_alignment_x(&mut self, alignment: f32) {
+        let new = validate_alignment(alignment);
+        let old = self.alignment_x.replace(new).unwrap_or(0.5);
+        if old != new {
+            self.changed("alignmentX", Some(old), Some(new))
+        }
+    }
+    pub fn set_alignment_y(&mut self, alignment: f32) {
+        let new = validate_alignment(alignment);
+        let old = self.alignment_y.replace(new).unwrap_or(0.5);
+        if old != new {
+            self.changed("alignmentY", Some(old), Some(new))
+        }
+    }
+    /// The host supplies the container's size and alignment requests for
+    /// values that neither the application nor the installed UI specifies.
+    pub fn layout_child<C: crate::plaf::Component>(
+        &self,
+        c: &C,
+        ui: &dyn crate::plaf::ComponentUI<C>,
+        fallback: LayoutChild,
+    ) -> LayoutChild {
+        let minimum = self
+            .minimum_size
+            .or_else(|| ui.minimum_size(c))
+            .unwrap_or_else(|| Dimension::new(fallback.x.minimum, fallback.y.minimum));
+        let preferred = self
+            .preferred_size
+            .or_else(|| ui.preferred_size(c))
+            .unwrap_or_else(|| Dimension::new(fallback.x.preferred, fallback.y.preferred));
+        let maximum = self
+            .maximum_size
+            .or_else(|| ui.maximum_size(c))
+            .unwrap_or_else(|| Dimension::new(fallback.x.maximum, fallback.y.maximum));
+        let mut child = LayoutChild::new(minimum, preferred, maximum);
+        child.x.alignment = self.alignment_x.unwrap_or(fallback.x.alignment);
+        child.y.alignment = self.alignment_y.unwrap_or(fallback.y.alignment);
+        child.visible = fallback.visible;
+        child
+    }
+}
+
+/// AWT's container getter also returns any explicit application size.
+/// Only consult the delegate if that property has not been set. Keep both
+/// callbacks lazy because an application layout manager can re-enter Swing.
+pub fn component_size<C, D, E>(
+    context: &mut C,
+    explicit: bool,
+    measure: impl FnOnce(&mut C) -> Result<Option<D>, E>,
+    container: impl FnOnce(&mut C) -> Result<Option<D>, E>,
+) -> Result<Option<D>, E> {
+    if !explicit && let Some(size) = measure(context)? {
+        return Ok(Some(size));
+    }
+    container(context)
+}
+
+/// Swing accepts NaN and preserves signed zero.
+pub fn validate_alignment(value: f32) -> f32 {
+    value.clamp(0., 1.)
+}
+
+/// Collect the same child requests for a box or an overlay, observing
+/// application overrides in minimum, preferred, maximum and alignment order.
+pub fn layout_child<H, V: Copy, E>(
+    host: &mut H,
+    child: V,
+    overlay: bool,
+    visible: impl FnOnce(&mut H, V) -> Result<bool, E>,
+    size: impl Fn(&mut H, V, usize) -> Result<Dimension, E>,
+    alignment: impl Fn(&mut H, V, bool) -> Result<f32, E>,
+) -> Result<LayoutChild, E> {
+    let shown = overlay || visible(host, child)?;
+    let mut sizes = [Dimension::default(); 3];
+    if shown {
+        for (i, d) in sizes.iter_mut().enumerate() {
+            *d = size(host, child, i)?;
+        }
+    }
+    let mut request = LayoutChild::new(sizes[0], sizes[1], sizes[2]);
+    request.visible = shown;
+    request.x.alignment = validate_alignment(alignment(host, child, false)?);
+    request.y.alignment = validate_alignment(alignment(host, child, true)?);
+    Ok(request)
 }

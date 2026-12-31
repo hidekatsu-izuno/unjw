@@ -730,6 +730,9 @@ impl Method {
             (Manager, "getInitialContext") => {
                 providers::builder(class, true, l, c)?;
                 locals.extend([PAYLOAD, PAYLOAD]);
+                if l.classes.target_release() >= 11 {
+                    locals.extend([PAYLOAD, PAYLOAD]); // context loader and its factory cache
+                }
                 c.extend([W::LocalGet(0), W::RefIsNull, W::If(E)]);
                 missing(l, c);
                 c.push(W::End);
@@ -986,25 +989,22 @@ fn dispatch<R: Read + Seek>(
             W::Call(call(Builtin::String, "equals", "(Ljava/lang/Object;)Z", l)?),
             W::If(E),
         ]);
-        // Java 8 constructs the factory on each lookup. Later targets cache
-        // the initial factory per provider in this linked image. A
-        // builder still controls its own lifecycle, and each lookup passes
-        // the current environment to the factory for a fresh context.
-        let cache = (service == B(Factory) && l.classes.target_release() >= 11)
-            .then(|| l.global(super::Value::Ref(ty)));
-        if let Some(slot) = cache {
-            c.extend([W::GlobalGet(slot), W::RefIsNull, W::If(E)]);
+        // Java 8 constructs the factory on each lookup. In subsequent
+        // releases only the factory is cached, never the returned context.
+        let cache = service == B(Factory) && l.classes.target_release() >= 11;
+        if cache {
+            providers::lookup_factory(class, ty, instance, l, c)?;
         }
         c.extend([
             W::Call(l.initialize(ty)),
             l.new_object(ty),
             W::LocalTee(instance),
             W::Call(constructor(ty, &provider, l)?),
-            W::LocalGet(instance),
         ]);
-        if let Some(slot) = cache {
-            c.extend([W::GlobalSet(slot), W::End, W::GlobalGet(slot)]);
+        if cache {
+            providers::publish_factory(ty, instance, l, c)?;
         }
+        c.push(W::LocalGet(instance));
         // DirectoryManager interleaves ordinary and directory-aware providers
         // in property order. A declined directory result must not trigger the
         // same provider a second time through its four-argument method.

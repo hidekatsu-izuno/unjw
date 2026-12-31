@@ -29,10 +29,7 @@ impl Signals {
         // These signals are reserved by the VM or cannot be caught.
         if number == 0
             || number >= self.dispositions.len()
-            || matches!(
-                NAMES[number],
-                "QUIT" | "ILL" | "BUS" | "FPE" | "KILL" | "SEGV" | "STOP"
-            )
+            || unjw::wasm::signals::RESERVED & (1 << number) != 0
             || !matches!(disposition, 0..=2)
         {
             return -1;
@@ -78,7 +75,7 @@ impl Signals {
 
 pub(super) fn link_core<T: 'static>(
     linker: &mut wasmtime::Linker<T>,
-    signals: fn(&mut T) -> &mut Signals,
+    signals: impl Fn(&mut T) -> &mut Signals + Copy + Send + Sync + 'static,
 ) -> anyhow::Result<()> {
     linker.func_wrap(
         MODULE,

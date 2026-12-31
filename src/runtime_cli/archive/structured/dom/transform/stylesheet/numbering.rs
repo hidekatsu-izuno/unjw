@@ -411,15 +411,39 @@ fn format_list(
         let n = value as i32;
         if let Some(digit) = digit_value(first as i32, release, 10) {
             let zero = first as u32 - digit;
-            let digits = format!("{:0width$}", n.max(0), width = token.chars().count());
-            for (index, digit) in digits.bytes().enumerate() {
-                if let Some((size, sep)) = grouping
-                    && index > 0
-                    && (digits.len() - index) % size == 0
+            // An attribute value template can exceed Rust's u16 format width.
+            // Emit padding directly so the temporary holds only the actual digits.
+            let digits = n.max(0).to_string();
+            let width = token.chars().count().max(digits.len());
+            let padding = width - digits.len();
+            let zero_char = char::from_u32(zero)?;
+            if let Some((size, sep)) = grouping {
+                let separators = (width - 1).checked_div(size)?;
+                let bytes = width
+                    .checked_mul(zero_char.len_utf8())?
+                    .checked_add(separators.checked_mul(sep.len())?)?;
+                result.try_reserve(bytes).ok()?;
+                for (index, digit) in std::iter::repeat_n(b'0', padding)
+                    .chain(digits.bytes())
+                    .enumerate()
                 {
-                    result.push_str(sep);
+                    if index > 0 && (width - index) % size == 0 {
+                        result.push_str(sep);
+                    }
+                    result.push(char::from_u32(zero + u32::from(digit - b'0'))?);
                 }
-                result.push(char::from_u32(zero + u32::from(digit - b'0'))?);
+            } else {
+                result
+                    .try_reserve(width.checked_mul(zero_char.len_utf8())?)
+                    .ok()?;
+                result.extend(std::iter::repeat_n(zero_char, padding));
+                if zero_char == '0' {
+                    result.push_str(&digits);
+                } else {
+                    for digit in digits.bytes() {
+                        result.push(char::from_u32(zero + u32::from(digit - b'0'))?);
+                    }
+                }
             }
         } else if n <= 0 {
             result.push_str(&n.to_string());
@@ -499,6 +523,15 @@ fn roman(mut value: u32, lower: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_decimal_width_keeps_localized_padding_and_group_boundaries() {
+        let token = "٠".repeat(65536);
+        let number = format_list(&[42.], &token, None, 25, false).unwrap();
+        assert_eq!(number, "٠".repeat(65534) + "٤٢");
+        let grouped = format_list(&[42.], &token, Some((3, ",")), 25, false).unwrap();
+        assert_eq!(grouped, "٠".to_owned() + &",٠٠٠".repeat(21844) + ",٠٤٢");
+    }
 
     #[test]
     fn formats_levels_with_last_token_repeated() {

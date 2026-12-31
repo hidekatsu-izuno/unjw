@@ -3,6 +3,7 @@ use super::*;
 pub(super) mod annotated;
 mod codec;
 mod handlers;
+mod handshake;
 pub(super) mod index;
 mod open;
 mod query;
@@ -24,6 +25,11 @@ fn session_call<R: Read + Seek>(
 }
 
 pub(super) fn create<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) {
+    defaults(c);
+    c.push(StructNew(l.builtin_instance(B(ClientContainer))));
+}
+
+pub(in crate::wasm::bytecode) fn defaults(c: &mut Code) {
     c.extend([
         I64Const(-1),
         I64Const(0),
@@ -31,7 +37,6 @@ pub(super) fn create<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) {
         I32Const(8192),
         I64Const(0),
         RefNull(NULL_REF),
-        StructNew(l.builtin_instance(B(ClientContainer))),
     ]);
 }
 
@@ -268,6 +273,7 @@ fn connect<R: Read + Seek>(
     }
     const SESSION: u32 = 4;
     const TMP: u32 = 5;
+    const LISTENER: u32 = 9;
     nonnull(1, l, c);
     nonnull(3, l, c);
     if desc.starts_with("(Ljava/lang/Class;") {
@@ -293,23 +299,6 @@ fn connect<R: Read + Seek>(
         LocalSet(2),
         End,
     ]);
-    // Reject unsupported handshake changes before opening the socket.
-    c.extend([
-        LocalGet(2),
-        Call(virtual_call(
-            B(ClientEndpointConfig),
-            "getConfigurator",
-            "()Ljakarta/websocket/ClientEndpointConfig$Configurator;",
-            l,
-        )?),
-        RefTestNonNull(HeapType::Concrete(
-            l.classes.load_builtin(B(DefaultConfigurator)),
-        )),
-        I32Eqz,
-        If(E),
-    ]);
-    reject("Custom WebSocket handshake is not supported", l, c);
-    c.push(End);
     {
         c.extend([
             LocalGet(2),
@@ -448,6 +437,7 @@ fn connect<R: Read + Seek>(
         )?),
         LocalSet(TMP),
     ]);
+    handshake::before(class, TMP, l, c)?;
     // The HTTP builder takes the first protocol separately, followed by varargs.
     const LIST: Builtin = Builtin::Collections(Collection::List);
     const PROTOCOLS: u32 = 6;
@@ -455,8 +445,7 @@ fn connect<R: Read + Seek>(
     const INDEX: u32 = 8;
     let strings = l.classes.load("[Ljava/lang/String;")?;
     let get = virtual_call(LIST, "get", "(I)Ljava/lang/Object;", l)?;
-    c.extend([LocalGet(2),Call(virtual_call(B(ClientEndpointConfig),"getPreferredSubprotocols","()Ljava/util/List;",l)?),
-        LocalTee(PROTOCOLS),Call(virtual_call(LIST,"size","()I",l)?),LocalTee(INDEX),If(E),
+    c.extend([LocalGet(PROTOCOLS),Call(virtual_call(LIST,"size","()I",l)?),LocalTee(INDEX),If(E),
         LocalGet(INDEX),I32Const(1),I32Sub,LocalTee(INDEX),ArrayNewDefault(strings),LocalSet(REST),
         Block(E),Loop(E),LocalGet(INDEX),I32Eqz,BrIf(1),
         LocalGet(REST),cast(strings),LocalGet(INDEX),I32Const(1),I32Sub,
@@ -464,7 +453,7 @@ fn connect<R: Read + Seek>(
         LocalGet(INDEX),I32Const(1),I32Sub,LocalSet(INDEX),Br(0),End,End,
         LocalGet(TMP),LocalGet(PROTOCOLS),I32Const(0),Call(get),LocalGet(REST),
         Call(virtual_call(BUILDER,"subprotocols","(Ljava/lang/String;[Ljava/lang/String;)Ljava/net/http/WebSocket$Builder;",l)?),LocalSet(TMP),End,
-        LocalGet(TMP),LocalGet(3), LocalGet(SESSION), StructNew(listener),
+        LocalGet(TMP),LocalGet(3), LocalGet(SESSION), StructNew(listener), LocalTee(LISTENER),
         Call(virtual_call(BUILDER,"buildAsync","(Ljava/net/URI;Ljava/net/http/WebSocket$Listener;)Ljava/util/concurrent/CompletableFuture;",l)?)]);
     wait(TMP, l, c)?;
     c.extend([
@@ -476,9 +465,18 @@ fn connect<R: Read + Seek>(
         Block(E),
     ]);
     exceptions::open_catch(c);
+    handshake::after(l, c)?;
     codec::initialize(class, session, l, c)?;
     // Session.getOpenSessions includes the receiver even during onOpen.
     open::join(class, SESSION, TMP, l, c)?;
+    c.push(Br(2));
+    exceptions::close_catch(c);
+    c.push(LocalSet(TMP));
+    field(session, CONNECTION, SESSION, c);
+    c.push(Call(virtual_call(SOCKET, "abort", "()V", l)?));
+    open::finish(SESSION, l, c)?;
+    c.extend([LocalGet(TMP), Throw(exceptions::TAG), End, Block(E)]);
+    exceptions::open_catch(c);
     c.extend([
         LocalGet(1),
         LocalGet(SESSION),
@@ -492,11 +490,35 @@ fn connect<R: Read + Seek>(
         Br(2),
     ]);
     exceptions::close_catch(c);
-    c.extend([LocalSet(TMP)]);
+    // The endpoint has seen its session. Report the original onOpen
+    // failure and attempt a local close before detaching the session.
+    // Never send application exception text to the remote peer.
+    c.extend([
+        LocalSet(TMP),
+        LocalGet(SESSION),
+        LocalGet(TMP),
+        Call(receive::reporter(l)?),
+        Block(E),
+    ]);
+    exceptions::open_catch(c);
     field(session, CONNECTION, SESSION, c);
-    c.push(Call(virtual_call(SOCKET, "abort", "()V", l)?));
-    open::finish(SESSION, l, c)?;
-    c.extend([LocalGet(TMP), Throw(exceptions::TAG), End]);
+    c.extend([I32Const(1001), Call(concat::word("", l)), Call(jakarta_close(l)?)]);
+    // The handshake's protocol scratch locals are no longer in use.
+    wait(6, l, c)?;
+    c.extend([Drop, Br(2)]);
+    exceptions::close_catch(c);
+    c.extend([Drop, End]);
+    field(session, CONNECTION, SESSION, c);
+    c.extend([Call(virtual_call(SOCKET, "abort", "()V", l)?), LocalGet(LISTENER)]);
+    field(session, CONNECTION, SESSION, c);
+    receive::abnormal_close("WebSocket endpoint opening failed", l, c)?;
+    c.extend(exceptions::new_throwable(
+        l.exception(B(DeploymentException)),
+        LocalGet(TMP),
+        Call(concat::word("WebSocket endpoint opening failed", l)),
+        true,
+    ));
+    c.extend([Throw(exceptions::TAG), End]);
     field(session, IDLE, SESSION, c);
     c.extend([I64Const(0), I64GtS, If(E)]);
     configure_idle(session, SESSION, l, c);
@@ -508,7 +530,11 @@ fn connect<R: Read + Seek>(
         Call(virtual_call(SOCKET, "request", "(J)V", l)?),
         LocalGet(SESSION),
     ]);
-    Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
+    Ok(vec![
+        PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD,
+        // Configurator, response headers, current request entry and values.
+        PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD,
+    ])
 }
 
 const BYTES: Builtin = Builtin::Nio(crate::wasm::bytecode::nio::Class::ByteBuffer);

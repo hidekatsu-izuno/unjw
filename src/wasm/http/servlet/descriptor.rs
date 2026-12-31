@@ -574,6 +574,7 @@ pub(in crate::wasm) struct BinaryDeployment {
     pub deployment_annotations: bool,
     pub filters: Vec<BinaryRegistration>,
     pub initializers: Vec<initializers::BinaryInitializer>,
+    pub websocket_archives: Vec<initializers::WebSocketArchive>,
     pub listeners: Vec<String>,
     pub lifecycle: LifecycleMethods,
     pub exception_pages: Vec<(String, String)>,
@@ -625,6 +626,8 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
     let mut generated = std::collections::BTreeMap::new();
     let mut deployment_annotations = false;
     let mut initializers = Vec::new();
+    let mut websockets = archive_runtime::websocket_routes::Registry::default();
+    let mut websocket_archives = Vec::new();
     let mut settings = Deployment::read(
         &resources,
         &libraries,
@@ -632,14 +635,27 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
         Some(web::DEFAULT_SERVLET as usize),
         namespace,
         |deploy_annotations, providers| {
-            initializers =
-                initializers::binary(archive, &libraries, providers, namespace, platform_parents)?;
-            if !deploy_annotations {
-                return Ok(DeploymentAnnotations::default());
-            }
-            deployment_annotations = true;
-            let annotations =
-                super::binary_annotations::scan(archive, &libraries, namespace, &mut generated)?;
+            deployment_annotations = deploy_annotations;
+            let annotations = if deploy_annotations {
+                super::binary_annotations::scan(archive, &libraries, namespace, &mut generated)?
+            } else {
+                DeploymentAnnotations::default()
+            };
+            // metadata-complete suppresses Servlet annotations, not SCI type
+            // discovery. Absolute ordering still excludes unlisted JARs.
+            let scan_websockets = annotations.websocket_candidates
+                || !deploy_annotations
+                || libraries.included().count() != libraries.annotation_libraries().count();
+            initializers = initializers::binary(
+                archive,
+                &libraries,
+                providers,
+                namespace,
+                platform_parents,
+                scan_websockets,
+                &mut websockets,
+                &mut websocket_archives,
+            )?;
             annotated_servlets.extend(
                 annotations
                     .servlets
@@ -787,8 +803,13 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
     }
     let session_store = archive.session_store.take();
     if let Some(option) = &session_store {
-        archive.add_session_store(option).map_err(|error| invalid(error.to_string()))?;
-        settings.listeners.insert(0, crate::java::binary_archive::session_store::LISTENER.replace('/', "."));
+        archive
+            .add_session_store(option)
+            .map_err(|error| invalid(error.to_string()))?;
+        settings.listeners.insert(
+            0,
+            crate::java::binary_archive::session_store::LISTENER.replace('/', "."),
+        );
     }
     Ok(BinaryDeployment {
         session_store: session_store.is_some(),
@@ -798,6 +819,7 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
         deployment_annotations,
         filters: settings.filters.into_iter().map(registration).collect(),
         initializers,
+        websocket_archives,
         listeners: settings.listeners,
         lifecycle: settings.lifecycle,
         exception_pages,
@@ -814,6 +836,7 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
             session_cookie_attributes,
         },
         mappings: ServletMappings {
+            websockets,
             tomcat,
             routes,
             names,
@@ -946,7 +969,8 @@ impl Deployment {
                 field(root, "response-character-encoding")
             })?;
         if let Some((method, realm)) = select_field(&layers, "login-config", login_config)? {
-            deployment.unsupported_login = !matches!(method.as_str(), "" | "NONE" | "BASIC" | "CLIENT-CERT");
+            deployment.unsupported_login =
+                !matches!(method.as_str(), "" | "NONE" | "BASIC" | "CLIENT-CERT");
             deployment.client_cert = method == "CLIENT-CERT";
             deployment.basic_realm = (method == "BASIC" || deployment.client_cert).then_some(realm);
         }

@@ -22,6 +22,12 @@
   </properties>
   <dependencies>
     <dependency>
+      <groupId>org.openjdk.nashorn</groupId>
+      <artifactId>nashorn-core</artifactId>
+      <version>15.7</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
       <version>2.5.252</version>
@@ -42,6 +48,12 @@
       <groupId>org.glassfish.main.extras</groupId>
       <artifactId>glassfish-embedded-all</artifactId>
       <version>8.0.0</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jboss.weld.se</groupId>
+      <artifactId>weld-se-core</artifactId>
+      <version>6.0.4.Final</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -74,6 +86,8 @@
           </execution>
         </executions>
         <configuration>
+          <!-- Use the JDK in-memory directory and software synthesizer in the test VM. -->
+          <argLine>--add-exports=java.naming/com.sun.jndi.toolkit.dir=ALL-UNNAMED --add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED --add-opens=java.desktop/javax.print.attribute.standard=ALL-UNNAMED --add-opens=java.desktop/java.beans.beancontext=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.security=ALL-UNNAMED --add-opens=java.base/javax.crypto=ALL-UNNAMED --add-opens=java.base/javax.net.ssl=ALL-UNNAMED</argLine>
           <failIfNoTests>true</failIfNoTests>
         </configuration>
       </plugin>

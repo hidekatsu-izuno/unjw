@@ -134,34 +134,44 @@ impl Drop for IfAddresses {
 }
 
 #[cfg(unix)]
+fn broadcast_address(entry: &libc::ifaddrs) -> *const libc::sockaddr {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        entry.ifa_ifu
+    }
+    #[cfg(any(
+        target_vendor = "apple",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        target_os = "dragonfly"
+    ))]
+    {
+        entry.ifa_dstaddr
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_vendor = "apple",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        target_os = "dragonfly"
+    )))]
+    {
+        let _ = entry;
+        std::ptr::null()
+    }
+}
+
+#[cfg(unix)]
 fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
-    use std::{
-        ffi::{CStr, CString},
-        net::{SocketAddrV4, SocketAddrV6},
-    };
+    use super::unix_address::{Source, read};
+    use std::ffi::{CStr, CString};
 
     fn index_of(name: &CStr) -> u32 {
         // SAFETY: the borrowed name is NUL-terminated and valid for this call.
         unsafe { libc::if_nametoindex(name.as_ptr()) }
-    }
-
-    fn read_address(ptr: *const libc::sockaddr) -> Option<SocketAddr> {
-        // SAFETY: The kernel puts the matching sockaddr variant behind each family.
-        unsafe {
-            match ptr.as_ref()?.sa_family as libc::c_int {
-                libc::AF_INET => {
-                    let address = &*ptr.cast::<libc::sockaddr_in>();
-                    let octets = address.sin_addr.s_addr.to_ne_bytes();
-                    Some(SocketAddrV4::new(octets.into(), 0).into())
-                }
-                libc::AF_INET6 => {
-                    let address = &*ptr.cast::<libc::sockaddr_in6>();
-                    let octets = address.sin6_addr.s6_addr;
-                    Some(SocketAddrV6::new(octets.into(), 0, 0, address.sin6_scope_id).into())
-                }
-                _ => None,
-            }
-        }
     }
 
     let list = IfAddresses::read()?;
@@ -169,8 +179,21 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
     #[cfg(target_os = "linux")]
     let mut hidden_v6 = std::collections::HashSet::new();
     for (entry, raw_name) in list.named() {
-        let Some(address) = read_address(entry.ifa_addr) else {
-            continue;
+        // SAFETY: All addresses below belong to this live getifaddrs
+        // record. Only inspect the broadcast union for broadcast interfaces.
+        let (address, mask, candidate) = unsafe {
+            let Some(address) = read(entry.ifa_addr, Source::Interface) else {
+                continue;
+            };
+            let mask = read(entry.ifa_netmask, Source::Mask);
+            let candidate = if address.is_ipv4()
+                && entry.ifa_flags & libc::IFF_BROADCAST as libc::c_uint != 0
+            {
+                read(broadcast_address(entry), Source::Interface)
+            } else {
+                None
+            };
+            (address, mask, candidate)
         };
         if ipv4_only && address.is_ipv6() {
             // Remember filtered interfaces so the AF_PACKET pass does
@@ -201,7 +224,6 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
             });
             position
         };
-        let mask = read_address(entry.ifa_netmask);
         let prefix = match mask {
             Some(SocketAddr::V4(mask)) => u32::from(*mask.ip()).leading_ones(),
             Some(SocketAddr::V6(mask)) => u128::from(*mask.ip()).leading_ones(),
@@ -209,28 +231,6 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
         };
         let broadcast =
             if address.is_ipv4() && entry.ifa_flags & libc::IFF_BROADCAST as libc::c_uint != 0 {
-                #[cfg(any(target_os = "linux", target_os = "android"))]
-                let candidate = read_address(entry.ifa_ifu);
-                #[cfg(any(
-                    target_os = "macos",
-                    target_os = "ios",
-                    target_os = "freebsd",
-                    target_os = "netbsd",
-                    target_os = "openbsd",
-                    target_os = "dragonfly"
-                ))]
-                let candidate = read_address(entry.ifa_dstaddr);
-                #[cfg(not(any(
-                    target_os = "linux",
-                    target_os = "android",
-                    target_os = "macos",
-                    target_os = "ios",
-                    target_os = "freebsd",
-                    target_os = "netbsd",
-                    target_os = "openbsd",
-                    target_os = "dragonfly"
-                )))]
-                let candidate = None;
                 match (candidate, address, mask) {
                     (Some(SocketAddr::V4(broadcast)), _, _) => Some(*broadcast.ip()),
                     (None, SocketAddr::V4(address), Some(SocketAddr::V4(mask))) => Some(
@@ -252,11 +252,12 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
     // of configured interfaces and the IPv4-only filter.
     #[cfg(target_os = "linux")]
     for (entry, raw) in list.named() {
-        // SAFETY: both pointers belong to the guarded getifaddrs list.
-        let Some(link) = (unsafe { entry.ifa_addr.as_ref() }) else {
+        if entry.ifa_addr.is_null() {
             continue;
-        };
-        if i32::from(link.sa_family) != libc::AF_PACKET || hidden_v6.contains(raw) {
+        }
+        // SAFETY: The list owns this non-null address header.
+        let family = unsafe { (&raw const (*entry.ifa_addr).sa_family).read_unaligned() };
+        if i32::from(family) != libc::AF_PACKET || hidden_v6.contains(raw) {
             continue;
         }
         let name = raw.to_string_lossy();

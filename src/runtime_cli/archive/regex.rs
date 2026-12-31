@@ -70,7 +70,7 @@ impl CompleteMatch {
         (matcher.search(&self.0, text, abi::MATCHES, 0) == 1).then_some(matcher.groups)
     }
 
-    pub fn matches_path<T>(
+    pub fn matches_path<T: 'static>(
         caller: &mut Caller<'_, T>,
         handle: &Handle,
         path: &GuestArray,
@@ -81,12 +81,15 @@ impl CompleteMatch {
         let matcher = host_ref::<Self, _>(caller, handle, "invalid path matcher")?;
         if let Some(regex) = matcher.ascii_full(len) {
             // Release the WasmGC borrow before invoking the regex engine.
-            let bytes = path.with_i16_range(caller, 0, len, ascii::full_input)?;
+            let bytes = with_input_text(caller, path, len, |text| match text {
+                Text::Latin1(bytes) => bytes.is_ascii().then(|| bytes.to_vec()),
+                Text::Utf16(units) => ascii::full_input(units),
+            })?;
             return Ok(bytes.is_some_and(|bytes| regex.is_match(&bytes)));
         }
-        let text = units(caller, path)?;
+        let text = copy_input(&mut *caller, path, len, false)?;
         let matcher = host_ref::<Self, _>(caller, handle, "invalid path matcher")?;
-        Ok(matcher.matches_java(&text))
+        Ok(Matcher::new(len).search_view(&matcher.0, text.view(), abi::MATCHES, 0) == 1)
     }
 }
 
@@ -437,6 +440,68 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
 const MATCH_CHUNK: usize = 4096;
 const _: () = assert!(MATCH_CHUNK >= abi::compact::LIMIT);
 
+// General matching needs random access to the entire input. Borrow the
+// checked packed array when possible; only unaligned or big-endian i16
+// storage needs decoding. No guest reference escapes the callback.
+fn with_input_text<T: 'static, R>(
+    store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    len: usize,
+    read: impl FnOnce(Text<'_>) -> R,
+) -> Result<R> {
+    input.with_packed_bytes_and_data(store, 0, len, |ty, bytes, _| {
+        if matches!(ty, wasmtime::StorageType::I8) {
+            return Ok(read(Text::Latin1(bytes)));
+        }
+        #[cfg(target_endian = "little")]
+        if let Ok(units) = bytemuck::try_cast_slice(bytes) {
+            return Ok(read(Text::Utf16(units)));
+        }
+        let mut units = Vec::new();
+        units
+            .try_reserve_exact(len)
+            .context("copying regex input")?;
+        units.extend(
+            bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .copied()
+                .map(u16::from_le_bytes),
+        );
+        Ok(read(Text::Utf16(&units)))
+    })?
+}
+
+fn copy_input<T: 'static>(
+    store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    len: usize,
+    ascii: bool,
+) -> Result<Input> {
+    with_input_text(store, input, len, |text| match text {
+        Text::Latin1(bytes) => Input::Latin1(bytes.to_vec()),
+        Text::Utf16(units) => Input::cached(units, ascii),
+    })
+}
+
+fn fast_ascii<T: 'static>(
+    store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    out: &mut [u8],
+) -> Result<bool> {
+    with_input_text(store, input, out.len(), |text| {
+        match text {
+            Text::Latin1(bytes) if bytes.is_ascii() => out.copy_from_slice(bytes),
+            Text::Utf16(units) if encoding_rs::mem::is_basic_latin(units) => {
+                encoding_rs::mem::convert_utf16_to_latin1_lossy(units, out);
+            }
+            _ => return false,
+        }
+        true
+    })
+}
+
 fn scan_string<T: 'static>(
     store: impl wasmtime::AsContextMut<Data = T>,
     input: &GuestArray,
@@ -560,14 +625,14 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             };
             if immutable && len > MAX_CACHED_UNITS && program.can_borrow_input(operation) {
                 return with_matcher_input(&mut caller, &state, &input, len, |active, text| {
-                    active.search(&program, text, operation, index)
+                    active.search_view(&program, text, operation, index)
                 });
             }
             if !immutable || len > MAX_CACHED_UNITS {
-                let text = units(&mut caller, &input)?;
+                let text = copy_input(&mut caller, &input, len, false)?;
                 let state = matcher_mut(&mut caller, &state)?;
                 state.input = None;
-                return Ok(state.search(&program, &text, operation, index));
+                return Ok(state.search_view(&program, text.view(), operation, index));
             }
             // Select once. The ASCII translation cache counts each use, so
             // asking again during matching could change the selected route.
@@ -575,9 +640,7 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let fresh = if cached.is_none() {
                 // The checked slice is borrowed only while preparing the owned
                 // cache. Neither matching nor replay runs under the GC guard.
-                let text = input.with_i16_range(&mut caller, 0, len, |units| {
-                    Input::cached(units, ascii.is_some())
-                })?;
+                let text = copy_input(&mut caller, &input, len, ascii.is_some())?;
                 Some(Arc::new(text))
             } else {
                 None
@@ -618,14 +681,7 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 return Ok(-1);
             };
             let mut latin1 = [0u8; 1024];
-            let is_ascii = input.with_i16_range(&mut caller, 0, len, |units| {
-                if !encoding_rs::mem::is_basic_latin(units) {
-                    return false;
-                }
-                encoding_rs::mem::convert_utf16_to_latin1_lossy(units, &mut latin1[..len]);
-                true
-            })?;
-            if !is_ascii {
+            if !fast_ascii(&mut caller, &input, &mut latin1[..len])? {
                 return Ok(-1);
             }
             let bytes = &latin1[..len];
@@ -782,6 +838,7 @@ fn quote_op<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
 
 fn split_op<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(MODULE, Import::RegexSplit.name(), split::<T>)?;
+    linker.func_wrap(MODULE, Import::RegexSplitOffsets.name(), split_offsets::<T>)?;
     Ok(())
 }
 
@@ -843,10 +900,10 @@ fn with_matcher_input<T: 'static, R>(
     state: &Handle,
     input: &GuestArray,
     len: usize,
-    inspect: impl FnOnce(&mut Matcher, &[u16]) -> R,
+    inspect: impl FnOnce(&mut Matcher, Text<'_>) -> R,
 ) -> Result<R> {
     let mut active = std::mem::replace(matcher_mut(caller, state)?, Matcher::new(0));
-    let result = input.with_i16_range(&mut *caller, 0, len, |text| inspect(&mut active, text));
+    let result = with_input_text(&mut *caller, input, len, |text| inspect(&mut active, text));
     *matcher_mut(caller, state)? = active;
     result
 }
@@ -877,13 +934,7 @@ fn replace<T: 'static>(
         // Only the unmatched span and referenced groups are copied.
         let len = input.len(&caller)? as usize;
         let status = with_matcher_input(&mut caller, &state, &input, len, |current, text| {
-            append(
-                &program,
-                current,
-                Text::Utf16(text),
-                replacement.as_deref(),
-                &mut result,
-            )
+            append(&program, current, text, replacement.as_deref(), &mut result)
         });
         if let Err(status) = status? {
             return Ok((None, status));
@@ -1095,8 +1146,104 @@ fn names<T>(
     ArrayRef::new_fixed(&mut caller, &array, &results)
 }
 
-fn split<T>(
-    caller: Caller<'_, T>,
+// New guests copy the selected elements directly between WasmGC arrays.
+// A null result preserves the original String for an unsplit input; an
+// empty array denotes a split whose trailing empty results were removed.
+fn split_offsets<T: 'static>(
+    mut caller: Caller<'_, T>,
+    pattern: Handle,
+    input: GuestArray,
+    limit: i32,
+    delimiters: i32,
+    template: GuestArray,
+) -> Result<Option<GuestArray>> {
+    let regex = program(&caller, &pattern)?;
+    let length = input.len(&caller)? as usize;
+    let (ranges, _) = split_positions(&mut caller, &regex, &input, length, limit, delimiters != 0)?;
+    if ranges == [[0, length as i32]] {
+        return Ok(None);
+    }
+    let offsets = ranges.as_flattened();
+    let ty = template.ty(&caller)?;
+    let pre = ArrayRefPre::new(&mut caller, ty);
+    let array = ArrayRef::new(&mut caller, &pre, &Val::I32(0), offsets.len().try_into()?)?;
+    array.copy_i32_range_from_slice(&mut caller, 0, offsets)?;
+    Ok(Some(array))
+}
+
+// Keep the source snapshot only for the old ABI, which constructs strings
+// on the host. ASCII search needs no second copy for a narrow input.
+fn split_positions<T: 'static>(
+    caller: &mut Caller<'_, T>,
+    regex: &Program,
+    input: &GuestArray,
+    length: usize,
+    limit: i32,
+    delimiters: bool,
+) -> Result<(Vec<[i32; 2]>, Option<Input>)> {
+    let mut owned = None;
+    let ranges = if limit == 1 {
+        split_ranges(length, std::iter::empty(), limit, delimiters)
+    } else if let Some(delimiter) = regex.literal_unit() {
+        with_input_text(&mut *caller, input, length, |text| match text {
+            Text::Utf16(units) => {
+                let matches = units
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &unit)| (unit == delimiter).then_some(i..i + 1));
+                split_ranges(length, matches, limit, delimiters)
+            }
+            Text::Latin1(bytes) => {
+                let matches = u8::try_from(delimiter)
+                    .into_iter()
+                    .flat_map(|ch| memchr::memchr_iter(ch, bytes))
+                    .map(|i| i..i + 1);
+                split_ranges(length, matches, limit, delimiters)
+            }
+        })?
+    } else if let Some(fast) = regex
+        .ascii
+        .as_ref()
+        .and_then(|key| key.get(ascii::Mode::Search, length))
+    {
+        let bytes = with_input_text(&mut *caller, input, length, |text| match text {
+            Text::Utf16(units) => ascii::project(units),
+            Text::Latin1(bytes) => bytes.to_vec(),
+        })?;
+        split_ranges(
+            length,
+            fast.find_iter(&bytes).map(|m| m.range()),
+            limit,
+            delimiters,
+        )
+    } else {
+        let snapshot = copy_input(&mut *caller, input, length, false)?;
+        let text = snapshot.view();
+        let mut matcher = Matcher::new(length);
+        let matches = std::iter::from_fn(|| {
+            (matcher.search_view(regex, text, abi::FIND, 0) == 1)
+                .then(|| matcher.first as usize..matcher.last)
+        });
+        // A zero-width separator must not split a supplementary character.
+        let matches = matches.filter(|m| {
+            let Text::Utf16(units) = text else {
+                return true;
+            };
+            !m.is_empty()
+                || m.start == 0
+                || m.start == length
+                || !(0xd800..=0xdbff).contains(&units[m.start - 1])
+                || !(0xdc00..=0xdfff).contains(&units[m.start])
+        });
+        let ranges = split_ranges(length, matches, limit, delimiters);
+        owned = Some(snapshot);
+        ranges
+    };
+    Ok((ranges, owned))
+}
+
+fn split<T: 'static>(
+    mut caller: Caller<'_, T>,
     pattern: Handle,
     input: GuestArray,
     limit: i32,
@@ -1105,66 +1252,14 @@ fn split<T>(
     string: Rooted<StructRef>,
 ) -> Result<GuestArray> {
     let regex = program(&caller, &pattern)?;
-    split_program(caller, &regex, input, limit, delimiters != 0, array, string)
-}
-
-fn split_program<T>(
-    mut caller: Caller<'_, T>,
-    regex: &Program,
-    input: GuestArray,
-    limit: i32,
-    delimiters: bool,
-    array: GuestArray,
-    string: Rooted<StructRef>,
-) -> Result<GuestArray> {
     let length = input.len(&caller)? as usize;
-    let mut owned = None;
-    let ranges = if limit == 1 {
-        split_ranges(length, std::iter::empty(), limit, delimiters)
-    } else if let Some(delimiter) = regex.literal_unit() {
-        input.with_i16_range(&mut caller, 0, length, |text| {
-            let matches = text
-                .iter()
-                .enumerate()
-                .filter_map(|(index, &unit)| (unit == delimiter).then_some(index..index + 1));
-            split_ranges(length, matches, limit, delimiters)
-        })?
-    } else if let Some(fast) = regex
-        .ascii
-        .as_ref()
-        .and_then(|key| key.get(ascii::Mode::Search, length))
-    {
-        let bytes = input.with_i16_range(&mut caller, 0, length, ascii::project)?;
-        split_ranges(
-            length,
-            fast.find_iter(&bytes).map(|m| m.range()),
-            limit,
-            delimiters,
-        )
-    } else {
-        let text = units(&mut caller, &input)?;
-        let mut matcher = Matcher::new(length);
-        let matches = std::iter::from_fn(|| {
-            (matcher.search(regex, &text, abi::FIND, 0) == 1)
-                .then(|| matcher.first as usize..matcher.last)
-        });
-        // A zero-width separator must not split a supplementary character.
-        let matches = matches.filter(|m| {
-            !m.is_empty()
-                || m.start == 0
-                || m.start == length
-                || !(0xd800..=0xdbff).contains(&text[m.start - 1])
-                || !(0xdc00..=0xdfff).contains(&text[m.start])
-        });
-        let ranges = split_ranges(length, matches, limit, delimiters);
-        owned = Some(text);
-        ranges
-    };
+    let (ranges, owned) =
+        split_positions(&mut caller, &regex, &input, length, limit, delimiters != 0)?;
     // Mutable CharSequences supply a default String with
     // no backing array. Only reuse a String backed by this exact input.
     let mut results = Vec::with_capacity(ranges.len());
     if ranges.len() == 1
-        && ranges[0] == (0..length)
+        && ranges[0] == [0, length as i32]
         && let Val::AnyRef(Some(backing)) = string.payload_field(&mut caller, 0)?
         && crate::runtime_cli::archive::object::ref_eq(
             &caller,
@@ -1176,14 +1271,22 @@ fn split_program<T>(
     } else if !ranges.is_empty() {
         let text = match owned {
             Some(text) => text,
-            None => units(&mut caller, &input)?,
+            None => copy_input(&mut caller, &input, length, false)?,
         };
         let string_type = string.ty(&caller)?;
         let allocator = PayloadAllocator::new(&mut caller, string_type);
         let chars = input.ty(&caller)?;
         let chars = ArrayRefPre::new(&mut caller, chars);
-        for range in ranges {
-            let units = ArrayRef::new_from_i16_slice(&mut caller, &chars, &text[range])?;
+        for [first, last] in ranges {
+            let range = first as usize..last as usize;
+            let units = match text.view() {
+                Text::Latin1(bytes) => {
+                    ArrayRef::new_from_i8_slice(&mut caller, &chars, &bytes[range])?
+                }
+                Text::Utf16(units) => {
+                    ArrayRef::new_from_i16_slice(&mut caller, &chars, &units[range])?
+                }
+            };
             let string = PayloadAllocator::allocate(
                 &mut caller,
                 &allocator,
@@ -1202,7 +1305,7 @@ fn split_ranges(
     mut matches: impl Iterator<Item = Range<usize>>,
     limit: i32,
     delimiters: bool,
-) -> Vec<Range<usize>> {
+) -> Vec<[i32; 2]> {
     let mut ranges = Vec::new();
     let mut cursor = 0;
     let mut elements = 0;
@@ -1213,16 +1316,16 @@ fn split_ranges(
         if found.start == 0 && found.is_empty() && cursor == 0 {
             continue;
         }
-        ranges.push(cursor..found.start);
+        ranges.push([cursor as i32, found.start as i32]);
         cursor = found.end;
         if delimiters {
-            ranges.push(found);
+            ranges.push([found.start as i32, found.end as i32]);
         }
         elements += 1;
     }
-    ranges.push(cursor..length);
+    ranges.push([cursor as i32, length as i32]);
     if limit == 0 && elements > 0 {
-        while ranges.last().is_some_and(|range| range.is_empty()) {
+        while ranges.last().is_some_and(|[a, b]| a == b) {
             ranges.pop();
         }
     }

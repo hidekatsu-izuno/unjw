@@ -123,7 +123,11 @@ class ChannelStateTest {
     void closingAChannelCallsItsImplementationExactlyOnce() throws Exception {
         class Channel extends AbstractInterruptibleChannel {
             int closes;
-            protected void implCloseChannel() { closes++; }
+            Channel() { super(); }
+            protected void implCloseChannel() {
+                InvocationEvidence.callback();
+                closes++;
+            }
             void finishAfterClose() throws Exception {
                 begin();
                 try { close(); } finally { end(false); }

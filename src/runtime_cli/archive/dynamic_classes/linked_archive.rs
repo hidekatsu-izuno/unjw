@@ -26,7 +26,7 @@ pub(super) struct ArchiveClasses {
     pub(super) module_access: module_access::Catalogue,
     pub(super) service_parents: unjw::java::compiler::classpath::services::ParentModules,
     pub(super) module_uses: std::collections::BTreeMap<String, module_access::ServiceUses>,
-    pub(super) native_access: Option<module_access::Targets>,
+    pub(super) native_access: Option<module_access::NativePolicy>,
     pub(super) module_readability: module_access::Readability,
 }
 

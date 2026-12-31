@@ -19,6 +19,70 @@ pub(super) fn check_property<R: Read + Seek>(
     c.push(W::End);
 }
 
+// Scratch locals in NamingManager.getInitialContext(Hashtable).
+const LOADER: u32 = 3;
+const CACHE: u32 = 4;
+
+pub(super) fn lookup_factory<R: Read + Seek>(
+    class: u32,
+    provider: u32,
+    instance: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use crate::wasm::bytecode::resource;
+    const LOADER_TYPE: &str = "()Ljava/lang/ClassLoader;";
+    c.extend([
+        W::Call(l.current_thread()),
+        W::Call(call(Builtin::Thread, "getContextClassLoader", LOADER_TYPE, l)?),
+        W::LocalTee(LOADER),
+        W::RefIsNull,
+        W::If(E),
+        W::Call(static_call(class, Builtin::ClassLoader, "getSystemClassLoader", LOADER_TYPE, l)?),
+        W::LocalSet(LOADER),
+        W::End,
+    ]);
+    resource::ensure_class_map_for(LOADER, resource::LOADER_CACHE, CACHE, l, c)?;
+    c.extend([
+        W::LocalGet(CACHE),
+        W::Call(l.class_mirror(provider).1),
+        W::Call(resource::class_map_call(l, "get", GET)?),
+        W::LocalTee(instance),
+        W::RefIsNull,
+        W::If(E),
+    ]);
+    Ok(())
+}
+
+pub(super) fn publish_factory<R: Read + Seek>(
+    provider: u32,
+    instance: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    // A constructor can yield to another thread. Keep the first published
+    // factory and avoid retaining a failed construction.
+    let put = crate::wasm::bytecode::resource::class_map_call(
+        l, "putIfAbsent", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+    )?;
+    l.publish_shared_object(instance, c);
+    c.extend([
+        W::LocalGet(CACHE),
+        W::Call(l.class_mirror(provider).1),
+        W::LocalGet(instance),
+        W::Call(put),
+        W::LocalTee(LOADER),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(E),
+        W::LocalGet(LOADER),
+        W::LocalSet(instance),
+        W::End,
+        W::End,
+    ]);
+    Ok(())
+}
+
 fn global<R: Read + Seek>(initial: bool, l: &mut Linker<R>) -> u32 {
     let i = usize::from(initial);
     if let Some(slot) = l.jndi_builders[i] {

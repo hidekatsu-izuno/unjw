@@ -107,7 +107,7 @@ fn tree() {
     assert_eq!(leaf.path().len(), 3);
     m.insert(leaf.clone(), &root, 0).unwrap();
     assert_eq!(child.child_count(), 0);
-    assert_eq!(root.child(0).unwrap().value, "leaf");
+    assert_eq!(*root.child(0).unwrap().user_object(), "leaf");
     m.remove(&leaf).unwrap();
     assert!(leaf.parent().is_none());
 }

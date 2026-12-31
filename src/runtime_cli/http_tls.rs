@@ -513,14 +513,8 @@ pub(super) async fn send_proxy(
         return Ok((response, Some(driver), None));
     }
 
-    let mut headers = HeaderMap::new();
-    request.headers_mut().retain(|name, value| {
-        if name.as_str().starts_with("proxy-") {
-            headers.append(name.clone(), value.clone());
-            return false;
-        }
-        true
-    });
+    let headers = super::http_fields::take_proxy(request.headers_mut(), |_, _| true)
+        .map_err(|()| Error::HttpProtocolError)?;
     let origin = request
         .uri()
         .authority()

@@ -30,6 +30,7 @@ const NO_CLOSE_REPLY: i32 = -1;
 pub(super) fn send<R: Read + Seek>(
     class: u32,
     kind: i32,
+    timed: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
@@ -102,16 +103,23 @@ pub(super) fn send<R: Read + Seek>(
     }
     code.extend([
         W::I32Const(kind),
-        W::LocalGet(if control {
-            length
+        if timed {
+            W::I32Const(1) // Jakarta async messages always have a final frame.
+        } else if control {
+            W::LocalGet(length)
         } else if matches!(
             kind,
             status::FRAME_CLOSE | status::JAKARTA_CLOSE | status::JAKARTA_BATCH
         ) {
-            1
+            W::LocalGet(1)
         } else {
-            2
-        }),
+            W::LocalGet(2)
+        },
+        if timed {
+            W::LocalGet(2)
+        } else {
+            W::I64Const(0)
+        },
         W::Call(linker.import(Import::StartWebSocketWrite)),
         W::LocalSet(task_handle),
         W::StructNewDefault(future_class),
@@ -229,6 +237,10 @@ pub(super) fn refresh<R: Read + Seek>(
     for (kind, class) in [
         (status::ARGUMENT, Builtin::IllegalArgumentException),
         (status::SEND_STATE, Builtin::IllegalStateException),
+        (
+            status::TIMEOUT,
+            Builtin::Crypto(super::crypto::Class::SocketTimeout),
+        ),
     ] {
         code.extend([
             W::LocalGet(STATUS),
@@ -240,7 +252,7 @@ pub(super) fn refresh<R: Read + Seek>(
         code.push(W::Else);
     }
     make_exception(Builtin::IOException, TEXT, linker, code);
-    code.extend([W::End, W::End, W::LocalSet(VALUE)]);
+    code.extend([W::End, W::End, W::End, W::LocalSet(VALUE)]);
     mark(future_class, VALUE, future::FAILURE, code);
     code.extend([
         W::End,

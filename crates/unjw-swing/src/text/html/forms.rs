@@ -122,11 +122,64 @@ pub struct FormSubmitEvent {
     pub action: String,
     pub data: String,
 }
+#[derive(Debug, PartialEq, Eq)]
+pub enum FormAction {
+    FocusNext,
+    Reset,
+    Toggle,
+    Submit(FormSubmitEvent),
+}
+impl FormSubmitEvent {
+    pub fn destination(
+        &self,
+        base: Option<&str>,
+        resolve: impl FnOnce(Option<&str>, &str) -> Option<String>,
+    ) -> Option<String> {
+        let url = if self.action.is_empty() {
+            base?.split('#').next()?.to_owned()
+        } else {
+            resolve(base, &self.action)?
+        };
+        if self.method == Method::Post {
+            return Some(url);
+        }
+        let (resource, fragment) = url.split_at(url.find('#').unwrap_or(url.len()));
+        Some(format!(
+            "{}?{}{}",
+            resource.split('?').next()?,
+            self.data,
+            fragment
+        ))
+    }
+    pub fn dispatch(
+        self,
+        queue: &crate::dispatch::EventQueue,
+        auto: bool,
+        frame: bool,
+        url: Option<String>,
+        notify: impl FnOnce(Self, Option<String>) + 'static,
+        load: impl FnOnce(Option<String>, Option<String>) + 'static,
+    ) {
+        queue.invoke_later(move |_| {
+            if frame || !auto {
+                notify(self, url)
+            } else {
+                load(url, (self.method == Method::Post).then_some(self.data))
+            }
+        })
+    }
+}
+fn fits(attrs: &Attributes, value: &str) -> bool {
+    attrs
+        .get("maxlength")
+        .and_then(|s| s.parse::<i32>().ok())
+        .is_none_or(|n| n <= 0 || value.encode_utf16().count() <= n as usize)
+}
 pub struct FormView {
     pub attributes: Attributes,
     pub controls: Vec<FormControl>,
 }
-fn encode(value: &str) -> String {
+pub(super) fn encode(value: &str) -> String {
     let mut result = String::new();
     for byte in value.bytes() {
         match byte {
@@ -173,9 +226,13 @@ impl FormView {
                 _ => continue,
             };
             let model = match kind.as_str() {
-                "text" | "password" | "file" => Control::Text(TextAreaDocument::new(
-                    a.get("value").cloned().unwrap_or_default(),
+                "text" | "password" => Control::Text(TextAreaDocument::new(
+                    a.get("value")
+                        .filter(|s| fits(a, s))
+                        .cloned()
+                        .unwrap_or_default(),
                 )),
+                "file" => Control::Text(TextAreaDocument::new(String::new())),
                 "textarea" => Control::Text(TextAreaDocument::new(content(i)?)),
                 "checkbox" | "radio" => Control::Toggle(a.contains_key("checked")),
                 "select" => {
@@ -211,9 +268,71 @@ impl FormView {
                 model,
             })
         }
-        Some(Self {
+        let mut view = Self {
             attributes: attrs.clone(),
             controls,
+        };
+        view.normalize_radios();
+        Some(view)
+    }
+    fn normalize_radios(&mut self) {
+        let mut selected = std::collections::BTreeSet::new();
+        for c in self.controls.iter_mut().rev() {
+            if c.kind == "radio"
+                && matches!(c.model, Control::Toggle(true))
+                && !selected.insert(c.attributes.get("name").cloned())
+            {
+                c.model = Control::Toggle(false)
+            }
+        }
+    }
+    pub fn set_text(&mut self, index: usize, value: String) -> bool {
+        let Some(c) = self.controls.iter_mut().find(|c| c.index == index) else {
+            return false;
+        };
+        let Control::Text(model) = &mut c.model else {
+            return false;
+        };
+        if matches!(c.kind.as_str(), "text" | "password") && !fits(&c.attributes, &value) {
+            return false;
+        }
+        model.text = value;
+        true
+    }
+    pub fn activate(&mut self, index: usize, point: Option<Point>) -> Option<FormAction> {
+        let i = self.controls.iter().position(|c| c.index == index)?;
+        let control = &self.controls[i];
+        Some(match control.kind.as_str() {
+            "text" | "password"
+                if self.controls[i + 1..]
+                    .iter()
+                    .any(|c| matches!(c.kind.as_str(), "text" | "password")) =>
+            {
+                FormAction::FocusNext
+            }
+            "reset" => {
+                self.reset();
+                FormAction::Reset
+            }
+            "checkbox" => {
+                if let Control::Toggle(value) = &mut self.controls[i].model {
+                    *value = !*value
+                }
+                FormAction::Toggle
+            }
+            "radio" => {
+                let group = control.attributes.get("name").cloned();
+                for c in &mut self.controls {
+                    if c.kind == "radio" && c.attributes.get("name") == group.as_ref() {
+                        c.model = Control::Toggle(c.index == index)
+                    }
+                }
+                FormAction::Toggle
+            }
+            "text" | "password" | "submit" | "image" => {
+                FormAction::Submit(self.submit(index, point))
+            }
+            _ => return None,
         })
     }
     pub fn reset(&mut self) {
@@ -226,15 +345,19 @@ impl FormView {
                 Control::Button => (),
             }
         }
+        self.normalize_radios()
     }
     pub fn submit(&self, trigger: usize, point: Option<Point>) -> FormSubmitEvent {
         let mut pairs = vec![];
+        let mut coords = None;
         for c in &self.controls {
             let name = c.attributes.get("name");
             if c.kind == "image" && c.index == trigger {
                 if let Some(p) = point {
-                    let prefix = name.map_or(String::new(), |n| format!("{}.", encode(n)));
-                    pairs.push(format!("{prefix}x={}&{prefix}y={}", p.x, p.y))
+                    let prefix = name
+                        .filter(|s| !s.is_empty())
+                        .map_or(String::new(), |n| format!("{}.", encode(n)));
+                    coords = Some(format!("{prefix}x={}&{prefix}y={}", p.x, p.y))
                 }
                 continue;
             }
@@ -258,6 +381,7 @@ impl FormView {
                 _ => (),
             }
         }
+        pairs.extend(coords);
         FormSubmitEvent {
             method: if self
                 .attributes

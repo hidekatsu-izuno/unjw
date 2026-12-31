@@ -33,11 +33,13 @@ pub trait RootPaneContainer<C> {
     fn root_pane_mut(&mut self) -> &mut JRootPane<C>;
 }
 pub struct JRootPane<C> {
+    pub component: crate::controls::JComponent,
     pub content_pane: Rc<C>,
     pub glass_pane: Rc<C>,
     pub layered_pane: JLayeredPane<C>,
     pub menu_bar: Option<Rc<C>>,
     pub default_button: Option<Rc<C>>,
+    initial_default: Option<Rc<C>>,
     pub decoration_style: WindowDecorationStyle,
     pub glass_visible: bool,
 }
@@ -51,13 +53,62 @@ impl<C> JRootPane<C> {
         );
         Self {
             content_pane: content,
+            component: Default::default(),
             glass_pane: glass,
             layered_pane: layers,
             menu_bar: None,
             default_button: None,
+            initial_default: None,
             decoration_style: Default::default(),
             glass_visible: false,
         }
+    }
+    pub fn set_default_button(&mut self, button: Option<Rc<C>>)
+    where
+        C: 'static,
+    {
+        self.initial_default = button.clone();
+        self.change_default_button(button)
+    }
+    pub fn button_focus_changed(
+        &mut self,
+        button: &Rc<C>,
+        gained: bool,
+        capable: bool,
+        ui: &mut crate::defaults::UIManager,
+    ) where
+        C: 'static,
+    {
+        if !matches!(
+            ui.get("Button.defaultButtonFollowsFocus"),
+            Some(crate::defaults::Value::Boolean(true))
+        ) {
+            return;
+        }
+        if gained && capable {
+            self.change_default_button(Some(button.clone()))
+        } else if !gained
+            && self
+                .default_button
+                .as_ref()
+                .is_some_and(|b| Rc::ptr_eq(b, button))
+        {
+            self.change_default_button(self.initial_default.clone())
+        }
+    }
+    fn change_default_button(&mut self, button: Option<Rc<C>>)
+    where
+        C: 'static,
+    {
+        let old = std::mem::replace(&mut self.default_button, button);
+        match (&old, &self.default_button) {
+            (Some(a), Some(b)) if Rc::ptr_eq(a, b) => return,
+            (None, None) => return,
+            _ => (),
+        }
+        self.component
+            .changed("defaultButton", old, self.default_button.clone());
+        self.component.repaint()
     }
     fn remove_child(&mut self, old: &Rc<C>) {
         if let Some(i) = self.layered_pane.index_of(old) {
@@ -134,6 +185,7 @@ pub enum FrameProperty {
 pub struct PropertyVeto(pub FrameProperty);
 type Veto = Rc<dyn Fn(FrameProperty, bool) -> bool>;
 pub struct JInternalFrame {
+    pub component: crate::controls::JComponent,
     pub title: String,
     pub bounds: Rectangle,
     pub normal_bounds: Option<Rectangle>,
@@ -170,6 +222,7 @@ impl JInternalFrame {
             title,
             bounds: Default::default(),
             normal_bounds: None,
+            component: Default::default(),
             closable,
             maximizable,
             iconifiable,
@@ -313,6 +366,7 @@ pub enum DragMode {
 }
 #[derive(Default)]
 pub struct JDesktopPane {
+    pub component: crate::controls::JComponent,
     pub layers: JLayeredPane<RefCell<JInternalFrame>>,
     pub drag_mode: DragMode,
     pub size: Dimension,
@@ -413,6 +467,216 @@ impl DefaultDesktopManager {
     pub fn end_dragging_frame(&mut self, frame: &mut JInternalFrame) {
         if let Some(b) = self.outline.take() {
             frame.bounds = b;
+        }
+    }
+}
+
+pub trait DesktopManager {
+    fn open_frame(&self, desktop: &mut JDesktopPane, frame: Frame, layer: i32);
+    fn close_frame(&self, desktop: &mut JDesktopPane, frame: &Frame) -> Result<(), PropertyVeto>;
+    fn iconify_frame(&self, desktop: &mut JDesktopPane, frame: &Frame) -> Result<(), PropertyVeto>;
+    fn deiconify_frame(
+        &self,
+        desktop: &mut JDesktopPane,
+        frame: &Frame,
+    ) -> Result<(), PropertyVeto>;
+    fn activate_frame(&self, desktop: &mut JDesktopPane, frame: &Frame)
+    -> Result<(), PropertyVeto>;
+    fn deactivate_frame(
+        &self,
+        desktop: &mut JDesktopPane,
+        frame: &Frame,
+    ) -> Result<(), PropertyVeto>;
+    fn maximize_frame(
+        &self,
+        desktop: &JDesktopPane,
+        frame: &mut JInternalFrame,
+    ) -> Result<(), PropertyVeto>;
+    fn minimize_frame(&self, frame: &mut JInternalFrame) -> Result<(), PropertyVeto>;
+    fn begin_dragging_frame(&mut self, frame: &JInternalFrame, mode: DragMode);
+    fn drag_frame(&mut self, frame: &mut JInternalFrame, x: i32, y: i32);
+    fn end_dragging_frame(&mut self, frame: &mut JInternalFrame);
+    fn begin_resizing_frame(&mut self, frame: &JInternalFrame, mode: DragMode) {
+        self.begin_dragging_frame(frame, mode)
+    }
+    fn resize_frame(&mut self, frame: &mut JInternalFrame, bounds: Rectangle);
+    fn end_resizing_frame(&mut self, frame: &mut JInternalFrame) {
+        self.end_dragging_frame(frame)
+    }
+    fn set_bounds_for_frame(&self, frame: &mut JInternalFrame, bounds: Rectangle) {
+        frame.bounds = bounds
+    }
+}
+impl DesktopManager for DefaultDesktopManager {
+    fn open_frame(&self, d: &mut JDesktopPane, f: Frame, layer: i32) {
+        if d.layers.index_of(&f).is_none() {
+            d.add_frame(f.clone(), layer)
+        }
+        f.borrow_mut().show();
+    }
+    fn close_frame(&self, d: &mut JDesktopPane, f: &Frame) -> Result<(), PropertyVeto> {
+        let active = d.selected.as_ref().is_some_and(|s| Rc::ptr_eq(s, f));
+        f.borrow_mut().set_closed(true)?;
+        d.remove_frame(f);
+        if active {
+            d.select_frame(true);
+        }
+        Ok(())
+    }
+    fn iconify_frame(&self, d: &mut JDesktopPane, f: &Frame) -> Result<(), PropertyVeto> {
+        f.borrow_mut().set_icon(true)?;
+        if d.selected.as_ref().is_some_and(|s| Rc::ptr_eq(s, f)) {
+            d.select_frame(true);
+        }
+        Ok(())
+    }
+    fn deiconify_frame(&self, d: &mut JDesktopPane, f: &Frame) -> Result<(), PropertyVeto> {
+        f.borrow_mut().set_icon(false)?;
+        if f.borrow().is_maximum() {
+            f.borrow_mut().bounds = Rectangle::new(0, 0, d.size.width, d.size.height)
+        }
+        d.activate(f)
+    }
+    fn activate_frame(&self, d: &mut JDesktopPane, f: &Frame) -> Result<(), PropertyVeto> {
+        d.activate(f)
+    }
+    fn deactivate_frame(&self, d: &mut JDesktopPane, f: &Frame) -> Result<(), PropertyVeto> {
+        f.borrow_mut().set_selected(false)?;
+        if d.selected.as_ref().is_some_and(|s| Rc::ptr_eq(s, f)) {
+            d.selected = None
+        }
+        Ok(())
+    }
+    fn maximize_frame(&self, d: &JDesktopPane, f: &mut JInternalFrame) -> Result<(), PropertyVeto> {
+        DefaultDesktopManager::maximize_frame(self, d, f)
+    }
+    fn minimize_frame(&self, f: &mut JInternalFrame) -> Result<(), PropertyVeto> {
+        DefaultDesktopManager::minimize_frame(self, f)
+    }
+    fn begin_dragging_frame(&mut self, f: &JInternalFrame, m: DragMode) {
+        DefaultDesktopManager::begin_dragging_frame(self, f, m)
+    }
+    fn drag_frame(&mut self, f: &mut JInternalFrame, x: i32, y: i32) {
+        DefaultDesktopManager::drag_frame(self, f, x, y)
+    }
+    fn end_dragging_frame(&mut self, f: &mut JInternalFrame) {
+        DefaultDesktopManager::end_dragging_frame(self, f)
+    }
+    fn resize_frame(&mut self, f: &mut JInternalFrame, b: Rectangle) {
+        DefaultDesktopManager::resize_frame(self, f, b)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RootPart {
+    Content,
+    Layered,
+    Glass,
+    Menu,
+    LegacyMenu,
+    DefaultButton,
+}
+pub trait RootParts {
+    type Node: Copy;
+    type Error;
+    fn same(
+        &mut self,
+        old: Option<Self::Node>,
+        new: Option<Self::Node>,
+    ) -> Result<bool, Self::Error>;
+    fn attached(&mut self, node: Self::Node) -> Result<bool, Self::Error>;
+    fn remove(&mut self, node: Self::Node) -> Result<(), Self::Error>;
+    fn store(&mut self, node: Option<Self::Node>) -> Result<(), Self::Error>;
+    fn insert(&mut self, node: Self::Node, position: Option<i32>) -> Result<(), Self::Error>;
+    fn visible(&mut self, node: Self::Node) -> Result<bool, Self::Error>;
+    fn set_visible(&mut self, node: Self::Node, v: bool) -> Result<(), Self::Error>;
+    fn update_ui(&mut self, node: Self::Node) -> Result<(), Self::Error>;
+    fn repaint(&mut self, node: Option<Self::Node>) -> Result<(), Self::Error>;
+    fn notify(
+        &mut self,
+        old: Option<Self::Node>,
+        new: Option<Self::Node>,
+    ) -> Result<(), Self::Error>;
+    fn replace(
+        &mut self,
+        part: RootPart,
+        old: Option<Self::Node>,
+        new: Option<Self::Node>,
+    ) -> Result<(), Self::Error> {
+        use RootPart::*;
+        if part == DefaultButton {
+            if !self.same(old, new)? {
+                self.store(new)?;
+                for v in [old, new].into_iter().flatten() {
+                    self.repaint(Some(v))?;
+                }
+            }
+            return self.notify(old, new);
+        }
+        let mut visible = false;
+        if let Some(v) = old
+            && self.attached(v)?
+        {
+            self.remove(v)?;
+            if part == Glass {
+                visible = self.visible(v)?;
+            }
+        }
+        if part == Glass
+            && let Some(v) = new
+        {
+            self.set_visible(v, visible)?;
+        }
+        self.store(new)?;
+        if let Some(v) = new {
+            if part == Menu {
+                self.update_ui(v)?;
+            }
+            self.insert(
+                v,
+                match part {
+                    Glass => Some(0),
+                    Layered => Some(-1),
+                    _ => None,
+                },
+            )?;
+            if visible {
+                self.repaint(None)?;
+            }
+        }
+        Ok(())
+    }
+}
+impl RootLayout {
+    pub fn content_size(content: Dimension, menu: Dimension, insets: Insets) -> Dimension {
+        Dimension::new(
+            content
+                .width
+                .max(menu.width)
+                .wrapping_add(insets.left)
+                .wrapping_add(insets.right),
+            content
+                .height
+                .wrapping_add(menu.height)
+                .wrapping_add(insets.top)
+                .wrapping_add(insets.bottom),
+        )
+    }
+    pub fn arrange(size: Dimension, insets: Insets, menu_height: i32) -> Self {
+        let width = size
+            .width
+            .wrapping_sub(insets.left)
+            .wrapping_sub(insets.right);
+        let height = size
+            .height
+            .wrapping_sub(insets.top)
+            .wrapping_sub(insets.bottom);
+        let layer = Rectangle::new(insets.left, insets.top, width, height);
+        Self {
+            layered: layer,
+            glass: layer,
+            menu: Rectangle::new(0, 0, width, menu_height),
+            content: Rectangle::new(0, menu_height, width, height.wrapping_sub(menu_height)),
         }
     }
 }

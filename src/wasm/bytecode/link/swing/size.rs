@@ -22,7 +22,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 } else {
                     c.push(LocalGet(i as u32 + 1));
                     if i == 3 {
-                        c.extend([F32Const(0f32.into()), F32Max, F32Const(1f32.into()), F32Min]);
+                        c.push(Call(l.import(Import::SwingAlignment)));
                     }
                 }
                 c.push(store(class, index));
@@ -154,4 +154,85 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     }
     c.push(End);
     Ok(Body::new(locals, c))
+}
+
+pub(super) fn sequence<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    m: &MethodRef,
+) -> Result<Body> {
+    use crate::java::classfile::swing::size::SEQUENCE;
+    use unjw_swing::size_sequence::SequenceOp as Op;
+    let slot = slot(l, class, m, SEQUENCE, "a", "[I")?;
+    let ints = l.classes.load("[I")?;
+    let mut code = vec![];
+    nonnull(0, l, &mut code);
+    let op = match m.name.as_str() {
+        "<init>" if m.descriptor != "([I)V" => Op::Fill,
+        "<init>" | "setSizes" => Op::Load,
+        "getSizes" => Op::Sizes,
+        "getPosition" => Op::Position,
+        "getIndex" => Op::Index,
+        "getSize" => Op::Size,
+        "setSize" => Op::Set,
+        "insertEntries" => Op::Insert,
+        "removeEntries" => Op::Remove,
+        _ => unreachable!(),
+    };
+    match op {
+        Op::Fill => code.extend([I32Const(0), l.new_array(ints)]),
+        Op::Load => {
+            nonnull(1, l, &mut code);
+            code.extend([LocalGet(1), cast(ints)])
+        }
+        _ => {
+            field(class, slot, 0, &mut code);
+            code.push(cast(ints))
+        }
+    }
+    code.push(I32Const(op as i32));
+    let args = l.signature(&m.descriptor)?.params.len() as u32;
+    for i in 1..=3 {
+        code.push(if i <= args && op != Op::Load {
+            LocalGet(i)
+        } else {
+            I32Const(0)
+        })
+    }
+    let seq = args + 1;
+    let value = seq + 1;
+    let status = seq + 2;
+    code.extend([
+        Call(l.import(Import::SwingSequence)),
+        LocalSet(status),
+        LocalSet(value),
+        LocalSet(seq),
+    ]);
+    for (kind, error) in [
+        (1, Builtin::NegativeArraySizeException),
+        (2, Builtin::ArrayIndexOutOfBoundsException),
+    ] {
+        code.extend([
+            LocalGet(status),
+            I32Const(kind),
+            I32Eq,
+            If(BlockType::Empty),
+        ]);
+        throw(error, l, &mut code);
+        code.push(End);
+    }
+    match op {
+        Op::Position | Op::Index | Op::Size => code.push(LocalGet(value)),
+        Op::Sizes => code.extend([LocalGet(seq), cast(ints)]),
+        Op::Set => (),
+        _ => code.extend([
+            LocalGet(0),
+            cast(class),
+            LocalGet(seq),
+            cast(ints),
+            store(class, slot),
+        ]),
+    }
+    code.push(End);
+    Ok(Body::new(vec![PAYLOAD, ValType::I32, ValType::I32], code))
 }

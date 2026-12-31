@@ -53,7 +53,13 @@ impl Fields {
 
     pub(super) fn append(&mut self, name: HeaderName, value: HeaderValue) {
         let text = header_text(&value);
-        self.store(name.clone(), conventional_name(&name), text, Some(value), true);
+        self.store(
+            name.clone(),
+            conventional_name(&name),
+            text,
+            Some(value),
+            true,
+        );
     }
 
     pub(super) fn set_text(
@@ -77,8 +83,7 @@ impl Fields {
         let Ok(wire) = bytes.as_deref().map(HeaderValue::from_bytes).transpose() else {
             return false;
         };
-        self.store(name, spelling, text.to_owned(), wire, append);
-        true
+        self.store(name, spelling, text.to_owned(), wire, append)
     }
 
     fn store(
@@ -88,8 +93,23 @@ impl Fields {
         text: String,
         wire: Option<HeaderValue>,
         append: bool,
-    ) {
-        let mut value = Some((text, wire.clone()));
+    ) -> bool {
+        // Commit the Java-visible view only if the corresponding wire edit succeeds.
+        if let Some(value) = &wire {
+            if crate::runtime_cli::http_fields::store(
+                &mut self.wire,
+                name.clone(),
+                value.clone(),
+                append,
+            )
+            .is_err()
+            {
+                return false;
+            }
+        } else if !append {
+            self.wire.remove(&name);
+        }
+        let mut value = Some((text, wire));
         if !append {
             self.entries.retain_mut(|entry| {
                 if entry.name != name {
@@ -113,18 +133,7 @@ impl Fields {
                 session_cookie: false,
             });
         }
-        match wire {
-            Some(value) if append => {
-                self.wire.append(name, value);
-            }
-            Some(value) => {
-                self.wire.insert(name, value);
-            }
-            None if !append => {
-                self.wire.remove(name);
-            }
-            None => {}
-        }
+        true
     }
 
     pub(super) fn set_session_cookie(&mut self, value: HeaderValue) {
@@ -343,4 +352,34 @@ fn headers(
         i32::from(immutable),
         text_values(&mut caller, &allocator, &array, &chars, &headers)?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capacity_failure_keeps_servlet_and_wire_views_in_sync() {
+        let mut fields = Fields::default();
+        for i in 0..65536 {
+            let spelling = format!("X-Field-{i}");
+            let name: HeaderName = spelling.parse().unwrap();
+            if !fields.set_text(name.clone(), &spelling, "v", true) {
+                assert!(i > 1024);
+                assert_eq!(fields.entries.len(), i);
+                assert_eq!(fields.wire.len(), i);
+                assert_eq!(fields.values(&spelling).next(), None);
+                assert!(!fields.contains_key(&name));
+                assert!(!fields.set_text(name, &spelling, "other", false));
+                let key = HeaderName::from_static("x-field-0");
+                assert!(fields.set_text(key.clone(), "X-Field-0", "new", false));
+                assert_eq!(fields.get(key).unwrap(), "new");
+                assert_eq!(fields.values("X-Field-0").next(), Some("new"));
+                fields.set_session_cookie(HeaderValue::from_static("JSESSIONID=test"));
+                assert_eq!(fields.get(header::SET_COOKIE).unwrap(), "JSESSIONID=test");
+                return;
+            }
+        }
+        panic!("transport capacity not reached");
+    }
 }

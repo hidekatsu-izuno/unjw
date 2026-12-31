@@ -245,3 +245,329 @@ impl DTD {
 pub static HTML32: LazyLock<DTD> = LazyLock::new(|| {
     DTD::read(include_bytes!("../../../resources/html32.bdtd")).expect("local HTML 3.2 DTD")
 });
+
+pub struct DTDConstants;
+impl DTDConstants {
+    pub const CDATA: u8 = 1;
+    pub const ENTITY: u8 = 2;
+    pub const ENTITIES: u8 = 3;
+    pub const ID: u8 = 4;
+    pub const IDREF: u8 = 5;
+    pub const IDREFS: u8 = 6;
+    pub const NAME: u8 = 7;
+    pub const NAMES: u8 = 8;
+    pub const NMTOKEN: u8 = 9;
+    pub const NMTOKENS: u8 = 10;
+    pub const NOTATION: u8 = 11;
+    pub const NUMBER: u8 = 12;
+    pub const NUMBERS: u8 = 13;
+    pub const NUTOKEN: u8 = 14;
+    pub const NUTOKENS: u8 = 15;
+    pub const RCDATA: u8 = 16;
+    pub const EMPTY: u8 = 17;
+    pub const MODEL: u8 = 18;
+    pub const ANY: u8 = 19;
+    pub const FIXED: u8 = 1;
+    pub const REQUIRED: u8 = 2;
+    pub const CURRENT: u8 = 3;
+    pub const CONREF: u8 = 4;
+    pub const IMPLIED: u8 = 5;
+    pub const PUBLIC: u8 = 10;
+    pub const SDATA: u8 = 11;
+    pub const PI: u8 = 12;
+    pub const STARTTAG: u8 = 13;
+    pub const ENDTAG: u8 = 14;
+    pub const MS: u8 = 15;
+    pub const MD: u8 = 16;
+    pub const SYSTEM: u8 = 17;
+    pub const GENERAL: u32 = 1 << 16;
+    pub const DEFAULT: u32 = 1 << 17;
+    pub const PARAMETER: u32 = 1 << 18;
+}
+
+#[derive(Clone)]
+struct Pending<'a> {
+    model: &'a ContentModel,
+    repeated: bool,
+    used: Vec<bool>,
+}
+impl<'a> Pending<'a> {
+    fn new(model: &'a ContentModel) -> Self {
+        let used = if model.operator == b'&' {
+            vec![false; model.children.len()]
+        } else {
+            vec![]
+        };
+        Self {
+            model,
+            repeated: false,
+            used,
+        }
+    }
+    fn optional(&self) -> bool {
+        match self.model.operator {
+            b'+' => self.repeated || self.model.empty(),
+            b'&' => self
+                .model
+                .children
+                .iter()
+                .zip(&self.used)
+                .all(|(c, used)| *used || c.empty()),
+            _ => self.model.empty(),
+        }
+    }
+}
+#[derive(Clone)]
+pub struct ContentModelState<'a> {
+    pending: Vec<Pending<'a>>,
+}
+impl<'a> ContentModelState<'a> {
+    pub fn new(model: &'a ContentModel) -> Self {
+        Self {
+            pending: vec![Pending::new(model)],
+        }
+    }
+    pub fn terminate(&self) -> bool {
+        self.pending.iter().all(Pending::optional)
+    }
+    pub fn first(&self) -> Option<&'a str> {
+        let top = self.pending.last()?;
+        if top.repeated {
+            return None;
+        }
+        let mut model = top.model;
+        loop {
+            if let Some(s) = model.element.as_deref() {
+                return Some(s);
+            }
+            if !matches!(model.operator, b',' | b'+') {
+                return None;
+            }
+            model = model.children.first()?
+        }
+    }
+    pub fn advance(&self, name: &str) -> Option<Self> {
+        let mut next = self.clone();
+        while let Some(mut item) = next.pending.pop() {
+            let m = item.model;
+            if let Some(element) = &m.element {
+                if element == name {
+                    return Some(next);
+                }
+                return None;
+            }
+            match m.operator {
+                b',' => next
+                    .pending
+                    .extend(m.children.iter().rev().map(Pending::new)),
+                b'*' | b'+' | b'?' => {
+                    let child = m.children.first()?;
+                    if child.first(name) {
+                        if m.operator != b'?' {
+                            item.repeated = true;
+                            next.pending.push(item)
+                        }
+                        next.pending.push(Pending::new(child))
+                    } else if !item.optional() {
+                        return None;
+                    }
+                }
+                b'|' => {
+                    if let Some(child) = m.children.iter().find(|v| v.first(name)) {
+                        next.pending.push(Pending::new(child))
+                    } else if !item.optional() {
+                        return None;
+                    }
+                }
+                b'&' => {
+                    if let Some((i, child)) = m
+                        .children
+                        .iter()
+                        .enumerate()
+                        .find(|(i, c)| !item.used[*i] && c.first(name))
+                    {
+                        item.used[i] = true;
+                        next.pending.push(item);
+                        next.pending.push(Pending::new(child))
+                    } else if !item.optional() {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+}
+#[derive(Clone)]
+pub struct TagElement<'a> {
+    pub name: &'a str,
+    pub element: &'a Element,
+    pub fictional: bool,
+}
+impl<'a> TagElement<'a> {
+    pub fn lookup(dtd: &'a DTD, name: &str, fictional: bool) -> Option<Self> {
+        let (name, element) = dtd.elements.get_key_value(name)?;
+        Some(Self {
+            name,
+            element,
+            fictional,
+        })
+    }
+    pub fn breaks_flow(&self) -> bool {
+        super::Tag(self.name.into()).breaks_flow()
+    }
+    pub fn preformatted(&self) -> bool {
+        matches!(self.name, "pre" | "textarea")
+    }
+}
+pub struct TagStack<'a> {
+    pub tag: TagElement<'a>,
+    pub state: Option<ContentModelState<'a>>,
+    pub preformatted: bool,
+    inclusions: std::collections::BTreeSet<&'a str>,
+    exclusions: std::collections::BTreeSet<&'a str>,
+}
+impl<'a> TagStack<'a> {
+    pub fn new(tag: TagElement<'a>, parent: Option<&Self>) -> Self {
+        let mut inclusions = parent.map(|p| p.inclusions.clone()).unwrap_or_default();
+        let mut exclusions = parent.map(|p| p.exclusions.clone()).unwrap_or_default();
+        inclusions.extend(tag.element.inclusions.iter().map(String::as_str));
+        exclusions.extend(tag.element.exclusions.iter().map(String::as_str));
+        let preformatted = tag.preformatted() || parent.is_some_and(|p| p.preformatted);
+        let state = tag.element.content.first().map(ContentModelState::new);
+        Self {
+            tag,
+            state,
+            preformatted,
+            inclusions,
+            exclusions,
+        }
+    }
+    pub fn advance(&mut self, name: &str) -> bool {
+        if self.exclusions.contains(name) {
+            return false;
+        }
+        if let Some(state) = &self.state {
+            if let Some(next) = state.advance(name) {
+                self.state = Some(next);
+                return true;
+            }
+        } else if self.tag.element.kind == DTDConstants::ANY {
+            return true;
+        }
+        self.inclusions.contains(name)
+    }
+    pub fn terminate(&self) -> bool {
+        self.state.as_ref().is_none_or(ContentModelState::terminate)
+    }
+    pub fn first(&self) -> Option<&'a str> {
+        self.state.as_ref()?.first()
+    }
+}
+
+use super::{Node, ParserCallback, ParserDelegator, Tag};
+use crate::text::editor::ChangedCharSetException;
+pub struct Parser<'d, 'c> {
+    pub dtd: &'d DTD,
+    callback: &'c mut dyn ParserCallback,
+    stack: Vec<Option<TagStack<'d>>>,
+    ignore_charset: bool,
+    error: Option<ChangedCharSetException>,
+}
+pub struct DocumentParser;
+impl DocumentParser {
+    pub fn parse(
+        source: &str,
+        callback: &mut dyn ParserCallback,
+        ignore_charset: bool,
+    ) -> Result<(), ChangedCharSetException> {
+        Parser::new(&HTML32, callback, ignore_charset).parse(source)
+    }
+}
+impl<'d, 'c> Parser<'d, 'c> {
+    pub fn new(dtd: &'d DTD, callback: &'c mut dyn ParserCallback, ignore_charset: bool) -> Self {
+        Self {
+            dtd,
+            callback,
+            stack: vec![],
+            ignore_charset,
+            error: None,
+        }
+    }
+    pub fn parse(mut self, source: &str) -> Result<(), ChangedCharSetException> {
+        ParserDelegator::tokenize(source, &mut self);
+        self.error.map_or(Ok(()), Err)
+    }
+    fn close_top(&mut self, pos: usize) {
+        if let Some(Some(entry)) = self.stack.pop() {
+            self.callback
+                .handle(Node::End(Tag(entry.tag.name.into())), pos)
+        }
+    }
+    fn accept(&mut self, name: &str, pos: usize) {
+        while let Some(Some(parent)) = self.stack.last_mut() {
+            if parent.advance(name) {
+                break;
+            }
+            if !parent.tag.element.omit_end || !parent.terminate() {
+                break;
+            }
+            self.close_top(pos)
+        }
+    }
+}
+impl ParserCallback for Parser<'_, '_> {
+    fn handle(&mut self, node: Node, pos: usize) {
+        if self.error.is_some() {
+            return;
+        }
+        match &node {
+            Node::Simple(tag, a) | Node::Start(tag, a) => {
+                if tag.0 == "meta" && !self.ignore_charset {
+                    if let (Some(key), Some(content)) = (a.get("http-equiv"), a.get("content")) {
+                        let charset = key.eq_ignore_ascii_case("charset");
+                        if charset
+                            || key.eq_ignore_ascii_case("content-type")
+                                && !content.eq_ignore_ascii_case("text/html")
+                                && !content.eq_ignore_ascii_case("text/plain")
+                        {
+                            self.error = Some(ChangedCharSetException {
+                                char_set_spec: content.clone(),
+                                key_equals_char_set: charset,
+                            });
+                            return;
+                        }
+                    }
+                }
+                let known = TagElement::lookup(self.dtd, &tag.0, false);
+                if known.is_some() {
+                    self.accept(&tag.0, pos)
+                }
+                if matches!(node, Node::Start(..)) {
+                    let parent = self.stack.last().and_then(Option::as_ref);
+                    let entry = known.map(|tag| TagStack::new(tag, parent));
+                    self.stack.push(entry);
+                }
+            }
+            Node::End(tag) => {
+                if self.dtd.elements.contains_key(&tag.0) {
+                    let Some(i) = self
+                        .stack
+                        .iter()
+                        .rposition(|entry| entry.as_ref().is_some_and(|s| s.tag.name == tag.0))
+                    else {
+                        return;
+                    };
+                    while self.stack.len() > i + 1 {
+                        self.close_top(pos)
+                    }
+                }
+                self.stack.pop();
+            }
+            Node::Text(s) if !s.trim().is_empty() => self.accept("#pcdata", pos),
+            _ => {}
+        }
+        self.callback.handle(node, pos)
+    }
+}

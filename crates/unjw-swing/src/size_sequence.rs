@@ -39,31 +39,24 @@ impl SizeSequence {
         unpack(&mut result);
         result
     }
-    pub fn position(&self, index: usize) -> i32 {
-        let (mut lo, mut hi, mut total) = (0, self.a.len(), 0i32);
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if index <= mid {
-                hi = mid;
-            } else {
-                total = total.wrapping_add(self.a[mid]);
-                lo = mid + 1;
-            }
-        }
-        total
+    /// The VM keeps these partial sums in its own garbage-collected int array.
+    pub fn into_partial_sums(self) -> Vec<i32> {
+        self.a
     }
-    pub fn index(&self, mut position: i32) -> usize {
-        let (mut lo, mut hi) = (0, self.a.len());
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if position < self.a[mid] {
-                hi = mid;
-            } else {
-                position = position.wrapping_sub(self.a[mid]);
-                lo = mid + 1;
-            }
-        }
-        lo
+    pub fn from_partial_sums(a: Vec<i32>) -> Self {
+        Self { a }
+    }
+    pub fn position(&self, index: usize) -> i32 {
+        position(self.a.len(), index, |i| {
+            Ok::<_, std::convert::Infallible>(self.a[i])
+        })
+        .unwrap()
+    }
+    pub fn index(&self, offset: i32) -> usize {
+        index(self.a.len(), offset, |i| {
+            Ok::<_, std::convert::Infallible>(self.a[i])
+        })
+        .unwrap()
     }
     pub fn size(&self, i: usize) -> i32 {
         self.position(i.saturating_add(1))
@@ -71,16 +64,11 @@ impl SizeSequence {
     }
     pub fn set_size(&mut self, index: usize, size: i32) {
         let delta = size.wrapping_sub(self.size(index));
-        let (mut lo, mut hi) = (0, self.a.len());
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if index <= mid {
-                self.a[mid] = self.a[mid].wrapping_add(delta);
-                hi = mid;
-            } else {
-                lo = mid + 1;
-            }
-        }
+        change(self.a.len(), index, |i| {
+            self.a[i] = self.a[i].wrapping_add(delta);
+            Ok::<_, std::convert::Infallible>(())
+        })
+        .unwrap()
     }
     pub fn insert_entries(&mut self, start: usize, length: usize, value: i32) {
         let mut sizes = self.sizes();
@@ -91,5 +79,82 @@ impl SizeSequence {
         let mut sizes = self.sizes();
         sizes.drain(start..start + length);
         self.set_sizes(sizes)
+    }
+}
+
+pub fn position<E>(
+    len: usize,
+    index: usize,
+    mut read: impl FnMut(usize) -> Result<i32, E>,
+) -> Result<i32, E> {
+    let (mut lo, mut hi, mut total) = (0, len, 0i32);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if index <= mid {
+            hi = mid
+        } else {
+            total = total.wrapping_add(read(mid)?);
+            lo = mid + 1
+        }
+    }
+    Ok(total)
+}
+pub fn index<E>(
+    len: usize,
+    mut position: i32,
+    mut read: impl FnMut(usize) -> Result<i32, E>,
+) -> Result<usize, E> {
+    let (mut lo, mut hi) = (0, len);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let pivot = read(mid)?;
+        if position < pivot {
+            hi = mid
+        } else {
+            position = position.wrapping_sub(pivot);
+            lo = mid + 1
+        }
+    }
+    Ok(lo)
+}
+pub fn change<E>(
+    len: usize,
+    index: usize,
+    mut update: impl FnMut(usize) -> Result<(), E>,
+) -> Result<(), E> {
+    let (mut lo, mut hi) = (0, len);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if index <= mid {
+            update(mid)?;
+            hi = mid
+        } else {
+            lo = mid + 1
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum SequenceOp {
+    Fill,
+    Load,
+    Sizes,
+    Position,
+    Index,
+    Size,
+    Set,
+    Insert,
+    Remove,
+}
+impl SequenceOp {
+    pub fn decode(id: i32) -> Option<Self> {
+        use SequenceOp::*;
+        [
+            Fill, Load, Sizes, Position, Index, Size, Set, Insert, Remove,
+        ]
+        .get(id as usize)
+        .copied()
     }
 }

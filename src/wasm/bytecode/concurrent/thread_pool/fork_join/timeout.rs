@@ -138,6 +138,94 @@ pub(super) fn submit<R: Read + Seek>(
     Ok(vec![PAYLOAD; 2])
 }
 
+// The worker queue also holds ordinary submissions wrapped as immediate
+// scheduled futures. Inspect deadlines only on a nonempty monitoring query,
+// never while submitting or running the tasks themselves.
+pub(super) fn count<R: Read + Seek>(
+    class: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    use super::super::scheduled::DEADLINE;
+    const ITEMS: u32 = 1;
+    const ITEM: u32 = 2;
+    const NOW: u32 = 3;
+    const TOTAL: u32 = 4;
+    let queue = virtual_call(builtin(Pool), "getQueue", QUEUE_TYPE, linker)?;
+    let size = virtual_call(COLLECTION, "size", "()I", linker)?;
+    let iterator = Builtin::Collections(Collections::Iterator);
+    let task = linker.classes.load_builtin(builtin(ScheduledTask));
+    field(class, TIMER_POOL, 0, code);
+    code.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+    field(class, TIMER_POOL, 0, code);
+    code.extend([
+        W::Call(queue),
+        W::Call(size),
+        W::I64ExtendI32U,
+        W::LocalSet(TOTAL),
+        W::End,
+    ]);
+    field(class, DELEGATE, 0, code);
+    code.extend([
+        W::Call(queue),
+        W::LocalTee(ITEMS),
+        W::Call(size),
+        W::If(BlockType::Empty),
+    ]);
+    super::super::super::future_task::clock(linker, code);
+    code.extend([
+        W::LocalSet(NOW),
+        W::LocalGet(ITEMS),
+        W::Call(virtual_call(
+            COLLECTION,
+            "iterator",
+            "()Ljava/util/Iterator;",
+            linker,
+        )?),
+        W::LocalSet(ITEMS),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(ITEMS),
+        W::Call(virtual_call(iterator, "hasNext", "()Z", linker)?),
+        W::I32Eqz,
+        W::BrIf(1),
+        W::LocalGet(ITEMS),
+        W::Call(virtual_call(
+            iterator,
+            "next",
+            "()Ljava/lang/Object;",
+            linker,
+        )?),
+        W::LocalSet(ITEM),
+    ]);
+    field(task, DEADLINE, ITEM, code);
+    code.extend([
+        W::LocalGet(NOW),
+        W::I64Sub,
+        W::I64Const(0),
+        W::I64LeS,
+        W::BrIf(0),
+        W::LocalGet(ITEM),
+        W::Call(virtual_call(
+            Builtin::Concurrent(Class::Future),
+            "isCancelled",
+            "()Z",
+            linker,
+        )?),
+        W::BrIf(0),
+        W::LocalGet(TOTAL),
+        W::I64Const(1),
+        W::I64Add,
+        W::LocalSet(TOTAL),
+        W::Br(0),
+        W::End,
+        W::End,
+        W::End,
+        W::LocalGet(TOTAL),
+    ]);
+    Ok(vec![PAYLOAD, PAYLOAD, ValType::I64, ValType::I64])
+}
+
 pub(super) fn cancel_on_shutdown<R: Read + Seek>(
     class: u32,
     linker: &mut Linker<R>,

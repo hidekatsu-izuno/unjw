@@ -689,14 +689,14 @@ pub(super) fn fork_stage(
     parent: u32,
     stage: u32,
     remaining: W<'static>,
+    storage: W<'static>,
     code: &mut Vec<W<'static>>,
 ) {
     code.extend(field(stream, 0, STATE));
     code.push(W::LocalGet(parent));
     code.extend(field(stream, 0, ARGUMENT));
-    // Unordered while stages share cancellation in STORAGE.
-    code.extend(field(stream, 0, STORAGE));
     code.extend([
+        storage,
         W::RefNull(NULL_REF),
         W::LocalGet(stage),
         W::I32Const(0),

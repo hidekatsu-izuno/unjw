@@ -1,6 +1,11 @@
-pub mod forms;
+mod accessible;
+pub use accessible::*;
+mod writer;
+pub use writer::MinimalHTMLWriter;
 pub mod css;
+pub mod forms;
 pub mod parser;
+pub mod views;
 use parser::HTML32;
 use std::{collections::BTreeMap, ops::Range};
 pub type Attributes = BTreeMap<String, String>;
@@ -115,6 +120,9 @@ fn attributes(mut input: &str) -> Attributes {
 }
 impl ParserDelegator {
     pub fn parse(source: &str, callback: &mut dyn ParserCallback) {
+        let _ = parser::DocumentParser::parse(source, callback, true);
+    }
+    fn tokenize(source: &str, callback: &mut dyn ParserCallback) {
         let mut rest = source;
         let mut pos = 0;
         let mut stack: Vec<Tag> = vec![];
@@ -224,9 +232,15 @@ pub enum Insertion {
     BeforeStart,
     AfterEnd,
 }
+mod base;
+mod history;
+pub use history::HtmlChange;
 pub struct HTMLDocument {
+    history: super::UndoManager<history::HtmlEdit>,
+    pub changes: crate::EventListenerList<HtmlChange>,
     nodes: Vec<Node>,
     pub base: Option<String>,
+    document_url: Option<String>,
     pub preserves_unknown_tags: bool,
     pub token_threshold: usize,
 }
@@ -234,7 +248,10 @@ impl Default for HTMLDocument {
     fn default() -> Self {
         Self {
             nodes: vec![],
+            history: Default::default(),
+            changes: Default::default(),
             base: None,
+            document_url: None,
             preserves_unknown_tags: true,
             token_threshold: i32::MAX as usize,
         }
@@ -292,7 +309,7 @@ impl HTMLDocument {
         };
         let mut nodes = vec![];
         ParserDelegator::parse(html, &mut nodes);
-        self.nodes.splice(range, nodes);
+        self.splice(range, nodes);
         true
     }
 }
@@ -346,10 +363,240 @@ impl HTMLEditorKit {
     pub fn read(html: &str) -> HTMLDocument {
         let mut doc = HTMLDocument::default();
         ParserDelegator::parse(html, &mut doc.nodes);
-        let base = doc
-            .elements("base")
-            .find_map(|(_, a)| a.get("href").cloned());
-        doc.base = base;
+        doc.refresh_base();
         doc
+    }
+}
+
+pub struct HTML;
+impl HTML {
+    pub const NULL_ATTRIBUTE_VALUE: &'static str = "#DEFAULT";
+    pub fn tags() -> impl Iterator<Item = Tag> {
+        include_str!("../../resources/html-tags.txt")
+            .lines()
+            .map(|name| Tag(name.into()))
+    }
+    pub fn attribute_keys() -> impl Iterator<Item = &'static str> {
+        include_str!("../../resources/html-attributes.txt").lines()
+    }
+    pub fn tag(name: &str) -> Option<Tag> {
+        Self::tags().find(|t| t.0 == name)
+    }
+    pub fn attribute_key(name: &str) -> Option<&'static str> {
+        Self::attribute_keys().find(|&k| k == name)
+    }
+    pub fn integer_attribute_value(attributes: &Attributes, name: &str, default: i32) -> i32 {
+        attributes
+            .get(name)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(default)
+    }
+}
+pub struct MuxingAttributeSet<'a>(pub Vec<&'a Attributes>);
+impl MuxingAttributeSet<'_> {
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.0.iter().find_map(|a| a.get(name).map(String::as_str))
+    }
+    pub fn count(&self) -> usize {
+        self.0.iter().map(|a| a.len()).sum()
+    }
+    pub fn copy_attributes(&self) -> Attributes {
+        let mut result = Attributes::new();
+        for attrs in self.0.iter().rev() {
+            result.extend((*attrs).clone())
+        }
+        result
+    }
+}
+
+impl HTMLDocument {
+    /// Offsets are measured in the editor's collapsed UTF-16 text. Keep the
+    /// surrounding markup (including comments and hidden head content) intact.
+    pub(super) fn replace_visible_text(
+        &mut self,
+        offsets: &[usize],
+        text: &[u16],
+        range: Range<usize>,
+        replacement: &[u16],
+    ) {
+        self.replace_nodes(offsets, text, range, |result, pre| {
+            push_text(result, replacement, pre)
+        })
+    }
+    pub(super) fn replace_fragment(
+        &mut self,
+        offsets: &[usize],
+        text: &[u16],
+        range: Range<usize>,
+        source: &str,
+    ) {
+        let mut doc = HTMLEditorKit::read(source);
+        let body = doc.elements("body").next().map(|(i, _)| i);
+        if let Some(i) = body {
+            let end = doc
+                .nodes
+                .iter()
+                .rposition(|n| matches!(n,Node::End(t) if t.0=="body"))
+                .unwrap_or(doc.nodes.len());
+            doc.nodes = doc.nodes.drain(i + 1..end.max(i + 1)).collect();
+        }
+        self.replace_nodes(offsets, text, range, |result, _| result.extend(doc.nodes))
+    }
+    fn replace_nodes(
+        &mut self,
+        offsets: &[usize],
+        text: &[u16],
+        range: Range<usize>,
+        replacement: impl FnOnce(&mut Vec<Node>, bool),
+    ) {
+        let mut insert = Some(replacement);
+        let mut result = Vec::with_capacity(self.nodes.len());
+        let mut skip = None;
+        let mut pre = 0usize;
+        let mut nodes = self.nodes.iter().cloned().enumerate().peekable();
+        let mut end_of_body = None;
+        while let Some((i, node)) = nodes.next() {
+            if skip == Some(i) {
+                continue;
+            }
+            let start = offsets[i].min(text.len());
+            let end = offsets
+                .get(i + 1)
+                .copied()
+                .unwrap_or(text.len())
+                .min(text.len());
+            let selected = range.start < end && range.end > start;
+            let at_cursor = range.start >= start
+                && (range.start < end || range.start == text.len() && end == text.len());
+            match &node {
+                Node::Start(tag, _) if tag.preformatted() => pre += 1,
+                Node::End(tag) if tag.preformatted() => pre = pre.saturating_sub(1),
+                Node::End(tag) if tag.0 == "body" => end_of_body = Some(result.len()),
+                Node::End(tag)
+                    if selected
+                        && tag.0 == "p"
+                        && end > start
+                        && matches!(nodes.peek(),Some((_,Node::Start(next,_))) if next==tag) =>
+                {
+                    if let Some(units) = insert.take() {
+                        units(&mut result, false)
+                    }
+                    skip = Some(i + 1);
+                    continue;
+                }
+                Node::Text(source)
+                    if start < end && (selected || at_cursor && insert.is_some()) =>
+                {
+                    let left = range.start.clamp(start, end);
+                    let right = range.end.clamp(left, end);
+                    let mut units = text[start..left].to_vec();
+                    if let Some(replacement) = insert.take() {
+                        push_text(&mut result, &units, pre > 0);
+                        units.clear();
+                        replacement(&mut result, pre > 0)
+                    }
+                    units.extend_from_slice(&text[right..end]);
+                    if pre == 0
+                        && source.ends_with(|c: char| c.is_ascii_whitespace())
+                        && end < text.len()
+                        && text[end] == 32
+                        && range.start > end
+                    {
+                        units.push(32)
+                    }
+                    push_text(&mut result, &units, pre > 0);
+                    continue;
+                }
+                Node::Simple(..) if end > start && (selected || at_cursor) => {
+                    if let Some(units) = insert.take() {
+                        units(&mut result, pre > 0)
+                    }
+                    if selected {
+                        continue;
+                    }
+                }
+                _ => (),
+            }
+            result.push(node)
+        }
+        if let Some(units) = insert {
+            let mut tail = vec![];
+            units(&mut tail, false);
+            let i = end_of_body.unwrap_or(result.len());
+            result.splice(i..i, tail);
+        }
+        self.splice(0..self.nodes.len(), result);
+    }
+}
+fn push_text(nodes: &mut Vec<Node>, units: &[u16], pre: bool) {
+    if pre {
+        if units.is_empty() {
+            return;
+        }
+        if let Some(Node::Text(last)) = nodes.last_mut() {
+            last.push_str(&String::from_utf16_lossy(units));
+            return;
+        }
+        nodes.push(Node::Text(String::from_utf16_lossy(units)));
+        return;
+    }
+    for (i, line) in units.split(|u| *u == 10).enumerate() {
+        if i > 0 {
+            nodes.push(Node::Simple(Tag("br".into()), Attributes::new()))
+        }
+        if !line.is_empty() {
+            nodes.push(Node::Text(String::from_utf16_lossy(line)))
+        }
+    }
+}
+
+impl HTMLDocument {
+    /// Write just the visible selection, reopening its enclosing inline styles.
+    pub(super) fn fragment(&self, offsets: &[usize], text: &[u16], range: Range<usize>) -> String {
+        let mut result = Self::default();
+        let mut stack = Vec::new();
+        let mut opened = 0;
+        for (i, node) in self.nodes.iter().enumerate() {
+            let start = offsets[i].min(text.len());
+            if start >= range.end {
+                break;
+            }
+            let end = offsets
+                .get(i + 1)
+                .copied()
+                .unwrap_or(text.len())
+                .min(text.len());
+            let from = start.max(range.start);
+            let to = end.min(range.end);
+            if from < to {
+                result.nodes.extend_from_slice(&stack[opened..]);
+                opened = stack.len();
+                match node {
+                    Node::Simple(..) => result.nodes.push(node.clone()),
+                    _ => push_text(&mut result.nodes, &text[from..to], false),
+                }
+            }
+            match node {
+                Node::Start(t, _)
+                    if !t.is_block() && !matches!(t.0.as_str(), "html" | "body" | "head") =>
+                {
+                    stack.push(node.clone())
+                }
+                Node::End(t) if matches!(stack.last(),Some(Node::Start(top,_)) if top==t) => {
+                    stack.pop();
+                    if opened > stack.len() {
+                        result.nodes.push(node.clone());
+                        opened -= 1;
+                    }
+                }
+                _ => (),
+            }
+        }
+        for node in stack[..opened].iter().rev() {
+            if let Node::Start(t, _) = node {
+                result.nodes.push(Node::End(t.clone()))
+            }
+        }
+        HTMLWriter::write(&result)
     }
 }

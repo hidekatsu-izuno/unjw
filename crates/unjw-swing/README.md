@@ -13,23 +13,226 @@ Java application bindings cover a smaller subset, listed below.
 * `controls`, `choice`, `spinner`, `colorchooser`, `filechooser`, `menu`,
   `panes`, `desktop` and `windows` hold component state and handle interactions.
   Displaying a top-level window still requires an AWT peer.
+  `JOptionPane` supports text, combo box and list input. Use
+  `show_text_input_dialog` to edit a string with a `JTextField`.
+  `BasicFileChooserUI` resolves file patterns against the host file system
+  view. The chooser preserves the identity of its accept-all filter and
+  uses application file names and icons in list and detail views.
+  `BasicColorChooserUI` keeps channel values in sync when applications
+  replace the selection model. Diagram cursors invert the underlying
+  pixels, including both strokes at their intersection. Use `edit_channel`
+  or `edit_hex` to commit a change across all panels. With host font
+  metrics, `paint_with_metrics` displays the initial and selected colors,
+  contrast squares and localized preview text.
+  `InstalledUI::spinner_ui` paints the formatted editor and both arrow buttons
+  using the installed Metal theme or Nimbus painters. The accessible editing
+  operations share the field's formatter and selection.
+  `JSpinner::new` chooses a list or primitive numeric editor automatically
+  for displayable values. Its default decimal format uses a period and comma
+  grouping. Hosts supply localized number formats and calendar formats.
+  For borrowed or opaque model values, use `JSpinner::without_editor` and
+  supply a custom editor. Spinner buttons support click, drag and timed repeat. A model replacement
+  rebuilds a standard editor and preserves an explicitly supplied editor.
+  Use the spinner's list, numeric and date setters to keep the existing
+  editor and update its completion candidates or bounds in place.
 * `layout`, `spring`, `utilities` and `managers` cover sizing, positioning,
-  focus traversal, keyboard bindings, dirty regions and tooltip timing.
+  focus traversal, dirty regions, clipped child painting and tooltip timing.
+  HTML labels and buttons share the editor’s whitespace handling and support
+  line breaks, wrapping, foreground and background colors and decorations.
+  Hosts can implement `FontMetrics::styled_width` and `Graphics::styled_label`
+  for bold and italic text. Hosts supply inline images and their intrinsic
+  sizes through `FontMetrics::html_image`.
+  `ComponentHierarchy` tracks parent changes and ancestor events.
+  `JComponent::layout_child` combines explicit dimensions, UI measurements
+  and host defaults. `SwingUtilities::paint_immediately` computes the
+  clipped painting root and accounts for overlapping siblings.
+  `bindings` resolves key strokes on the focus owner, ancestors and window.
+  `SwingUtilities::dispatch_key_bindings` lets the host resolve application
+  actions and UI commands before mutating a control. `SwingContext::request_focus`
+  checks the permanent focus owner's input verifier before calling AWT.
+* `accessible` exposes names, states, selection, values and actions for a
+  subset of controls. Platform accessibility bridges remain host work.
 * `table_view` and `tree_view` connect selection, sorting and expansion to
-  visible rows. `action`, `event`, `timer`, `progress` and `undo` handle
-  callbacks, scheduling and edits.
+  visible rows. Use the table's mutation methods to keep sorting, row heights,
+  selection and editing in sync. When modifying the model directly, pass
+  its event to `table_changed`. A column renderer takes priority over the
+  table default and follows its column through reordering. The list equivalent is `list_data_changed`.
+  List cell renderers determine individual row heights in vertical lists.
+  `BasicTableUI::paint_with_metrics` uses the label renderer for cell alignment,
+  icons and inline HTML. Without font metrics, cells display plain text.
+  Trees with automatic row heights use the same bounds for hit testing
+  and painting multiline labels.
+  Use `node.user_object()` for a snapshot of a tree node's value and
+  `value_for_path_changed` to notify listeners when replacing it.
+  `JTree::edit_path_with` commits edits to the existing node. The tree's
+  `remove_node` and `reload_node` methods also update selection and expansion.
+* `panes` lays out row and column headers, scroll bars and corners. The
+  `Scrollable` implementations supply unit and page increments for list,
+  table, tree and text views. `BasicScrollPaneUI::wheel_with_view` uses
+  those increments for each step of a wheel event.
+* `UIManager::install_input_map` installs keyboard defaults below application
+  mappings. The Basic list, table, tree and tab delegates accept named
+  commands via `perform_action`. Button mnemonics and default buttons use
+  window bindings. `EventQueue::dispatch_key_event` filters releases and
+  respects the active modal internal frame.
+* `dispatch` queues work for the dispatch thread. `action`, `event`, `timer`, `progress` and `undo` handle
+  callbacks, scheduling and edits. The queue handles timers started with
+  `start_timer`, including while an internal option dialog runs. Hosts should
+  call `accepts_input` before delivering pointer events and use `timer_wait`
+  to schedule the next wakeup if driving dispatch themselves.
+  `BasicFileChooserUI::rescan_async` and `JEditorPane::set_page_async`
+  accept a host executor. The queue delivers results to the dispatch thread
+  and the component discards obsolete results.
 * `text` includes UTF-16 storage, positions, styles, formatted input, text views
   and partial HTML, CSS and RTF support. The HTML DTD, default stylesheet and
-  RTF character maps in `resources` come from the local Swing tree.
+  RTF character maps in `resources` come from the local Swing tree. Styled
+  document history records affected paragraphs and restores character runs,
+  line boundaries and positions during undo and redo. Text controls track
+  focus, highlight ranges and caret visibility. The host supplies timer ticks.
+  Use `JTextPane::set_document` to move caret tracking to another styled
+  document. `CaretMouseHandler` processes left-button presses, selections
+  and drags. Navigation filters can adjust selection endpoints and keyboard
+  movement. `JEditorPane::copy_selection` and `paste_transfer` support
+  inline HTML, RTF and plain text. The host owns the clipboard.
+  `HTMLDocument::set_document_url` supplies the document location for
+  relative base references. Changes to base elements follow undo and redo.
+  Spinner editors support list completion, numeric input and date fields.
 * `border`, `defaults` and `plaf` include paint operations, basic delegates,
   multiplexing, Metal themes and Nimbus color and coordinate calculations.
-  The graphics backend and the full set of UI delegates are still pending.
+  Metal and Synth share file selection, navigation and details views. Synth
+  reads a subset of style XML and delegates resource lookup to the host.
+  `UIManager::installed_ui()` selects Metal or Nimbus delegates. Obtain a
+  fresh installation after changing look and feel defaults. Use
+  `with_combo_box` for popup state and painting, and `paint_text` for
+  text fields and text areas. Nimbus resolves
+  component overrides and uses the local palette, paths and gradients. Tests
+  check state lookup and drawing bounds. Pixel equivalence is unverified.
+* `group_layout` handles linked component sizes, baselines, automatic gaps,
+  visibility and right-to-left placement. `printing` paginates text and tables.
+* Graphics operations, fonts, filesystem access and scheduling require host
+  callbacks. The VM bindings for these interfaces, complete UI delegates
+  and full document format compatibility are still in progress.
 
 ## Java application bindings
 
 Java applications can use the following operations without a Swing JAR.
 
+* `JMenuBar` tracks selection and notifies listeners when the model or
+  margins change. Check box and radio menu items share button selection
+  and action bindings. Popup insertion preserves the removal and addition
+  order observed by application code. Menu selection routes mouse and key
+  events through the guest hierarchy. Menu items notify accessibility
+  listeners when their armed, pressed or selected state changes.
+* `Spring` supports constants, component dimensions, negation, scaling,
+  sums and maxima. Compound springs share operands and call application
+  overrides when distributing a new value or clearing the cache.
+  `SpringLayout` derives edges, centers and baselines from the last two
+  constraints on each axis. Proxies resolve the current constraints on
+  other components, including after a replacement.
+* `JViewport` and `JScrollPane` coordinate view positions, scrollbar
+  models and headers. Comparisons cover replacement of both scrollbars
+  and their models, the Metal scroll pane border and right-to-left
+  layout. Window blitting, backing stores and wheel input remain unverified.
+* `JList` uses application models and renderers to compute cell bounds,
+  wrap rows or columns, track selection across model changes and expose
+  accessible children. Painting the entire list and drag support remain open.
+* `GroupLayout` calculates spring sizes, baselines and preferred gaps with
+  the host's insets and layout style. The comparison covers both orientations.
+* `JTextField` dispatches action listeners in reverse registration order,
+  measures columns and adjusts the horizontal range to reveal a rectangle.
+* `LayoutStyle` supports application overrides and the Metal and Nimbus
+  spacing rules covered by the comparison fixtures.
+* `BoxLayout` and `OverlayLayout` calculate child positions and dimensions.
+  `Box` provides struts, glue, rigid areas and resizable fillers.
+  `JLayeredPane` maintains layer and position for Swing and AWT children.
+  `JRootPane` lays out its menu, content, layered and glass panes and
+  tracks the default button.
+* `KeyStroke` uses the guest AWT parser and caches equivalent strokes.
+  `InputVerifier` supports source and target checks and the verification
+  flags on `JComponent`. Window focus traversal remains unverified.
+* `InputMap`, `ComponentInputMap`, `ActionMap` and their UI resources support
+  parent lookup, key enumeration, and replacement of installed UI parents.
+  Components can register keyboard listeners. `SwingUtilities` routes key
+  events through the focus owner and its ancestors. Window registrations,
+  extended key codes, and map serialization remain incomplete.
+* `AbstractAction` supports named properties, changes to enabled state,
+  listener registration and cloning. Clones have independent values and
+  retain any existing property change support.
+* `SwingUtilities` supports ancestry queries, point and rectangle conversions,
+  mouse button tests, hit testing, and updating a component tree. The comparison
+  uses a detached hierarchy. Native windows and menu-specific children need
+  further work.
+* Both `SwingUtilities.layoutCompoundLabel` overloads use Rust placement
+  with application font metrics and icon sizes. Tests cover plain text,
+  clipping, missing labels or icons and right-to-left orientation.
+  HTML, complex text clipping and negative glyph bearings still need
+  guest integration.
+* Geometry queries support reusable output objects and application-provided
+  coordinates. Listener queries include Swing and inherited AWT listeners.
+* Accessible contexts for panels, separators, tooltips, popup menus and cell
+  renderer panes use the public AWT container accessibility API.
+* `CellRendererPane` paints through a clipped graphics copy, temporarily
+  disables double buffering and parks the component after painting.
+  `scrollRectToVisible` converts coordinates through AWT containers and
+  stops at a renderer pane.
+* `JComponent.paint` and `print` dispatch to application hooks in order,
+  with a separate graphics context for each child. The comparison covers
+  clipping, painted borders, UI updates and printing on buffered images.
+  Repaint requests reach the current `RepaintManager`. Comparisons cover
+  immediate painting, buffer reuse and size limits. Onscreen double buffering
+  and skipping obscured children still need work.
+* Buttons support action changes, model listener factories, mnemonics,
+  disabled icons, restoration of UI margins and accessible clicks.
+  The guest calls `doClick()` after Rust validates the action index so
+  that the scheduler can resume the sleeping thread.
+* `JLabel` handles text, mnemonic indices, label targets and accessible
+  relations. The basic delegate uses application metrics and painting hooks
+  for plain labels and installs keyboard actions. HTML rendering and focus
+  transfer in native windows need further work.
+* `ImageIcon` uses AWT image loading and tracking, including application
+  image observers. `FileSystemView` supports the guest Unix file system,
+  file filtering, folder creation and application-provided icons. The
+  sized icon overload uses AWT scaling.
+* `GrayFilter` handles disabled images, including multi-resolution variants.
+* `JColorChooser` installs application panels, tracks their enabled state,
+  paints the default preview, and reconnects change listeners on model replacement.
+  Java 25 applications can toggle alpha editing on channel panels.
+  Native diagram and swatch painting still need guest component integration.
+* `JComponent` initializes its locale from the Swing default. Application
+  size overrides take priority over UI measurements and container defaults.
+  Visible rectangles account for ancestor clipping, and insets come from
+  the installed border.
+* `JFormattedTextField` can use application-defined formatters. The
+  `DefaultFormatterFactory` selects the display, edit, null or default
+  formatter when a value is assigned. A failed parse during `commitEdit`
+  preserves the previous value.
+  Number and date formatters call the application's `Format` and check
+  bounds. `MaskFormatter` supports literals, character restrictions and
+  placeholders during conversion.
+* `JPopupMenu` delegates popup creation to `PopupFactory`,
+  including factories supplied by applications.
+* `JPanel` accepts an application layout manager or the default flow layout.
+  `JSeparator` checks orientation changes and `JToolTip` retains its target
+  and tip text. These components support custom UI delegates and switching
+  between Metal and Nimbus.
+* `AbstractSpinnerModel`, `SpinnerListModel`, `SpinnerNumberModel` and
+  `SpinnerDateModel` support changes and listener callbacks. The list model
+  retains the application's list or array view. Number steps preserve the
+  wrapper type for the six primitive numeric wrappers. Date arithmetic uses
+  the VM's calendar. Bounds can be application-defined comparables.
+  `JSpinner` forwards changes from its current model, keeps explicitly
+  installed editors across model replacements and commits list, numeric
+  and date input. Number and date editors accept custom format patterns.
+  Full layout, focus handling and accessibility are pending.
+* Applications can implement Swing interfaces including `SpinnerModel`,
+  `TabableView` and `TabExpander`. `SwingContracts` exercises guest method
+  dispatch and a change listener through these interfaces.
+  `SwingCallbacks` checks the default methods on `Action` and `SynthIcon`
+  with application overrides on Java 25.
 * `DefaultBoundedRangeModel` and `DefaultSingleSelectionModel` provide property updates and change notifications.
+* `JProgressBar`, `JSlider` and `JScrollBar` expose their bounded range
+  models. The comparisons cover listener changes after model replacement,
+  progress strings, tick settings and adjustment events.
 * `DefaultListSelectionModel` supports multiple intervals, anchor and lead changes, adjusting events, index shifts and selection snapshots.
 * `DefaultListModel` and `DefaultComboBoxModel` support item edits, combo box selection and list data notifications.
 * `DefaultTableModel` supports dimensions, named columns, array and vector constructors, cell updates, row edits, resizing and table events. The model retains supplied vectors and exposes its live rows through `getDataVector()`.
@@ -41,12 +244,33 @@ Java applications can use the following operations without a Swing JAR.
 * `DefaultMutableTreeNode` and `DefaultTreeModel` support parent and child access, insertion, reparenting and removal. `TreePath` and `TreeModelEvent` support paths and notifications for edits, insertions, removals and structural changes.
 * `DefaultTreeSelectionModel` tracks selected paths, the lead path, and mapped rows. Removal currently keeps surviving paths in insertion order. The local Java model may enumerate them in hash order.
 * `JInternalFrame` supports basic headless state, iconification and close notifications. Window display, property vetoes and desktop integration are pending.
+* `SizeSequence` supports position and index lookups, size changes, insertions and removals.
 * `SizeRequirements` supports tiled and aligned layout calculations. `SwingUtilities` provides rectangle containment, intersection, union and difference.
 * `DefaultButtonModel`, `ToggleButtonModel` and `ButtonGroup` handle selection, activation, action commands, and item and change notifications. `JLabel`, `JButton`, `JToggleButton`, `JCheckBox` and `JRadioButton` expose basic properties. Buttons support programmatic clicks and model replacement.
-* `PlainDocument` supports UTF-16 edits, document properties, change listeners, and reads into a `Segment`. Positions track edits, and the default root exposes line elements with the implicit final newline. Document events report added and removed line elements. Text fields and areas support selection, caret movement, and replacement. Text areas provide logical line offsets. Password fields return independent character arrays.
+* `PlainDocument` supports UTF-16 edits, document properties, change listeners, and reads into a `Segment`. Positions track edits, and the default root exposes line elements with the implicit final newline. Document events report added and removed line elements. Text fields and areas support selection, caret movement, and replacement. Text areas provide logical line offsets and retain explicit tab sizes on document replacement. Text fields expose alignment and a horizontal visibility model. Password fields expose echo characters and return independent character arrays.
 * `UndoManager` receives `UndoableEditEvent` notifications from plain documents. It supports undo, redo, history limits and discard, significant edits, and named actions. `CompoundEdit` groups application edits and replays them in order. `StateEdit` removes unchanged entries before restoring a snapshot. `UndoableEditSupport` batches nested updates. Undo does not yet restore all position and element identities.
-* `UIManager` lists Metal and Nimbus and selects their button and label UI classes. `MultiButtonUI` exposes auxiliary button delegates. The [local resource tables](resources/) contain English, German, Japanese and simplified Chinese strings from the Basic, Metal and Synth bundles.
-* UI resources include color, font, dimension and inset constructors, icon and border delegates, and empty borders.
+* Applications can subclass abstract UI delegates including `ComboBoxUI`, `MenuItemUI` and `SpinnerUI`.
+* `UIManager` lists Metal and Nimbus. The [local resource tables](resources/)
+  contain English, German, Japanese and simplified Chinese strings from the
+  Basic, Metal and Synth bundles.
+* `MultiLookAndFeel` maps 43 UI IDs to 30 delegate classes. Applications
+  can register auxiliary delegates for buttons, labels, panels, separators,
+  spinners, progress bars, sliders, scroll bars, popup menus and tooltips. The protected delegate vector is live and `getUIs` returns
+  a copy. [SwingMulti](../../tests/fixtures/SwingMulti.java) checks lookup,
+  order and removal. [SwingDispatch](../../tests/fixtures/SwingDispatch.java)
+  checks callbacks and return values for panel and combo box delegates.
+* UI resources include color, font, dimension and inset constructors, icon and border delegates,
+  and empty, line, compound, matte, bevel, soft bevel, etched, stroke and titled borders.
+  The Rust painters call public AWT drawing methods on the supplied graphics.
+  [SwingBorders](../../tests/fixtures/SwingBorders.java) and
+  [SwingMatte](../../tests/fixtures/SwingMatte.java) compare pixels and insets.
+  [SwingTitle](../../tests/fixtures/SwingTitle.java) exercises six title
+  positions and nested borders. [SwingStroke](../../tests/fixtures/SwingStroke.java)
+  compares the entire image with an AWT stroke on each backend. AWT coverage
+  for fractional edges still differs across the two rasterizers.
+* `FileNameExtensionFilter` accepts directories and matches extensions using
+  the last dot of the guest file name. The [comparison](../../tests/fixtures/SwingFileFilter.java)
+  includes application-defined files and defensive copies.
 
 The compiler supplies declarations when the application has no definition of
 its own. Rust computes model transitions and remaps table cells. The Wasm
@@ -72,7 +296,7 @@ tools/low-load cargo test --offline --manifest-path crates/unjw-swing/Cargo.toml
 
 The CLI comparison uses JDK 25 to compile the local Swing sources as a
 reference and passes only application classes to unjw. It tests Java 8
-and 25, with newer selection APIs tested only on 25.
+and 25, with newer APIs such as sized file icons and selected indices tested only on 25.
 
 The inventory compiles the checkout with javac 25 and counts public and
 protected declarations by owner, name, descriptor, visibility and static
@@ -80,8 +304,11 @@ modifier. Set `UNJW_SWING_DETAILS` to a class name prefix such as
 `javax/swing/undo/` to list gaps. The counts do not measure behavior,
 inherited methods or full binary compatibility.
 
-The ignored Rust comparison test needs javac and java. It patches java.desktop
-with the model sources from this checkout and compares the output of
-OptionalSwing and SwingRange with calls to the Rust models.
+The ignored Rust comparisons require javac and java. The model comparison
+patches java.desktop with the local model sources for OptionalSwing and
+SwingRange. The component comparison uses JDK 25 to compile the full checkout
+and runs SwingDirect through the comparison-only SwingHost launcher. It checks
+button groups, accessible actions and values, styled text, positions and undo
+against the direct Rust API.
 
 See [LICENSE](LICENSE) and [additional license information](ADDITIONAL_LICENSE_INFO).

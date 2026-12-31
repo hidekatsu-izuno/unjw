@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-probes=(OpenJdkXsltIssues XmlStylesheetAccessProbe XmlStylesheetModulesProbe XmlStylesheetDocumentProbe XmlDocumentSetProbe XmlImportProbe XmlLiteralStylesheetProbe XmlTransformAdaptersProbe XmlTransformStaxProbe XmlStylesheetProbe)
+probes=(OpenJdkXsltIssues XmlStylesheetAccessProbe XmlStylesheetModulesProbe XmlStylesheetDocumentProbe XmlDocumentSetProbe XmlImportProbe XmlLiteralStylesheetProbe XmlTransformAdaptersProbe XmlTransformStaxProbe XmlStylesheetProbe XmlNumberWidthProbe)
 mkdir "$work/data"
 cat > "$work/data/part.xsl" <<'XML'
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">

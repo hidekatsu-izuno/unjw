@@ -2252,6 +2252,11 @@ impl<R: Read + Seek> Classes<R> {
             });
             self.defined_types.insert(self.count());
         }
+        // Swing siblings can have identical field layouts but distinct virtual methods.
+        #[cfg(feature = "swing")]
+        if linked.is_none() && archive.is_none() && file.swing_binding() {
+            self.define_nominal_type_marker(&file.name);
+        }
         let class = self.count();
         inherited.extend(conditional.into_iter().map(|dependency| (class, dependency)));
         if !inherited.is_empty() {

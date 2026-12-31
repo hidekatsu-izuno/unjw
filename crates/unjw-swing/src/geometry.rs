@@ -41,6 +41,18 @@ impl Rectangle {
             r
         }
     }
+    /// Component bounds in child-to-parent order, stopping before a Window
+    /// or Applet. The root's position does not affect its own local clip.
+    pub fn visible_in_hierarchy(path: &[Self]) -> Option<Self> {
+        let (root, children) = path.split_last()?;
+        let mut clip = Self::new(0, 0, root.width, root.height);
+        for child in children.iter().rev() {
+            clip.x = clip.x.wrapping_sub(child.x);
+            clip.y = clip.y.wrapping_sub(child.y);
+            clip = clip.intersection(Self::new(0, 0, child.width, child.height));
+        }
+        Some(clip)
+    }
     pub fn union(self, b: Self) -> Self {
         Self::edges(
             self.x.min(b.x),

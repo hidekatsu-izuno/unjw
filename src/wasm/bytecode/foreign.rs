@@ -189,6 +189,8 @@ impl Class {
                 PAYLOAD,      // pending cleanups
                 PAYLOAD,      // first confined cleanup
                 ValType::I32, // first confined resource already registered
+                #[cfg(feature = "native-access")]
+                PAYLOAD, // defining loader retained by a loader lookup and its symbols
             ],
             ArenaImpl | AutoCleanup => &[PAYLOAD],
             SliceAllocator => &[PAYLOAD, ValType::I64],

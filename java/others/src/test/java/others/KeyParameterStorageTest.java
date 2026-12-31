@@ -4,6 +4,9 @@ package others;
 
 import java.math.BigInteger;
 import java.security.spec.*;
+import java.security.interfaces.RSAMultiPrimePrivateCrtKey;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
 import javax.crypto.spec.*;
 import org.junit.jupiter.api.Test;
 import static java.math.BigInteger.*;
@@ -146,5 +149,50 @@ class KeyParameterStorageTest {
         assertEquals("AES", key.getAlgorithm());
         assertEquals("RAW", key.getFormat());
         assertThrows(java.security.InvalidKeyException.class, () -> new DESKeySpec(new byte[7]));
+    }
+
+    // A metadata-only view over the ordering markers above. It cannot export or sign.
+    record Components(RSAMultiPrimePrivateCrtKeySpec spec) implements RSAMultiPrimePrivateCrtKey {
+        public String getAlgorithm() { return "RSA"; }
+        public String getFormat() { return null; }
+        public byte[] getEncoded() { return null; }
+        public BigInteger getModulus() { return spec.getModulus(); }
+        public BigInteger getPublicExponent() { return spec.getPublicExponent(); }
+        public BigInteger getPrivateExponent() { return spec.getPrivateExponent(); }
+        public BigInteger getPrimeP() { return spec.getPrimeP(); }
+        public BigInteger getPrimeQ() { return spec.getPrimeQ(); }
+        public BigInteger getPrimeExponentP() { return spec.getPrimeExponentP(); }
+        public BigInteger getPrimeExponentQ() { return spec.getPrimeExponentQ(); }
+        public BigInteger getCrtCoefficient() { return spec.getCrtCoefficient(); }
+        public RSAOtherPrimeInfo[] getOtherPrimeInfo() { return spec.getOtherPrimeInfo(); }
+        public AlgorithmParameterSpec getParams() { return spec.getParams(); }
+    }
+
+    @Test void componentViewRetainsOrderingAndCopiesAdditionalMetadata() {
+        var extra = new RSAOtherPrimeInfo(TEN, b, c);
+        var options = new PSSParameterSpec(32);
+        var spec = new RSAMultiPrimePrivateCrtKeySpec(ONE, TWO, a, b, c, d, e, f,
+                new RSAOtherPrimeInfo[]{extra}, options);
+        RSAMultiPrimePrivateCrtKey key = new Components(spec);
+        var view = (RSAPrivateKey) key;
+        assertSame(options, view.getParams());
+        assertEquals(TWO, key.getPublicExponent());
+        assertEquals(b, key.getPrimeP());
+        assertEquals(c, key.getPrimeQ());
+        assertEquals(d, key.getPrimeExponentP());
+        assertEquals(e, key.getPrimeExponentQ());
+        assertEquals(f, key.getCrtCoefficient());
+        key.getOtherPrimeInfo()[0] = null;
+        assertSame(extra, key.getOtherPrimeInfo()[0]);
+    }
+
+    @Test void providerPublicKeyRetainsTheConfiguredSignatureParameters() throws Exception {
+        var spec = new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1);
+        var generator = java.security.KeyPairGenerator.getInstance("RSASSA-PSS");
+        generator.initialize(new RSAKeyGenParameterSpec(2048, RSAKeyGenParameterSpec.F4, spec));
+        RSAPublicKey key = (RSAPublicKey) generator.generateKeyPair().getPublic();
+        var parameters = assertInstanceOf(PSSParameterSpec.class, key.getParams());
+        assertEquals("SHA-256", parameters.getDigestAlgorithm());
+        assertEquals(32, parameters.getSaltLength());
     }
 }

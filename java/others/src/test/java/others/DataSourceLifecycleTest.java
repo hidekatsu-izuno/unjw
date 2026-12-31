@@ -153,4 +153,28 @@ class DataSourceLifecycleTest {
             explicit.close();
         }
     }
+
+    @Test void preparedBranchCommitsOnceAndMismatchedBranchCannotPrepare() throws Exception {
+        XAConnection xa = source().getXAConnection();
+        try (var connection = xa.getConnection(); var statement = connection.createStatement()) {
+            var manager = xa.getXAResource();
+            statement.execute("create table batch(id integer)");
+            var branch = new Transaction(3);
+            manager.start(branch, XAResource.TMNOFLAGS);
+            statement.executeUpdate("insert into batch values (7)");
+            manager.end(branch, XAResource.TMSUCCESS);
+            var error = assertThrows(XAException.class, () -> manager.prepare(new Transaction(4)));
+            assertEquals(XAException.XAER_INVAL, error.errorCode);
+            assertEquals(XAResource.XA_OK, manager.prepare(branch));
+            manager.commit(branch, false);
+            manager.forget(branch);
+            try (var rows = statement.executeQuery("select id from batch")) {
+                assertTrue(rows.next());
+                assertEquals(7, rows.getInt(1));
+                assertFalse(rows.next());
+            }
+        } finally {
+            xa.close();
+        }
+    }
 }

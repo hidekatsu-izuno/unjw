@@ -8,7 +8,7 @@ if (( $# == 0 )); then
         JmxMonitorFieldsProbe StaxNamedFactoryProbe XmlFactoryErrorsProbe XmlDsigFactoryProbe CertificateGapsProbe \
         DsaParametersProbe DhParametersProbe CrlCriteriaProbe KeyStoreFileProbe ParameterServiceProbe DigestOutputStreamProbe SecurityValuesProbe KeyStoreEntriesProbe KeyProviderProbe \
         SecurityProvidersProbe SecurityCausesProbe SecuritySpecsProbe CertificateCriteriaProbe \
-        MinimalStageProbe ConcurrentKeySetProbe ConcurrentListSetViewsProbe ExecutorAdaptersProbe PerTaskExecutorProbe ForkPoolExtensionsProbe ForkPoolTimeoutProbe \
+        MinimalStageProbe ConcurrentKeySetProbe ConcurrentListSetViewsProbe ExecutorAdaptersProbe PerTaskExecutorProbe ForkPoolExtensionsProbe ForkPoolTimeoutProbe ForkCompensationProbe ForkBulkInterruptProbe ForkPressureProbe ForkCancelDrainProbe \
         BlockingDequeContractProbe ThreadRandomStreamsProbe ConcurrentMapRangeProbe ConcurrentQueueBulkProbe \
         SqlDiagnosticsProbe LinkedTransferQueueProbe TransferIteratorProbe SubmissionPublisherProbe SwitchBootstrapProbe BufferPoolProbe ReflectDeclarationsProbe StringConcatFactoryProbe ModuleCompositionProbe ModuleTextProbe ModuleBindProbe ModuleExportsProbe ModuleLayerProbe \
         ModuleControllerProbe LockConditionsProbe LoggingManagerProbe LoggingHandlersProbe LoggingDestinationProbe \

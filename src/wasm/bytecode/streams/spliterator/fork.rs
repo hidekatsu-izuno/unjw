@@ -281,7 +281,14 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
     code.extend(write(stream, 0, REMAINING, W::LocalGet(LONG)));
     code.extend([W::Br(2), W::End]);
     code.extend(write(stream, 0, REMAINING, W::I64Const(0)));
-    pipeline::fork_stage(stream, PREFIX, STAGE, W::LocalGet(LONG), &mut code);
+    pipeline::fork_stage(
+        stream,
+        PREFIX,
+        STAGE,
+        W::LocalGet(LONG),
+        W::RefNull(NULL_REF),
+        &mut code,
+    );
     code.extend([W::Return, W::End]);
 
     // If the limit falls in the prefix, keep splitting that prefix
@@ -302,7 +309,14 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
         W::LocalSet(LONG),
     ]);
     code.extend(write(stream, 0, REMAINING, W::LocalGet(LONG)));
-    pipeline::fork_stage(stream, PREFIX, STAGE, W::LocalGet(HALF), &mut code);
+    pipeline::fork_stage(
+        stream,
+        PREFIX,
+        STAGE,
+        W::LocalGet(HALF),
+        W::RefNull(NULL_REF),
+        &mut code,
+    );
     code.extend([W::Return, W::End, W::End]);
 
     unordered::check_split(stream, STAGE, linker, &mut code)?;
@@ -323,6 +337,15 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
             Stage::DoubleDistinct,
             Stage::DistinctPass,
             Stage::PrimitiveDistinctPass,
+            // Split the input before invoking any one-to-many mapper.
+            Stage::FlatMap,
+            Stage::IntFlatMap,
+            Stage::LongFlatMap,
+            Stage::DoubleFlatMap,
+            Stage::FlatMapToInt,
+            Stage::FlatMapToLong,
+            Stage::FlatMapToDouble,
+            Stage::LongMapMulti,
             Stage::Filter,
             Stage::Map,
             Stage::Peek,
@@ -369,7 +392,27 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
-    pipeline::fork_stage(stream, PREFIX, STAGE, W::I64Const(0), &mut code);
+    // A prefix owns its nested iterator and output buffer. Java 8 can
+    // split after traversal starts, leaving a partially consumed child
+    // on the suffix. Only unordered while stages share cancellation.
+    let storage = if linker.classes.target_release() >= 11 {
+        code.extend([
+            W::LocalGet(STAGE),
+            W::I32Const(Stage::SharedTakeWhile as i32),
+            W::I32Eq,
+            W::LocalGet(STAGE),
+            W::I32Const(Stage::SharedDropWhile as i32),
+            W::I32Eq,
+            W::I32Or,
+            W::If(BlockType::Result(PAYLOAD)),
+        ]);
+        code.extend(field(stream, 0, pipeline::STORAGE));
+        code.extend([W::Else, W::RefNull(NULL_REF), W::End, W::LocalSet(ADAPTER)]);
+        W::LocalGet(ADAPTER)
+    } else {
+        W::RefNull(NULL_REF)
+    };
+    pipeline::fork_stage(stream, PREFIX, STAGE, W::I64Const(0), storage, &mut code);
     code.extend([W::Return, W::End, W::RefNull(NULL_REF)]);
     Ok((
         code,

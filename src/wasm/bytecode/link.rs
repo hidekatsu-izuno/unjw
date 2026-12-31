@@ -256,6 +256,8 @@ enum Task {
     CharBuffer(super::nio::char_buffer::Helper),
     FillInputBuffer,
     Import(Import),
+    SignalHost(crate::wasm::signals::Host),
+    SignalPoll,
     Start(u32),
     LauncherSetup(Option<command::Agent>, u32),
     Main(Launch),
@@ -313,8 +315,15 @@ enum Task {
     ),
     ArchiveCodeSigners(super::security_domain::SignerChains),
     Loader(u8),
-    LoaderParallelStatus,
     LoaderRegisterParallel(u32),
+    #[cfg(feature = "native-access")]
+    NativeLoad(bool, bool),
+    #[cfg(feature = "native-access")]
+    NativeLoaderId,
+    #[cfg(feature = "native-access")]
+    CheckNativeAccess,
+    #[cfg(feature = "native-access")]
+    NativeLoaderLookup,
     LoaderRecordInitiation,
     NamedModule(NamedModule),
     ArchiveModule(usize),
@@ -523,6 +532,7 @@ enum Task {
     DequeHelper(collections::DequeHelper),
     StreamHelper(streams::Helper),
     MapHelper(collections::map::Helper),
+    MapReservation(collections::map::Reservation),
     EnumMapNull,
     BundleRequest(bundles::Scope, bundles::Request),
     ClearBundleEntries(Option<bundles::Scope>),
@@ -715,7 +725,6 @@ pub(super) struct Linker<R> {
     pub(super) headless_events: Option<super::desktop::widgets::HeadlessEvents>,
     command_status: Option<u32>,
     dynamic_arrays: Option<DynamicArrays>,
-    loader_parallel_flags: BTreeMap<u32, u32>,
     known_levels: Option<u32>,
     logging_registry: Option<super::logging::jul::logger::Registry>,
     system_policy: Option<u32>,
@@ -755,6 +764,7 @@ pub(super) struct Linker<R> {
     agent_verification_loads: BTreeMap<u32, Vec<u32>>,
     pub(super) agent_classes: Option<super::language::instrumentation::loaded::Registry>,
     pub(super) signal_handlers: Option<u32>,
+    pub(super) signal_countdown: Option<u32>,
     pub(super) form_encoding: Option<u32>,
     jdbc_settings: Option<super::sql::manager::Settings>,
     proxy_default: Option<(u32, u32)>,
@@ -973,7 +983,6 @@ impl<R: Read + Seek> Linker<R> {
             headless_events: None,
             command_status: None,
             dynamic_arrays: None,
-            loader_parallel_flags: BTreeMap::new(),
             known_levels: None,
             logging_registry: None,
             system_policy: None,
@@ -1013,6 +1022,7 @@ impl<R: Read + Seek> Linker<R> {
             agent_verification_loads: BTreeMap::new(),
             agent_classes: None,
             signal_handlers: None,
+            signal_countdown: None,
             form_encoding: None,
             jdbc_settings: None,
             proxy_default: None,
@@ -1565,6 +1575,22 @@ impl<R: Read + Seek> Linker<R> {
         self.request(Task::RuntimeVersion)
     }
 
+    pub(super) fn signal_host(&mut self, op: crate::wasm::signals::Host) -> u32 {
+        self.request(Task::SignalHost(op))
+    }
+
+    pub(super) fn enable_signal_poll(&mut self) {
+        if self.signal_countdown.is_none() {
+            self.signal_countdown = Some(self.builtin_global("sun/misc/Signal/countdown", Value::Int));
+        }
+        self.request(Task::SignalPoll);
+        self.signal_host(crate::wasm::signals::Host::LimitWait);
+    }
+
+    pub(super) fn signal_poll(&self) -> Option<u32> {
+        self.indices.get(&Task::SignalPoll).copied()
+    }
+
     pub fn import(&mut self, import: Import) -> u32 {
         self.request(Task::Import(import))
     }
@@ -1949,6 +1975,10 @@ impl<R: Read + Seek> Linker<R> {
 
     pub fn stream_helper(&mut self, helper: streams::Helper) -> u32 {
         self.request(Task::StreamHelper(helper))
+    }
+
+    pub fn map_reservation(&mut self, op: collections::map::Reservation) -> u32 {
+        self.request(Task::MapReservation(op))
     }
 
     pub fn map_helper(&mut self, helper: collections::map::Helper) -> u32 {
@@ -3727,18 +3757,24 @@ impl<R: Read + Seek> Linker<R> {
         }))
     }
 
-    pub fn loader_parallel_flag(&mut self, class: u32) -> u32 {
-        if let Some(&flag) = self.loader_parallel_flags.get(&class) {
-            return flag;
-        }
-        let flag = self.global(Value::Int);
-        self.loader_parallel_flags.insert(class, flag);
-        flag
+    #[cfg(feature = "native-access")]
+    pub(super) fn native_load(&mut self, system: bool, named: bool) -> u32 {
+        self.request(Task::NativeLoad(system, named))
     }
 
-    pub fn loader_parallel_status(&mut self) -> u32 {
-        self.builtin_instance(Builtin::Class);
-        self.request(Task::LoaderParallelStatus)
+    #[cfg(feature = "native-access")]
+    pub(super) fn check_native_access(&mut self) -> u32 {
+        self.request(Task::CheckNativeAccess)
+    }
+
+    #[cfg(feature = "native-access")]
+    pub(super) fn native_loader_id(&mut self) -> u32 {
+        self.request(Task::NativeLoaderId)
+    }
+
+    #[cfg(feature = "native-access")]
+    pub(super) fn native_loader_lookup(&mut self) -> u32 {
+        self.request(Task::NativeLoaderLookup)
     }
 
     fn loader_register_parallel(&mut self, caller: u32) -> u32 {
@@ -4118,7 +4154,7 @@ impl<R: Read + Seek> Linker<R> {
 
     pub(super) fn reflect_caller_target(&mut self, member: &Member, caller: u32) -> Result<u32> {
         #[cfg(feature = "native-access")]
-        if super::native_access::is_restricted(&member.reference) {
+        if super::native_access::needs_caller(&member.reference) {
             return Ok(self.reflect_target(member));
         }
         Ok(if resource::lookup::is_caller_for_name(&member.reference) {
@@ -5047,6 +5083,7 @@ impl<R: Read + Seek> Linker<R> {
             .file(class)
             .is_some_and(|file| file.record_components().is_some());
         let kind = (i32::from(self.proxies.lambda(class).is_some()) * dynamic_class::LAMBDA_CLASS_KIND)
+            | resource::parallel::builtin_kind(self.classes.builtin(class))
             | (i32::from(record) * resource::class_type::RECORD)
             | (i32::from(self.classes.is_sealed(class)) * resource::class_type::SEALED)
             | (i32::from(self.classes.is_linked_proxy(class)) * dynamic_class::PROXY_CLASS_KIND);
@@ -11775,6 +11812,7 @@ impl<R: Read + Seek> Linker<R> {
                                 | concurrent::Class::LoaderRunnable
                                 | concurrent::Class::Pool(
                                     concurrent::thread_pool::Kind::Worker
+                                        | concurrent::thread_pool::Kind::PerTaskRunner
                                         | concurrent::thread_pool::Kind::ScheduledTask
                                 )
                         )
@@ -12406,6 +12444,7 @@ enum Definition {
     },
     BeginShutdown,
     MonitorContention(u32),
+    MapReservation(collections::map::ReservationBody),
     ArrayClass(resource::lookup::ArrayClass),
     ShallowSize,
     InitializeMirror(Signature),
@@ -12444,7 +12483,6 @@ enum Definition {
     GenericDefault(Signature, reflection::metadata::Erased),
     EnclosingExecutable(reflection::enclosing::Linked),
     DefinedEnclosingExecutable(reflection::enclosing::Runtime),
-    LoaderParallelStatus,
     Reflection(Signature, Operation, Vec<W<'static>>),
     VerifyReflectClass,
     Proxy(Signature, proxy::Method, proxy::Layout, Vec<W<'static>>),
@@ -14361,6 +14399,18 @@ fn emit_with_archive<R: Read + Seek>(
                     incompatible: linker.exception(Builtin::ArrayStoreException),
                     store_check: linker.array_helper(ArrayHelper::StoreFits),
                 }),
+                Task::SignalHost(op) => {
+                    let (name, descriptor) = op.binding();
+                    Definition::VirtualImport(
+                        linker.signature(descriptor)?,
+                        crate::wasm::signals::MODULE,
+                        name.into(),
+                    )
+                }
+                Task::SignalPoll => Definition::Method(
+                    linker.signature("()V")?,
+                    super::unsupported::poll_signals(&mut linker)?,
+                ),
                 Task::Import(import) => {
                     if import == Import::BeginDefinedClass
                         && linker.classes.archive_linkage_enabled()
@@ -15391,6 +15441,8 @@ fn emit_with_archive<R: Read + Seek>(
                         W::RefNull(NULL_REF),
                         W::RefNull(NULL_REF),
                         W::RefNull(NULL_REF), // child module registry
+                        #[cfg(feature = "native-access")]
+                        W::I32Const(0), // lazy JNI namespace
                     ];
                     if loader == Builtin::BootClassLoader {
                         fields.push(W::RefNull(NULL_REF));
@@ -15432,7 +15484,35 @@ fn emit_with_archive<R: Read + Seek>(
                         resource::singleton(class, global, fields),
                     )
                 }
-                Task::LoaderParallelStatus => Definition::LoaderParallelStatus,
+                #[cfg(feature = "native-access")]
+                Task::CheckNativeAccess => Definition::Method(
+                    Signature { params: vec![Value::Ref(OBJECT); 2], result: None },
+                    super::native_access::check_caller(&mut linker)?,
+                ),
+                #[cfg(feature = "native-access")]
+                Task::NativeLoaderId => Definition::Method(
+                    Signature {
+                        params: vec![Value::Ref(OBJECT)],
+                        result: Some(Value::Int),
+                    },
+                    super::native_access::loader_id(&mut linker)?,
+                ),
+                #[cfg(feature = "native-access")]
+                Task::NativeLoaderLookup => Definition::Method(
+                    Signature {
+                        params: vec![Value::Ref(OBJECT)],
+                        result: Some(Value::Ref(OBJECT)),
+                    },
+                    super::foreign::downcall::caller_lookup(&mut linker)?,
+                ),
+                #[cfg(feature = "native-access")]
+                Task::NativeLoad(system, named) => Definition::Method(
+                    Signature {
+                        params: vec![Value::Ref(OBJECT); 2 + usize::from(!system)],
+                        result: None,
+                    },
+                    super::language::native_library::load_from(system, named, &mut linker)?,
+                ),
                 Task::LoaderRegisterParallel(caller) => Definition::Method(
                     Signature {
                         params: Vec::new(),
@@ -16314,6 +16394,9 @@ fn emit_with_archive<R: Read + Seek>(
                     let (signature, body) = helper.emit(&mut linker)?;
                     Definition::Method(signature, body)
                 }
+                Task::MapReservation(op) => Definition::MapReservation(
+                    collections::map::ReservationBody::prepare(op, &mut linker),
+                ),
                 Task::MapHelper(helper) => {
                     let (signature, body) = helper.emit(&mut linker)?;
                     Definition::Method(signature, body)
@@ -17555,13 +17638,23 @@ fn emit_with_archive<R: Read + Seek>(
     if let Some(&driver) = linker
         .indices
         .get(&Task::Thread(scheduler::Operation::Drive))
-        && linker.thread_cpu_schedule().is_some()
+        && (linker.thread_cpu_schedule().is_some() || linker.signal_poll().is_some())
     {
-        // A reflected CPU query may become reachable after the first scheduler body.
+        // A reflected CPU query or signal registration may become reachable
+        // after the first scheduler body.
         let (signature, mut body) = scheduler::Operation::Drive.emit(&mut linker)?;
         debug_assert_eq!(definitions.len(), linker.queue.len());
         body.compact();
         definitions[driver as usize] = Definition::Method(signature, body);
+    }
+
+    if linker.signal_poll().is_some()
+        && let Some(&tick) = linker.indices.get(&Task::Thread(scheduler::Operation::Tick))
+    {
+        let (signature, mut body) = scheduler::Operation::Tick.emit(&mut linker)?;
+        debug_assert_eq!(definitions.len(), linker.queue.len());
+        body.compact();
+        definitions[tick as usize] = Definition::Method(signature, body);
     }
 
     // Paint overrides may be reached after the display loop, e.g. in listeners.
@@ -18562,6 +18655,9 @@ fn emit_with_archive<R: Read + Seek>(
                     vec![W::I64Const(linker.classes.linked_class_count()), W::End],
                 ),
             ),
+            Definition::MapReservation(reservation) => reservation.emit(
+                linker.thread_globals.map(|globals| globals.current).zip(thread_tick),
+            ),
             Definition::MonitorContention(error) => {
                 let signature = Signature {
                     params: vec![Value::Ref(OBJECT)],
@@ -18954,15 +19050,6 @@ fn emit_with_archive<R: Read + Seek>(
                     Body::new([], code),
                 )
             }
-            Definition::LoaderParallelStatus => (
-                Signature {
-                    params: vec![Value::Ref(
-                        linker.classes.loaded(Builtin::Class.name()).unwrap(),
-                    )],
-                    result: Some(Value::Int),
-                },
-                resource::parallel::status(&linker.classes, &linker.loader_parallel_flags),
-            ),
             Definition::VerifyReflectClass => {
                 let mut code = Vec::new();
                 if let Some(&prepare) = linker.indices.get(&Task::CheckClassPreparation) {
@@ -19886,9 +19973,18 @@ fn emit_with_archive<R: Read + Seek>(
                     .map(str::to_owned)
                     .collect(),
             };
+            use archive_runtime::module_access::{NativeMode, NativePolicy};
+            #[cfg(not(feature = "native-access"))]
+            let mode = NativeMode::default();
+            #[cfg(feature = "native-access")]
+            let mode = match linker.classes.illegal_native_access() {
+                "deny" => NativeMode::Deny,
+                "allow" => NativeMode::Allow,
+                _ => NativeMode::Warn,
+            };
             module.section(&CustomSection {
                 name: archive_runtime::module_access::NATIVE_SECTION.into(),
-                data: serde_json::to_vec(&grants)?.into(),
+                data: serde_json::to_vec(&NativePolicy { grants, mode })?.into(),
             });
         }
     }

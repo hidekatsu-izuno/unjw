@@ -47,6 +47,10 @@ pub(super) enum Class {
     ElementSpec,
     ValueSpec,
     WbmpFormat,
+    BmpFormat,
+    GifImageFormat,
+    GifStreamFormat,
+    PngFormat,
 }
 impl Class {
     pub(super) const ALL: &[Self] = &[
@@ -63,6 +67,10 @@ impl Class {
         ElementSpec,
         ValueSpec,
         WbmpFormat,
+        BmpFormat,
+        GifImageFormat,
+        GifStreamFormat,
+        PngFormat,
     ];
     pub(super) fn name(self) -> &'static str {
         match self {
@@ -75,6 +83,10 @@ impl Class {
             Attr => "javax/imageio/metadata/IIOAttr",
             NodeList => "javax/imageio/metadata/IIONodeList",
             Attributes => "javax/imageio/metadata/IIONamedNodeMap",
+            PngFormat => "com/sun/imageio/plugins/png/PNGMetadataFormat",
+            GifImageFormat => "com/sun/imageio/plugins/gif/GIFImageMetadataFormat",
+            GifStreamFormat => "com/sun/imageio/plugins/gif/GIFStreamMetadataFormat",
+            BmpFormat => "com/sun/imageio/plugins/bmp/BMPMetadataFormat",
             WbmpFormat => "com/sun/imageio/plugins/wbmp/WBMPMetadataFormat",
             Standard => "com/sun/imageio/plugins/common/StandardMetadataFormat",
             ElementSpec => "unjw/internal/ImageElementSpec",
@@ -88,7 +100,8 @@ impl Class {
         match self {
             Metadata | FormatImpl => PUBLIC | ABSTRACT,
             Controller | Format => PUBLIC | ABSTRACT | INTERFACE,
-            InvalidTree | Node | WbmpFormat => PUBLIC,
+            InvalidTree | Node | WbmpFormat | BmpFormat | GifImageFormat | GifStreamFormat
+            | PngFormat => PUBLIC,
             _ => FINAL,
         }
     }
@@ -96,7 +109,9 @@ impl Class {
         match self {
             InvalidTree => Builtin::Desktop(desktop::Class::ImageIoException),
             Attr => B(Node),
-            Standard | WbmpFormat => B(FormatImpl),
+            Standard | WbmpFormat | BmpFormat | GifImageFormat | GifStreamFormat | PngFormat => {
+                B(FormatImpl)
+            }
             _ => Builtin::Object,
         }
     }
@@ -188,7 +203,8 @@ impl Method {
             }
             Metadata | InvalidTree => metadata::emit(self, class, l, &mut code)?,
             Node | Attr | Attributes | NodeList => node::emit(self, class, l, &mut code)?,
-            FormatImpl | Standard | WbmpFormat => format::emit(self, class, l, &mut code)?,
+            FormatImpl | Standard | WbmpFormat | BmpFormat | GifImageFormat | GifStreamFormat
+            | PngFormat => format::emit(self, class, l, &mut code)?,
             _ => unreachable!(),
         };
         code.push(W::End);
@@ -252,5 +268,48 @@ fn to_strings<T: Read + Seek>(l: &mut Linker<T>, c: &mut Code) -> Result<()> {
             l,
         )?,
     ]);
+    Ok(())
+}
+
+const NATIVE_FORMATS: &[(&str, Class)] = &[
+    ("javax_imageio_wbmp_1.0", WbmpFormat),
+    ("javax_imageio_bmp_1.0", BmpFormat),
+    ("javax_imageio_gif_image_1.0", GifImageFormat),
+    ("javax_imageio_gif_stream_1.0", GifStreamFormat),
+    ("javax_imageio_png_1.0", PngFormat),
+];
+
+pub(super) fn native_class<T: Read + Seek>(name: &str, l: &mut Linker<T>) -> W<'static> {
+    NATIVE_FORMATS
+        .iter()
+        .find(|(root, _)| *root == name)
+        .map_or(NIL, |(_, kind)| lit(&kind.name().replace('/', "."), l))
+}
+
+// SPI providers and IIOMetadata must return the same per-format singleton.
+// Test the constant as receiver since a provider may have no native class.
+pub(super) fn native_format<T: Read + Seek>(
+    class: u32,
+    l: &mut Linker<T>,
+    c: &mut Code,
+    load_name: impl Fn(&mut Code),
+) -> Result<()> {
+    for &(_, kind) in NATIVE_FORMATS {
+        c.push(lit(&kind.name().replace('/', "."), l));
+        load_name(c);
+        c.extend([
+            W::Call(l.string_equals()),
+            W::If(E),
+            W::Call(static_call(
+                class,
+                B(kind),
+                "getInstance",
+                "()Ljavax/imageio/metadata/IIOMetadataFormat;",
+                l,
+            )?),
+            W::Return,
+            W::End,
+        ]);
+    }
     Ok(())
 }

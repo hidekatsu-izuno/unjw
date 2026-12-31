@@ -51,10 +51,10 @@ public class ValidationMappingMessagePolicyProbe {
     public static void main(String[] args) {
         if (args.length != 0) {
             // The operator and operand are supplied after conversion.
-            String unknown = "${validatedValue " + args[0] + "}";
-            try (var f = factory(unknown + "/{value}/${ validatedValue }")) {
-                String actual = message(f.getValidator(), 1);
-                if (!(unknown + "/3/1").equals(actual)) throw new AssertionError(actual);
+            try (var f = factory(args[0])) {
+                Validator validator = f.getValidator();
+                System.out.println(message(validator, 1));
+                System.out.println(message(validator, Long.MIN_VALUE));
             }
             return;
         }

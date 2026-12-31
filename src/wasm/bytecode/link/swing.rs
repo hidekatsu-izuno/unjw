@@ -3,24 +3,67 @@
 use super::super::documents::{cast, field, nonnull, throw};
 use super::*;
 use W::*;
+mod accessible;
+mod action;
+mod ancestor;
+mod basic_label;
+mod basic_menu;
+mod bounds;
 mod button;
+mod button_action;
 mod component;
+mod component_events;
+mod component_paint;
+mod editor;
+mod event_dispatch;
+mod keyboard;
+mod label_keys;
+mod label_layout;
+mod layers;
+mod layout;
+mod maps;
+mod root;
 use crate::java::classfile::swing::button::*;
 use crate::java::classfile::swing::component::ABSTRACT_BUTTON;
+mod colorchooser;
 mod column;
+mod combo;
+mod constraints;
 mod events;
+mod filechooser;
 mod filter;
+mod formatter;
 mod frame;
 mod geometry;
+mod group_layout;
+mod hierarchy;
+mod icon;
+mod jlist;
 mod laf;
 mod list;
+mod list_access;
+mod list_ui;
 mod menu;
+mod menu_access;
+mod menu_item;
 mod path;
+mod popup_menu;
+mod range_controls;
+mod renderer;
+mod repaint;
 mod resources;
 mod rows;
+mod scroll;
+mod scroll_ui;
 mod sorter;
+mod spinner;
+mod spring;
+mod spring_layout;
+mod style;
+mod submenu;
 mod text;
 mod tree_selection;
+mod viewport;
 use crate::java::classfile::swing::undo::*;
 mod tree_events;
 use crate::java::classfile::swing::path::{
@@ -73,6 +116,231 @@ fn slot<R: Read + Seek>(
     .index)
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    {
+        use crate::java::classfile::swing::editor::{EDITOR_BASE, UNSUPPORTED};
+        if matches!(m.class.as_str(), EDITOR_BASE | UNSUPPORTED) {
+            return editor::bind(l, class, m);
+        }
+        use crate::java::classfile::swing::menu::{POPUP_BRIDGE, POPUP_PUBLIC};
+        use crate::java::classfile::swing::{
+            component::POPUP_MENU,
+            menu::{MENU_CHANGE, SUBMENU},
+        };
+        if m.class == POPUP_MENU && m.name.ends_with("DefaultLightWeightPopupEnabled") {
+            return popup_menu::bind(l, class, m);
+        }
+        if m.class == POPUP_MENU
+            && POPUP_PUBLIC
+                .iter()
+                .chain(POPUP_BRIDGE)
+                .any(|(k, d)| *k == m.name && *d == m.descriptor)
+        {
+            return popup_menu::bind(l, class, m);
+        }
+        if matches!(m.class.as_str(), SUBMENU | POPUP_MENU)
+            && (m.name == "processFocusEvent"
+                || (m.name == "processKeyEvent" && m.descriptor == "(Ljava/awt/event/KeyEvent;)V"))
+        {
+            return menu::component_event(l, class, m);
+        }
+        use crate::java::classfile::swing::menu::{
+            ACTION_MENU_ITEM, ACTION_POPUP_ITEM, WIN_LISTENER,
+        };
+        if matches!(
+            m.class.as_str(),
+            ACTION_MENU_ITEM | ACTION_POPUP_ITEM | WIN_LISTENER
+        ) || (matches!(m.class.as_str(), SUBMENU | POPUP_MENU)
+            && matches!(
+                m.name.as_str(),
+                "createActionComponent" | "createActionChangeListener"
+            ))
+            || (m.class == SUBMENU
+                && m.name == "add"
+                && m.descriptor == crate::java::classfile::swing::menu::ACTION_FACTORY)
+        {
+            return submenu::factory(l, class, m);
+        }
+        if m.class == MENU_CHANGE {
+            return submenu::changed(l, class, m);
+        }
+        if matches!(m.class.as_str(), SUBMENU | POPUP_MENU)
+            && m.name != "createWinListener"
+            && (matches!(m.name.as_str(), "processMenuKeyEvent" | "processKeyEvent")
+                || m.name.starts_with("fire")
+                || m.name.ends_with("Listener")
+                || m.name.ends_with("Listeners"))
+        {
+            let mut c = vec![];
+            nonnull(0, l, &mut c);
+            return menu_item::bind(l, class, m, c);
+        }
+    }
+    if m.class == crate::java::classfile::swing::menu::SUBMENU && m.name != "getAccessibleContext" {
+        if m.name == "doClick" {
+            return menu_access::bind(l, class, m, &m.class);
+        }
+        return submenu::bind(l, class, m);
+    }
+    use crate::java::classfile::swing::repaint::{COMPONENT_METHODS, MANAGER, TASK};
+    use crate::java::classfile::swing::{ACTION_API, SYNTH_ICON};
+    if matches!(m.class.as_str(), MANAGER | TASK)
+        || (m.class == crate::java::classfile::swing::component::COMPONENT
+            && COMPONENT_METHODS
+                .iter()
+                .any(|&(name, desc)| name == m.name && desc == m.descriptor))
+    {
+        return repaint::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::component_events::NOTIFIER {
+        return ancestor::bind(l, class, m);
+    }
+    if m.name == "toString" && matches!(m.class.as_str(), DATA | SELECTION_EVENT | TREE_EVENT) {
+        return event_string(l, class, m);
+    }
+    {
+        use crate::java::classfile::swing::{
+            UTILITIES,
+            component::{COMPONENT, POPUP_MENU, PUSH},
+            root::{MENU, ROOT, ROOT_LAYOUT},
+        };
+        if (matches!(m.class.as_str(), ROOT | ROOT_LAYOUT | MENU)
+            && m.name != "getAccessibleContext")
+            || (m.class == POPUP_MENU
+                && matches!(
+                    m.name.as_str(),
+                    "getSelectionModel"
+                        | "setSelectionModel"
+                        | "getComponentIndex"
+                        | "getComponentAtIndex"
+                        | "setSelected"
+                        | "add"
+                        | "insert"
+                        | "remove"
+                        | "addSeparator"
+                        | "getSubElements"
+                        | "getMargin"
+                        | "setPopupSize"
+                        | "processMouseEvent"
+                        | "paintBorder"
+                ))
+            || (m.class == PUSH && matches!(m.name.as_str(), "isDefaultButton" | "removeNotify"))
+            || (matches!(m.class.as_str(), UTILITIES | COMPONENT) && m.name == "getRootPane")
+        {
+            return root::bind(l, class, m);
+        }
+    }
+    if m.class == crate::java::classfile::swing::component::COMPONENT
+        && (m.name == "isLightweightComponent"
+            || crate::java::classfile::swing::bounds::METHODS
+                .iter()
+                .any(|(key, desc)| *key == m.name && *desc == m.descriptor))
+    {
+        return bounds::bind(l, class, m);
+    }
+    {
+        use crate::java::classfile::swing::jlist;
+        if m.class == jlist::CHILD || (m.class == jlist::ACCESS && m.name != "getAccessibleRole") {
+            return list_access::bind(l, class, m);
+        }
+    }
+    if crate::java::classfile::swing::accessible::binding(&m.class)
+        || (m.name == "getAccessibleContext"
+            && crate::java::classfile::swing::accessible::BINDINGS
+                .iter()
+                .any(|(o, _, _)| *o == m.class))
+    {
+        return accessible::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::renderer::PANE
+        || (m.class == crate::java::classfile::swing::UTILITIES && m.name == "paintComponent")
+    {
+        return renderer::bind(l, class, m);
+    }
+    // Default interface calls must dispatch to application overrides, including
+    // overrides of the no-argument Icon methods in a SynthIcon implementation.
+    if m.class == crate::java::classfile::swing::UTILITIES {
+        if matches!(m.name.as_str(), "processKeyBindings" | "isSwingComponent") {
+            return keyboard::route(l, class, m);
+        }
+        use crate::java::classfile::swing::maps::{UI_METHODS, UI_TESTS};
+        if UI_METHODS
+            .iter()
+            .chain(UI_TESTS.iter())
+            .any(|(key, _)| m.name == *key)
+        {
+            return maps::ui(l, class, m);
+        }
+    }
+    if m.class == crate::java::classfile::swing::keyboard::STANDIN {
+        return keyboard::standin(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::UTILITIES
+        && (m.name == "notifyAction"
+            || crate::java::classfile::swing::keyboard::CALLBACKS
+                .iter()
+                .any(|(key, _)| m.name == *key))
+    {
+        return keyboard::notification(l, class, m);
+    }
+    if let Some(owner) = crate::java::classfile::swing::maps::base(&m.class) {
+        return maps::bind(l, class, m, owner);
+    }
+    if m.class == crate::java::classfile::swing::action::STROKE {
+        return action::stroke(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::action::ACTION {
+        return action::bind(l, class, m);
+    }
+    if matches!(m.class.as_str(), ACTION_API | SYNTH_ICON) {
+        let mut c = vec![];
+        nonnull(0, l, &mut c);
+        let mut callback = |name: &str, desc: &str| -> Result<_> {
+            Ok(Call(
+                l.virtual_call(class, &method(&m.class, name, desc), true)?
+                    .0,
+            ))
+        };
+        c.push(LocalGet(0));
+        match m.name.as_str() {
+            "accept" => c.push(callback("isEnabled", "()Z")?),
+            "getIconWidth" | "getIconHeight" => c.extend([
+                RefNull(NULL_REF),
+                callback(&m.name, "(Ljavax/swing/plaf/synth/SynthContext;)I")?,
+            ]),
+            "paintIcon" => c.extend([
+                RefNull(NULL_REF),
+                LocalGet(2),
+                LocalGet(3),
+                LocalGet(4),
+                LocalGet(0),
+                callback("getIconWidth", "()I")?,
+                LocalGet(0),
+                callback("getIconHeight", "()I")?,
+                callback(
+                    "paintIcon",
+                    "(Ljavax/swing/plaf/synth/SynthContext;Ljava/awt/Graphics;IIII)V",
+                )?,
+            ]),
+            _ => bail!("unsupported Swing callback {m:?}"),
+        }
+        c.push(End);
+        return Ok(Body::new([], c));
+    }
+    if crate::java::classfile::swing::range_controls::binding(&m.class) {
+        if matches!(
+            m.name.as_str(),
+            "addChangeListener"
+                | "removeChangeListener"
+                | "getChangeListeners"
+                | "fireStateChanged"
+        ) {
+            return spinner::bind(l, class, m);
+        }
+        return range_controls::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::spinner::binding(&m.class) {
+        return spinner::bind(l, class, m);
+    }
     if crate::java::classfile::swing::rows::binding(&m.class) {
         return rows::bind(l, class, m);
     }
@@ -81,6 +349,18 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     }
     if m.class == crate::java::classfile::swing::tree_selection::CHOICE {
         return tree_selection::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::formatter::binding(&m.class) {
+        return formatter::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::colorchooser::binding(&m.class) {
+        return colorchooser::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::icon::binding(&m.class) {
+        return icon::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::filechooser::binding(&m.class) {
+        return filechooser::bind(l, class, m);
     }
     if crate::java::classfile::swing::filter::binding(&m.class) {
         return filter::bind(l, class, m);
@@ -117,6 +397,25 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if crate::java::classfile::swing::events::binding(&m.class) {
         return events::bind(l, class, m);
     }
+    if m.class == crate::java::classfile::swing::combo::RELAY
+        || m.class == crate::java::classfile::swing::component::FIELD_RELAY
+        || (matches!(
+            m.class.as_str(),
+            crate::java::classfile::swing::combo::BOX | crate::java::classfile::swing::text::INPUT
+        ) && matches!(
+            m.name.as_str(),
+            "setAction"
+                | "getAction"
+                | "createActionPropertyChangeListener"
+                | "configurePropertiesFromAction"
+                | "actionPropertyChanged"
+                | "removeActionListener"
+        ))
+    {
+        let mut code = vec![];
+        nonnull(0, l, &mut code);
+        return button_action::bind(l, class, m, code);
+    }
     if crate::java::classfile::swing::undo::binding(&m.class)
         || crate::java::classfile::swing::text::binding(&m.class)
     {
@@ -127,22 +426,122 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         return text::bind(l, class, m);
     }
+    {
+        use crate::java::classfile::swing::scroll::{BASIC, HANDLER};
+        if m.class == HANDLER
+            || (m.class == BASIC && !matches!(m.name.as_str(), "<init>" | "createUI"))
+        {
+            return scroll_ui::bind(l, class, m);
+        }
+    }
+    {
+        use crate::java::classfile::swing::combo as cb;
+        if cb::binding(&m.class)
+            || (matches!(m.class.as_str(), cb::BASIC | cb::METAL)
+                && !matches!(m.name.as_str(), "<init>" | "createUI"))
+        {
+            return combo::bind(l, class, m);
+        }
+    }
+    if crate::java::classfile::swing::jlist::binding(&m.class) {
+        return jlist::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::jlist::BASIC
+        && !matches!(m.name.as_str(), "<init>" | "createUI")
+    {
+        return list_ui::scroll(l, class, m, vec![]);
+    }
+    if crate::java::classfile::swing::style::binding(&m.class)
+        || (m.name == "getLayoutStyle"
+            && matches!(
+                m.class.as_str(),
+                crate::java::classfile::swing::laf::LAF | crate::java::classfile::swing::laf::METAL
+            ))
+    {
+        return style::bind(l, class, m);
+    }
     if crate::java::classfile::swing::laf::binding(&m.class) {
         return laf::bind(l, class, m);
     }
     if m.class == crate::java::classfile::swing::UTILITIES {
+        if matches!(m.name.as_str(), "layoutCompoundLabel" | "clippedText") {
+            return label_layout::bind(l, class, m);
+        }
+        use crate::java::classfile::swing::hierarchy::{HELPERS, METHODS};
+        if METHODS
+            .iter()
+            .chain(HELPERS.iter())
+            .any(|(key, _)| m.name == *key)
+        {
+            return hierarchy::bind(l, class, m);
+        }
         return geometry::bind(l, class, m);
     }
     if crate::java::classfile::swing::resources::binding(&m.class) {
         return resources::bind(l, class, m);
     }
+    if matches!(
+        m.class.as_str(),
+        crate::java::classfile::swing::size::BOX | crate::java::classfile::swing::size::FILLER
+    ) {
+        return layout::box_component(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::layers::LAYERS {
+        return layers::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::scroll::binding(&m.class) {
+        return scroll::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::viewport::binding(&m.class) {
+        return viewport::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::group_layout::binding(&m.class) {
+        return group_layout::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::spring::binding(&m.class) {
+        return spring::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::size::SEQUENCE {
+        return size::sequence(l, class, m);
+    }
+    if matches!(
+        m.class.as_str(),
+        crate::java::classfile::swing::size::BOX_LAYOUT
+            | crate::java::classfile::swing::size::OVERLAY
+    ) {
+        return layout::bind(l, class, m);
+    }
     if m.class == crate::java::classfile::swing::size::SIZE {
         return size::bind(l, class, m);
     }
     let mut code = vec![];
+    if m.class == crate::java::classfile::swing::component::COMPONENT
+        && matches!(m.name.as_str(), "getDefaultLocale" | "setDefaultLocale")
+    {
+        return component::bind(l, class, m, code);
+    }
     nonnull(0, l, &mut code);
     if crate::java::classfile::swing::component::binding(&m.class) {
+        if m.class == crate::java::classfile::swing::component::ACTION_RELAY
+            || (m.class == ABSTRACT_BUTTON
+                && matches!(
+                    m.name.as_str(),
+                    "getAction"
+                        | "setAction"
+                        | "getHideActionText"
+                        | "setHideActionText"
+                        | "configurePropertiesFromAction"
+                        | "actionPropertyChanged"
+                        | "createActionPropertyChangeListener"
+                        | "refreshActionText"
+                ))
+        {
+            return button_action::bind(l, class, m, code);
+        }
         if m.class == ABSTRACT_BUTTON {
+            if m.name.starts_with("create") && m.name.ends_with("Listener") {
+                return component::bind(l, class, m, code);
+            }
             if m.name.contains("Listener") || m.name == "fireStateChanged" {
                 return listeners(l, class, m, code);
             }
@@ -384,6 +783,32 @@ fn listeners<R: Read + Seek>(
             ]);
         }
     }
+    if m.class == ABSTRACT_BUTTON && m.name == "getListeners" {
+        let id = l.classes.load(LISTENER)?;
+        c.extend([
+            LocalGet(1),
+            Call(l.class_mirror(id).1),
+            RefEq,
+            I32Eqz,
+            If(BlockType::Empty),
+            LocalGet(0),
+            LocalGet(1),
+            Call(
+                l.special_call(
+                    class,
+                    &method(
+                        crate::java::classfile::swing::component::COMPONENT,
+                        "getListeners",
+                        &m.descriptor,
+                    ),
+                    false,
+                )?
+                .0,
+            ),
+            Return,
+            End,
+        ]);
+    }
     let head = slot(l, class, m, &m.class, head_name, "Ljava/lang/Object;")?;
     let helper = if m.class == BASE_DOC {
         DOC_NODE
@@ -442,6 +867,38 @@ fn listeners<R: Read + Seek>(
         | "removeTableModelListener"
         | "removeChangeListener"
         | "removeListDataListener" => {
+            if m.class == ABSTRACT_BUTTON && m.name == "removeActionListener" {
+                let get = l
+                    .virtual_call(
+                        class,
+                        &method(ABSTRACT_BUTTON, "getAction", "()Ljavax/swing/Action;"),
+                        false,
+                    )?
+                    .0;
+                let clear = l
+                    .virtual_call(
+                        class,
+                        &method(ABSTRACT_BUTTON, "setAction", "(Ljavax/swing/Action;)V"),
+                        false,
+                    )?
+                    .0;
+                c.extend([
+                    LocalGet(1),
+                    RefIsNull,
+                    I32Eqz,
+                    LocalGet(0),
+                    Call(get),
+                    LocalGet(1),
+                    RefEq,
+                    I32And,
+                    If(BlockType::Empty),
+                    LocalGet(0),
+                    RefNull(NULL_REF),
+                    Call(clear),
+                    Return,
+                    End,
+                ]);
+            }
             let equals = l
                 .virtual_call(
                     class,
@@ -544,7 +1001,7 @@ fn listeners<R: Read + Seek>(
             let cursor = if typed { 2 } else { 1 };
             let snapshot = cursor + 1;
             let count = cursor + 2;
-            let mut locals = vec![PAYLOAD, PAYLOAD, ValType::I32];
+            let locals = vec![PAYLOAD, PAYLOAD, ValType::I32];
             field(class, head, 0, &mut c);
             c.push(LocalSet(cursor));
             for copy in [false, true] {
@@ -590,67 +1047,169 @@ fn listeners<R: Read + Seek>(
                 c.extend([LocalGet(snapshot), End]);
                 return Ok(Body::new(locals, c));
             }
-            let current = slot(
-                l,
-                class,
-                m,
-                &m.class,
-                "changeEvent",
-                "Ljavax/swing/event/ChangeEvent;",
-            )?;
-            let event = l.allocate(class, EVENT)?;
-            let ctor = method(EVENT, "<init>", "(Ljava/lang/Object;)V");
-            let init = l
-                .construct(class, &ctor, event, event)?
-                .context("ChangeEvent constructor")?;
-            let notify = l
-                .virtual_call(
-                    class,
-                    &method(
-                        LISTENER,
-                        "stateChanged",
-                        "(Ljavax/swing/event/ChangeEvent;)V",
-                    ),
-                    true,
-                )?
-                .0;
-            field(class, current, 0, &mut c);
-            c.extend([
-                LocalTee(cursor),
-                RefIsNull,
-                If(BlockType::Empty),
-                l.new_object(event),
-                LocalTee(cursor),
-                LocalGet(0),
-                Call(init),
-                LocalGet(0),
-                cast(class),
-                LocalGet(cursor),
-                store(class, current),
-                End,
-            ]);
-            let index = count + 1;
-            locals.push(ValType::I32);
-            c.extend([
-                Loop(BlockType::Empty),
-                LocalGet(snapshot),
-                cast(array),
-                LocalGet(index),
-                ArrayGet(array),
-                LocalGet(cursor),
-                Call(notify),
-                LocalGet(index),
-                I32Const(1),
-                I32Add,
-                LocalTee(index),
-                LocalGet(count),
-                I32LtU,
-                BrIf(0),
-                End,
-                End,
-            ]);
-            Ok(Body::new(locals, c))
+            change_callbacks(l, class, m, c, array)
         }
         _ => bail!("unknown change listener method"),
     }
+}
+
+// All state change callbacks consume a snapshot in reverse registration
+// order. Reuse the same event on the next dispatch from the same model.
+fn change_callbacks<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    m: &MethodRef,
+    mut c: Vec<W<'static>>,
+    array: u32,
+) -> Result<Body> {
+    let (cursor, snapshot, count) = (1, 2, 3);
+    let mut locals = vec![PAYLOAD, PAYLOAD, ValType::I32];
+    let current = slot(
+        l,
+        class,
+        m,
+        &m.class,
+        "changeEvent",
+        "Ljavax/swing/event/ChangeEvent;",
+    )?;
+    let event = l.allocate(class, EVENT)?;
+    let ctor = method(EVENT, "<init>", "(Ljava/lang/Object;)V");
+    let init = l
+        .construct(class, &ctor, event, event)?
+        .context("ChangeEvent constructor")?;
+    let notify = l
+        .virtual_call(
+            class,
+            &method(
+                LISTENER,
+                "stateChanged",
+                "(Ljavax/swing/event/ChangeEvent;)V",
+            ),
+            true,
+        )?
+        .0;
+    field(class, current, 0, &mut c);
+    c.extend([
+        LocalTee(cursor),
+        RefIsNull,
+        If(BlockType::Empty),
+        l.new_object(event),
+        LocalTee(cursor),
+        LocalGet(0),
+        Call(init),
+        LocalGet(0),
+        cast(class),
+        LocalGet(cursor),
+        store(class, current),
+        End,
+    ]);
+    let index = count + 1;
+    locals.push(ValType::I32);
+    c.extend([
+        Loop(BlockType::Empty),
+        LocalGet(snapshot),
+        cast(array),
+        LocalGet(index),
+        ArrayGet(array),
+        LocalGet(cursor),
+        Call(notify),
+        LocalGet(index),
+        I32Const(1),
+        I32Add,
+        LocalTee(index),
+        LocalGet(count),
+        I32LtU,
+        BrIf(0),
+        End,
+        End,
+    ]);
+    Ok(Body::new(locals, c))
+}
+fn event_string<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    let mut c = vec![];
+    nonnull(0, l, &mut c);
+    let chars = l.classes.load("[C")?;
+    let string = "java/lang/String";
+    let to_chars = l
+        .virtual_call(class, &method(string, "toCharArray", "()[C"), false)?
+        .0;
+    macro_rules! read {
+        ($name:expr,$ty:expr) => {
+            field(class, slot(l, class, m, &m.class, $name, $ty)?, 0, &mut c)
+        };
+    }
+    macro_rules! virtual_fn {
+        ($ty:expr,$key:expr,$desc:expr) => {
+            l.virtual_call(class, &method($ty, $key, $desc), false)?.0
+        };
+    }
+    c.extend([
+        LocalGet(0),
+        Call(virtual_fn!(
+            "java/lang/Object",
+            "getClass",
+            "()Ljava/lang/Class;"
+        )),
+        Call(virtual_fn!(
+            "java/lang/Class",
+            "getName",
+            "()Ljava/lang/String;"
+        )),
+        Call(to_chars),
+        cast(chars),
+    ]);
+    match m.class.as_str() {
+        DATA => {
+            c.push(I32Const(0));
+            for prop in ["index0", "index1", "type"] {
+                read!(prop, "I");
+            }
+            c.extend((0..3).map(|_| RefNull(NULL_REF)));
+        }
+        SELECTION_EVENT => {
+            c.push(I32Const(1));
+            read!("firstIndex", "I");
+            read!("lastIndex", "I");
+            read!("isAdjusting", "Z");
+            c.extend([
+                LocalGet(0),
+                Call(virtual_fn!(
+                    "java/util/EventObject",
+                    "getSource",
+                    "()Ljava/lang/Object;"
+                )),
+                RefNull(NULL_REF),
+                RefNull(NULL_REF),
+            ]);
+        }
+        TREE_EVENT => {
+            c.extend([
+                I32Const(2),
+                I32Const(0),
+                I32Const(0),
+                LocalGet(0),
+                Call(virtual_fn!("java/lang/Object", "hashCode", "()I")),
+            ]);
+            read!("path", "Ljavax/swing/tree/TreePath;");
+            read!("childIndices", "[I");
+            read!("children", "[Ljava/lang/Object;");
+        }
+        _ => unreachable!(),
+    }
+    c.extend([
+        RefFunc(virtual_fn!(
+            "java/lang/Object",
+            "toString",
+            "()Ljava/lang/String;"
+        )),
+        RefFunc(to_chars),
+        Call(l.import(Import::SwingEventString)),
+        Call(l.call(
+            class,
+            &method(string, "valueOf", "([C)Ljava/lang/String;"),
+            false,
+        )?),
+        End,
+    ]);
+    Ok(Body::new(vec![], c))
 }

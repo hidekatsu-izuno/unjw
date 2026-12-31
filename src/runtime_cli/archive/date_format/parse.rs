@@ -319,13 +319,16 @@ impl Parser<'_> {
         let negative = self.at < end && self.source[self.at] == u16::from(b'-');
         let start = self.at;
         self.at += usize::from(negative);
-        let mut value = 0i32;
+        // DecimalFormat returns Long for signed 64-bit integers and Double
+        // outside that range. Number.intValue() narrows the former and
+        // saturates the latter. Keep the extra magnitude bit for Long.MIN_VALUE.
+        let mut value = 0u64;
         let mut found = false;
         while self.at < end {
             let Some(part) = digit(self.source[self.at], 10) else {
                 break;
             };
-            value = value.wrapping_mul(10).wrapping_add(part as i32);
+            value = value.saturating_mul(10).saturating_add(u64::from(part));
             self.at += 1;
             found = true;
         }
@@ -333,9 +336,15 @@ impl Parser<'_> {
             return Err(start);
         }
         Ok(i64::from(if negative {
-            value.wrapping_neg()
+            if value > i64::MIN.unsigned_abs() {
+                i32::MIN
+            } else {
+                (value as i32).wrapping_neg()
+            }
+        } else if value > i64::MAX as u64 {
+            i32::MAX
         } else {
-            value
+            value as i32
         }))
     }
 

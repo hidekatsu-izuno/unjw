@@ -218,3 +218,88 @@ pub fn list_transition(op: i32, index: i32, before: i32, after: i32) -> (i32, i3
         None => (-1, 0, 0),
     }
 }
+
+pub trait ListModel<T> {
+    fn size(&self) -> usize;
+    fn element_at(&self, index: usize) -> Option<&T>;
+    fn listeners(&self) -> &EventListenerList<ListDataEvent>;
+}
+pub trait AbstractListModel<T>: ListModel<T> {
+    fn fire_contents_changed(&self, first: usize, last: usize) {
+        self.listeners()
+            .fire(ListDataEvent::Changed(first.min(last), last.max(first)))
+    }
+    fn fire_interval_added(&self, first: usize, last: usize) {
+        self.listeners()
+            .fire(ListDataEvent::Added(first.min(last), last.max(first)))
+    }
+    fn fire_interval_removed(&self, first: usize, last: usize) {
+        self.listeners()
+            .fire(ListDataEvent::Removed(first.min(last), last.max(first)))
+    }
+}
+impl<T> ListModel<T> for DefaultListModel<T> {
+    fn size(&self) -> usize {
+        self.items.len()
+    }
+    fn element_at(&self, index: usize) -> Option<&T> {
+        self.items.get(index)
+    }
+    fn listeners(&self) -> &EventListenerList<ListDataEvent> {
+        &self.events
+    }
+}
+impl<T> AbstractListModel<T> for DefaultListModel<T> {}
+pub trait ComboBoxModel<T>: ListModel<Rc<T>> {
+    fn selected_item(&self) -> Option<&Rc<T>>;
+    fn set_selected_item(&mut self, item: Option<Rc<T>>);
+}
+pub trait MutableComboBoxModel<T>: ComboBoxModel<T> {
+    fn add_element(&mut self, item: Rc<T>);
+    fn remove_element_at(&mut self, index: usize) -> Rc<T>;
+    fn insert_element_at(&mut self, item: Rc<T>, index: usize);
+    fn remove_element(&mut self, item: &T) -> bool
+    where
+        T: PartialEq,
+    {
+        if let Some(i) =
+            (0..self.size()).find(|&i| self.element_at(i).is_some_and(|v| v.as_ref() == item))
+        {
+            self.remove_element_at(i);
+            true
+        } else {
+            false
+        }
+    }
+}
+impl<T> ListModel<Rc<T>> for DefaultComboBoxModel<T> {
+    fn size(&self) -> usize {
+        self.list.size()
+    }
+    fn element_at(&self, index: usize) -> Option<&Rc<T>> {
+        self.list.element_at(index)
+    }
+    fn listeners(&self) -> &EventListenerList<ListDataEvent> {
+        &self.list.events
+    }
+}
+impl<T> AbstractListModel<Rc<T>> for DefaultComboBoxModel<T> {}
+impl<T: PartialEq> ComboBoxModel<T> for DefaultComboBoxModel<T> {
+    fn selected_item(&self) -> Option<&Rc<T>> {
+        self.selected()
+    }
+    fn set_selected_item(&mut self, item: Option<Rc<T>>) {
+        self.select(item)
+    }
+}
+impl<T: PartialEq> MutableComboBoxModel<T> for DefaultComboBoxModel<T> {
+    fn add_element(&mut self, item: Rc<T>) {
+        self.add(item)
+    }
+    fn remove_element_at(&mut self, index: usize) -> Rc<T> {
+        self.remove(index)
+    }
+    fn insert_element_at(&mut self, item: Rc<T>, index: usize) {
+        self.insert(index, item)
+    }
+}

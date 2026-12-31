@@ -1,0 +1,559 @@
+TitledBorder.position	text ABOVE_TOP
+ArrowButton.contentMargins	insets 0 0 0 0
+ArrowButton[Disabled].foregroundPainter	paint ArrowButton 0 0 0 0 10 10 false
+ArrowButton[Enabled].foregroundPainter	paint ArrowButton 0 0 0 0 10 10 false
+Button.contentMargins	insets 6 14 6 14
+Button[Default].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Default+Focused].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Default+MouseOver].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Default+Focused+MouseOver].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Default+Pressed].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Default+Focused+Pressed].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Disabled].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Enabled].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Focused].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[MouseOver].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Focused+MouseOver].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Pressed].backgroundPainter	paint Button 7 7 7 7 104 33 false
+Button[Focused+Pressed].backgroundPainter	paint Button 7 7 7 7 104 33 false
+ToggleButton.contentMargins	insets 6 14 6 14
+ToggleButton[Disabled].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[Enabled].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[Focused].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[MouseOver].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[Focused+MouseOver].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[Pressed].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[Focused+Pressed].backgroundPainter	paint ToggleButton 7 7 7 7 104 33 false
+ToggleButton[Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+ToggleButton[Focused+Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+ToggleButton[Pressed+Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+ToggleButton[Focused+Pressed+Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+ToggleButton[MouseOver+Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+ToggleButton[Focused+MouseOver+Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+ToggleButton[Disabled+Selected].backgroundPainter	paint ToggleButton 7 7 7 7 72 24 false
+RadioButton.contentMargins	insets 0 0 0 0
+RadioButton[Disabled].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Enabled].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Focused].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[MouseOver].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Focused+MouseOver].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Pressed].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Focused+Pressed].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Focused+Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Pressed+Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Focused+Pressed+Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[MouseOver+Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Focused+MouseOver+Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton[Disabled+Selected].iconPainter	paint RadioButton 5 5 5 5 18 18 false
+RadioButton.icon	icon RadioButton iconPainter 18 18
+CheckBox.contentMargins	insets 0 0 0 0
+CheckBox[Disabled].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Enabled].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Focused].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[MouseOver].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Focused+MouseOver].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Pressed].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Focused+Pressed].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Focused+Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Pressed+Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Focused+Pressed+Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[MouseOver+Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Focused+MouseOver+Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox[Disabled+Selected].iconPainter	paint CheckBox 5 5 5 5 18 18 false
+CheckBox.icon	icon CheckBox iconPainter 18 18
+ColorChooser.contentMargins	insets 5 0 0 0
+ColorChooser:"ColorChooser.previewPanelHolder".contentMargins	insets 0 5 10 5
+ColorChooser:"ColorChooser.previewPanelHolder":"OptionPane.label".contentMargins	insets 0 10 10 10
+ComboBox.contentMargins	insets 0 0 0 0
+ComboBox.States	text Enabled,MouseOver,Pressed,Selected,Disabled,Focused,Editable
+ComboBox.popupInsets	insets -2 2 0 2
+ComboBox.padding	insets 3 3 3 3
+ComboBox[Disabled].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Disabled+Pressed].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Enabled].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Focused].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Focused+MouseOver].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[MouseOver].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Focused+Pressed].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Pressed].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Enabled+Selected].backgroundPainter	paint ComboBox 8 9 8 19 83 24 false
+ComboBox[Disabled+Editable].backgroundPainter	paint ComboBox 6 5 6 17 79 21 false
+ComboBox[Editable+Enabled].backgroundPainter	paint ComboBox 6 5 6 17 79 21 false
+ComboBox[Editable+Focused].backgroundPainter	paint ComboBox 5 5 5 5 142 27 false
+ComboBox[Editable+MouseOver].backgroundPainter	paint ComboBox 4 5 5 17 79 21 false
+ComboBox[Editable+Pressed].backgroundPainter	paint ComboBox 4 5 5 17 79 21 false
+ComboBox:"ComboBox.textField".contentMargins	insets 0 6 0 3
+ComboBox:"ComboBox.textField"[Disabled].backgroundPainter	paint ComboBoxTextField 5 3 3 1 64 24 false
+ComboBox:"ComboBox.textField"[Enabled].backgroundPainter	paint ComboBoxTextField 5 3 3 1 64 24 false
+ComboBox:"ComboBox.textField"[Selected].backgroundPainter	paint ComboBoxTextField 5 3 3 1 64 24 false
+ComboBox:"ComboBox.arrowButton".contentMargins	insets 0 0 0 0
+ComboBox:"ComboBox.arrowButton".States	text Enabled,MouseOver,Pressed,Disabled,Editable
+ComboBox:"ComboBox.arrowButton"[Disabled+Editable].backgroundPainter	paint ComboBoxArrowButton 8 1 8 8 20 24 false
+ComboBox:"ComboBox.arrowButton"[Editable+Enabled].backgroundPainter	paint ComboBoxArrowButton 8 1 8 8 20 24 false
+ComboBox:"ComboBox.arrowButton"[Editable+MouseOver].backgroundPainter	paint ComboBoxArrowButton 8 1 8 8 20 24 false
+ComboBox:"ComboBox.arrowButton"[Editable+Pressed].backgroundPainter	paint ComboBoxArrowButton 8 1 8 8 20 24 false
+ComboBox:"ComboBox.arrowButton"[Editable+Selected].backgroundPainter	paint ComboBoxArrowButton 8 1 8 8 20 24 false
+ComboBox:"ComboBox.arrowButton"[Enabled].foregroundPainter	paint ComboBoxArrowButton 6 9 6 10 24 19 true
+ComboBox:"ComboBox.arrowButton"[MouseOver].foregroundPainter	paint ComboBoxArrowButton 6 9 6 10 24 19 true
+ComboBox:"ComboBox.arrowButton"[Disabled].foregroundPainter	paint ComboBoxArrowButton 6 9 6 10 24 19 true
+ComboBox:"ComboBox.arrowButton"[Pressed].foregroundPainter	paint ComboBoxArrowButton 6 9 6 10 24 19 true
+ComboBox:"ComboBox.arrowButton"[Selected].foregroundPainter	paint ComboBoxArrowButton 6 9 6 10 24 19 true
+ComboBox:"ComboBox.listRenderer".contentMargins	insets 2 4 2 4
+ComboBox:"ComboBox.renderer".contentMargins	insets 2 4 2 4
+"ComboBox.scrollPane".contentMargins	insets 0 0 0 0
+FileChooser.contentMargins	insets 10 10 10 10
+FileChooser[Enabled].backgroundPainter	paint FileChooser 0 0 0 0 100 30 false
+FileChooser[Enabled].fileIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.fileIcon	icon FileChooser fileIconPainter 16 16
+FileChooser[Enabled].directoryIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.directoryIcon	icon FileChooser directoryIconPainter 16 16
+FileChooser[Enabled].upFolderIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.upFolderIcon	icon FileChooser upFolderIconPainter 16 16
+FileChooser[Enabled].newFolderIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.newFolderIcon	icon FileChooser newFolderIconPainter 16 16
+FileChooser[Enabled].hardDriveIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.hardDriveIcon	icon FileChooser hardDriveIconPainter 16 16
+FileChooser[Enabled].floppyDriveIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.floppyDriveIcon	icon FileChooser floppyDriveIconPainter 16 16
+FileChooser[Enabled].homeFolderIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.homeFolderIcon	icon FileChooser homeFolderIconPainter 16 16
+FileChooser[Enabled].detailsViewIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.detailsViewIcon	icon FileChooser detailsViewIconPainter 16 16
+FileChooser[Enabled].listViewIconPainter	paint FileChooser 5 5 5 5 16 16 false
+FileChooser.listViewIcon	icon FileChooser listViewIconPainter 16 16
+InternalFrameTitlePane.contentMargins	insets 0 0 0 0
+InternalFrameTitlePane.maxFrameIconSize	size 18 18
+InternalFrame.contentMargins	insets 1 6 6 6
+InternalFrame.States	text Enabled,WindowFocused
+InternalFrame[Enabled].backgroundPainter	paint InternalFrame 25 6 6 6 25 36 false
+InternalFrame[Enabled+WindowFocused].backgroundPainter	paint InternalFrame 25 6 6 6 25 36 false
+InternalFrame:InternalFrameTitlePane.contentMargins	insets 3 0 3 0
+InternalFrame:InternalFrameTitlePane.States	text Enabled,WindowFocused
+InternalFrame:InternalFrameTitlePane.titleAlignment	text CENTER
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton".contentMargins	insets 0 0 0 0
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton".States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,WindowNotFocused
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton".test	text am InternalFrameTitlePane.menuButton
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[Enabled].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[Disabled].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[MouseOver].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[Pressed].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[Enabled+WindowNotFocused].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[MouseOver+WindowNotFocused].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton"[Pressed+WindowNotFocused].iconPainter	paint InternalFrameTitlePaneMenuButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton".icon	icon InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.menuButton" iconPainter 19 18
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton".contentMargins	insets 9 9 9 9
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton".States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,WindowNotFocused
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[Enabled].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[Disabled].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[MouseOver].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[Pressed].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[Enabled+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[MouseOver+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.iconifyButton"[Pressed+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneIconifyButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton".contentMargins	insets 9 9 9 9
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton".States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,WindowNotFocused,WindowMaximized
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Disabled+WindowMaximized].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Enabled+WindowMaximized].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[MouseOver+WindowMaximized].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Pressed+WindowMaximized].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Enabled+WindowMaximized+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[MouseOver+WindowMaximized+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Pressed+WindowMaximized+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Disabled].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Enabled].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[MouseOver].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Pressed].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Enabled+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[MouseOver+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.maximizeButton"[Pressed+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneMaximizeButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton".contentMargins	insets 9 9 9 9
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton".States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,WindowNotFocused
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[Disabled].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[Enabled].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[MouseOver].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[Pressed].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[Enabled+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[MouseOver+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+InternalFrame:InternalFrameTitlePane:"InternalFrameTitlePane.closeButton"[Pressed+WindowNotFocused].backgroundPainter	paint InternalFrameTitlePaneCloseButton 0 0 0 0 19 18 false
+DesktopIcon.contentMargins	insets 4 6 5 4
+DesktopIcon[Enabled].backgroundPainter	paint DesktopIcon 5 5 5 5 28 26 false
+DesktopPane.contentMargins	insets 0 0 0 0
+DesktopPane[Enabled].backgroundPainter	paint DesktopPane 0 0 0 0 300 232 false
+Label.contentMargins	insets 0 0 0 0
+List.contentMargins	insets 0 0 0 0
+List:"List.cellRenderer".contentMargins	insets 0 0 0 0
+MenuBar.contentMargins	insets 2 6 2 6
+MenuBar[Enabled].backgroundPainter	paint MenuBar 1 0 0 0 18 22 false
+MenuBar[Enabled].borderPainter	paint MenuBar 0 0 1 0 30 30 false
+MenuBar:Menu.contentMargins	insets 1 4 2 4
+MenuBar:Menu[Selected].backgroundPainter	paint MenuBarMenu 0 0 0 0 100 30 false
+MenuBar:Menu:MenuItemAccelerator.contentMargins	insets 0 0 0 0
+MenuItem.contentMargins	insets 1 12 2 13
+MenuItem[MouseOver].backgroundPainter	paint MenuItem 0 0 0 0 100 3 false
+MenuItem:MenuItemAccelerator.contentMargins	insets 0 0 0 0
+RadioButtonMenuItem.contentMargins	insets 1 12 2 13
+RadioButtonMenuItem[MouseOver].backgroundPainter	paint RadioButtonMenuItem 0 0 0 0 100 3 false
+RadioButtonMenuItem[MouseOver+Selected].backgroundPainter	paint RadioButtonMenuItem 0 0 0 0 100 3 false
+RadioButtonMenuItem[Disabled+Selected].checkIconPainter	paint RadioButtonMenuItem 5 5 5 5 9 10 false
+RadioButtonMenuItem[Enabled+Selected].checkIconPainter	paint RadioButtonMenuItem 5 5 5 5 9 10 false
+RadioButtonMenuItem[MouseOver+Selected].checkIconPainter	paint RadioButtonMenuItem 5 5 5 5 9 10 false
+RadioButtonMenuItem.checkIcon	icon RadioButtonMenuItem checkIconPainter 9 10
+RadioButtonMenuItem:MenuItemAccelerator.contentMargins	insets 0 0 0 0
+CheckBoxMenuItem.contentMargins	insets 1 12 2 13
+CheckBoxMenuItem[MouseOver].backgroundPainter	paint CheckBoxMenuItem 0 0 0 0 100 3 false
+CheckBoxMenuItem[MouseOver+Selected].backgroundPainter	paint CheckBoxMenuItem 0 0 0 0 100 3 false
+CheckBoxMenuItem[Disabled+Selected].checkIconPainter	paint CheckBoxMenuItem 5 5 5 5 9 10 false
+CheckBoxMenuItem[Enabled+Selected].checkIconPainter	paint CheckBoxMenuItem 5 5 5 5 9 10 false
+CheckBoxMenuItem[MouseOver+Selected].checkIconPainter	paint CheckBoxMenuItem 5 5 5 5 9 10 false
+CheckBoxMenuItem.checkIcon	icon CheckBoxMenuItem checkIconPainter 9 10
+CheckBoxMenuItem:MenuItemAccelerator.contentMargins	insets 0 0 0 0
+Menu.contentMargins	insets 1 12 2 5
+Menu[Enabled+Selected].backgroundPainter	paint Menu 0 0 0 0 100 30 false
+Menu[Disabled].arrowIconPainter	paint Menu 5 5 5 5 9 10 false
+Menu[Enabled].arrowIconPainter	paint Menu 5 5 5 5 9 10 false
+Menu[Enabled+Selected].arrowIconPainter	paint Menu 1 1 1 1 9 10 false
+Menu.arrowIcon	icon Menu arrowIconPainter 9 10
+Menu:MenuItemAccelerator.contentMargins	insets 0 0 0 0
+PopupMenu.contentMargins	insets 6 1 6 1
+PopupMenu[Disabled].backgroundPainter	paint PopupMenu 9 0 11 0 220 313 false
+PopupMenu[Enabled].backgroundPainter	paint PopupMenu 11 2 11 2 220 313 false
+PopupMenuSeparator.contentMargins	insets 1 0 2 0
+PopupMenuSeparator[Enabled].backgroundPainter	paint PopupMenuSeparator 1 1 1 1 3 3 true
+OptionPane.contentMargins	insets 15 15 15 15
+OptionPane:"OptionPane.separator".contentMargins	insets 1 0 0 0
+OptionPane:"OptionPane.messageArea".contentMargins	insets 0 0 10 0
+OptionPane:"OptionPane.messageArea":"OptionPane.label".contentMargins	insets 0 10 10 10
+OptionPane:"OptionPane.messageArea":"OptionPane.label"[Enabled].backgroundPainter	paint OptionPaneMessageAreaOptionPaneLabel 5 5 5 5 100 30 false
+OptionPane[Enabled].errorIconPainter	paint OptionPane 0 0 0 0 48 48 false
+OptionPane.errorIcon	icon OptionPane errorIconPainter 48 48
+OptionPane[Enabled].informationIconPainter	paint OptionPane 0 0 0 0 48 48 false
+OptionPane.informationIcon	icon OptionPane informationIconPainter 48 48
+OptionPane[Enabled].questionIconPainter	paint OptionPane 0 0 0 0 48 48 false
+OptionPane.questionIcon	icon OptionPane questionIconPainter 48 48
+OptionPane[Enabled].warningIconPainter	paint OptionPane 0 0 0 0 48 48 false
+OptionPane.warningIcon	icon OptionPane warningIconPainter 48 48
+Panel.contentMargins	insets 0 0 0 0
+ProgressBar.contentMargins	insets 0 0 0 0
+ProgressBar.States	text Enabled,Disabled,Indeterminate,Finished
+ProgressBar.verticalSize	size 19 150
+ProgressBar.horizontalSize	size 150 19
+ProgressBar.minBarSize	size 6 6
+ProgressBar[Enabled].backgroundPainter	paint ProgressBar 5 5 5 5 29 19 false
+ProgressBar[Disabled].backgroundPainter	paint ProgressBar 5 5 5 5 29 19 false
+ProgressBar[Enabled].foregroundPainter	paint ProgressBar 3 3 3 3 27 19 false
+ProgressBar[Enabled+Finished].foregroundPainter	paint ProgressBar 3 3 3 3 27 19 false
+ProgressBar[Enabled+Indeterminate].foregroundPainter	paint ProgressBar 3 3 3 3 30 13 false
+ProgressBar[Disabled].foregroundPainter	paint ProgressBar 3 3 3 3 27 19 false
+ProgressBar[Disabled+Finished].foregroundPainter	paint ProgressBar 3 3 3 3 27 19 false
+ProgressBar[Disabled+Indeterminate].foregroundPainter	paint ProgressBar 3 3 3 3 30 13 false
+Separator.contentMargins	insets 0 0 0 0
+Separator[Enabled].backgroundPainter	paint Separator 0 40 0 40 100 3 true
+ScrollBar.contentMargins	insets 0 0 0 0
+ScrollBar.minimumThumbSize	size 29 29
+ScrollBar.maximumThumbSize	size 1000 1000
+ScrollBar:"ScrollBar.button".contentMargins	insets 0 0 0 0
+ScrollBar:"ScrollBar.button"[Enabled].foregroundPainter	paint ScrollBarButton 1 1 1 1 25 15 false
+ScrollBar:"ScrollBar.button"[Disabled].foregroundPainter	paint ScrollBarButton 1 1 1 1 25 15 false
+ScrollBar:"ScrollBar.button"[MouseOver].foregroundPainter	paint ScrollBarButton 1 1 1 1 25 15 false
+ScrollBar:"ScrollBar.button"[Pressed].foregroundPainter	paint ScrollBarButton 1 1 1 1 25 15 false
+ScrollBar:ScrollBarThumb.contentMargins	insets 0 0 0 0
+ScrollBar:ScrollBarThumb[Enabled].backgroundPainter	paint ScrollBarThumb 0 15 0 15 38 15 false
+ScrollBar:ScrollBarThumb[MouseOver].backgroundPainter	paint ScrollBarThumb 0 15 0 15 38 15 false
+ScrollBar:ScrollBarThumb[Pressed].backgroundPainter	paint ScrollBarThumb 0 15 0 15 38 15 false
+ScrollBar:ScrollBarTrack.contentMargins	insets 0 0 0 0
+ScrollBar:ScrollBarTrack[Disabled].backgroundPainter	paint ScrollBarTrack 5 5 5 5 18 15 false
+ScrollBar:ScrollBarTrack[Enabled].backgroundPainter	paint ScrollBarTrack 5 10 5 9 34 15 false
+ScrollPane.contentMargins	insets 3 3 3 3
+ScrollPane[Enabled+Focused].borderPainter	paint ScrollPane 5 5 5 5 122 24 false
+ScrollPane[Enabled].borderPainter	paint ScrollPane 5 5 5 5 122 24 false
+Viewport.contentMargins	insets 0 0 0 0
+Slider.contentMargins	insets 0 0 0 0
+Slider.States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,ArrowShape
+Slider:SliderThumb.contentMargins	insets 0 0 0 0
+Slider:SliderThumb.States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,ArrowShape
+Slider:SliderThumb[Disabled].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[Enabled].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[Focused].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[Focused+MouseOver].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[Focused+Pressed].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[MouseOver].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[Pressed].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+Enabled].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+Disabled].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+MouseOver].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+Pressed].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+Focused].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+Focused+MouseOver].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderThumb[ArrowShape+Focused+Pressed].backgroundPainter	paint SliderThumb 5 5 5 5 17 17 false
+Slider:SliderTrack.contentMargins	insets 0 0 0 0
+Slider:SliderTrack.States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,ArrowShape
+Slider:SliderTrack[Disabled].backgroundPainter	paint SliderTrack 6 5 6 5 23 17 false
+Slider:SliderTrack[Enabled].backgroundPainter	paint SliderTrack 6 5 6 5 23 17 false
+Spinner.contentMargins	insets 0 0 0 0
+Spinner:"Spinner.editor".contentMargins	insets 0 0 0 0
+Spinner:Panel:"Spinner.formattedTextField".contentMargins	insets 6 6 5 6
+Spinner:Panel:"Spinner.formattedTextField"[Disabled].backgroundPainter	paint SpinnerPanelSpinnerFormattedTextField 5 3 3 1 64 24 false
+Spinner:Panel:"Spinner.formattedTextField"[Enabled].backgroundPainter	paint SpinnerPanelSpinnerFormattedTextField 5 3 3 1 64 24 false
+Spinner:Panel:"Spinner.formattedTextField"[Focused].backgroundPainter	paint SpinnerPanelSpinnerFormattedTextField 5 3 3 1 64 24 false
+Spinner:Panel:"Spinner.formattedTextField"[Selected].backgroundPainter	paint SpinnerPanelSpinnerFormattedTextField 5 3 3 1 64 24 false
+Spinner:Panel:"Spinner.formattedTextField"[Focused+Selected].backgroundPainter	paint SpinnerPanelSpinnerFormattedTextField 5 3 3 1 64 24 false
+Spinner:"Spinner.previousButton".contentMargins	insets 0 0 0 0
+Spinner:"Spinner.previousButton"[Disabled].backgroundPainter	paint SpinnerPreviousButton 0 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[Enabled].backgroundPainter	paint SpinnerPreviousButton 0 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[Focused].backgroundPainter	paint SpinnerPreviousButton 0 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[Focused+MouseOver].backgroundPainter	paint SpinnerPreviousButton 3 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[Focused+Pressed].backgroundPainter	paint SpinnerPreviousButton 0 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[MouseOver].backgroundPainter	paint SpinnerPreviousButton 0 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[Pressed].backgroundPainter	paint SpinnerPreviousButton 0 1 6 7 20 12 false
+Spinner:"Spinner.previousButton"[Disabled].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.previousButton"[Enabled].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.previousButton"[Focused].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.previousButton"[Focused+MouseOver].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.previousButton"[Focused+Pressed].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.previousButton"[MouseOver].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.previousButton"[Pressed].foregroundPainter	paint SpinnerPreviousButton 3 6 5 9 20 12 true
+Spinner:"Spinner.nextButton".contentMargins	insets 0 0 0 0
+Spinner:"Spinner.nextButton"[Disabled].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[Enabled].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[Focused].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[Focused+MouseOver].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[Focused+Pressed].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[MouseOver].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[Pressed].backgroundPainter	paint SpinnerNextButton 7 1 1 7 20 12 false
+Spinner:"Spinner.nextButton"[Disabled].foregroundPainter	paint SpinnerNextButton 5 6 3 9 20 12 true
+Spinner:"Spinner.nextButton"[Enabled].foregroundPainter	paint SpinnerNextButton 5 6 3 9 20 12 true
+Spinner:"Spinner.nextButton"[Focused].foregroundPainter	paint SpinnerNextButton 3 6 3 9 20 12 true
+Spinner:"Spinner.nextButton"[Focused+MouseOver].foregroundPainter	paint SpinnerNextButton 3 6 3 9 20 12 true
+Spinner:"Spinner.nextButton"[Focused+Pressed].foregroundPainter	paint SpinnerNextButton 5 6 3 9 20 12 true
+Spinner:"Spinner.nextButton"[MouseOver].foregroundPainter	paint SpinnerNextButton 5 6 3 9 20 12 true
+Spinner:"Spinner.nextButton"[Pressed].foregroundPainter	paint SpinnerNextButton 5 6 3 9 20 12 true
+SplitPane.contentMargins	insets 1 1 1 1
+SplitPane.States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,Vertical
+SplitPane:SplitPaneDivider.contentMargins	insets 0 0 0 0
+SplitPane:SplitPaneDivider.States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,Vertical
+SplitPane:SplitPaneDivider[Enabled].backgroundPainter	paint SplitPaneDivider 3 0 3 0 68 10 false
+SplitPane:SplitPaneDivider[Focused].backgroundPainter	paint SplitPaneDivider 3 0 3 0 68 10 false
+SplitPane:SplitPaneDivider[Enabled].foregroundPainter	paint SplitPaneDivider 0 24 0 24 68 10 true
+SplitPane:SplitPaneDivider[Enabled+Vertical].foregroundPainter	paint SplitPaneDivider 5 0 5 0 10 38 true
+TabbedPane.contentMargins	insets 0 0 0 0
+TabbedPane:TabbedPaneTab.contentMargins	insets 2 8 3 8
+TabbedPane:TabbedPaneTab[Enabled].backgroundPainter	paint TabbedPaneTab 7 7 1 7 44 20 false
+TabbedPane:TabbedPaneTab[Enabled+MouseOver].backgroundPainter	paint TabbedPaneTab 7 7 1 7 44 20 false
+TabbedPane:TabbedPaneTab[Enabled+Pressed].backgroundPainter	paint TabbedPaneTab 7 6 1 7 44 20 false
+TabbedPane:TabbedPaneTab[Disabled].backgroundPainter	paint TabbedPaneTab 6 7 1 7 44 20 false
+TabbedPane:TabbedPaneTab[Disabled+Selected].backgroundPainter	paint TabbedPaneTab 7 7 0 7 44 20 false
+TabbedPane:TabbedPaneTab[Selected].backgroundPainter	paint TabbedPaneTab 7 7 0 7 44 20 false
+TabbedPane:TabbedPaneTab[MouseOver+Selected].backgroundPainter	paint TabbedPaneTab 7 9 0 9 44 20 false
+TabbedPane:TabbedPaneTab[Pressed+Selected].backgroundPainter	paint TabbedPaneTab 7 9 0 9 44 20 false
+TabbedPane:TabbedPaneTab[Focused+Selected].backgroundPainter	paint TabbedPaneTab 7 7 3 7 44 20 false
+TabbedPane:TabbedPaneTab[Focused+MouseOver+Selected].backgroundPainter	paint TabbedPaneTab 7 9 3 9 44 20 false
+TabbedPane:TabbedPaneTab[Focused+Pressed+Selected].backgroundPainter	paint TabbedPaneTab 7 9 3 9 44 20 false
+TabbedPane:TabbedPaneTabArea.contentMargins	insets 3 10 4 10
+TabbedPane:TabbedPaneTabArea[Enabled].backgroundPainter	paint TabbedPaneTabArea 0 5 6 5 5 24 false
+TabbedPane:TabbedPaneTabArea[Disabled].backgroundPainter	paint TabbedPaneTabArea 0 5 6 5 5 24 false
+TabbedPane:TabbedPaneTabArea[Enabled+MouseOver].backgroundPainter	paint TabbedPaneTabArea 0 5 6 5 5 24 false
+TabbedPane:TabbedPaneTabArea[Enabled+Pressed].backgroundPainter	paint TabbedPaneTabArea 0 5 6 5 5 24 false
+TabbedPane:TabbedPaneContent.contentMargins	insets 0 0 0 0
+Table.contentMargins	insets 0 0 0 0
+Table.intercellSpacing	size 0 0
+Table:"Table.cellRenderer".contentMargins	insets 0 0 0 0
+TableHeader.contentMargins	insets 0 0 0 0
+TableHeader[Enabled].ascendingSortIconPainter	paint TableHeader 0 0 0 2 7 7 false
+Table.ascendingSortIcon	icon TableHeader ascendingSortIconPainter 7 7
+TableHeader[Enabled].descendingSortIconPainter	paint TableHeader 0 0 0 0 7 7 false
+Table.descendingSortIcon	icon TableHeader descendingSortIconPainter 7 7
+TableHeader:"TableHeader.renderer".contentMargins	insets 2 5 4 5
+TableHeader:"TableHeader.renderer".States	text Enabled,MouseOver,Pressed,Disabled,Focused,Selected,Sorted
+TableHeader:"TableHeader.renderer"[Disabled].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[Enabled].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[Enabled+Focused].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[MouseOver].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[Pressed].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[Enabled+Sorted].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[Enabled+Focused+Sorted].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+TableHeader:"TableHeader.renderer"[Disabled+Sorted].backgroundPainter	paint TableHeaderRenderer 5 5 5 5 22 20 false
+"Table.editor".contentMargins	insets 3 5 3 5
+"Table.editor"[Enabled].backgroundPainter	paint TableEditor 5 5 5 5 100 30 false
+"Table.editor"[Enabled+Focused].backgroundPainter	paint TableEditor 5 5 5 5 100 30 false
+"Tree.cellEditor".contentMargins	insets 2 5 2 5
+"Tree.cellEditor"[Enabled].backgroundPainter	paint TreeCellEditor 5 5 5 5 100 30 false
+"Tree.cellEditor"[Enabled+Focused].backgroundPainter	paint TreeCellEditor 5 5 5 5 100 30 false
+TextField.contentMargins	insets 6 6 6 6
+TextField[Disabled].backgroundPainter	paint TextField 5 5 5 5 122 24 false
+TextField[Enabled].backgroundPainter	paint TextField 5 5 5 5 122 24 false
+TextField[Selected].backgroundPainter	paint TextField 5 5 5 5 122 24 false
+TextField[Disabled].borderPainter	paint TextField 5 3 3 3 122 24 false
+TextField[Focused].borderPainter	paint TextField 5 5 5 5 122 24 false
+TextField[Enabled].borderPainter	paint TextField 5 5 5 5 122 24 false
+FormattedTextField.contentMargins	insets 6 6 6 6
+FormattedTextField[Disabled].backgroundPainter	paint FormattedTextField 5 5 5 5 122 24 false
+FormattedTextField[Enabled].backgroundPainter	paint FormattedTextField 5 5 5 5 122 24 false
+FormattedTextField[Selected].backgroundPainter	paint FormattedTextField 5 5 5 5 122 24 false
+FormattedTextField[Disabled].borderPainter	paint FormattedTextField 5 3 3 3 122 24 false
+FormattedTextField[Focused].borderPainter	paint FormattedTextField 5 5 5 5 122 24 false
+FormattedTextField[Enabled].borderPainter	paint FormattedTextField 5 5 5 5 122 24 false
+PasswordField.contentMargins	insets 6 6 6 6
+PasswordField[Disabled].backgroundPainter	paint PasswordField 5 5 5 5 122 24 false
+PasswordField[Enabled].backgroundPainter	paint PasswordField 5 5 5 5 122 24 false
+PasswordField[Selected].backgroundPainter	paint PasswordField 5 5 5 5 122 24 false
+PasswordField[Disabled].borderPainter	paint PasswordField 5 3 3 3 122 24 false
+PasswordField[Focused].borderPainter	paint PasswordField 5 5 5 5 122 24 false
+PasswordField[Enabled].borderPainter	paint PasswordField 5 5 5 5 122 24 false
+TextArea.contentMargins	insets 6 6 6 6
+TextArea.States	text Enabled,MouseOver,Pressed,Selected,Disabled,Focused,NotInScrollPane
+TextArea[Disabled].backgroundPainter	paint TextArea 5 5 5 5 122 24 false
+TextArea[Enabled].backgroundPainter	paint TextArea 5 5 5 5 122 24 false
+TextArea[Disabled+NotInScrollPane].backgroundPainter	paint TextArea 5 5 5 5 122 24 false
+TextArea[Enabled+NotInScrollPane].backgroundPainter	paint TextArea 5 5 5 5 122 24 false
+TextArea[Selected].backgroundPainter	paint TextArea 5 5 5 5 122 24 false
+TextArea[Disabled+NotInScrollPane].borderPainter	paint TextArea 5 3 3 3 122 24 false
+TextArea[Focused+NotInScrollPane].borderPainter	paint TextArea 5 5 5 5 122 24 false
+TextArea[Enabled+NotInScrollPane].borderPainter	paint TextArea 5 5 5 5 122 24 false
+TextPane.contentMargins	insets 4 6 4 6
+TextPane[Disabled].backgroundPainter	paint TextPane 5 5 5 5 100 30 false
+TextPane[Enabled].backgroundPainter	paint TextPane 5 5 5 5 100 30 false
+TextPane[Selected].backgroundPainter	paint TextPane 5 5 5 5 100 30 false
+EditorPane.contentMargins	insets 4 6 4 6
+EditorPane[Disabled].backgroundPainter	paint EditorPane 5 5 5 5 100 30 false
+EditorPane[Enabled].backgroundPainter	paint EditorPane 5 5 5 5 100 30 false
+EditorPane[Selected].backgroundPainter	paint EditorPane 5 5 5 5 100 30 false
+ToolBar.contentMargins	insets 2 2 2 2
+ToolBar.States	text North,East,West,South
+ToolBar[North].borderPainter	paint ToolBar 0 0 1 0 30 30 false
+ToolBar[South].borderPainter	paint ToolBar 1 0 0 0 30 30 false
+ToolBar[East].borderPainter	paint ToolBar 1 0 0 0 30 30 false
+ToolBar[West].borderPainter	paint ToolBar 0 0 1 0 30 30 false
+ToolBar[Enabled].handleIconPainter	paint ToolBar 5 5 5 5 11 38 false
+ToolBar.handleIcon	icon ToolBar handleIconPainter 11 38
+ToolBar:Button.contentMargins	insets 4 4 4 4
+ToolBar:Button[Focused].backgroundPainter	paint ToolBarButton 5 5 5 5 104 33 false
+ToolBar:Button[MouseOver].backgroundPainter	paint ToolBarButton 5 5 5 5 104 33 false
+ToolBar:Button[Focused+MouseOver].backgroundPainter	paint ToolBarButton 5 5 5 5 104 33 false
+ToolBar:Button[Pressed].backgroundPainter	paint ToolBarButton 5 5 5 5 104 33 false
+ToolBar:Button[Focused+Pressed].backgroundPainter	paint ToolBarButton 5 5 5 5 104 33 false
+ToolBar:ToggleButton.contentMargins	insets 4 4 4 4
+ToolBar:ToggleButton[Focused].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 104 34 false
+ToolBar:ToggleButton[MouseOver].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 104 34 false
+ToolBar:ToggleButton[Focused+MouseOver].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 104 34 false
+ToolBar:ToggleButton[Pressed].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Focused+Pressed].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Focused+Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Pressed+Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Focused+Pressed+Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[MouseOver+Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Focused+MouseOver+Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBar:ToggleButton[Disabled+Selected].backgroundPainter	paint ToolBarToggleButton 5 5 5 5 72 25 false
+ToolBarSeparator.contentMargins	insets 2 0 3 0
+ToolTip.contentMargins	insets 4 4 4 4
+ToolTip[Enabled].backgroundPainter	paint ToolTip 1 1 1 1 10 10 false
+ToolTip[Disabled].backgroundPainter	paint ToolTip 1 1 1 1 10 10 false
+Tree.contentMargins	insets 0 0 0 0
+Tree.rendererMargins	insets 2 0 1 5
+Tree:TreeCell.contentMargins	insets 0 0 0 0
+Tree:TreeCell[Enabled+Focused].backgroundPainter	paint TreeCell 5 5 5 5 100 30 false
+Tree:TreeCell[Enabled+Selected].backgroundPainter	paint TreeCell 5 5 5 5 100 30 false
+Tree:TreeCell[Focused+Selected].backgroundPainter	paint TreeCell 5 5 5 5 100 30 false
+Tree:"Tree.cellRenderer".contentMargins	insets 0 0 0 0
+Tree[Enabled].leafIconPainter	paint Tree 5 5 5 5 16 16 false
+Tree.leafIcon	icon Tree leafIconPainter 16 16
+Tree[Enabled].closedIconPainter	paint Tree 5 5 5 5 16 16 false
+Tree.closedIcon	icon Tree closedIconPainter 16 16
+Tree[Enabled].openIconPainter	paint Tree 5 5 5 5 16 16 false
+Tree.openIcon	icon Tree openIconPainter 16 16
+Tree[Enabled].collapsedIconPainter	paint Tree 5 5 5 5 18 7 false
+Tree[Enabled+Selected].collapsedIconPainter	paint Tree 5 5 5 5 18 7 false
+Tree.collapsedIcon	icon Tree collapsedIconPainter 18 7
+Tree[Enabled].expandedIconPainter	paint Tree 5 5 5 5 18 7 false
+Tree[Enabled+Selected].expandedIconPainter	paint Tree 5 5 5 5 18 7 false
+Tree.expandedIcon	icon Tree expandedIconPainter 18 7
+RootPane.contentMargins	insets 0 0 0 0
+FileView.fullRowSelection	boolean true
+ArrowButton.size	integer 16
+Button.defaultButtonFollowsFocus	boolean false
+ComboBox.forceOpaque	boolean true
+ComboBox.buttonWhenNotEditable	boolean true
+ComboBox.rendererUseListColors	boolean false
+ComboBox.pressedWhenPopupVisible	boolean true
+ComboBox.squareButton	boolean false
+ComboBox:"ComboBox.arrowButton".size	integer 19
+ComboBox:"ComboBox.listRenderer".opaque	boolean true
+FileChooser.opaque	boolean true
+FileChooser.usesSingleFilePane	boolean true
+DesktopPane.opaque	boolean true
+List.opaque	boolean true
+List.rendererUseListColors	boolean false
+List.rendererUseUIBorder	boolean true
+List:"List.cellRenderer".opaque	boolean true
+MenuItem.textIconGap	integer 5
+RadioButtonMenuItem.textIconGap	integer 5
+CheckBoxMenuItem.textIconGap	integer 5
+Menu.textIconGap	integer 5
+PopupMenu.opaque	boolean true
+PopupMenu.consumeEventOnClose	boolean false
+OptionPane.opaque	boolean true
+OptionPane.buttonOrientation	integer 4
+OptionPane.messageAnchor	integer 17
+OptionPane.separatorPadding	integer 0
+OptionPane.sameSizeButtons	boolean false
+Panel.opaque	boolean true
+ProgressBar.tileWhenIndeterminate	boolean true
+ProgressBar.tileWidth	integer 27
+ProgressBar.paintOutsideClip	boolean true
+ProgressBar.rotateText	boolean true
+ProgressBar.cycleTime	integer 250
+ProgressBar.glowWidth	integer 2
+ProgressBar[Enabled+Indeterminate].progressPadding	integer 3
+ProgressBar[Disabled+Indeterminate].progressPadding	integer 3
+ScrollBar.opaque	boolean true
+ScrollBar.incrementButtonGap	integer -8
+ScrollBar.decrementButtonGap	integer -8
+ScrollBar.thumbHeight	integer 15
+ScrollBar:"ScrollBar.button".size	integer 25
+ScrollPane.useChildTextComponentFocus	boolean true
+Viewport.opaque	boolean true
+Slider.thumbWidth	integer 17
+Slider.thumbHeight	integer 17
+Slider.trackBorder	integer 0
+Slider.paintValue	boolean false
+Spinner:"Spinner.previousButton".size	integer 20
+Spinner:"Spinner.nextButton".size	integer 20
+SplitPane.size	integer 10
+SplitPane.dividerSize	integer 10
+SplitPane.centerOneTouchButtons	boolean true
+SplitPane.oneTouchButtonOffset	integer 30
+SplitPane.oneTouchExpandable	boolean false
+SplitPane.continuousLayout	boolean true
+TabbedPane.tabAreaStatesMatchSelectedTab	boolean true
+TabbedPane.nudgeSelectedLabel	boolean false
+TabbedPane.tabRunOverlay	integer 2
+TabbedPane.tabOverlap	integer -1
+TabbedPane.extendTabsToBase	boolean true
+TabbedPane.useBasicArrows	boolean true
+Table.opaque	boolean true
+Table.showGrid	boolean false
+Table.rendererUseTableColors	boolean true
+Table.rendererUseUIBorder	boolean true
+Table:"Table.cellRenderer".opaque	boolean true
+TableHeader.opaque	boolean true
+TableHeader.rightAlignSortArrow	boolean true
+TableHeader:"TableHeader.renderer".opaque	boolean true
+"Table.editor".opaque	boolean true
+"Tree.cellEditor".opaque	boolean true
+TextPane.opaque	boolean true
+EditorPane.opaque	boolean true
+ToolBar.opaque	boolean true
+ToolTip.opaque	boolean true
+Tree.opaque	boolean true
+Tree.rendererFillBackground	boolean false
+Tree.leftChildIndent	integer 12
+Tree.rightChildIndent	integer 4
+Tree.drawHorizontalLines	boolean false
+Tree.drawVerticalLines	boolean false
+Tree.showRootHandles	boolean false
+Tree.rendererUseTreeColors	boolean true
+Tree.repaintWholeRow	boolean true
+Tree.rowHeight	integer 0
+RootPane.opaque	boolean true

@@ -23,6 +23,7 @@ class ImageNotificationTest {
             if (method.getName().equals("equals")) return proxy == args[0];
             assertSame(source, args[0]);
             events.add(method.getName());
+            InvocationEvidence.record(method);
             return null;
         }));
     }
@@ -38,6 +39,8 @@ class ImageNotificationTest {
         public BufferedImage read(int index, ImageReadParam param) throws IOException {
             return getDestination(param, getImageTypes(index), getWidth(index), getHeight(index));
         }
+
+        void warn(String key) { processWarningOccurred(Messages.class.getName(), key); }
 
         void checkInput(Object stream) {
             setInput(stream, true, true);
@@ -70,15 +73,23 @@ class ImageNotificationTest {
         }
 
         void broadcast(BufferedImage image) {
+            processSequenceStarted(0);
             processImageStarted(0);
+            processImageProgress(25);
+            processThumbnailStarted(0, 0);
+            processThumbnailProgress(75);
             processPassStarted(image, 0, 0, 1, 0, 0, 1, 1, new int[]{0});
             processImageUpdate(image, 0, 0, 2, 2, 1, 1, new int[]{0});
             processPassComplete(image);
             processThumbnailPassStarted(image, 0, 0, 1, 0, 0, 1, 1, new int[]{0});
             processThumbnailUpdate(image, 0, 0, 2, 2, 1, 1, new int[]{0});
             processThumbnailPassComplete(image);
+            processThumbnailComplete();
             processWarningOccurred("sample");
             processImageComplete();
+            processSequenceComplete();
+            processImageStarted(1);
+            processReadAborted();
         }
 
         void checkEvents() {
@@ -95,9 +106,11 @@ class ImageNotificationTest {
             assertEquals(locale, warningLocales.getFirst());
             var image = GRAY.createBufferedImage(2, 2);
             broadcast(image);
-            assertEquals(List.of("imageStarted", "passStarted", "imageUpdate", "passComplete",
+            assertEquals(List.of("sequenceStarted", "imageStarted", "imageProgress",
+                    "thumbnailStarted", "thumbnailProgress", "passStarted", "imageUpdate", "passComplete",
                     "thumbnailPassStarted", "thumbnailUpdate", "thumbnailPassComplete",
-                    "warningOccurred", "imageComplete"), events);
+                    "thumbnailComplete", "warningOccurred", "imageComplete", "sequenceComplete",
+                    "imageStarted", "readAborted"), events);
             events.clear();
             removeIIOReadUpdateListener(update);
             removeIIOReadWarningListener(warning);
@@ -125,6 +138,8 @@ class ImageNotificationTest {
             throw new UnsupportedOperationException();
         }
 
+        void warn(String key) { processWarningOccurred(3, Messages.class.getName(), key); }
+
         void checkOutput(Object stream) {
             setOutput(stream);
             assertSame(stream, output);
@@ -139,10 +154,14 @@ class ImageNotificationTest {
         }
 
         void broadcast() {
-            processThumbnailStarted(0, 0);
+            processImageStarted(0);
+            processImageProgress(100);
+            processImageComplete();
+            processImageStarted(1);
+            processThumbnailStarted(1, 0);
             processThumbnailProgress(50);
             processThumbnailComplete();
-            processWarningOccurred(0, "sample");
+            processWarningOccurred(1, "sample");
             processWriteAborted();
         }
 
@@ -156,7 +175,8 @@ class ImageNotificationTest {
             assertSame(warning, warningListeners.getFirst());
             assertEquals(locale, warningLocales.getFirst());
             broadcast();
-            assertEquals(List.of("thumbnailStarted", "thumbnailProgress", "thumbnailComplete",
+            assertEquals(List.of("imageStarted", "imageProgress", "imageComplete", "imageStarted",
+                    "thumbnailStarted", "thumbnailProgress", "thumbnailComplete",
                     "warningOccurred", "writeAborted"), events);
             events.clear();
             removeIIOWriteProgressListener(progress);
@@ -201,5 +221,24 @@ class ImageNotificationTest {
         } finally {
             writer.dispose();
         }
+    }
+
+    public static class Messages extends ListResourceBundle {
+        protected Object[][] getContents() {
+            return new Object[][]{{"short", "Incomplete image"}};
+        }
+    }
+
+    @Test void warningKeysResolveBeforeDeliveryAndUnknownKeysDoNotNotify() {
+        var reader = new Reader();
+        var writer = new Writer();
+        var warnings = new ArrayList<String>();
+        reader.addIIOReadWarningListener((source, message) -> warnings.add(message));
+        writer.addIIOWriteWarningListener((source, index, message) -> warnings.add(index + " " + message));
+        reader.warn("short");
+        writer.warn("short");
+        assertThrows(IllegalArgumentException.class, () -> reader.warn("missing"));
+        assertThrows(IllegalArgumentException.class, () -> writer.warn("missing"));
+        assertEquals(List.of("Incomplete image", "3 Incomplete image"), warnings);
     }
 }

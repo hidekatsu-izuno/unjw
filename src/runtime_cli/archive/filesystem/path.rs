@@ -2,6 +2,8 @@
 
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 mod mime;
+mod utf8;
+use utf8::{compare, hash};
 
 use unjw::wasm::archive_runtime::{
     self as abi, Import,
@@ -130,6 +132,9 @@ pub(super) fn link<T: 'static>(
         |mut caller: Caller<'_, T>, base: GuestArray, other: Option<GuestArray>, op: i32| {
             let base = units(&mut caller, &base)?;
             let other = other.map(|value| units(&mut caller, &value)).transpose()?;
+            let operand = || {
+                other.as_deref().ok_or_else(|| wasmtime::format_err!("missing NIO path operand"))
+            };
             let value = match op {
                 path::IS_ABSOLUTE => i32::from(base.starts_with(ROOT)),
                 path::ATTRIBUTE_MASK | path::WRITE_ATTRIBUTE => attribute_mask(
@@ -137,14 +142,10 @@ pub(super) fn link<T: 'static>(
                     op == path::WRITE_ATTRIBUTE,
                 ),
                 path::COUNT => names(&base).count() as i32,
-                path::COMPARE => compare(&base, other.as_deref().unwrap()),
-                path::HASH => String::from_utf16(&base)?
-                    .bytes()
-                    .fold(0_i32, |hash, byte| {
-                        hash.wrapping_mul(31).wrapping_add(i32::from(byte))
-                    }),
-                path::STARTS_WITH => i32::from(starts_with(&base, other.as_deref().unwrap())),
-                path::ENDS_WITH => i32::from(ends_with(&base, other.as_deref().unwrap())),
+                path::COMPARE => compare(&base, operand()?),
+                path::HASH => hash(&base),
+                path::STARTS_WITH => i32::from(starts_with(&base, operand()?)),
+                path::ENDS_WITH => i32::from(ends_with(&base, operand()?)),
                 _ => wasmtime::bail!("unknown NIO path operation {op}"),
             };
             Ok(value)
@@ -314,13 +315,4 @@ fn ends_with(base: &[u16], end: &[u16]) -> bool {
         || base
             .strip_suffix(end)
             .is_some_and(|prefix| prefix.ends_with(ROOT))
-}
-
-fn compare(base: &[u16], other: &[u16]) -> i32 {
-    let base = String::from_utf16(base).expect("validated path");
-    let other = String::from_utf16(other).expect("validated path");
-    base.bytes()
-        .zip(other.bytes())
-        .find_map(|(a, b)| (a != b).then(|| i32::from(a) - i32::from(b)))
-        .unwrap_or_else(|| base.len() as i32 - other.len() as i32)
 }

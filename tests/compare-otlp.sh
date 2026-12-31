@@ -65,7 +65,7 @@ authority = "127.0.0.1:" + str(server.server_port)
 base = "https://" + authority + "/collector/"
 endpoint = ["--otlp-endpoint", base]
 config = root / "test.json"
-config.write_text(json.dumps({"run": endpoint}))
+config.write_text(json.dumps({"run": {"args": endpoint}}))
 on = root / "on.wasm"
 def run(*args, code=0):
     result = subprocess.run([cli, "run", *args], capture_output=True, timeout=120)
@@ -111,8 +111,14 @@ if (root/"logs.wasm").exists():
         else:
             assert path == "/collector/v1/logs", path
             groups.extend(json.loads(raw)["resourceLogs"][0]["scopeLogs"])
-    assert traces == 1 and len(groups) == 5, (traces, len(groups))
-    group, structured, deeper, boundary, largest = groups
+    assert traces == 1 and len(groups) == 8, (traces, len(groups))
+    group, implicit, reused, explicit, structured, deeper, boundary, largest = groups
+    for selected in (implicit, explicit):
+        item, = selected["logRecords"]
+        assert item["traceId"] == "1" * 32 and item["spanId"] == "2" * 16 and item["flags"] == 1, item
+    for selected in (group, reused):
+        item, = selected["logRecords"]
+        assert not {"traceId", "spanId", "flags"}.intersection(item), item
     data, = structured["logRecords"]
     item = {"key":"k","value":{"arrayValue":{"values":[{"doubleValue":3.5},{}]}}}
     assert data["body"] == {"kvlistValue":{"values":[item, item]}}, data
@@ -142,7 +148,7 @@ if (root/"logs.wasm").exists():
     assert fields["id"] == {"intValue":"42"} and fields["key"] == {"stringValue":"v"}, fields
     assert fields["d"] == {"doubleValue":3.5} and fields["b"] == {"boolValue":True}, fields
     assert received.empty()
-    print("PASS OTLP application logs, noop, timestamps, typed attributes, cycles and depth 128", flush=True)
+    print("PASS OTLP application logs, trace contexts, noop, timestamps, typed attributes, cycles and depth 128", flush=True)
 
 run(on)
 assert b"--enable-opentelemetry" in run(*endpoint, root/"off.wasm", code=1)
@@ -151,7 +157,7 @@ for invalid in ["https://PRIVATE@" + authority, base + "?PRIVATE", base + "#PRIV
     err = run("--otlp-endpoint", invalid, on, code=1)
     assert b"--otlp-endpoint" in err and b"PRIVATE" not in err
 assert received.empty()
-for options, args, exit_code in [(["--config", config], ["PRIVATE"], 0),
+for options, args, exit_code in [(["--", "--config", config], ["PRIVATE"], 0),
                                  (endpoint, ["PRIVATE", "fail"], 7)]:
     err = run(*options, "--allow-outgoing", authority, on, "--", *args, code=exit_code)
     assert b"export failed" not in err, err

@@ -4,8 +4,10 @@ use super::*;
 use crate::java::classfile::swing::text::*;
 use unjw_swing::TextOperation;
 mod elements;
+mod field_input;
 mod segment;
 mod state;
+mod tabs;
 mod undo;
 mod widgets;
 const EMPTY: BlockType = BlockType::Empty;
@@ -84,6 +86,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         };
     }
     match m.class.as_str() {
+        TAB_STOP | TAB_SET => return tabs::bind(l, class, m, c),
         SUPPORT if key == "toString" => return undo::bind(l, class, m, c),
         SUPPORT | STATE_EDIT => return state::bind(l, class, m, c),
         BASE_EDIT | COMPOUND | HISTORY | NO_UNDO | NO_REDO | UNDO_EVENT => {
@@ -239,7 +242,23 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             let init = l
                 .construct(class, &method(BASE_DOC, "<init>", "()V"), base, class)?
                 .context("plain document")?;
-            c.extend([LocalGet(0), Call(init)]);
+            c.extend([
+                LocalGet(0),
+                Call(init),
+                LocalGet(0),
+                literal(l, "tabSize"),
+                I32Const(8),
+                Call(l.call(
+                    class,
+                    &method("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+                    false,
+                )?),
+                invoke!(
+                    BASE_DOC,
+                    "putProperty",
+                    "(Ljava/lang/Object;Ljava/lang/Object;)V"
+                ),
+            ]);
         }
         BASE_DOC => {
             let units = slot(l, class, m, BASE_DOC, "units", "[C")?;

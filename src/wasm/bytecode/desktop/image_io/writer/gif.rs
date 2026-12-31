@@ -1,5 +1,5 @@
-//! Read the GIF interlace hint from IIOImage metadata without changing the
-//! caller's write parameter. The tree and its nodes stay in the guest.
+//! Pass immutable GIF reader headers directly to the encoder. Only custom
+//! metadata needs a guest DOM traversal to read the interlace hint.
 use super::*;
 use crate::wasm::bytecode::{boxing::Primitive, exceptions};
 
@@ -8,7 +8,7 @@ const STANDARD: &str = "javax_imageio_1.0";
 const STRING: &str = "()Ljava/lang/String;";
 const NODE: &str = "()Lorg/w3c/dom/Node;";
 
-// Locals of CodecWriter.write. Slot 5 is reserved for TIFF tables.
+// Locals of CodecWriter.write. Slot 5 carries codec-specific metadata.
 const META: u32 = 4;
 pub(super) const MODE: u32 = 6;
 const ITEM: u32 = 7;
@@ -101,6 +101,21 @@ pub(super) fn hint<R: Read + Seek>(
             l,
         )?),
         W::LocalSet(3),
+        W::End,
+    ]);
+    // Avoid building and scanning a DOM for immutable reader metadata.
+    let gif = l.classes.load_builtin(Builtin::Desktop(GifImageMetadata));
+    b.extend([
+        W::LocalGet(META),
+        W::RefTestNonNull(HeapType::Concrete(gif)),
+        W::If(BlockType::Empty),
+        W::LocalGet(META),
+        W::LocalSet(5),
+    ]);
+    field(gif, 8, META, b);
+    b.extend([
+        W::LocalSet(MODE),
+        W::Br(1),
         W::End,
         // GIFWritableImageMetadata starts with interlacing disabled.
         W::I32Const(0),
@@ -339,9 +354,45 @@ fn number<R: Read + Seek>(class: u32, l: &mut Linker<R>, b: &mut Vec<W<'static>>
     Ok(())
 }
 
-const HEADER: i32 = 1;
-const CONTROL: i32 = 2;
-const DESCRIPTOR: i32 = 3;
+pub(in crate::wasm::bytecode::desktop::image_io) fn output_metadata<R: Read + Seek>(
+    target: u32,
+    l: &mut Linker<R>,
+    b: &mut Vec<W<'static>>,
+) {
+    let stream = l.classes.load_builtin(Builtin::Desktop(GifStreamMetadata));
+    let image = l.classes.load_builtin(Builtin::Desktop(GifImageMetadata));
+    b.extend([
+        W::LocalGet(1),
+        literal("gif", l),
+        W::Call(l.string_equals()),
+        W::If(BlockType::Empty),
+        W::LocalGet(6),
+        W::RefTestNonNull(HeapType::Concrete(stream)),
+        W::LocalGet(4),
+        W::RefTestNonNull(HeapType::Concrete(image)),
+        W::I32Or,
+        W::If(BlockType::Empty),
+    ]);
+    for (slot, ty) in [(6, stream), (4, image)] {
+        b.extend([
+            W::LocalGet(slot),
+            W::RefTestNonNull(HeapType::Concrete(ty)),
+            W::If(BlockType::Result(ValType::Ref(RefType::EXTERNREF))),
+        ]);
+        field(ty, 7, slot, b);
+        b.extend([W::Else, W::RefNull(RefType::EXTERNREF.heap_type), W::End]);
+    }
+    b.extend([
+        W::Call(l.import(Import::ImageGifOutput)),
+        W::LocalSet(target),
+        W::End,
+        W::End,
+    ]);
+}
+
+// Extension sections use their GIF label byte.
+const HEADER: i32 = 256;
+const DESCRIPTOR: i32 = 257;
 
 // Only the GIF header, extension and descriptor have section-specific
 // exceptions. Payload failures propagate the stream's original exception.
@@ -349,6 +400,7 @@ pub(in crate::wasm::bytecode::desktop::image_io) fn write_stream<R: Read + Seek>
     output: Builtin,
     bytes: u32,
     offset: u32,
+    end: u32,
     section: u32,
     l: &mut Linker<R>,
     b: &mut Vec<W<'static>>,
@@ -367,51 +419,96 @@ pub(in crate::wasm::bytecode::desktop::image_io) fn write_stream<R: Read + Seek>
             l,
         )?),
         W::If(BlockType::Empty),
-        // Single frame with a global palette of 2 << (packed & 7) entries.
-        W::I32Const(13),
-        W::I32Const(6),
-        W::LocalGet(bytes),
-        cast(array),
-        W::I32Const(10),
-        W::ArrayGetU(array),
-        W::I32Const(7),
-        W::I32And,
-        W::I32Shl,
-        W::I32Add,
-        W::LocalSet(offset),
-        W::I32Const(HEADER),
-        W::LocalSet(section),
-        W::LocalGet(2),
-        W::LocalGet(bytes),
         W::I32Const(0),
-        W::LocalGet(offset),
-        W::Call(write),
-        W::LocalGet(bytes),
-        cast(array),
-        W::LocalGet(offset),
-        W::ArrayGetU(array),
-        W::I32Const(0x21),
-        W::I32Eq,
-        W::If(BlockType::Empty),
+        W::LocalSet(offset),
     ]);
-    for (part, len) in [(CONTROL, 8), (DESCRIPTOR, 10)] {
+    // The encoder has already checked the structure. Keep each section
+    // separate so an IOException identifies the extension being written.
+    let byte = |slot, delta| {
+        [
+            W::LocalGet(bytes),
+            cast(array),
+            W::LocalGet(slot),
+            W::I32Const(delta),
+            W::I32Add,
+            W::ArrayGetU(array),
+        ]
+    };
+    let emit = |b: &mut Vec<W<'static>>| {
         b.extend([
-            W::I32Const(part),
-            W::LocalSet(section),
             W::LocalGet(2),
             W::LocalGet(bytes),
             W::LocalGet(offset),
-            W::I32Const(len),
+            W::LocalGet(end),
+            W::LocalGet(offset),
+            W::I32Sub,
             W::Call(write),
+            W::LocalGet(end),
+            W::LocalSet(offset),
+        ]);
+    };
+    let with_palette = |len, flags, b: &mut Vec<W<'static>>| {
+        b.extend([
             W::LocalGet(offset),
             W::I32Const(len),
             W::I32Add,
-            W::LocalSet(offset),
+            W::LocalSet(end),
         ]);
-        if part == CONTROL {
-            b.push(W::End);
-        }
-    }
+        b.extend(byte(offset, flags));
+        b.extend([
+            W::I32Const(128),
+            W::I32And,
+            W::If(BlockType::Empty),
+            W::LocalGet(end),
+            W::I32Const(6),
+        ]);
+        b.extend(byte(offset, flags));
+        b.extend([
+            W::I32Const(7),
+            W::I32And,
+            W::I32Shl,
+            W::I32Add,
+            W::LocalSet(end),
+            W::End,
+        ]);
+    };
+    b.extend([W::I32Const(HEADER), W::LocalSet(section)]);
+    with_palette(13, 10, b);
+    emit(b);
+    b.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
+    b.extend(byte(offset, 0));
+    b.extend([W::I32Const(0x21), W::I32Ne, W::BrIf(1)]);
+    b.extend(byte(offset, 1));
+    b.extend([
+        W::LocalSet(section),
+        W::LocalGet(offset),
+        W::I32Const(2),
+        W::I32Add,
+        W::LocalSet(end),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+    ]);
+    b.extend(byte(end, 0));
+    b.extend([W::I32Eqz, W::BrIf(1), W::LocalGet(end)]);
+    b.extend(byte(end, 0));
+    b.extend([
+        W::I32Add,
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(end),
+        W::Br(0),
+        W::End,
+        W::End,
+        W::LocalGet(end),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(end),
+    ]);
+    emit(b);
+    b.extend([W::Br(0), W::End, W::End]);
+    b.extend([W::I32Const(DESCRIPTOR), W::LocalSet(section)]);
+    with_palette(10, 9, b);
+    emit(b);
     b.extend([
         W::I32Const(0),
         W::LocalSet(section),
@@ -441,7 +538,10 @@ pub(in crate::wasm::bytecode::desktop::image_io) fn wrap_failure<R: Read + Seek>
 ) {
     for (part, message) in [
         (HEADER, "I/O error writing header!"),
-        (CONTROL, "I/O error writing Graphic Control Extension!"),
+        (0xf9, "I/O error writing Graphic Control Extension!"),
+        (0x01, "I/O error writing Plain Text Extension!"),
+        (0xff, "I/O error writing Application Extension!"),
+        (0xfe, "I/O error writing Comment Extension!"),
         (DESCRIPTOR, "I/O error writing Image Descriptor!"),
     ] {
         b.extend([

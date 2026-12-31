@@ -4,6 +4,7 @@ use super::*;
 mod adam7;
 pub(super) use adam7::{full_samples, full_wide};
 mod bands;
+pub(super) mod gif_metadata;
 use unjw::wasm::archive_runtime::image_storage::{
     BAND_OPTIONS, RGB16, RGBA16, GRAY_ALPHA16, PNG_HEADER, PNG_PIXELS_X, PNG_PIXELS_Y,
 };
@@ -258,6 +259,7 @@ impl Axis {
 }
 type ResultImage = (GuestArray, i32, i32, i32, i32, i32);
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    gif_metadata::link(linker)?;
     linker.func_wrap(
         MODULE,
         Import::ImageSniff.name(),
@@ -360,6 +362,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 src.locate(index).map_or_else(
                     |err| err,
                     |(offset, w, h)| match axis {
+                        unjw::wasm::archive_runtime::image_storage::TIFF_LITTLE_ENDIAN if src.tiff =>
+                            i32::from(src.data.starts_with(b"II")),
                         PNG_HEADER => match src.data.get(24..29) {
                             Some(&[depth, color, 0, 0, interlace])
                                 if src.format == ImageFormat::Png =>

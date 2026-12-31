@@ -21,6 +21,7 @@ pub struct TomcatContext {
 }
 
 pub struct ServletMappings {
+    pub websockets: super::websocket_routes::Registry,
     pub tomcat: TomcatContext,
     pub routes: Vec<(i32, String)>,
     pub names: Vec<String>,
@@ -264,6 +265,7 @@ impl ServletMappings {
             && !self.deny_uncovered_methods
             && self.role_references.is_empty()
             && self.basic.is_none()
+            && self.websockets.entries().is_empty()
             && !self.request_listeners
         {
             return Ok(serde_json::to_vec(routes)?);
@@ -317,6 +319,9 @@ impl ServletMappings {
         }
         if self.tomcat != TomcatContext::default() {
             metadata["tomcat-context"] = serde_json::to_value(&self.tomcat)?;
+        }
+        if !self.websockets.entries().is_empty() {
+            metadata["websockets"] = serde_json::to_value(self.websockets.entries())?;
         }
         if self.request_listeners {
             metadata["request-listeners"] = Value::Bool(true);
@@ -385,6 +390,7 @@ impl ServletMappings {
         let mut deny_uncovered_methods = false;
         let mut role_references = ServletRoleReferences::default();
         let mut basic: Option<ServletBasicConfig> = None;
+        let mut websockets = super::websocket_routes::Registry::default();
         let mut request_listeners = false;
         let (routes, filters) = if let Value::Object(mut fields) = value {
             if let Some(value) = fields.remove("tomcat-context") {
@@ -450,11 +456,19 @@ impl ServletMappings {
                 );
             }
             if let Some(value) = fields.remove("client-cert") {
-                ensure!(basic.is_none(), "conflicting Servlet authentication methods");
+                ensure!(
+                    basic.is_none(),
+                    "conflicting Servlet authentication methods"
+                );
                 let mut config: ServletBasicConfig = serde_json::from_value(value)?;
                 config.client_cert = true;
                 config.session_authentication = false;
                 basic = Some(config);
+            }
+            if let Some(value) = fields.remove("websockets") {
+                for endpoint in serde_json::from_value::<Vec<_>>(value)? {
+                    websockets.register(endpoint)?;
+                }
             }
             if let Some(value) = fields.remove("request-listeners") {
                 request_listeners = serde_json::from_value(value)?;
@@ -611,6 +625,7 @@ impl ServletMappings {
             deny_uncovered_methods,
             role_references,
             basic,
+            websockets,
             request_listeners,
         })
     }
@@ -699,6 +714,32 @@ mod tests {
     use crate::wasm::archive_runtime::{DISPATCH_FORWARD, DISPATCH_INCLUDE, DISPATCH_REQUEST};
 
     #[test]
+    fn websocket_routes_round_trip_and_reject_conflicting_metadata() {
+        let mut m = ServletMappings::decode(b"[]").unwrap();
+        assert_eq!(m.encode().unwrap(), b"[]");
+        m.websockets
+            .register(super::super::websocket_routes::Endpoint {
+                class: "chat/Chat".into(),
+                path: "/chat/{room}".into(),
+            })
+            .unwrap();
+        let data = m.encode().unwrap();
+        let decoded = ServletMappings::decode(&data).unwrap();
+        let hit = decoded
+            .websockets
+            .resolve("/chat/%E6%97%A5")
+            .unwrap()
+            .unwrap();
+        assert_eq!(hit.parameters, [("room", "日".to_owned())]);
+        let mut invalid: serde_json::Value = serde_json::from_slice(&data).unwrap();
+        invalid["websockets"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"class":"chat/Other","path":"/chat/{other}"}));
+        assert!(ServletMappings::decode(&serde_json::to_vec(&invalid).unwrap()).is_err());
+    }
+
+    #[test]
     fn binary_routes_preserve_order_and_validate_records() {
         let mut m = ServletMappings::decode(br#"[]"#).unwrap();
         m.names = vec!["one".into(), "two".into()];
@@ -778,6 +819,7 @@ mod tests {
             deny_uncovered_methods: false,
             role_references: ServletRoleReferences::default(),
             basic: None,
+            websockets: Default::default(),
             request_listeners: false,
         };
         let mappings = ServletMappings::decode(&mappings.encode().unwrap()).unwrap();
@@ -853,6 +895,7 @@ mod tests {
             deny_uncovered_methods: false,
             role_references: ServletRoleReferences::default(),
             basic: None,
+            websockets: Default::default(),
             request_listeners: false,
         };
         let decoded = ServletMappings::decode(&mappings.encode().unwrap()).unwrap();

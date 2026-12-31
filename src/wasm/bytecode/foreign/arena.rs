@@ -66,6 +66,8 @@ pub(super) fn finish_scope(sc: u32, c: &mut Vec<W<'static>>) {
         W::RefNull(NULL_REF),
         W::RefNull(NULL_REF),
         W::I32Const(0),
+        #[cfg(feature = "native-access")]
+        W::RefNull(NULL_REF),
         W::StructNew(sc),
     ]);
 }

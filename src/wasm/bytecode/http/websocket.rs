@@ -35,13 +35,16 @@ const TIMEOUT: u32 = 3;
 pub(in crate::wasm::bytecode) const SOCKET: u32 = 0;
 const SUBPROTOCOL: u32 = 1;
 const CLOSED: u32 = 2;
-pub(super) const BUILDER_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD];
+// An optional HttpHeaders destination, scoped to one Jakarta handshake.
+pub(in crate::wasm::bytecode) const RESPONSE_HEADERS: u32 = 4;
+pub(super) const BUILDER_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD];
 pub(super) const SOCKET_FIELDS: &[ValType] =
     &[EXTERN, PAYLOAD, ValType::I32, ValType::I64, PAYLOAD];
-pub(super) const FUTURE_FIELDS: &[ValType] = &[EXTERN, PAYLOAD, PAYLOAD];
+pub(super) const FUTURE_FIELDS: &[ValType] = &[EXTERN, PAYLOAD, PAYLOAD, PAYLOAD];
 pub(in crate::wasm::bytecode) const TASK: u32 = 5;
 const LISTENER: u32 = TASK + 1;
 const REQUEST: u32 = TASK + 2;
+const CAPTURE: u32 = TASK + 3;
 const RESPONSE: u32 = exceptions::THROWABLE_FIELDS.len() as u32;
 const STRING_ARRAY: &str = "[Ljava/lang/String;";
 const BUILDER: &str = "()Ljava/net/http/WebSocket$Builder;";
@@ -70,6 +73,7 @@ pub(in crate::wasm::bytecode) enum Method {
     HandshakeResponse,
     HandshakeCause { bridge: bool },
     Send(i32),
+    AsyncSend(i32),
     FrameCompletion,
 }
 
@@ -100,6 +104,8 @@ impl Method {
         (Class::WebSocket | Class::WebSocketImpl, "sendPing", "(Ljava/nio/ByteBuffer;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::FRAME_PING),
         (Class::WebSocket | Class::WebSocketImpl, "sendPong", "(Ljava/nio/ByteBuffer;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::FRAME_PONG),
         (Class::WebSocket | Class::WebSocketImpl, "sendClose", "(ILjava/lang/String;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::FRAME_CLOSE),
+        (Class::WebSocketImpl, "unjwJakartaText", "(Ljava/lang/String;J)Ljava/util/concurrent/CompletableFuture;") => Self::AsyncSend(status::FRAME_TEXT),
+        (Class::WebSocketImpl, "unjwJakartaBinary", "(Ljava/nio/ByteBuffer;J)Ljava/util/concurrent/CompletableFuture;") => Self::AsyncSend(status::FRAME_BINARY),
         (Class::WebSocketImpl, "unjwJakartaBatch", "(I)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::JAKARTA_BATCH),
         (Class::WebSocketImpl, "unjwJakartaClose", "(ILjava/lang/String;)Ljava/util/concurrent/CompletableFuture;") => Self::Send(status::JAKARTA_CLOSE),
         (Class::WebSocketFrameCompletion, "accept", "(Ljava/lang/Object;Ljava/lang/Object;)V") => Self::FrameCompletion,
@@ -141,6 +147,7 @@ impl Method {
                     W::LocalGet(1),
                     W::I32Const(0),
                     W::ArrayNewDefault(strings),
+                    W::RefNull(NULL_REF),
                     W::RefNull(NULL_REF),
                     W::StructNew(implementation),
                 ]);
@@ -230,7 +237,8 @@ impl Method {
                 code.extend([W::LocalGet(0), W::LocalGet(1), W::Call(init)]);
             }
             Self::HandshakeResponse => code.extend(get(class, RESPONSE, 0)),
-            Self::Send(kind) => return frames::send(class, kind, linker, code),
+            Self::Send(kind) => return frames::send(class, kind, false, linker, code),
+            Self::AsyncSend(kind) => return frames::send(class, kind, true, linker, code),
             Self::FrameCompletion => return frames::complete_event(class, linker, code),
         }
         Ok(Vec::new())
@@ -411,7 +419,11 @@ fn build<R: Read + Seek>(
         cast(future_class),
         W::LocalGet(1),
         set(future_class, REQUEST),
+        W::LocalGet(TARGET),
+        cast(future_class),
     ]);
+    code.extend(get(class, RESPONSE_HEADERS, 0));
+    code.extend([set(future_class, CAPTURE)]);
     code.extend([
         W::LocalGet(TARGET),
         cast(future_class),
@@ -594,7 +606,7 @@ pub(in crate::wasm::bytecode) fn finish_opening<R: Read + Seek>(
 }
 
 fn forget_opening(class: u32, code: &mut Vec<W<'static>>) {
-    for field in [LISTENER, REQUEST] {
+    for field in [LISTENER, REQUEST, CAPTURE] {
         code.extend([
             W::LocalGet(0),
             cast(class),
@@ -634,11 +646,11 @@ pub(in crate::wasm::bytecode) fn refresh<R: Read + Seek>(
         W::If(BlockType::Empty),
     ]);
     code.extend(get(stream_future, TASK, 0));
+    code.extend([W::RefAsNonNull, W::I32Const(0), W::ArrayNewDefault(chars)]);
+    code.extend(get(stream_future, CAPTURE, 0));
     code.extend([
-        W::RefAsNonNull,
-        W::I32Const(0),
-        W::ArrayNewDefault(chars),
-        W::I32Const(0),
+        W::RefIsNull,
+        W::I32Eqz,
         W::ArrayNewDefault(fields),
         W::StructNewDefault(string),
     ]);
@@ -664,6 +676,19 @@ pub(in crate::wasm::bytecode) fn refresh<R: Read + Seek>(
         W::I32Const(status::OPEN),
         W::I32Eq,
         W::If(BlockType::Empty),
+        W::LocalGet(HEADERS),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+    ]);
+    let headers = instance(Class::Headers, linker);
+    code.extend(get(stream_future, CAPTURE, 0));
+    code.extend([
+        cast(headers),
+        W::LocalGet(HEADERS),
+        cast(fields),
+        set(headers, 0),
+        W::End,
         W::LocalGet(NATIVE),
         W::LocalGet(TEXT),
         cast(chars),
@@ -811,12 +836,14 @@ fn make_exception<R: Read + Seek>(
         W::StructNew(string),
         W::LocalSet(message),
     ]);
-    code.extend(exceptions::new_throwable(
-        class,
-        W::RefNull(NULL_REF),
-        W::LocalGet(message),
-        true,
-    ));
+    let [cause, trace, detail, flags, suppressed, construct] =
+        exceptions::new_throwable(class, W::RefNull(NULL_REF), W::LocalGet(message), true);
+    code.extend([cause, trace, detail, flags, suppressed]);
+    if kind == Builtin::Crypto(crypto::Class::SocketTimeout) {
+        // InterruptedIOException.bytesTransferred
+        code.push(W::I32Const(0));
+    }
+    code.push(construct);
 }
 
 fn handshake_exception<R: Read + Seek>(

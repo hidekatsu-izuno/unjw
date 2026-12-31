@@ -134,14 +134,8 @@ impl Method {
                 ]);
                 store(class, STATE, W::I32Const(CANCELLED), code);
                 code.extend([W::LocalGet(1), W::If(BlockType::Empty)]);
-                field(class, RUNNER, 0, code);
-                code.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
-                field(class, RUNNER, 0, code);
-                code.extend([
-                    W::Call(virtual_call(Builtin::Thread, "interrupt", "()V", linker)?),
-                    W::End,
-                    W::End,
-                ]);
+                interrupt_runner(class, 0, linker, code)?;
+                code.push(W::End);
                 completed(class, linker, code)?;
                 code.push(W::I32Const(1));
             }
@@ -149,6 +143,22 @@ impl Method {
         }
         Ok(Vec::new())
     }
+}
+
+pub(super) fn interrupt_runner<R: Read + Seek>(
+    class: u32,
+    local: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    field(class, RUNNER, local, code);
+    code.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+    field(class, RUNNER, local, code);
+    code.extend([
+        W::Call(virtual_call(Builtin::Thread, "interrupt", "()V", linker)?),
+        W::End,
+    ]);
+    Ok(())
 }
 
 fn store(class: u32, member: u32, value: W<'static>, code: &mut Vec<W<'static>>) {
