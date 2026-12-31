@@ -14,6 +14,7 @@ mod button_action;
 mod component;
 mod component_events;
 mod component_paint;
+mod defaults;
 mod editor;
 mod event_dispatch;
 mod keyboard;
@@ -21,6 +22,7 @@ mod label_keys;
 mod label_layout;
 mod layers;
 mod layout;
+mod look_keys;
 mod maps;
 mod root;
 use crate::java::classfile::swing::button::*;
@@ -468,6 +470,24 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ))
     {
         return style::bind(l, class, m);
+    }
+    {
+        use crate::java::classfile::swing::{laf, look_keys::BINDING};
+        if m.class == BINDING
+            || (matches!(m.class.as_str(), laf::LAF | laf::METAL)
+                && matches!(
+                    m.name.as_str(),
+                    "makeInputMap"
+                        | "makeKeyBindings"
+                        | "loadKeyBindings"
+                        | "makeComponentInputMap"
+                        | "getDesktopPropertyValue"
+                        | "toString"
+                        | "getSupportsWindowDecorations"
+                ))
+        {
+            return look_keys::bind(l, class, m);
+        }
     }
     if crate::java::classfile::swing::laf::binding(&m.class) {
         return laf::bind(l, class, m);

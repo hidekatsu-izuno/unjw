@@ -379,6 +379,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(PROTECTED | NATIVE, "getPopup", GET_HEAVY);
         }
         MANAGER => {
+            super::defaults::declare(f, true);
             f.declare_field(PRIVATE | STATIC, "look", "Ljavax/swing/LookAndFeel;");
             f.declare_field(PRIVATE | STATIC, "aux", "Ljava/util/Vector;");
             for (key, desc) in [
@@ -394,26 +395,9 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 ("getUI", GET_UI),
                 ("getLookAndFeelDefaults", GET_DEFAULTS),
                 ("getDefaults", GET_DEFAULTS),
-                (
-                    "getBorder",
-                    "(Ljava/lang/Object;)Ljavax/swing/border/Border;",
-                ),
-                ("getColor", "(Ljava/lang/Object;)Ljava/awt/Color;"),
-                ("getIcon", "(Ljava/lang/Object;)Ljavax/swing/Icon;"),
-                ("getFont", "(Ljava/lang/Object;)Ljava/awt/Font;"),
-                ("getString", "(Ljava/lang/Object;)Ljava/lang/String;"),
-                (
-                    "getString",
-                    "(Ljava/lang/Object;Ljava/util/Locale;)Ljava/lang/String;",
-                ),
                 ("addAuxiliaryLookAndFeel", SET_LAF),
                 ("removeAuxiliaryLookAndFeel", "(Ljavax/swing/LookAndFeel;)Z"),
                 ("getAuxiliaryLookAndFeels", "()[Ljavax/swing/LookAndFeel;"),
-                (
-                    "put",
-                    "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
-                ),
-                ("get", "(Ljava/lang/Object;)Ljava/lang/Object;"),
             ] {
                 f.declare_method(a | STATIC, key, desc);
             }
@@ -439,7 +423,17 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                     .into(),
                 );
             }
-            f.declare_method(a, "<init>", "()V");
+            f.declare_method(
+                if name == LAF { PROTECTED | NATIVE } else { a },
+                "<init>",
+                "()V",
+            );
+            if matches!(name, LAF | METAL) {
+                f.declare_method(a, "getSupportsWindowDecorations", "()Z");
+            }
+            if name == LAF {
+                super::look_keys::methods(f);
+            }
             if name == MULTI {
                 f.declare_method(a, "getDefaults", GET_DEFAULTS);
                 f.declare_method(a | STATIC, "createUIs", CREATE_UIS);
@@ -490,6 +484,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
         }
         DEFAULTS => {
+            super::defaults::declare(f, false);
             f.super_class = Some("java/util/Hashtable".into());
             f.declare_method(a, "<init>", "()V");
             f.declare_method(a, "getUI", GET_UI);

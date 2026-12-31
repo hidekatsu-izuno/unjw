@@ -6504,6 +6504,12 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **補助 UI**　`plaf.multi` の `MultiLookAndFeel` で 43 個の UI 識別子を 30 種類のクラスに対応付けた。Java 8 と 25 で[補助 UI の登録・解除、配列の複製](../tests/fixtures/SwingMulti.java)と、[パネル、コンボボックスのコールバック順と戻り値](../tests/fixtures/SwingDispatch.java)を比較した。独自 UI への呼び出しと各部品自体の移植状況は別に確認する。
 
+**コンボボックス**　Java 8 と 25 で [選択とモデルの更新](../tests/fixtures/SwingComboWidget.java)、[編集とイベントの順序](../tests/fixtures/SwingComboEvents.java)、[キー入力と Metal・Nimbus の切り替え](../tests/fixtures/SwingComboUI.java)を比較した。ポップアップの通知は確認済み。ポップアップ本体の表示は未実装。
+
+**分割と配置**　Java 8 と 25 で `JSplitPane` の[分割位置とサイズ変更](../tests/fixtures/SwingSplit.java)、[境界線の描画](../tests/fixtures/SwingSplitBorder.java)、`GroupLayout` の[サイズの連動](../tests/fixtures/SwingGroups.java)を比較した。分割バーのドラッグとワンタッチ操作は未実装。
+
+**タブ位置**　[TabSet と TabStop](../tests/fixtures/SwingTabs.java) の位置検索、重複位置、等価性とハッシュ値を Java 8 と 25 で比較した。
+
 **パネルとツールチップ**　[Java 8 と 25 の比較試験](../tests/fixtures/SwingPanel.java)で `JPanel` のレイアウト、二重バッファー、`JSeparator` の向きと例外、`JToolTip` の対象と文字列を確認した。独自 UI の設定と解除、Metal と Nimbus の切り替えも確認した。
 
 **Java アプリからの利用**　`ComboBoxUI` などの抽象 UI クラスに対するアプリ側の継承を[比較対象](../tests/fixtures/SwingDelegates.java)に加えた。`Action` と `SynthIcon` の既定メソッドからアプリ側の実装を呼び出す動作を [Java 25 の比較試験](../tests/fixtures/SwingCallbacks.java) で確認した。`SizeSequence` の位置・添字の変換とサイズの更新、挿入、削除を [比較試験](../tests/fixtures/SwingSizeSequence.java) で確認した。Java アプリからは範囲、単一・複数選択、リスト、コンボボックス、表、ツリーの各モデルの一部を呼び出せる。レイアウトのサイズ計算、矩形演算、色やフォントなどの UI リソース、空の境界線にも対応する。[比較試験](../tests/compare-swing.sh) ではアプリだけを unjw に渡し、リストと表の変更通知、行の移動、ツリーの経路と変更通知、レイアウトと矩形演算などを確認する。ボタンとラベルの基本操作、ボタンのモデル交換と通知、Metal・Nimbus の選択、補助 UI の登録と解除、4 言語の文字列取得にも対応した。`PlainDocument` の UTF-16 編集と変更通知、編集に追従する `Position`、既定のルートと各行の `Element`、`Segment` の走査、テキスト欄の選択と置換、`JTextArea` の行位置取得、`JPasswordField` の文字配列取得を実装した。`UndoManager` で文書の変更を取り消し・再実行できる。編集通知、履歴の上限、履歴の破棄、`CompoundEdit` による編集のグループ化にも対応する。`StateEdit` での状態復元、列の移動と選択、メニューの選択経路、イベントリスナーの型別取得にも対応した。`DocumentEvent` から行要素の差分を取得できる。`RowFilter` は正規表現、数値、日付、複数条件の組み合わせに対応する。`TableRowSorter` は複数列を使った安定ソートと表示行・モデル行の相互変換に対応した。内部フレームのアイコン化と終了イベントは画面表示なしで検証する。CLI では `swing` 有効時に `main` が戻った後で `invokeLater` の処理を登録順に実行する。[宣言の検査](../src/java/classfile/swing/inventory.rs)でローカル版の公開・保護メンバーと照合し、動作は別途 Java アプリで比較する。独立したイベント処理スレッド、取り消し時の位置と行要素の完全な復元、イベントディスパッチスレッド上でのキャレットの追従、コンポーネントの多く、描画、ウィンドウ、Synth の XML 読み込み、アクセシビリティなどの移植は未完了。移植後は比較試験に限って Java を使う。

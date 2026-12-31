@@ -99,6 +99,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             ("getScrollableTracksViewportWidth", "()Z"),
             ("getScrollableTracksViewportHeight", "()Z"),
         ],
+        "UIDefaults$LazyValue" | "UIDefaults$ActiveValue" => &[("createValue", defaults::CREATE)],
         "ComboBoxEditor" => &[
             ("getEditorComponent", "()Ljava/awt/Component;"),
             ("setItem", "(Ljava/lang/Object;)V"),

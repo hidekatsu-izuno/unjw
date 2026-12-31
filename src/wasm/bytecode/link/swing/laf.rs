@@ -30,6 +30,11 @@ fn allocate<R: Read + Seek>(
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let owner = m.class.as_str();
     let key = m.name.as_str();
+    if (owner==DEFAULTS && key!="getUI") || (owner==MANAGER && (
+        matches!(key,"<init>"|"get"|"put"|"getInstalledLookAndFeels"|"setInstalledLookAndFeels"|"installLookAndFeel"|"createLookAndFeel")
+        || key.contains("PropertyChange") || (key!="getString" && unjw_swing::defaults::runtime::TYPES.iter().any(|(k,_,_)|*k==key)))){
+        return super::defaults::bind(l,class,m);
+    }
     let mut c = vec![];
     let mut locals = vec![];
     let args = l.signature(&m.descriptor)?.params.len() as u32;
@@ -699,44 +704,32 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             _ => bail!("unknown UI method {m:?}"),
         }
     } else if owner == DEFAULTS {
-        if key == "<init>" {
-            let parent = l.classes.load("java/util/Hashtable")?;
-            if let Some(init) = l.construct(
-                class,
-                &method("java/util/Hashtable", "<init>", "()V"),
-                parent,
-                class,
-            )? {
-                c.extend([LocalGet(0), Call(init)]);
-            }
-        } else {
-            locals.extend([PAYLOAD, PAYLOAD, ValType::I32]);
-            let synth = l.classes.load(SYNTH)?;
+        locals.extend([PAYLOAD, PAYLOAD, ValType::I32]);
+        let synth = l.classes.load(SYNTH)?;
+        c.extend([
+            LocalGet(1),
+            invoke!("javax/swing/JComponent", "getUIClassID", GET_TEXT),
+            LocalSet(2),
+            manager!("getLookAndFeel", GET_LAF),
+            RefTestNonNull(HeapType::Concrete(synth)),
+            LocalSet(4),
+        ]);
+        for (id, metal, synth) in UI_CLASSES {
             c.extend([
-                LocalGet(1),
-                invoke!("javax/swing/JComponent", "getUIClassID", GET_TEXT),
-                LocalSet(2),
-                manager!("getLookAndFeel", GET_LAF),
-                RefTestNonNull(HeapType::Concrete(synth)),
-                LocalSet(4),
+                literal(l, id),
+                LocalGet(2),
+                invoke!(STRING, "equals", "(Ljava/lang/Object;)Z"),
+                If(EMPTY),
+                LocalGet(4),
+                If(EMPTY),
             ]);
-            for (id, metal, synth) in UI_CLASSES {
-                c.extend([
-                    literal(l, id),
-                    LocalGet(2),
-                    invoke!(STRING, "equals", "(Ljava/lang/Object;)Z"),
-                    If(EMPTY),
-                    LocalGet(4),
-                    If(EMPTY),
-                ]);
-                allocate(l, class, synth, 3, &mut c)?;
-                c.push(Return);
-                c.push(End);
-                allocate(l, class, metal, 3, &mut c)?;
-                c.extend([Return, End]);
-            }
-            c.push(RefNull(NULL_REF));
+            allocate(l, class, synth, 3, &mut c)?;
+            c.push(Return);
+            c.push(End);
+            allocate(l, class, metal, 3, &mut c)?;
+            c.extend([Return, End]);
         }
+        c.push(RefNull(NULL_REF));
     } else if owner == MANAGER {
         let global = |l: &mut Linker<R>, name: &str, ty: &str| -> Result<u32> {
             Ok(l.field(
@@ -753,39 +746,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             .index)
         };
         match key {
-            "getInstalledLookAndFeels" => {
-                let id = l.allocate(class, INFO)?;
-                let init = l
-                    .construct(
-                        class,
-                        &method(INFO, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V"),
-                        id,
-                        id,
-                    )?
-                    .context("look and feel info")?;
-                let array = l.classes.load(INFO_ARRAY)?;
-                locals.extend([PAYLOAD, PAYLOAD]);
-                c.extend([
-                    I32Const(INSTALLED.len() as i32),
-                    l.new_array(array),
-                    LocalSet(0),
-                ]);
-                for (i, theme) in INSTALLED.into_iter().enumerate() {
-                    c.extend([
-                        l.new_object(id),
-                        LocalTee(1),
-                        literal(l, theme.name()),
-                        literal(l, theme.class()),
-                        Call(init),
-                        LocalGet(0),
-                        cast(array),
-                        I32Const(i as i32),
-                        LocalGet(1),
-                        ArraySet(array),
-                    ]);
-                }
-                c.push(LocalGet(0));
-            }
             "getCrossPlatformLookAndFeelClassName" | "getSystemLookAndFeelClassName" => {
                 let system = key == "getSystemLookAndFeelClassName";
                 locals.push(PAYLOAD);
@@ -836,7 +796,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             "setLookAndFeel" if m.descriptor == SET_LAF => {
                 let look = global(l, "look", "Ljavax/swing/LookAndFeel;")?;
+                let support=global(l,"changeSupport",crate::java::classfile::swing::tree_selection::PROP_DESC)?;
+                locals.push(PAYLOAD);
                 c.extend([
+                    GlobalGet(look), LocalSet(1),
                     GlobalGet(look),
                     RefIsNull,
                     I32Eqz,
@@ -853,6 +816,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(0),
                     invoke!(LAF, "initialize", "()V"),
                     End,
+                    GlobalGet(support),RefIsNull,I32Eqz,If(EMPTY),GlobalGet(support),literal(l,"lookAndFeel"),LocalGet(1),LocalGet(0),
+                    invoke!("java/beans/PropertyChangeSupport","firePropertyChange","(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"),End,
                 ]);
             }
             "setLookAndFeel" => {
@@ -874,49 +839,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 manager!("getLookAndFeel", GET_LAF),
                 invoke!(LAF, "getDefaults", GET_DEFAULTS),
             ]),
-            "put" | "get" => {
-                if key == "put" {
-                    c.extend([
-                        LocalGet(1),
-                        RefIsNull,
-                        If(EMPTY),
-                        manager!("getDefaults", GET_DEFAULTS),
-                        LocalGet(0),
-                        invoke!(
-                            "java/util/Hashtable",
-                            "remove",
-                            "(Ljava/lang/Object;)Ljava/lang/Object;"
-                        ),
-                        Return,
-                        End,
-                    ]);
-                }
-                c.push(manager!("getDefaults", GET_DEFAULTS));
-                c.extend((0..args).map(LocalGet));
-                c.push(invoke!("java/util/Hashtable", key, &m.descriptor));
-            }
-            "getBorder" | "getFont" | "getColor" | "getIcon" => {
-                let ty = l.classes.load(match key {
-                    "getIcon" => "javax/swing/Icon",
-                    "getBorder" => "javax/swing/border/Border",
-                    "getFont" => "java/awt/Font",
-                    _ => "java/awt/Color",
-                })?;
-                locals.push(PAYLOAD);
-                c.extend([
-                    LocalGet(0),
-                    manager!("get", "(Ljava/lang/Object;)Ljava/lang/Object;"),
-                    LocalTee(args),
-                ]);
-                l.type_test(ty, &mut c);
-                c.extend([
-                    If(BlockType::Result(PAYLOAD)),
-                    LocalGet(args),
-                    Else,
-                    RefNull(NULL_REF),
-                    End,
-                ]);
-            }
             "getString" => {
                 let chars = l.classes.load("[C")?;
                 let string = l.classes.load(STRING)?;

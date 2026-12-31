@@ -10,6 +10,7 @@ mod colorchooser;
 mod combo;
 mod component;
 mod constraints;
+mod defaults;
 mod event_string;
 mod filechooser;
 mod formatter;
@@ -756,6 +757,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::SwingAccessibleTextRange.name(),
         accessible_text::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingDefaultValue.name(),
+        defaults::get::<T>,
     )?;
     linker.func_wrap(
         abi::MODULE,

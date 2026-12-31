@@ -136,6 +136,13 @@ Java applications can use the following operations without a Swing JAR.
 * `JList` uses application models and renderers to compute cell bounds,
   wrap rows or columns, track selection across model changes and expose
   accessible children. Painting the entire list and drag support remain open.
+* `JComboBox` supports model replacement, selection and editing events,
+  key selection and switching between Metal and Nimbus. Popup listeners
+  are tested separately from displaying the popup, which remains open.
+* `JSplitPane` lays out both panes and the divider, applies resize weights
+  and paints the Metal border. Divider dragging and one-touch controls
+  remain open.
+* `TabSet` and `TabStop` support tab lookup, comparison and hashing.
 * `GroupLayout` calculates spring sizes, baselines and preferred gaps with
   the host's insets and layout style. The comparison covers both orientations.
 * `JTextField` dispatches action listeners in reverse registration order,

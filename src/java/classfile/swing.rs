@@ -11,6 +11,7 @@ pub(crate) mod combo;
 pub(crate) mod component;
 pub(crate) mod component_events;
 mod container_annotation;
+pub(crate) mod defaults;
 pub(crate) mod editor;
 pub(crate) mod events;
 pub(crate) mod filechooser;
@@ -27,6 +28,7 @@ pub(crate) mod label_layout;
 pub(crate) mod laf;
 pub(crate) mod layers;
 pub(crate) mod list;
+pub(crate) mod look_keys;
 pub(crate) mod maps;
 pub(crate) mod menu;
 pub(crate) mod path;
@@ -224,6 +226,7 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         _ if style::binding(name) => style::declare(&mut f, name),
         _ if viewport::binding(name) => viewport::declare(&mut f, name),
         size::SIZE => size::declare(&mut f),
+        look_keys::BINDING => look_keys::declare(&mut f),
         editor::EDITOR_BASE | editor::UNSUPPORTED | editor::CONTAINER_ANNOTATION => {
             editor::declare(&mut f, name)
         }
@@ -495,7 +498,10 @@ impl ClassFile {
             || viewport::binding(&self.name)
             || matches!(
                 self.name.as_str(),
-                editor::EDITOR_BASE | editor::UNSUPPORTED | editor::CONTAINER_ANNOTATION
+                look_keys::BINDING
+                    | editor::EDITOR_BASE
+                    | editor::UNSUPPORTED
+                    | editor::CONTAINER_ANNOTATION
             )
             || column::binding(&self.name)
             || events::binding(&self.name)

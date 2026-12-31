@@ -3796,8 +3796,11 @@ mod import_table {
         SwingAccessibleButton => "swing-accessible-button" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
         SwingComboKey => "swing-combo-key" : [EQ, I32, EQ, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
         SwingComboSelection => "swing-combo-selection" : [I32, EQ, EQ, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
         SwingCommandConfigure => "swing-command-configure" : [EQ, EQ, EQ, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        #[cfg(feature = "swing")]
         SwingButtonConfigure => "swing-button-configure" : [ARRAY_REF, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
         SwingButtonAction => "swing-button-action" : [EQ, EQ, I32, I32, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
@@ -3857,11 +3860,19 @@ mod import_table {
         SwingFieldOffset => "swing-field-offset" : [I32, I32, I32, I32, I32] -> [I32, I32],
         #[cfg(feature = "swing")]
         SwingSplitBorder => "swing-split-border" : [EQ, ARRAY_REF, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        #[cfg(feature = "swing")]
         SwingSplitLayout => "swing-split-layout" : [I32, ARRAY_REF, F64, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32],
+        #[cfg(feature = "swing")]
         SwingSplitFraction => "swing-split-fraction" : [I32, I32, F64] -> [I32, I32],
+        #[cfg(feature = "swing")]
         SwingTabQuery => "swing-tab-query" : [I32, EQ, EQ, I32, F32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
         SwingTabHash => "swing-tab-hash" : [F32, I32, I32] -> [I32],
+        #[cfg(feature = "swing")]
         SwingAccessibleTextRange => "swing-accessible-text-range" : [ARRAY_REF, I32, I32, I32, I32, I32] -> [I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingDefaultValue => "swing-default-value" : [EQ, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
+        #[cfg(feature = "swing")]
         SwingFieldWidth => "swing-field-width" : [I32, I32, I32, I32, I32] -> [I32],
         #[cfg(feature = "swing")]
         SwingListQuery => "swing-list-query" : [I32, EQ, EQ, EQ, ARRAY_REF, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
@@ -5003,9 +5014,14 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
+        let swing = 169 * usize::from(cfg!(feature = "swing"));
+        assert_eq!(
+            Import::ALL.iter().filter(|i| i.name().starts_with("swing-")).count(),
+            swing,
+        );
         let optional = 7 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
-            + 168 * usize::from(cfg!(feature = "swing"));
+            + swing;
         assert_eq!(Import::ALL.len(), 1723 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {

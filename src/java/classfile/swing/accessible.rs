@@ -390,7 +390,12 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         f.declare_method(PUBLIC | NATIVE, "getAccessibleRelationSet", RELATIONS);
         f.interfaces
             .push("javax/accessibility/AccessibleExtendedComponent".into());
-        f.declare_field(0, "component", "Ljavax/swing/JComponent;");
+        // Text accessibility subclasses live in javax.swing.text.
+        f.declare_field(
+            PROTECTED | FINAL | SYNTHETIC,
+            "component",
+            "Ljavax/swing/JComponent;",
+        );
         f.declare_field(
             PROTECTED,
             "accessibleFocusHandler",
