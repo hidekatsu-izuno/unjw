@@ -497,11 +497,7 @@ impl Deployment {
         libraries.bind(&mut store, &mut linker, instance, cache, |host| {
             &mut host.archive
         })?;
-        let resolver = instance.get_func(
-            &mut store,
-            unjw::wasm::dynamic_class::RESOLVE_ARCHIVE_CLASS,
-        );
-        store.data_mut().archive.archive_class_resolver = resolver;
+        super::archive::bind_archive_resolvers(&mut store, instance, |host| &mut host.archive);
         let asynchronous = asynchronous::Exports::from_instance(&mut store, &instance)?;
         let stream_callbacks = asynchronous::StreamCallbacks::from_instance(&mut store, &instance)?;
         let upgrade = upgrade::Exports::from_instance(&mut store, &instance)?;

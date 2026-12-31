@@ -145,6 +145,7 @@ impl<'tree> ClassEmitter<'_, 'tree> {
         &self,
         site: CodeTypeUse<'s>,
         dimensions: impl Iterator<Item = &'s [Annotation]> + Clone,
+        varargs: Option<&'s Varargs>,
         type_scope: TypeScope<'_>,
         local_constant: &LocalConstant<'_>,
     ) -> Result<TypeAnnotations> {
@@ -181,7 +182,7 @@ impl<'tree> ClassEmitter<'_, 'tree> {
             }
         }
         if let Some(ty) = site.ty {
-            collector.walk_dimensions(ty, dimensions, None, prefix, site.target)?;
+            collector.walk_dimensions(ty, dimensions, varargs, prefix, site.target)?;
         }
         Ok(output)
     }
@@ -482,8 +483,33 @@ impl<'tree> ClassEmitter<'_, 'tree> {
             parameters,
             false,
         )?;
+        let mut declared = self.resolver.source_class_type(expected);
+        if let TypeKind::Named(segments) = &receiver.ty.kind {
+            // A simple Inner<U> has an implicit enclosing instance. For an
+            // explicit Outer<T>.Inner<U>, check every written owner argument
+            // against its declaration, including intermediate inner classes.
+            let first = segments.iter().position(|part| !part.arguments.is_empty());
+            let mut class = Class::Source(expected);
+            let mut slot = &mut declared;
+            for (index, part) in segments.iter().enumerate().rev().skip(1) {
+                let Some(Class::Source(outer)) = self.resolver.constructor_outer(class) else {
+                    break;
+                };
+                class = Class::Source(outer);
+                ensure!(
+                    part.arguments.len() == self.resolver.class_type_parameter_count(class),
+                    "receiver must include the enclosing type arguments"
+                );
+                if first.is_some_and(|first| first <= index) {
+                    let crate::java::compiler::signature::Type::Class { owner, .. } = slot else {
+                        unreachable!()
+                    };
+                    slot = owner.insert(Box::new(self.resolver.source_class_type(outer)));
+                }
+            }
+        }
         ensure!(
-            actual == self.resolver.source_class_type(expected),
+            actual == declared,
             "receiver type must be the declaring or enclosing type"
         );
         Ok(())

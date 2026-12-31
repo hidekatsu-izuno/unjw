@@ -124,3 +124,67 @@ impl DefaultButtonModel {
         }
     }
 }
+
+/// State mask exposed by the Swing ButtonModel. Preserve any private bits
+/// stored by subclasses while applying the same updates as the Rust API.
+impl ButtonState {
+    pub fn from_mask(mask: i32, mnemonic: i32) -> Self {
+        Self {
+            armed: mask & 1 != 0,
+            selected: mask & 2 != 0,
+            pressed: mask & 4 != 0,
+            enabled: mask & 8 != 0,
+            rollover: mask & 16 != 0,
+            mnemonic,
+        }
+    }
+    pub fn mask(self) -> i32 {
+        i32::from(self.armed)
+            | i32::from(self.selected) << 1
+            | i32::from(self.pressed) << 2
+            | i32::from(self.enabled) << 3
+            | i32::from(self.rollover) << 4
+    }
+}
+
+/// On an armed toggle release, first return a request for a virtual
+/// setSelected call. The caller re-reads the state after that callback.
+pub fn update_button(
+    mask: i32,
+    mnemonic: i32,
+    property: i32,
+    value: i32,
+    toggle: i32,
+) -> (i32, i32, i32) {
+    let old = ButtonState::from_mask(mask, mnemonic);
+    let mut model = DefaultButtonModel {
+        state: old,
+        ..DefaultButtonModel::default()
+    };
+    let yes = value != 0;
+    match property {
+        1 => model.set_armed(yes),
+        2 => model.set_selected(yes),
+        4 => {
+            if toggle != 0 && !yes && old.enabled && old.armed && old.pressed {
+                return (mask, mnemonic, if old.selected { 4 } else { 5 });
+            }
+            model.set_pressed(yes, 0, 0);
+        }
+        8 => model.set_enabled(yes),
+        16 => model.set_rollover(yes),
+        32 => model.set_mnemonic(value),
+        _ => return (mask, mnemonic, 0),
+    }
+    let state = model.state();
+    let event = if state == old {
+        0
+    } else if property == 2 {
+        2
+    } else if property == 4 && !yes && state.armed {
+        3
+    } else {
+        1
+    };
+    ((mask & !31) | state.mask(), state.mnemonic, event)
+}

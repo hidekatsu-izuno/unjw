@@ -74,7 +74,7 @@ fn plus_days(cal: i32, start: i64, n: i64) -> Result<i64, ParseError> {
     let day = n
         .checked_sub(1)
         .and_then(|offset| start.checked_add(offset))
-        .ok_or_else(|| ParseError::invalid("long overflow"))?;
+        .ok_or_else(ParseError::overflow)?;
     valid_day(cal, day)
 }
 
@@ -113,7 +113,7 @@ pub(in crate::wasm::archive_runtime::zoned_date_time) fn numeric(
     if style == Resolver::Lenient {
         let months = m
             .checked_sub(1)
-            .ok_or_else(|| ParseError::invalid("long overflow"))?;
+            .ok_or_else(ParseError::overflow)?;
         let first = hijrah::local(
             release,
             date::HIJRAH_OF,

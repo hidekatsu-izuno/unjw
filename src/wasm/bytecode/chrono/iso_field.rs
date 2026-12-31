@@ -234,7 +234,7 @@ fn when(class_kind: Kind, class: u32, c: &mut Code) {
     c.extend([I32Const(class_kind as i32), I32Eq, If(EMPTY)]);
 }
 
-fn is_iso<R: Read + Seek>(
+pub(super) fn is_iso<R: Read + Seek>(
     class: u32,
     receiver: u32,
     l: &mut Linker<R>,
@@ -351,6 +351,42 @@ fn refined<R: Read + Seek>(kind: Kind, class: u32, l: &mut Linker<R>, c: &mut Co
             c.extend([I64Const(6), I64LeS, Select, End]);
         }
         Week => week_op(kind, week::LIMITS, l, c)?,
+        Year if l.classes.target_release() >= 21 => {
+            // A week-based year uses ISO numbering, but the receiver's
+            // chronology can have a narrower range of representable years.
+            let chronology = Zoned::Chronology.builtin();
+            c.extend([
+                LocalGet(1),
+                Call(static_call(
+                    class,
+                    chronology,
+                    "from",
+                    "(Ljava/time/temporal/TemporalAccessor;)Ljava/time/chrono/Chronology;",
+                    l,
+                )?),
+            ]);
+            chrono_field(Field::Year, l, c);
+            c.extend([
+                Call(virtual_call(
+                    chronology,
+                    "range",
+                    "(Ljava/time/temporal/ChronoField;)Ljava/time/temporal/ValueRange;",
+                    l,
+                )?),
+                LocalSet(1),
+            ]);
+            let [min, _, _, max] = week::Field::WeekBasedYear.range();
+            for (name, bound, compare) in [
+                ("getMinimum", min, I64GtS),
+                ("getMaximum", max, I64LtS),
+            ] {
+                let get = virtual_call(Builtin::ValueRange, name, "()J", l)?;
+                c.extend([
+                    LocalGet(1), Call(get), I64Const(bound),
+                    LocalGet(1), Call(get), I64Const(bound), compare, Select,
+                ]);
+            }
+        }
         _ => {
             field(class, LIMITS, 0, c);
             return Ok(());

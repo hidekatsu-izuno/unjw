@@ -87,6 +87,7 @@ impl Assignments {
 pub(super) struct LoopEntry {
     unassigned: HashSet<usize>,
     repeated_assignments: Vec<usize>,
+    writes_start: usize,
 }
 
 fn merge(left: &mut Assignments, right: &Assignments) {
@@ -168,8 +169,8 @@ impl BodyEmitter<'_, '_, '_> {
             field.assignment.definitely_unassigned(),
             "final field {name} may already have been assigned"
         );
+        self.flow.writes.push((field.id, field.assignment));
         field.assignment = Assignment::Assigned;
-        self.flow.writes.push(field.id);
         Ok(())
     }
 
@@ -191,10 +192,10 @@ impl BodyEmitter<'_, '_, '_> {
         if !first_assignment {
             local.note_reassignment(name)?;
         }
-        local.assignment = Assignment::Assigned;
         if let Some(id) = local.assignment_id {
-            self.flow.writes.push(id);
+            self.flow.writes.push((id, local.assignment));
         }
+        local.assignment = Assignment::Assigned;
         Ok(())
     }
 
@@ -228,19 +229,32 @@ impl BodyEmitter<'_, '_, '_> {
         if let Some(entry) = &mut self.flow.labels[label.0].loop_entry {
             // Analyze unassignment on the loop's first pass, then check
             // whether any writes can reach a later iteration.
+            // An impossible condition makes a blank final definitely
+            // unassigned at that write on every pass, even if the loop
+            // head loses definite unassignment after merging the branches.
+            let writes = &self.flow.writes[entry.writes_start..];
+            let can_repeat = |id| writes.iter().any(|&(written, before)| {
+                written == id && before != Assignment::Vacuous
+            });
             for (name, local) in &self.locals {
                 if let Some(id) = local.assignment_id
                     && !local.assignment.definitely_unassigned()
-                    && entry.unassigned.remove(&id)
+                    && entry.unassigned.contains(&id)
                 {
-                    local.note_reassignment(name)?;
-                    entry.repeated_assignments.push(id);
+                    if can_repeat(id) {
+                        local.note_reassignment(name)?;
+                        entry.unassigned.remove(&id);
+                    }
+                    if !entry.repeated_assignments.contains(&id) {
+                        entry.repeated_assignments.push(id);
+                    }
                 }
             }
             for (name, field) in &self.final_fields {
                 ensure!(
                     field.assignment.definitely_unassigned()
-                        || !entry.unassigned.contains(&field.id),
+                        || !entry.unassigned.contains(&field.id)
+                        || !can_repeat(field.id),
                     "final field {name} may be assigned again in the loop"
                 );
             }
@@ -282,6 +296,7 @@ impl BodyEmitter<'_, '_, '_> {
             .collect();
         self.flow.labels[label.0].loop_entry = Some(LoopEntry {
             unassigned,
+            writes_start: self.flow.writes.len(),
             ..LoopEntry::default()
         });
         Ok(())
@@ -322,8 +337,8 @@ impl BodyEmitter<'_, '_, '_> {
     ) -> Assignments {
         // The handler can run before any instruction in the protected range
         // has completed, or after a write in that range.
-        for id in &self.flow.writes[writes_start..] {
-            entry.merge_write(*id);
+        for &(id, _) in &self.flow.writes[writes_start..] {
+            entry.merge_write(id);
         }
         entry
     }

@@ -15,7 +15,7 @@ use anyhow::{Context, Result};
 use wasm_encoder::{BlockType, Instruction as W, RefType, ValType};
 
 use crate::{
-    java::classfile::{ABSTRACT, MethodRef, PROTECTED, PUBLIC, STATIC},
+    java::classfile::{ABSTRACT, MethodRef, PROTECTED, PUBLIC, STATIC, VARARGS},
     wasm::{
         archive_runtime::{Import, filesystem::ROOT},
         bytecode::{
@@ -70,6 +70,7 @@ pub(in crate::wasm::bytecode) const SINGLETON_COUNT: usize = Singleton::Everyone
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {
     Abstract,
+    AbstractPath,
     Constructor,
     Probe,
     DefaultStatic,
@@ -131,7 +132,7 @@ impl Method {
         (FileSystem, "getRootDirectories" | "getFileStores", ITERABLE) => Self::Abstract,
         (FileSystem, "close", "()V") => Self::Abstract,
         (FileSystem, "supportedFileAttributeViews", SET) => Self::Abstract,
-        (FileSystem, "getPath", PATH_FACTORY) => Self::Abstract,
+        (FileSystem, "getPath", PATH_FACTORY) => Self::AbstractPath,
         (FileSystem, "getPathMatcher", PATH_MATCHER) => Self::Abstract,
         (FileSystem, "getUserPrincipalLookupService", "()Ljava/nio/file/attribute/UserPrincipalLookupService;") => Self::Abstract,
         (FileSystem, "newWatchService", "()Ljava/nio/file/WatchService;") => Self::Abstract,
@@ -197,6 +198,8 @@ impl Method {
         PUBLIC
             | match self {
                 Self::Abstract => ABSTRACT,
+                Self::AbstractPath => ABSTRACT | VARARGS,
+                Self::MakePath | Self::Archive(zip::Op::MakePath) => VARARGS,
                 Self::Probe
                 | Self::DefaultStatic
                 | Self::Installed
@@ -225,7 +228,7 @@ impl Method {
         mut code: Vec<W<'static>>,
     ) -> Result<Body> {
         let locals = match self {
-            Self::Abstract => {
+            Self::Abstract | Self::AbstractPath => {
                 code.push(W::Unreachable);
                 Vec::new()
             }

@@ -12,10 +12,24 @@ import java.time.zone.ZoneOffsetTransition;
 import java.time.zone.ZoneOffsetTransitionRule;
 import java.time.zone.ZoneOffsetTransitionRule.TimeDefinition;
 import java.time.zone.ZoneRules;
+import java.util.AbstractList;
 import java.util.Base64;
 import java.util.Collections;
 
 public class ZoneRulesStreamProbe {
+    private static class ExternalRules extends AbstractList<ZoneOffsetTransitionRule> {
+        final ZoneOffsetTransitionRule[] rules;
+
+        ExternalRules(int length, ZoneOffsetTransitionRule rule) {
+            rules = new ZoneOffsetTransitionRule[length];
+            for (int i = 0; i < length; i++) rules[i] = rule;
+        }
+
+        public int size() { return 1; }
+        public ZoneOffsetTransitionRule get(int index) { return rules[index]; }
+        public Object[] toArray() { return rules; }
+    }
+
     private static void check(Object value) throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
@@ -49,6 +63,19 @@ public class ZoneRulesStreamProbe {
                 false, TimeDefinition.STANDARD, odd, utc, hour));
         check(ZoneRules.of(utc, utc, Collections.emptyList(),
                 Collections.singletonList(change), Collections.singletonList(rule)));
+        ExternalRules external = new ExternalRules(16, rule);
+        ZoneRules snapshot = ZoneRules.of(utc, utc, Collections.emptyList(),
+                Collections.singletonList(change), external);
+        external.rules[0] = null;
+        System.out.println(snapshot.getTransitionRules().size());
+        System.out.println(rule.equals(snapshot.getTransitionRules().get(0)));
+        try {
+            ZoneRules.of(utc, utc, Collections.emptyList(),
+                    Collections.singletonList(change), new ExternalRules(17, rule));
+            throw new AssertionError("too many rules accepted");
+        } catch (IllegalArgumentException expected) {
+            System.out.println(expected.getMessage());
+        }
         for (String region : new String[] {"Europe/London", "Europe/Paris", "America/New_York"}) {
             System.out.println(region);
             check(ZoneId.of(region).getRules());

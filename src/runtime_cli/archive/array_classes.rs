@@ -12,7 +12,7 @@ use std::{collections::HashMap, hash::DefaultHasher, hash::Hasher, mem};
 use unjw::wasm::{
     archive_runtime::{Import, MODULE},
     dynamic_class::{
-        CLASS_ID_BASE, LOADER_CALLBACKS, MIRROR_ID, MIRROR_KIND, OBJECT_CLASS,
+        CLASS_ID_BASE, LOADER_CALLBACKS, LOCAL_RUNNABLE, MIRROR_ID, MIRROR_KIND, OBJECT_CLASS,
         PLATFORM_LOADER_GLOBAL, PROXY_CLASS_KIND, PROXY_MIRROR_BASE, PROXY_ORIGIN,
         REGISTERED_RECEIVERS, ResourceReceiver, SHARED_MIRROR_BASE, STANDARD_STREAM_DELEGATE,
         SYNTHETIC_PROBE_MODULE, SYNTHETIC_TRANSFERS, SYSTEM_LOADER_GLOBAL, THREAD_CALLBACK,
@@ -788,7 +788,16 @@ pub(super) fn bind_synthetic_calls<'m, T: 'static>(
                 None
             };
             if probe {
-                results[0] = Val::I32(i32::from(method.is_some()));
+                let status = if key == "run()V"
+                    && let Some(target) = &method
+                    && let Some(local) = object_classifier(&mut caller)
+                    && local.to_raw(&mut caller) == target.classifier.to_raw(&mut caller)
+                {
+                    LOCAL_RUNNABLE
+                } else {
+                    i32::from(method.is_some())
+                };
+                results[0] = Val::I32(status);
                 Ok(())
             } else {
                 let method = method.context("missing synthetic dispatch target")?;

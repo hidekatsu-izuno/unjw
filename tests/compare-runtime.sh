@@ -777,7 +777,9 @@ with zipfile.ZipFile(sys.argv[1], "a") as jar:
         jar.writestr("META-INF/versions/11/" + path, b"")
 PYZIP
     fi
-    if [[ $name == WebSocketFramesProbe ]]; then
+    if [[ $name == VirtualWaitProbe || $name == ConditionWaitProbe ]]; then
+        runner=(timeout --kill-after=5s 60s)
+    elif [[ $name == WebSocketFramesProbe ]]; then
         runner=(python3 tests/fixtures/websocket_frames.py)
     elif [[ $name == HttpRoutePoolProbe ]]; then
         runner=(python3 tests/fixtures/http_route_pool.py)
@@ -1980,6 +1982,11 @@ if [[ ${1:-} == --initialization-traces ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --condition-waits ]]; then
+    release=8 compare_probe ConditionWaitProbe
+    exit 0
+fi
+
 if [[ ${1:-} == --virtual-waits ]]; then
     if (( version >= 21 )); then
         release=21 compare_probe VirtualWaitProbe
@@ -2519,6 +2526,9 @@ fi
 
 if [[ ${1:-} == --zone-names ]]; then
     release=8 compare_probe ZoneNameProbe
+    if (( version >= 25 )); then
+        release=8 compare_probe ZoneTextLabelsProbe
+    fi
     exit 0
 fi
 
@@ -2810,6 +2820,11 @@ fi
 if [[ ${1:-} == --websocket-opening ]]; then
     release=11 compare_probe WebSocketValidationProbe
     release=11 compare_probe WebSocketTargetProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --uri-escapes ]]; then
+    release=8 compare_probe UriEscapeProbe
     exit 0
 fi
 
@@ -3809,6 +3824,11 @@ if [[ ${1:-} == --year-month ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --decimal-digits ]]; then
+    release=8 compare_probe DecimalDigitProbe
+    exit 0
+fi
+
 if [[ ${1:-} == --number-format ]]; then
     release=8
     compare_probe NumberFormatProbe
@@ -3818,6 +3838,7 @@ if [[ ${1:-} == --number-format ]]; then
     compare_probe DecimalExactProbe
     compare_probe DecimalPositionProbe
     compare_probe DecimalFormatProbe
+    compare_probe DecimalDigitProbe
     if (( version >= 17 )); then
         release=17 compare_probe CompactNumberProbe
         release=17 compare_probe CompactPatternProbe
@@ -4162,10 +4183,31 @@ if [[ ${1:-} == --regex-predicates ]]; then
     exit 0
 fi
 
-if [[ ${1:-} == --regex-legacy-split ]]; then
-    wasm-as --all-features tests/fixtures/RegexLegacySplit.wat -o "$work/legacy.wasm"
-    "$cli" run "$work/legacy.wasm"
-    echo "PASS RegexLegacySplit"
+if [[ ${1:-} == --parsed-day-period-range ]]; then
+    release=17
+    compare_probe ParsedDayPeriodRangeProbe
+    compare_probe ParsedFractionRangeProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --parsed-weekday-range ]]; then
+    release=8
+    compare_probe ParsedWeekdayRangeProbe
+    compare_probe ParsedQuarterRangeProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --parsed-offset-range ]]; then
+    release=8
+    compare_probe ParsedOffsetRangeProbe
+    compare_probe ParsedOffsetFormatProbe
+    compare_probe ParsedLongOffsetProbe
+    exit 0
+fi
+
+if [[ ${1:-} == --regex-split-utf16 ]]; then
+    release=8
+    compare_probe RegexSplitUtf16Probe
     exit 0
 fi
 

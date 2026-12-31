@@ -172,3 +172,10 @@ Run the packer again whenever either input changes. Each column stores differenc
 to at most five earlier columns. Labels share a dictionary split into
 independently compressed blocks of 512 strings. The verifier checks all
 display names, target zone IDs and overlap preferences against the exports.
+
+## Preferred zone order
+
+Run `tools/low-load java -Xmx512m tests/generators/ZoneOrderData.java src/runtime_data/zone-order-25.zlib`
+using OpenJDK 25.0.2. The compressed UTF-8 rows group locale tags by the
+order of zone IDs returned from `DateFormatSymbols.getZoneStrings()`.
+The last matching preferred ID determines the meaning of an ambiguous label.

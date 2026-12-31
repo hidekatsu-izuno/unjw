@@ -6,6 +6,7 @@ import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalField;
 import java.time.temporal.TemporalUnit;
 import java.time.temporal.WeekFields;
+import java.util.Locale;
 
 public final class ComputedWeekFieldsProbe {
     public static void main(String[] args) {
@@ -19,6 +20,8 @@ public final class ComputedWeekFieldsProbe {
                     week.dayOfWeek(), week.weekOfMonth(), week.weekOfYear(),
                     week.weekOfWeekBasedYear(), week.weekBasedYear()
             }) {
+                System.out.println(field.getDisplayName(Locale.US) + ":" + field.getDisplayName(Locale.GERMAN)
+                        + ":" + field.getDisplayName(Locale.JAPAN) + ":" + field.getDisplayName(Locale.ROOT));
                 System.out.println(field + ":" + field.range() + ":" + field.getBaseUnit()
                         + ":" + field.getRangeUnit() + ":" + field.isDateBased() + ":" + field.isTimeBased());
                 System.out.println(oldYear.get(field) + ":" + newYear.getLong(field) + ":"

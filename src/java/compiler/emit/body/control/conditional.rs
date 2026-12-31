@@ -163,6 +163,9 @@ impl BodyEmitter<'_, '_, '_> {
         let anonymous = self.class.anonymous.clone();
         let class = ClassEmitter {
             positions: None,
+            preview: self.class.preview.clone(),
+            debug: None,
+            trace: None,
             deprecation: None,
             unchecked: None,
             casts: None,
@@ -403,7 +406,14 @@ impl BodyEmitter<'_, '_, '_> {
         right: &Operand,
         target: Option<&InvocationTypeArgument>,
     ) -> Operand {
-        let standalone_operand = left.standalone_operand && right.standalone_operand;
+        // A boolean and a numeric expression form a reference conditional
+        // (JLS 15.25), even when both operands are primitive literals.
+        let standalone_operand = left.standalone_operand
+            && right.standalone_operand
+            && !matches!(
+                (left.category, right.category),
+                (Category::Boolean, Category::Numeric) | (Category::Numeric, Category::Boolean)
+            );
         if standalone_operand
             && left.category == right.category
             && left.category != Category::Reference
@@ -456,6 +466,9 @@ impl BodyEmitter<'_, '_, '_> {
         };
         if phase.is_none() && value.descriptor.is_empty() && !is_reference(descriptor) {
             value.descriptor = boxed_descriptor(descriptor).into();
+        }
+        if is_reference(descriptor) && boxed_descriptor(&value.descriptor) != value.descriptor {
+            value.generic_type = signature::field(boxed_descriptor(&value.descriptor));
         }
         self.check_generic_assignment(&value, generic_type)?;
         if let Some(phase) = phase {

@@ -3,7 +3,24 @@
 use super::super::documents::{cast, field, nonnull, throw};
 use super::*;
 use W::*;
+mod button;
+mod component;
+use crate::java::classfile::swing::button::*;
+use crate::java::classfile::swing::component::ABSTRACT_BUTTON;
+mod geometry;
+mod laf;
 mod list;
+mod path;
+mod resources;
+mod text;
+mod tree_events;
+use crate::java::classfile::swing::path::{
+    PATH, TREE_ARRAY, TREE_EVENT, TREE_HELPER, TREE_LISTENER,
+};
+use crate::java::classfile::swing::text::{BASE_DOC, DOC_ARRAY, DOC_LISTENER, DOC_NODE};
+mod selection;
+mod size;
+use crate::java::classfile::swing::selection::*;
 mod table;
 mod tree;
 use crate::java::classfile::swing::list::{BASE, COMBO, DATA, DATA_ARRAY, DATA_LISTENER, LIST};
@@ -47,8 +64,57 @@ fn slot<R: Read + Seek>(
     .index)
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if crate::java::classfile::swing::text::binding(&m.class) {
+        if m.class == BASE_DOC && m.name.contains("Listener") {
+            let mut c = vec![];
+            nonnull(0, l, &mut c);
+            return listeners(l, class, m, c);
+        }
+        return text::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::laf::binding(&m.class) {
+        return laf::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::UTILITIES {
+        return geometry::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::resources::binding(&m.class) {
+        return resources::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::size::SIZE {
+        return size::bind(l, class, m);
+    }
     let mut code = vec![];
     nonnull(0, l, &mut code);
+    if crate::java::classfile::swing::component::binding(&m.class) {
+        if m.class == ABSTRACT_BUTTON {
+            if m.name.contains("Listener") || m.name == "fireStateChanged" {
+                return listeners(l, class, m, code);
+            }
+            if m.name.starts_with("fire") {
+                return button::bind(l, class, m, code);
+            }
+        }
+        return component::bind(l, class, m, code);
+    }
+    if matches!(m.class.as_str(), BUTTON | TOGGLE | GROUP) {
+        if m.name.contains("Listener") || m.name == "fireStateChanged" {
+            return listeners(l, class, m, code);
+        }
+        return button::bind(l, class, m, code);
+    }
+    if matches!(m.class.as_str(), SELECTION | SELECTION_EVENT) {
+        if m.name.contains("Listener") {
+            return listeners(l, class, m, code);
+        }
+        return selection::bind(l, class, m, code);
+    }
+    if matches!(m.class.as_str(), PATH | TREE_EVENT) {
+        return path::bind(l, class, m, code);
+    }
+    if m.class == tree::TREE && m.name.contains("Listener") {
+        return listeners(l, class, m, code);
+    }
     if matches!(m.class.as_str(), tree::MUTABLE_NODE | tree::TREE) {
         return tree::bind(l, class, m, code);
     }
@@ -209,8 +275,40 @@ fn listeners<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
-    let head = slot(l, class, m, &m.class, "listeners", "Ljava/lang/Object;")?;
-    let helper = if m.class == TABLE_BASE {
+    let (head_name, button_type) = if m.name.contains("ActionListener") {
+        ("actions", Some((ACTION_LISTENER, ACTION_ARRAY)))
+    } else if m.name.contains("ItemListener") {
+        ("items", Some((ITEM_LISTENER, ITEM_ARRAY)))
+    } else {
+        ("listeners", None)
+    };
+    if matches!(m.class.as_str(), BUTTON | ABSTRACT_BUTTON) && m.name == "getListeners" {
+        for (ty, array, key) in [
+            (ACTION_LISTENER, ACTION_ARRAY, "getActionListeners"),
+            (ITEM_LISTENER, ITEM_ARRAY, "getItemListeners"),
+        ] {
+            let id = l.classes.load(ty)?;
+            let getter = l
+                .virtual_call(class, &method(&m.class, key, &format!("(){array}")), false)?
+                .0;
+            c.extend([
+                LocalGet(1),
+                Call(l.class_mirror(id).1),
+                RefEq,
+                If(BlockType::Empty),
+                LocalGet(0),
+                Call(getter),
+                Return,
+                End,
+            ]);
+        }
+    }
+    let head = slot(l, class, m, &m.class, head_name, "Ljava/lang/Object;")?;
+    let helper = if m.class == BASE_DOC {
+        DOC_NODE
+    } else if m.class == tree::TREE {
+        TREE_HELPER
+    } else if m.class == TABLE_BASE {
         TABLE_NODE
     } else {
         NODE
@@ -219,7 +317,14 @@ fn listeners<R: Read + Seek>(
     let listener = slot(l, class, m, helper, "listener", "Ljava/lang/Object;")?;
     let next = slot(l, class, m, helper, "next", "Ljava/lang/Object;")?;
     match m.name.as_str() {
-        "addTableModelListener" | "addChangeListener" | "addListDataListener" => {
+        "addDocumentListener"
+        | "addActionListener"
+        | "addItemListener"
+        | "addTreeModelListener"
+        | "addListSelectionListener"
+        | "addTableModelListener"
+        | "addChangeListener"
+        | "addListDataListener" => {
             c.extend([
                 LocalGet(1),
                 RefIsNull,
@@ -246,7 +351,14 @@ fn listeners<R: Read + Seek>(
             ]);
             Ok(Body::new([PAYLOAD], c))
         }
-        "removeTableModelListener" | "removeChangeListener" | "removeListDataListener" => {
+        "removeDocumentListener"
+        | "removeActionListener"
+        | "removeItemListener"
+        | "removeTreeModelListener"
+        | "removeListSelectionListener"
+        | "removeTableModelListener"
+        | "removeChangeListener"
+        | "removeListDataListener" => {
             let equals = l
                 .virtual_call(
                     class,
@@ -290,17 +402,30 @@ fn listeners<R: Read + Seek>(
             c.extend([LocalSet(2), Br(0), End, End, End]);
             Ok(Body::new([PAYLOAD; 2], c))
         }
-        "getTableModelListeners"
+        "getDocumentListeners"
+        | "getActionListeners"
+        | "getItemListeners"
+        | "getTreeModelListeners"
+        | "getListSelectionListeners"
+        | "getTableModelListeners"
         | "getListDataListeners"
         | "getChangeListeners"
         | "getListeners"
         | "fireStateChanged" => {
             let typed = m.name == "getListeners";
             let dispatch = m.name == "fireStateChanged";
-            let (listener_type, array_type) = if m.class == BASE {
+            let (listener_type, array_type) = if let Some(pair) = button_type {
+                pair
+            } else if m.class == BASE {
                 (DATA_LISTENER, DATA_ARRAY)
+            } else if m.class == BASE_DOC {
+                (DOC_LISTENER, DOC_ARRAY)
             } else if m.class == TABLE_BASE {
                 (TABLE_LISTENER, TABLE_ARRAY)
+            } else if m.class == SELECTION {
+                (SELECTION_LISTENER, SELECTION_ARRAY)
+            } else if m.class == tree::TREE {
+                (TREE_LISTENER, TREE_ARRAY)
             } else {
                 (LISTENER, "[Ljavax/swing/event/ChangeListener;")
             };

@@ -82,8 +82,8 @@ fn read_modules(data: &'static str) -> Modules {
 
 fn modules(release: u16) -> Option<&'static Modules> {
     use crate::java::{JavaVersion, platform::module_packages};
-    static TABLES: [OnceLock<Modules>; 4] = [const { OnceLock::new() }; 4];
-    let index = JavaVersion::release_index(release)?.checked_sub(1)?;
+    static TABLES: [OnceLock<Modules>; 5] = [const { OnceLock::new() }; 5];
+    let index = JavaVersion::compiler_release(release)?.index().checked_sub(1)?;
     Some(TABLES[index].get_or_init(|| read_modules(module_packages(release).unwrap())))
 }
 

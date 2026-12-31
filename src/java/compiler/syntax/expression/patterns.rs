@@ -63,7 +63,7 @@ impl BodyParser<'_, '_> {
         } else {
             BindingType::Explicit(self.cursor.ty()?)
         };
-        if !component && matches!(&ty, BindingType::Explicit(ty) if primitive_scalar(ty)) {
+        if !component && self.cursor.release() < 25 && matches!(&ty, BindingType::Explicit(ty) if primitive_scalar(ty)) {
             return Err(self.cursor.error(ParseErrorKind::InvalidPattern));
         }
         self.typed_pattern(start, ty, modifiers)

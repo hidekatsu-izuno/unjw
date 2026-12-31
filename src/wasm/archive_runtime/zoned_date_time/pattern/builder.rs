@@ -19,7 +19,7 @@ impl From<ChronoField> for Selector {
 }
 
 impl Selector {
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
             Self::Standard(field) => field.label(),
             Self::ModifiedJulianDay => "ModifiedJulianDay",
@@ -56,7 +56,7 @@ impl Selector {
             Self::Standard(field) => parsed.capture(field, value, start),
             Self::ModifiedJulianDay => parsed.capture(
                 ChronoField::EpochDay,
-                value.checked_sub(40_587).ok_or_else(|| ParseError::invalid("long overflow"))?,
+                value.checked_sub(40_587).ok_or_else(ParseError::overflow)?,
                 start,
             ),
             Self::Custom(slot) => {
@@ -111,7 +111,7 @@ impl Number {
         }
     }
 
-    pub(super) fn format(self, number: i64, field: Selector) -> Result<String, (String, bool)> {
+    pub(super) fn format(self, number: i64, label: &str) -> Result<String, (String, bool)> {
         match self {
             Self::DayOfYear => Ok(format!("{number:02}")),
             Self::Value { min, max, sign } => {
@@ -121,7 +121,7 @@ impl Number {
                     return Err((
                         format!(
                             "Field {} cannot be printed as the value {number} exceeds the maximum print width of {max}",
-                            field.label()
+                            label
                         ),
                         false,
                     ));
@@ -131,7 +131,7 @@ impl Number {
                         return Err((
                             format!(
                                 "Field {} cannot be printed as the value {number} cannot be negative according to the SignStyle",
-                                field.label()
+                                label
                             ),
                             false,
                         ));
@@ -160,7 +160,7 @@ impl Number {
                     return Err((
                         format!(
                             "Invalid value for {} (valid values {lower} - {upper}): {number}",
-                            field.label()
+                            label
                         ),
                         false,
                     ));
@@ -701,7 +701,7 @@ impl Parsed {
         set(&mut self.hour, hour, start)?;
         set(&mut self.minute, minute, start)?;
         set(&mut self.second, second, start)?;
-        set(&mut self.nanos, nanos, start)
+        set(&mut self.nanos, i64::from(nanos), start)
     }
 
     pub(super) fn parse_rfc(
@@ -731,7 +731,7 @@ impl Parsed {
         parser.expect(b' ')?;
         set(
             &mut self.offset,
-            parser.offset(true, release == 8)?,
+            i64::from(parser.offset(true, release == 8)?),
             parser.position,
         )
     }
@@ -758,14 +758,8 @@ impl Parsed {
             AmPmOfDay => &mut self.am_pm,
             MinuteOfHour => &mut self.minute,
             SecondOfMinute => &mut self.second,
-            NanoOfSecond => {
-                let value = i32::try_from(value).map_err(|_| ParseError::syntax(index))?;
-                return set(&mut self.nanos, value, index);
-            }
-            OffsetSeconds => {
-                let value = i32::try_from(value).map_err(|_| ParseError::syntax(index))?;
-                return set(&mut self.offset, value, index);
-            }
+            NanoOfSecond => &mut self.nanos,
+            OffsetSeconds => &mut self.offset,
             _ => {
                 if let Some((_, previous)) =
                     self.remaining.iter().find(|&&(other, _)| field == other)

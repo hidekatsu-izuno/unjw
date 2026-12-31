@@ -419,10 +419,56 @@ fn redirect(
         5 if !input => Ok(Stdio::null()),
         2..=4 if input == (tag == 2) => {
             let path = path.ok_or_else(invalid)?;
-            exec_options::redirect_file(runtime, &path, tag)
+            exec_options::redirect_file(runtime, &path, tag).map(Stdio::from)
         }
         _ => Err(invalid()),
     }
+}
+
+// Duplicate the same open file description in the parent. Both streams
+// share a file offset or pipe, including when the next stage takes stdout.
+#[cfg(unix)]
+fn merged_output(
+    command: &mut Command,
+    runtime: &Runtime,
+    (tag, path): (i32, Option<String>),
+) -> std::io::Result<Option<std::process::ChildStdout>> {
+    use std::io::{Error, ErrorKind};
+    use std::os::fd::{AsFd, OwnedFd};
+
+    let invalid = || Error::new(ErrorKind::InvalidInput, "invalid process redirect");
+    match tag {
+        0 => {
+            let (reader, writer) = std::io::pipe()?;
+            command.stdout(writer.try_clone()?).stderr(writer);
+            return Ok(Some(OwnedFd::from(reader).into()));
+        }
+        1 => {
+            let output = std::io::stdout().as_fd().try_clone_to_owned()?;
+            command.stdout(Stdio::inherit()).stderr(output);
+        }
+        3 | 4 => {
+            let file = exec_options::redirect_file(runtime, &path.ok_or_else(invalid)?, tag)?;
+            command.stdout(file.try_clone()?).stderr(file);
+        }
+        5 => {
+            command.stdout(Stdio::null()).stderr(Stdio::null());
+        }
+        _ => return Err(invalid()),
+    }
+    Ok(None)
+}
+
+#[cfg(not(unix))]
+fn merged_output(
+    _: &mut Command,
+    _: &Runtime,
+    _: (i32, Option<String>),
+) -> std::io::Result<Option<std::process::ChildStdout>> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "merged output unavailable",
+    ))
 }
 
 fn strings(caller: &mut impl AsContextMut, input: &GuestArray) -> Result<Vec<String>> {
@@ -497,48 +543,42 @@ fn spawn(
         Some(pipe) => Stdio::from(pipe),
         None => redirect(runtime, redirects.input, true)?,
     };
-    command
-        .stdin(input)
-        .stdout(redirect(runtime, redirects.output, false)?);
-    if redirects.merge {
-        command.stderr(Stdio::null());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            // SAFETY: dup2 is async-signal-safe. Both streams share the exact same
-            // pipe or file description, preserving interleaved writes.
-            unsafe {
-                command.pre_exec(|| {
-                    if libc::dup2(1, 2) < 0 {
-                        return Err(Error::last_os_error());
-                    }
-                    Ok(())
-                });
-            }
-        }
-        #[cfg(not(unix))]
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            "merged output unavailable",
-        ));
+    command.stdin(input);
+    let merged = if redirects.merge {
+        merged_output(&mut command, runtime, redirects.output)?
     } else {
-        command.stderr(redirect(runtime, redirects.error, false)?);
-    }
-    let mut child = command.spawn()?;
-    if let Some(pipe) = child.stdin.as_ref()
-        && let Err(error) = configure_stdin(pipe)
-    {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(error);
-    }
-    let stdin = Arc::new(Mutex::new(child.stdin.take()));
-    let stdout = if redirects.intermediate {
-        Pipe::eof()
-    } else {
-        child.stdout.take().map(Pipe::new).unwrap_or_else(Pipe::eof)
+        command
+            .stdout(redirect(runtime, redirects.output, false)?)
+            .stderr(redirect(runtime, redirects.error, false)?);
+        None
     };
-    let stderr = child.stderr.take().map(Pipe::new).unwrap_or_else(Pipe::eof);
+    let mut child = command.spawn()?;
+    // Drop both parent copies of the writer before waiting for pipe EOF.
+    drop(command);
+    if let Some(reader) = merged {
+        child.stdout = Some(reader);
+    }
+    let process = attach_child(child, name, argv, redirects.intermediate)?;
+    runtime.process_children.retain(|p| p.strong_count() != 0);
+    runtime.process_children.push(Arc::downgrade(&process));
+    Ok(process)
+}
+
+fn attach_child(
+    mut child: Child,
+    name: &str,
+    argv: &[String],
+    intermediate: bool,
+) -> std::io::Result<Arc<HostProcess>> {
+    // The child owns an intermediate stdout until the next pipeline stage.
+    let stdout = if intermediate {
+        None
+    } else {
+        child.stdout.take()
+    };
+    let stderr = child.stderr.take();
+    // Establish ownership before any fallible pipe setup. On failure Drop
+    // wakes an already started reader and terminates and reaps the child.
     let process = Arc::new(HostProcess {
         command: name.to_owned(),
         args: argv.to_vec(),
@@ -546,13 +586,16 @@ fn spawn(
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis() as i64,
+        stdin: Arc::new(Mutex::new(child.stdin.take())),
         child: Mutex::new(child),
-        stdin,
-        stdout,
-        stderr,
+        stdout: Pipe::default(),
+        stderr: Pipe::default(),
     });
-    runtime.process_children.retain(|p| p.strong_count() != 0);
-    runtime.process_children.push(Arc::downgrade(&process));
+    if let Some(stdin) = process.stdin.lock_unpoisoned().as_ref() {
+        configure_stdin(stdin)?;
+    }
+    process.stdout.start(stdout)?;
+    process.stderr.start(stderr)?;
     Ok(process)
 }
 
@@ -625,7 +668,7 @@ impl Drop for HostProcess {
     fn drop(&mut self) {
         self.stdout.close();
         self.stderr.close();
-        let child = self.child.get_mut().unwrap();
+        let child = self.child.get_mut_unpoisoned();
         let _ = child.kill();
         let _ = child.wait();
     }
@@ -647,16 +690,15 @@ struct PipeBuffer {
 struct Pipe(Arc<(Mutex<PipeBuffer>, Condvar)>);
 
 impl Pipe {
-    fn eof() -> Self {
-        let pipe = Self::default();
-        pipe.0.0.lock_unpoisoned().end = Some(abi::EOF);
-        pipe
-    }
-
-    fn new(mut source: impl Read + Send + 'static) -> Self {
-        let pipe = Self::default();
-        let Self(state) = pipe.clone();
-        std::thread::spawn(move || {
+    fn start(&self, source: Option<impl Read + Send + 'static>) -> std::io::Result<()> {
+        let Some(mut source) = source else {
+            self.0.0.lock_unpoisoned().end = Some(abi::EOF);
+            return Ok(());
+        };
+        #[cfg(all(test, unix))]
+        tests::check_reader_start()?;
+        let state = Arc::clone(&self.0);
+        std::thread::Builder::new().spawn(move || {
             let (lock, notify) = state.as_ref();
             let mut bytes = [0; 8192];
             loop {
@@ -672,7 +714,7 @@ impl Pipe {
                             .wait_while(pipe, |pipe| {
                                 !pipe.closed && pipe.data.len() + count > PIPE_CAPACITY
                             })
-                            .unwrap();
+                            .unwrap_or_else(|error| error.into_inner());
                         if pipe.closed {
                             break;
                         }
@@ -685,8 +727,8 @@ impl Pipe {
                     }
                 }
             }
-        });
-        pipe
+        })?;
+        Ok(())
     }
 
     fn available(&self) -> i32 {
@@ -717,5 +759,56 @@ impl Pipe {
         pipe.closed = true;
         pipe.data.clear();
         self.0.1.notify_one();
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::io::{Error, ErrorKind};
+
+    // Fail the selected reader without exhausting the host thread quota.
+    thread_local! {
+        static FAIL_AT: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub(super) fn check_reader_start() -> std::io::Result<()> {
+        let remaining = FAIL_AT.get();
+        if remaining == 0 {
+            return Ok(());
+        }
+        FAIL_AT.set(remaining - 1);
+        if remaining == 1 {
+            return Err(Error::from(ErrorKind::WouldBlock));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn failed_reader_start_reaps_child_and_allows_retry() {
+        let launch = || {
+            Command::new("cat")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        };
+        for fail_at in [1, 2] {
+            let child = launch();
+            let pid = rustix::process::Pid::from_raw(child.id() as i32).unwrap();
+            FAIL_AT.set(fail_at);
+            let result = attach_child(child, "cat", &[], false);
+            assert_eq!(result.err().unwrap().kind(), ErrorKind::WouldBlock);
+            assert_eq!(
+                rustix::process::waitpid(Some(pid), rustix::process::WaitOptions::NOHANG)
+                    .unwrap_err(),
+                rustix::io::Errno::CHILD
+            );
+        }
+        let process = attach_child(launch(), "cat", &[], false).unwrap();
+        process.stdin.lock_unpoisoned().take();
+        assert!(process.child.lock_unpoisoned().wait().unwrap().success());
     }
 }

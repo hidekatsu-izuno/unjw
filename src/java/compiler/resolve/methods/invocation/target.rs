@@ -99,18 +99,11 @@ impl Resolver<'_, '_> {
         let Some(method) = self.candidate_signature(candidate)? else {
             return Ok(None);
         };
-        let Some(known) = self.argument_bounds(source, candidate, &method, arguments, types)?
-        else {
-            return Ok(None);
-        };
         let mut hints = method
             .parameters
             .iter()
             .map(|_| TargetBounds::default())
             .collect::<Vec<_>>();
-        for (hint, limits) in hints.iter_mut().zip(known.upper) {
-            hint.upper.extend(limits);
-        }
         let target_type = match target.ty {
             Type::Primitive(code) => {
                 let Some(boxed) = boxed(code) else {
@@ -128,7 +121,38 @@ impl Resolver<'_, '_> {
             &target_type,
             Relation::Below,
         )?;
+        let equalities = self.upper_equalities(
+            source,
+            &method.parameters,
+            hints.iter().map(|hint| hint.upper.iter().chain(&hint.equal)),
+        )?;
+        for (hint, equal) in hints.iter_mut().zip(equalities) {
+            hint.equal.extend(equal);
+        }
 
+        // Only after overload selection can the target type provide the
+        // input types needed to attribute a lambda's checked exceptions.
+        let contextual: Vec<_> = hints.iter().map(|hint| {
+            hint.equal.first().or_else(|| hint.lower.first())
+                .filter(|ty| !ty.uses_type_variables()).cloned()
+        }).collect();
+        let Some(known) = self.argument_bounds(source, candidate, &method, arguments, types, &contextual)?
+        else {
+            return Ok(None);
+        };
+        for (hint, limits) in hints.iter_mut().zip(known.upper) {
+            hint.upper.extend(limits);
+        }
+
+        if let Some(trace) = types.trace {
+            let lower: Vec<Vec<_>> = hints.iter().zip(&known.lower)
+                .map(|(bounds, input)| input.iter().chain(&bounds.lower).cloned().collect())
+                .collect();
+            trace.record(candidate.method, true, &method.parameters, |index| {
+                let bounds = &hints[index];
+                (&bounds.upper, &lower[index], &bounds.equal)
+            });
+        }
         let mut solutions: Vec<_> = hints
             .iter()
             .map(|bounds| bounds.equal.first().cloned())
@@ -179,6 +203,33 @@ impl Resolver<'_, '_> {
             inferred.push(InvocationTypeArgument { ty, erasure });
         }
         self.instantiate(source, candidate, method, &inferred, types)
+    }
+
+    // JLS 18.3.1. For X <: List<T> and X <: ArrayList<String>, the two
+    // List supertypes must agree on T. An upper bound can come from either
+    // a contravariant parameter or the target of a poly invocation.
+    pub(super) fn upper_equalities<'a>(
+        &self,
+        source: usize,
+        parameters: &[signature::TypeParameter],
+        limits: impl Iterator<Item = impl Iterator<Item = &'a Type>>,
+    ) -> anyhow::Result<Vec<Vec<Type>>> {
+        let mut projected = parameters.iter().map(|_| TargetBounds::default()).collect::<Vec<_>>();
+        for (parameter, limits) in parameters.iter().zip(limits) {
+            for limit in limits {
+                if !matches!(limit, Type::Class { .. }) || limit.uses_type_variables() {
+                    continue;
+                }
+                for declared in &parameter.bounds {
+                    if matches!(declared, Type::Class { .. }) && declared.uses_type_variables() {
+                        self.result_bounds(
+                            source, parameters, &mut projected, declared, limit, Relation::Above,
+                        )?;
+                    }
+                }
+            }
+        }
+        Ok(projected.into_iter().map(|bounds| bounds.equal).collect())
     }
 
     fn result_bounds(

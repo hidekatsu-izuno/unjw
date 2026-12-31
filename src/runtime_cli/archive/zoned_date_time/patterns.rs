@@ -1026,6 +1026,7 @@ fn step_fields<T>(
 fn render_error(message: String, missing: bool) -> (Vec<u16>, i32) {
     let status = match message.as_str() {
         pattern::ZONE_QUERY_ERROR | pattern::CHRONO_QUERY_ERROR => pattern::QUERY_FAILURE,
+        pattern::OFFSET_OVERFLOW => pattern::FORMAT_OVERFLOW,
         _ if missing => 2,
         _ => 1,
     };
@@ -1233,7 +1234,12 @@ fn finish_parse<T>(
                 .cause
                 .map(|cause| char_array(&mut caller, &input, cause.encode_utf16()))
                 .transpose()?;
-            (None, None, error.index as i32, Some(message), cause)
+            let status = if error.arithmetic {
+                pattern::ARITHMETIC_ERROR
+            } else {
+                error.index as i32
+            };
+            (None, None, status, Some(message), cause)
         }
     })
 }

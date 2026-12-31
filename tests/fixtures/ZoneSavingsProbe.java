@@ -25,6 +25,15 @@ public class ZoneSavingsProbe {
             show(rules, Instant.parse("2024-07-01T00:00:00Z"));
         }
 
+        for (String id : new String[]{"Africa/Casablanca", "Africa/El_Aaiun"}) {
+            ZoneRules rules = ZoneId.of(id).getRules();
+            Instant winter = Instant.parse("2037-10-05T00:00:00Z");
+            Instant summer = Instant.parse("2038-11-08T00:00:00Z");
+            System.out.println(rules.getOffset(winter));
+            System.out.println(rules.nextTransition(winter));
+            System.out.println(rules.getOffset(summer));
+            show(rules, summer);
+        }
         ZoneRules ny = ZoneId.of("America/New_York").getRules();
         show(ny, Instant.parse("2024-03-10T06:59:59.999999999Z"));
         show(ny, Instant.parse("2024-03-10T07:00:00Z"));

@@ -85,11 +85,7 @@ pub(super) fn launch_error(error: io::Error, release: i32) -> String {
 
 // Redirects are resolved in the parent, independently of the child cwd.
 #[cfg(target_os = "linux")]
-pub(super) fn redirect_file(
-    runtime: &Runtime,
-    path: &str,
-    tag: i32,
-) -> io::Result<std::process::Stdio> {
+pub(super) fn redirect_file(runtime: &Runtime, path: &str, tag: i32) -> io::Result<std::fs::File> {
     use crate::runtime_cli::unix_filesystem::open::{open_at, resolve_mount_entry};
     use wasmtime_wasi::filesystem::Descriptor;
     let path = path.as_bytes();
@@ -114,10 +110,10 @@ pub(super) fn redirect_file(
     else {
         return Err(io::Error::from_raw_os_error(libc::EISDIR));
     };
-    Ok(file.file.try_clone()?.into())
+    file.file.try_clone()
 }
 #[cfg(not(target_os = "linux"))]
-pub(super) fn redirect_file(_: &Runtime, _: &str, _: i32) -> io::Result<std::process::Stdio> {
+pub(super) fn redirect_file(_: &Runtime, _: &str, _: i32) -> io::Result<std::fs::File> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "redirect files unavailable",

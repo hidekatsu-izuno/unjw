@@ -1,6 +1,6 @@
 # unjw
 
-**A high-performance, low-memory Java runtime built on a hybrid architecture.**
+**A high-performance, low-memory Java runtime built on a hybrid Rust and WebAssembly architecture - no JVM required.**
 
 unjw is neither a traditional JVM nor a pure-WebAssembly runtime. Instead, it combines ahead-of-time WebAssembly compilation with a native Rust standard runtime:
 
@@ -93,19 +93,19 @@ unjw run build/hello.wasm
 
 | Command | Purpose |
 | --- | --- |
-| `unjw run [options] <app.jar\|app.war\|app.wasm> [-- args...]` | Run a CLI app, Servlet/REST server, or Web AWT session |
-| `unjw wasm [options] [app.jar\|app.war] [-o FILE]` | Compile a JAR or WAR to a WasmGC module (or WASI HTTP component) |
-| `unjw aot [--aot-cache-dir PATH] [app.wasm]` | Precompile a Wasm module into the local AOT cache (Linux) |
-| `unjw native [options] [app.wasm] [-o FILE]` | Link a Wasm module and stripped Rust runtime into a single native executable |
 | `unjw init [--package-name NAME] [--type jar\|war]` | Scaffold `unjw.config.json` and standard `src/` layout |
 | `unjw install [--offline] [--locked] [--dev\|--build\|--peer] [coord]` | Fetch dependencies or add `groupId:artifactId[:version]` |
 | `unjw uninstall [--offline] [--dev\|--build\|--peer] groupId:artifactId` | Remove a direct dependency and update the lockfile |
 | `unjw tree [--config FILE] [--offline] [--locked]` | Inspect the resolved Maven dependency tree |
 | `unjw outdated [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Check for newer dependency versions |
 | `unjw update [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh the lockfile |
+| `unjw wasm [options] [app.jar\|app.war] [-o FILE]` | Compile a JAR or WAR to a WasmGC module (or WASI HTTP component) |
+| `unjw aot [--aot-cache-dir PATH] [app.wasm]` | Precompile a Wasm module into the local AOT cache (Linux) |
 | `unjw compile [javac options] [source.java ...]` | Compile Java sources with the built-in compiler |
 | `unjw jar [--with-javadoc] [--with-sources]` | Package the project JAR (optionally with sources and Javadoc JARs) |
 | `unjw build [--target compile\|jar\|wasm\|aot\|native]...` | Run project build stages up to the selected target(s) |
+| `unjw run [options] <app.jar\|app.war\|app.wasm> [-- args...]` | Run a CLI app, Servlet/REST server, or Web AWT session |
+| `unjw native [options] [app.wasm] [-o FILE]` | Link a Wasm module and stripped Rust runtime into a single native executable |
 | `unjw test [--offline] [--locked] [--launcher CLASS] [run options] [-- args...]` | Compile `src/main/java` and `src/test/java` into two JARs and run the test launcher |
 
 Use `-h` / `--help` for full syntax. Pass `--config FILE` (or `--config=FILE`) before or after a command to load saved defaults from a configuration file. For `run` and `test`, put all application arguments after `--`.
@@ -272,6 +272,8 @@ unjw update                                            # Update versions and the
 - `unjw.lock` pins resolved versions, ranges, and snapshots. Application dependencies stay at the top level. Optional `tests` and `processors` sections keep separate classpaths in the same file. Commit `unjw.lock` and run with `--locked --offline` in CI.
 - Add build tools to `buildDependencies` with `unjw install --build example:codegen:1.0`. List processor classes in the top-level `"processors": ["example.Processor"]` array in invocation order. The processor path includes only build dependencies and their transitive dependencies. Test libraries in `devDependencies` stay separate. The built-in runner matches annotation names, module-qualified names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress. Run the [JSR 269 differential suite](tests/compare-project-jsr269.sh) with JDK 25 as the reference compiler. The [module test](tests/compare-project-modules.sh) checks lookup and output for two modules with identical package and type names. The [model test](tests/compare-project-model.sh) checks class-retained annotations and generic signatures against javac.
 - Set `build.repositories` to customize Maven repositories (defaults to Maven Central).
+- unjw and Maven share Central downloads in `~/.m2/repository`. unjw honors `<localRepository>` in `~/.m2/settings.xml`. Set `MAVEN_REPO_LOCAL` to override that path for unjw. For example, point it at the directory you pass to `mvn -Dmaven.repo.local=...`.
+- `unjw uninstall` updates the project files and leaves cached dependencies intact. If a Central artifact is missing, unjw can read its old cache under `$XDG_CACHE_HOME/unjw/maven` (default `~/.cache/unjw/maven`) offline or import it on the next online install. Other HTTPS repositories keep separate caches by URL. Configured local directories are read directly.
 
 #### Build stages and tests
 
@@ -401,7 +403,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 
 #### Optional Java Libraries, Printing, and Diagnostics
 
-- **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications can use a subset of the range, single selection, list, combo box, table and tree models. Other APIs still require the [Swing library](java/README.md).
+- **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications can use a subset of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, and Metal and Nimbus selection. Swing painting is still pending. Other APIs still require the [Swing library](java/README.md).
 - **External JMX/RMI** requires the [remote-rmi feature](crates/unjw-remote-rmi/). Standard registries stay local to the Wasm instance and open no host ports.
 - **Headless printing**: Enable an IPP/IPPS printer with `unjw run --ipp-uri ipps://printer.example.org/ipp/print app.wasm` (disabled by default; see [printing and sound](docs/COMPATIBILITY.md#headless-printing-and-sound)).
 - **OpenTelemetry API**: Pass `--enable-opentelemetry` on `wasm` or archive `run` to prefer the bundled API over application classes (see [Local JMX and OpenTelemetry](docs/COMPATIBILITY.md#local-jmx-and-opentelemetry)).

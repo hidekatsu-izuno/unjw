@@ -3,7 +3,7 @@ use anyhow::{Context, Result};
 
 use crate::java::compiler::{
     resolve::MethodQualifier,
-    syntax::statement::{Catch, Resource, StmtId},
+    syntax::statement::{Catch, Resource, StmtId, StmtKind},
 };
 
 use super::super::super::classfile::ExceptionHandler;
@@ -22,6 +22,15 @@ impl BodyEmitter<'_, '_, '_> {
         catches: &[Catch],
         finally: Option<StmtId>,
     ) -> Result<()> {
+        // An empty protected block has no exceptional or abrupt exits.
+        // Generating a handler here would duplicate every nested finally.
+        if resources.is_empty() && catches.is_empty()
+            && let Some(cleanup) = finally
+            && matches!(&tree.statement(body).kind, StmtKind::Block(items) if items.is_empty())
+        {
+            self.statement(tree, body)?;
+            return self.statement(tree, cleanup);
+        }
         let cleanup = finally.map(|_| self.begin_cleanup()).transpose()?;
         self.try_catches(tree, catches, |emitter| {
             emitter.try_resources(tree, resources, body)

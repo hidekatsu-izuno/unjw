@@ -79,7 +79,8 @@ impl Call {
         id: i32,
         key: &str,
     ) -> Result<(Instance, Func)> {
-        let classes = &mut state(caller.data_mut()).defined_classes;
+        let runtime = state(caller.data_mut());
+        let classes = &mut runtime.defined_classes;
         let definition = classes
             .classes
             .get(&id)
@@ -88,8 +89,31 @@ impl Call {
             return Ok(entry);
         }
         let class = Arc::clone(&definition.class);
-        let entry = if let Some((image, export)) = self.application_export(classes, id, key)
+        // Keep callbacks in the defining archive when that exact receiver
+        // and dispatch signature already have a linked method body. A class
+        // from a child loader has no archive key, even with the same name.
+        let provider = definition
+            .archive_key
+            .zip(runtime.shared_providers.as_ref())
+            .filter(|_| {
+                self.dispatch.owner.starts_with("java/text/spi/")
+                    || self.dispatch.owner.starts_with("java/util/spi/")
+            })
+            .map(|(identity, providers)| {
+                (
+                    providers.image,
+                    dynamic_class::provider_callback_export(&identity, key),
+                )
+            });
+        let entry = if let Some((image, export)) = provider
             && let Some(method) = image.get_func(&mut *caller, &export)
+        {
+            (image, method)
+        } else if let Some((image, export)) = self.application_export(
+            &state(caller.data_mut()).defined_classes,
+            id,
+            key,
+        ) && let Some(method) = image.get_func(&mut *caller, &export)
         {
             (image, method)
         } else {

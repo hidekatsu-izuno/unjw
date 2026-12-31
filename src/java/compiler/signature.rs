@@ -70,6 +70,25 @@ impl Type {
         }
     }
 
+    /// A local inferred with `var` can contain intersections even inside
+    /// type arguments. Such a type has no JVM field signature.
+    pub fn is_denotable(&self) -> bool {
+        match self {
+            Self::Intersection(_) => false,
+            Self::Array(component) => component.is_denotable(),
+            Self::Class { arguments, owner, .. } => {
+                owner.as_deref().is_none_or(Self::is_denotable)
+                    && arguments.iter().all(|argument| match argument {
+                        Argument::Exact(ty) | Argument::Extends(ty) | Argument::Super(ty) => {
+                            ty.is_denotable()
+                        }
+                        Argument::Any => true,
+                    })
+            }
+            Self::Primitive(_) | Self::Variable(_) => true,
+        }
+    }
+
     pub fn uses_type_variables(&self) -> bool {
         match self {
             Self::Variable(_) => true,

@@ -287,6 +287,48 @@ fn passes_capture_parameters_to_lambdas_in_super_arguments() {
 }
 
 #[test]
+fn local_class_in_super_argument_uses_its_lexical_enclosing_instance() {
+    let source = r#"class Example {
+        Example() {}
+        Example(Object argument) {}
+        void run() {
+            class One extends Example {}
+            class Two extends Example {
+                Two() { super(new One() { { new One(); } }); }
+            }
+        }
+    }"#;
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let read = |name: &str| {
+        let class = output.iter().find(|c| c.internal_name == name).unwrap();
+        ClassFile::read(&class.bytes, release, false).unwrap()
+    };
+    let two = read("Example$1Two");
+    let constructor = two.methods.iter().find(|m| m.name == "<init>").unwrap();
+    let code = &constructor.code.as_ref().unwrap().bytes;
+    // Both the anonymous class and its superclass receive the initialized
+    // outer argument (aload_1), never Two.this (aload_0).
+    assert!(code.windows(3).any(|ops| ops == [0x2b, 0x2b, 0xbb]));
+    let anonymous = read("Example$1Two$1");
+    assert!(anonymous.methods.iter().any(|m| {
+        m.name == "<init>" && m.descriptor == "(LExample;LExample;)V"
+    }));
+    assert!(check(&source.replace("new One() { { new One(); } }", "this")).is_err());
+}
+
+#[test]
 fn anonymous_super_argument_captures_only_initialized_outer() {
     let source = r#"class Example {
         int outerValue;
@@ -597,6 +639,266 @@ fn emits_type_use_annotations_on_declaration_signatures() {
 }
 
 #[test]
+fn subclass_of_member_type_retains_the_parameterized_enclosing_supertype() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"class A<T extends A<T>> {
+            class C { T getT() { return null; } }
+        }
+        class B extends A<B> {
+            class D extends A<B>.C {}
+            class E extends D {}
+        }
+        class Other extends A<Other> {}
+        class Example {
+            B read(B.D d) { return d.getT(); }
+            B indirect(B.E e) { return e.getT(); }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let example = output.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&example.bytes, release, false).unwrap();
+    for name in ["read", "indirect"] {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        let [.., 0xc0, high, low, 0xb0] = method.code.as_ref().unwrap().bytes.as_slice() else {
+            panic!("expected checkcast and areturn in {name}");
+        };
+        assert_eq!(file.class_ref(u16::from_be_bytes([*high, *low])).unwrap(), "B");
+    }
+    assert!(check(&source.replace("B read", "Other read")).is_err());
+}
+
+#[test]
+fn inherited_inner_type_binds_the_enclosing_superclass_arguments() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"package example;
+        class A<T> {
+            class B {
+                T read() { return null; }
+                void write(T value) {}
+            }
+        }
+        class C extends A<String> {
+            static class D {
+                B field;
+                { B b = null; String s = b.read(); }
+                String read(B b) { return b.read(); }
+                void write(B b) { b.write("hello"); }
+                Integer explicit(A<Integer>.B b) { return b.read(); }
+            }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let nested = output.iter().find(|c| c.internal_name == "example/C$D").unwrap();
+    let file = ClassFile::read(&nested.bytes, release, false).unwrap();
+    assert_eq!(
+        file.fields[0].signature.as_deref(),
+        Some("Lexample/A<Ljava/lang/String;>.B;")
+    );
+    for (name, expected) in [("read", "java/lang/String"), ("explicit", "java/lang/Integer")] {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        let [.., 0xc0, high, low, 0xb0] = method.code.as_ref().unwrap().bytes.as_slice() else {
+            panic!("expected checkcast and areturn in {name}");
+        };
+        assert_eq!(file.class_ref(u16::from_be_bytes([*high, *low])).unwrap(), expected);
+    }
+    assert!(check(&source.replace("String s", "Integer s")).is_err());
+    assert!(check(&source.replace("\"hello\"", "1")).is_err());
+}
+
+#[test]
+fn annotated_receiver_preserves_generic_enclosing_types() {
+    use crate::java::classfile::{TypeAnnotationTarget, TypePathStep};
+
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"import java.lang.annotation.*;
+        @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE_USE) @interface Mark {}
+        class Outer<S, T> {
+            class Inner<U, V> {
+                void both(@Mark Outer<S, T>.@Mark Inner<U, V> this) {}
+                void simple(@Mark Inner<U, V> this) {}
+                Inner(@Mark Outer<S, T> Outer.this) {}
+            }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let inner = output.iter().find(|c| c.internal_name == "Outer$Inner").unwrap();
+    let file = ClassFile::read(&inner.bytes, release, false).unwrap();
+    let paths = |name: &str| {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        file.type_annotations(method.visible_type_annotations.as_deref())
+            .unwrap()
+            .into_iter()
+            .map(|annotation| {
+                assert_eq!(annotation.target, TypeAnnotationTarget::Receiver);
+                annotation.path
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(paths("both"), [vec![], vec![TypePathStep::Inner]]);
+    assert_eq!(paths("simple"), [vec![TypePathStep::Inner]]);
+    assert_eq!(paths("<init>"), [vec![]]);
+    for invalid in ["Outer<T, S>.Inner<U, V>", "Outer.Inner<U, V>", "Inner<V, U>"] {
+        assert!(check(&source.replace("Outer<S, T>.@Mark Inner<U, V>", invalid)).is_err());
+    }
+}
+
+#[test]
+fn annotated_static_member_has_its_own_generic_signature() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let emit = |parameter: &str| {
+        let source = format!(
+            "import java.lang.annotation.*;
+             import java.util.Map;
+             @Target(ElementType.TYPE_USE) @interface Mark {{}}
+             class Example {{ void accept({parameter} entry) {{}} }}"
+        );
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &source.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = emit("Map<String, String>.@Mark Entry<String, Integer>").unwrap();
+    let example = output.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&example.bytes, release, false).unwrap();
+    let method = file.methods.iter().find(|m| m.name == "accept").unwrap();
+    assert_eq!(method.descriptor, "(Ljava/util/Map$Entry;)V");
+    assert_eq!(
+        method.signature.as_deref(),
+        Some("(Ljava/util/Map$Entry<Ljava/lang/String;Ljava/lang/Integer;>;)V")
+    );
+    for invalid in [
+        "Map<String, String>.Entry<String, Integer>",
+        "Map<String, String>.@Mark Entry",
+        "Map<String>.@Mark Entry<String, Integer>",
+        "Map<String, String>.@Mark Entry<Integer>",
+    ] {
+        assert!(emit(invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn generic_method_annotations_after_type_parameters_use_their_declared_targets() {
+    use crate::java::classfile::TypeAnnotationTarget;
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"import java.lang.annotation.*;
+        @Retention(RetentionPolicy.RUNTIME) @interface Decl {}
+        @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE_USE) @interface Use {}
+        @Retention(RetentionPolicy.RUNTIME)
+        @Target({ElementType.TYPE_USE, ElementType.METHOD}) @interface Both {}
+        class Example {
+            <T> @Use @Decl String after(T x) { return null; }
+            @Decl <T> @Use String split(T x) { return null; }
+            <T> @Both String dual(T x) { return null; }
+            <T> @Decl String plain(T x) { return null; }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let example = output.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&example.bytes, release, false).unwrap();
+    for name in ["after", "split", "dual", "plain"] {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        let declared = file.runtime_member_annotations(name, &method.descriptor, false).unwrap();
+        assert_eq!(declared.len(), 1);
+        assert_eq!(declared[0].descriptor, if name == "dual" { "LBoth;" } else { "LDecl;" });
+        let uses = file.type_annotations(method.visible_type_annotations.as_deref()).unwrap();
+        if name == "plain" {
+            assert!(uses.is_empty());
+        } else {
+            assert_eq!(uses.len(), 1);
+            assert_eq!(uses[0].target, TypeAnnotationTarget::Return);
+            assert_eq!(uses[0].annotation.descriptor, if name == "dual" { "LBoth;" } else { "LUse;" });
+        }
+    }
+    assert!(check(&source.replace("@Decl <T> @Use", "@Decl <T> @Decl")).is_err());
+    assert!(check(&source.replace("String plain", "String @Decl [] plain")).is_err());
+}
+
+#[test]
+fn annotation_element_constants_validate_nested_cast_annotations() {
+    use crate::java::classfile::AnnotationValue;
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"import java.lang.annotation.*;
+        class Example {
+            @Target(ElementType.TYPE_USE) @interface Inner {}
+            @Retention(RetentionPolicy.RUNTIME)
+            @Target(ElementType.TYPE_USE) @interface Outer { int i(); float f(); }
+            @Outer(i = (@Inner() int) 2.5, f = (@Inner() float) 2.5) int field;
+            int run(double value) {
+                int[][] arr = new int[2] @Outer(i = (@Inner int) 1.2, f = 3f) [3];
+                return (@Outer(i = (@Inner int) 2.5, f = (@Inner float) 2.5) int) value;
+            }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let example = output.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&example.bytes, release, false).unwrap();
+    let annotations = file.type_annotations(file.fields[0].visible_type_annotations.as_deref()).unwrap();
+    assert_eq!(annotations.len(), 1);
+    let annotation = &annotations[0].annotation;
+    assert_eq!(annotation.descriptor, "LExample$Outer;");
+    assert!(matches!(annotation.elements["i"], AnnotationValue::Integer(2)));
+    assert!(matches!(annotation.elements["f"], AnnotationValue::Float(bits) if bits == 2.5f32.to_bits()));
+    assert!(check(&source.replacen("TYPE_USE", "FIELD", 1)).is_err());
+    assert!(check(&source.replace("@Inner()", "@Inner @Inner")).is_err());
+    assert!(check(&source.replace("@Inner()", "@Inner(5)")).is_err());
+}
+
+#[test]
 fn emits_type_annotations_in_code_attributes() {
     let declarations = r#"
         import java.io.ByteArrayInputStream;
@@ -664,6 +966,62 @@ fn emits_type_annotations_in_code_attributes() {
     let invalid =
         format!("{declarations} class Example {{ void run() {{ @Mark(1) var value = 0; }} }}");
     assert!(compile(&invalid).is_err());
+}
+
+#[test]
+fn method_handle_invocations_use_call_site_descriptors() {
+    let source = r#"
+        import java.lang.invoke.MethodHandle;
+        class Example {
+            static void test(MethodHandle handle) throws Throwable {
+                handle.invokeExact("test", 42);
+                Object a = handle.invoke((Object) 42, (String) null);
+                Object b = handle.invoke(null, 1L);
+                Object c = (int) (handle.invokeExact());
+                String s = (String) handle.invokeExact(42);
+                Object d = handle.invokeWithArguments("test", 42);
+            }
+        }
+    "#;
+    let release = JavaVersion::Java25;
+    let classes = compile(
+        &[SourceFile {
+            file_name: "Example.java",
+            text: &source.encode_utf16().collect::<Vec<_>>(),
+        }],
+        release,
+        &ClassPath::with_platform(release),
+    ).unwrap();
+    let class = ClassFile::read(&classes[0].bytes, release, false).unwrap();
+    let method = class.methods.iter().find(|m| m.name == "test").unwrap();
+    let calls = method.code.as_ref().unwrap().bytes.windows(3)
+        .filter(|bytes| bytes[0] == 0xb6)
+        .map(|bytes| class.method_ref(u16::from_be_bytes([bytes[1], bytes[2]])).unwrap().0)
+        .filter(|method| method.class == "java/lang/invoke/MethodHandle")
+        .map(|method| method.descriptor)
+        .collect::<Vec<_>>();
+    assert_eq!(calls, [
+        "(Ljava/lang/String;I)V",
+        "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;",
+        "(Ljava/lang/Void;J)Ljava/lang/Object;",
+        "()I",
+        "(I)Ljava/lang/String;",
+        "([Ljava/lang/Object;)Ljava/lang/Object;",
+    ]);
+}
+
+#[test]
+fn casts_allow_boxing_followed_by_reference_widening() {
+    for target in ["Integer", "Number", "Object", "java.io.Serializable"] {
+        compile_inference_example(&format!(
+            "class Example {{ static Object f(int n) {{ return ({target}) n; }} }}"
+        )).unwrap();
+    }
+    for target in ["Long", "String", "Object[]"] {
+        assert!(compile_inference_example(&format!(
+            "class Example {{ static Object f(int n) {{ return ({target}) n; }} }}"
+        )).is_err());
+    }
 }
 
 #[test]
@@ -1702,6 +2060,35 @@ fn emits_enclosing_instance_fields_and_constructor_arguments() {
 }
 
 #[test]
+fn inner_subclass_reads_private_outer_field_before_super() {
+    let source = "
+        class Example {
+            private int value;
+            Example(int n) {}
+            class Child extends Example {
+                Child() { super(value); }
+                int read() { return value; }
+            }
+        }";
+    let release = JavaVersion::Java25;
+    let classes = compile_demo(source, release).unwrap();
+    let child = classes.iter().find(|c| c.internal_name == "Example$Child").unwrap();
+    let file = ClassFile::read(&child.bytes, release, false).unwrap();
+    let code = |name: &str| {
+        file.methods.iter().find(|m| m.name == name).unwrap()
+            .code.as_ref().unwrap().bytes.as_slice()
+    };
+    // The constructor reads through its enclosing-instance parameter. An
+    // ordinary method follows the stored enclosing instance to the field.
+    assert!(code("<init>").windows(2).any(|ops| ops == [0x2b, 0xb4]));
+    assert!(matches!(code("read"), [0x2a, 0xb4, _, _, 0xb4, _, _, 0xac]));
+
+    let inherited = source.replace("private int value", "protected int value");
+    let error = compile_demo(&inherited, release).unwrap_err();
+    assert!(format!("{error:#}").contains("this is unavailable before constructor delegation"));
+}
+
+#[test]
 fn binds_qualified_super_to_the_enclosing_class_or_direct_interface() {
     let source = "
         import parent.Base;
@@ -2135,6 +2522,16 @@ fn checks_assignment_on_impossible_boolean_edges() {
             Job job = () -> value;
             return job.run();
         }
+        static void deadLoopWrite() {
+            final int value;
+            while (true) if (false) value = 1;
+        }
+        static void deadLoopContinue(boolean flag) {
+            final int value;
+            while (flag) {
+                if (false) { value = 1; continue; }
+            }
+        }
         static int shortCircuit() {
             boolean self = true || self;
             int value;
@@ -2172,6 +2569,14 @@ fn checks_assignment_on_impossible_boolean_edges() {
             "final int x; if (false) x = 1; x = 2; return x;",
             "assignment to a final variable",
         ),
+        (
+            "final int x; while (true) { if (false) x = 1; else x = 2; }",
+            "assignment to a final variable",
+        ),
+        (
+            "final int x; while (true) { if (false) { x = 1; continue; } x = 2; }",
+            "assignment to a final variable",
+        ),
         ("if (true) return 1; else return missing();", "missing"),
         (
             "if (true) return 1;",
@@ -2181,6 +2586,138 @@ fn checks_assignment_on_impossible_boolean_edges() {
         let source = format!("class Example {{ static int run() {{ {body} }} }}");
         let error = compile_demo(&source, JavaVersion::Java8).unwrap_err();
         assert!(format!("{error:#}").contains(diagnostic), "{error:#}");
+    }
+}
+
+#[test]
+fn boxed_predicate_operands_unbox_for_arithmetic_but_preserve_reference_equality() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let emit = |body: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &format!("class Example {{ {body} }}")
+                    .encode_utf16()
+                    .collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let classes = emit(
+        "interface Predicate<X> { boolean apply(X value); }
+         <T> Predicate<T> and(Predicate<? super T>... predicates) { return null; }
+         Predicate<Integer> positiveEven = and(i -> i > 0, i -> i % 2 == 0);
+         static boolean ordered(Integer x, Long y) { return x < y; }
+         static boolean mixed(Boolean x) { return false == x; }
+         static long arithmetic(Integer x, Long y) { return -x * y; }
+         static boolean same(Integer x, Integer y) { return x == y; }
+         static boolean present(Integer x) { return x != null; }",
+    )
+    .unwrap();
+    let output = classes.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&output.bytes, release, false).unwrap();
+    let code = |name: &str| {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        method.code.as_ref().unwrap().bytes.as_slice()
+    };
+    // Two reference loads followed directly by if_acmpeq, without intValue().
+    assert!(code("same").starts_with(&[0x19, 0, 0x19, 1, 0xa5]));
+    assert!(code("present").starts_with(&[0x19, 0, 0x01, 0xa6]));
+    for invalid in [
+        "boolean test(Integer x, Long y) { return x == y; }",
+        "boolean test(Boolean x, Boolean y) { return x < y; }",
+        "int test(Boolean x) { return x % 2; }",
+    ] {
+        assert!(emit(invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn boxed_updates_preserve_the_postfix_reference_and_box_the_stored_value() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let emit = |body: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &format!("class Example {{ {body} }}")
+                    .encode_utf16()
+                    .collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let classes = emit(
+        "static void local() { Integer i = 0; i++; }
+         static Integer post(Integer x) { return x++; }
+         static Byte pre(Byte x) { return --x; }
+         Long value;
+         Long field() { return value--; }
+         static Double array(Double[] xs, int i) { return ++xs[i]; }
+         static Integer add(Integer x, Integer y) { return x += y; }
+         static void other(Short s, Character c, Float f) { ++s; c--; ++f; }",
+    )
+    .unwrap();
+    let class = ClassFile::read(&classes[0].bytes, release, false).unwrap();
+    let code = |name: &str| {
+        let method = class.methods.iter().find(|m| m.name == name).unwrap();
+        method.code.as_ref().unwrap().bytes.as_slice()
+    };
+    // dup before intValue() keeps the original object for areturn.
+    let [
+        0x19,
+        0,
+        0x59,
+        0xb6,
+        a,
+        b,
+        0x04,
+        0x60,
+        0xb8,
+        c,
+        d,
+        0x3a,
+        0,
+        0xb0,
+    ] = code("post")
+    else {
+        panic!("unexpected postfix update: {:?}", code("post"));
+    };
+    let (read, _) = class.method_ref(u16::from_be_bytes([*a, *b])).unwrap();
+    let (write, _) = class.method_ref(u16::from_be_bytes([*c, *d])).unwrap();
+    assert_eq!(read.name, "intValue");
+    assert_eq!(write.name, "valueOf");
+    // Prefix -- narrows the arithmetic result (i2b), then duplicates the box.
+    assert!(matches!(
+        code("pre"),
+        [
+            0x19,
+            0,
+            0xb6,
+            _,
+            _,
+            0x04,
+            0x64,
+            0x91,
+            0xb8,
+            _,
+            _,
+            0x59,
+            0x3a,
+            0,
+            0xb0
+        ]
+    ));
+    for invalid in [
+        "void f(Boolean b) { b++; }",
+        "void f(String s) { ++s; }",
+        "void f(Integer i) { i += 1L; }",
+        "void f(Byte b) { b += 1; }",
+    ] {
+        assert!(emit(invalid).is_err(), "{invalid}");
     }
 }
 
@@ -3465,6 +4002,35 @@ fn emits_array_foreach_with_wide_loop_variables_and_labeled_transfers() {
 }
 
 #[test]
+fn enhanced_for_projects_iterable_from_type_variable_bounds() {
+    compile_inference_example(
+        "class Example {
+             static abstract class Base<E> implements Iterable<E> {}
+             static abstract class Items<N extends Number> extends Base<Number> {
+                 <P extends Items<N>> void consume(P values) {
+                     for (Number item : values) {}
+                 }
+             }
+             <P extends Object & Iterable<String>> void intersection(P values) {
+                 for (String item : values) {}
+             }
+             <T, P extends Iterable<T>, Q extends P> void chained(Q values) {
+                 for (T item : values) {}
+             }
+         }",
+    )
+    .unwrap();
+    assert!(compile_inference_example(
+        "class Example {
+             <P extends Iterable<Number>> void invalid(P values) {
+                 for (Integer item : values) {}
+             }
+         }"
+    )
+    .is_err());
+}
+
+#[test]
 fn emits_iterable_foreach_and_retains_generic_signatures() {
     let release = JavaVersion::Java8;
     let class_path = ClassPath::with_platform(release);
@@ -3653,6 +4219,77 @@ fn emits_generic_declarations_and_erased_override_bridges() {
     assert!(bridge.code.as_ref().unwrap().bytes.contains(&0xc0));
     assert!(compile_text("class Example<T> { static T invalid; }").is_err());
     assert!(compile_text("class Example<T extends U, U extends T> {}").is_err());
+}
+
+#[test]
+fn inherited_parameterized_formal_precedes_raw_covariant_return() {
+    let declarations = "
+        import java.util.*;
+        interface Typed<T> { List<T> values(List<T> input); }
+        interface Raw { ArrayList values(List input); }
+        interface Both<T> extends Raw, Typed<T> {}
+    ";
+    compile_inference_example(&format!(
+        "{declarations}
+         class Example {{
+             <V> V typed(Both<V> b, List<V> input) {{ return b.values(input).get(0); }}
+             String concrete(Both<String> b, List<String> input) {{ return b.values(input).get(0); }}
+             ArrayList raw(Both b, List input) {{ return b.values(input); }}
+         }}"
+    ))
+    .unwrap();
+    assert!(compile_inference_example(&format!(
+        "{declarations}
+         class Example {{
+             ArrayList invalid(Both<String> b, List<String> input) {{ return b.values(input); }}
+         }}"
+    ))
+    .is_err());
+}
+
+#[test]
+fn raw_receiver_keeps_inherited_overloads_with_distinct_erasures() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let emit = |body: &str| {
+        let source = format!(
+            "import java.util.EnumMap;
+             class Example {{
+                 enum Key {{ A }}
+                 {body}
+             }}"
+        );
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &source.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = emit(
+        "static Object raw(EnumMap m, Object k, Object v) { return m.put(k, v); }
+         static Object specific(EnumMap m, Key k, Object v) { return m.put(k, v); }
+         static Object typed(EnumMap<Key, Object> m, Key k, Object v) { return m.put(k, v); }",
+    )
+    .unwrap();
+    let example = output.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&example.bytes, release, false).unwrap();
+    for (name, key) in [("raw", "Object"), ("specific", "Enum"), ("typed", "Enum")] {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        let [.., 0xb6, hi, lo, 0xb0] = method.code.as_ref().unwrap().bytes.as_slice() else {
+            panic!("expected a virtual put call in {name}");
+        };
+        let (call, _) = file.method_ref(u16::from_be_bytes([*hi, *lo])).unwrap();
+        assert_eq!(call.class, "java/util/EnumMap");
+        assert_eq!(call.name, "put");
+        assert_eq!(
+            call.descriptor,
+            format!("(Ljava/lang/{key};Ljava/lang/Object;)Ljava/lang/Object;")
+        );
+    }
+    assert!(emit("void bad(EnumMap<Key, Object> m, Object k) { m.put(k, k); }").is_err());
 }
 
 #[test]
@@ -3913,6 +4550,10 @@ fn class_transform_specializes_builder_and_element_types() {
     let classpath = ClassPath::with_platform(release);
     let source = r#"import java.lang.classfile.*;
         class Example {
+            void filter(ClassBuilder builder, Interfaces interfaces) {
+                builder.withInterfaces(interfaces.interfaces().stream()
+                    .filter(entry -> !entry.asInternalName().isEmpty()).toList());
+            }
             byte[] transform(ClassModel input) {
                 return ClassFile.of().transformClass(input, (builder, element) -> {
                     builder.withVersion(57, 0);
@@ -3932,6 +4573,458 @@ fn class_transform_specializes_builder_and_element_types() {
     };
     check(source).unwrap();
     assert!(check(&source.replace("builder.with(element)", "builder.with(input)")).is_err());
+    assert!(check(&source.replace("asInternalName()", "getClassName()")).is_err());
+}
+
+fn compile_inference_example(source: &str) -> Result<Vec<ClassOutput>> {
+    let release = JavaVersion::Java8;
+    compile(
+        &[SourceFile {
+            file_name: "Example.java",
+            text: &source.encode_utf16().collect::<Vec<_>>(),
+        }],
+        release,
+        &ClassPath::with_platform(release),
+    )
+}
+
+#[test]
+fn null_argument_preserves_recursive_intersection_bounds() {
+    compile_inference_example(
+        "import java.util.Collections;
+         class Example {
+             static <T extends Number & Comparable<T>> T select(T input) { return input; }
+             void call() {
+                 Collections.max(null);
+                 Number value = select(null);
+             }
+         }",
+    )
+    .unwrap();
+    assert!(compile_inference_example(
+        "import java.util.*;
+         class Example {
+             void call(List<Number> numbers) { Collections.max(numbers); }
+         }"
+    )
+    .is_err());
+}
+
+#[test]
+fn infers_empty_sequence_arguments_from_sibling_values() {
+    let sequence = r#"class Example {
+        static class Seq<T> {}
+        static <T> Seq<T> nil() { return null; }
+        static <T> Seq<T> cons(T x, Seq<T> tail) { return null; }
+        static <A, B extends A> B pick(Seq<A> xs, Seq<B> ys) { return null; }
+        void test() { System.out.println(pick(cons("abc", nil()), nil())); }
+    }"#;
+    compile_inference_example(sequence).unwrap();
+}
+
+#[test]
+fn infers_dependent_parameters_from_recursive_supertypes() {
+    let source = r#"class Example {
+        static class A<T extends A<T>> {}
+        static class E extends A<E> {}
+        static class F<T extends F<T, U>, U extends A<U>> {}
+        static class G extends F<G, E> {}
+        static <T extends F<T, U>, U extends A<U>> U get(Iterable<T> values) { return null; }
+        E test(Iterable<G> values) { return get(values); }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("E test", "G test")).is_err());
+    let inherited = r#"abstract class Example {
+        interface A<T extends A<T>> {}
+        interface B extends A<B> {}
+        interface C extends B {}
+        abstract <T extends A<T>, S extends T> T resolve(S value);
+        B test(C value) { return resolve(value); }
+    }"#;
+    compile_inference_example(inherited).unwrap();
+    assert!(compile_inference_example(&inherited.replace("B test", "C test")).is_err());
+}
+
+#[test]
+fn generic_function_descriptor_accepts_method_reference_but_rejects_lambda() {
+    let source = r#"class Example {
+        interface Task { <T> void run(); }
+        void runTask() {}
+        Task task() { return this::runTask; }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("this::runTask", "() -> {}")).is_err());
+}
+
+#[test]
+fn array_get_class_cast_uses_the_erased_receiver_as_upper_bound() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"class Example<T> {
+        <Z> Example<Z>[] generic(Example<Z>[] input) {
+            Example<Z>[] result = input.getClass().cast(null);
+            return result;
+        }
+        int[][] primitive(int[][] input, Object value) {
+            return input.getClass().cast(value);
+        }
+        String[] reference(String[] input) { return input.getClass().cast(null); }
+        int hash(int[] input) { return input.hashCode(); }
+    }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let file = ClassFile::read(&output[0].bytes, release, false).unwrap();
+    for (name, expected) in [("primitive", "[[I"), ("reference", "[Ljava/lang/String;")] {
+        let method = file.methods.iter().find(|m| m.name == name).unwrap();
+        let [.., 0xc0, high, low, 0xb0] = method.code.as_ref().unwrap().bytes.as_slice() else {
+            panic!("expected checkcast and areturn in {name}");
+        };
+        assert_eq!(file.class_ref(u16::from_be_bytes([*high, *low])).unwrap(), expected);
+    }
+    assert!(check(&source.replace("String[] reference", "Integer[] reference")).is_err());
+    assert!(check(&source.replace("int[][] primitive", "int[] primitive")).is_err());
+}
+
+#[test]
+fn superclass_qualification_precedes_member_type_scope() {
+    let release = JavaVersion::Java25;
+    let source = r#"package app;
+        class Base { public class app {} }
+        class Child extends app.Middle { app.Child field; }
+        class Middle extends app.Base { private class app {} app local; }
+    "#;
+    let classes = compile(
+        &[SourceFile {
+            file_name: "Example.java",
+            text: &source.encode_utf16().collect::<Vec<_>>(),
+        }],
+        release,
+        &ClassPath::with_platform(release),
+    )
+    .unwrap();
+    let read = |name: &str| {
+        let output = classes.iter().find(|c| c.internal_name == name).unwrap();
+        ClassFile::read(&output.bytes, release, false).unwrap()
+    };
+    let child = read("app/Child");
+    assert_eq!(child.super_class.as_deref(), Some("app/Middle"));
+    assert_eq!(child.fields[0].descriptor, "Lapp/Child;");
+    let middle = read("app/Middle");
+    assert_eq!(middle.super_class.as_deref(), Some("app/Base"));
+    assert_eq!(middle.fields[0].descriptor, "Lapp/Middle$app;");
+}
+
+#[test]
+fn lambda_parameter_type_annotations_and_generic_reference_arguments() {
+    let release = JavaVersion::Java25;
+    let platform = ClassPath::with_platform(release);
+    let source = r#"import java.lang.annotation.*;
+        @Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE_USE) @interface Use {}
+        class Example {
+            interface Task<S> { <S, T> void accept(S x, T y); }
+            static class Handler {
+                <S, T> Handler(S x, T y) {}
+                <S, T> void accept(S x, T y) {}
+            }
+            Task<String> method(Handler h) { return h::<@Use Object, @Use Object>accept; }
+            Task<String> constructor() { return Handler::<@Use Object, @Use Object>new; }
+            interface Operation { long apply(int x); }
+            Operation operation(long offset) { return (@Use int x) -> x + offset; }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &platform,
+        )
+    };
+    let output = check(source).unwrap();
+    let example = output.iter().find(|c| c.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&example.bytes, release, false).unwrap();
+    let adapter = file
+        .methods
+        .iter()
+        .find(|m| m.descriptor == "(JI)J")
+        .unwrap();
+    let annotations = adapter.visible_type_annotations.as_deref().unwrap();
+    // One METHOD_FORMAL_PARAMETER annotation after a single long capture.
+    assert_eq!(&annotations[..5], &[0, 1, 0x16, 1, 0]);
+    assert!(
+        file.methods
+            .iter()
+            .any(|m| m.descriptor == "(Ljava/lang/Object;Ljava/lang/Object;)V")
+    );
+    let wrong_target = source.replace("TYPE_USE", "FIELD").replace("@Use Object", "Object");
+    assert!(check(&wrong_target).is_err());
+}
+
+#[test]
+fn flow_subscribers_retain_their_element_types() {
+    let version = JavaVersion::Java25;
+    let source = r#"import java.net.http.HttpResponse.BodyHandlers;
+        import java.util.concurrent.Flow;
+        class Example {
+            void test(Flow.Subscriber<CharSequence> subscriber) {
+                BodyHandlers.fromLineSubscriber(subscriber);
+            }
+        }"#;
+    let check = |text: &str| compile(
+        &[SourceFile { file_name: "Example.java", text: &text.encode_utf16().collect::<Vec<_>>() }],
+        version,
+        &ClassPath::with_platform(version),
+    );
+    check(source).unwrap();
+    assert!(check(&source.replace("CharSequence", "Integer")).is_err());
+}
+
+#[test]
+fn infers_checked_exceptions_before_reference_inputs_are_known() {
+    let source = r#"class Example {
+        interface Action<T, E extends Throwable> { void accept(T t) throws E; }
+        static <B, C, E extends Throwable> B inner(Action<C, E> a) { return null; }
+        static <T> void outer(Object value) {}
+        static <T> void checked(T t) throws Exception {}
+        void test() { outer(inner(Example::checked)); }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("throws E;", ";")).is_err());
+}
+
+#[test]
+fn checked_exceptions_follow_the_nested_lambdas_target_interface() {
+    let source = r#"import java.util.concurrent.Callable;
+        class Example {
+            static <T> T identity(T x) { return x; }
+            Callable<Number> value = identity(identity(() -> {
+                if (true) throw new java.io.IOException();
+                return 0;
+            }));
+        }"#;
+    compile_inference_example(source).unwrap();
+    let supplier = source.replace("java.util.concurrent.Callable", "java.util.function.Supplier")
+        .replace("Callable<Number>", "Supplier<Number>");
+    assert!(compile_inference_example(&supplier).is_err());
+}
+
+#[test]
+fn retains_common_generic_supertypes_in_nested_calls() {
+    let projected = r#"abstract class Example<T> {
+        abstract <S> S select(S a, S b);
+        abstract <S extends Number & Comparable<? extends Number>> void use(Example<S> x);
+        void test(Example<Integer> x, Example<Long> y) { use(select(x, y)); }
+    }"#;
+    compile_inference_example(projected).unwrap();
+    assert!(compile_inference_example(&projected.replace("Example<Long>", "Example<String>")).is_err());
+}
+
+#[test]
+fn infers_return_types_of_nested_block_lambdas() {
+    let mapped = r#"import java.util.Optional;
+        class Example {
+            <T> T identity(T value) { return value; }
+            void test() {
+                Optional.of("x").map(outer -> {
+                    Optional.of(1).map(inner -> identity(outer)).ifPresent(String::trim);
+                    return outer.trim();
+                }).ifPresent(String::trim);
+            }
+        }"#;
+    compile_inference_example(mapped).unwrap();
+    assert!(compile_inference_example(&mapped.replace("identity(outer)", "identity(inner)")).is_err());
+}
+
+#[test]
+fn wildcard_capture_collapses_only_when_bounds_coincide() {
+    let declarations = "
+        class Box<T extends Number> { void accept(Box<T> value) {} }
+        class Child<T extends Number> extends Box<T> {}
+    ";
+    compile_inference_example(&format!(
+        "{declarations}
+         class Example {{
+             void call(Box<? super Number> box, Child<? super Number> child) {{
+                 Box<Number> first = box;
+                 Box<Number> second = child;
+                 box.accept(second);
+             }}
+         }}"
+    ))
+    .unwrap();
+    assert!(compile_inference_example(&format!(
+        "{declarations}
+         class Example {{
+             Box<Number> invalid(Box<? super Integer> box) {{ return box; }}
+         }}"
+    ))
+    .is_err());
+}
+
+#[test]
+fn mixed_boolean_numeric_conditional_checks_boxed_generic_operands() {
+    compile_inference_example(
+        "class Example {
+             boolean flag;
+             Comparable<?> value = flag ? true : 3;
+             Comparable<?> reversed() { return flag ? 1 : false; }
+         }",
+    )
+    .unwrap();
+    assert!(compile_inference_example(
+        "class Example {
+             Comparable<Boolean> invalid(boolean flag) { return flag ? true : 3; }
+         }"
+    )
+    .is_err());
+}
+
+#[test]
+fn conditional_assignments_follow_type_variable_bounds_in_scope() {
+    let source = r#"class Example<X, Y extends X> {
+        <T, U extends T, V extends U> T choose(boolean condition, U u, V v) {
+            T value = condition ? u : v;
+            return condition ? v : value;
+        }
+        X direct(Y value) { return value; }
+        <Z extends Y> X viaClass(Z value) { return value; }
+        <A, B extends A> A[] array(B[] values) { return values; }
+    }"#;
+    compile_inference_example(source).unwrap();
+    for invalid in [
+        source.replace("V extends U", "V"),
+        source.replace("X direct", "<X> X direct"),
+        source.replace("A[] array(B[]", "B[] array(A[]"),
+        source.replace("X direct(Y", "java.util.List<X> direct(java.util.List<Y>"),
+    ] {
+        assert!(compile_inference_example(&invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn infers_dependent_lambda_inputs_independently_of_argument_order() {
+    let source = r#"import java.util.function.Function;
+        class Example {
+            <A, B> void cycle(Function<A, B> f, Function<B, A> g, A seed) {}
+            <A, B> void reverse(Function<B, A> g, Function<A, B> f, A seed) {}
+            <A, B, C> void chain(Function<C, A> h, Function<B, C> g, Function<A, B> f, A seed) {}
+            void test(Integer n) {
+                cycle(x -> x, y -> y, n);
+                reverse(y -> y, x -> x, n);
+                chain(z -> z.trim(), y -> y.toString(), x -> x.length(), "text");
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("y -> y, n", "y -> new Object(), n")).is_err());
+}
+
+#[test]
+fn infers_explicit_and_implicit_lambda_bounds() {
+    let comparing = r#"import java.util.function.Function;
+        class Example {
+            static <T, U extends Comparable<? super U>> void compare(
+                Function<? super T, ? extends U> f) {}
+            void test() {
+                compare((String s) -> s.concat(""));
+                compare(s -> s.toString());
+            }
+        }"#;
+    compile_inference_example(comparing).unwrap();
+    assert!(compile_inference_example(&comparing.replace("s.toString()", "new Object()")).is_err());
+}
+
+#[test]
+fn captures_deferred_collector_accumulator_types() {
+    let grouping = r#"import java.util.List;
+        import java.util.Map;
+        import java.util.stream.Collectors;
+        class Example {
+            static class Entry<K,V> { String key() { return ""; } }
+            void test(List<? extends Entry<?,?>> values) {
+                Map<String,List<Entry<?,?>>> groups = values.stream().collect(
+                    Collectors.groupingBy(Entry::key, Collectors.toList()));
+            }
+        }"#;
+    compile_inference_example(grouping).unwrap();
+    assert!(compile_inference_example(&grouping.replace("Map<String,", "Map<Integer,")).is_err());
+}
+
+#[test]
+fn nested_collectors_use_the_invocation_context_for_their_result_type() {
+    let source = r#"import java.util.*;
+        import java.util.stream.Stream;
+        import static java.util.stream.Collectors.*;
+        class Example {
+            void accept(List<Integer> values) {}
+            void test(Stream<Integer> items) {
+                List<Integer> values = items.collect(toList());
+                List<Integer> copy = items.collect(toCollection(ArrayList::new));
+                accept(items.collect(toList()));
+                accept(items.collect(toCollection(ArrayList::new)));
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    let incompatible = source.replace("accept(List<Integer>", "accept(List<String>");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn preserves_recursive_bounds_of_captured_results() {
+    let captured = r#"class Example {
+        class Box<T> {}
+        interface Source<X extends Comparable<X>> { Box<X> value(); }
+        <Z extends Comparable<? super Z>> void use(Box<Z> value) {}
+        void test(Source<?> source) { use(source.value()); }
+    }"#;
+    compile_inference_example(captured).unwrap();
+    assert!(compile_inference_example(&captured.replace(" extends Comparable<X>", "")).is_err());
+    assert!(compile_inference_example(&captured.replace("Comparable<X>", "Comparable<String>")).is_err());
+}
+
+#[test]
+fn constrains_only_unhandled_exceptions_in_functional_arguments() {
+    let exceptions = r#"class Example {
+        static class A extends Exception {}
+        static class B extends Exception {}
+        interface Task<E extends Exception> { void run() throws E, B; }
+        <E extends Exception> void invoke(Task<E> t) throws E, B { t.run(); }
+        void checked() throws A, B {}
+        void test() throws A, B { invoke(this::checked); invoke(() -> checked()); }
+    }"#;
+    compile_inference_example(exceptions).unwrap();
+    compile_inference_example(&exceptions.replace("throws E, B", "throws B, E")).unwrap();
+    assert!(compile_inference_example(&exceptions.replace("test() throws A, B", "test() throws B")).is_err());
+}
+
+#[test]
+fn infers_checked_exceptions_after_lambda_inputs_are_known() {
+    let nested_throws = r#"import java.util.Optional;
+        import java.util.function.Function;
+        import java.util.function.BiFunction;
+        class Example {
+            interface Checked<T,R,E extends Exception> { R run(T x) throws E; }
+            interface Pair<T,U,R,E extends Exception> { R run(T x, U y) throws E; }
+            static <T,R,E extends Exception> Function<T,R> wrap(Checked<T,R,E> f) throws E { return null; }
+            static <T,U,R,E extends Exception> BiFunction<T,U,R> both(Pair<T,U,R,E> f) throws E { return null; }
+            String read(String s) throws java.io.IOException, ReflectiveOperationException { return s; }
+            void test() throws Exception {
+                BiFunction<String,String,Optional<String>> f = both((x,y) -> {
+                    return Optional.of(x).map(wrap(z -> read(z)));
+                });
+            }
+        }"#;
+    compile_inference_example(nested_throws).unwrap();
+    assert!(compile_inference_example(&nested_throws.replace("test() throws Exception", "test()")).is_err());
 }
 
 #[test]
@@ -3948,76 +5041,6 @@ fn attributes_nested_invocations_in_each_overload_context() {
             &class_path,
         )
     };
-    let sequence = r#"class Example {
-        static class Seq<T> {}
-        static <T> Seq<T> nil() { return null; }
-        static <T> Seq<T> cons(T x, Seq<T> tail) { return null; }
-        static <A, B extends A> B pick(Seq<A> xs, Seq<B> ys) { return null; }
-        void test() { System.out.println(pick(cons("abc", nil()), nil())); }
-    }"#;
-    compile_text(sequence).unwrap();
-    let projected = r#"abstract class Example<T> {
-        abstract <S> S select(S a, S b);
-        abstract <S extends Number & Comparable<? extends Number>> void use(Example<S> x);
-        void test(Example<Integer> x, Example<Long> y) { use(select(x, y)); }
-    }"#;
-    compile_text(projected).unwrap();
-    assert!(compile_text(&projected.replace("Example<Long>", "Example<String>")).is_err());
-    let mapped = r#"import java.util.Optional;
-        class Example {
-            <T> T identity(T value) { return value; }
-            void test() {
-                Optional.of("x").map(outer -> {
-                    Optional.of(1).map(inner -> identity(outer)).ifPresent(String::trim);
-                    return outer.trim();
-                }).ifPresent(String::trim);
-            }
-        }"#;
-    compile_text(mapped).unwrap();
-    assert!(compile_text(&mapped.replace("identity(outer)", "identity(inner)")).is_err());
-    let comparing = r#"import java.util.function.Function;
-        class Example {
-            static <T, U extends Comparable<? super U>> void compare(
-                Function<? super T, ? extends U> f) {}
-            void test() {
-                compare((String s) -> s.concat(""));
-                compare(s -> s.toString());
-            }
-        }"#;
-    compile_text(comparing).unwrap();
-    assert!(compile_text(&comparing.replace("s.toString()", "new Object()")).is_err());
-    let grouping = r#"import java.util.List;
-        import java.util.Map;
-        import java.util.stream.Collectors;
-        class Example {
-            static class Entry<K,V> { String key() { return ""; } }
-            void test(List<? extends Entry<?,?>> values) {
-                Map<String,List<Entry<?,?>>> groups = values.stream().collect(
-                    Collectors.groupingBy(Entry::key, Collectors.toList()));
-            }
-        }"#;
-    compile_text(grouping).unwrap();
-    assert!(compile_text(&grouping.replace("Map<String,", "Map<Integer,")).is_err());
-    let captured = r#"class Example {
-        class Box<T> {}
-        interface Source<X extends Comparable<X>> { Box<X> value(); }
-        <Z extends Comparable<? super Z>> void use(Box<Z> value) {}
-        void test(Source<?> source) { use(source.value()); }
-    }"#;
-    compile_text(captured).unwrap();
-    assert!(compile_text(&captured.replace(" extends Comparable<X>", "")).is_err());
-    assert!(compile_text(&captured.replace("Comparable<X>", "Comparable<String>")).is_err());
-    let exceptions = r#"class Example {
-        static class A extends Exception {}
-        static class B extends Exception {}
-        interface Task<E extends Exception> { void run() throws E, B; }
-        <E extends Exception> void invoke(Task<E> t) throws E, B { t.run(); }
-        void checked() throws A, B {}
-        void test() throws A, B { invoke(this::checked); invoke(() -> checked()); }
-    }"#;
-    compile_text(exceptions).unwrap();
-    compile_text(&exceptions.replace("throws E, B", "throws B, E")).unwrap();
-    assert!(compile_text(&exceptions.replace("test() throws A, B", "test() throws B")).is_err());
     let throwing = r#"class Example {
         interface Action { void run(); }
         interface Producer<T> { T get(); }
@@ -4354,6 +5377,47 @@ fn rejects_local_initializers_without_an_inferable_type() {
 }
 
 #[test]
+fn inherits_zip_constants_through_public_qualifiers() {
+    use crate::java::classfile::{Literal, Number};
+
+    for release in [JavaVersion::Java8, JavaVersion::Java25] {
+        let classpath = ClassPath::with_platform(release);
+        let compile_source = |source: &str| {
+            compile(
+                &[SourceFile {
+                    file_name: "Example.java",
+                    text: &source.encode_utf16().collect::<Vec<_>>(),
+                }],
+                release,
+                &classpath,
+            )
+        };
+        let output = compile_source(
+            r#"import static java.util.zip.ZipFile.ENDSIG;
+               import static java.util.zip.ZipInputStream.*;
+               import static java.util.zip.ZipOutputStream.*;
+               class Example {
+                   static final long signature = ENDSIG;
+                   static final int size = LOCHDR + java.util.zip.ZipEntry.CENHDR
+                       + java.util.jar.JarFile.ENDHDR;
+               }"#,
+        )
+        .unwrap();
+        let class = ClassFile::read(&output[0].bytes, release, false).unwrap();
+        let value = |name: &str| {
+            let field = class.fields.iter().find(|field| field.name == name).unwrap();
+            class.literal(field.constant.unwrap()).unwrap()
+        };
+        assert!(matches!(value("signature"), Literal::Number(Number::Long(0x0605_4b50))));
+        assert!(matches!(value("size"), Literal::Number(Number::Int(98))));
+        assert!(compile_source(
+            "import static java.util.zip.ZipConstants.ENDSIG; class Example {}"
+        )
+        .is_err());
+    }
+}
+
+#[test]
 fn compiles_standard_types_from_runtime_declarations() {
     for release in [JavaVersion::Java8, JavaVersion::Java25] {
         let text = "public class Example {
@@ -4470,6 +5534,76 @@ fn appended_sources_resolve_again_without_reparsing_prior_units() {
 }
 
 #[test]
+fn debug_tables_record_lines_and_live_source_variables() {
+    let release = JavaVersion::Java25;
+    let path = ClassPath::with_platform(release);
+    let text = concat!(
+        "class Example {\r\n",
+        "  long compute(long x, java.util.List<String> values) {\r\n",
+        "    var sum = x + values.size();\r\n",
+        "    return sum;\r\n",
+        "  }\r\n",
+        "}",
+    ).encode_utf16().collect::<Vec<_>>();
+    for (lines, variables) in [(true, true), (true, false), (false, true), (false, false)] {
+        let options = Options { compiler_release: release, parameter_names: false, source_file: true };
+        let mut sources = ParsedSources::new(release, release, options).unwrap();
+        sources.enable_debug_info(lines, variables);
+        let classes = sources.compile(
+            &[SourceFile { file_name: "Example.java", text: &text }],
+            &path,
+            &[],
+        ).unwrap();
+        let (file, model) = ClassFile::read_model(&classes[0].bytes).unwrap();
+        let index = file.methods.iter().position(|m| m.name == "compute").unwrap();
+        let code = &model.code[index];
+        assert!(code.character_ranges.is_empty());
+        if lines {
+            assert_eq!(code.raw_lines.iter().map(|row| row.1).collect::<Vec<_>>(), [3, 4]);
+        } else {
+            assert!(code.raw_lines.is_empty());
+        }
+        if !variables {
+            assert!(code.variables.is_empty());
+            continue;
+        }
+        let end = file.methods[index].code.as_ref().unwrap().bytes.len();
+        let vars = &code.variables;
+        assert_eq!(vars.len(), 5);
+        for (name, descriptor, slot) in [
+            ("this", "LExample;", 0),
+            ("x", "J", 1),
+            ("values", "Ljava/util/List;", 3),
+            ("sum", "J", 4),
+        ] {
+            let var = vars.iter().find(|v| !v.generic && v.name == name).unwrap();
+            assert_eq!((var.descriptor.as_str(), var.slot, var.end), (descriptor, slot, end));
+            assert_eq!(var.start == 0, name != "sum");
+        }
+        let generic = vars.iter().find(|v| v.generic).unwrap();
+        assert_eq!(generic.name, "values");
+        assert_eq!(generic.descriptor, "Ljava/util/List<Ljava/lang/String;>;");
+        assert_eq!((generic.start, generic.end, generic.slot), (0, end, 3));
+    }
+}
+
+#[test]
+fn debug_signatures_omit_nested_intersections() {
+    use crate::java::compiler::signature::{Argument, Type};
+    let intersection = Type::Intersection(vec![
+        Type::class("java/lang/Number"),
+        Type::class("java/lang/Comparable"),
+    ]);
+    let list = Type::Class {
+        name: "java/util/List".into(),
+        arguments: vec![Argument::Extends(intersection)],
+        owner: None,
+    };
+    assert!(!list.is_denotable());
+    assert!(!Type::Array(Box::new(list)).is_denotable());
+}
+
+#[test]
 fn character_ranges_track_conditional_bytecode_and_source_columns() {
     let release = JavaVersion::Java25;
     let text = "class Example { static int f(int n) {\r\n\tif (n > 0) return 1;\n\treturn 0;\n} }"
@@ -4516,4 +5650,627 @@ fn character_ranges_omit_overlong_columns_but_recover_after_newline() {
     use crate::java::compiler::Span;
     assert_eq!(map.range(Span { start: 0, end: 1024 }), None);
     assert_eq!(map.range(Span { start: 1025, end: 1028 }), Some((2049, 2052)));
+}
+
+#[test]
+fn class_transform_lambda_switches_on_element_subtypes() {
+    let release = JavaVersion::Java25;
+    let classpath = ClassPath::with_platform(release);
+    let source = r#"import java.lang.classfile.*;
+        import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
+        import java.lang.classfile.attribute.RuntimeInvisibleAnnotationsAttribute;
+        class Example {
+            static MethodTransform methods = (b, e) -> {
+                if (!(e instanceof RuntimeVisibleAnnotationsAttribute ||
+                      e instanceof RuntimeInvisibleAnnotationsAttribute)) b.with(e);
+            };
+            static FieldTransform fields = (b, e) -> {
+                if (!(e instanceof RuntimeVisibleAnnotationsAttribute ||
+                      e instanceof RuntimeInvisibleAnnotationsAttribute)) b.with(e);
+            };
+            byte[] transform(ClassModel input) {
+                return ClassFile.of().transformClass(input, (builder, element) -> {
+                    switch (element) {
+                        case MethodModel m -> builder.transformMethod(m, methods);
+                        case FieldModel f -> builder.transformField(f, fields);
+                        case ClassFileVersion v -> builder.withVersion(v.majorVersion() + 1, 0);
+                        default -> builder.with(element);
+                    }
+                });
+            }
+        }"#;
+    let compile_source = |text: &str| compile(
+        &[SourceFile { file_name: "Example.java", text: &text.encode_utf16().collect::<Vec<_>>() }],
+        release,
+        &classpath,
+    );
+    compile_source(source).unwrap();
+    assert!(compile_source(&source.replace("transformMethod(m, methods)", "transformMethod(m, fields)")).is_err());
+}
+
+#[test]
+fn unbound_reference_uses_the_type_variable_bound() {
+    let release = JavaVersion::Java25;
+    let classpath = ClassPath::with_platform(release);
+    let source = r#"import java.util.Collection;
+        import java.util.Comparator;
+        class Example {
+            <T> void order(Collection<T> items, Comparator<T> comparator) {}
+            <T extends Comparable> void sort(Collection<T> items) {
+                order(items, T::compareTo);
+            }
+        }"#;
+    let check = |text: &str| compile(
+        &[SourceFile { file_name: "Example.java", text: &text.encode_utf16().collect::<Vec<_>>() }],
+        release,
+        &classpath,
+    );
+    check(source).unwrap();
+    assert!(check(&source.replace(" extends Comparable", "")).is_err());
+}
+
+#[test]
+fn local_receiver_hides_same_named_type_variable_in_a_method_reference() {
+    compile_inference_example(
+        r#"class Example {
+            interface Getter { int get(); }
+            <T extends Comparable> Getter getter(String T) { return T::length; }
+        }"#,
+    ).unwrap();
+}
+
+#[test]
+fn nested_explicit_lambda_parameter_constrains_wildcard_and_sibling_argument() {
+    let source = r#"import java.util.List;
+        class Example {
+            interface Sink<T> { void accept(List<? extends T> items); }
+            <Z> void send(Sink<? extends Z> sink, Z marker) {}
+            void test() { send((List<? extends String> p) -> {}, 1); }
+        }"#;
+    compile_inference_example(source).unwrap();
+    let incompatible = source.replace("<Z>", "<Z extends Number>");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn nested_lambda_wildcards_must_agree_at_all_occurrences() {
+    let source = r#"import java.util.List;
+        class Example {
+            interface Both<X> { void accept(List<X> items, X[] array); }
+            Both<?> value = (List<String> names, String[] array) -> {};
+        }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("String[]", "Integer[]")).is_err());
+}
+
+#[test]
+fn event_inherits_object_members_without_exporting_its_internal_parent() {
+    for release in [JavaVersion::Java17, JavaVersion::Java25] {
+        let path = ClassPath::with_platform(release);
+        let check = |source: &str| {
+            compile(
+                &[SourceFile {
+                    file_name: "Example.java",
+                    text: &source.encode_utf16().collect::<Vec<_>>(),
+                }],
+                release,
+                &path,
+            )
+        };
+        check("class Example extends jdk.jfr.Event { String label() { begin(); return toString(); } }").unwrap();
+        assert!(check("class Example { jdk.internal.event.Event event; }").is_err());
+    }
+}
+
+#[test]
+fn infers_dependent_result_from_a_deferred_collector() {
+    let source = r#"import java.util.*;
+        import java.util.function.*;
+        import java.util.stream.*;
+        abstract class Example {
+            interface Group<K,V> { Stream<V> values(); }
+            abstract <K,V> Group<K,V> create();
+            abstract <T,K,V,M extends Group<K,V>> Collector<T,?,M> collectWith(
+                Function<? super T,? extends K> key,
+                Function<? super T,? extends Stream<? extends V>> values, Supplier<M> factory);
+            Object run(Map<String,Group<?,?>> map) {
+                return map.entrySet().stream().collect(collectWith(
+                    Map.Entry::getKey, e -> e.getValue().values(), this::create));
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("Object run", "String run")).is_err());
+}
+
+#[test]
+fn java10_processing_api_uses_major_54_and_excludes_java11_http() {
+    let release = JavaVersion::Java10;
+    let path = ClassPath::with_platform(release);
+    let check = |source: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &source.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &path,
+        )
+    };
+    let output = check("class Example {
+        void inspect(javax.annotation.processing.ProcessingEnvironment env) {
+            env.getElementUtils().getTypeElement(\"Example\");
+        }
+    }").unwrap();
+    assert_eq!(&output[0].bytes[6..8], &[0, 54]);
+    assert!(check("class Example { java.net.http.HttpClient client; }").is_err());
+}
+
+#[test]
+fn exact_method_reference_prefers_value_descriptor_over_void() {
+    let source = r#"class Example {
+        interface Action { void run(); }
+        interface Get<T> { T get(); }
+        void choose(Action action) {}
+        String choose(Get<?> supplier) { return ""; }
+        static int number() { return 1; }
+        String test() { return choose(Example::number); }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("int number()", "int number(int... x)")).is_err());
+}
+
+#[test]
+fn unbound_method_reference_infers_receiver_without_a_sibling_argument() {
+    let source = r#"class Example {
+        <T> void register(java.util.Comparator<? super T> comparator) {}
+        <C extends Comparable<? super C>> void choose() {
+            register(C::compareTo);
+        }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("C::compareTo", "C::missing")).is_err());
+}
+
+#[test]
+fn module_attribute_lookup_preserves_the_mapper_type() {
+    let release = JavaVersion::Java25;
+    let path = ClassPath::with_platform(release);
+    let source = r#"import java.lang.classfile.*;
+        import java.lang.classfile.attribute.*;
+        class Example {
+            ModuleAttribute read(java.nio.file.FileSystem fs) throws java.io.IOException {
+                ClassModel model = ClassFile.of().parse(fs.getPath("module-info.class"));
+                return model.findAttribute(Attributes.module()).orElseThrow();
+            }
+        }"#;
+    let check = |text: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &text.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &path,
+        )
+    };
+    check(source).unwrap();
+    assert!(check(&source.replace("Attributes.module()", "Attributes.modulePackages()")).is_err());
+}
+
+#[test]
+fn consumer_inference_intersects_caller_variable_and_interface() {
+    let source = r#"class Example {
+        interface Box<T> { T get(); }
+        <I> Box<I> both(Box<? super I> x, Box<? super I> y) { return null; }
+        <E extends Cloneable> void consume(Box<? super E> box) {}
+        <T> void test(Box<T> a, Box<Cloneable> b, Box<? super T> c) {
+            T first = both(a, b).get();
+            Cloneable second = both(b, a).get();
+            consume(c);
+        }
+    }"#;
+    compile_inference_example(source).unwrap();
+    let unrelated = source.replace("Box<T> a", "Box<String> a");
+    assert!(compile_inference_example(&unrelated).is_err());
+}
+
+#[test]
+fn consumer_upper_bound_constrains_a_dependent_type_parameter() {
+    let source = r#"abstract class Example {
+        interface Job<E extends Exception> {}
+        static class Problem extends Exception {}
+        static class Queue<E extends Exception, J extends Job<E>> {}
+        interface Order<X> {}
+        abstract <E extends Exception, J extends Job<E>> Queue<E, J> make(Order<? super J> order);
+        void test(Order<Job<Problem>> order) {
+            Queue<Problem, Job<Problem>> result = make(order);
+        }
+    }"#;
+    compile_inference_example(source).unwrap();
+    let incompatible = source.replace("Order<Job<Problem>>", "Order<Job<Exception>>");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn target_upper_bound_constrains_inherited_type_arguments() {
+    let source = r#"import java.util.List;
+        import java.util.ArrayList;
+        abstract class Example {
+            interface Words extends Iterable<String> {}
+            abstract <T, R extends List<T>> R list();
+            abstract <T, R extends Iterable<T>> R items();
+            ArrayList<String> strings = list();
+            Words words = items();
+        }"#;
+    compile_inference_example(source).unwrap();
+    let incompatible = source.replace("<T, R extends List", "<T extends Number, R extends List");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn receiver_specializes_class_variable_used_only_in_throws() {
+    let source = r#"class Task<E extends Exception> {
+            void run() throws E {}
+        }
+        class Example {
+            void unchecked(Task<NullPointerException> task) { task.run(); }
+            void checked(Task<java.io.IOException> task) throws java.io.IOException { task.run(); }
+        }"#;
+    compile_inference_example(source).unwrap();
+    let unhandled = source.replace("throws java.io.IOException", "");
+    let error = compile_inference_example(&unhandled).err().unwrap();
+    assert!(format!("{error:#}").contains("unreported checked exception Ljava/io/IOException;"));
+}
+
+#[test]
+fn nested_identity_factory_projects_its_input_onto_a_covariant_result() {
+    let source = r#"import java.util.*;
+        import java.util.function.*;
+        import java.util.stream.Stream;
+        class Example {
+            interface Rows<T> extends Stream<T> {
+                <U> List<U> flatten(Function<? super T, ? extends Collection<U>> f);
+            }
+            static <T> void process(Supplier<Stream<T>> input, Consumer<Supplier<Rows<T>>> use) {}
+            void test(List<List<String>> rows) {
+                process(rows::stream, source -> {
+                    List<String> result = source.get().flatten(Function.identity());
+                });
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    let incompatible = source.replace("List<String> result", "List<Integer> result");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn identity_factory_preserves_collection_bound_with_only_an_object_target() {
+    let source = r#"import java.util.*;
+        import java.util.function.*;
+        import java.util.stream.Stream;
+        class Example {
+            interface MyStream<T> extends Stream<T> {
+                <U> List<U> toFlatList(Function<? super T, ? extends Collection<U>> mapper);
+            }
+            static class MyStreamSupplier<T> {
+                public MyStream<T> get() { return null; }
+            }
+            public static <T> void myStream(Supplier<Stream<T>> base, Consumer<MyStreamSupplier<T>> consumer) {}
+            public static void assertEquals(Object expected, Object actual) {}
+            public void test() {
+                List<List<String>> strings = Arrays.asList();
+                List<String> expectedList = Arrays.asList();
+                myStream(strings::stream, supplier -> {
+                    assertEquals(expectedList, supplier.get().toFlatList(Function.identity()));
+                });
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    // A String cannot serve as the Collection returned by the mapper.
+    let incompatible = source.replace("List<List<String>> strings", "List<String> strings");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn nested_diamond_takes_type_from_a_sibling_with_a_concrete_input() {
+    let source = r#"import java.util.*;
+        class Example {
+            <T> Set<T> pass(Set<T> input) { return input; }
+            <T> T first(Set<T> left, Set<T> right) { return null; }
+            int test() { return first(LEFT, RIGHT).length(); }
+        }"#;
+    let chain = |ty: &str| {
+        (0..4).fold(format!("new HashSet<{ty}>()"), |arg, _| format!("pass({arg})"))
+    };
+    for (a, b) in [("", "String"), ("String", "")] {
+        compile_inference_example(&source.replace("LEFT", &chain(a)).replace("RIGHT", &chain(b)))
+            .unwrap();
+    }
+    let incompatible = source.replace("LEFT", "pass(new HashSet<Integer>())")
+        .replace("RIGHT", "pass(new HashSet<String>())");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn override_equivalent_returns_prefer_the_parameterized_subtype() {
+    let source = r#"import java.util.*;
+        interface Raw { List values(); }
+        interface Typed<T> { List<T> values(); }
+        interface Wide { List<?> values(); }
+        interface Narrow { ArrayList values(); }
+        interface Both<T> extends Raw, Typed<T> {}
+        interface Reverse<T> extends Typed<T>, Raw {}
+        interface Specific<T> extends Wide, Typed<T> {}
+        interface Mixed<T> extends Typed<T>, Narrow {}
+        class Example {
+            String test(Both<String> a, Reverse<String> b, Specific<String> c) {
+                String x = a.values().get(0);
+                String y = b.values().get(0);
+                return c.values().get(0);
+            }
+            <T> T read(Both<T> a) { return a.values().get(0); }
+            ArrayList narrow(Mixed<Integer> m) { return m.values(); }
+        }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("String x", "Integer x")).is_err());
+}
+
+#[test]
+fn projection_preserves_a_shared_capture_in_invariant_and_covariant_positions() {
+    let source = r#"class Example {
+        interface Pair<A,B> {}
+        static class Same<T> implements Pair<T,T> {}
+        static class Different<A,B> implements Pair<A,B> {}
+        <X> void accept(Pair<? extends X,X> pair) {}
+        void test(Same<?> pair, Same<? extends Number> numbers) {
+            accept(pair);
+            accept(numbers);
+        }
+    }"#;
+    compile_inference_example(source).unwrap();
+    for distinct in ["Different<?,?>", "Pair<?,?>"] {
+        assert!(compile_inference_example(&source.replace("Same<?>", distinct)).is_err());
+    }
+}
+
+#[test]
+fn nested_factory_keeps_its_result_type_without_constraining_siblings() {
+    let source = r#"class Example {
+        static class Seq<T> {
+            int count() { return 0; }
+            Seq<T> add(T value) { return this; }
+        }
+        static <T> Seq<T> empty() { return null; }
+        static <T> T identity(T x) { return x; }
+        static <T> Seq<T> add(T x, Seq<T> seq) { return seq; }
+        void test() {
+            int n = identity(empty()).count();
+            identity(empty()).add("abc");
+            Seq<String> a = identity(empty());
+            Seq<String> b = add("str", identity(empty()));
+            Seq<String> c = add("str", empty());
+        }
+    }"#;
+    compile_inference_example(source).unwrap();
+    let incompatible = source.replace("Seq<String> a", "String a");
+    assert!(compile_inference_example(&incompatible).is_err());
+}
+
+#[test]
+fn omitted_varargs_allow_capture_of_the_fixed_parameter() {
+    let source = r#"class Example {
+        interface Box<T> {}
+        interface Sink { <T> void put(Box<T> box, T... values); }
+        void test(Sink sink, Box<? extends Number> box) { sink.put(box); }
+    }"#;
+    compile_inference_example(source).unwrap();
+    let unsafe_write = source.replace("sink.put(box)", "sink.put(box, 1)");
+    assert!(compile_inference_example(&unsafe_write).is_err());
+}
+
+#[test]
+fn conditional_generic_calls_use_the_target_to_bind_each_function_argument() {
+    let source = r#"import java.util.Comparator;
+        class Example {
+            interface Mapper<T,U> { U key(T value); }
+            interface Rows<T> { Rows<T> sort(Comparator<? super T> comparator); }
+            static class Item { String name() { return ""; } }
+            <T,U extends Comparable<? super U>> Comparator<T> by(Mapper<T,U> mapper) {
+                return null;
+            }
+            void test(Rows<Item> rows, boolean flag) {
+                Rows<Item> result = rows.sort(flag ? by(Item::name) : by(x -> x.name()));
+                test(rows.sort((flag ? by(x -> x.name()) : by(Item::name))), true);
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    let invalid = source.replace("x.name()", "x.missing()");
+    assert!(compile_inference_example(&invalid).is_err());
+}
+
+#[test]
+fn nested_conditional_references_wait_for_the_outer_invocation_target() {
+    let source = r#"import java.util.function.Consumer;
+        class Example {
+            <T> void apply(Consumer<T> sink, T input) {}
+            <T> T identity(T input) { return input; }
+            void write(String s) {}
+            void write(Integer i) {}
+            void test(boolean flag) {
+                apply(flag ? identity(flag ? this::write : this::write) : this::write, "str");
+            }
+        }"#;
+    compile_inference_example(source).unwrap();
+    let ambiguous = source.replace("\"str\"", "new Object()");
+    assert!(compile_inference_example(&ambiguous).is_err());
+}
+
+#[test]
+fn empty_try_blocks_do_not_duplicate_nested_finally_bodies() {
+    let source = format!(
+        "class Example {{ int f() {{ {} return 42; {} }} }}",
+        "try {} finally {".repeat(18),
+        "}".repeat(18),
+    );
+    let classes = compile_demo(&source, JavaVersion::Java25).unwrap();
+    assert!(classes[0].bytes.len() < 4096);
+    assert!(compile_demo(&source.replace("return 42;", "return unknown;"), JavaVersion::Java25).is_err());
+}
+
+#[test]
+fn string_based_class_lookup_declares_class_not_found() {
+    for arguments in ["name", "name, false, null"] {
+        let call = format!("Class.forName({arguments});");
+        let handled = format!("class Example {{
+            void load(String name) {{
+                try {{ {call} }} catch (ClassNotFoundException e) {{}}
+            }}
+        }}");
+        compile_inference_example(&handled).unwrap();
+        let unchecked = format!("class Example {{ void load(String name) {{ {call} }} }}");
+        assert!(compile_inference_example(&unchecked).is_err());
+    }
+}
+
+#[test]
+fn recursive_nonminimal_supertypes_are_not_expanded_during_inference() {
+    let source = r#"abstract class Example {
+        interface I<T> {}
+        interface A<T> extends I<A<A<T>>> {}
+        abstract <T> T choose(T a, T b);
+        void run(A<Integer> a, A<String> b) { A<?> value = choose(a, b); }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("A<?> value", "A<String> value")).is_err());
+}
+
+#[test]
+fn path_factories_accept_zero_or_more_trailing_segments() {
+    let source = r#"import java.nio.file.*;
+        class Example {
+            Path file = Paths.get("file");
+            Path nested = Paths.get("dir", "sub", "file");
+        }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("get(\"file\")", "get()")).is_err());
+}
+
+#[test]
+fn reflective_construction_preserves_class_parameter_and_varargs() {
+    let source = r#"class Example {
+        <W> W construct(Class<W> type, byte[] data) throws Exception {
+            return type.getConstructor(byte[].class).newInstance(data);
+        }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("<W> W construct", "<W> Integer construct")).is_err());
+}
+
+#[test]
+fn primitive_switch_patterns_require_preview_and_mark_the_class() {
+    let release = JavaVersion::Java25;
+    let source = r#"class Example {
+        int select(int x) {
+            return switch (x) { case byte b -> b; case Integer i -> i; };
+        }
+        int boxed(Byte x) {
+            return switch (x) { case Byte b -> 1; case short s -> s; };
+        }
+        int constants(Byte x) {
+            return switch (x) { case Byte b -> 1; case (short) 0 -> 2; };
+        }
+    }"#;
+    let text = source.encode_utf16().collect::<Vec<_>>();
+    let files = [SourceFile { file_name: "Example.java", text: &text }];
+    let path = ClassPath::with_platform(release);
+    assert!(compile(&files, release, &path).is_err());
+    let mut parsed = ParsedSources::new(release, release, Options {
+        compiler_release: release, parameter_names: false, source_file: true,
+    }).unwrap();
+    parsed.enable_preview();
+    let output = parsed.compile(&files, &path, &[]).unwrap();
+    assert_eq!(&output[0].bytes[4..8], &[255, 255, 0, 69]);
+}
+
+#[test]
+fn standalone_switch_yield_keeps_captured_rule_locals() {
+    let source = r#"class Example {
+        void run(Object o) {
+            Runnable r = () -> {
+                var task = switch (o) {
+                    default -> {
+                        Integer i = 42;
+                        yield new Runnable() { public void run() { i.toString(); } };
+                    }
+                };
+                task.run();
+            };
+        }
+    }"#;
+    let release = JavaVersion::Java25;
+    compile(
+        &[SourceFile {
+            file_name: "Example.java",
+            text: &source.encode_utf16().collect::<Vec<_>>(),
+        }],
+        release,
+        &ClassPath::with_platform(release),
+    ).unwrap();
+}
+
+#[test]
+fn switch_argument_allows_local_types_in_separate_rules() {
+    let source = r#"class Example {
+        void take(int n) {}
+        void test(int i) {
+            take(switch (i) {
+                case 1 -> { class Local { static int n() { return 1; } } yield Local.n(); }
+                case 2 -> { record Pair(int n) {} yield new Pair(2).n(); }
+                default -> throw new AssertionError();
+            });
+        }
+    }"#;
+    let release = JavaVersion::Java25;
+    compile(
+        &[SourceFile {
+            file_name: "Example.java",
+            text: &source.encode_utf16().collect::<Vec<_>>(),
+        }],
+        release,
+        &ClassPath::with_platform(release),
+    ).unwrap();
+}
+
+#[test]
+fn wildcard_enclosing_type_retains_the_callers_upper_bound() {
+    let source = r#"class Example<E> {
+        class Inner { E get() { return null; } }
+        void read(Example<? extends E>.Inner inner) { E entry = inner.get(); }
+    }"#;
+    compile_inference_example(source).unwrap();
+    assert!(compile_inference_example(&source.replace("? extends E", "? super E")).is_err());
+}
+
+#[test]
+fn http_future_chain_infers_body_type_from_method_reference() {
+    let version = JavaVersion::Java25;
+    let source = r#"import java.net.http.*;
+        import java.util.concurrent.*;
+        class Example {
+            void test(HttpClient client, HttpRequest request) {
+                CompletableFuture<String> text = client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                    .thenApply(HttpResponse::body);
+                text.thenAccept(System.out::println).join();
+                CopyOnWriteArrayList<String> lines = new CopyOnWriteArrayList<>();
+                text.thenAccept(lines::add);
+            }
+        }"#;
+    let path = ClassPath::with_platform(version);
+    let check = |text: &str| compile(
+        &[SourceFile { file_name: "Example.java", text: &text.encode_utf16().collect::<Vec<_>>() }],
+        version,
+        &path,
+    );
+    check(source).unwrap();
+    assert!(check(&source.replace("CompletableFuture<String>", "CompletableFuture<Integer>")).is_err());
 }

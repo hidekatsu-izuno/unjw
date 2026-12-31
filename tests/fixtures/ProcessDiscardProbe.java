@@ -8,6 +8,9 @@ public class ProcessDiscardProbe {
         Process child = new ProcessBuilder("emit")
             .redirectOutput(Redirect.DISCARD).redirectError(Redirect.DISCARD).start();
         System.out.println(child.waitFor() + "/" + child.getInputStream().read() + "/" + child.getErrorStream().read());
+        Process merged = new ProcessBuilder("emit").redirectOutput(Redirect.DISCARD)
+            .redirectErrorStream(true).start();
+        System.out.println(merged.waitFor() + "/" + merged.getInputStream().read() + "/" + merged.getErrorStream().read());
         Process inherited = new ProcessBuilder("emit").inheritIO().redirectErrorStream(true).start();
         System.out.println(inherited.waitFor());
     }

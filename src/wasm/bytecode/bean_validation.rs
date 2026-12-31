@@ -528,6 +528,7 @@ pub(super) enum Method {
     BundleIndex,
     CustomInterpolate,
     ViolationInterpolate,
+    ForwardedInterpolate,
     DefaultInterpolate(bool),
     FactoryClock,
     FactoryTraversable,
@@ -636,6 +637,7 @@ impl Method {
         (DefaultInterpolator,"unjwBundle",BUNDLE)=>Self::BundleIndex,
         (Engine,"unjwViolationInterpolate",VIOLATION_TEMPLATE)=>Self::ViolationInterpolate,
         (Engine,"unjwCustomInterpolate",CUSTOM)=>Self::CustomInterpolate,
+        (Engine,"unjwForwardedInterpolate",CUSTOM)=>Self::ForwardedInterpolate,
         (ConfigurationImpl,"unjwBaseFactory",FACTORY)=>Self::BaseBootstrap,
         (Configuration|ConfigurationImpl,"getBootstrapConfiguration","()Ljakarta/validation/BootstrapConfiguration;")=>Self::ReadBootstrap,
         (Configuration|ConfigurationImpl,"ignoreXmlConfiguration","()Ljakarta/validation/Configuration;")=>Self::IgnoreXml,
@@ -978,6 +980,7 @@ impl Method {
             }
             Self::ViolationInterpolate => locals = messages::callback::violation(l, &mut c)?,
             Self::CustomInterpolate => locals = messages::callback::invoke(l, &mut c)?,
+            Self::ForwardedInterpolate => locals = messages::callback::interpolate_forwarded(l, &mut c)?,
             Self::DefaultInterpolate(explicit) => {
                 locals = messages::callback::delegate(explicit, l, &mut c)?
             }

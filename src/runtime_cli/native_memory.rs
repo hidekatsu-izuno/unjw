@@ -427,8 +427,20 @@ pub(super) fn read_load_average(sample: &mut [f64; 3], requested: i32) -> i32 {
     if !(0..=sample.len() as i32).contains(&requested) {
         return -1;
     }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        // glibc obtains all three samples from sysinfo. Other libcs can
+        // differ in precision, so retain their own getloadavg below.
+        let Ok(info) = nix::sys::sysinfo::sysinfo() else {
+            return -1;
+        };
+        let (one, five, fifteen) = info.load_average();
+        let n = requested as usize;
+        sample[..n].copy_from_slice(&[one, five, fifteen][..n]);
+        requested
+    }
     #[cfg(any(
-        target_os = "linux",
+        all(target_os = "linux", not(target_env = "gnu")),
         target_os = "macos",
         target_os = "freebsd",
         target_os = "openbsd",
@@ -727,6 +739,18 @@ mod tests {
         for count in [-1, 4, i32::MAX] {
             assert_eq!(read_load_average(&mut sample, count), -1);
             assert_eq!(sample, [42.0; 3]);
+        }
+    }
+
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[test]
+    fn load_average_only_writes_requested_samples() {
+        for count in 0..=3 {
+            let mut sample = [-1.0; 3];
+            assert_eq!(read_load_average(&mut sample, count), count);
+            let (written, untouched) = sample.split_at(count as usize);
+            assert!(written.iter().all(|v| v.is_finite() && *v >= 0.0));
+            assert!(untouched.iter().all(|v| *v == -1.0));
         }
     }
 

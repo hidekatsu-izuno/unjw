@@ -1,6 +1,7 @@
 //! Service discovery and per-loader provider caches.
 
 mod catalogue;
+pub(super) mod shared;
 pub(super) mod mounted;
 
 pub(super) use catalogue::{Catalogue, Helper};

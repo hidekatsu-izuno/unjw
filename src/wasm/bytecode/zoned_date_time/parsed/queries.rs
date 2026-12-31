@@ -235,6 +235,30 @@ pub(in crate::wasm::bytecode) fn default_query<R: Read + Seek>(
                 // resolution. Named fixed zones such as UTC are not offsets.
                 receiver(Parsed.builtin(), linker, code);
                 let parsed = linker.classes.load_builtin(Parsed.builtin());
+                // Parsed.query(offset) converts the stored Long with intValue.
+                // TemporalAccessor.get would validate the full long first.
+                code.extend([W::Block(BlockType::Empty), W::Block(BlockType::Result(ValType::I64))]);
+                field(parsed, 0, 0, code);
+                code.extend([
+                    W::RefAsNonNull,
+                    W::I32Const(Field::OffsetSeconds as i32),
+                    W::I32Const(i32::from(linker.classes.target_release())),
+                    W::Call(linker.import(Import::ZonedTemporalFieldValue)),
+                    W::BrIf(0),
+                    W::Drop,
+                    W::Br(1),
+                    W::End,
+                    W::I32WrapI64,
+                    W::Call(instant::static_call(
+                        parsed,
+                        ZoneOffset.builtin(),
+                        "ofTotalSeconds",
+                        "(I)Ljava/time/ZoneOffset;",
+                        linker,
+                    )?),
+                    W::Return,
+                    W::End,
+                ]);
                 field(parsed, ZONE_ID, 0, code);
                 let offset = linker.classes.load_builtin(ZoneOffset.builtin());
                 code.extend([

@@ -436,8 +436,7 @@ impl Resolver<'_, '_> {
             return Err(ConstructorLookupError::InaccessibleClass(class));
         }
 
-        let outer = self.constructor_outer(class);
-        let enclosing_instance = self.constructor_enclosing_instance(context, call, outer)?;
+        let enclosing_instance = self.constructor_enclosing_instance(context, call, class)?;
         let prefix = self.constructor_prefix(class);
         let mut candidates = self.declared_constructors(class, &prefix)?;
         candidates.retain(|candidate| {
@@ -544,7 +543,7 @@ impl Resolver<'_, '_> {
         &self,
         context: TypeId,
         call: ConstructorCall,
-        required: Option<Class>,
+        constructed: Class,
     ) -> Result<Option<EnclosingInstance>, ConstructorLookupError> {
         let explicit = match call {
             ConstructorCall::New { enclosing, .. }
@@ -552,7 +551,7 @@ impl Resolver<'_, '_> {
             | ConstructorCall::Super { enclosing } => enclosing,
             ConstructorCall::This | ConstructorCall::EnumConstant => None,
         };
-        let Some(required) = required else {
+        let Some(required) = self.constructor_outer(constructed) else {
             return if explicit.is_some() {
                 Err(ConstructorLookupError::UnexpectedEnclosingInstance)
             } else {
@@ -582,8 +581,12 @@ impl Resolver<'_, '_> {
             ),
             _ => return Err(ConstructorLookupError::MissingEnclosingInstance { required }),
         };
+        // A local class belongs to its lexical declaration scope. Unlike
+        // a member class it cannot be inherited by an intervening subclass,
+        // whose own receiver may still be uninitialized during super(...).
+        let local = matches!(constructed, Class::Source(id) if self.declarations.ty(id).local.is_some());
         while let Some(class @ Class::Source(id)) = candidate {
-            if self.is_subclass(class, required) {
+            if class == required || (!local && self.is_subclass(class, required)) {
                 return Ok(Some(implicit(id)));
             }
             candidate = self.constructor_outer(class);

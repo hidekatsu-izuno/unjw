@@ -40,6 +40,10 @@ public class ProviderWeekResolveProbe extends ProviderWeekProbe {
                 DateTimeFormatter part = DateTimeFormatter.ofPattern(p, locale).withChronology(c);
                 String text = part.format(c.date(2024, 2, 1));
                 TemporalAccessor t = part.parse(text);
+                if (p.startsWith("Y")) {
+                    System.out.println("fields " + t.getLong(w.weekBasedYear()) + " "
+                        + t.getLong(w.weekOfWeekBasedYear()) + " " + t.isSupported(DAY_OF_WEEK));
+                }
                 System.out.println("partial " + p + " " + text + " " + part.format(t)
                     + " " + t.isSupported(w.weekBasedYear()) + " " + t.isSupported(w.weekOfMonth()));
             }

@@ -260,3 +260,127 @@ fn tree_insert_checks_destination_after_detach() {
     assert_eq!(tree_insert_status(0, 0, 0, 0, 0), 1);
     assert_eq!(tree_insert_status(1, 1, 0, 0, 0), 2);
 }
+
+#[test]
+fn compact_selection_snapshots() {
+    let run = |state: &[i32], name: &str, a, b, c| {
+        let op = SELECTION_METHODS
+            .iter()
+            .position(|&(n, _)| name == n)
+            .unwrap();
+        selection_update(state, op as i32, a, b, c).unwrap()
+    };
+    let empty = run(&[], "<init>", 0, 0, 0).state;
+    let full = run(&empty, "setSelectionInterval", 1, 1_000_000_000, 0);
+    assert_eq!(full.state.len(), 9);
+    let split = run(&full.state, "removeSelectionInterval", 3, 999_999_998, 0);
+    assert_eq!(split.state.len(), 11);
+    assert_eq!(
+        run(&split.state, "getSelectedIndices", 0, 0, 0)
+            .indices
+            .unwrap()
+            .into_iter()
+            .flat_map(|(x, y)| x..=y)
+            .collect::<Vec<_>>(),
+        [1, 2, 999_999_999, 1_000_000_000]
+    );
+    let merged = run(&split.state, "removeIndexInterval", 3, 999_999_998, 0);
+    assert_eq!(
+        run(&merged.state, "getSelectedIndices", 0, 0, 0)
+            .indices
+            .unwrap()
+            .into_iter()
+            .flat_map(|(x, y)| x..=y)
+            .collect::<Vec<_>>(),
+        [1, 2, 3, 4]
+    );
+    assert_eq!(
+        run(&full.state, "getSelectedItemsCount", 0, 0, 0).result,
+        1_000_000_000
+    );
+}
+
+#[test]
+fn rectangle_difference_preserves_covered_area() {
+    let r = Rectangle::new(0, 0, 6, 5);
+    for x in -3..=7 {
+        for y in -3..=6 {
+            let b = Rectangle::new(x, y, 3, 4);
+            let clip = r.intersection(b);
+            let pieces = r.difference(b);
+            if clip.width == 0 || clip.height == 0 {
+                assert!(pieces.is_empty());
+                continue;
+            }
+            let mut area = clip.width * clip.height;
+            for (i, p) in pieces.iter().enumerate() {
+                assert!(r.contains(*p));
+                for other in pieces[..i].iter().chain([&clip]) {
+                    let shared = p.intersection(*other);
+                    assert_eq!(shared.width * shared.height, 0);
+                }
+                area += p.width * p.height;
+            }
+            assert_eq!(area, 30);
+        }
+    }
+    assert_eq!(r.inset(1, 2, 3, 4), Rectangle::new(2, 1, 0, 1));
+}
+
+#[test]
+fn button_release_and_cancellation() {
+    let armed_pressed = 8 | 1 | 4;
+    assert_eq!(update_button(armed_pressed, 77, 4, 0, 0), (9, 77, 3));
+    assert_eq!(update_button(armed_pressed, 77, 4, 0, 1), (13, 77, 5));
+    assert_eq!(update_button(armed_pressed | 2, 77, 4, 0, 1), (15, 77, 4));
+    assert_eq!(update_button(armed_pressed | 16, 77, 8, 0, 0), (16, 77, 1));
+    assert_eq!(update_button(16, 77, 4, 1, 0), (16, 77, 0));
+}
+
+#[test]
+fn look_and_feel_resources() {
+    assert_eq!(INSTALLED.map(Theme::id), ["Metal", "Nimbus"]);
+    for theme in INSTALLED {
+        assert_eq!(
+            theme
+                .string("ja_JP", "FileChooser.cancelButtonText")
+                .as_deref(),
+            Some("取消")
+        );
+        assert_eq!(
+            theme.string("en", "ColorChooser.cmykText").as_deref(),
+            Some("CMYK")
+        );
+        assert_eq!(
+            theme.string("en", "ColorChooser.cmykMnemonic").as_deref(),
+            Some("77")
+        );
+        assert_eq!(
+            theme
+                .string("en", "ColorChooser.cmykDisplayedMnemonicIndex")
+                .as_deref(),
+            Some("1")
+        );
+        assert_eq!(theme.string("de", "not.a.key"), None);
+    }
+}
+
+#[test]
+fn document_utf16_and_implicit_line_break() {
+    use TextOperation::*;
+    let input = vec![0xd83d, 0xde03, 10, 0xd800, 10];
+    let run =
+        |op: TextOperation, at, n| document_operation(input.clone(), op as i32, at, n, &[], false);
+    assert_eq!(run(Read, 3, 3).unwrap().units.unwrap(), [0xd800, 10, 10]);
+    assert_eq!(run(Read, 6, 0).unwrap().units.unwrap(), []);
+    assert_eq!(run(Read, 5, 2).err(), Some(7));
+    assert_eq!(run(Remove, 5, 1).err(), Some(6));
+    assert_eq!(run(LineCount, 0, 0).unwrap().value, 3);
+    assert_eq!(run(LineStart, 1, 0).unwrap().value, 3);
+    assert_eq!(run(LineEnd, 2, 0).unwrap().value, 5);
+    assert_eq!(run(LineOfOffset, 2, 0).unwrap().value, 0);
+    assert_eq!(run(LineOfOffset, 5, 0).unwrap().value, 2);
+    assert_eq!(run(LineStart, -1, 0).err(), Some(-1));
+    let filtered = document_operation(vec![], Insert as i32, 0, 0, &[65, 10, 66], true).unwrap();
+    assert_eq!(filtered.units.unwrap(), [65, 32, 66]);
+}

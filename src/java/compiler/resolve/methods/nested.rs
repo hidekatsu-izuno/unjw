@@ -4,7 +4,7 @@ use super::{
     MethodLookupError, MethodQualifier, Resolver, STATIC, TypeId, VARARGS, formal_at,
     method_signature,
 };
-use crate::java::compiler::signature::{Type, field as signature_type};
+use crate::java::compiler::signature::{Argument, Type, field as signature_type};
 
 pub(in crate::java::compiler::resolve) struct Matched<T> {
     pub(in crate::java::compiler::resolve) arguments: Vec<InvocationValue>,
@@ -82,6 +82,7 @@ impl Resolver<'_, '_> {
         MethodLookupError,
     > {
         let mut standalone: Vec<_> = baseline.iter().map(InvocationValue::argument).collect();
+        let mut factories = Vec::new();
         // A parameterless poly call has no input constraints. Its standalone
         // default (often Object) must not widen a sibling argument's bound.
         // Re-attribute the call below against each instantiated formal.
@@ -91,10 +92,29 @@ impl Resolver<'_, '_> {
                 && let Some(signature) = self.method_generic_signature(*id).map_err(signature_error)?
                 && signature.formals.is_empty()
             {
+                factories.push(index);
+            }
+        }
+        // If every input is a factory, their return types are the only
+        // information available. For id(emptyList()) the result must still
+        // be a List, even before an assignment supplies its element type.
+        if factories.len() < standalone.len() {
+            for &index in &factories {
                 standalone[index] = ArgumentType::Null;
             }
         }
         let unconstrained = omit_poly(&standalone, poly);
+        // A chain of generic calls ending in an empty diamond creation
+        // supplies provisional type arguments only. Keep the constraints
+        // from siblings whose inputs actually fixed their result types.
+        let mut siblings = standalone.clone();
+        if let Some(independent) = types.input_independent {
+            for (index, arg) in siblings.iter_mut().enumerate() {
+                if poly[index] && independent(index) {
+                    *arg = ArgumentType::Null;
+                }
+            }
+        }
         let mut alternatives = Vec::with_capacity(candidates.len());
         for candidate in candidates {
             // JLS 15.12.2.1: an overload of the wrong arity cannot
@@ -110,15 +130,18 @@ impl Resolver<'_, '_> {
             let mut primary = vec![candidate.clone()];
             self.instantiate_candidates(source, &mut primary, &standalone, types)?;
             if types.explicit.is_empty() && candidate.generic {
-                let mut fallback = vec![candidate];
-                self.instantiate_candidates(source, &mut fallback, &unconstrained, types)?;
-                if let Some(fallback) = fallback.pop()
-                    && fallback.instantiation.is_some()
-                    && !primary
-                        .iter()
-                        .any(|candidate| candidate.instantiation == fallback.instantiation)
-                {
-                    primary.push(fallback);
+                let partial = (siblings != standalone && siblings != unconstrained).then_some(&siblings);
+                for inputs in partial.into_iter().chain([&unconstrained]) {
+                    let mut fallback = vec![candidate.clone()];
+                    self.instantiate_candidates(source, &mut fallback, inputs, types)?;
+                    if let Some(fallback) = fallback.pop()
+                        && fallback.instantiation.is_some()
+                        && !primary
+                            .iter()
+                            .any(|candidate| candidate.instantiation == fallback.instantiation)
+                    {
+                        primary.push(fallback);
+                    }
                 }
             }
             alternatives.push(primary);
@@ -141,6 +164,76 @@ impl Resolver<'_, '_> {
                         candidates.push(candidate.clone());
                         matches.push(matched);
                         break;
+                    }
+                    // A provisional Object in an invariant position can
+                    // overconstrain a producer. For example, given a target
+                    // Function<? super List<A>, ? extends Collection<U>>,
+                    // identity() needs the input bound first. Its List<A>
+                    // result then constrains U through Collection<A>.
+                    // Recheck the full target after inferring those bounds.
+                    if (!types.deferred_calls.is_empty() || !factories.is_empty())
+                        && types.explicit.is_empty()
+                        && candidate.generic
+                        && let Some(sig) = self.candidate_signature(candidate).map_err(signature_error)?
+                        && let Some(original) = &candidate.instantiation
+                    {
+                        let mut values = baseline.to_vec();
+                        let mut changed = false;
+                        for &i in types.deferred_calls.iter().chain(&factories) {
+                            let Some(Type::Class { arguments: declared, .. }) = sig.formals.get(i) else { continue };
+                            let Some(Some(mut ty)) = original.formals.get(i).cloned() else { continue };
+                            let Type::Class { arguments, .. } = &mut ty else { continue };
+                            let mut found = false;
+                            for (arg, slot) in declared.iter().zip(arguments) {
+                                match (arg, &sig.result) {
+                                    (Argument::Exact(Type::Variable(name)), Type::Variable(result))
+                                        if name == result && original.result.as_ref() == Some(&Type::class("java/lang/Object")) =>
+                                    {
+                                        *slot = Argument::Any;
+                                        found = true;
+                                    }
+                                    (Argument::Extends(Type::Class { arguments: pattern, .. }), _) => {
+                                        // Keep the enclosing bound: Collection<?> excludes
+                                        // Object, while a bare ? permits identity<Object>()
+                                        // and loses the only evidence for the element type.
+                                        let Argument::Extends(Type::Class { arguments: actual, .. }) = slot
+                                        else { continue };
+                                        for (param, value) in pattern.iter().zip(actual) {
+                                            let (Argument::Exact(t) | Argument::Extends(t) | Argument::Super(t)) = param
+                                            else { continue };
+                                            if sig.parameters.iter().any(|p| t.mentions_variable(&p.name)) {
+                                                *value = Argument::Any;
+                                                found = true;
+                                            }
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            if !found { continue; }
+                            let Some(erasure) = ty.descriptor() else { continue };
+                            if let Some((value, _)) = attribute(i, &InvocationTypeArgument { ty, erasure }, phase) {
+                                values[i] = value;
+                                changed = true;
+                            }
+                        }
+                        if !changed { continue; }
+                        let actual = values.iter().map(InvocationValue::argument).collect::<Vec<_>>();
+                        let generic = values.iter().map(|v| v.generic_type.as_ref()).collect::<Vec<_>>();
+                        let updated = InvocationTypes { arguments: &generic, ..*types };
+                        let mut retry = vec![candidate.clone()];
+                        retry[0].instantiation = None;
+                        self.instantiate_candidates(source, &mut retry, &actual, &updated)?;
+                        if let Some(refined) = retry.pop()
+                            && refined.instantiation.is_some()
+                            && let Some(matched) = self.match_nested_arguments(
+                                source, &refined, (baseline, poly), types, phase, attribute,
+                            )?
+                        {
+                            candidates.push(refined);
+                            matches.push(matched);
+                            break;
+                        }
                     }
                 }
             }
@@ -328,7 +421,7 @@ impl Resolver<'_, '_> {
             };
             if let Some(actual) = actual
                 && !self
-                    .generic_assignment(source, actual, &target.ty)
+                    .generic_invocation_assignment(source, actual, &target.ty)
                     .map_err(signature_error)?
             {
                 return Ok(None);

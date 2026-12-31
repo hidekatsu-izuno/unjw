@@ -99,10 +99,11 @@ pub(super) fn check_template<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) ->
 pub(super) fn emit<R: Read + Seek>(
     class: u32,
     attributes: Attributes,
-    expressions: bool,
+    mode: Mode,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
+    let expressions = mode != Mode::Violation;
     let (builder, init) = collections::constructor(class, Builtin::StringBuilder, "()V", l)?;
     let char_at = virtual_call(Builtin::String, "charAt", "(I)C", l)?;
     let slice = virtual_call(Builtin::String, "substring", "(II)Ljava/lang/String;", l)?;
@@ -312,9 +313,12 @@ pub(super) fn emit<R: Read + Seek>(
             W::LocalGet(CURRENT),
         ]);
         super::super::interpolation::coerce_text(CURRENT, l, c)?;
+        c.extend([W::Br(1), W::End]);
+    }
+    // Forwarded XML messages retain unrecognized expressions verbatim.
+    // Only an explicitly delegated template uses the general EL context.
+    if mode == Mode::Delegate {
         c.extend([
-            W::Br(1),
-            W::End,
             W::LocalGet(INPUT),
             W::LocalGet(POS),
             W::LocalGet(END),

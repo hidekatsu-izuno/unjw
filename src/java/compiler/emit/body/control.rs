@@ -61,8 +61,9 @@ pub(super) struct ControlFlow {
     frames: BTreeMap<usize, StackMap>,
     targets: Vec<Target>,
     yields: Vec<switch::YieldTarget>,
+    pub(super) inferred_switch: Option<(String, Option<crate::java::compiler::signature::Type>)>,
     next_assignment_id: usize,
-    writes: Vec<usize>,
+    writes: Vec<(usize, Assignment)>,
     cleanups: Vec<finally::Cleanup>,
 }
 
@@ -665,7 +666,7 @@ impl BodyEmitter<'_, '_, '_> {
         &mut self,
         tree: &dyn BodySyntax,
         variable: &LocalDeclaration,
-        iterable: Value,
+        mut iterable: Value,
         body: StmtId,
         name: Option<String>,
         [head, exit]: [Label; 2],
@@ -675,6 +676,7 @@ impl BodyEmitter<'_, '_, '_> {
         const ITERATOR_TYPE: &str = "Ljava/util/Iterator;";
         const OBJECT_TYPE: &str = "Ljava/lang/Object;";
 
+        self.resolve_receiver_bound(&mut iterable)?;
         let class_name = iterable
             .descriptor
             .strip_prefix('L')
@@ -715,6 +717,10 @@ impl BodyEmitter<'_, '_, '_> {
         let next = self
             .pool
             .member(11, ITERATOR, "next", "()Ljava/lang/Object;")?;
+        if self.intersection_verifier_cast(&iterable, "Ljava/lang/Iterable;") {
+            let class = self.pool.class(ITERABLE)?;
+            iterable.code.indexed(0xc0, class, 1, 1)?;
+        }
         self.code.append(iterable.code)?;
         invoke_iterator_method(&mut self.code, iterator_method)?;
         let iterator = self.add_local(
@@ -1054,9 +1060,14 @@ impl BodyEmitter<'_, '_, '_> {
     ) -> Result<()> {
         let relation = relation(operator).context("expected a comparison")?;
         let equality = relation < 2;
-        let references = is_reference(&left.descriptor) && is_reference(&right.descriptor);
+        // Equality between two references tests identity, even for wrappers.
+        // Ordering or a primitive operand requires unboxing before promotion.
+        let references = equality && is_reference(&left.descriptor) && is_reference(&right.descriptor);
+        if !references {
+            self.unbox_operand(&mut left)?;
+            self.unbox_operand(&mut right)?;
+        }
         let (base, operands) = if references {
-            ensure!(equality, "references only support equality comparisons");
             let resolver = self.class.resolver;
             let source = self.class.source;
             ensure!(

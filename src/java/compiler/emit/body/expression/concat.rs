@@ -6,7 +6,6 @@ use crate::java::{
     JavaVersion,
     compiler::{
         Symbol,
-        resolve::{InvocationConversion, WRAPPERS},
         syntax::expression::{ExprId, ExprKind},
     },
 };
@@ -64,8 +63,8 @@ impl BodyEmitter<'_, '_, '_> {
                     emit(self.pool, self.class.release, values, Vec::new())
                 };
             }
-            self.unbox_addition(&mut left)?;
-            self.unbox_addition(&mut right)?;
+            self.unbox_operand(&mut left)?;
+            self.unbox_operand(&mut right)?;
             left = binary(Symbol::Plus, left, right, Vec::new())?;
         }
         Ok(left)
@@ -91,16 +90,6 @@ impl BodyEmitter<'_, '_, '_> {
                 *text = None;
             }
         }
-    }
-
-    fn unbox_addition(&mut self, value: &mut Value) -> Result<()> {
-        if let Some(&(primitive, _, _)) = WRAPPERS
-            .iter()
-            .find(|&&(_, reference, _)| value.descriptor == reference)
-        {
-            self.convert_value(value, primitive, InvocationConversion::Unbox)?;
-        }
-        Ok(())
     }
 }
 

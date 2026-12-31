@@ -384,11 +384,7 @@ pub(super) fn invoke_entry<T: 'static>(
     invoke: Option<&OsStr>,
     arguments: &[OsString],
 ) -> Result<()> {
-    let resolver = instance.get_func(
-        &mut store,
-        unjw::wasm::dynamic_class::RESOLVE_ARCHIVE_CLASS,
-    );
-    runtime(store.data_mut()).archive_class_resolver = resolver;
+    super::archive::bind_archive_resolvers(&mut store, instance, runtime);
     if invoke.is_some()
         && let Ok(initialize) = instance.get_typed_func::<(), ()>(&mut store, "_initialize")
     {

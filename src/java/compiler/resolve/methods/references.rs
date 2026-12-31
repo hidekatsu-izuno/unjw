@@ -4,6 +4,21 @@ use super::{
 };
 
 impl Resolver<'_, '_> {
+    // JLS 15.13.1: an overloaded or variable arity method reference
+    // cannot establish a more specific functional interface by its result.
+    pub(in crate::java::compiler) fn exact_method_reference(
+        &self,
+        context: TypeId,
+        method: &MethodBinding,
+        explicit: bool,
+    ) -> bool {
+        let qualifier = MethodQualifier::Expression(method.qualifying_class);
+        self.invocation_candidates(context, qualifier, &method.name, None)
+            .is_ok_and(|(methods, _)| matches!(methods.as_slice(), [one]
+                if one.method == method.method && one.access & super::VARARGS == 0
+                    && (!one.generic || explicit)))
+    }
+
     /// One arity search for a method reference. Applicable methods of the
     /// requested kind can rule out the other arity even without a winner.
     pub(in crate::java::compiler) fn reference_candidate(

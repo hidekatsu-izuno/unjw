@@ -206,3 +206,34 @@ fn object_methods_use_the_interface_or_object_as_the_symbolic_qualifier() {
         Err(MethodLookupError::NoApplicableMethod)
     ));
 }
+
+#[test]
+fn abstract_superclass_and_default_method_choose_covariant_result() {
+    let types = parsed(
+        r#"interface A {
+               default String m() { return ""; }
+               default Object reverse() { return null; }
+           }
+           abstract class B {
+               public abstract Object m();
+               public abstract String reverse();
+           }
+           abstract class Child extends B implements A {
+               int length() { return m().length() + reverse().length(); }
+           }
+           interface Other { default String m() { return ""; } }
+           abstract class Conflict implements A, Other {}"#,
+    );
+    let sources = [source("Types.java", &types)];
+    let declarations = enter(&sources, RELEASE);
+    let classpath = ClassPath::with_platform(RELEASE);
+    let resolver = Resolver::new(&sources, &declarations, &classpath);
+    let call = |class: &str, name: &str| {
+        let owner = declarations.canonical_type(None, class).unwrap();
+        resolver.resolve_method(owner, MethodQualifier::Expression(Class::Source(owner)), name, &[])
+    };
+    for name in ["m", "reverse"] {
+        assert_eq!(call("Child", name).unwrap().descriptor, "()Ljava/lang/String;");
+    }
+    assert!(matches!(call("Conflict", "m"), Err(MethodLookupError::Ambiguous(..))));
+}

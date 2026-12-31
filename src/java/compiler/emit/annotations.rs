@@ -22,7 +22,7 @@ use crate::java::{
         signature::{self, Argument, Type as GenericType},
         syntax::{
             Annotation, AnnotationArgumentsKind, AnnotationValue as Value, AnnotationValueKind,
-            Type,
+            Type, TypeKind,
             expression::{ClassLiteralType, ExprKind},
         },
     },
@@ -501,6 +501,27 @@ impl Binder<'_, '_> {
         })
     }
 
+    fn validate_constant_cast(&self, ty: &Type, scope: Scope) -> Result<()> {
+        let annotations = match &ty.kind {
+            TypeKind::Primitive { annotations, .. } => annotations,
+            TypeKind::Named(parts) => {
+                // String is the only reference type allowed in a constant cast.
+                let (name, qualifiers) = parts.split_last().context("missing cast type")?;
+                ensure!(
+                    qualifiers.iter().all(|p| p.annotations.is_empty()),
+                    "cannot annotate a package in a constant cast"
+                );
+                &name.annotations
+            }
+        };
+        if !annotations.is_empty() {
+            let target = Target::TypeUse(if scope.static_context { STATIC } else { 0 });
+            let (uses, _) = self.partition(annotations, target, None, scope)?;
+            uses.pack(self, target, scope)?;
+        }
+        Ok(())
+    }
+
     fn value(&self, source: &Value, ty: &GenericType, scope: Scope) -> Result<AnnotationValue> {
         if let GenericType::Array(component) = ty {
             ensure!(
@@ -607,6 +628,11 @@ impl Binder<'_, '_> {
                         Ok(AnnotationValue::Class(value))
                     }
                     expected if Constant::valid_descriptor(expected) => {
+                        for node in tree.expressions() {
+                            if let ExprKind::Cast { ty, .. } = &node.kind {
+                                self.validate_constant_cast(ty, scope)?;
+                            }
+                        }
                         let evaluator = Evaluator {
                             expression,
                             reference: |kind: &ExprKind| {
@@ -627,7 +653,7 @@ impl Binder<'_, '_> {
                             release: self.release,
                         };
                         let value = evaluator
-                            .evaluate(tree.root)
+                            .evaluate_annotation_element(tree.root)
                             .and_then(|value| value.assigned_to(expected))
                             .ok_or_else(|| {
                                 anyhow!("expected a constant expression assignable to {expected}")

@@ -151,7 +151,9 @@ impl BodyEmitter<'_, '_, '_> {
     ) -> Result<()> {
         let get = tree;
         let selector = self.expression(get, selector)?;
-        if arms.iter().any(|arm| {
+        if (self.class.release.release() >= 21 && selector.descriptor.starts_with(['L', '['])
+            && arms.iter().all(|arm| arm.labels.iter().all(|l| matches!(l, CaseLabel::Default(_)))))
+            || arms.iter().any(|arm| {
             arm.labels
                 .iter()
                 .any(|label| matches!(label, CaseLabel::Pattern(_)))
@@ -244,6 +246,12 @@ impl BodyEmitter<'_, '_, '_> {
                 "switch expression can complete without a value"
             );
             ensure!(target.has_result, "switch expression has no result values");
+            let descriptor = if descriptor.is_empty() {
+                self.flow.inferred_switch = Some((target.descriptor.clone(), target.generic_type));
+                target.descriptor.as_str()
+            } else {
+                descriptor
+            };
             if !self.flow.labels[end.0].targeted {
                 // A finally block can replace every yield with an abrupt
                 // completion. Keep the source continuation type-checkable.
@@ -558,7 +566,16 @@ impl BodyEmitter<'_, '_, '_> {
             target.descriptor.clone(),
             target.generic_type.clone(),
         );
-        self.append_assignment_expression(tree, expression, &descriptor, generic_type.as_ref())?;
+        let descriptor = if descriptor.is_empty() {
+            let (actual, ty) = self.append_inferred_initializer(tree, expression)?;
+            let current = self.flow.yields.last_mut().expect("active switch");
+            current.descriptor = actual.clone();
+            current.generic_type = ty;
+            actual
+        } else {
+            self.append_assignment_expression(tree, expression, &descriptor, generic_type.as_ref())?;
+            descriptor
+        };
         self.complete(super::Completion::Yield(join, descriptor))?;
         self.code.enter_block(0);
         Ok(())

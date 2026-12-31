@@ -17,6 +17,9 @@ pub(super) struct Position {
     selector: i32,
     fields: Vec<(usize, usize, usize)>,
     span: Option<(usize, usize)>,
+    // Java digits are individual UTF-16 units. Keep byte positions only for
+    // digits that cannot be represented by a scalar in the temporary String.
+    surrogates: Vec<(usize, u16)>,
 }
 
 impl Position {
@@ -25,7 +28,33 @@ impl Position {
             selector,
             fields: Vec::new(),
             span: None,
+            surrogates: Vec::new(),
         }
+    }
+
+    fn push_digit(&mut self, text: &mut String, zero: u16, byte: u8) {
+        let unit = zero.wrapping_add(u16::from(byte - b'0'));
+        if let Some(ch) = char::from_u32(u32::from(unit)) {
+            text.push(ch);
+        } else {
+            self.surrogates.push((text.len(), unit));
+            text.push(char::REPLACEMENT_CHARACTER);
+        }
+    }
+
+    pub(super) fn units(&self, text: &str) -> Vec<u16> {
+        if self.surrogates.is_empty() {
+            return text.encode_utf16().collect();
+        }
+        let mut units = Vec::with_capacity(text.len());
+        let mut start = 0;
+        for &(offset, unit) in &self.surrogates {
+            units.extend(text[start..offset].encode_utf16());
+            units.push(unit);
+            start = offset + char::REPLACEMENT_CHARACTER.len_utf8();
+        }
+        units.extend(text[start..].encode_utf16());
+        units
     }
 
     fn record(&mut self, field: Field, begin: usize, end: usize) {
@@ -103,7 +132,7 @@ impl Number {
 
 pub(super) struct Symbols {
     locale: (i32, &'static str),
-    zero: char,
+    zero: u16,
     digit: u16,
     decimal: char,
     grouping: char,
@@ -157,7 +186,7 @@ impl Symbols {
             chars[0] = values[0];
             let symbols = if matches!(nu, "arab" | "arabext") {
                 values
-            } else if self.zero == '0' {
+            } else if self.zero == u16::from(b'0') {
                 // The locale already has Latin symbols, even in Java 8
                 // where the numbering table only contains the root row.
                 return chars;
@@ -175,7 +204,7 @@ impl Symbols {
 
     pub(super) fn characters(&self) -> [u16; 10] {
         [
-            self.zero as u16,
+            self.zero,
             self.grouping as u16,
             self.decimal as u16,
             self.permille as u16,
@@ -211,7 +240,7 @@ impl Symbols {
         };
         Self {
             locale: self.locale,
-            zero: symbol(0),
+            zero: characters[0],
             digit: characters[5],
             grouping: symbol(1),
             decimal: symbol(2),
@@ -244,7 +273,7 @@ impl Symbols {
 
     pub(super) fn formatter(&self) -> (char, char, char, usize) {
         (
-            self.zero,
+            char::from_u32(u32::from(self.zero)).unwrap_or(char::REPLACEMENT_CHARACTER),
             self.decimal,
             self.grouping,
             self.decimal(&Style::Number).grouping,
@@ -342,7 +371,7 @@ static SYMBOLS: LazyLock<HashMap<i32, Locales>> = LazyLock::new(|| {
                 (release, *locale),
                 Symbols {
                     locale: (release, locale),
-                    zero: chars[0],
+                    zero: chars[0] as u16,
                     digit: b'#'.into(),
                     decimal: chars[1],
                     grouping: chars[2],
@@ -1068,7 +1097,7 @@ impl Decimal {
                 result.push(symbols.grouping);
                 pos.record(Field::GroupingSeparator, group, result.len());
             }
-            result.push(localized_digit(symbols, byte));
+            pos.push_digit(&mut result, symbols.zero, byte);
         }
         pos.record(Field::Integer, start, result.len());
         if min_fraction != 0 || !fraction.is_empty() || self.decimal_always {
@@ -1076,11 +1105,12 @@ impl Decimal {
             result.push(self.separator(symbols));
             pos.record(Field::DecimalSeparator, separator, result.len());
             let start = result.len();
-            result.extend(fraction.bytes().map(|byte| localized_digit(symbols, byte)));
-            result.extend(std::iter::repeat_n(
-                symbols.zero,
+            for byte in fraction.bytes().chain(std::iter::repeat_n(
+                b'0',
                 min_fraction.saturating_sub(fraction.len()),
-            ));
+            )) {
+                pos.push_digit(&mut result, symbols.zero, byte);
+            }
             pos.record(Field::Fraction, start, result.len());
         } else {
             pos.record(Field::Fraction, result.len(), result.len());
@@ -1096,11 +1126,11 @@ impl Decimal {
             }
             let start = result.len();
             let power = exponent.unsigned_abs().to_string();
-            result.extend(std::iter::repeat_n(
-                symbols.zero,
-                self.exponent_digits.saturating_sub(power.len()),
-            ));
-            result.extend(power.bytes().map(|byte| localized_digit(symbols, byte)));
+            for byte in std::iter::repeat_n(b'0', self.exponent_digits.saturating_sub(power.len()))
+                .chain(power.bytes())
+            {
+                pos.push_digit(&mut result, symbols.zero, byte);
+            }
             pos.record(Field::Exponent, start, result.len());
         }
         render_affix(suffix, symbols, &mut result, pos);
@@ -1125,8 +1155,17 @@ impl Decimal {
         } else {
             power - min_integer as i32 + 1
         };
+        // A wide pattern can shift a finite double past f64::MAX. At this
+        // width all significant digits already fit in the integer part.
+        let shift = power - exponent;
+        if shift >= f64::MAX_10_EXP {
+            let mut digits = leading.replace('.', "");
+            let width = shift as usize + 1;
+            digits.extend(std::iter::repeat_n('0', width.saturating_sub(digits.len())));
+            return Some((digits, exponent));
+        }
         let mut leading =
-            leading.parse::<f64>().expect("scientific mantissa") * 10.0f64.powi(power - exponent);
+            leading.parse::<f64>().expect("scientific mantissa") * 10.0f64.powi(shift);
         let significant = self.integer_digits + self.max_fraction;
         let fraction_digits = |value: f64| {
             let integer = if value >= 1.0 {
@@ -1215,7 +1254,7 @@ impl Decimal {
                 let mut last_separator: Option<usize> = None;
                 let sep = self.separator(symbols) as u16;
                 for &unit in text {
-                    if let Some(value) = super::super::big_integer::digit(unit, 10) {
+                    if let Some(value) = decimal_digit(symbols, unit) {
                         ascii.push(char::from(b'0' + value as u8));
                         digits += 1;
                     } else if !point && unit == sep && !integer_only {
@@ -1237,7 +1276,7 @@ impl Decimal {
                         last_separator = Some(digits);
                         if text
                             .get(length + 1)
-                            .and_then(|&next| super::super::big_integer::digit(next, 10))
+                            .and_then(|&next| decimal_digit(symbols, next))
                             .is_none()
                         {
                             break;
@@ -1311,7 +1350,7 @@ fn parse_exponent(symbols: &Symbols, tail: &[u16], ascii: &mut String) -> usize 
     };
     let digits: Vec<_> = after[sign..]
         .iter()
-        .map_while(|&unit| super::super::big_integer::digit(unit, 10))
+        .map_while(|&unit| decimal_digit(symbols, unit))
         .collect();
     if digits.is_empty() {
         return 0;
@@ -1420,6 +1459,9 @@ fn render_affix(parts: &[AffixPart], symbols: &Symbols, result: &mut String, pos
     }
 }
 
-fn localized_digit(symbols: &Symbols, byte: u8) -> char {
-    char::from_u32(u32::from(symbols.zero) + u32::from(byte - b'0')).expect("localized digit")
+fn decimal_digit(symbols: &Symbols, unit: u16) -> Option<u32> {
+    match unit.checked_sub(symbols.zero) {
+        Some(value @ 0..=9) => Some(u32::from(value)),
+        _ => super::super::big_integer::digit(unit, 10),
+    }
 }

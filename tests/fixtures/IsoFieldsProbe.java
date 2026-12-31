@@ -28,6 +28,22 @@ public class IsoFieldsProbe {
     public static void main(String[] args) {
         LocalDate leap = LocalDate.of(2024, 2, 29);
         LocalDate first = LocalDate.of(2021, 1, 1);
+        for (TemporalUnit unit : new TemporalUnit[] {WEEK_BASED_YEARS, QUARTER_YEARS}) {
+            for (Temporal temporal : new Temporal[] {
+                    leap, LocalTime.NOON, ThaiBuddhistDate.from(leap), HijrahDate.from(leap)}) {
+                System.out.println(unit + "/" + unit.isSupportedBy(temporal));
+            }
+        }
+        for (ChronoLocalDate date : new ChronoLocalDate[] {
+                JapaneseDate.from(leap), MinguoDate.from(leap), ThaiBuddhistDate.from(leap)}) {
+            if (date.isSupported(WEEK_BASED_YEAR)) {
+                ValueRange years = date.range(WEEK_BASED_YEAR);
+                System.out.println(years);
+                for (long year : new long[] {years.getMinimum(), years.getMaximum()}) {
+                    System.out.println(date.with(WEEK_BASED_YEAR, year).getLong(WEEK_BASED_YEAR));
+                }
+            }
+        }
         for (TemporalField f : FIELDS) {
             System.out.println(f + "/" + f.getBaseUnit() + "/" + f.getRangeUnit() + "/" + f.range());
             System.out.println(f.getDisplayName(Locale.US) + "/" + f.getDisplayName(Locale.JAPAN));

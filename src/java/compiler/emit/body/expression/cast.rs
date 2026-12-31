@@ -28,24 +28,26 @@ impl BodyEmitter<'_, '_, '_> {
             },
         )?;
         let functional = is_function_operand(get, operand);
-        let mut value = if functional {
+        let (mut value, polymorphic) = if functional {
             let ty = ty_signature
                 .clone()
                 .or_else(|| signature::field(&target))
                 .context("invalid functional expression cast target")?;
-            self.targeted_expression(
+            self.expression_context(
                 get,
                 operand,
                 Some(&InvocationTypeArgument {
                     ty,
                     erasure: target.clone(),
                 }),
+                None,
             )?
         } else {
-            self.expression(get, operand)?
+            self.expression_context(get, operand, None, Some(&target))?
         };
         if let Some(warnings) = self.class.casts
             && !functional
+            && !polymorphic
             && target == value.descriptor
             && ty_signature == value.generic_type
             && !super::super::super::annotations::has_annotations(ty)
@@ -54,6 +56,19 @@ impl BodyEmitter<'_, '_, '_> {
         }
         let mut offset = value.code.position();
         if target.starts_with(['L', '[']) {
+            // A primitive may be boxed and then widened, but a reference
+            // narrowing conversion after boxing is not a casting conversion.
+            if let Some(&(_, wrapper, _)) = super::WRAPPERS.iter()
+                .find(|&&(primitive, _, _)| value.descriptor == primitive)
+            {
+                self.convert_value(&mut value, wrapper, InvocationConversion::Box)?;
+                value.generic_type = None;
+                ensure!(
+                    self.class.resolver.assignment_conversion(self.class.source, wrapper, &target).is_some(),
+                    "cannot cast boxed {wrapper} to {target}"
+                );
+                self.check_generic_assignment(&value, ty_signature.as_ref())?;
+            }
             self.check_reference_cast(&value, &target)?;
             if let Some(warnings) = self.class.unchecked
                 && let Some(required) = &ty_signature

@@ -2345,6 +2345,7 @@ mod import_table {
         BreakEqual => "break-equal" : [EXTERN_REF, EXTERN_REF] -> [I32],
         JstlFormattingLocale => "jstl-formatting-locale" : [STRUCT_REF, STRUCT_REF, ARRAY_REF, NULLABLE_ARRAY, I32] -> [NULLABLE_STRUCT],
         TextFormatLocales => "text-format-locales" : [STRUCT_REF, STRUCT_REF, ARRAY_REF, ARRAY_REF, I32] -> [ARRAY_REF],
+        SharedProviders => "shared-providers" : [I32] -> [STRUCT_REF],
         TextSpiEnabled => "text-spi-enabled" : [] -> [I32],
         TextSpiCandidates => "text-spi-candidates" : [STRUCT_REF, STRUCT_REF, ARRAY_REF, ARRAY_REF, I32, I32] -> [ARRAY_REF],
         TextSpiMerge => "text-spi-merge" : [ARRAY_REF, ARRAY_REF, STRUCT_REF, STRUCT_REF, ARRAY_REF] -> [ARRAY_REF],
@@ -3711,6 +3712,18 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingList => "swing-list" : [I32, I32, I32, I32] -> [I32, I32, I32],
         #[cfg(feature = "swing")]
+        SwingSelection => "swing-selection" : [ARRAY_REF, I32, I32, I32, I32] -> [ARRAY_REF, I32, I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingSize => "swing-size" : [I32, I32, F32, I32, ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32, I32, I32, I32] -> [I32, I32, I32, F32, I32],
+        #[cfg(feature = "swing")]
+        SwingRectangle => "swing-rectangle" : [I32, I32, I32, I32, I32, I32, I32, I32, I32, I32] -> [I32, I32, I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingButton => "swing-button" : [I32, I32, I32, I32, I32] -> [I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingResource => "swing-resource" : [ARRAY_REF, ARRAY_REF, I32] -> [NULLABLE_ARRAY],
+        #[cfg(feature = "swing")]
+        SwingText => "swing-text" : [ARRAY_REF, I32, I32, I32, NULLABLE_ARRAY, I32] -> [ARRAY_REF, I32, I32],
+        #[cfg(feature = "swing")]
         SwingTree => "swing-tree" : [I32, I32, I32, I32, I32] -> [I32],
         #[cfg(feature = "swing")]
         SwingTable => "swing-table" : [ARRAY_REF, I32, I32, I32, I32, I32, I32, NULLABLE_ARRAY] -> [ARRAY_REF, I32, I32, I32, I32, I32],
@@ -4672,8 +4685,8 @@ mod tests {
     fn import_table_names_are_unique_and_signatures_valid() {
         let optional = 5 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
-            + 5 * usize::from(cfg!(feature = "swing"));
-        assert_eq!(Import::ALL.len(), 1713 + optional);
+            + 11 * usize::from(cfg!(feature = "swing"));
+        assert_eq!(Import::ALL.len(), 1714 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {
             let name = import.name();

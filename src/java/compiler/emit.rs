@@ -20,6 +20,7 @@ mod platform_class;
 mod private_access;
 mod record_class;
 mod ranges;
+pub mod trace;
 #[cfg(test)]
 mod tests;
 
@@ -181,7 +182,15 @@ pub struct ParsedSources {
     options: Options,
     units: Vec<(String, syntax::CompilationUnit)>,
     positions: Option<Vec<ranges::Positions>>,
+    debug_lines: bool,
+    debug_vars: bool,
+    trace: Option<RefCell<trace::Report>>,
+    preview: bool,
+    debug_info: Vec<ranges::DebugInfo>,
     missing_deprecated: Vec<(usize, super::Span)>,
+    dangling_docs: Option<Vec<(usize, super::Span)>>,
+    auxiliary_uses: Option<Vec<(usize, super::Span)>>,
+    serial: Option<Vec<(usize, super::Span)>>,
     raw_types: Option<Vec<(usize, super::Span)>>,
     deprecated_uses: Option<Vec<(usize, super::Span)>>,
     unchecked_conversions: Option<Vec<(usize, super::Span)>>,
@@ -201,7 +210,15 @@ impl ParsedSources {
             options,
             units: Vec::new(),
             positions: None,
+            debug_lines: false,
+            debug_vars: false,
+            trace: None,
+            preview: false,
+            debug_info: Vec::new(),
             missing_deprecated: Vec::new(),
+            dangling_docs: None,
+            auxiliary_uses: None,
+            serial: None,
             raw_types: None,
             deprecated_uses: None,
             unchecked_conversions: None,
@@ -234,9 +251,19 @@ impl ParsedSources {
                 .into_iter()
                 .map(|span| (index, span)),
         );
+        if let Some(warnings) = &mut self.dangling_docs {
+            warnings.extend(
+                lint::dangling::collect(file.text, &tokens, &tree)
+                    .into_iter()
+                    .map(|span| (index, span)),
+            );
+        }
         self.units.push((file.file_name.to_owned(), tree));
         if let Some(positions) = &mut self.positions {
             positions.push(ranges::Positions::new(file.text));
+        }
+        if self.debug_lines || self.debug_vars {
+            self.debug_info.push(ranges::DebugInfo::new(file.text, self.debug_lines, self.debug_vars));
         }
         Ok(())
     }
@@ -246,8 +273,63 @@ impl ParsedSources {
         self.positions = Some(Vec::new());
     }
 
+    /// Allow preview syntax for the current compiler release.
+    pub fn enable_preview(&mut self) {
+        self.preview = self.source.release() == 25 && self.release == self.source;
+    }
+
+    /// Choose Code debug attributes before adding the first source file.
+    pub fn enable_debug_info(&mut self, lines: bool, variables: bool) {
+        self.debug_lines = lines;
+        self.debug_vars = variables;
+    }
+
+    pub fn enable_tracing(&mut self, options: trace::Options) {
+        self.trace = Some(RefCell::new(trace::Report::new(options)));
+    }
+
+    pub fn take_trace(&mut self) -> Option<trace::Report> {
+        self.trace.take().map(RefCell::into_inner)
+    }
+
+    pub fn missing_explicit_constructors(&self, modules: &[String]) -> Vec<(usize, super::Span)> {
+        lint::missing_explicit_constructors(&self.units, modules)
+    }
+
     pub fn missing_deprecated(&self) -> &[(usize, super::Span)] {
         &self.missing_deprecated
+    }
+
+    pub fn enable_dangling_doc_warnings(&mut self) {
+        self.dangling_docs = Some(Vec::new());
+    }
+
+    pub fn dangling_doc_warnings(&self) -> &[(usize, super::Span)] {
+        self.dangling_docs.as_deref().unwrap_or_default()
+    }
+
+    pub fn resource_warnings(&self) -> Vec<(usize, super::Span)> {
+        lint::resources::collect(&self.units, false)
+    }
+
+    pub fn enable_auxiliary_class_warnings(&mut self) {
+        self.auxiliary_uses = Some(Vec::new());
+    }
+
+    pub fn auxiliary_class_uses(&self) -> &[(usize, super::Span)] {
+        self.auxiliary_uses.as_deref().unwrap_or_default()
+    }
+
+    pub fn explicit_close_warnings(&self) -> Vec<(usize, super::Span)> {
+        lint::resources::collect(&self.units, true)
+    }
+
+    pub fn enable_serial_warnings(&mut self) {
+        self.serial = Some(Vec::new());
+    }
+
+    pub fn serial_warnings(&self) -> &[(usize, super::Span)] {
+        self.serial.as_deref().unwrap_or_default()
     }
 
     pub fn enable_deprecation_warnings(&mut self) {
@@ -310,6 +392,11 @@ impl ParsedSources {
             .collect();
         emit_sources(
             self.positions.as_deref(),
+            self.preview,
+            &self.debug_info,
+            self.trace.as_ref(),
+            self.auxiliary_uses.as_mut(),
+            self.serial.as_mut(),
             &sources, self.source, self.release, classpath, self.options, self.raw_types.as_mut(), self.deprecated_uses.as_mut(), self.unchecked_conversions.as_mut(), self.redundant_casts.as_mut(),
         )
     }
@@ -317,6 +404,11 @@ impl ParsedSources {
 
 fn emit_sources(
     positions: Option<&[ranges::Positions]>,
+    preview: bool,
+    debug_info: &[ranges::DebugInfo],
+    trace: Option<&RefCell<trace::Report>>,
+    auxiliary_uses: Option<&mut Vec<(usize, super::Span)>>,
+    serial: Option<&mut Vec<(usize, super::Span)>>,
     sources: &[Source<'_>],
     source: JavaVersion,
     release: JavaVersion,
@@ -342,7 +434,10 @@ fn emit_sources(
             ),
         ));
     }
-    let resolver = Resolver::new(sources, &declarations, classpath);
+    let resolver = Resolver::with_completions(
+        sources, &declarations, classpath,
+        trace.is_some_and(|trace| trace.borrow().options.completions),
+    );
     if let Some(diagnostic) = resolver.diagnostics().first() {
         return Err(source_error(
             diagnostic.source,
@@ -458,6 +553,9 @@ fn emit_sources(
                 let name = ty.binary_name.replace('.', "/");
                 let class = ClassEmitter {
                     positions: positions.map(|maps| &maps[ty.source]),
+                    preview: std::cell::Cell::new(preview.then_some(false)),
+                    debug: debug_info.get(ty.source),
+                    trace,
                     resolver: &resolver,
                     deprecation: deprecated_uses.as_ref().map(|_| &deprecation),
                     unchecked: unchecked_conversions.as_ref().map(|_| &unchecked),
@@ -540,6 +638,12 @@ fn emit_sources(
             ),
         ));
     }
+    if let Some(warnings) = auxiliary_uses {
+        *warnings = lint::auxiliary::collect(sources, &declarations, &resolver);
+    }
+    if let Some(warnings) = serial {
+        *warnings = lint::serial::collect(&declarations, &resolver);
+    }
     if let Some(warnings) = raw_types {
         warnings.clear();
         lint::collect(&declarations, &resolver, "rawtypes", warnings);
@@ -555,6 +659,17 @@ fn emit_sources(
     if let Some(warnings) = redundant_casts {
         *warnings = casts.into_inner();
         lint::collect(&declarations, &resolver, "cast", warnings);
+    }
+    if let (Some(trace), Some(deps)) = (trace, &resolver.completions) {
+        let mut report = trace.borrow_mut();
+        for (&class, targets) in deps.borrow().iter() {
+            let name = resolver.binary_name(class).to_owned();
+            if matches!(class, Class::Source(_)) {
+                report.sources.insert(name.clone());
+            }
+            report.dependencies.insert(name, targets.iter()
+                .map(|&c| resolver.binary_name(c).to_owned()).collect());
+        }
     }
     Ok(output)
 }
@@ -615,7 +730,10 @@ fn write_nest(
 }
 
 struct ClassEmitter<'a, 'tree> {
+    preview: std::cell::Cell<Option<bool>>,
     positions: Option<&'a ranges::Positions>,
+    debug: Option<&'a ranges::DebugInfo>,
+    trace: Option<&'a RefCell<trace::Report>>,
     deprecation: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
     unchecked: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
     casts: Option<&'a RefCell<Vec<(usize, super::Span)>>>,
@@ -637,6 +755,7 @@ struct ClassEmitter<'a, 'tree> {
 }
 
 struct CompiledClass {
+    preview: bool,
     name: String,
     source: usize,
     superclass: String,
@@ -665,7 +784,7 @@ impl CompiledClass {
         nest_host: Option<&str>,
         nest_members: &[String],
     ) -> Result<ClassOutput> {
-        let bytes = classfile::write(
+        let mut bytes = classfile::write(
             self.pool,
             ClassHeader {
                 source_file,
@@ -691,6 +810,9 @@ impl CompiledClass {
             &self.fields,
             &self.methods,
         )?;
+        if self.preview {
+            bytes[4..6].copy_from_slice(&u16::MAX.to_be_bytes());
+        }
         Ok(ClassOutput {
             internal_name: self.name,
             source_index: self.source,
@@ -1409,6 +1531,7 @@ impl ClassEmitter<'_, '_> {
             self.class_type_annotations(annotated_superclass, interface_types, type_parameters)?;
         let enclosing = self.enclosing_method()?;
         Ok(CompiledClass {
+            preview: self.preview.get() == Some(true),
             name: self.name,
             source: self.source,
             superclass,

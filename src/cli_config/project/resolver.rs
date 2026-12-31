@@ -4,11 +4,13 @@ use super::{Dependencies, Dependency, Scope, component, coordinate};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
+    cell::OnceCell,
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
-    env, fs,
+    fs,
     io::Write,
     path::{Path, PathBuf},
 };
+mod cache;
 mod metadata;
 mod pom;
 mod tree;
@@ -50,7 +52,7 @@ pub(super) struct Paths {
 struct Resolver {
     root: PathBuf,
     repositories: Vec<String>,
-    cache: PathBuf,
+    maven: OnceCell<PathBuf>,
     offline: bool,
     locked: bool,
     previous: Lock,
@@ -88,14 +90,6 @@ impl Dependency {
 }
 
 impl Resolver {
-    fn local_path(&self, source: &str, path: &str) -> PathBuf {
-        if source.starts_with("https://") {
-            self.cache.join(digest(source.as_bytes())).join(path)
-        } else {
-            self.root.join(source).join(path)
-        }
-    }
-
     fn check_offline_lock(&self, name: &str) -> Result<()> {
         let mut missing = Vec::new();
         for (path, record) in &self.previous.files {
@@ -107,7 +101,7 @@ impl Resolver {
                 self.repositories.contains(&record.source),
                 "repository changed for {path}"
             );
-            if !self.local_path(&record.source, path).is_file() {
+            if !self.local_path(&record.source, path)?.is_file() {
                 missing.push(path.as_str());
             }
         }
@@ -126,32 +120,24 @@ impl Resolver {
             "{path} absent from unjw.lock"
         );
         for source in &self.repositories {
-            let location = format!("{source}/{path}");
             if prior.is_some_and(|p| self.repositories.contains(&p.source) && p.source != *source) {
                 continue;
             }
             let remote = source.starts_with("https://");
-            let file = self.local_path(source, path);
+            let file = self.local_path(source, path)?;
             let bytes = match fs::read(&file) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                     if !remote || self.offline {
                         continue;
                     }
-                    let Some(bytes) = crate::runtime_cli::project::fetch(&location)
-                        .with_context(|| location.clone())?
-                    else {
+                    let Some(bytes) = cache::download(source, path)? else {
                         continue;
                     };
-                    let dir = file.parent().unwrap();
-                    fs::create_dir_all(dir)?;
-                    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
-                    temp.write_all(&bytes)?;
                     if let Some(p) = prior {
                         ensure!(digest(&bytes) == p.sha256, "checksum mismatch for {path}");
                     }
-                    temp.persist(&file)?;
-                    bytes
+                    cache::publish(&file, bytes)?
                 }
                 Err(e) => return Err(e.into()),
             };
@@ -452,8 +438,7 @@ fn open(
     locked: bool,
     offline: bool,
 ) -> Result<Resolver> {
-    let mut repositories =
-        repositories.unwrap_or_else(|| vec!["https://repo.maven.apache.org/maven2".into()]);
+    let mut repositories = repositories.unwrap_or_else(|| vec![cache::CENTRAL.into()]);
     for repo in &mut repositories {
         if repo.starts_with("https://") {
             let url = url::Url::parse(repo)?;
@@ -472,16 +457,10 @@ fn open(
             );
         }
     }
-    let cache = env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| env::home_dir().map(|p| p.join(".cache")))
-        .context("missing cache directory")?
-        .join("unjw/maven");
     let resolver = Resolver {
         root: root.to_owned(),
         repositories,
-        cache,
+        maven: OnceCell::new(),
         offline,
         locked,
         previous,

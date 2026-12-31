@@ -95,6 +95,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         }
     }
     if matches!(name, TREE | MODEL) {
+        super::path::model(f, access);
         for (key, desc) in [
             ("getRoot", "()Ljava/lang/Object;"),
             ("getChild", "(Ljava/lang/Object;I)Ljava/lang/Object;"),

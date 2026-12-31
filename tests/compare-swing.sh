@@ -4,7 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-javac --release 8 -Xlint:-options -d "$work/app" tests/fixtures/{SwingRange,SwingRangeEvents,SwingSingleSelection,SwingLists,OptionalSwing,SwingTableTree}.java
+fixtures=(SwingRange SwingRangeEvents SwingSingleSelection SwingLists OptionalSwing
+          SwingTableTree SwingIntervals SwingSizes SwingPaths SwingResources SwingGeometry SwingButtons SwingComponents SwingThemes)
+sources=()
+for fixture in "${fixtures[@]}"; do
+    sources+=("tests/fixtures/$fixture.java")
+done
+javac --release 8 -Xlint:-options -d "$work/app" "${sources[@]}"
 jar cfe "$work/app.jar" SwingRange -C "$work/app" .
 cli=target/debug/unjw
 if [[ ${1:-} == disabled ]]; then
@@ -15,14 +21,37 @@ if [[ ${1:-} == disabled ]]; then
     grep -E 'javax[./]swing[./](DefaultBoundedRangeModel|event[./]ChangeListener)' "$work/output"
     exit
 fi
-(cd java && javac --release 8 -Xlint:-options -d "$work/models" @swing/swing-models.list \
-    swing/src/main/java/javax/swing/{DefaultSingleSelectionModel,SingleSelectionModel}.java)
-for fixture in SwingRange SwingRangeEvents SwingSingleSelection SwingLists OptionalSwing SwingTableTree; do
+javac --release 25 -d "$work/app" tests/fixtures/SwingSelectedIndices.java
+fixtures+=(SwingSelectedIndices)
+# Use the local implementation for the reference, including SwingUtilities
+# and its package-private dependencies. Never put it on the guest classpath.
+src=java/swing/src/main/java
+find "$src" -name '*.java' -print | LC_ALL=C sort >"$work/reference-sources"
+javac --patch-module "java.desktop=$src" -proc:none -encoding UTF-8 \
+    -d "$work/models" @"$work/reference-sources"
+while IFS= read -r -d '' file; do
+    dest="$work/models/${file#"$src"/}"
+    mkdir -p "$(dirname "$dest")"
+    cp "$file" "$dest"
+done < <(find "$src" -type f ! -name '*.java' -print0)
+javac --patch-module "java.desktop=$work/models:tests/fixtures/swing-host" \
+    -d "$work/host" tests/fixtures/swing-host/SwingHost.java
+failed=0
+for fixture in "${fixtures[@]}"; do
     jar cfe "$work/app.jar" "$fixture" -C "$work/app" .
-    java --patch-module java.desktop="$work/models" -jar "$work/app.jar" >"$work/reference"
-    for release in 8 25; do
-        "$cli" run --java-version "$release" "$work/app.jar" >"$work/guest"
-        diff -u "$work/reference" "$work/guest"
-        echo "PASS $fixture (Java $release)"
+    java -Djava.awt.headless=true --patch-module "java.desktop=$work/models:$work/host" \
+        -cp "$work/app.jar" javax.swing.SwingHost "$fixture" >"$work/reference"
+    releases=(8 25)
+    if [[ $fixture == SwingSelectedIndices ]]; then releases=(25); fi
+    for release in "${releases[@]}"; do
+        if "$cli" run --java-version "$release" "$work/app.jar" >"$work/guest" &&
+            diff -u "$work/reference" "$work/guest"; then
+            echo "PASS $fixture (Java $release)"
+        else
+            echo "FAIL $fixture (Java $release)" >&2
+            failed=1
+            break
+        fi
     done
 done
+exit "$failed"

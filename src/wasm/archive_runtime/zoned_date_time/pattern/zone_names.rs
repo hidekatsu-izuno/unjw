@@ -144,6 +144,35 @@ pub fn display(release: i32, kind: char, tag: &str, zone: &str, style: usize) ->
     (id != 0).then(|| label(id))
 }
 
+// Preferred zones overwrite earlier entries in DateFormatSymbols order.
+// The display-name dictionary is sorted by ID, so it cannot recover this
+// ordering. Share the original rows across locales with identical orders.
+pub(super) fn preferred<'a>(release: i32, tag: &str, ids: &'a [String]) -> Vec<&'a str> {
+    if release >= 25 && ids.len() > 1 {
+        static DATA: OnceLock<String> = OnceLock::new();
+        static ORDERS: OnceLock<HashMap<&str, &str>> = OnceLock::new();
+        let orders = ORDERS.get_or_init(|| {
+            let rows = DATA.get_or_init(|| {
+                let bytes = include_bytes!("../../../../runtime_data/zone-order-25.zlib");
+                String::from_utf8(inflate(bytes)).unwrap()
+            });
+            let mut orders = HashMap::new();
+            for row in rows.lines() {
+                let (tags, order) = row.split_once('\t').unwrap();
+                orders.extend(tags.split(',').map(|tag| (tag, order)));
+            }
+            orders
+        });
+        if let Some(&order) = orders.get(tag) {
+            let selected: std::collections::HashSet<_> = ids.iter().map(String::as_str).collect();
+            return order.split('\t').rev()
+                .filter(|&zone| selected.contains(zone))
+                .collect();
+        }
+    }
+    ids.iter().map(String::as_str).collect()
+}
+
 type Candidates = Vec<(Box<[u16]>, u32)>;
 
 pub(super) fn parse(release: i32, tag: &str, short: bool, input: &[u16], insensitive: bool)

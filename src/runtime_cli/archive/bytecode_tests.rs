@@ -48,11 +48,7 @@ fn start<T: 'static>(
     .unwrap();
     linker.define_unknown_imports_as_traps(module).unwrap();
     let instance = linker.instantiate(&mut store, module).unwrap();
-    let resolver = instance.get_func(
-        &mut store,
-        unjw::wasm::dynamic_class::RESOLVE_ARCHIVE_CLASS,
-    );
-    store.data_mut().runtime.archive_class_resolver = resolver;
+    super::bind_archive_resolvers(&mut store, instance, |host| &mut host.runtime);
     (store, instance)
 }
 

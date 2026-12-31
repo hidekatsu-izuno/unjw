@@ -10,6 +10,7 @@ use super::{
 };
 
 mod target;
+mod upper;
 
 // For a receiver Q<? super L>, a value passed to a parameter T or
 // Box<? extends T> must fit the lower bound L of the capture. Reading
@@ -141,6 +142,75 @@ fn argument_capture<'a>(
 }
 
 impl Resolver<'_, '_> {
+    // Capture occurs before projection (JLS 5.1.10). C<?> viewed through
+    // C<T> implements Pair<T,T> has one capture in both positions, while
+    // Pair<?,?> has two. Project symbolic arguments so that identically
+    // spelled wildcards in different positions never compare as identical.
+    fn projected_capture(
+        &self,
+        source: usize,
+        variable: &str,
+        formals: &[Type],
+        actuals: &[Option<&Type>],
+    ) -> anyhow::Result<Option<Argument>> {
+        let mut occurrences = formals.iter().enumerate()
+            .filter(|(_, ty)| ty.mentions_variable(variable));
+        let Some((index, Type::Class { name, arguments, owner: None })) = occurrences.next()
+        else {
+            return Ok(None);
+        };
+        if occurrences.next().is_some() || !arguments.iter().any(|arg| {
+            matches!(arg, Argument::Exact(Type::Variable(v)) if v == variable)
+        }) {
+            return Ok(None);
+        }
+        let Some(Type::Class { name: from, arguments: supplied, .. }) =
+            actuals.get(index).copied().flatten()
+        else {
+            return Ok(None);
+        };
+        if name == from || supplied.iter().all(|a| matches!(a, Argument::Exact(_))) {
+            return Ok(None);
+        }
+        let (Some(from), Some(to)) = (
+            self.class_from_descriptor(source, from),
+            self.class_from_descriptor(source, name),
+        ) else {
+            return Ok(None);
+        };
+        let symbolic = (0..supplied.len())
+            .map(|i| Argument::Exact(Type::Variable(format!("#capture{i}"))))
+            .collect::<Vec<_>>();
+        let Some(projected) = self.project_arguments(from, &symbolic, to)? else {
+            return Ok(None);
+        };
+        if projected.len() != arguments.len() {
+            return Ok(None);
+        }
+        let mut capture = None;
+        for (formal, actual) in arguments.iter().zip(&projected) {
+            match formal {
+                Argument::Exact(Type::Variable(v)) | Argument::Extends(Type::Variable(v))
+                    if v == variable =>
+                {
+                    let Some(slot) = symbolic.iter().position(|arg| arg == actual) else {
+                        return Ok(None);
+                    };
+                    if capture.replace(slot).is_some_and(|old| old != slot) {
+                        return Ok(None);
+                    }
+                }
+                Argument::Exact(t) | Argument::Extends(t) | Argument::Super(t)
+                    if t.mentions_variable(variable) => return Ok(None),
+                _ => {}
+            }
+        }
+        Ok(capture.and_then(|slot| match &supplied[slot] {
+            Argument::Exact(_) => None,
+            capture => Some(capture.clone()),
+        }))
+    }
+
     // JLS 15.12.2.6: an unchecked raw argument erases the invocation's
     // return type. A non-generic subclass can still fix all type arguments,
     // so inspect the projected supertype before treating a value as raw.
@@ -157,7 +227,10 @@ impl Resolver<'_, '_> {
             else {
                 continue;
             };
-            if arguments.iter().all(|arg| matches!(arg, Argument::Any)) {
+            if arguments.iter().all(|arg| {
+                matches!(arg, Argument::Any)
+                    || matches!(arg, Argument::Extends(upper) if *upper == Type::class("java/lang/Object"))
+            }) {
                 continue;
             }
             let erased;
@@ -234,7 +307,9 @@ impl Resolver<'_, '_> {
                 }) || (types.receiver.is_some()
                     && candidate.access & STATIC == 0
                     && (signature.formals.iter().any(Type::uses_type_variables)
-                        || signature.result.uses_type_variables())))
+                        || signature.result.uses_type_variables()
+                        // A class parameter may occur only in the throws clause.
+                        || signature.throws.iter().any(Type::uses_type_variables))))
             {
                 candidate.instantiation = self
                     .instantiate(source, &candidate, signature, &[], types)
@@ -316,8 +391,17 @@ impl Resolver<'_, '_> {
             let mut binding = Argument::Exact(argument.ty.clone());
             if types.explicit.is_empty() {
                 let unbounded = parameter.bounds.iter().all(|t| *t == Type::class("java/lang/Object"));
+                // An omitted varargs tail contributes no values that the
+                // captured type must accept. A supplied tail still does.
+                let inputs = if candidate.access & VARARGS != 0
+                    && types.arguments.len() + 1 == method.formals.len()
+                {
+                    &method.formals[..types.arguments.len()]
+                } else {
+                    method.formals.as_slice()
+                };
                 if let Some((index, position, capture)) =
-                    argument_capture(&parameter.name, &method.formals, types.arguments)
+                    argument_capture(&parameter.name, inputs, types.arguments)
                 {
                     if unbounded || matches!(capture, Argument::Extends(upper) if upper == &argument.ty) {
                         binding = capture.clone();
@@ -327,6 +411,10 @@ impl Resolver<'_, '_> {
                         binding = capture.clone();
                         proven_captures.push(parameter.name.as_str());
                     }
+                } else if unbounded && let Some(capture) = self.projected_capture(
+                    source, &parameter.name, inputs, types.arguments,
+                )? {
+                    binding = capture;
                 } else if unbounded && deferred_capture(&parameter.name, &method, types.deferred_calls) {
                     binding = Argument::Any;
                 }
@@ -494,13 +582,29 @@ impl Resolver<'_, '_> {
             };
             if let Some(actual) = actual
                 && !self
-                    .generic_assignment(source, actual, formal)
+                    .generic_invocation_assignment(source, actual, formal)
                     .map_err(invalid_signature)?
             {
                 return Ok(false);
             }
         }
         Ok(true)
+    }
+
+    // Invocation conversion already established whether boxing is permitted.
+    // Check every generic bound against the wrapper, including when a poly
+    // argument caused a sibling's formal type to be an intersection.
+    pub(super) fn generic_invocation_assignment(
+        &self,
+        source: usize,
+        actual: &Type,
+        formal: &Type,
+    ) -> anyhow::Result<bool> {
+        let wrapper = match actual {
+            Type::Primitive(code) if !matches!(formal, Type::Primitive(_)) => boxed(*code),
+            _ => None,
+        };
+        self.generic_assignment(source, wrapper.as_ref().unwrap_or(actual), formal)
     }
 
     pub(super) fn erased_formals_more_specific(
@@ -625,10 +729,15 @@ impl Resolver<'_, '_> {
         arguments: &[ArgumentType<'_>],
         types: &InvocationTypes<'_>,
     ) -> anyhow::Result<Option<Vec<InvocationTypeArgument>>> {
-        let Some(inferred) = self.argument_bounds(source, candidate, method, arguments, types)?
+        let Some(inferred) = self.argument_bounds(source, candidate, method, arguments, types, &[])?
         else {
             return Ok(None);
         };
+        if let Some(trace) = types.trace {
+            trace.record(candidate.method, false, &method.parameters, |index| {
+                (&inferred.upper[index], &inferred.lower[index], &[])
+            });
+        }
         let mut solutions = inferred
             .lower
             .iter()
@@ -638,16 +747,11 @@ impl Resolver<'_, '_> {
         for index in 0..method.parameters.len() {
             let mut solution = solutions[index].clone();
             if solution.is_none() && !inferred.upper[index].is_empty() {
-                // A consumer of ? super T imposes an upper bound on T.
-                // Select the narrowest known bound if no value constrained T.
-                'candidate: for candidate in &inferred.upper[index] {
-                    for limit in &inferred.upper[index] {
-                        if !self.generic_bound(source, candidate, limit)? {
-                            continue 'candidate;
-                        }
-                    }
-                    solution = Some(candidate.clone());
-                    break;
+                solution = self.resolve_upper_bounds(
+                    source, &inferred.upper[index], &method.parameters[index].bounds, types.scope,
+                )?;
+                if solution.is_none() {
+                    return Ok(None);
                 }
             }
             let Some(ty) = solution.or_else(|| self.default_type(index, method, &solutions, types))
@@ -670,6 +774,7 @@ impl Resolver<'_, '_> {
         method: &MethodSignature,
         arguments: &[ArgumentType<'_>],
         types: &InvocationTypes<'_>,
+        contextual: &[Option<Type>],
     ) -> anyhow::Result<Option<ArgumentBounds>> {
         let mut inferred = ArgumentBounds {
             lower: vec![Vec::new(); method.parameters.len()],
@@ -718,6 +823,7 @@ impl Resolver<'_, '_> {
             }
         }
         if let (Some(scope), Some(constraints)) = (types.scope, types.lambda_constraints) {
+            let mut pending = Vec::new();
             for &index in types.functional_arguments {
                 let Some(formal) = method.formals.get(index) else { continue };
                 if !formal.uses_type_variables() {
@@ -725,13 +831,19 @@ impl Resolver<'_, '_> {
                 }
                 let Some(erasure) = formal.descriptor() else { continue };
                 let mut ty = formal.clone();
-                if candidate.access & STATIC == 0 && let Some((receiver, receiver_type)) = types.receiver {
-                    let mut bindings = method.parameters.iter()
-                        .map(|p| (p.name.clone(), Argument::Exact(Type::Variable(p.name.clone()))))
+                if !contextual.is_empty() || (candidate.access & STATIC == 0 && types.receiver.is_some()) {
+                    let mut bindings = method.parameters.iter().enumerate()
+                        .map(|(position, p)| {
+                            let ty = contextual.get(position).cloned().flatten()
+                                .unwrap_or_else(|| Type::Variable(p.name.clone()));
+                            (p.name.clone(), Argument::Exact(ty))
+                        })
                         .collect::<Vec<_>>();
-                    bindings.extend(self.member_type_bindings(
-                        receiver, Some(receiver_type), candidate.method.declaring_class,
-                    )?);
+                    if candidate.access & STATIC == 0 && let Some((receiver, receiver_type)) = types.receiver {
+                        bindings.extend(self.member_type_bindings(
+                            receiver, Some(receiver_type), candidate.method.declaring_class,
+                        )?);
+                    }
                     let refs = bindings.iter().map(|(name, arg)| (name.as_str(), arg)).collect::<Vec<_>>();
                     if let Some(specialized) = input_type(formal, &refs) {
                         ty = specialized;
@@ -741,9 +853,52 @@ impl Resolver<'_, '_> {
                 let Ok(function) = self.functional_method(scope.owner, &target, scope, &[]) else {
                     continue;
                 };
+                // For an unbound C::method the first functional parameter
+                // supplies the receiver. It must be assignable to C, even
+                // when C is itself a caller's type variable.
+                if let Some(receiver) = types.reference_receiver.and_then(|site| site(index))
+                    && let Some(InvocationTypeArgument { ty: Type::Variable(name), .. }) =
+                        function.formals.first()
+                    && let Some(position) = method.parameters.iter().position(|p| &p.name == name)
+                    && !inferred.upper[position].contains(&receiver)
+                {
+                    inferred.upper[position].push(receiver);
+                }
+                pending.push((index, function));
+            }
+            // A lambda result can constrain another lambda's input. Reduce
+            // those with known inputs first, independently of source order.
+            // For a cycle with no inputs, make progress with the usual
+            // explicit parameter constraints and erased trial types.
+            while !pending.is_empty() {
+                let ready = pending.iter().position(|(_, function)| {
+                    function.formals.iter().all(|formal| {
+                        method.parameters.iter().enumerate().all(|(i, p)| {
+                            !inferred.lower[i].is_empty() || !formal.ty.mentions_variable(&p.name)
+                        })
+                    })
+                }).unwrap_or(0);
+                let (index, function) = pending.remove(ready);
+                let mut inputs = Vec::new();
+                for (parameter, bounds) in method.parameters.iter().zip(&inferred.lower) {
+                    if function.formals.iter().any(|arg| arg.ty.mentions_variable(&parameter.name))
+                        && let Some(ty) = self.resolve_lower_bounds(source, bounds)?
+                    {
+                        inputs.push((parameter.name.as_str(), Argument::Exact(ty)));
+                    }
+                }
+                let bindings = inputs.iter().map(|(name, arg)| (*name, arg)).collect::<Vec<_>>();
                 let constrained = inferred.lower.iter().map(|bounds| !bounds.is_empty()).collect::<Vec<_>>();
                 let throws = function.exceptions.iter().map(|t| t.ty.clone()).collect::<Vec<_>>();
-                for (expected, actual) in constraints(index, function) {
+                for (expected, actual) in constraints(index, function, &bindings) {
+                    // A nested explicit lambda parameter may supply a further
+                    // lower bound even if a sibling argument already supplied one.
+                    if matches!(expected, Type::Class { .. } | Type::Array(_))
+                        && expected.uses_type_variables() && !actual.uses_type_variables()
+                        && !self.infer_from(source, &method.parameters, &mut inferred, &expected, &actual)?
+                    {
+                        return Ok(None);
+                    }
                     let exception = throws.contains(&expected);
                     let Type::Variable(name) = expected else { continue };
                     let Some(position) = method.parameters.iter().position(|p| p.name == name) else {
@@ -763,7 +918,73 @@ impl Resolver<'_, '_> {
                 }
             }
         }
+        if inferred.upper.iter().any(|bounds| !bounds.is_empty()) {
+            let equalities = self.upper_equalities(
+                source,
+                &method.parameters,
+                inferred.upper.iter().map(|bounds| bounds.iter()),
+            )?;
+            for (index, equal) in equalities.into_iter().enumerate() {
+                for ty in equal {
+                    if !inferred.lower[index].contains(&ty) {
+                        inferred.lower[index].push(ty.clone());
+                    }
+                    if !inferred.upper[index].contains(&ty) {
+                        inferred.upper[index].push(ty);
+                    }
+                }
+            }
+        }
         inherit_lower_bounds(&method.parameters, &mut inferred.lower);
+        // Incorporate dependent bounds before defaulting an unconstrained
+        // variable. For G <: X <: F<X, Y>, the F supertype of G supplies Y.
+        // Process each parameter once, including those first constrained by a
+        // later parameter. Recursively projecting the results can diverge.
+        let mut incorporated = vec![false; method.parameters.len()];
+        loop {
+            let mut changed = false;
+            for (position, parameter) in method.parameters.iter().enumerate() {
+                if incorporated[position] || inferred.lower[position].is_empty() {
+                    continue;
+                }
+                incorporated[position] = true;
+                for bound in &parameter.bounds {
+                    let Type::Class { arguments, .. } = bound else { continue };
+                    // C <: T <: A<T> and C extends B implements A<B> forces
+                    // T to B even though we already have C as a lower bound.
+                    let invariant_self = arguments.iter().any(|arg| {
+                        matches!(arg, Argument::Exact(Type::Variable(name)) if *name == parameter.name)
+                    });
+                    if !invariant_self && !method.parameters.iter().enumerate().any(|(i, p)| {
+                        inferred.lower[i].is_empty() && bound.mentions_variable(&p.name)
+                    }) {
+                        continue;
+                    }
+                    let mut projected = ArgumentBounds {
+                        lower: vec![Vec::new(); method.parameters.len()],
+                        upper: vec![Vec::new(); method.parameters.len()],
+                    };
+                    for actual in &inferred.lower[position] {
+                        self.infer_from(source, &method.parameters, &mut projected, bound, actual)?;
+                    }
+                    for (i, values) in projected.lower.into_iter().enumerate() {
+                        let slot = &mut inferred.lower[i];
+                        if slot.is_empty() || (i == position && invariant_self) {
+                            for value in values {
+                                if !slot.contains(&value) {
+                                    slot.push(value);
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+            inherit_lower_bounds(&method.parameters, &mut inferred.lower);
+        }
         Ok(Some(inferred))
     }
 
@@ -873,7 +1094,7 @@ impl Resolver<'_, '_> {
         source: usize,
         left: &Type,
         right: &Type,
-        expanding: &mut Vec<(Type, Type)>,
+        expanding: &mut Vec<(super::Class, Type, Type)>,
     ) -> anyhow::Result<Type> {
         use super::Class;
 
@@ -920,11 +1141,20 @@ impl Resolver<'_, '_> {
         let right = projected(right)?;
         // JLS 4.10.4 intersects erased supertypes first. Different type
         // arguments on a common parent require a containing parameterization.
-        let mut common = Vec::new();
-        for (parent, mut args) in projected(left)? {
-            let Some((_, others)) = right.iter().find(|(class, _)| *class == parent) else {
-                continue;
-            };
+        // Eliminate non-minimal erased candidates *before* descending
+        // into arguments. For A<T> extends I<A<A<T>>> projecting the
+        // redundant I on every descent otherwise grows the type forever.
+        let mut common = projected(left)?;
+        common.retain(|(parent, _)| right.iter().any(|(other, _)| other == parent));
+        let candidates = common.iter().map(|(class, _)| *class).collect::<Vec<_>>();
+        common.retain(|(parent, _)| !candidates.iter().any(|other| {
+            other != parent && (self.is_subclass(*other, *parent)
+                || self.binary_name(*parent) == "java.lang.Object")
+        }));
+        for (parent, args) in &mut common {
+            let parent = *parent;
+            let (_, others) = right.iter().find(|(class, _)| *class == parent)
+                .expect("common erased supertype");
             if args.len() != others.len() {
                 args.clear();
             }
@@ -945,10 +1175,10 @@ impl Resolver<'_, '_> {
                     }
                     (Argument::Exact(a) | Argument::Extends(a),
                      Argument::Exact(b) | Argument::Extends(b))
-                        if !expanding.iter().any(|(x, y)| x == a && y == b) => {
+                        if !expanding.iter().any(|(class, x, y)| *class == parent && x == a && y == b) => {
                         // Recursive projections such as Integer and Long
                         // both implementing Comparable<Self> end in <?>.
-                        expanding.push((a.clone(), b.clone()));
+                        expanding.push((parent, a.clone(), b.clone()));
                         let upper = if self.generic_bound(source, a, b)? {
                             b.clone()
                         } else if self.generic_bound(source, b, a)? {
@@ -966,25 +1196,14 @@ impl Resolver<'_, '_> {
                     _ => Argument::Any,
                 };
             }
-            common.push((parent, args));
         }
-        let mut minimal: Vec<_> = common
-            .iter()
-            .filter(|(parent, _)| {
-                !common.iter().any(|(other, _)| {
-                    other != parent
-                        && (self.is_subclass(*other, *parent)
-                            || self.binary_name(*parent) == "java.lang.Object")
-                })
-            })
-            .collect();
-        minimal.sort_by_key(|(class, _)| self.is_interface_class(*class));
-        let mut bounds: Vec<_> = minimal
+        common.sort_by_key(|(class, _)| self.is_interface_class(*class));
+        let mut bounds: Vec<_> = common
             .into_iter()
             .map(|(class, arguments)| Type::Class {
                 owner: None,
-                name: self.binary_name(*class).replace('.', "/"),
-                arguments: arguments.clone(),
+                name: self.binary_name(class).replace('.', "/"),
+                arguments,
             })
             .collect();
         if bounds.len() > 1 {
@@ -1156,14 +1375,31 @@ impl Resolver<'_, '_> {
             }
         }
         let bounds = &parameters[index].bounds;
-        if bounds.len() > 1 && !bounds.iter().any(Type::uses_type_variables) {
-            return Some(Type::Intersection(bounds.clone()));
+        if bounds.is_empty() {
+            return Some(Type::class("java/lang/Object"));
         }
-        match bounds.first() {
-            Some(ty) if !ty.uses_type_variables() => Some(ty.clone()),
-            Some(Type::Class { name, .. }) => Some(Type::class(name)),
-            None => Some(Type::class("java/lang/Object")),
-            _ => None,
+        if let [bound] = bounds.as_slice()
+            && !bound.uses_type_variables()
+        {
+            return Some(bound.clone());
+        }
+        // Retain every bound even if a recursive component cannot yet be
+        // substituted. In Object & Comparable<? super T>, Object alone does
+        // not satisfy the Comparable bound when null supplies no lower bound.
+        let known = parameters.iter().zip(solutions)
+            .filter_map(|(p, ty)| Some((p.name.as_str(), Argument::Exact(ty.clone()?))))
+            .collect::<Vec<_>>();
+        let bindings = known.iter().map(|(name, ty)| (*name, ty)).collect::<Vec<_>>();
+        let mut resolved = bounds.iter().map(|bound| {
+            bound.substitute(&bindings).or_else(|| match bound {
+                Type::Class { name, .. } => Some(Type::class(name)),
+                _ => None,
+            })
+        }).collect::<Option<Vec<_>>>()?;
+        if resolved.len() == 1 {
+            resolved.pop()
+        } else {
+            Some(Type::Intersection(resolved))
         }
     }
 }

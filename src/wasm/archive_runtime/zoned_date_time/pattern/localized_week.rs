@@ -20,8 +20,11 @@ pub(super) fn number(
     let value = if flags & DATE != 0 {
         rule.calendar_value(kind(flags), field, day)
     } else if matches!(field, W::Day) {
-        remaining_value(&remaining.chrono, ChronoField::DayOfWeek)
-            .map(|d| (d - rule.first_day).rem_euclid(7) + 1)
+        let weekday = remaining_value(&remaining.chrono, ChronoField::DayOfWeek);
+        if let Some(d) = weekday {
+            range("DayOfWeek", d, 1, 7).map_err(|e| (e.cause.unwrap_or_default(), false))?;
+        }
+        weekday.map(|d| (d - rule.first_day).rem_euclid(7) + 1)
     } else {
         remaining
             .week
@@ -203,6 +206,7 @@ impl Input {
         let Some(weekday) = p.weekday else {
             return Ok(None);
         };
+        range("DayOfWeek", weekday, 1, 7)?;
         let dow = (weekday - rule.first_day).rem_euclid(7) + 1;
         let first = |y, m| {
             if p.calendar == 0 {

@@ -522,6 +522,13 @@ fn parse(text: &str) -> std::result::Result<Uri<'_>, SyntaxError> {
 fn validate_authority(text: &str, offset: usize) -> std::result::Result<(), SyntaxError> {
     const REASON: &str = "Illegal character in authority";
     let permitted = |byte| broad(byte) && byte != b'?';
+    // Only the host may contain a bracketed IPv6 literal. In particular,
+    // a raw '%' in user info must never be treated as a scope delimiter.
+    if let Some((user, _)) = text.split_once('@')
+        && user.contains(['[', ']'])
+    {
+        validate(user, offset, "Illegal character in user info", path_char)?;
+    }
     if let Some(start) = text.find('[') {
         let end = text[start..]
             .find(']')
@@ -539,6 +546,13 @@ fn validate_authority(text: &str, offset: usize) -> std::result::Result<(), Synt
     }
 }
 
+fn escape_byte(bytes: &[u8]) -> Option<u8> {
+    let [high, low, ..] = bytes else { return None };
+    let high = char::from(*high).to_digit(16)?;
+    let low = char::from(*low).to_digit(16)?;
+    Some(((high << 4) | low) as u8)
+}
+
 fn validate(
     text: &str,
     start: usize,
@@ -547,11 +561,7 @@ fn validate(
 ) -> std::result::Result<(), SyntaxError> {
     for (index, ch) in text.char_indices() {
         if ch == '%' {
-            if !text
-                .as_bytes()
-                .get(index + 1..index + 3)
-                .is_some_and(|bytes| bytes.iter().all(u8::is_ascii_hexdigit))
-            {
+            if escape_byte(&text.as_bytes()[index + 1..]).is_none() {
                 return Err(("Malformed escape pair", start + index));
             }
         } else if ch.is_ascii() && !permitted(ch as u8)
@@ -697,14 +707,11 @@ fn decode(text: &str, preserve_brackets: bool) -> String {
     let mut rest = text.as_bytes();
     let mut brackets = false;
     while let Some((&byte, remaining)) = rest.split_first() {
-        if byte == b'%' && !brackets {
-            let upper = char::from(remaining[0])
-                .to_digit(16)
-                .expect("validated escape");
-            let lower = char::from(remaining[1])
-                .to_digit(16)
-                .expect("validated escape");
-            result.push((upper * 16 + lower) as u8);
+        if byte == b'%'
+            && !brackets
+            && let Some(value) = escape_byte(remaining)
+        {
+            result.push(value);
             rest = &remaining[2..];
         } else {
             if preserve_brackets && byte == b'[' {

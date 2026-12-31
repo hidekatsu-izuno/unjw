@@ -6,16 +6,18 @@ use crate::java::{
 };
 use anyhow::Result;
 
-use super::super::super::classfile::{Body, Member};
-use super::{BodyEmitter, Code, Value};
+use super::super::super::classfile::{Body, Member, MemberAnnotations};
+use super::{BodyEmitter, Code, TypeAnnotations, Value};
 
 impl BodyEmitter<'_, '_, '_> {
     pub(super) fn emit_function_object(
         &mut self,
+        (start, reference): (usize, bool),
         target_type: &InvocationValue,
         function: &FunctionalMethod,
         captures: (&str, u16, Code),
         body: Body,
+        type_uses: TypeAnnotations,
     ) -> Result<Value> {
         let (capture_type, capture_slots, mut code) = captures;
         let mut methods = self.class.closure_methods.borrow_mut();
@@ -32,7 +34,10 @@ impl BodyEmitter<'_, '_, '_> {
             PRIVATE
         };
         methods.push(Member {
-            annotations: Default::default(),
+            annotations: MemberAnnotations {
+                type_uses,
+                ..Default::default()
+            },
             exceptions: Vec::new(),
             access: visibility | STATIC | SYNTHETIC,
             name: name.clone(),
@@ -60,6 +65,14 @@ impl BodyEmitter<'_, '_, '_> {
             } else {
                 FLAG_BRIDGES
             };
+        if let Some(trace) = self.class.trace && trace.borrow().options.lambdas {
+            let kind = if reference { "method reference" } else { "lambda expression" };
+            let mut note = format!("Translating {kind}\n  alternate metafactory = {}", flags != 0);
+            if !reference {
+                note.push_str(&format!("\n  synthetic method = {name}{descriptor}"));
+            }
+            trace.borrow_mut().notes.insert((self.class.source, start), note);
+        }
         let bootstrap = if flags == 0 {
             self.pool.member(10, "java/lang/invoke/LambdaMetafactory", "metafactory",
                 "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;")?

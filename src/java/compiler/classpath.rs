@@ -288,6 +288,17 @@ impl BinaryType {
                     )
                     .or_else(|| {
                         match (class.name, method.name.as_str(), method.descriptor.as_str()) {
+                            ("java/lang/Class", "getConstructor" | "getDeclaredConstructor",
+                                "([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;") => {
+                                Some("([Ljava/lang/Class<*>;)Ljava/lang/reflect/Constructor<TE;>;")
+                            }
+                            ("java/lang/reflect/Constructor", "newInstance",
+                                "([Ljava/lang/Object;)Ljava/lang/Object;") => {
+                                Some("([Ljava/lang/Object;)TT;")
+                            }
+                            ("java/lang/Class", "cast", "(Ljava/lang/Object;)Ljava/lang/Object;") => {
+                                Some("(Ljava/lang/Object;)TE;")
+                            }
                             ("java/lang/Comparable", "compareTo", "(Ljava/lang/Object;)I") => {
                                 Some("(TE;)I")
                             }
@@ -304,6 +315,15 @@ impl BinaryType {
                         }
                     })
                     .and_then(signature::method);
+                    let access = match (class.name, method.name.as_str()) {
+                        ("java/lang/Class", "getConstructor" | "getDeclaredConstructor"
+                            | "getMethod" | "getDeclaredMethod")
+                        | ("java/lang/reflect/Constructor", "newInstance")
+                        | ("java/lang/reflect/Method", "invoke") => {
+                            access | crate::java::classfile::VARARGS
+                        }
+                        _ => access,
+                    };
                     BinaryMethod {
                         deprecated: false,
                         exceptions: crate::wasm::platform_method_exceptions(
@@ -367,7 +387,60 @@ impl ClassPath {
                     .push(TypeEntry::Platform(class, OnceLock::new()));
             }
         }
+        // The compiler also sees the JFR API when the runtime has no recorder.
+        if release >= 11 {
+            let internal = "jdk.internal.event.Event";
+            if release >= 12 {
+                class_path.register_event("java.base", internal, "java.lang.Object");
+            }
+            let parent = if release >= 12 { internal } else { "java.lang.Object" };
+            class_path.register_event("jdk.jfr", "jdk.jfr.Event", parent);
+        }
         class_path
+    }
+
+    fn register_event(&mut self, module: &str, name: &str, parent: &str) {
+        use crate::java::classfile::{ABSTRACT, PROTECTED, PUBLIC};
+
+        let access = if module == "jdk.jfr" { PUBLIC | FINAL } else { PUBLIC };
+        let methods = [
+            (PROTECTED, "<init>", "()V"),
+            (access, "begin", "()V"),
+            (access, "end", "()V"),
+            (access, "commit", "()V"),
+            (access, "isEnabled", "()Z"),
+            (access, "shouldCommit", "()Z"),
+            (access, "set", "(ILjava/lang/Object;)V"),
+        ]
+        .into_iter()
+        .map(|(access, method, descriptor)| BinaryMethod {
+            deprecated: false,
+            name: method.into(),
+            descriptor: descriptor.into(),
+            access,
+            generic: false,
+            signature: None,
+            exceptions: vec![],
+        })
+        .collect();
+        self.register(
+            Some(name.into()),
+            BinaryType {
+                name: name.into(),
+                module: module.into(),
+                application_fallback: false,
+                access: PUBLIC | ABSTRACT,
+                owner: None,
+                super_class: Some(parent.into()),
+                interfaces: vec![],
+                fields: vec![],
+                methods,
+                record: None,
+                permitted_subclasses: None,
+                signature: None,
+                annotation: None,
+            },
+        );
     }
 
     pub fn has_module(&self, name: &str) -> bool {

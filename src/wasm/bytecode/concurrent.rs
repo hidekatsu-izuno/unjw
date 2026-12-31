@@ -1230,6 +1230,10 @@ impl Method {
             method.flags()
         } else if let Op::AtomicReferenceArray(method) = operation {
             method.flags()
+        } else if class == Completable && descriptor.ends_with(")Ljava/util/concurrent/CompletionStage;")
+            && matches!(operation, Op::Stage(_) | Op::Pair(_))
+        {
+            PUBLIC | crate::java::classfile::BRIDGE | crate::java::classfile::SYNTHETIC
         } else if matches!(operation, Op::Aggregate(_)) {
             PUBLIC | STATIC | crate::java::classfile::VARARGS
         } else if matches!(

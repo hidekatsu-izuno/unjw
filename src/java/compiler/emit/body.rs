@@ -100,6 +100,7 @@ struct Local {
     rethrow: Option<Vec<exceptions::ThrowEffect>>,
     usage: Rc<Cell<LocalUse>>,
     type_annotations: Option<LocalTypeAnnotations>,
+    debug_start: Option<(usize, bool)>,
 }
 
 #[derive(Clone)]
@@ -129,6 +130,7 @@ impl Local {
             rethrow: None,
             usage: Rc::default(),
             type_annotations: None,
+            debug_start: None,
         }
     }
 }
@@ -187,6 +189,7 @@ pub(super) struct BodyEmitter<'a, 'class, 'tree> {
     pool: &'a mut Pool,
     static_context: bool,
     receiver_slot: bool,
+    return_position: Option<usize>,
     declaration_scope: TypeScope<'a>,
     initializer_position: Option<usize>,
     result: &'a str,
@@ -242,6 +245,7 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
             pool,
             static_context: scope.static_context,
             receiver_slot: !scope.static_context,
+            return_position: None,
             declaration_scope: scope,
             initializer_position: None,
             result,
@@ -285,6 +289,7 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
                 scope,
             )?;
         }
+        emitter.mark_debug_parameters();
         ensure!(
             emitter.next_slot <= 255,
             "method parameters exceed 255 slots"
@@ -322,6 +327,15 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
         site: CodeTypeUse<'s>,
         dimensions: impl Iterator<Item = &'s [Annotation]> + Clone,
     ) -> Result<TypeAnnotations> {
+        self.code_type_annotations_with_varargs(site, dimensions, None)
+    }
+
+    fn code_type_annotations_with_varargs<'s>(
+        &self,
+        site: CodeTypeUse<'s>,
+        dimensions: impl Iterator<Item = &'s [Annotation]> + Clone,
+        varargs: Option<&'s crate::java::compiler::syntax::Varargs>,
+    ) -> Result<TypeAnnotations> {
         let constant = |name: &str| {
             if let Some(local) = self.locals.get(name) {
                 return Some(local.constant.clone());
@@ -333,7 +347,7 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
                 .then(|| scope.constants.get(name).cloned())
         };
         self.class
-            .code_type_annotations(site, dimensions, self.type_scope(), &constant)
+            .code_type_annotations(site, dimensions, varargs, self.type_scope(), &constant)
     }
 
     fn expression_type_annotations(
@@ -417,11 +431,31 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
 
     fn add_named_local(&mut self, name: &Name, descriptor: String, is_final: bool) -> Result<u16> {
         let slot = self.add_local(&name.text, descriptor, is_final)?;
-        self.locals.get_mut(&name.text).unwrap().variable = Some(captures::VariableId {
+        let local = self.locals.get_mut(&name.text).unwrap();
+        if self.class.debug.is_some_and(|debug| debug.variables) {
+            local.debug_start = Some((self.code.position(), false));
+        }
+        local.variable = Some(captures::VariableId {
             source: self.class.source,
             position: name.span.start,
         });
         Ok(slot)
+    }
+
+    fn mark_debug_parameters(&mut self) {
+        if self.class.debug.is_some_and(|debug| debug.variables) {
+            for local in self.locals.values_mut() {
+                if local.debug_start.is_some() {
+                    local.debug_start = Some((0, true));
+                }
+            }
+        }
+    }
+
+    fn mark_line(&mut self, pc: usize, offset: usize) {
+        if let Some(line) = self.class.debug.and_then(|debug| debug.line(offset)) {
+            self.code.mark_line(pc, line);
+        }
     }
 
     pub(super) fn add_hidden_parameters(&mut self, parameters: &[(&str, &str)]) -> Result<()> {
@@ -561,6 +595,7 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
                     expression,
                 } => {
                     self.initializer_position = Some(*position);
+                    self.mark_line(self.code.position(), *position);
                     self.append_assignment_expression(
                         *expression,
                         expression.root,
@@ -625,6 +660,14 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
         parameters: &[Parameter],
     ) -> Result<Option<String>> {
         let mut statements: &[StmtId] = &[];
+        if self.class.debug.is_some() {
+            let position = tree.map_or_else(
+                || self.class.resolver.source_declaration(self.class.owner).span.start,
+                |tree| tree.get(tree.root).span.start,
+            );
+            self.mark_line(0, position);
+            self.return_position = tree.map(|tree| tree.get(tree.root).span.end.saturating_sub(1));
+        }
         if let Some(tree) = tree {
             let StmtKind::Block(body) = &tree.get(tree.root).kind else {
                 bail!("expected a constructor block");
@@ -866,6 +909,14 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
         use super::ranges::{BLOCK, STATEMENT};
         let start = self.code.position();
         self.statement_inner(tree, id)?;
+        if self.class.debug.is_some() {
+            let node = tree.statement(id);
+            if matches!(node.kind, StmtKind::Block(_)) {
+                self.return_position = Some(node.span.end.saturating_sub(1));
+            } else if start < self.code.position() {
+                self.mark_line(start, node.span.start);
+            }
+        }
         if self.class.positions.is_some() {
             let node = tree.statement(id);
             let kind = if matches!(node.kind, StmtKind::Block(_)) { BLOCK } else { STATEMENT };
@@ -972,9 +1023,18 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
 
     fn close_local_scopes(&mut self, range: std::ops::Range<usize>) {
         for name in self.scope.drain(range) {
-            if let Some(local) = self.locals.remove(&name)
-                && let Some(annotations) = local.type_annotations
-            {
+            let Some(local) = self.locals.remove(&name) else {
+                continue;
+            };
+            if let Some((start, assigned)) = local.debug_start {
+                let signature = local.generic_type.as_ref()
+                    .filter(|ty| ty.requires_signature() && ty.is_denotable())
+                    .map(GenericType::signature);
+                self.code.debug_variable(
+                    start, local.slot, assigned, name, local.descriptor, signature,
+                );
+            }
+            if let Some(annotations) = local.type_annotations {
                 self.code.add_annotated_local(
                     annotations.start,
                     local.slot,
@@ -1169,6 +1229,12 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
             );
             return Ok((value.descriptor, value.generic_type));
         }
+        if let ExprKind::Switch { selector, arms } = &get.expression(id).kind {
+            // Infer the result where the yield occurs, while the locals
+            // introduced by the rule are still in scope.
+            self.switch(tree, *selector, arms, Some(("", None)))?;
+            return self.flow.inferred_switch.take().context("switch has no result");
+        }
         if control::branching_expression(get, id) {
             self.emit_boolean(get, id)?;
             return Ok(("Z".into(), None));
@@ -1183,7 +1249,7 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
     }
 
     fn expression_statement(&mut self, get: &dyn BodySyntax, id: ExprId) -> Result<()> {
-        let value = self.expression(get, id)?;
+        let (value, _) = self.expression_context(get, id, None, Some("V"))?;
         self.code.append(value.code)?;
         discard(&mut self.code, &value.descriptor)
     }
@@ -1282,9 +1348,18 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
                 self.result == "V",
                 "method can complete without returning a value"
             );
+            if let Some(position) = self.return_position {
+                self.mark_line(self.code.position(), position);
+            }
             self.code.op(&[0xb1], 0, 0)?;
         }
         self.close_local_scopes(0..self.scope.len());
+        if self.receiver_slot && self.class.debug.is_some_and(|debug| debug.variables) {
+            let ty = self.class.resolver.source_class_type(self.class.owner);
+            self.code.debug_variable(
+                0, 0, true, "this".into(), format!("L{};", self.class.name), Some(ty.signature()),
+            );
+        }
         let frames = self.flow.finish(&mut self.code)?;
         if let Some(mut prologue) = prologue {
             self.code.add_frames(frames);
@@ -1380,10 +1455,16 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
         code.op(&[0x57], 1, 0)
     }
 
-    fn lexical_receiver(&self, required: Class) -> Option<crate::java::compiler::enter::TypeId> {
+    fn lexical_receiver(&self, qualifier: Class) -> Option<TypeId> {
         let mut candidate = Class::Source(self.class.owner);
         while let Class::Source(id) = candidate {
-            if self.class.resolver.is_subclass(candidate, required) {
+            // Simple-name lookup already identified the lexical class. A
+            // subclass nested in it does not inherit its private members.
+            // Only a binary qualifier (e.g. Object) needs a subtype search.
+            if candidate == qualifier
+                || matches!(qualifier, Class::Binary(_))
+                    && self.class.resolver.is_subclass(candidate, qualifier)
+            {
                 return Some(id);
             }
             candidate = self.class.resolver.constructor_outer(candidate)?;
@@ -1504,7 +1585,7 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
         ensure!(
             self.class
                 .resolver
-                .generic_assignment(self.class.source, actual, target)?,
+                .scoped_generic_assignment(self.class.owner, self.type_scope().parameters, actual, target)?,
             "incompatible generic assignment from {} to {}",
             actual.signature(),
             target.signature()
@@ -1571,16 +1652,6 @@ impl<'a, 'class, 'tree> BodyEmitter<'a, 'class, 'tree> {
                 .is_none()
             && resolver.intersection_widens(source, value.generic_type.as_ref(), target)
     }
-}
-
-fn final_modifier(modifiers: &[VariableModifier]) -> Result<bool> {
-    ensure!(
-        modifiers
-            .iter()
-            .all(|modifier| matches!(modifier, VariableModifier::Final(_))),
-        "unsupported variable annotation"
-    );
-    has_final_modifier(modifiers)
 }
 
 fn has_final_modifier(modifiers: &[VariableModifier]) -> Result<bool> {

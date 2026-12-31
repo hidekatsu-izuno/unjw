@@ -13,7 +13,7 @@ public class DecimalRoundingProbe {
         for (RoundingMode mode : RoundingMode.values()) {
             format.setRoundingMode(mode);
             System.out.println(format.getRoundingMode());
-            for (double v : new double[]{1.25, -1.25, 1.29, -1.21, 0.1, 0.0, -0.0}) {
+            for (double v : new double[]{1.25, -1.25, 1.29, -1.21, 0.1, -0.1, 0.3, -0.3, 0.0, -0.0}) {
                 try {
                     System.out.println(format.format(v));
                 } catch (ArithmeticException error) {

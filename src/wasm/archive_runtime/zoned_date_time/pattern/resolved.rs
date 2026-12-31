@@ -323,7 +323,7 @@ impl Resolved {
             calendar: self.calendar,
             zone: self.zone.clone(),
             later_offset: self.later_offset,
-            offset: self.offset,
+            offset: self.get(Field::OffsetSeconds, release),
             ..Parsed::default()
         };
         if let Some(epoch) = self.date {
@@ -363,6 +363,15 @@ impl Resolved {
         region: Option<&str>,
         release: i32,
     ) -> Option<Self> {
+        use crate::wasm::archive_runtime::local_date::{MAX_DAY, MIN_DAY};
+
+        // A user-defined ChronoLocalDate can supply arbitrary longs. Check the
+        // clock and epoch day before resolve_instant converts them to seconds.
+        if (date != ABSENT && !(MIN_DAY..=MAX_DAY).contains(&date))
+            || (time != ABSENT && !(0..chrono::NANOS_PER_DAY).contains(&time))
+        {
+            return None;
+        }
         let mut result = self.clone();
         if let Some(id) = region {
             if self.zone_id().is_some_and(|old| old != id) {
@@ -385,7 +394,8 @@ impl Resolved {
     pub fn get(&self, field: Field, release: i32) -> Option<i64> {
         match field {
             Field::InstantSeconds => self.instant.or_else(|| remaining_value(&self.remaining.chrono, field)),
-            Field::OffsetSeconds => self.offset.map(i64::from),
+            Field::OffsetSeconds => remaining_value(&self.remaining.chrono, field)
+                .or_else(|| self.offset.map(i64::from)),
             _ => self
                 .remaining
                 .chrono
@@ -453,8 +463,8 @@ impl Parsed {
                 (AmPmOfDay, self.am_pm),
                 (MinuteOfHour, self.minute),
                 (SecondOfMinute, self.second),
-                (NanoOfSecond, self.nanos.map(i64::from)),
-                (OffsetSeconds, self.offset.map(i64::from)),
+                (NanoOfSecond, self.nanos),
+                (OffsetSeconds, self.offset),
             ]
             .into_iter()
             .filter_map(|(f, v)| Some((f, v?))),
@@ -499,7 +509,7 @@ impl Parsed {
         }
         let offset = match &self.zone {
             Some(zone) => zone.offset(instant),
-            None => self.offset.unwrap(),
+            None => self.offset.unwrap() as i32,
         };
         if !(-MAX_OFFSET..=MAX_OFFSET).contains(&offset) {
             return Err(ParseError::invalid("Zone offset not in valid range: -18:00 to +18:00"));
@@ -508,7 +518,6 @@ impl Parsed {
         for (field, value) in [
             (Field::EpochDay, local.div_euclid(DAY_SECONDS)),
             (Field::SecondOfDay, local.rem_euclid(DAY_SECONDS)),
-            (Field::OffsetSeconds, i64::from(offset)),
         ] {
             self.capture(field, value, 0).map_err(|_| {
                 ParseError::invalid(format!(
@@ -517,7 +526,7 @@ impl Parsed {
                 ))
             })?;
         }
-        Ok(())
+        set_hour(&mut self.offset, i64::from(offset), "OffsetSeconds", "InstantSeconds")
     }
 
     pub(super) fn resolve(
@@ -600,7 +609,7 @@ impl Parsed {
         if time.is_none() {
             // Partial seconds imply fractional fields, even without a clock.
             if self.second.is_some() || instant.is_some() {
-                let nanos = i64::from(*self.nanos.get_or_insert(0));
+                let nanos = *self.nanos.get_or_insert(0);
                 remaining.extend([
                     (Field::MicroOfSecond, nanos / 1_000),
                     (Field::MilliOfSecond, nanos / 1_000_000),
@@ -613,11 +622,17 @@ impl Parsed {
                     (Field::AmPmOfDay, self.am_pm),
                     (Field::MinuteOfHour, self.minute),
                     (Field::SecondOfMinute, self.second),
-                    (Field::NanoOfSecond, self.nanos.map(i64::from)),
+                    (Field::NanoOfSecond, self.nanos),
                 ]
                 .into_iter()
                 .filter_map(|(field, value)| Some((field, value?))),
             );
+        }
+        // ZoneOffset uses Long.intValue(), but getLong and numeric printers
+        // must still see the exact input, including a nonzero upper word.
+        let offset = self.offset.map(|n| n as i32);
+        if let Some(raw) = self.offset && i32::try_from(raw).is_err() {
+            remaining.push((Field::OffsetSeconds, raw));
         }
         let mut result = Resolved {
             parsed_chronology: self.parsed_chronology,
@@ -628,7 +643,7 @@ impl Parsed {
             date,
             time,
             instant,
-            offset: self.offset,
+            offset,
             later_offset: self.later_offset,
             zone: self.zone,
             remaining: Remaining {
@@ -642,7 +657,7 @@ impl Parsed {
             custom: self.custom,
         };
         if result.local_seconds().is_some()
-            && self.offset.is_some_and(|offset| offset.abs() > MAX_OFFSET)
+            && offset.is_some_and(|offset| !(-MAX_OFFSET..=MAX_OFFSET).contains(&offset))
         {
             return Err(ParseError::invalid(
                 "Zone offset not in valid range: -18:00 to +18:00",
@@ -662,34 +677,41 @@ impl Parsed {
         use Field::{MicroOfSecond, MilliOfSecond};
         let micro = self.unresolved(MicroOfSecond);
         let milli = self.unresolved(MilliOfSecond);
+        if style != Resolver::Lenient && let Some(nanos) = self.nanos {
+            range("NanoOfSecond", nanos, 0, NANOS_PER_SECOND - 1)?;
+        }
         if micro.is_none() && milli.is_none() {
             return Ok(());
         }
         self.remaining
             .retain(|&(f, _)| !matches!(f, MicroOfSecond | MilliOfSecond));
-        let mut nanos = self.nanos.map(i64::from);
-        for (field, value, scale) in [
-            (MicroOfSecond, micro, 1_000),
-            (MilliOfSecond, milli, 1_000_000),
-        ] {
-            if let Some(value) = value {
-                if style != Resolver::Lenient {
-                    range(field.label(), value, 0, (NANOS_PER_SECOND / scale) - 1)?;
-                }
-                let merged = value
-                    .wrapping_mul(scale)
-                    .wrapping_add(nanos.unwrap_or(0) % scale);
-                if self.nanos.is_none() && field == MilliOfSecond && micro.is_some() {
-                    let mut prior = micro;
-                    set_hour(&mut prior, merged / 1_000, "MicroOfSecond", "MilliOfSecond")?;
-                } else {
-                    set_hour(&mut nanos, merged, "NanoOfSecond", field.label())?;
+        if let Some(nanos) = self.nanos {
+            // When nanos were supplied, the coarser units must agree with them.
+            for (field, value, scale) in [
+                (MicroOfSecond, micro, 1_000),
+                (MilliOfSecond, milli, 1_000_000),
+            ] {
+                if let Some(value) = value {
+                    if style != Resolver::Lenient {
+                        range(field.label(), value, 0, NANOS_PER_SECOND / scale - 1)?;
+                    }
+                    let merged = value.wrapping_mul(scale).wrapping_add(nanos % scale);
+                    set_hour(&mut self.nanos, merged, "NanoOfSecond", field.label())?;
                 }
             }
+        } else {
+            // Without nanos, Parsed converts to nanos with Java long arithmetic
+            // and checks the resulting field rather than the original unit.
+            let mut micros = micro;
+            if let Some(ms) = milli {
+                let us = ms.wrapping_mul(1_000).wrapping_add(micro.unwrap_or(0) % 1_000);
+                set_hour(&mut micros, us, "MicroOfSecond", "MilliOfSecond")?;
+            }
+            self.nanos = micros.map(|us| us.wrapping_mul(1_000));
+            if style != Resolver::Lenient && let Some(nanos) = self.nanos {
+                range("NanoOfSecond", nanos, 0, NANOS_PER_SECOND - 1)?;
+            }
         }
-        self.nanos = Some(
-            i32::try_from(nanos.unwrap()).map_err(|_| ParseError::invalid("integer overflow"))?,
-        );
         Ok(())
     }
 
@@ -714,9 +736,7 @@ impl Parsed {
             let fraction = value % units_per_second;
             match field {
                 NanoOfDay => {
-                    let mut nanos = self.nanos.map(i64::from);
-                    set_hour(&mut nanos, fraction, "NanoOfSecond", field.label())?;
-                    self.nanos = nanos.map(|n| n as i32);
+                    set_hour(&mut self.nanos, fraction, "NanoOfSecond", field.label())?;
                 }
                 MicroOfDay | MilliOfDay => {
                     let target = if field == MicroOfDay {
@@ -781,7 +801,7 @@ impl Parsed {
         };
         let year = if bce {
             1i64.checked_sub(value)
-                .ok_or_else(|| ParseError::invalid("long overflow"))?
+                .ok_or_else(ParseError::overflow)?
         } else {
             value
         };
@@ -828,7 +848,7 @@ impl Parsed {
                 weekday.div_euclid(7) * 7 + (weekday - i128::from(first + 3)).rem_euclid(7)
             };
             let epoch = i128::from(first) + (i128::from(week) - 1) * 7 + offset;
-            let epoch = i64::try_from(epoch).map_err(|_| ParseError::invalid("long overflow"))?;
+            let epoch = i64::try_from(epoch).map_err(|_| ParseError::overflow())?;
             range("EpochDay", epoch, epoch_day(-MAX_YEAR, 1, 1), epoch_day(MAX_YEAR, 12, 31))?;
             let (actual_year, actual_month, _) = civil_date(epoch);
             if week_field == AlignedWeekOfMonth {
@@ -900,7 +920,7 @@ impl Parsed {
                 let day = epoch_day(year, 1, 1)
                     .checked_add(n)
                     .and_then(|d| d.checked_sub(1))
-                    .ok_or_else(|| ParseError::invalid("long overflow"))?;
+                    .ok_or_else(ParseError::overflow)?;
                 range(
                     "EpochDay",
                     day,
@@ -991,7 +1011,7 @@ impl Parsed {
             let hour_of_day = |hour| {
                 half_day.checked_mul(12)
                     .and_then(|base| base.checked_add(hour))
-                    .ok_or_else(|| ParseError::invalid("long overflow"))
+                    .ok_or_else(ParseError::overflow)
             };
             if let Some(hour) = self.hour_half {
                 set_hour(
@@ -1041,24 +1061,43 @@ impl Parsed {
         Ok(())
     }
 
+    // Only trailing fields can default to zero. A gap leaves the clock unresolved.
+    pub(super) fn clock_has_gap(&self) -> bool {
+        (self.minute.is_none() && self.second.is_some())
+            || (self.second.is_none() && self.nanos.is_some())
+    }
+
     fn time(&self, resolver: Resolver) -> Result<(Option<i64>, i64), ParseError> {
         let nanos = self.nanos.unwrap_or(0);
-        let seconds = resolver.seconds(
-            self.hour.unwrap_or(0),
-            self.minute.unwrap_or(0),
-            self.second.unwrap_or(0),
-            nanos,
-        )?;
-        let resolved = self.hour.filter(|_| {
-            (self.minute.is_some() || self.second.is_none() && self.nanos.is_none())
-                && (self.second.is_some() || self.nanos.is_none())
-        });
-        if resolved.is_none() {
+        if self.hour.is_some() && self.clock_has_gap() {
             return Ok((None, 0));
         }
-        // Include the signed fraction before splitting off excess days.
-        let total = i64::try_from(i128::from(seconds) * i128::from(NANOS_PER_SECOND) + i128::from(nanos))
-            .map_err(|_| ParseError::invalid("long overflow"))?;
+        let minute = self.minute.unwrap_or(0);
+        let second = self.second.unwrap_or(0);
+        let Some(hour) = self.hour else {
+            if resolver != Resolver::Lenient {
+                resolver.seconds(self.hour.unwrap_or(0), minute, second, nanos as i32)?;
+            }
+            return Ok((None, 0));
+        };
+        let total = if resolver == Resolver::Lenient {
+            // Parsed.resolveTime checks each term, even if a later term cancels it.
+            let mut total = 0i64;
+            for (value, scale) in [
+                (hour, 3600 * NANOS_PER_SECOND),
+                (minute, 60 * NANOS_PER_SECOND),
+                (second, NANOS_PER_SECOND),
+                (nanos, 1),
+            ] {
+                total = value
+                    .checked_mul(scale)
+                    .and_then(|term| total.checked_add(term))
+                    .ok_or_else(ParseError::overflow)?;
+            }
+            total
+        } else {
+            resolver.seconds(hour, minute, second, nanos as i32)? * NANOS_PER_SECOND + nanos
+        };
         let day = DAY_SECONDS * NANOS_PER_SECOND;
         Ok((Some(total.rem_euclid(day)), total.div_euclid(day)))
     }
@@ -1079,4 +1118,27 @@ pub(super) fn set_hour(
     }
     *field = Some(value);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wasm::archive_runtime::local_date::{MAX_DAY, MIN_DAY};
+
+    #[test]
+    fn provider_fields_are_checked_before_instant_resolution() {
+        let mut parsed = Resolved::fixed_local(0, None);
+        parsed.date = None;
+        parsed.offset = Some(0);
+        let attach = |date, time| parsed.with_resolved_fields(date, time, None, 25);
+        for day in [i64::MIN + 1, MIN_DAY - 1, MAX_DAY + 1, i64::MAX] {
+            assert!(attach(day, 0).is_none());
+        }
+        for time in [-1, chrono::NANOS_PER_DAY, i64::MAX] {
+            assert!(attach(0, time).is_none());
+        }
+        assert!(attach(ABSENT, ABSENT).is_some());
+        assert!(attach(MIN_DAY, 0).is_some());
+        assert!(attach(MAX_DAY, chrono::NANOS_PER_DAY - 1).is_some());
+    }
 }

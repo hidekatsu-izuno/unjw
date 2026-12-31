@@ -1,6 +1,6 @@
 use std::{collections::HashMap, rc::Rc};
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
 use crate::java::compiler::{
     enter::TypeId,
@@ -84,17 +84,20 @@ enum BoundArgument {
 
 impl crate::java::compiler::resolve::PolyArgument for Rc<BoundArgument> {
     fn more_specific_than(&self, other: &Self) -> bool {
-        // JLS 15.12.2.5: when both descriptors accept an explicitly
-        // typed lambda, a value result is more specific than void.
-        let (BoundArgument::Lambda(left), BoundArgument::Lambda(right)) =
-            (self.as_ref(), other.as_ref())
-        else {
-            return false;
+        // JLS 15.12.2.5: prefer a value result over void for an
+        // explicitly typed lambda or an exact method reference.
+        let (left, right) = match (self.as_ref(), other.as_ref()) {
+            (BoundArgument::Lambda(a), BoundArgument::Lambda(b)) if a.explicitly_typed => {
+                (&a.function, &b.function)
+            }
+            (BoundArgument::Reference(a), BoundArgument::Reference(b)) if a.exact && b.exact => {
+                (&a.function, &b.function)
+            }
+            _ => return false,
         };
-        left.explicitly_typed
-            && left.function.formals == right.function.formals
-            && left.function.result.erasure != "V"
-            && right.function.result.erasure == "V"
+        left.formals == right.formals
+            && left.result.erasure != "V"
+            && right.result.erasure == "V"
     }
 }
 
@@ -123,7 +126,21 @@ struct BoundCall {
     unchecked: bool,
     result: InvocationValue,
     poly: bool,
+    input_independent: bool,
     arguments: Vec<Option<Rc<BoundArgument>>>,
+}
+
+impl Argument<'_> {
+    fn input_independent(&self) -> bool {
+        match self {
+            Self::Creation(new) => new.expression.diamond && new.expression.arguments.is_empty(),
+            Self::Call(call) => matches!(
+                call.standalone.as_ref(),
+                BoundArgument::Call(bound) if bound.input_independent
+            ),
+            _ => false,
+        }
+    }
 }
 
 impl BodyEmitter<'_, '_, '_> {
@@ -143,10 +160,11 @@ impl BodyEmitter<'_, '_, '_> {
         type_arguments: &[Type],
         arguments: &[ExprId],
         target_type: Option<&InvocationTypeArgument>,
-    ) -> Result<Value> {
+        call_result: Option<&str>,
+    ) -> Result<(Value, bool)> {
         let call = self.prepare_invocation(get, receiver, type_arguments, arguments)?;
         let bound = call.bind(self, target_type)?;
-        call.emit(self, &bound)
+        call.emit_with_result(self, &bound, call_result)
     }
 
     pub(in crate::java::compiler::emit::body) fn compile_conditional_invocation(
@@ -158,7 +176,26 @@ impl BodyEmitter<'_, '_, '_> {
         target: Option<&InvocationTypeArgument>,
     ) -> Result<(Value, bool)> {
         let call = self.prepare_invocation(get, receiver, type_arguments, arguments)?;
-        let standalone = call.bind(self, None)?;
+        let standalone = match call.bind(self, None) {
+            Ok(bound) => bound,
+            Err(_) if call.may_need_target() && target.is_some() => {
+                let bound = call.bind(self, target)?;
+                return Ok((call.emit(self, &bound)?, true));
+            }
+            Err(_) if call.may_need_target() && self.probing_conditional => {
+                // As for a bare lambda arm, only its reference category is
+                // known during this trial. Both arms bind in the selected
+                // target context before any code is emitted.
+                let mut code = super::super::Code::default();
+                code.op(&[0x01], 0, 1)?;
+                return Ok((Value {
+                    code,
+                    descriptor: "Ljava/lang/Object;".into(),
+                    generic_type: None,
+                }, true));
+            }
+            Err(error) => return Err(error),
+        };
         let poly = standalone.poly;
         let returns_method_type_variable = self
             .class
@@ -187,6 +224,19 @@ impl BodyEmitter<'_, '_, '_> {
             ExprKind::Name(name) => (Receiver::Implicit, &name.text),
             ExprKind::Select { receiver, field } => (self.receiver(get, *receiver)?, &field.text),
             _ => bail!("unsupported invocation target"),
+        };
+        // Arrays inherit Object methods. Preserve the original value and its
+        // array descriptor for verification and getClass() typing.
+        let receiver = match receiver {
+            Receiver::Array(value) => {
+                let object = self
+                    .class
+                    .resolver
+                    .class_from_descriptor(self.class.source, "java/lang/Object")
+                    .context("missing java.lang.Object")?;
+                Receiver::Value(object, value)
+            }
+            receiver => receiver,
         };
         let (explicit, annotations) = self.invocation_type_arguments(type_arguments, |index| {
             TypeAnnotationTarget::InvocationArgument {
@@ -376,17 +426,7 @@ impl BodyEmitter<'_, '_, '_> {
             // Such calls still have to bind in each candidate context.
             let standalone = match expression.bind(self, None) {
                 Ok(bound) => bound,
-                Err(_)
-                    if expression.explicit.is_empty()
-                        && expression.arguments.0.iter().any(|arg| {
-                            matches!(
-                                arg,
-                                Argument::Lambda(_)
-                                    | Argument::Reference(_)
-                                    | Argument::DeferredCall(_)
-                            )
-                        }) =>
-                {
+                Err(_) if expression.may_need_target() => {
                     return Ok(Argument::DeferredCall(Box::new(expression)));
                 }
                 Err(error) => return Err(error),
@@ -421,7 +461,7 @@ impl BodyEmitter<'_, '_, '_> {
             self.expression_depth -= 1;
             Ok(Argument::Reference(Box::new(reference?)))
         } else if let ExprKind::Lambda { parameters, body } = &get.expression(id).kind {
-            Ok(Argument::Lambda(Lambda::new(self, get, parameters, body)))
+            Ok(Argument::Lambda(Lambda::new(self, get, parameters, body, get.expression(id).span.start)))
         } else {
             self.expression(get, id).map(Argument::Value)
         }
@@ -504,6 +544,15 @@ impl PreparedArguments<'_> {
                         argument.bind(emitter, target, phase).ok()?,
                     ),
                     Argument::Call(call) => {
+                        // Deep chains often revisit exactly their standalone
+                        // result type while testing an enclosing candidate.
+                        let result = call.standalone.result();
+                        if emitter.class.trace.is_none()
+                            && result.generic_type.as_ref() == Some(&target.ty)
+                            && result.descriptor == target.erasure
+                        {
+                            return Some(call.standalone.clone());
+                        }
                         BoundArgument::Call(call.expression.bind(emitter, Some(target)).map_err(record).ok()?)
                     }
                     Argument::DeferredCall(call) => {
@@ -800,6 +849,19 @@ impl Creation<'_> {
 }
 
 impl Call<'_> {
+    fn may_need_target(&self) -> bool {
+        self.explicit.is_empty() && self.arguments.0.iter().any(|arg| match arg {
+            Argument::Lambda(_) | Argument::Reference(_) | Argument::DeferredCall(_) => true,
+            // A nested factory may bind on its own while still requiring
+            // the outer result type to select its type arguments.
+            Argument::Call(call) => call.standalone.is_poly(),
+            // A poly conditional may itself contain overloaded method
+            // references that cannot be selected before the outer call.
+            Argument::Conditional(conditional) => conditional.poly,
+            _ => false,
+        })
+    }
+
     fn bind(
         &self,
         emitter: &BodyEmitter<'_, '_, '_>,
@@ -845,14 +907,23 @@ impl Call<'_> {
             }
             _ => None,
         };
+        let inference = emitter.class.trace
+            .filter(|trace| trace.borrow().options.inference && self.explicit.is_empty())
+            .map(|_| crate::java::compiler::emit::trace::Inference::default());
         let types = InvocationTypes {
+            trace: inference.as_ref(),
             explicit: &self.explicit,
             arguments: &generic_arguments,
             functional_arguments: &self.arguments.functional_arguments(),
             deferred_calls: &deferred_calls,
+            input_independent: Some(&|i| self.arguments.0[i].input_independent()),
             argument_methods: &argument_methods,
-            lambda_constraints: Some(&|index, function| match &self.arguments.0[index] {
-                Argument::Lambda(lambda) => lambda.constraints(emitter, function).unwrap_or_default(),
+            reference_receiver: Some(&|index| match &self.arguments.0[index] {
+                Argument::Reference(reference) => reference.variable_receiver.clone(),
+                _ => None,
+            }),
+            lambda_constraints: Some(&|index, function, inputs| match &self.arguments.0[index] {
+                Argument::Lambda(lambda) => lambda.constraints(emitter, function, inputs).unwrap_or_default(),
                 Argument::Reference(reference) => reference.constraints(emitter, function).unwrap_or_default(),
                 _ => Vec::new(),
             }),
@@ -897,6 +968,9 @@ impl Call<'_> {
             }
         })?;
 
+        if let (Some(trace), Some(inference)) = (emitter.class.trace, inference) {
+            trace.borrow_mut().invocation(inference, &method, self.span.start, target.is_some());
+        }
         let declared = resolver.method_generic_signature(method.method)?;
         let poly = self.explicit.is_empty()
             && declared.as_ref().is_some_and(|signature| {
@@ -910,6 +984,21 @@ impl Call<'_> {
             &method,
             declared.map(|signature| signature.result),
         )?;
+        // JLS 15.12.2.6: the result is Class<? extends |T|>, where T is
+        // the compile-time receiver type, not the declaring class Object.
+        if self.name == "getClass"
+            && method.descriptor == "()Ljava/lang/Class;"
+            && resolver.binary_name(method.method.declaring_class) == "java.lang.Object"
+            && let Receiver::Value(_, value) = &self.receiver
+        {
+            use crate::java::compiler::signature::{Argument, field};
+            let erased = field(&value.descriptor).context("invalid getClass receiver type")?;
+            result.generic_type = Some(GenericType::Class {
+                owner: None,
+                name: "java/lang/Class".into(),
+                arguments: vec![Argument::Extends(erased)],
+            });
+        }
         let unchecked = if let Some(invocation) = &method.instantiation {
             resolver.unchecked_invocation(emitter.class.source, invocation, &values)?
         } else {
@@ -927,11 +1016,21 @@ impl Call<'_> {
             unchecked,
             result,
             poly,
+            input_independent: poly && self.arguments.0.iter().all(Argument::input_independent),
             arguments,
         })
     }
 
     fn emit(self, emitter: &mut BodyEmitter<'_, '_, '_>, bound: &BoundCall) -> Result<Value> {
+        self.emit_with_result(emitter, bound, None).map(|(value, _)| value)
+    }
+
+    fn emit_with_result(
+        self,
+        emitter: &mut BodyEmitter<'_, '_, '_>,
+        bound: &BoundCall,
+        call_result: Option<&str>,
+    ) -> Result<(Value, bool)> {
         if let Some(warnings) = emitter.class.deprecation
             && emitter.class.resolver.deprecated_method_use(emitter.class.owner, bound.method.method)
         {
@@ -945,14 +1044,47 @@ impl Call<'_> {
                 .push((emitter.class.source, self.span));
         }
         let arguments = self.arguments.emit(emitter, &bound.arguments)?;
-        emitter.emit_invocation(
+        let mut method = bound.method.clone();
+        let mut result = bound.result.clone();
+        // JLS 15.12.3 / JVMS 2.9.3: resolve against the declared varargs
+        // method, then emit a call site with the actual erased argument types.
+        use crate::java::classfile::{NATIVE, VARARGS};
+        let polymorphic = method.access & (NATIVE | VARARGS) == (NATIVE | VARARGS)
+            && method.descriptor.starts_with("([Ljava/lang/Object;)")
+            && matches!(
+                emitter.class.resolver.binary_name(method.method.declaring_class),
+                "java.lang.invoke.MethodHandle" | "java.lang.invoke.VarHandle"
+            );
+        if polymorphic {
+            if let Some(descriptor) = call_result {
+                result.descriptor = descriptor.into();
+            }
+            let mut descriptor = String::from("(");
+            for argument in &arguments {
+                // The null type has no JVM descriptor. A typed null keeps
+                // its explicit cast, while an untyped one uses java.lang.Void.
+                descriptor.push_str(if argument.descriptor.is_empty() {
+                    "Ljava/lang/Void;"
+                } else {
+                    &argument.descriptor
+                });
+            }
+            descriptor.push(')');
+            descriptor.push_str(&result.descriptor);
+            method.descriptor = descriptor;
+            method.phase = InvocationPhase::Strict;
+            method.instantiation = None;
+            method.argument_conversions = vec![super::InvocationConversion::Identity; arguments.len()];
+        }
+        let value = emitter.emit_invocation(
             self.receiver,
             &self.name,
             arguments,
-            bound.method.clone(),
-            bound.result.clone(),
+            method,
+            result,
             None,
             self.annotations,
-        )
+        )?;
+        Ok((value, polymorphic))
     }
 }

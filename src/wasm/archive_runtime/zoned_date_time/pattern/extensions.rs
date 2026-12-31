@@ -228,6 +228,9 @@ impl Directive {
         match self {
             Strict(_) | Pad(..) | Default(..) => {}
             ZoneOrOffset if available & ZONE == 0 && available & OFFSET != 0 => {
+                if !(-MAX_OFFSET..=MAX_OFFSET).contains(&dt.offset) {
+                    return Err(("Zone offset not in valid range: -18:00 to +18:00".into(), false));
+                }
                 out.extend(offset_id(dt.offset).encode_utf16())
             }
             ZoneOrOffset => {
@@ -279,7 +282,7 @@ impl Directive {
                 if available & OFFSET == 0 {
                     return Err(("Unsupported field: OffsetSeconds".into(), true));
                 }
-                let magnitude = dt.offset.unsigned_abs();
+                let magnitude = offset_magnitude(dt.offset);
                 let mut s = String::new();
                 if *localized {
                     s.push_str(names.offset_prefix)
@@ -292,7 +295,9 @@ impl Directive {
                 } else {
                     3600
                 };
-                if magnitude < precision {
+                // Localized offsets retain the sign of a nonzero input even
+                // when the two printed hour digits and minutes are all zero.
+                if dt.offset == 0 || (!*localized && magnitude < precision) {
                     s.push_str(zero)
                 } else {
                     s.push(if dt.offset < 0 { '-' } else { '+' });
@@ -383,7 +388,7 @@ impl Directive {
                     release,
                 )?;
                 let parsed = &parser.text[start..parser.position];
-                for id in ids {
+                for id in zone_names::preferred(release, names.locale_tag, ids) {
                     for style in [0, 2, 4] {
                         if let Some(name) = zone_names::display(
                             release,
@@ -589,7 +594,7 @@ impl Pattern {
         let resolved = if raw {
             let offset = parsed.offset;
             let mut result = parsed.application_fields(None);
-            result.offset = offset;
+            result.offset = offset.map(|n| n as i32);
             if self.iso_week {
                 result.retain_iso_week();
             }

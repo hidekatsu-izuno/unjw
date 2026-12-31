@@ -1178,7 +1178,8 @@ impl Method {
         }
         PUBLIC
             | match self {
-                Self::Make(_) | Self::Options(_, _) => STATIC,
+                Self::Make(_) => STATIC | VARARGS,
+                Self::Options(_, _) => STATIC,
                 Self::Abstract => ABSTRACT,
                 Self::RealPath(true) => VARARGS,
                 Self::RealPath(false) => ABSTRACT | VARARGS,

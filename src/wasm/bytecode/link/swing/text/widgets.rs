@@ -1,0 +1,343 @@
+//! Text components delegate edits through Document, allowing applications to
+//! replace the document or override insertString and remove.
+use super::*;
+pub(super) fn bind<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    m: &MethodRef,
+    mut c: Vec<Op>,
+) -> Result<Body> {
+    let name = m.class.as_str();
+    let key = m.name.as_str();
+    let next = l.signature(&m.descriptor)?.params.len() as u32 + 1;
+    let mut locals = vec![];
+    macro_rules! invoke {
+        ($owner:expr,$key:expr,$desc:expr) => {
+            Call(
+                l.virtual_call(class, &method($owner, $key, $desc), $owner == DOC)?
+                    .0,
+            )
+        };
+    }
+    macro_rules! doc {
+        () => {
+            c.extend([LocalGet(0), invoke!(TEXT_COMPONENT, "getDocument", GET_DOC)])
+        };
+    }
+    macro_rules! reject {
+        () => {{
+            c.push(If(EMPTY));
+            throw(Builtin::IllegalArgumentException, l, &mut c);
+            c.push(End);
+        }};
+    }
+    match key {
+        "<init>" if name == TEXT_COMPONENT => {
+            let parent = "javax/swing/JComponent";
+            let id = l.classes.load(parent)?;
+            let init = l
+                .construct(class, &method(parent, "<init>", "()V"), id, class)?
+                .context("text component")?;
+            let editable = slot(l, class, m, name, "editable", "Z")?;
+            c.extend([
+                LocalGet(0),
+                Call(init),
+                LocalGet(0),
+                cast(class),
+                I32Const(1),
+                store(class, editable),
+            ]);
+        }
+        "<init>" => {
+            let parent = if name == PASSWORD {
+                INPUT
+            } else {
+                TEXT_COMPONENT
+            };
+            let id = l.classes.load(parent)?;
+            let init = l
+                .construct(class, &method(parent, "<init>", "()V"), id, class)?
+                .context("text input")?;
+            c.extend([LocalGet(0), Call(init)]);
+            let has_doc = m.descriptor.contains("Ljavax/swing/text/Document;");
+            let text = m.descriptor.contains("Ljava/lang/String;");
+            let id = l.allocate(class, PLAIN)?;
+            let init = l
+                .construct(class, &method(PLAIN, "<init>", "()V"), id, id)?
+                .context("default document")?;
+            locals.push(PAYLOAD);
+            if has_doc {
+                c.extend([LocalGet(1), LocalTee(next), RefIsNull, If(EMPTY)]);
+            }
+            c.extend([l.new_object(id), LocalTee(next), Call(init)]);
+            if has_doc {
+                c.push(End);
+            }
+            c.extend([
+                LocalGet(0),
+                LocalGet(next),
+                invoke!(TEXT_COMPONENT, "setDocument", SET_DOC),
+            ]);
+            if text {
+                let arg = if has_doc { 2 } else { 1 };
+                c.extend([
+                    LocalGet(arg),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(0),
+                    LocalGet(arg),
+                    invoke!(TEXT_COMPONENT, "setText", "(Ljava/lang/String;)V"),
+                    End,
+                ]);
+            }
+            if m.descriptor.ends_with("I)V") {
+                if name == AREA {
+                    c.extend([
+                        LocalGet(0),
+                        LocalGet(next - 2),
+                        invoke!(AREA, "setRows", "(I)V"),
+                    ]);
+                }
+                c.extend([
+                    LocalGet(0),
+                    LocalGet(next - 1),
+                    invoke!(
+                        if name == AREA { AREA } else { INPUT },
+                        "setColumns",
+                        "(I)V"
+                    ),
+                ]);
+            }
+        }
+        "getUIClassID" => c.push(literal(
+            l,
+            match name {
+                AREA => "TextAreaUI",
+                PASSWORD => "PasswordFieldUI",
+                _ => "TextFieldUI",
+            },
+        )),
+        "getDocument" | "setDocument" => {
+            let index = slot(
+                l,
+                class,
+                m,
+                TEXT_COMPONENT,
+                "document",
+                "Ljavax/swing/text/Document;",
+            )?;
+            if next == 1 {
+                field(class, index, 0, &mut c);
+            } else {
+                nonnull(1, l, &mut c);
+                let input = l.classes.load(INPUT)?;
+                c.extend([
+                    LocalGet(0),
+                    RefTestNonNull(HeapType::Concrete(input)),
+                    If(EMPTY),
+                    LocalGet(1),
+                    literal(l, "filterNewlines"),
+                    I32Const(1),
+                    Call(l.call(
+                        class,
+                        &method("java/lang/Boolean", "valueOf", "(Z)Ljava/lang/Boolean;"),
+                        false,
+                    )?),
+                    invoke!(
+                        DOC,
+                        "putProperty",
+                        "(Ljava/lang/Object;Ljava/lang/Object;)V"
+                    ),
+                    End,
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(1),
+                    store(class, index),
+                ]);
+            }
+        }
+        "setEditable" | "isEditable" | "getRows" | "getColumns" | "setRows" | "setColumns" => {
+            let (prop, ty) = if key.ends_with("Editable") {
+                ("editable", "Z")
+            } else {
+                (&key[3..], "I")
+            };
+            let index = slot(l, class, m, name, prop, ty)?;
+            if next == 1 {
+                field(class, index, 0, &mut c);
+            } else {
+                if ty == "I" {
+                    c.extend([LocalGet(1), I32Const(0), I32LtS]);
+                    reject!();
+                }
+                c.extend([LocalGet(0), cast(class), LocalGet(1), store(class, index)]);
+            }
+        }
+        "getText" => {
+            doc!();
+            if next == 1 {
+                c.push(I32Const(0));
+                doc!();
+                c.push(invoke!(DOC, "getLength", "()I"));
+            } else {
+                c.extend([LocalGet(1), LocalGet(2)]);
+            }
+            c.push(invoke!(DOC, "getText", READ));
+        }
+        "getPassword" => {
+            // Avoid retaining the password in a guest String.
+            let id = l.allocate(class, SEGMENT)?;
+            let init = l
+                .construct(class, &method(SEGMENT, "<init>", "()V"), id, id)?
+                .context("password segment")?;
+            let array = slot(l, class, m, SEGMENT, "array", "[C")?;
+            let offset = slot(l, class, m, SEGMENT, "offset", "I")?;
+            let chars = l.classes.load("[C")?;
+            locals.extend([PAYLOAD, ValType::I32, PAYLOAD]);
+            c.extend([l.new_object(id), LocalTee(1), Call(init)]);
+            doc!();
+            c.push(I32Const(0));
+            doc!();
+            c.extend([
+                invoke!(DOC, "getLength", "()I"),
+                LocalTee(2),
+                LocalGet(1),
+                invoke!(DOC, "getText", "(IILjavax/swing/text/Segment;)V"),
+                LocalGet(2),
+                l.new_array(chars),
+                LocalTee(3),
+                cast(chars),
+                I32Const(0),
+            ]);
+            field(id, array, 1, &mut c);
+            c.push(cast(chars));
+            field(id, offset, 1, &mut c);
+            c.extend([
+                LocalGet(2),
+                W::ArrayCopy {
+                    array_type_index_dst: chars,
+                    array_type_index_src: chars,
+                },
+                LocalGet(3),
+            ]);
+        }
+        "setText" | "replaceRange" | "append" | "insert" => {
+            locals.extend([PAYLOAD, ValType::I32]);
+            doc!();
+            c.extend([
+                LocalTee(next),
+                invoke!(DOC, "getLength", "()I"),
+                LocalSet(next + 1),
+            ]);
+            if key == "replaceRange" {
+                c.extend([
+                    LocalGet(2),
+                    LocalGet(3),
+                    I32GtS,
+                    LocalGet(3),
+                    LocalGet(next + 1),
+                    I32GtU,
+                    I32Or,
+                    LocalGet(2),
+                    I32Const(0),
+                    I32LtS,
+                    I32Or,
+                ]);
+                reject!();
+                c.extend([
+                    LocalGet(next),
+                    LocalGet(2),
+                    LocalGet(3),
+                    LocalGet(2),
+                    I32Sub,
+                    invoke!(DOC, "remove", "(II)V"),
+                ]);
+            } else if key == "setText" {
+                c.extend([
+                    LocalGet(next),
+                    I32Const(0),
+                    LocalGet(next + 1),
+                    invoke!(DOC, "remove", "(II)V"),
+                ]);
+            } else if key == "insert" {
+                c.extend([
+                    LocalGet(1),
+                    RefIsNull,
+                    If(EMPTY),
+                    Return,
+                    End,
+                    LocalGet(1),
+                    invoke!(STRING, "length", "()I"),
+                    I32Eqz,
+                    If(EMPTY),
+                    Return,
+                    End,
+                    LocalGet(2),
+                    LocalGet(next + 1),
+                    I32GtU,
+                ]);
+                reject!();
+            }
+            c.extend([
+                LocalGet(next),
+                match key {
+                    "setText" => I32Const(0),
+                    "append" => LocalGet(next + 1),
+                    _ => LocalGet(2),
+                },
+                LocalGet(1),
+                RefNull(NULL_REF),
+                invoke!(DOC, "insertString", INSERT_TEXT),
+            ]);
+        }
+        "getLineCount" | "getLineOfOffset" | "getLineStartOffset" | "getLineEndOffset" => {
+            let op = match key {
+                "getLineCount" => TextOperation::LineCount,
+                "getLineOfOffset" => TextOperation::LineOfOffset,
+                "getLineStartOffset" => TextOperation::LineStart,
+                _ => TextOperation::LineEnd,
+            };
+            locals.extend([ValType::I32, ValType::I32, PAYLOAD]);
+            let chars = l.classes.load("[C")?;
+            c.extend([
+                LocalGet(0),
+                invoke!(TEXT_COMPONENT, "getText", "()Ljava/lang/String;"),
+                invoke!(STRING, "toCharArray", "()[C"),
+                cast(chars),
+                I32Const(op as i32),
+                if next == 1 { I32Const(0) } else { LocalGet(1) },
+                I32Const(0),
+                RefNull(HeapType::Concrete(chars)),
+                I32Const(0),
+                Call(l.import(Import::SwingText)),
+                LocalSet(next),
+                LocalSet(next + 1),
+                Drop,
+                LocalGet(next),
+                If(EMPTY),
+            ]);
+            if matches!(op, TextOperation::LineStart | TextOperation::LineEnd) {
+                c.extend([LocalGet(1), I32Const(0), I32LtS, If(EMPTY)]);
+                bad_location(l, class, next + 2, "Negative line", next + 1, &mut c)?;
+                c.push(End);
+            }
+            bad_location(
+                l,
+                class,
+                next + 2,
+                if op == TextOperation::LineOfOffset {
+                    "Can't translate offset to line"
+                } else {
+                    "No such line"
+                },
+                next + 1,
+                &mut c,
+            )?;
+            c.extend([End, LocalGet(next + 1)]);
+        }
+        _ => bail!("unknown text widget operation"),
+    }
+    c.push(End);
+    Ok(Body::new(locals, c))
+}

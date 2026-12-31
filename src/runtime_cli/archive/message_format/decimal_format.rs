@@ -284,6 +284,7 @@ fn render_fields<T>(
     let Some(text) = text else {
         return Ok((None, -1, -1));
     };
+    let output = pos.units(&text);
     let (begin, end) = pos.indices(&text);
     if let Some(handle) = runs {
         let mut runs = super::attributes::runs(&caller, &handle)?;
@@ -292,7 +293,11 @@ fn render_fields<T>(
         }
     }
     Ok((
-        Some(char_array(&mut caller, &template, text.encode_utf16())?),
+        Some(super::super::http::char_array_from_slice(
+            &mut caller,
+            &template,
+            &output,
+        )?),
         begin,
         end,
     ))

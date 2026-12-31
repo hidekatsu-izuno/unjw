@@ -16,12 +16,14 @@ use super::super::super::{
     ClassEmitter, TypeScope, classfile::Pool, private_access::PrivateAccess,
 };
 use super::super::{
-    Assignment, FinalField, LambdaScope, Local, LocalUse, captures::PARAMETER_PREFIX,
-    control::Assignments, final_modifier,
+    AnnotationTarget, Assignment, CodeTypeUse, FinalField, LambdaScope, Local, LocalUse,
+    TypeAnnotationTarget, TypeAnnotations, captures::PARAMETER_PREFIX, control::Assignments,
+    has_final_modifier,
 };
 use super::{BodyEmitter, BodySyntax, Code, Value, slots, type_offset};
 
 pub(super) struct Lambda<'tree> {
+    start: usize,
     tree: &'tree dyn BodySyntax,
     parameters: &'tree [LambdaParameter],
     body: &'tree LambdaBody,
@@ -118,8 +120,10 @@ impl<'tree> Lambda<'tree> {
         tree: &'tree dyn BodySyntax,
         parameters: &'tree [LambdaParameter],
         body: &'tree LambdaBody,
+        start: usize,
     ) -> Self {
         Self {
+            start,
             tree,
             parameters,
             body,
@@ -165,6 +169,7 @@ impl<'tree> Lambda<'tree> {
         &self,
         emitter: &BodyEmitter<'_, '_, '_>,
         mut function: FunctionalMethod,
+        inputs: &[(&str, &signature::Argument)],
     ) -> Result<Vec<(signature::Type, signature::Type)>> {
         let explicit = self.explicit_parameters(emitter)?;
         ensure!(explicit.len() == function.formals.len(), "incompatible lambda arity");
@@ -174,7 +179,17 @@ impl<'tree> Lambda<'tree> {
                 constraints.push((formal.ty.clone(), parameter.ty.clone()));
                 *formal = parameter;
             } else if formal.ty.uses_type_variables() {
-                formal.ty = signature::field(&formal.erasure).context("invalid lambda formal")?;
+                // Keep explicit parameters and the result symbolic. Only
+                // inferred inputs get the bounds from sibling arguments.
+                if let Some(ty) = formal.ty.substitute(inputs)
+                    && !ty.uses_type_variables()
+                    && let Some(erasure) = ty.descriptor()
+                {
+                    formal.ty = ty;
+                    formal.erasure = erasure;
+                } else {
+                    formal.ty = signature::field(&formal.erasure).context("invalid lambda formal")?;
+                }
             }
         }
         if (function.result.ty.uses_type_variables()
@@ -188,11 +203,12 @@ impl<'tree> Lambda<'tree> {
                             returns.push(ty);
                         }
                     }
-                    LambdaBody::Block(statement) => {
+                    LambdaBody::Block(statement) if function.result.ty.uses_type_variables() => {
                         body.lambda_scope.as_mut().unwrap().inferred_returns = Some(Vec::new());
                         body.statement(self.tree, *statement)?;
                         returns = body.lambda_scope.as_mut().unwrap().inferred_returns.take().unwrap();
                     }
+                    LambdaBody::Block(statement) => body.statement(self.tree, *statement)?,
                 }
                 Ok((returns, body.active_exceptions()))
             })
@@ -227,6 +243,9 @@ impl<'tree> Lambda<'tree> {
         let anonymous = emitter.class.anonymous.clone();
         let scratch_class = ClassEmitter {
             positions: None,
+            preview: emitter.class.preview.clone(),
+            debug: None,
+            trace: None,
             deprecation: None,
             unchecked: None,
             casts: None,
@@ -267,6 +286,7 @@ impl<'tree> Lambda<'tree> {
             emitter.invocation_scope(),
             &explicit,
         )?;
+        ensure!(!function.generic_method, "lambda requires a non-generic function descriptor");
         ensure!(
             function.formals.len() == self.parameters.len(),
             "lambda has an incompatible parameter count"
@@ -335,6 +355,31 @@ impl<'tree> Lambda<'tree> {
                 code,
             });
         }
+        let mut type_uses = TypeAnnotations::default();
+        // Captured values precede the declared parameters in our static adapter.
+        // Parameter indices count values, even when a capture occupies two slots.
+        let hidden = bound.captures.len() + usize::from(bound.receiver.is_some());
+        for (index, parameter) in self.parameters.iter().enumerate() {
+            let ty = match &parameter.ty {
+                Some(BindingType::Explicit(ty)) => Some(ty),
+                _ if parameter.modifiers.is_empty() => continue,
+                _ => None,
+            };
+            let annotations = emitter.code_type_annotations_with_varargs(
+                CodeTypeUse {
+                    ty,
+                    declaration: Some((AnnotationTarget::Parameter(0), &parameter.modifiers)),
+                    resolved_class: None,
+                    target: TypeAnnotationTarget::Parameter(u8::try_from(hidden + index)?),
+                },
+                parameter
+                    .trailing_dimensions
+                    .iter()
+                    .map(|dim| dim.annotations.as_slice()),
+                parameter.varargs.as_ref(),
+            )?;
+            type_uses.append_code(annotations, 0);
+        }
         let environment = Environment::new(emitter, &self.assignments, Some(bound));
         let scope = emitter.type_scope();
         let mut adapter = self.adapter(
@@ -347,10 +392,12 @@ impl<'tree> Lambda<'tree> {
         self.emit_body(&mut adapter)?;
         let body = adapter.finish()?;
         emitter.emit_function_object(
+            (self.start, false),
             &bound.result,
             &bound.function,
             (&descriptors, capture_slots, captures),
             body,
+            type_uses,
         )
     }
 
@@ -409,7 +456,7 @@ impl<'tree> Lambda<'tree> {
                 .name
                 .as_ref()
                 .map_or_else(|| format!("#lambda{index}"), |name| name.text.clone());
-            let is_final = final_modifier(&parameter.modifiers)?;
+            let is_final = has_final_modifier(&parameter.modifiers)?;
             if let Some(identifier) = &parameter.name {
                 emitter.add_named_local(identifier, formal.erasure.clone(), is_final)?;
             } else {
@@ -421,11 +468,15 @@ impl<'tree> Lambda<'tree> {
             emitter.analyzing_lambda || emitter.next_slot <= 255,
             "lambda adapter exceeds 255 parameter slots"
         );
+        emitter.mark_debug_parameters();
         emitter.generic_result = Some(function.result.ty.clone());
         Ok(emitter)
     }
 
     fn emit_body(&self, emitter: &mut BodyEmitter<'_, '_, '_>) -> Result<()> {
+        if let LambdaBody::Expression(expression) = self.body {
+            emitter.mark_line(0, self.tree.expression(*expression).span.start);
+        }
         match self.body {
             LambdaBody::Block(statement) => emitter.statement(self.tree, *statement),
             LambdaBody::Expression(expression) if emitter.result == "V" => {

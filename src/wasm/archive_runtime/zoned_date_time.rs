@@ -233,7 +233,7 @@ impl DateTime {
             let offset = if self.offset == 0 {
                 "GMT".into()
             } else {
-                let abs = self.offset.abs();
+                let abs = offset_magnitude(self.offset);
                 format!(
                     "{}{:02}{:02}",
                     if self.offset < 0 { '-' } else { '+' },
@@ -321,13 +321,19 @@ fn date_text(year: i64, month: u32, day: u32) -> String {
     }
 }
 
+// A parsed OFFSET_SECONDS without a complete date and time can hold any
+// signed int. JDK offset printers take only the last two hour digits.
+fn offset_magnitude(seconds: i32) -> u32 {
+    seconds.unsigned_abs() % (100 * 3_600)
+}
+
 pub fn offset_id(seconds: i32) -> String {
-    if seconds == 0 {
+    let magnitude = offset_magnitude(seconds);
+    if magnitude == 0 {
         return "Z".into();
     }
     let sign = if seconds < 0 { '-' } else { '+' };
-    let seconds = seconds.abs();
-    let (hour, minute, second) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
+    let (hour, minute, second) = (magnitude / 3_600, magnitude / 60 % 60, magnitude % 60);
     if second == 0 {
         format!("{sign}{hour:02}:{minute:02}")
     } else {
@@ -368,7 +374,7 @@ fn standard_history(id: &str) -> Option<&'static [(i64, i32)]> {
     Some(table.get(id)?.as_slice())
 }
 
-fn standard_offset(id: &str, instant: i64) -> Option<i32> {
+pub fn standard_offset(id: &str, instant: i64) -> Option<i32> {
     let history = standard_history(id)?;
     let end = history.partition_point(|&(second, _)| second <= instant);
     Some(history[end - 1].1)
@@ -555,6 +561,26 @@ pub struct ZoneError {
 }
 
 pub fn region_rules(id: &str) -> Option<TimeZone> {
+    // tzdb 2026f ends Morocco's clock changes in 2026. Keep the full
+    // OpenJDK 25 history in sync with zone-recurrence.txt and the standard
+    // offsets, including the later Ramadan transitions (tools/ZoneHistory.java).
+    static CASABLANCA: OnceLock<TimeZone> = OnceLock::new();
+    static EL_AAIUN: OnceLock<TimeZone> = OnceLock::new();
+    let history: Option<(&OnceLock<TimeZone>, &[u8])> = match id {
+        "Africa/Casablanca" => Some((
+            &CASABLANCA,
+            include_bytes!("../../runtime_data/Africa-Casablanca.tzif"),
+        )),
+        "Africa/El_Aaiun" => Some((
+            &EL_AAIUN,
+            include_bytes!("../../runtime_data/Africa-El_Aaiun.tzif"),
+        )),
+        _ => None,
+    };
+    if let Some((cache, bytes)) = history {
+        let rules = cache.get_or_init(|| TimeZone::tzif(id, bytes).expect("bundled TZif history"));
+        return Some(rules.clone());
+    }
     // OpenJDK retains the System V names dropped from modern IANA data.
     // These use the pre-1987 US rules, not the modern regional calendars.
     if let Some(spec) = id.strip_prefix("SystemV/") {
@@ -704,6 +730,7 @@ fn numeric_zone(id: &str) -> Result<i32, String> {
 pub struct ParseError {
     pub index: usize,
     pub cause: Option<String>,
+    pub arithmetic: bool,
     trailing: bool,
 }
 
@@ -712,6 +739,7 @@ impl ParseError {
         Self {
             index,
             cause: None,
+            arithmetic: false,
             trailing: false,
         }
     }
@@ -719,6 +747,7 @@ impl ParseError {
         Self {
             index,
             cause: None,
+            arithmetic: false,
             trailing: true,
         }
     }
@@ -726,7 +755,15 @@ impl ParseError {
         Self {
             index: 0,
             cause: Some(cause.into()),
+            arithmetic: false,
             trailing: false,
+        }
+    }
+
+    fn overflow() -> Self {
+        Self {
+            arithmetic: true,
+            ..Self::invalid("long overflow")
         }
     }
 
@@ -901,7 +938,7 @@ impl Resolver {
             }
             let start = epoch_day(adjusted as i64, month.rem_euclid(12) as u32 + 1, 1);
             let epoch = i64::try_from(i128::from(start) + i128::from(day) - 1)
-                .map_err(|_| ParseError::invalid("long overflow"))?;
+                .map_err(|_| ParseError::overflow())?;
             range(
                 "EpochDay",
                 epoch,
@@ -941,7 +978,7 @@ impl Resolver {
             range("SecondOfMinute", second, 0, 59)?;
         }
         i64::try_from(i128::from(hour) * 3600 + i128::from(minute) * 60 + i128::from(second))
-            .map_err(|_| ParseError::invalid("long overflow"))
+            .map_err(|_| ParseError::overflow())
     }
 }
 

@@ -118,10 +118,11 @@ pub(in crate::java::compiler) struct InvocationScope<'a> {
 }
 
 type LambdaConstraints<'a> =
-    dyn Fn(usize, FunctionalMethod) -> Vec<(GenericType, GenericType)> + 'a;
+    dyn Fn(usize, FunctionalMethod, &[(&str, &Argument)]) -> Vec<(GenericType, GenericType)> + 'a;
 
 #[derive(Default)]
 pub(in crate::java::compiler) struct InvocationTypes<'a> {
+    pub trace: Option<&'a crate::java::compiler::emit::trace::Inference>,
     pub explicit: &'a [InvocationTypeArgument],
     pub arguments: &'a [Option<&'a GenericType>],
     pub receiver: Option<(Class, &'a GenericType)>,
@@ -129,8 +130,10 @@ pub(in crate::java::compiler) struct InvocationTypes<'a> {
     pub scope: Option<InvocationScope<'a>>,
     pub functional_arguments: &'a [usize],
     pub deferred_calls: &'a [usize],
+    pub input_independent: Option<&'a dyn Fn(usize) -> bool>,
     pub argument_methods: &'a [Option<MethodId>],
     pub lambda_constraints: Option<&'a LambdaConstraints<'a>>,
+    pub reference_receiver: Option<&'a dyn Fn(usize) -> Option<GenericType>>,
     pub diamond: bool,
     pub infer: bool,
 }
@@ -648,7 +651,14 @@ impl Resolver<'_, '_> {
                     ));
                 }
                 (
-                    self.named_methods(class, source, Some(context), receiver, name, false)?,
+                    self.named_methods(
+                        class,
+                        source,
+                        Some(context),
+                        receiver.map(|class| (class, receiver_type)),
+                        name,
+                        false,
+                    )?,
                     matches!(qualifier, MethodQualifier::Type(_)),
                 )
             }
@@ -700,13 +710,18 @@ impl Resolver<'_, '_> {
             let Some(class) = self.class_from_descriptor(source, class) else {
                 continue;
             };
-            for candidate in
-                self.named_methods(class, source, Some(context), Some(class), name, false)?
-            {
+            for candidate in self.named_methods(
+                class,
+                source,
+                Some(context),
+                Some((class, Some(bound))),
+                name,
+                false,
+            )? {
                 if candidate.access & PRIVATE == 0
                     && !(candidate.access & STATIC != 0 && self.is_interface_class(class))
                 {
-                    self.merge_method(&mut methods, candidate)
+                    self.merge_method(&mut methods, candidate, false)
                         .map_err(|error| {
                             MethodLookupError::InvalidGenericSignature(format!("{error:#}"))
                         })?;
@@ -1095,10 +1110,15 @@ impl Resolver<'_, '_> {
         qualifier: Class,
         source: usize,
         context: Option<TypeId>,
-        receiver: Option<Class>,
+        receiver: Option<(Class, Option<&GenericType>)>,
         name: &str,
         static_only: bool,
     ) -> Result<Vec<Candidate<'_>>, MethodLookupError> {
+        let raw = receiver.is_some_and(|(class, ty)| {
+            ty.is_none_or(|ty| !ty.requires_signature())
+                && self.class_type_parameter_count(class) != 0
+        });
+        let receiver = receiver.map(|(class, _)| class);
         let mut candidates = Vec::new();
         for &(class, same_package_path) in self.method_owners(qualifier).iter() {
             for candidate in self.declared_methods(class, qualifier, name)? {
@@ -1116,7 +1136,7 @@ impl Resolver<'_, '_> {
                         receiver.filter(|_| !is_static),
                     )
                 {
-                    self.merge_method(&mut candidates, candidate)
+                    self.merge_method(&mut candidates, candidate, raw)
                         .map_err(|error| {
                             MethodLookupError::InvalidGenericSignature(format!("{error:#}"))
                         })?;
@@ -1144,9 +1164,16 @@ impl Resolver<'_, '_> {
         &self,
         methods: &mut Vec<Candidate<'a>>,
         method: Candidate<'a>,
+        raw: bool,
     ) -> anyhow::Result<()> {
         let mut overridden = Vec::new();
         for (index, old) in methods.iter().enumerate() {
+            // Raw supertypes are erased (JLS 4.8). A more narrowly bounded
+            // type variable can make the two erasures distinct overloads,
+            // even when substitution would make the declarations override.
+            if raw && old.parameters_key() != method.parameters_key() {
+                continue;
+            }
             if old.method == method.method || self.supersedes_method(old, &method)? {
                 return Ok(());
             }
@@ -1613,9 +1640,11 @@ impl Resolver<'_, '_> {
             .map(|candidate| self.invocation_signature(source, candidate))
             .collect();
         let mut generic_formals = vec![Vec::new(); candidates.len()];
+        let mut generic_results = vec![None; candidates.len()];
         for &index in applicable {
             let candidate = &candidates[index];
             generic_formals[index] = if let Some(value) = &candidate.instantiation {
+                generic_results[index] = value.result.clone();
                 value.formals.clone()
             } else {
                 self.method_generic_signature(candidate.method)
@@ -1623,6 +1652,7 @@ impl Resolver<'_, '_> {
                         MethodLookupError::InvalidGenericSignature(format!("{error:#}"))
                     })?
                     .map_or_else(Vec::new, |signature| {
+                        generic_results[index] = Some(signature.result);
                         signature.formals.into_iter().map(Some).collect()
                     })
             };
@@ -1643,10 +1673,22 @@ impl Resolver<'_, '_> {
                     if !convertible {
                         return poly_specific(left, right, index);
                     }
-                    if let (Some(from), Some(to)) = (
-                        generic_formal_at(&generic_formals[left], index, variable),
-                        generic_formal_at(&generic_formals[right], index, variable),
-                    ) && !from.uses_type_variables()
+                    let left_type = generic_formal_at(&generic_formals[left], index, variable);
+                    let right_type = generic_formal_at(&generic_formals[right], index, variable);
+                    // A raw argument can be converted to a parameterized type
+                    // by unchecked conversion, but the raw formal is not its
+                    // subtype (JLS 15.12.2.5). Decide this before comparing
+                    // covariant returns of inherited abstract methods.
+                    if candidates[left].access & candidates[right].access & ABSTRACT != 0
+                        && candidates[left].parameters_key() == candidates[right].parameters_key()
+                        && from.descriptor == to.descriptor
+                        && left_type.is_none_or(|ty| !ty.requires_signature())
+                        && right_type.is_some_and(parameterized_formal)
+                    {
+                        return false;
+                    }
+                    if let (Some(from), Some(to)) = (left_type, right_type)
+                        && !from.uses_type_variables()
                         && !to.uses_type_variables()
                     {
                         return self.generic_assignment(source, from, to).unwrap_or(false);
@@ -1691,17 +1733,40 @@ impl Resolver<'_, '_> {
         if maximal.len() == 1 {
             return resolved_candidate(candidates, index);
         }
+        // An inherited abstract class declaration permits an override-equivalent
+        // interface default (JLS 8.4.8.4). Both declarations participate in
+        // selecting the most specific return type (JLS 15.12.2.5).
+        let abstract_class_method = maximal.iter().any(|&&i| {
+            candidates[i].access & ABSTRACT != 0
+                && !self.is_interface_class(candidates[i].method.declaring_class)
+        });
         if maximal.iter().all(|&&other| {
-            candidates[other].access & ABSTRACT != 0
-                && candidates[other].parameters_key() == candidates[index].parameters_key()
+            let method = &candidates[other];
+            let default = abstract_class_method
+                && method.access & (PRIVATE | STATIC) == 0
+                && self.is_interface_class(method.method.declaring_class);
+            (method.access & ABSTRACT != 0 || default)
+                && method.parameters_key() == candidates[index].parameters_key()
         }) {
             if let Some(&chosen) = maximal.iter().copied().find(|&&left| {
                 maximal.iter().all(|&&right| {
                     let a = signatures[left].1;
                     let b = signatures[right].1;
-                    a.descriptor == b.descriptor
-                        || a.descriptor.starts_with(['L', '['])
-                            && self.invocation_conversion(a, b, false).is_some()
+                    if a.descriptor != b.descriptor {
+                        return a.descriptor.starts_with(['L', '['])
+                            && self.invocation_conversion(a, b, false).is_some();
+                    }
+                    // With identical erasures a raw return can be converted
+                    // to a parameterized one only by unchecked conversion.
+                    // Prefer the subtype, using receiver substitutions.
+                    let Some(target) = generic_results[right].as_ref().filter(|t| parameterized_formal(t))
+                    else {
+                        return true;
+                    };
+                    generic_results[left].as_ref().is_some_and(|ty| {
+                        parameterized_formal(ty)
+                            && self.generic_assignment(source, ty, target).unwrap_or(false)
+                    })
                 })
             }) {
                 return resolved_candidate(candidates, chosen);
@@ -1724,6 +1789,14 @@ fn resolved_candidate(
         ));
     }
     Ok(index)
+}
+
+fn parameterized_formal(ty: &GenericType) -> bool {
+    match ty {
+        GenericType::Array(component) => parameterized_formal(component),
+        GenericType::Class { arguments, .. } => !arguments.is_empty(),
+        _ => false,
+    }
 }
 
 fn generic_formal_at(

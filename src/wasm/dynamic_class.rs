@@ -514,6 +514,16 @@ pub fn constructor_export(descriptor: &str) -> String {
 }
 
 pub const RESOLVE_LINKAGE_CLASS: &str = "unjw.resolve-linkage-class";
+// The order is shared by the archive exports and the late compiler's mask.
+pub const SHARED_PROVIDER_EXPORTS: [&str; 7] = [
+    "unjw.text.break",
+    "unjw.text.collator",
+    "unjw.text.date",
+    "unjw.text.date-symbols",
+    "unjw.text.decimal-symbols",
+    "unjw.text.number",
+    "unjw.bundle.control",
+];
 pub const RESOLVE_ARCHIVE_CLASS: &str = "unjw.resolve-archive-class";
 pub const ARCHIVE_CLASS_ANNOTATIONS: &str = "unjw.archive-class-annotations";
 pub const VERIFY_HANDLER_TYPE: &str = "unjw.verify-handler-type";
@@ -527,6 +537,9 @@ pub const BUILTIN_STATE_MODULE: &str = "unjw.builtin-state";
 pub const SYNTHETIC_TRANSFERS: &str = "synthetic-transfers";
 pub const REGISTERED_RECEIVERS: &str = "registered-receivers";
 pub const SYNTHETIC_PROBE_MODULE: &str = "unjw.synthetic-receiver";
+// Nonzero like an ordinary synthetic target, but Runnable.run can dispatch
+// directly when the method belongs to the calling Wasm instance.
+pub const LOCAL_RUNNABLE: i32 = 2;
 pub const SYNTHETIC_INVOKE_MODULE: &str = "unjw.synthetic-dispatch";
 pub const EXCEPTION_TAG: &str = "exception";
 pub const THREAD_CALLBACK: &str = "java/lang/Thread/callback";
@@ -832,6 +845,7 @@ pub struct Class {
     preview: bool,
     remap: bool,
     instance_members: bool,
+    shared_providers: u8,
     nominal_name: Option<String>,
 }
 
@@ -849,6 +863,11 @@ pub struct LinkedClass<'a> {
     pub identity: TypeIdentity,
     pub dispatch: bool,
     pub supertypes: &'a [i32],
+}
+
+// The same virtual signature can have different targets for two providers.
+pub fn provider_callback_export(class: &[u8; 32], key: &str) -> String {
+    format!("unjw.provider/{}/{key}", binding_member(class))
 }
 
 pub fn callback_export(key: &str) -> String {
@@ -1066,6 +1085,7 @@ impl Class {
             preview,
             remap,
             instance_members: false,
+            shared_providers: 0,
             nominal_name: None,
         })
     }
@@ -1076,6 +1096,10 @@ impl Class {
 
     pub fn verification_name(&self) -> &str {
         &self.file.name
+    }
+
+    pub fn set_shared_providers(&mut self, mask: u8) {
+        self.shared_providers = mask;
     }
 
     pub fn enable_instance_members(&mut self) {
@@ -1495,6 +1519,7 @@ impl Class {
             root,
             id,
             self.instance_members || matches!(entry, CompileEntry::Virtual(_)),
+            self.shared_providers,
             self.methods(),
             hierarchy,
             names,

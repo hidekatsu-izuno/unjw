@@ -30,6 +30,8 @@ pub use resolved::{Remaining, Resolved};
 
 // A failed query needs the guest temporal's Java toString() in the exception.
 pub const QUERY_FAILURE: i32 = -1;
+pub const OFFSET_OVERFLOW: &str = "integer overflow";
+pub const FORMAT_OVERFLOW: i32 = 3;
 pub const ZONE_QUERY_ERROR: &str = "Unable to extract ZoneId from temporal";
 pub const CHRONO_QUERY_ERROR: &str = "Unable to extract Chronology from temporal";
 
@@ -927,6 +929,8 @@ impl ParseCursor {
 pub const REQUEST_LABELS: i32 = -2;
 // Successful provider parse with localized fields in the result buffer.
 pub const PROVIDER_WEEKS: i32 = -3;
+/// Resolution failed at index zero with an ArithmeticException.
+pub const ARITHMETIC_ERROR: i32 = -4;
 
 pub struct ProviderParse {
     text: Vec<u16>,
@@ -1009,6 +1013,20 @@ impl Part {
         optional: bool,
         custom: Option<i64>,
     ) -> Result<(), (String, bool)> {
+        // Offset printers use Math.toIntExact even for optional sections.
+        // Numeric appendValue and zone queries use different conversions.
+        if matches!(
+            self,
+            Part::IsoOffset { .. }
+                | Part::Field(Field::Offset(_), _)
+                | Part::Extra(Directive::Offset(..))
+                | Part::Rfc1123
+        ) && custom
+            .or_else(|| remaining_value(&remaining.chrono, ChronoField::OffsetSeconds))
+            .is_some_and(|n| i32::try_from(n).is_err())
+        {
+            return Err((OFFSET_OVERFLOW.into(), false));
+        }
         let (field, width) = match self {
             Part::Start(_) | Part::End => unreachable!(),
             Part::Invalid(message) => return Err((message.clone(), false)),
@@ -1026,14 +1044,18 @@ impl Part {
                     } else {
                         remaining_value(&remaining.chrono, ChronoField::MonthOfYear)?
                     };
-                    Some((month + 2) / 3)
+                    Some(month.wrapping_add(2) / 3)
                 }).ok_or_else(|| ("Unsupported field: QuarterOfYear".to_string(), true))?;
                 if *width >= 3 && (1..=4).contains(&quarter) {
                     output.extend(names.quarters(*width)[quarter as usize - 1].encode_utf16());
+                } else if *width == 2 {
+                    let fixed = builder::Number::Value {
+                        min: 2,
+                        max: 2,
+                        sign: builder::Sign::NotNegative,
+                    };
+                    output.extend(fixed.format(quarter, "QuarterOfYear")?.encode_utf16());
                 } else {
-                    if *width == 2 && (0..10).contains(&quarter) {
-                        output.push(u16::from(b'0'));
-                    }
                     output.extend(quarter.to_string().encode_utf16());
                 }
                 return Ok(());
@@ -1052,7 +1074,7 @@ impl Part {
                     number
                         .format(
                             field.value(value, available, release, custom, &remaining.chrono)?,
-                            *field,
+                            field.label(),
                         )?
                         .encode_utf16(),
                 );
@@ -1231,6 +1253,9 @@ impl Part {
                 let table = names.months(standalone, width);
                 output.extend(table[number as usize - 1].encode_utf16());
             }
+            Field::Weekday(_) if !(1..=7).contains(&number) => {
+                output.extend(number.to_string().encode_utf16());
+            }
             Field::Weekday(standalone) => {
                 let table = names.weekdays(standalone, width);
                 output.extend(table[number as usize % 7 + 1].encode_utf16());
@@ -1305,15 +1330,29 @@ impl Part {
                     };
                     let base = if instant.is_none() {
                         4
-                    } else if region_rules(&id).is_some_and(|rules| {
-                        Timestamp::from_second(instant.unwrap())
-                            .is_ok_and(|at| rules.to_offset_info(at).dst().is_dst())
-                    }) {
+                    } else if super::zone(&id, false)
+                        .is_ok_and(|region| region.season_offsets(instant.unwrap()).1 != 0)
+                    {
                         2
                     } else {
                         0
                     };
-                    zone_names::display(release, 'F', names.locale_tag, &id, base + usize::from(width < 4))
+                    let style = base + usize::from(width < 4);
+                    zone_names::display(release, 'F', names.locale_tag, &id, style)
+                        .or_else(|| {
+                            // Some regions have no DateFormatSymbols row in the
+                            // root locale. Use the TimeZone name or GMT offset.
+                            if release < 25 || base == 4 {
+                                return None;
+                            }
+                            let rules = region_rules(&id)?;
+                            zone_names::display(release, 'T', names.locale_tag, &id, style ^ 1)
+                                .or_else(|| {
+                                    let at = Timestamp::from_second(instant?).ok()?;
+                                    let seconds = rules.to_offset(at).seconds();
+                                    Some(offset::render(seconds, b'Z', 4, "GMT"))
+                                })
+                        })
                 };
                 output.extend(label.as_deref().unwrap_or(&id).encode_utf16());
             }
@@ -1404,7 +1443,7 @@ impl Part {
             }
             Part::IsoOffset { optional: true, .. } => {
                 if let Some(offset) = parser.optional_offset() {
-                    set(&mut fields.offset, offset, first)?;
+                    set(&mut fields.offset, i64::from(offset), first)?;
                 }
                 return Ok(());
             }
@@ -1413,7 +1452,7 @@ impl Part {
             } => {
                 set(
                     &mut fields.offset,
-                    parser.offset(false, *require_minutes || release == 8)?,
+                    i64::from(parser.offset(false, *require_minutes || release == 8)?),
                     first,
                 )?;
                 return Ok(());
@@ -1603,7 +1642,7 @@ impl Part {
                     parser.number(width, width)? as i32
                 };
                 let nanos = digits * 10_i32.pow((9 - width) as u32);
-                set(&mut fields.nanos, nanos, first)?;
+                set(&mut fields.nanos, i64::from(nanos), first)?;
             }
             Field::Offset(letter) => {
                 let value = offset::parse(
@@ -1615,7 +1654,7 @@ impl Part {
                     release,
                     names.offset_prefix,
                 )?;
-                set(&mut fields.offset, value, first)?;
+                set(&mut fields.offset, i64::from(value), first)?;
             }
             Field::Zone(letter) => {
                 let length = parser.text[first..]
@@ -1809,7 +1848,13 @@ fn parse_zone(id: &str, insensitive: bool) -> Option<Zone> {
     if !insensitive {
         return None;
     }
-    if let Ok(named) = zone(&id.to_ascii_uppercase(), false) {
+    // System V identifiers are retained by the JDK but are absent from
+    // the IANA database used by the case-insensitive lookup below.
+    let upper = id.to_ascii_uppercase();
+    if let Some(spec) = upper.strip_prefix("SYSTEMV/") {
+        return zone(&format!("SystemV/{spec}"), false).ok();
+    }
+    if let Ok(named) = zone(&upper, false) {
         return Some(named);
     }
     let rules = TimeZone::get(id)
@@ -2039,10 +2084,10 @@ struct Parsed {
     period: Option<day_period::Interval>,
     minute: Option<i64>,
     second: Option<i64>,
-    nanos: Option<i32>,
+    nanos: Option<i64>,
     zone: Option<Zone>,
     later_offset: bool,
-    offset: Option<i32>,
+    offset: Option<i64>,
     remaining: Vec<(super::super::chrono::Field, i64)>,
     custom: Vec<(usize, i64, usize)>,
 }

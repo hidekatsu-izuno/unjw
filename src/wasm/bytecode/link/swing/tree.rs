@@ -38,7 +38,7 @@ pub(super) fn bind<R: Read + Seek>(
         let root = slot(l, class, m, TREE, "root", "Ljavax/swing/tree/TreeNode;")?;
         let asks = slot(l, class, m, TREE, "asksAllowsChildren", "Z")?;
         match key {
-            "<init>" | "setRoot" => {
+            "<init>" => {
                 c.extend(assign(root, LocalGet(1)));
                 if next == 3 {
                     c.extend(assign(asks, LocalGet(2)));
@@ -80,28 +80,7 @@ pub(super) fn bind<R: Read + Seek>(
                     invoke!(TREE_NODE, "isLeaf", "()Z"),
                 ]);
             }
-            "insertNodeInto" => c.extend([
-                LocalGet(2),
-                LocalGet(1),
-                LocalGet(3),
-                invoke!(MUTABLE, "insert", INSERT),
-            ]),
-            "removeNodeFromParent" => {
-                locals.push(PAYLOAD);
-                c.extend([
-                    LocalGet(1),
-                    invoke!(TREE_NODE, "getParent", PARENT),
-                    LocalTee(2),
-                    RefIsNull,
-                ]);
-                reject!(IllegalArgumentException);
-                c.extend([
-                    LocalGet(2),
-                    LocalGet(1),
-                    invoke!(MUTABLE, "remove", NODE_ARG),
-                ]);
-            }
-            _ => bail!("unknown tree method {key}"),
+            _ => return super::tree_events::bind(l, class, m, c),
         }
     } else {
         let parent = slot(

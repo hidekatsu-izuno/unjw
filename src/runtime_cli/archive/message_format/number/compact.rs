@@ -429,6 +429,13 @@ impl Compact {
         }
         if !pattern.digits {
             number.clear();
+        } else if !inner.surrogates.is_empty() {
+            pos.surrogates.extend(
+                inner
+                    .surrogates
+                    .into_iter()
+                    .map(|(offset, unit)| (text.len() + offset, unit)),
+            );
         }
         if pattern.digits
             && let Some((start, end)) = inner.span

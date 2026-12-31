@@ -1,6 +1,9 @@
 //! Handwritten models based on java/swing/src/main/java in this repository.
 #![forbid(unsafe_code)]
 mod button;
+mod geometry;
+mod intervals;
+mod laf;
 mod layout;
 mod list;
 mod range;
@@ -9,6 +12,9 @@ mod table;
 mod text;
 mod tree;
 pub use button::*;
+pub use geometry::*;
+pub use intervals::*;
+pub use laf::*;
 pub use layout::*;
 pub use list::*;
 pub use range::*;

@@ -110,7 +110,9 @@ impl Method {
                     "(Ljava/time/temporal/TemporalField;)Z",
                     linker,
                 )?;
-                code.push(W::Call(supported));
+                code.extend([W::Call(supported), W::If(BlockType::Result(ValType::I32))]);
+                super::iso_field::is_iso(class, 1, linker, &mut code)?;
+                code.extend([W::Else, W::I32Const(0), W::End]);
                 vec![]
             }
             Self::Add => {

@@ -9,23 +9,32 @@ trap 'rm -rf "$work"' EXIT
 main=ValidationDynamicElProbe
 modes=(standard custom lookup delegated)
 case ${1:-} in
+    --overrides)
+        main=ValidationMappingMessageOverrideProbe
+        modes=(fixed forwarded)
+        ;;
     --resolvers)
         api="$api:$repo/jakarta/el/jakarta.el-api/6.0.0/jakarta.el-api-6.0.0.jar"
         modes=(custom method invoke Map Record StaticField Bean)
         ;;
     --profile|"") ;;
-    *) echo "usage: $0 [--profile|--resolvers]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--profile|--resolvers|--overrides]" >&2; exit 2 ;;
 esac
 for mode in "${modes[@]}"; do
     cp "tests/fixtures/$main.java" "$work/$main.java"
-    if [[ $mode != delegated ]]; then
+    if [[ $main == ValidationDynamicElProbe && $mode != delegated ]]; then
         sed 's/return base.interpolate(\(expr .*\), context, Locale.US);/return \1;/' \
             "tests/fixtures/$main.java" >"$work/$main.java"
         grep -q 'return expr ' "$work/$main.java"
     fi
     case "$mode" in
         standard) sed -i '/config.messageInterpolator(new Delegate/d; /static class Delegate /,/^    }$/d' "$work/$main.java" ;;
-        lookup|delegated) ;;
+        fixed)
+            # Keep the XML, numeric override and validator unchanged.
+            sed -i -E 's/@OverridesAttribute\(constraint = (Min|Max|Custom).class, name = "message"\) //' "$work/$main.java"
+            ! grep -q 'name = "message"' "$work/$main.java" || exit 1
+            ;;
+        lookup|delegated|forwarded) ;;
         *)
             sed -i 's/config.getDefaultMessageInterpolator()/null/' "$work/$main.java"
             # Change only the new entry point in the custom interpolator case.
@@ -41,7 +50,10 @@ for mode in "${modes[@]}"; do
             ;;
     esac
     javac --release 17 -cp "$api" -d "$work/$mode" "$work/$main.java"
-    jar cfe "$work/$mode.jar" "$main" -C "$work/$mode" .
+    entry=$main
+    if [[ $main == ValidationMapping* ]]; then entry="example.$main"; fi
+    test -f "$work/$mode/${entry//.//}.class"
+    jar cfe "$work/$mode.jar" "$entry" -C "$work/$mode" .
     if [[ ${1:-} == --profile ]]; then
         continue
     fi

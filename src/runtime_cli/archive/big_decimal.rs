@@ -136,25 +136,18 @@ pub(super) fn rounded_magnitude(
     places: usize,
     mode: op::Rounding,
 ) -> Option<String> {
-    if magnitude.fract() == 0.0 {
-        return Some(magnitude.to_string());
+    // DecimalFormat only consults the rounding mode when the decimal
+    // representation has digits to discard. The binary tail of 0.1 is
+    // not a discarded digit when one fractional digit is requested.
+    let shortest = magnitude.to_string();
+    if shortest
+        .split_once('.')
+        .is_none_or(|(_, fraction)| fraction.len() <= places)
+    {
+        return Some(shortest);
     }
-    // A short spelling can hide a non-zero remainder for directed modes
-    // and UNNECESSARY. Only nearest rounding can use the spelling here.
-    if matches!(
-        mode,
-        op::Rounding::HalfEven | op::Rounding::HalfUp | op::Rounding::HalfDown
-    ) {
-        let shortest = magnitude.to_string();
-        if shortest
-            .split_once('.')
-            .is_none_or(|(_, fraction)| fraction.len() <= places)
-        {
-            return Some(shortest);
-        }
-        if matches!(mode, op::Rounding::HalfEven) {
-            return Some(format!("{magnitude:.places$}"));
-        }
+    if matches!(mode, op::Rounding::HalfEven) {
+        return Some(format!("{magnitude:.places$}"));
     }
     let signed = if negative { -magnitude } else { magnitude };
     let (coefficient, scale) = exact_double(signed.to_bits())?;

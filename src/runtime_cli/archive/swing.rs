@@ -7,6 +7,116 @@ use wasmtime::{ArrayRef, ArrayRefPre, Caller, Rooted, Val};
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
+        Import::SwingText.name(),
+        |mut caller: Caller<'_, T>,
+         data: Rooted<ArrayRef>,
+         op: i32,
+         offset: i32,
+         length: i32,
+         addition: Option<Rooted<ArrayRef>>,
+         filter: i32|
+         -> Result<(Rooted<ArrayRef>, i32, i32)> {
+            use super::http::{char_array, units};
+            let previous = units(&mut caller, &data)?;
+            let added = addition
+                .as_ref()
+                .map(|a| units(&mut caller, a))
+                .transpose()?
+                .unwrap_or_default();
+            match unjw_swing::document_operation(previous, op, offset, length, &added, filter != 0)
+            {
+                Ok(result) => {
+                    let snapshot = match result.units {
+                        Some(text) => char_array(&mut caller, &data, text)?,
+                        None => data,
+                    };
+                    Ok((snapshot, result.value, 0))
+                }
+                Err(requested) => Ok((data, requested, 1)),
+            }
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingResource.name(),
+        |mut caller: Caller<'_, T>,
+         key: Rooted<ArrayRef>,
+         locale: Rooted<ArrayRef>,
+         synth: i32|
+         -> Result<Option<Rooted<ArrayRef>>> {
+            use super::http::{char_array, units};
+            use unjw_swing::Theme;
+            let name = String::from_utf16_lossy(&units(&mut caller, &key)?);
+            let language = String::from_utf16_lossy(&units(&mut caller, &locale)?);
+            let theme = if synth != 0 {
+                Theme::Nimbus
+            } else {
+                Theme::Metal
+            };
+            theme
+                .string(&language, &name)
+                .map(|value| char_array(&mut caller, &key, value.encode_utf16()))
+                .transpose()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingButton.name(),
+        unjw_swing::update_button,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingRectangle.name(),
+        unjw_swing::rectangle_operation,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingSize.name(), size::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSelection.name(),
+        |mut caller: Caller<'_, T>,
+         data: Rooted<ArrayRef>,
+         op: i32,
+         a: i32,
+         b: i32,
+         c: i32|
+         -> Result<(Rooted<ArrayRef>, i32, i32, i32, i32)> {
+            let mut state = Vec::new();
+            for i in 0..data.len(&caller)? {
+                let Val::I32(value) = data.get(&mut caller, i)? else {
+                    wasmtime::bail!("invalid list selection");
+                };
+                state.push(value);
+            }
+            let Some(update) = unjw_swing::selection_update(&state, op, a, b, c) else {
+                wasmtime::bail!("invalid list selection state");
+            };
+            let result = if let Some(runs) = update.indices {
+                let ty = data.ty(&caller)?;
+                let pre = ArrayRefPre::new(&mut caller, ty);
+                let array = ArrayRef::new(&mut caller, &pre, &Val::I32(0), update.result as u32)?;
+                for (i, value) in runs.into_iter().flat_map(|(x, y)| x..=y).enumerate() {
+                    array.set(&mut caller, i as u32, Val::I32(value))?;
+                }
+                array
+            } else if state == update.state {
+                data
+            } else {
+                let ty = data.ty(&caller)?;
+                let pre = ArrayRefPre::new(&mut caller, ty);
+                let values: Vec<_> = update.state.into_iter().map(Val::I32).collect();
+                ArrayRef::new_fixed(&mut caller, &pre, &values)?
+            };
+            Ok((
+                result,
+                update.result,
+                update.first,
+                update.last,
+                update.adjusting,
+            ))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::SwingTree.name(),
         unjw_swing::tree_insert_status,
     )?;
@@ -66,21 +176,110 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 for dst in 0..n {
                     let row = dst as i32 / change.columns;
                     let col = dst as i32 % change.columns;
-                    let val = if let Some(src) = change.source(row, col) {
-                        cells.get(&mut caller, src as u32)?
+                    // Array reads yield unrooted values. Keep each reference live
+                    // only until the destination array takes ownership.
+                    let mut scope = wasmtime::RootScope::new(&mut caller);
+                    let mut val = if let Some(src) = change.source(row, col) {
+                        cells.get(&mut scope, src as u32)?
                     } else if let Some(input) = &insert
                         && row == a
                         && (col as u32) < supplied
                     {
-                        input.get(&mut caller, col as u32)?
+                        input.get(&mut scope, col as u32)?
                     } else {
                         continue;
                     };
-                    result.set(&mut caller, dst, val)?;
+                    val.ensure_rooted(&mut scope)?;
+                    result.set(&mut scope, dst, val)?;
                 }
             }
             Ok((result, change.rows, change.columns, kind, first, last))
         },
     )?;
     Ok(())
+}
+
+// The guest supplies resolved field slots, including inherited object fields.
+// Keep the actual arithmetic shared with Rust BoxLayout and OverlayLayout.
+fn size<T: 'static>(
+    mut caller: Caller<'_, T>,
+    mode: i32,
+    allocated: i32,
+    alignment: f32,
+    normal: i32,
+    children: Rooted<ArrayRef>,
+    offsets: Option<Rooted<ArrayRef>>,
+    spans: Option<Rooted<ArrayRef>>,
+    min: i32,
+    pref: i32,
+    max: i32,
+    align: i32,
+) -> Result<(i32, i32, i32, f32, i32)> {
+    use super::object::{Payload as _, RootedGcExt as _};
+    use unjw_swing::SizeRequirements as Size;
+    let count = children.len(&caller)?;
+    let mut sizes = Vec::new();
+    for i in 0..count {
+        let mut scope = wasmtime::RootScope::new(&mut caller);
+        let child = children.get(&mut scope, i)?;
+        let Some(value) = child.unwrap_anyref() else {
+            return Ok((0, 0, 0, 0., 1));
+        };
+        let obj = value.unwrap_rooted_struct(&mut scope)?;
+        let (Val::I32(minimum), Val::I32(preferred), Val::I32(maximum), Val::F32(bits)) = (
+            obj.payload_field(&mut scope, min as usize)?,
+            obj.payload_field(&mut scope, pref as usize)?,
+            obj.payload_field(&mut scope, max as usize)?,
+            obj.payload_field(&mut scope, align as usize)?,
+        ) else {
+            wasmtime::bail!("invalid size requirements");
+        };
+        sizes.push(Size {
+            minimum,
+            preferred,
+            maximum,
+            alignment: f32::from_bits(bits),
+        });
+    }
+    if mode < 2 {
+        let total = if mode == 0 {
+            Size::tiled(&sizes)
+        } else {
+            Size::aligned(&sizes)
+        };
+        return Ok((
+            total.minimum,
+            total.preferred,
+            total.maximum,
+            total.alignment,
+            0,
+        ));
+    }
+    let (Some(offsets), Some(spans)) = (offsets, spans) else {
+        return Ok((0, 0, 0, 0., 1));
+    };
+    let n = if mode == 2 {
+        spans.len(&caller)?
+    } else {
+        count
+    };
+    if n > count || n > offsets.len(&caller)? || n > spans.len(&caller)? {
+        return Ok((0, 0, 0, 0., 2));
+    }
+    let positions = if mode == 2 {
+        Size::tiled_positions(allocated, &sizes, normal != 0)
+    } else {
+        Size {
+            minimum: 0,
+            preferred: 0,
+            maximum: 0,
+            alignment,
+        }
+        .aligned_positions(allocated, &sizes, normal != 0)
+    };
+    for (i, p) in positions.into_iter().take(n as usize).enumerate() {
+        offsets.set(&mut caller, i as u32, Val::I32(p.offset))?;
+        spans.set(&mut caller, i as u32, Val::I32(p.span))?;
+    }
+    Ok((0, 0, 0, 0., 0))
 }

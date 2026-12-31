@@ -106,6 +106,9 @@ impl Resolver<'_, '_> {
                 }
             }
         });
+        if let Some(deps) = &self.completions {
+            deps.borrow_mut().entry(class).or_default().extend(&result.classes);
+        }
         let mut cache = self.hierarchy.cache.borrow_mut();
         cache.active.remove(&class);
         // A reentrant lookup may use an incomplete ancestor. Complete it again

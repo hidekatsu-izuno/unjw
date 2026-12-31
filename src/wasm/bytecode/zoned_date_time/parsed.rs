@@ -240,9 +240,8 @@ fn parse<R: Read + Seek>(
         W::Br(0),
         W::End,
         W::End,
-        W::LocalGet(index),
-        W::I32Const(0),
-        W::I32GeS,
+        W::LocalGet(handle),
+        W::RefIsNull,
         W::If(BlockType::Empty),
         W::LocalGet(message),
         W::StructNew(string),
@@ -254,14 +253,27 @@ fn parse<R: Read + Seek>(
         W::LocalGet(cause),
         W::StructNew(string),
         W::LocalSet(cause),
+        W::LocalGet(index),
+        W::I32Const(abi::pattern::ARITHMETIC_ERROR),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(index),
     ]);
+    code.extend(exceptions::new_throwable(
+        linker.exception(Builtin::ArithmeticException),
+        W::RefNull(NULL_REF),
+        W::LocalGet(cause),
+        false,
+    ));
+    code.extend([W::LocalSet(cause), W::Else]);
     code.extend(exceptions::new_throwable(
         linker.exception(Builtin::DateTimeException),
         W::RefNull(NULL_REF),
         W::LocalGet(cause),
         false,
     ));
-    code.extend([W::LocalSet(cause), W::End]);
+    code.extend([W::LocalSet(cause), W::End, W::End]);
     temporal::throw_parse_error(
         linker.exception(Builtin::DateTimeParseException),
         W::LocalGet(message),
@@ -292,7 +304,9 @@ fn parse<R: Read + Seek>(
         W::End,
     ]);
     code.push(W::RefNull(NULL_REF));
-    parsed_calendar(handle, index, Some(class), linker, code);
+    // Keep the parse status in index until resolve reads PROVIDER_WEEKS.
+    // Its week flag local is free until that point.
+    parsed_calendar(handle, custom_fields::week_slot(text), Some(class), linker, code);
     code.extend([W::RefNull(NULL_REF), W::StructNew(parsed)]);
     let extra = custom_fields::resolve(class, parsed, text, linker, code)?;
     if query {

@@ -1107,7 +1107,9 @@ pub(crate) fn platform_method_signature(
         ) => {
             return Some("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Class<*>;");
         }
-        ("java/lang/ClassLoader", "loadClass", "(Ljava/lang/String;Z)Ljava/lang/Class;") => {
+        ("java/lang/Class", "forName", "(Ljava/lang/String;)Ljava/lang/Class;")
+        | ("java/lang/Class", "forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;")
+        | ("java/lang/ClassLoader", "loadClass", "(Ljava/lang/String;Z)Ljava/lang/Class;") => {
             return Some("(Ljava/lang/String;Z)Ljava/lang/Class<*>;");
         }
         (
@@ -1728,7 +1730,8 @@ pub(crate) fn platform_method_exceptions(
             "call",
             "(Ljava/lang/ScopedValue$CallableOp;)Ljava/lang/Object;",
         ) => return &["java/lang/Throwable"],
-        ("java/lang/ScopedValue", "callWhere", _)
+        ("java/util/concurrent/Callable", "call", "()Ljava/lang/Object;")
+        | ("java/lang/ScopedValue", "callWhere", _)
         | (
             "java/lang/ScopedValue$Carrier",
             "call",
@@ -2061,7 +2064,9 @@ pub(crate) fn platform_method_exceptions(
             "findResource",
             "(Ljava/lang/String;Ljava/lang/String;)Ljava/net/URL;",
         ) => IO,
-        ("java/lang/ClassLoader", "loadClass", "(Ljava/lang/String;Z)Ljava/lang/Class;")
+        ("java/lang/Class", "forName", "(Ljava/lang/String;)Ljava/lang/Class;")
+        | ("java/lang/Class", "forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;")
+        | ("java/lang/ClassLoader", "loadClass", "(Ljava/lang/String;Z)Ljava/lang/Class;")
         | (
             "java/lang/ClassLoader",
             "findSystemClass" | "findClass" | "loadClass",
@@ -2889,6 +2894,9 @@ pub(super) fn access(builtin: Builtin, release: u16) -> u16 {
     if builtin == Builtin::ZipReader(super::zip_reader::Class::Crc32c) {
         return PUBLIC | FINAL;
     }
+    if builtin == Builtin::ZipReader(super::zip_reader::Class::Constants) {
+        return ABSTRACT | INTERFACE;
+    }
     if matches!(
         builtin,
         Builtin::ScopeFailed
@@ -3342,18 +3350,24 @@ pub(super) fn interfaces(builtin: Builtin, release: u16) -> Vec<Builtin> {
         Builtin::BeanValidation(class) => class.interfaces(),
         Builtin::Foreign(class) => class.interfaces().to_vec(),
         Builtin::Desktop(class) => class.interfaces().to_vec(),
-        Builtin::ZipReader(
-            super::zip_reader::Class::Entry | super::zip_reader::Class::Manifest,
-        ) => {
-            vec![Builtin::Cloneable]
-        }
+        Builtin::ZipReader(super::zip_reader::Class::Manifest) => vec![Builtin::Cloneable],
+        Builtin::ZipReader(super::zip_reader::Class::Entry) => vec![
+            Builtin::ZipReader(super::zip_reader::Class::Constants),
+            Builtin::Cloneable,
+        ],
         Builtin::ZipReader(super::zip_reader::Class::Attributes) => {
             vec![
                 Builtin::Collections(collections::Class::Map),
                 Builtin::Cloneable,
             ]
         }
-        Builtin::ZipReader(super::zip_reader::Class::File) => vec![Builtin::Closeable],
+        Builtin::ZipReader(super::zip_reader::Class::File) => vec![
+            Builtin::ZipReader(super::zip_reader::Class::Constants),
+            Builtin::Closeable,
+        ],
+        Builtin::ZipReader(
+            super::zip_reader::Class::Input | super::zip_reader::Class::ArchiveOutput,
+        ) => vec![Builtin::ZipReader(super::zip_reader::Class::Constants)],
         Builtin::ZipReader(
             super::zip_reader::Class::Crc
             | super::zip_reader::Class::Crc32c

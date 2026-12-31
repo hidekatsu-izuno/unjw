@@ -14,7 +14,7 @@ use crate::java::{
         enter::TypeId,
         resolve::{
             Class, ConstructorBinding, InvocationConversion, InvocationPhase,
-            InvocationTypeArgument, InvocationValue, MemberQualifier, MethodBinding,
+            InvocationTypeArgument, InvocationValue, MemberQualifier, MethodBinding, WRAPPERS,
             method_signature,
         },
         signature::{self, Argument},
@@ -167,7 +167,7 @@ impl Place {
     fn update(
         mut self,
         operator: Symbol,
-        right: Value,
+        mut right: Value,
         postfix: bool,
         emitter: &mut BodyEmitter<'_, '_, '_>,
     ) -> Result<Value> {
@@ -179,11 +179,12 @@ impl Place {
             self.address.indexed(0xc0, class, 1, 1)?;
         }
         if postfix {
+            // Postfix returns the original reference, even for Long and Double.
             self.destination.duplicate_value(&mut self.address, width)?;
             self.address_stack
-                .push(numeric_verification_type(&self.descriptor));
+                .insert(0, emitter.verification_type(&self.descriptor)?);
         }
-        let left = Value {
+        let mut left = Value {
             generic_type: None,
             descriptor: self.descriptor.clone(),
             code: self.address,
@@ -209,9 +210,23 @@ impl Place {
             result.generic_type = self.generic_type;
             result
         } else {
-            let mut result = binary(operator, left, right, self.address_stack)?;
-            if result.descriptor != self.descriptor {
-                numeric_cast(&mut result, &self.descriptor)?;
+            let update = matches!(operator, Symbol::Increment | Symbol::Decrement);
+            let operation = match operator {
+                Symbol::Increment => Symbol::Plus,
+                Symbol::Decrement => Symbol::Minus,
+                other => other,
+            };
+            emitter.unbox_operand(&mut left)?;
+            emitter.unbox_operand(&mut right)?;
+            let primitive = left.descriptor.clone();
+            let mut result = binary(operation, left, right, self.address_stack)?;
+            // ++ and -- allow narrowing before boxing (e.g. Byte). Compound
+            // assignment to a wrapper requires the promoted type to match.
+            if (update || primitive == self.descriptor) && result.descriptor != primitive {
+                numeric_cast(&mut result, &primitive)?;
+            }
+            if primitive != self.descriptor {
+                emitter.assignment_conversion(&mut result, &self.descriptor)?;
             }
             result
         };
@@ -224,6 +239,17 @@ impl Place {
 }
 
 impl BodyEmitter<'_, '_, '_> {
+    pub(super) fn unbox_operand(&mut self, value: &mut Value) -> Result<()> {
+        if let Some(&(primitive, _, _)) = WRAPPERS
+            .iter()
+            .find(|&&(_, reference, _)| value.descriptor == reference)
+        {
+            self.convert_value(value, primitive, InvocationConversion::Unbox)?;
+            value.generic_type = None;
+        }
+        Ok(())
+    }
+
     pub(super) fn load_resource_access(
         &mut self,
         get: &dyn BodySyntax,
@@ -264,6 +290,21 @@ impl BodyEmitter<'_, '_, '_> {
         id: ExprId,
         target_type: Option<&InvocationTypeArgument>,
     ) -> Result<Value> {
+        self.expression_context(get, id, target_type, None).map(|(value, _)| value)
+    }
+
+    // A cast or a statement (unlike an assignment target) fixes the return
+    // descriptor of a signature-polymorphic invocation, ignoring parentheses.
+    pub(super) fn expression_context(
+        &mut self,
+        get: &dyn BodySyntax,
+        mut id: ExprId,
+        target_type: Option<&InvocationTypeArgument>,
+        call_result: Option<&str>,
+    ) -> Result<(Value, bool)> {
+        while let ExprKind::Parenthesized(inner) = get.expression(id).kind {
+            id = inner;
+        }
         let expression = get.expression(id);
         ensure!(
             self.expression_depth < 256,
@@ -271,42 +312,56 @@ impl BodyEmitter<'_, '_, '_> {
             expression.span
         );
         self.expression_depth += 1;
-        let result = if super::control::branching_expression(get, id) {
+        let result = if let ExprKind::Call { target, type_arguments, arguments } = &expression.kind {
+            self.compile_invocation(get, *target, type_arguments, arguments, target_type, call_result)
+        } else if super::control::branching_expression(get, id) {
             self.expression_fragment(|emitter| emitter.emit_boolean(get, id))
-                .map(|(code, ())| Value {
+                .map(|(code, ())| (Value {
                     descriptor: "Z".into(),
                     generic_type: None,
                     code,
-                })
+                }, false))
         } else {
-            self.expression_inner(get, &expression.kind, target_type)
+            self.expression_inner(get, id, target_type).map(|value| (value, false))
         };
         self.expression_depth -= 1;
-        let mut value = result?;
+        let (mut value, polymorphic) = result?;
         if self.class.positions.is_some() {
             use super::super::ranges::{ASSIGNMENT, CREATE, INVOKE};
             let flags = match expression.kind {
                 ExprKind::Assign { .. } => ASSIGNMENT,
                 ExprKind::Call { .. } => INVOKE,
                 ExprKind::NewArray { .. } | ExprKind::NewObject { .. } => CREATE,
-                _ => return Ok(value),
+                _ => return Ok((value, polymorphic)),
             };
             let end = value.code.position();
             value.code.mark_range(self.class.positions, expression.span, 0..end, flags);
         }
-        Ok(value)
+        Ok((value, polymorphic))
     }
 
     fn expression_inner(
         &mut self,
         get: &dyn BodySyntax,
-        kind: &ExprKind,
+        id: ExprId,
         target_type: Option<&InvocationTypeArgument>,
     ) -> Result<Value> {
+        let kind = &get.expression(id).kind;
         match kind {
+            ExprKind::Switch { selector, arms } => {
+                let (code, (descriptor, generic_type)) = self.expression_fragment(|emitter| {
+                    let target = target_type.map_or(("", None), |t| (t.erasure.as_str(), Some(&t.ty)));
+                    emitter.switch(get, *selector, arms, Some(target))?;
+                    if let Some(ty) = target_type {
+                        Ok((ty.erasure.clone(), Some(ty.ty.clone())))
+                    } else {
+                        emitter.flow.inferred_switch.take().context("switch has no result")
+                    }
+                })?;
+                Ok(Value { code, descriptor, generic_type })
+            }
             ExprKind::Literal(literal) => self.literal(literal),
             ExprKind::ClassLiteral(ty) => self.class_literal(ty),
-            ExprKind::Parenthesized(id) => self.targeted_expression(get, *id, target_type),
             ExprKind::Conditional {
                 condition,
                 then_value,
@@ -389,13 +444,8 @@ impl BodyEmitter<'_, '_, '_> {
                 let place = self.place(get, &get.expression(*operand).kind, true)?;
                 self.assign_local(place.local_name.as_deref(), true)?;
                 let one = self.integer(1, "I")?;
-                let operation = if *operator == Symbol::Increment {
-                    Symbol::Plus
-                } else {
-                    Symbol::Minus
-                };
                 place.update(
-                    operation,
+                    *operator,
                     one,
                     matches!(kind, ExprKind::Postfix { .. }),
                     self,
@@ -409,7 +459,9 @@ impl BodyEmitter<'_, '_, '_> {
                 {
                     return self.load_constant(&constant);
                 }
-                unary(*operator, self.expression(get, *operand)?)
+                let mut value = self.expression(get, *operand)?;
+                self.unbox_operand(&mut value)?;
+                unary(*operator, value)
             }
             ExprKind::Cast {
                 ty,
@@ -451,20 +503,17 @@ impl BodyEmitter<'_, '_, '_> {
                 left,
                 right,
             } => {
-                let left = self.expression(get, *left)?;
-                let right = self.expression(get, *right)?;
+                let mut left = self.expression(get, *left)?;
+                let mut right = self.expression(get, *right)?;
+                self.unbox_operand(&mut left)?;
+                self.unbox_operand(&mut right)?;
                 binary(*operator, left, right, Vec::new())
             }
-            ExprKind::Call {
-                target,
-                type_arguments,
-                arguments,
-            } => self.compile_invocation(get, *target, type_arguments, arguments, target_type),
             ExprKind::MethodReference { .. } => self.compile_reference(get, kind, target_type),
             ExprKind::Lambda { parameters, body } => {
                 let target =
                     target_type.context("lambda requires a target functional interface")?;
-                let lambda = lambdas::Lambda::new(self, get, parameters, body);
+                let lambda = lambdas::Lambda::new(self, get, parameters, body, get.expression(id).span.start);
                 let bound = lambda.bind(self, target)?;
                 lambda.emit(self, &bound)
             }
@@ -533,19 +582,36 @@ impl BodyEmitter<'_, '_, '_> {
             return Ok(Receiver::Array(value));
         }
         let class = self.reference_class(&value)?;
-        if matches!(value.generic_type, Some(GenericType::Variable(_))) {
+        self.resolve_receiver_bound(&mut value)?;
+        Ok(Receiver::Value(class, value))
+    }
+
+    // Explicit member access and the implicit iterator() call in enhanced
+    // for both use the parameterized bound, not the erased receiver type.
+    pub(super) fn resolve_receiver_bound(&self, value: &mut Value) -> Result<()> {
+        let mut parameters = self.type_scope().parameters;
+        let mut seen = std::collections::HashSet::new();
+        while let Some(GenericType::Variable(name)) = &value.generic_type {
+            if !parameters.iter().any(|p| p.name.text == *name) {
+                parameters = &[];
+            }
+            if !seen.insert((name.clone(), parameters.is_empty())) {
+                break;
+            }
             let mut bounds = self.class.resolver.declared_bounds(
                 self.class.owner,
-                self.type_scope().parameters,
+                parameters,
                 value.generic_type.as_ref(),
             )?;
             if bounds.len() > 1 {
                 value.generic_type = Some(GenericType::Intersection(bounds));
-            } else if let Some(bound @ GenericType::Class { .. }) = bounds.pop() {
+            } else if let Some(bound) = bounds.pop() {
                 value.generic_type = Some(bound);
+            } else {
+                break;
             }
         }
-        Ok(Receiver::Value(class, value))
+        Ok(())
     }
 
     fn named_receiver_type(&self, get: &dyn BodySyntax, mut cursor: ExprId) -> Result<Class> {
@@ -895,8 +961,12 @@ impl BodyEmitter<'_, '_, '_> {
             .class
             .resolver
             .field_generic_type(binding.field, name)?;
-        let generic_type =
-            self.member_type(&receiver, binding.field.declaring_class, declared_type)?;
+        let generic_type = self.member_type(
+            &receiver,
+            binding.qualifying_class,
+            binding.field.declaring_class,
+            declared_type,
+        )?;
         let descriptor = generic_type
             .as_ref()
             .and_then(GenericType::descriptor)
@@ -963,6 +1033,7 @@ impl BodyEmitter<'_, '_, '_> {
                 if let Some(formal) = formal {
                     let ty = self.member_type(
                         &receiver,
+                        binding.qualifying_class,
                         binding.method.declaring_class,
                         Some(formal.clone()),
                     )?;
@@ -1121,8 +1192,12 @@ impl BodyEmitter<'_, '_, '_> {
                 generic_type: instantiation.result.clone(),
             });
         }
-        let generic_type =
-            self.member_type(receiver, method.method.declaring_class, declared_result)?;
+        let generic_type = self.member_type(
+            receiver,
+            method.qualifying_class,
+            method.method.declaring_class,
+            declared_result,
+        )?;
         let (_, erased) = method_signature(&method.descriptor).context("invalid method result")?;
         Ok(InvocationValue {
             descriptor: generic_type
@@ -1136,6 +1211,7 @@ impl BodyEmitter<'_, '_, '_> {
     fn member_type(
         &self,
         receiver: &Receiver,
+        qualifier: Class,
         owner: Class,
         ty: Option<GenericType>,
     ) -> Result<Option<GenericType>> {
@@ -1159,7 +1235,7 @@ impl BodyEmitter<'_, '_, '_> {
                 if !self.static_context =>
             {
                 let context = match receiver {
-                    Receiver::Implicit => self.lexical_receiver(owner).unwrap_or(self.class.owner),
+                    Receiver::Implicit => self.lexical_receiver(qualifier).unwrap_or(self.class.owner),
                     Receiver::Super(outer) => *outer,
                     _ => self.class.owner,
                 };

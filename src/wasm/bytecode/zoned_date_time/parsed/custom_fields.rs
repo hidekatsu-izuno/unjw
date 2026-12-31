@@ -45,6 +45,10 @@ pub(super) fn calendar_slot(text: u32) -> u32 {
     text + 14
 }
 
+pub(super) fn week_slot(text: u32) -> u32 {
+    text + 16
+}
+
 pub(super) fn resolve<R: Read + Seek>(
     class: u32,
     parsed: u32,
@@ -59,7 +63,7 @@ pub(super) fn resolve<R: Read + Seek>(
     let (buffer, constants, changes) = (text + 11, text + 12, text + 13);
     let calendar = calendar_slot(text);
     let initial_day = text + 15;
-    let week_slot = text + 16;
+    let week_slot = week_slot(text);
     let application = [
         W::LocalGet(calendar),
         W::I32Const(abi::pattern::APPLICATION),

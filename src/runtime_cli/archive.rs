@@ -189,6 +189,7 @@ pub(super) struct Runtime {
     class_mirrors: Option<Box<array_classes::ClassMirrors>>,
     defined_classes: dynamic_classes::DefinedClasses,
     pub(super) archive_class_resolver: Option<Func>,
+    shared_providers: Option<Box<SharedProviders>>,
     builtin_globals: HashMap<String, wasmtime::Global>,
     input: stdin::StandardInput,
     interned_strings: string_intern::InternedStrings,
@@ -284,6 +285,32 @@ pub(super) fn launch_properties(environment: &[(String, String)]) -> HashMap<Str
 struct ExceptionDetails {
     non_socket: bool,
     user: bool,
+}
+
+struct SharedProviders {
+    image: wasmtime::Instance,
+    factories: [Option<Func>; unjw::wasm::dynamic_class::SHARED_PROVIDER_EXPORTS.len()],
+    mask: u8,
+}
+
+pub(super) fn bind_archive_resolvers<T: 'static>(
+    store: &mut wasmtime::Store<T>,
+    instance: wasmtime::Instance,
+    runtime: fn(&mut T) -> &mut Runtime,
+) {
+    use unjw::wasm::dynamic_class::{RESOLVE_ARCHIVE_CLASS, SHARED_PROVIDER_EXPORTS};
+    let resolve = instance.get_func(&mut *store, RESOLVE_ARCHIVE_CLASS);
+    let providers = SHARED_PROVIDER_EXPORTS.map(|name| instance.get_func(&mut *store, name));
+    let archive = runtime(store.data_mut());
+    archive.archive_class_resolver = resolve;
+    let mask = providers.iter().enumerate().fold(0u8, |mask, (i, provider)| {
+        mask | (u8::from(provider.is_some()) << i)
+    });
+    archive.shared_providers = (mask != 0).then(|| Box::new(SharedProviders {
+        image: instance,
+        factories: providers,
+        mask,
+    }));
 }
 
 impl Runtime {

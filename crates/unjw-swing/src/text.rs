@@ -209,3 +209,123 @@ impl PlainDocument {
         self.history.set_limit(limit);
     }
 }
+
+/// Operations on the UTF-16 snapshot owned by a guest Document. The
+/// terminating newline is visible to getText, but not to getLength or edits.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum TextOperation {
+    Read,
+    Insert,
+    Remove,
+    LineCount,
+    LineOfOffset,
+    LineStart,
+    LineEnd,
+}
+
+pub struct TextResult {
+    pub units: Option<Vec<u16>>,
+    pub value: i32,
+}
+
+impl PlainDocument {
+    pub fn from_units(units: Vec<u16>) -> Self {
+        let mut doc = Self::default();
+        doc.content.units = units;
+        doc.set_history_limit(Some(0));
+        doc
+    }
+    pub fn line_of_offset(&self, offset: usize) -> Result<usize, BadLocation> {
+        let prefix = self.text().get(..offset).ok_or(BadLocation(offset))?;
+        Ok(prefix.iter().filter(|&&unit| unit == 10).count())
+    }
+    pub fn line_bounds(&self, line: usize) -> Result<std::ops::Range<usize>, BadLocation> {
+        let mut starts = self.line_starts();
+        let first = starts.nth(line).ok_or(BadLocation(line))?;
+        Ok(first..starts.next().unwrap_or(self.text().len()))
+    }
+}
+
+/// Return the requested position for BadLocationException on failure.
+pub fn document_operation(
+    units: Vec<u16>,
+    op: i32,
+    offset: i32,
+    length: i32,
+    addition: &[u16],
+    filter: bool,
+) -> Result<TextResult, i32> {
+    use TextOperation::*;
+    let op = [
+        Read,
+        Insert,
+        Remove,
+        LineCount,
+        LineOfOffset,
+        LineStart,
+        LineEnd,
+    ]
+    .get(op as usize)
+    .copied()
+    .ok_or(-1)?;
+    let mut doc = PlainDocument::from_units(units);
+    doc.filter_newlines = filter;
+    let n = i32::try_from(doc.text().len()).map_err(|_| -1)?;
+    let after = n.saturating_add(1);
+    let index = offset as usize;
+    let mut result = TextResult {
+        units: None,
+        value: 0,
+    };
+    match op {
+        Read => {
+            if length < 0 {
+                return Err(length);
+            }
+            let end = offset.checked_add(length).ok_or(-1)?;
+            if offset < 0 {
+                return Err(-1);
+            }
+            if end > after {
+                return Err(after.saturating_add(1));
+            }
+            if end > n {
+                doc.content.units.push(10);
+            }
+            result.units = Some(doc.content.units[index..end as usize].to_vec());
+        }
+        Insert if !addition.is_empty() => {
+            if offset > n {
+                return Err(n);
+            }
+            doc.insert(index, addition).map_err(|_| after)?;
+            result.units = Some(doc.content.units);
+            result.value = addition.len() as i32;
+        }
+        Remove if length > 0 => {
+            doc.remove(index, length as usize).map_err(|_| after)?;
+            result.units = Some(doc.content.units);
+            result.value = length;
+        }
+        Insert | Remove => {}
+        LineCount => result.value = doc.line_starts().count() as i32,
+        LineOfOffset | LineStart | LineEnd => {
+            if offset < 0 {
+                return Err(-1);
+            }
+            result.value = match op {
+                LineOfOffset => doc.line_of_offset(index).map_err(|_| after)?,
+                _ => {
+                    let range = doc.line_bounds(index).map_err(|_| after)?;
+                    if op == LineStart {
+                        range.start
+                    } else {
+                        range.end
+                    }
+                }
+            } as i32;
+        }
+    }
+    Ok(result)
+}

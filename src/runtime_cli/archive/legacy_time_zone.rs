@@ -6,7 +6,8 @@ mod simple;
 use std::sync::{Arc, Mutex};
 
 use unjw::wasm::archive_runtime::{
-    Import, MODULE, legacy_time_zone as abi, zoned_date_time::region_rules,
+    Import, MODULE, legacy_time_zone as abi,
+    zoned_date_time::{region_rules, standard_offset},
 };
 use jiff::{
     Timestamp,
@@ -76,18 +77,12 @@ impl Rules {
 
     fn offset_info(&self, time: Timestamp) -> (i64, i64) {
         let total = i64::from(self.zone.to_offset(time).seconds()) * 1000;
-        let ordinary = calendar::standard_offset(&self.zone, time);
-        // Java models Irish winter time as standard time.
-        let raw = if matches!(self.zone.iana_name(), Some("Europe/Dublin" | "Eire")) {
-            let next = self
-                .zone
-                .following(time)
-                .next()
-                .map(|next| i64::from(next.offset().seconds()) * 1000);
-            total.min(ordinary).min(next.unwrap_or(total))
-        } else {
-            ordinary
-        };
+        // A TZif daylight flag can denote a negative adjustment. Java
+        // uses its standard-offset timeline for Ireland and Morocco too.
+        let raw = self.zone.iana_name()
+            .and_then(|id| standard_offset(id, time.as_second()))
+            .map(|seconds| i64::from(seconds) * 1000)
+            .unwrap_or_else(|| calendar::standard_offset(&self.zone, time));
         (raw, total - raw)
     }
 

@@ -263,7 +263,7 @@ impl Parser<'_> {
                 body: statement::parse(self)?,
             }
         } else {
-            self.field_or_callable(owner)?
+            self.field_or_callable(owner, &mut modifiers)?
         };
         if matches!(owner, BodyKind::Interface) && matches!(kind, MemberKind::Method(_)) {
             for modifier in &modifiers {
@@ -279,7 +279,11 @@ impl Parser<'_> {
         })
     }
 
-    fn field_or_callable(&mut self, owner: BodyKind<'_>) -> Result<MemberKind, ParseError> {
+    fn field_or_callable(
+        &mut self,
+        owner: BodyKind<'_>,
+        modifiers: &mut Vec<Modifier>,
+    ) -> Result<MemberKind, ParseError> {
         let type_parameters = self.type_parameters()?;
         if self.lookahead(1).is_some_and(|token| {
             token.kind == TokenKind::Symbol(Symbol::OpenParen)
@@ -335,6 +339,13 @@ impl Parser<'_> {
             *self = ahead;
             MethodResult::Void { annotations, span }
         } else {
+            // An annotation between the type parameters and the result
+            // can target the method, the return type, or both. Let the
+            // binder partition it together with earlier modifiers.
+            if !type_parameters.is_empty() && !annotations.is_empty() {
+                *self = ahead;
+                modifiers.extend(annotations.into_iter().map(Modifier::Annotation));
+            }
             MethodResult::Type(self.ty()?)
         };
         let name = self.name()?;

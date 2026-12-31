@@ -1,10 +1,19 @@
 //! Signatures for the Rust-backed Swing models. No bytecode or Java source
 //! is needed for these declarations. An application library takes precedence.
 use super::*;
+pub(crate) mod button;
+pub(crate) mod component;
+pub(crate) mod laf;
 pub(crate) mod list;
+pub(crate) mod path;
+pub(crate) mod resources;
+pub(crate) mod selection;
+pub(crate) mod size;
 pub(crate) mod table;
+pub(crate) mod text;
 pub(crate) mod tree;
 
+pub(crate) const UTILITIES: &str = "javax/swing/SwingUtilities";
 pub(crate) const SINGLE: &str = "javax/swing/DefaultSingleSelectionModel";
 const SINGLE_MODEL: &str = "javax/swing/SingleSelectionModel";
 const RANGE: &str = "javax/swing/DefaultBoundedRangeModel";
@@ -89,36 +98,143 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
             f.super_class = Some("java/util/EventObject".into());
             f.declare_method(PUBLIC | NATIVE, "<init>", "(Ljava/lang/Object;)V");
         }
-        NODE | table::TABLE_NODE => {
+        NODE | text::DOC_NODE | table::TABLE_NODE | path::TREE_HELPER => {
             f.access = FINAL;
             f.declare_field(0, "listener", "Ljava/lang/Object;");
             f.declare_field(0, "next", "Ljava/lang/Object;");
         }
+        UTILITIES => {
+            f.interfaces.push("javax/swing/SwingConstants".into());
+            for (key, desc) in [
+                (
+                    "isRectangleContainingRectangle",
+                    "(Ljava/awt/Rectangle;Ljava/awt/Rectangle;)Z",
+                ),
+                (
+                    "computeIntersection",
+                    "(IIIILjava/awt/Rectangle;)Ljava/awt/Rectangle;",
+                ),
+                (
+                    "computeUnion",
+                    "(IIIILjava/awt/Rectangle;)Ljava/awt/Rectangle;",
+                ),
+                (
+                    "computeDifference",
+                    "(Ljava/awt/Rectangle;Ljava/awt/Rectangle;)[Ljava/awt/Rectangle;",
+                ),
+            ] {
+                f.declare_method(PUBLIC | STATIC | NATIVE, key, desc);
+            }
+        }
+        "javax/swing/SwingConstants" => {
+            f.access |= INTERFACE | ABSTRACT;
+        }
+        size::SIZE => size::declare(&mut f),
+        _ if text::declare(&mut f, name) => {}
+        _ if laf::declare(&mut f, name) => {}
+        _ if component::declare(&mut f, name) => {}
+        _ if button::declare(&mut f, name) => {}
+        _ if resources::declare(&mut f, name) => {}
+        _ if path::declare(&mut f, name) => {}
+        _ if selection::declare(&mut f, name) => {}
         _ if tree::declare(&mut f, name) => {}
         _ if table::declare(&mut f, name) => {}
         _ if list::declare(&mut f, name) => {}
         _ => return None,
+    }
+    let constants: &[(&str, i32)] = match name {
+        "javax/swing/SwingConstants" => &[
+            ("CENTER", 0),
+            ("TOP", 1),
+            ("LEFT", 2),
+            ("BOTTOM", 3),
+            ("RIGHT", 4),
+            ("NORTH", 1),
+            ("NORTH_EAST", 2),
+            ("EAST", 3),
+            ("SOUTH_EAST", 4),
+            ("SOUTH", 5),
+            ("SOUTH_WEST", 6),
+            ("WEST", 7),
+            ("NORTH_WEST", 8),
+            ("HORIZONTAL", 0),
+            ("VERTICAL", 1),
+            ("LEADING", 10),
+            ("TRAILING", 11),
+            ("NEXT", 12),
+            ("PREVIOUS", 13),
+        ],
+        button::BUTTON => &[
+            ("ARMED", 1),
+            ("SELECTED", 2),
+            ("PRESSED", 4),
+            ("ENABLED", 8),
+            ("ROLLOVER", 16),
+        ],
+        list::DATA => &[
+            ("CONTENTS_CHANGED", 0),
+            ("INTERVAL_ADDED", 1),
+            ("INTERVAL_REMOVED", 2),
+        ],
+        table::TABLE_EVENT => &[
+            ("INSERT", 1),
+            ("UPDATE", 0),
+            ("DELETE", -1),
+            ("HEADER_ROW", -1),
+            ("ALL_COLUMNS", -1),
+        ],
+        "javax/swing/ListSelectionModel" => &[
+            ("SINGLE_SELECTION", 0),
+            ("SINGLE_INTERVAL_SELECTION", 1),
+            ("MULTIPLE_INTERVAL_SELECTION", 2),
+        ],
+        _ => &[],
+    };
+    for &(key, value) in constants {
+        let index = f.pool.entries.len() as u16;
+        f.pool.entries.push(Constant::Number(Number::Int(value)));
+        f.declare_field(PUBLIC | STATIC | FINAL, key, "I");
+        f.fields.last_mut().unwrap().constant = Some(index);
     }
     Some(f)
 }
 
 impl ClassFile {
     pub(crate) fn swing_binding(&self) -> bool {
-        self.pool.entries.len() == 1
-            && matches!(
-                self.name.as_str(),
-                RANGE
-                    | SINGLE
-                    | EVENT
-                    | list::BASE
-                    | list::LIST
-                    | list::COMBO
-                    | list::DATA
-                    | table::TABLE
-                    | table::TABLE_BASE
-                    | table::TABLE_EVENT
-                    | tree::MUTABLE_NODE
-                    | tree::TREE
-            )
+        // A real class file must also have at least its own class and
+        // UTF-8 name in the constant pool.
+        self.pool
+            .entries
+            .iter()
+            .skip(1)
+            .all(|entry| matches!(entry, Constant::Number(Number::Int(_))))
+            && (text::binding(&self.name)
+                || laf::binding(&self.name)
+                || component::binding(&self.name)
+                || resources::binding(&self.name)
+                || matches!(
+                    self.name.as_str(),
+                    RANGE
+                        | SINGLE
+                        | EVENT
+                        | list::BASE
+                        | list::LIST
+                        | list::COMBO
+                        | list::DATA
+                        | table::TABLE
+                        | table::TABLE_BASE
+                        | table::TABLE_EVENT
+                        | tree::MUTABLE_NODE
+                        | tree::TREE
+                        | selection::SELECTION
+                        | selection::SELECTION_EVENT
+                        | UTILITIES
+                        | size::SIZE
+                        | path::PATH
+                        | path::TREE_EVENT
+                        | button::BUTTON
+                        | button::TOGGLE
+                        | button::GROUP
+                ))
     }
 }

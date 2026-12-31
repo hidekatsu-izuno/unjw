@@ -333,6 +333,25 @@ pub(super) fn link<T: 'static>(
     state: fn(&mut T) -> &mut super::Runtime,
     wasi: super::WasiAccess<T>,
 ) -> Result<()> {
+    linker.func_wrap(
+        MODULE,
+        Import::SharedProviders.name(),
+        move |mut caller: Caller<'_, T>, index: i32| -> Result<Object> {
+            let load = state(caller.data_mut())
+                .shared_providers
+                .as_ref()
+                .and_then(|providers| providers.factories.get(index as usize).copied().flatten())
+                .context("missing archive shared provider factory")?;
+            let mut result = [Val::AnyRef(None)];
+            load.call(&mut caller, &[], &mut result)?;
+            result[0]
+                .anyref()
+                .flatten()
+                .context("missing shared provider list")?
+                .rooted_struct(&mut caller)?
+                .context("invalid shared provider list")
+        },
+    )?;
     preparation::link(linker, state)?;
     overrides::link(linker, state)?;
     builtin_reflection::link(linker, state, wasi)?;
@@ -396,6 +415,9 @@ pub(super) fn link<T: 'static>(
                 &mut state(caller.data_mut()).defined_classes,
             ) {
                 Ok(mut class) => {
+                    if let Some(providers) = &state(caller.data_mut()).shared_providers {
+                        class.set_shared_providers(providers.mask);
+                    }
                     if flags & dynamic_class::INSTANCE_MEMBERS != 0 {
                         class.enable_instance_members();
                     }

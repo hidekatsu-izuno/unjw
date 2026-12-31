@@ -12,7 +12,7 @@ public class ProcessPipelineProbe {
         } catch (IllegalArgumentException e) {
             System.out.println(e.getMessage());
         } catch (IOException e) {
-            System.out.println("launch failed");
+            System.out.println("launch failed: " + (e.getCause() instanceof IOException));
         }
     }
     public static void main(String[] args) throws Exception {
@@ -33,10 +33,6 @@ public class ProcessPipelineProbe {
         try { stages.get(1).getOutputStream().write(42); }
         catch (IOException expected) { System.out.println("closed"); }
         for (Process stage : stages) System.out.println(stage.waitFor());
-        List<Process> merged = ProcessBuilder.startPipeline(List.of(
-            new ProcessBuilder("emit").redirectErrorStream(true), cat()));
-        System.out.println(new String(merged.get(1).getInputStream().readAllBytes(), "UTF-8"));
-        for (Process stage : merged) System.out.println(stage.waitFor());
         List<Process> input = ProcessBuilder.startPipeline(List.of(cat(), cat()));
         input.get(0).getOutputStream().write(97);
         input.get(0).getOutputStream().close();
@@ -45,6 +41,12 @@ public class ProcessPipelineProbe {
         invalid(List.of(cat().redirectOutput(Redirect.INHERIT), cat()));
         invalid(List.of(cat(), cat().redirectInput(Redirect.INHERIT)));
         invalid(List.of(cat(), cat(), new ProcessBuilder("missing-unjw-test-program")));
+        System.out.println(ProcessHandle.current().children().count());
+        // A failed launch must leave the next pipeline usable.
+        List<Process> retry = ProcessBuilder.startPipeline(List.of(
+            new ProcessBuilder("emit").redirectErrorStream(true), cat()));
+        System.out.println(new String(retry.get(1).getInputStream().readAllBytes(), "UTF-8"));
+        for (Process stage : retry) System.out.println(stage.waitFor());
         System.out.println(ProcessHandle.current().children().count());
     }
 }

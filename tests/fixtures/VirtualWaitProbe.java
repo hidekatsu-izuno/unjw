@@ -29,9 +29,12 @@ public class VirtualWaitProbe {
                 }
             });
         }
-        if (!ready.await(10, TimeUnit.SECONDS) || lock.getReadLockCount() != readers.length)
-            throw new AssertionError("missing readers");
-        release.countDown();
+        try {
+            if (!ready.await(10, TimeUnit.SECONDS) || lock.getReadLockCount() != readers.length)
+                throw new AssertionError("missing readers");
+        } finally {
+            release.countDown();
+        }
         for (Thread reader : readers) join(reader);
         System.out.println(done.get() + "/" + lock.getReadLockCount());
     }
@@ -57,26 +60,32 @@ public class VirtualWaitProbe {
         Thread first = Thread.startVirtualThread(wait);
         Thread second = Thread.startVirtualThread(wait);
         Thread third = Thread.startVirtualThread(wait);
-        if (!ready.await(10, TimeUnit.SECONDS)) throw new AssertionError("waiters");
-        // Allow a timed wait to elapse behind indefinite waiters.
-        synchronized (monitor) {
-            monitor.wait(10);
+        try {
+            if (!ready.await(10, TimeUnit.SECONDS)) throw new AssertionError("waiters");
+            // Allow a timed wait to elapse behind indefinite waiters.
+            synchronized (monitor) {
+                monitor.wait(10);
+            }
+            first.join(10);
+            if (!first.isAlive()) throw new AssertionError("premature termination");
+            first.interrupt();
+            join(first);
+            synchronized (monitor) {
+                permits[0]++;
+                monitor.notify();
+            }
+            if (!notified.await(10, TimeUnit.SECONDS)) throw new AssertionError("notify");
+            synchronized (monitor) {
+                permits[0]++;
+                monitor.notifyAll();
+            }
+            join(second);
+            join(third);
+        } finally {
+            if (first.isAlive()) first.interrupt();
+            if (second.isAlive()) second.interrupt();
+            if (third.isAlive()) third.interrupt();
         }
-        first.join(10);
-        if (!first.isAlive()) throw new AssertionError("premature termination");
-        first.interrupt();
-        join(first);
-        synchronized (monitor) {
-            permits[0]++;
-            monitor.notify();
-        }
-        if (!notified.await(10, TimeUnit.SECONDS)) throw new AssertionError("notify");
-        synchronized (monitor) {
-            permits[0]++;
-            monitor.notifyAll();
-        }
-        join(second);
-        join(third);
         System.out.println(interrupted.get() + "/" + permits[0]);
         readers(false);
         readers(true);

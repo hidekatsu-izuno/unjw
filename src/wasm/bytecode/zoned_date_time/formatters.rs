@@ -921,6 +921,7 @@ pub(super) fn render<R: Read + Seek>(
     for (status, class) in [
         (1, Builtin::DateTimeException),
         (2, UnsupportedField.builtin()),
+        (pattern::FORMAT_OVERFLOW, Builtin::ArithmeticException),
     ] {
         code.extend([
             W::LocalGet(STATUS),

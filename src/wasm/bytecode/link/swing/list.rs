@@ -248,7 +248,13 @@ impl<R: Read + Seek> Model<'_, R> {
             if desc == "([Ljava/lang/Object;)V" {
                 nonnull(1, self.l, &mut self.c);
                 let i = self.local(ValType::I32);
-                let array = self.l.classes.load("[Ljava/lang/Object;")?;
+                // Java accepts any reference array here, including String[].
+                self.l.classes.load("[Ljava/lang/Object;")?;
+                let array = self
+                    .l
+                    .classes
+                    .reference_array()
+                    .context("combo box input array")?;
                 self.c.extend([
                     Block(EMPTY),
                     Loop(EMPTY),

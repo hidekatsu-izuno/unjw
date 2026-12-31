@@ -13,7 +13,7 @@ impl Resolver {
         let mut result = vec![];
         for source in &self.repositories {
             let remote = source.starts_with("https://");
-            let file = self.local_path(source, path);
+            let file = self.local_path(source, path)?;
             let bytes = if remote && !self.offline {
                 let Some(bytes) = crate::runtime_cli::project::fetch(&format!("{source}/{path}"))?
                 else {

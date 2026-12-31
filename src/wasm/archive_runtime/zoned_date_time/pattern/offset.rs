@@ -57,13 +57,13 @@ pub(super) fn description(letter: u8, width: usize) -> String {
 pub(super) fn render(seconds: i32, letter: u8, width: usize, prefix: &str) -> String {
     let layout = Layout::for_field(letter, width);
     let sign = if seconds < 0 { '-' } else { '+' };
-    let magnitude = seconds.unsigned_abs();
+    let magnitude = offset_magnitude(seconds);
     let (hour, minute, second) = (
         magnitude / 3600,
         magnitude / 60 % 60,
         if layout.seconds { magnitude % 60 } else { 0 },
     );
-    if hour | minute | second == 0 {
+    if seconds == 0 || (!layout.localized && hour | minute | second == 0) {
         return if layout.localized {
             prefix
         } else {

@@ -32,20 +32,7 @@ pub(super) fn create<Rd: Read + Seek>(
     {
         require_nonnull(i as u32, key, l, c);
     }
-    c.extend([
-        Get(4),
-        Call(virtual_call(LIST, "size", "()I", l)?),
-        W::I32Const(16),
-        W::I32GtU,
-        W::If(E),
-    ]);
-    throw_message(
-        Builtin::IllegalArgumentException,
-        concat::word("Too many transition rules", l),
-        l,
-        c,
-    );
-    c.extend([W::End, Get(1), Get(0)]);
+    c.extend([Get(1), Get(0)]);
     let (ty, init) = collections::constructor(
         class,
         Builtin::Collections(collections::Class::ArrayList),
@@ -59,7 +46,7 @@ pub(super) fn create<Rd: Read + Seek>(
         "(Ljava/util/List;)Ljava/util/List;",
         l,
     )?;
-    for slot in 2..=4 {
+    for slot in 2..=3 {
         c.extend([
             W::StructNewDefault(ty),
             Tee(5),
@@ -69,8 +56,80 @@ pub(super) fn create<Rd: Read + Seek>(
             Call(freeze),
         ]);
     }
-    c.push(W::StructNew(l.builtin_instance(RULES_CLASS)));
-    Ok(vec![PAYLOAD])
+    // A custom List can expose a mutable array with a different length
+    // from size(). Validate and retain the same private, typed snapshot.
+    let rules = l
+        .classes
+        .load("[Ljava/time/zone/ZoneOffsetTransitionRule;")?;
+    // toArray() may return a covariant array. Its nominal Wasm type is
+    // distinct from Object[], but all reference arrays share this storage.
+    let storage = l
+        .classes
+        .reference_array()
+        .expect("reference array storage");
+    c.extend([
+        Get(4),
+        Call(virtual_call(LIST, "size", "()I", l)?),
+        W::I32Const(0),
+        W::I32GtS,
+        W::If(R),
+        Get(4),
+        Call(virtual_call(LIST, "toArray", "()[Ljava/lang/Object;", l)?),
+        Set(4),
+    ]);
+    nonnull(4, l, c);
+    c.extend([
+        Get(4),
+        W::I32Const(0),
+        Get(4),
+        cast(storage),
+        W::ArrayLen,
+        Tee(6),
+        W::ArrayNewDefault(rules),
+        Tee(5),
+        W::I32Const(0),
+        Get(6),
+        Call(instant::static_call(
+            class,
+            Builtin::System,
+            "arraycopy",
+            "(Ljava/lang/Object;ILjava/lang/Object;II)V",
+            l,
+        )?),
+        Get(6),
+        W::I32Const(16),
+        W::I32GtU,
+        W::If(E),
+    ]);
+    throw_message(
+        Builtin::IllegalArgumentException,
+        concat::word("Too many transition rules", l),
+        l,
+        c,
+    );
+    c.extend([
+        W::End,
+        Get(5),
+        Call(instant::static_call(
+            class,
+            Builtin::Streams(crate::wasm::bytecode::streams::Class::Arrays),
+            "asList",
+            "([Ljava/lang/Object;)Ljava/util/List;",
+            l,
+        )?),
+        Call(freeze),
+        W::Else,
+        Call(instant::static_call(
+            class,
+            COLLECTIONS,
+            "emptyList",
+            "()Ljava/util/List;",
+            l,
+        )?),
+        W::End,
+        W::StructNew(l.builtin_instance(RULES_CLASS)),
+    ]);
+    Ok(vec![PAYLOAD, ValType::I32])
 }
 
 pub(super) fn begin(class: u32, c: &mut Code) {

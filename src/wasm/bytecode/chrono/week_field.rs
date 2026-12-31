@@ -124,7 +124,16 @@ impl Method {
                 resolve::adjust_locals()
             }
             Self::DisplayName => {
-                nonnull(1, linker, &mut code);
+                // Only weekOfYear uses the localized field.week label.
+                field(class, KIND, 0, &mut code);
+                code.extend([
+                    W::I32Const(Field::Year as i32),
+                    W::I32Eq,
+                    W::If(BlockType::Empty),
+                ]);
+                super::display_name(None, linker, &mut code)?;
+                code.extend([W::Return, W::End]);
+                zoned_date_time::require_nonnull(1, "locale", linker, &mut code);
                 field(class, LABEL, 0, &mut code);
                 vec![]
             }

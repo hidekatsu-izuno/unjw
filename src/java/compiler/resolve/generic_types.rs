@@ -10,6 +10,12 @@ use crate::java::compiler::signature::{self, Argument, ClassSignature, Type};
 
 const ITERABLE: &str = "java/lang/Iterable";
 
+#[derive(Default)]
+struct Projection {
+    arguments: Vec<Argument>,
+    enclosing: Option<Box<Type>>,
+}
+
 impl Resolver<'_, '_> {
     pub(in crate::java::compiler) fn validate_intersection(
         &self,
@@ -232,21 +238,51 @@ impl Resolver<'_, '_> {
                     parameters,
                     static_context,
                 )?;
+                if segments.len() == 1
+                    && let Some(outer) = self.constructor_outer(class)
+                    && self.class_type_parameter_count(outer) != 0
+                    && segment.arguments.len() == self.class_type_parameter_count(class)
+                    && let Type::Class { owner: slot, .. } = &mut result
+                {
+                    *slot = self.inherited_enclosing_type(owner, outer, ty.span.start)?;
+                }
                 if let Some(first) = segments[..segments.len() - 1]
                     .iter()
                     .position(|p| !p.arguments.is_empty())
                 {
                     let mut current = class;
                     let mut slot = &mut result;
-                    for part in segments[first..segments.len() - 1].iter().rev() {
+                    for index in (first..segments.len() - 1).rev() {
+                        let part = &segments[index];
                         ensure!(
                             self.class_type_parameter_count(current) == 0
                                 || matches!(slot,Type::Class{arguments,..} if !arguments.is_empty()),
                             "missing member type arguments"
                         );
-                        current = self
-                            .constructor_outer(current)
-                            .context("static member cannot have a parameterized enclosing type")?;
+                        let Some(outer) = self.constructor_outer(current) else {
+                            // javac treats Q<T>.@A M<U> as a type application
+                            // over an annotated name. Attribute Q<T>, but a
+                            // static M has no owner in its generic signature.
+                            let selected = &segments[index + 1];
+                            ensure!(
+                                !selected.annotations.is_empty() && !selected.arguments.is_empty(),
+                                "static member cannot have a parameterized enclosing type"
+                            );
+                            let qualifier = syntax::Type {
+                                kind: syntax::TypeKind::Named(segments[..=index].to_vec()),
+                                dimensions: Vec::new(),
+                                span: ty.span,
+                            };
+                            self.source_base_type(
+                                source,
+                                owner,
+                                &qualifier,
+                                parameters,
+                                static_context,
+                            )?;
+                            break;
+                        };
+                        current = outer;
                         let enclosing = self.named_class_type(
                             owner,
                             current,
@@ -263,6 +299,48 @@ impl Resolver<'_, '_> {
                 return Ok(result);
             }
         })
+    }
+
+    // In C extends A<String>, the inherited member type B denotes
+    // A<String>.B. A nested static class in C can still name that type:
+    // lookup follows lexical scopes, not the chain of enclosing instances.
+    fn inherited_enclosing_type(
+        &self,
+        owner: TypeId,
+        outer: Class,
+        position: usize,
+    ) -> Result<Option<Box<Type>>> {
+        let mut scope = Some(owner);
+        while let Some(id) = scope {
+            let declaration = self.declarations.ty(id);
+            scope = declaration.enclosing_type;
+            let class = Class::Source(id);
+            if class == outer {
+                break;
+            }
+            // The class's inherited members are not in scope in its own
+            // base clause. Projecting from there would re-enter that clause.
+            if matches!(declaration.origin, TypeOrigin::Explicit(tree)
+                if position < tree.body.span.start)
+                || !self.is_subclass(class, outer)
+            {
+                continue;
+            }
+            let Type::Class { arguments, .. } = self.source_class_type(id) else {
+                unreachable!()
+            };
+            if let Some(arguments) = self.project_arguments(class, &arguments, outer)?
+                && !arguments.is_empty()
+            {
+                return Ok(Some(Box::new(Type::Class {
+                    name: self.binary_name(outer).replace('.', "/"),
+                    arguments,
+                    owner: None,
+                })));
+            }
+            break;
+        }
+        Ok(None)
     }
 
     pub(in crate::java::compiler) fn named_class_type(
@@ -331,13 +409,18 @@ impl Resolver<'_, '_> {
         let iterable = self
             .class_from_descriptor(source, ITERABLE)
             .context("Iterable is unavailable")?;
-        let arguments = match ty {
-            Some(Type::Class { arguments, .. }) => arguments.as_slice(),
-            _ => &[],
+        let (class, ty) = self.intersection_member_bound(source, (class, ty), iterable);
+        let projection = match ty {
+            Some(Type::Class { arguments, owner, .. }) => Projection {
+                arguments: arguments.clone(),
+                enclosing: owner.clone(),
+            },
+            _ => Projection::default(),
         };
         let arguments = self
-            .project_arguments(class, arguments, iterable)?
-            .context("enhanced for requires an array or an Iterable")?;
+            .project_class(class, projection, iterable)?
+            .context("enhanced for requires an array or an Iterable")?
+            .arguments;
         Ok(arguments
             .first()
             .map_or_else(|| Type::class("java/lang/Object"), Argument::upper))
@@ -448,11 +531,16 @@ impl Resolver<'_, '_> {
         receiver_type: Option<&Type>,
         owner: Class,
     ) -> Result<Vec<(String, Argument)>> {
-        let arguments = match receiver_type {
-            Some(Type::Class { arguments, .. }) => arguments.as_slice(),
-            _ => &[],
+        let projection = match receiver_type {
+            Some(Type::Class { arguments, owner, .. }) => Projection {
+                arguments: arguments.clone(),
+                enclosing: owner.clone(),
+            },
+            _ => Projection::default(),
         };
-        let Some(arguments) = self.project_arguments(receiver, arguments, owner)? else {
+        let Some(Projection { arguments, enclosing }) =
+            self.project_class(receiver, projection, owner)?
+        else {
             return Ok(Vec::new());
         };
         let parameter_names = match owner {
@@ -478,11 +566,18 @@ impl Resolver<'_, '_> {
                 TypeOrigin::Implicit { .. } => Vec::new(),
             },
         };
-        Ok(parameter_names
+        let mut bindings: Vec<_> = parameter_names
             .into_iter()
             .map(str::to_owned)
             .zip(arguments)
-            .collect())
+            .collect();
+        if let Some(ty) = enclosing.as_deref()
+            && let Some(outer) = self.constructor_outer(owner)
+        {
+            // Inner parameters shadow same-named enclosing parameters.
+            bindings.extend(self.member_type_bindings(outer, Some(ty), outer)?);
+        }
+        Ok(bindings)
     }
 
     pub(in crate::java::compiler) fn generic_assignment(
@@ -557,11 +652,7 @@ impl Resolver<'_, '_> {
         }
         for (actual, target) in arguments.iter().zip(required) {
             let contained = match target {
-                // ? super Object has only Object as a possible type argument.
-                Argument::Exact(ty) => {
-                    actual == target
-                        || matches!(actual, Argument::Super(lower) if lower == ty && *ty == Type::class("java/lang/Object"))
-                }
+                Argument::Exact(_) => actual == target,
                 Argument::Any => true,
                 Argument::Extends(bound) => self.generic_bound(source, &actual.upper(), bound)?,
                 Argument::Super(bound) => match actual {
@@ -603,6 +694,54 @@ impl Resolver<'_, '_> {
         Ok(compatible && self.generic_assignment(source, actual, target)?)
     }
 
+    // Assignment expressions have a lexical scope, unlike the synthetic types
+    // used during overload resolution. Follow declared bounds in that scope
+    // only for the variable itself (or array component), never for invariant
+    // type arguments such as List<U> and List<T>.
+    pub(in crate::java::compiler) fn scoped_generic_assignment(
+        &self,
+        owner: TypeId,
+        parameters: &[TypeParameter],
+        mut actual: &Type,
+        mut target: &Type,
+    ) -> Result<bool> {
+        while let (Type::Array(left), Type::Array(right)) = (actual, target) {
+            actual = left;
+            target = right;
+        }
+        if actual == target {
+            return Ok(true);
+        }
+        let Type::Variable(target_name) = target else {
+            return self.generic_assignment(self.declarations.ty(owner).source, actual, target);
+        };
+        let method_target = parameters.iter().any(|p| p.name.text == *target_name);
+        let mut pending = vec![(actual.clone(), parameters)];
+        let mut seen = HashSet::new();
+        while let Some((ty, scope)) = pending.pop() {
+            if &ty == target {
+                return Ok(true);
+            }
+            // Once a bound belongs to a class parameter, its own bounds
+            // cannot refer to a same-named parameter of the current method.
+            let scope = if let Type::Variable(name) = &ty
+                && !scope.iter().any(|p| p.name.text == *name)
+            {
+                if method_target {
+                    continue;
+                }
+                &[][..]
+            } else {
+                scope
+            };
+            if seen.insert((ty.clone(), scope.is_empty())) {
+                let bounds = self.declared_bounds(owner, scope, Some(&ty))?;
+                pending.extend(bounds.into_iter().map(|bound| (bound, scope)));
+            }
+        }
+        Ok(false)
+    }
+
     pub(in crate::java::compiler) fn unchecked_cast(
         &self,
         owner: TypeId,
@@ -622,17 +761,7 @@ impl Resolver<'_, '_> {
             return self.unchecked_cast(owner, parameters, actual, component);
         }
         if matches!(target, Type::Variable(_)) {
-            let mut pending = vec![actual.clone()];
-            let mut seen = HashSet::new();
-            while let Some(ty) = pending.pop() {
-                if &ty == target {
-                    return Ok(false);
-                }
-                if seen.insert(ty.clone()) {
-                    pending.extend(self.declared_bounds(owner, parameters, Some(&ty))?);
-                }
-            }
-            return Ok(true);
+            return Ok(!self.scoped_generic_assignment(owner, parameters, actual, target)?);
         }
         let Type::Class {
             name, arguments, ..
@@ -682,20 +811,74 @@ impl Resolver<'_, '_> {
         Ok(false)
     }
 
+    // JLS 5.1.10: capture of ? super L has lower bound L and the
+    // substituted declaration bound as its upper bound. If both coincide,
+    // the argument is exact, including when inherited by another class.
+    fn collapse_equal_bounds(&self, class: Class, arguments: &mut [Argument]) -> Result<()> {
+        if !arguments.iter().any(|a| matches!(a, Argument::Super(_))) {
+            return Ok(());
+        }
+        let owned;
+        let parameters = match class {
+            Class::Source(id) => {
+                let TypeOrigin::Explicit(tree) = self.declarations.ty(id).origin else {
+                    return Ok(());
+                };
+                owned = self.source_type_parameters(id, &tree.parameters)?;
+                owned.as_slice()
+            }
+            Class::Binary(id) => self.classpath.ty(id).signature.as_ref()
+                .map_or(&[][..], |sig| sig.parameters.as_slice()),
+        };
+        for index in 0..arguments.len() {
+            let Argument::Super(lower) = &arguments[index] else { continue };
+            let bounds = parameters.get(index).map_or(&[][..], |p| p.bounds.as_slice());
+            let equal = if bounds.is_empty() {
+                *lower == Type::class("java/lang/Object")
+            } else {
+                let known = parameters.iter().zip(arguments.iter())
+                    .filter(|(_, arg)| matches!(arg, Argument::Exact(_)))
+                    .map(|(p, arg)| (p.name.as_str(), arg))
+                    .collect::<Vec<_>>();
+                bounds.iter().any(|bound| bound.substitute(&known).as_ref() == Some(lower))
+            };
+            if equal {
+                arguments[index] = Argument::Exact(lower.clone());
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn project_arguments(
         &self,
         class: Class,
         arguments: &[Argument],
         target: Class,
     ) -> Result<Option<Vec<Argument>>> {
+        let projection = Projection {
+            arguments: arguments.to_vec(),
+            enclosing: None,
+        };
+        Ok(self.project_class(class, projection, target)?.map(|ty| ty.arguments))
+    }
+
+    // A member class can inherit type variables from its enclosing type
+    // even when it has no parameters of its own (e.g. D extends A<B>.C).
+    fn project_class(
+        &self,
+        class: Class,
+        projection: Projection,
+        target: Class,
+    ) -> Result<Option<Projection>> {
         if !self.is_subclass(class, target) {
             return Ok(None);
         }
-        let mut pending = vec![(class, arguments.to_vec())];
+        let mut pending = vec![(class, projection)];
         let mut seen = HashSet::new();
-        while let Some((class, arguments)) = pending.pop() {
+        while let Some((class, mut projection)) = pending.pop() {
+            self.collapse_equal_bounds(class, &mut projection.arguments)?;
             if class == target {
-                return Ok(Some(arguments));
+                return Ok(Some(projection));
             }
             if !seen.insert(class) {
                 continue;
@@ -713,12 +896,20 @@ impl Resolver<'_, '_> {
                 }
             };
             if let Some(signature) = signature {
-                let bindings: Vec<_> = signature
+                let mut bindings: Vec<_> = signature
                     .parameters
                     .iter()
                     .map(|parameter| parameter.name.as_str())
-                    .zip(&arguments)
+                    .zip(&projection.arguments)
                     .collect();
+                let raw = signature.parameters.len() != bindings.len();
+                let enclosing_bindings;
+                if let Some(ty) = projection.enclosing.as_deref()
+                    && let Some(outer) = self.constructor_outer(class)
+                {
+                    enclosing_bindings = self.member_type_bindings(outer, Some(ty), outer)?;
+                    bindings.extend(enclosing_bindings.iter().map(|(name, arg)| (name.as_str(), arg)));
+                }
                 for parent in &signature.parents {
                     let Type::Class { name, .. } = parent else {
                         continue;
@@ -729,21 +920,20 @@ impl Resolver<'_, '_> {
                     if !self.is_subclass(id, target) {
                         continue;
                     }
-                    let arguments = if signature.parameters.len() == bindings.len() {
-                        match parent.substitute(&bindings) {
-                            Some(Type::Class { arguments, .. }) => arguments,
-                            _ => Vec::new(),
-                        }
+                    let parent = if !raw
+                        && let Some(Type::Class { arguments, owner, .. }) = parent.substitute(&bindings)
+                    {
+                        Projection { arguments, enclosing: owner }
                     } else {
-                        Vec::new()
+                        Projection::default()
                     };
-                    pending.push((id, arguments));
+                    pending.push((id, parent));
                 }
             } else {
                 pending.extend(
                     self.direct_supertypes(class)
                         .into_iter()
-                        .filter_map(|id| self.is_subclass(id, target).then_some((id, Vec::new()))),
+                        .filter_map(|id| self.is_subclass(id, target).then_some((id, Projection::default()))),
                 );
             }
         }

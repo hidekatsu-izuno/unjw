@@ -53,6 +53,9 @@ public class ProcessRedirectProbe {
         System.out.println(merged.waitFor() + "/" + merged.getErrorStream().read());
         for (int n; (n = merged.getInputStream().read()) != -1;) System.out.print((char)n);
         System.out.println();
+        File combined = new File("combined");
+        System.out.println(helper.redirectOutput(combined).start().waitFor());
+        System.out.println(helper.redirectOutput(Redirect.appendTo(combined)).start().waitFor());
         System.out.println(helper.inheritIO() == helper);
         System.out.println(helper.redirectInput() == Redirect.INHERIT);
         System.out.println(helper.redirectOutput() == Redirect.INHERIT);

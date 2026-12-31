@@ -37,6 +37,8 @@ use std::str::FromStr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum JavaVersion {
     Java8,
+    /// Cross-compilation target only. No Java 10 runtime image is bundled.
+    Java10,
     Java11,
     Java17,
     Java21,
@@ -45,6 +47,7 @@ pub enum JavaVersion {
 }
 
 impl JavaVersion {
+    /// Releases with a runnable platform image.
     pub const ALL: [Self; 5] = [
         Self::Java8,
         Self::Java11,
@@ -56,6 +59,7 @@ impl JavaVersion {
     pub const fn release(self) -> u16 {
         match self {
             Self::Java8 => 8,
+            Self::Java10 => 10,
             Self::Java11 => 11,
             Self::Java17 => 17,
             Self::Java21 => 21,
@@ -66,6 +70,7 @@ impl JavaVersion {
     pub const fn index(self) -> usize {
         match self {
             Self::Java8 => 0,
+            Self::Java10 => 5,
             Self::Java11 => 1,
             Self::Java17 => 2,
             Self::Java21 => 3,
@@ -89,6 +94,13 @@ impl JavaVersion {
             None
         } else {
             Self::from_release(release as u16)
+        }
+    }
+
+    pub const fn compiler_release(release: u16) -> Option<Self> {
+        match release {
+            10 => Some(Self::Java10),
+            _ => Self::from_release(release),
         }
     }
 

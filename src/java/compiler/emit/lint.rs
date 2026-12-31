@@ -1,5 +1,10 @@
 //! Source warnings collected while the parser still has the comment spans.
 
+pub(super) mod auxiliary;
+pub(super) mod dangling;
+pub(super) mod resources;
+pub(super) mod serial;
+
 use super::super::{
     CommentKind, Span, Tokenization,
     syntax::{
@@ -181,6 +186,16 @@ pub(super) fn collect(
     key: &str,
     warnings: &mut Vec<(usize, Span)>,
 ) {
+    collect_types(declarations, resolver, key, warnings, &[]);
+}
+
+fn collect_types(
+    declarations: &enter::Declarations<'_>,
+    resolver: &Resolver<'_, '_>,
+    key: &str,
+    warnings: &mut Vec<(usize, Span)>,
+    auxiliary: &[enter::TypeId],
+) {
     let suppressed = |modifiers: &[Modifier]| {
         modifiers
             .iter()
@@ -296,7 +311,7 @@ pub(super) fn collect(
                 }
             }
         }
-        if key != "rawtypes" {
+        if key != "rawtypes" && key != "auxiliaryclass" {
             continue;
         }
         while let Some(ty) = uses.pop() {
@@ -315,7 +330,15 @@ pub(super) fn collect(
                     }
                 }
             }
-            if let Some(last) = segments.last()
+            if key == "auxiliaryclass" {
+                if let Ok(ResolvedType::Class(super::Class::Source(target))) =
+                    resolver.resolve_type_base(source, Some(id), ty)
+                    && declarations.ty(target).source != source
+                    && auxiliary.contains(&target)
+                {
+                    warnings.push((source, ty.span));
+                }
+            } else if let Some(last) = segments.last()
                 && !last.diamond
                 && last.arguments.is_empty()
                 && let Ok(ResolvedType::Class(class)) =
@@ -410,6 +433,8 @@ fn cast_warnings_exclude_unboxing_and_suppressed_casts() {
         A<Integer> convert(Class<String> type) { return null; }
         void accept(A<String> value) {}
         void rawInvocation(Class raw) { accept(convert(raw)); }
+        void acceptsAny(A<? extends Object> value) {}
+        void reifiable(A raw) { acceptsAny(raw); }
         Object safe(A<String> a) { return (B<?, String>) a; }
         Object raw(A a) { return (A<String>) a; }
         Object unsafe(A<String> a) { return (B<String, String>) a; }
@@ -490,4 +515,99 @@ fn deprecated_methods_warn_on_overrides_and_calls_outside_suppressed_scopes() {
         .unwrap();
     let starts: Vec<_> = parsed.deprecated_uses().iter().map(|(_, span)| span.start).collect();
     assert_eq!(starts, [source.find("old() {}").unwrap(), source.find("x.old()").unwrap()]);
+}
+
+pub(super) fn missing_explicit_constructors(
+    units: &[(String, CompilationUnit)],
+    modules: &[String],
+) -> Vec<(usize, Span)> {
+    use syntax::Directive;
+    fn name(parts: &syntax::QualifiedName) -> String {
+        parts.iter().map(|p| p.text.as_str()).collect::<Vec<_>>().join(".")
+    }
+
+    // Only unqualified exports make a default constructor part of a module's public API.
+    let mut exports = std::collections::HashSet::new();
+    for (_, unit) in units {
+        if let UnitDeclaration::Modular(module) = &unit.declaration {
+            for directive in &module.directives {
+                if let Directive::Exports { package, targets } = &directive.directive
+                    && targets.is_empty()
+                {
+                    let owner = if modules.is_empty() { String::new() } else { name(&module.name) };
+                    exports.insert((owner, name(package)));
+                }
+            }
+        }
+    }
+    let mut warnings = Vec::new();
+    for (index, (_, unit)) in units.iter().enumerate() {
+        if let UnitDeclaration::Ordinary { package: Some(package), types } = &unit.declaration
+            && exports.contains(&(modules.get(index).cloned().unwrap_or_default(), name(&package.name)))
+        {
+            for ty in types {
+                check_constructor(ty, false, index, &mut warnings);
+            }
+        }
+    }
+    warnings
+}
+
+fn check_constructor(
+    ty: &TypeDeclaration,
+    implicit_public: bool,
+    index: usize,
+    warnings: &mut Vec<(usize, Span)>,
+) {
+    use super::Keyword;
+    if !implicit_public && !ty.modifiers.iter().any(|m| {
+        matches!(m, Modifier::Keyword(Keyword::Public | Keyword::Protected, _))
+    }) {
+        return;
+    }
+    if ty.modifiers.iter().any(|m| {
+        matches!(m, Modifier::Annotation(a) if suppresses(a, "missing-explicit-ctor"))
+    }) {
+        return;
+    }
+    let members = ty.body.members.as_ref().map_or(&[][..], |body| body.declarations.as_slice());
+    if matches!(ty.kind, TypeDeclarationKind::Class { .. })
+        && !members.iter().any(|m| matches!(m.kind, MemberKind::Constructor(_)))
+    {
+        warnings.push((index, ty.name.span));
+    }
+    let interface = matches!(ty.kind, TypeDeclarationKind::Interface { .. } | TypeDeclarationKind::AnnotationInterface);
+    for member in members {
+        if let MemberKind::NestedType(nested) = &member.kind {
+            check_constructor(nested, interface, index, warnings);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn warns_for_exposed_default_constructors_only() {
+    use crate::java::{JavaVersion, compiler::tokenize};
+    let sources = [
+        "module sample { exports p; exports q to java.base; }",
+        r#"package p; public abstract class C {
+            public class Inner {} protected static class Nested {}
+            private class Private {} public record Rec() {} public enum E { A }
+            public interface I { class NestedI {} }
+            public class Declared { private Declared() {} }
+            @SuppressWarnings("missing-explicit-ctor") public class Hidden {}
+        }"#,
+        "package q; public class D {}",
+        "package p; public class OtherModule {}",
+    ];
+    let units = sources.map(|source| {
+        let text = source.encode_utf16().collect::<Vec<_>>();
+        let tokens = tokenize(&text, JavaVersion::Java25);
+        (String::new(), syntax::parse_compilation_unit(&tokens).unwrap())
+    });
+    let modules = ["sample", "sample", "sample", "other"].map(str::to_owned);
+    let warnings = missing_explicit_constructors(&units, &modules);
+    let names = warnings.iter().map(|(i, s)| &sources[*i][s.start..s.end]).collect::<Vec<_>>();
+    assert_eq!(names, ["C", "Inner", "Nested", "NestedI"]);
+    assert!(missing_explicit_constructors(&units[1..], &[]).is_empty());
 }

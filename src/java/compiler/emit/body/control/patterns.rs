@@ -33,6 +33,9 @@ impl BodyEmitter<'_, '_, '_> {
             );
             self.next_slot = self.next_slot.max(local.slot + slots(&local.descriptor));
             let mut local = local.clone();
+            if local.debug_start.is_some() {
+                local.debug_start = Some((self.code.position(), true));
+            }
             if let Some(annotations) = &mut local.type_annotations {
                 annotations.start = self.code.position();
                 annotations.assigned_on_entry = true;
@@ -141,6 +144,12 @@ impl BodyEmitter<'_, '_, '_> {
         self.pool.class(name)
     }
 
+    pub(super) fn require_primitive_patterns(&self) -> Result<()> {
+        ensure!(self.class.preview.get().is_some(), "primitive patterns require --enable-preview");
+        self.class.preview.set(Some(true));
+        Ok(())
+    }
+
     pub(super) fn match_pattern(
         &mut self,
         input: &Local,
@@ -161,6 +170,7 @@ impl BodyEmitter<'_, '_, '_> {
                 };
                 let is_final = has_final_modifier(modifiers)?;
                 let annotations = self.binding_type_annotations(ty, modifiers, &[])?;
+                let mut unbox = None;
                 let comparison = if is_reference(&descriptor) {
                     ensure!(
                         self.class.resolver.testing_conversion(
@@ -181,6 +191,32 @@ impl BodyEmitter<'_, '_, '_> {
                                 &descriptor,
                             )
                             .is_none()
+                } else if !component && is_reference(&input.descriptor) {
+                    self.require_primitive_patterns()?;
+                    let &(source, wrapper, method) = crate::java::compiler::resolve::WRAPPERS.iter()
+                        .find(|&&(_, ty, _)| input.descriptor == ty)
+                        .context("expected a boxed primitive selector")?;
+                    ensure!(matches!(source, "B" | "C" | "S" | "I")
+                        && matches!(descriptor.as_str(), "B" | "C" | "S" | "I"),
+                        "unsupported primitive pattern conversion");
+                    let method = self.pool.member(10, &wrapper[1..wrapper.len()-1], method,
+                        &format!("(){source}"))?;
+                    unbox = Some(method);
+                    // Narrowing matches exactly when casting back preserves
+                    // the input. All four integral types use JVM int slots.
+                    if source != descriptor && descriptor != "I"
+                        && !(source == "B" && descriptor == "S")
+                    {
+                        self.load_pattern_slot(input)?;
+                        self.code.indexed(0xb6, method, 1, 1)?;
+                        self.code.op(&[0x59], 1, 2)?;
+                        let cast = match descriptor.as_str() {
+                            "B" => 0x91, "C" => 0x92, "S" => 0x93, _ => unreachable!(),
+                        };
+                        self.code.op(&[cast], 1, 1)?;
+                        self.branch(0x9f, 0xa0, 2, false, failure)?;
+                    }
+                    false
                 } else {
                     ensure!(
                         component && descriptor == input.descriptor,
@@ -196,6 +232,9 @@ impl BodyEmitter<'_, '_, '_> {
                 };
                 if let Some(name) = name {
                     self.load_pattern_slot(input)?;
+                    if let Some(method) = unbox {
+                        self.code.indexed(0xb6, method, 1, 1)?;
+                    }
                     if let Some(class) = class {
                         self.code.indexed(0xc0, class, 1, 1)?;
                     }

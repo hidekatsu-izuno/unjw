@@ -64,10 +64,11 @@ pub(super) enum Class {
     Manifest,
     Attributes,
     AttributeName,
+    Constants,
 }
 
 impl Class {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Inflating,
         Self::DeflaterInput,
         Self::InflaterOutput,
@@ -101,6 +102,7 @@ impl Class {
         Self::Manifest,
         Self::Attributes,
         Self::AttributeName,
+        Self::Constants,
     ];
 
     pub fn name(self) -> &'static str {
@@ -138,6 +140,7 @@ impl Class {
             Self::Manifest => "java/util/jar/Manifest",
             Self::Attributes => "java/util/jar/Attributes",
             Self::AttributeName => "java/util/jar/Attributes$Name",
+            Self::Constants => "java/util/zip/ZipConstants",
         }
     }
 
@@ -160,6 +163,7 @@ impl Class {
             | Self::VersionedEntries
             | Self::Inflater
             | Self::Checksum
+            | Self::Constants
             | Self::Crc
             | Self::Crc32c
             | Self::Adler
@@ -196,7 +200,7 @@ impl Class {
             Self::GzipOutput => output::GZIP_FIELDS,
             Self::Crc | Self::Crc32c | Self::Adler => checksum::FIELDS,
             Self::CheckedInput | Self::CheckedOutput => &[super::exceptions::PAYLOAD],
-            Self::Checksum => &[],
+            Self::Checksum | Self::Constants => &[],
             Self::Error | Self::DataFormat | Self::JarException | Self::ZipError => &[],
             Self::Manifest => manifest::FIELDS,
             Self::Attributes => manifest::attributes::FIELDS,
@@ -286,7 +290,7 @@ impl Method {
             | Class::CheckedOutput => {
                 checksum::Method::operation(class, name, descriptor).map(Self::Checksum)
             }
-            Class::Error | Class::DataFormat | Class::JarException | Class::ZipError => None,
+            Class::Constants | Class::Error | Class::DataFormat | Class::JarException | Class::ZipError => None,
             Class::Manifest => {
                 manifest::Method::operation(class, name, descriptor).map(Self::Manifest)
             }

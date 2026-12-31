@@ -2459,7 +2459,9 @@ impl Builtin {
                             | language::Class::ClassFileTransformer
                     )
                     | Self::Nio(nio::Class::Readable)
-                    | Self::ZipReader(super::zip_reader::Class::Checksum)
+                    | Self::ZipReader(
+                        super::zip_reader::Class::Checksum | super::zip_reader::Class::Constants
+                    )
             )
             || matches!(self, Self::Collections(class) if class.is_interface())
             || matches!(self, Self::Rest(class) if class.access() & crate::java::classfile::INTERFACE != 0)

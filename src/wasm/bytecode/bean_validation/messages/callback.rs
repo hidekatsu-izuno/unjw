@@ -80,36 +80,50 @@ pub(in crate::wasm::bytecode::bean_validation) fn invoke<R: Read + Seek>(
     Ok(vec![PAYLOAD])
 }
 
-// XML may override a composing annotation's message independently of its
-// bounds. Use the same locale, constraint id and factory as an explicit
-// call to the default interpolator. The application interpolator has already
-// had first choice in choose().
+// Use the current engine and factory. Calling the default interpolator
+// virtually here would link the general EL resolvers even for "{value}".
 pub(in crate::wasm::bytecode::bean_validation) fn forwarded<R: Read + Seek>(
     id: custom::RuleId<'_>,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
     let engine = l.builtin_instance(B(Engine));
-    let default = l.builtin_instance(B(DefaultInterpolator));
-    field(engine, 3, 0, c);
     c.extend([
-        W::StructNew(default),
+        W::LocalGet(0),
         W::LocalGet(custom::TEMPLATE),
         W::LocalGet(CURRENT),
     ]);
     id.emit(l, c, |_, c| c.push(W::LocalGet(2)))?;
-    index::descriptor_context(B(Engine), l, c)?;
-    c.extend([
-        W::StructNew(l.builtin_instance(B(MessageContext))),
-        W::Call(virtual_call_from(
-            engine,
-            B(DefaultInterpolator),
-            "interpolate",
-            CALLBACK,
-            l,
-        )?),
-    ]);
+    c.push(W::Call(virtual_call_from(
+        engine,
+        B(Engine),
+        "unjwForwardedInterpolate",
+        CUSTOM,
+        l,
+    )?));
     Ok(())
+}
+
+pub(in crate::wasm::bytecode::bean_validation) fn interpolate_forwarded<R: Read + Seek>(
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    let class = l.builtin_instance(B(Engine));
+    c.extend([
+        W::LocalGet(2),
+        W::LocalSet(CURRENT),
+        W::LocalGet(3),
+        W::LocalSet(4),
+    ]);
+    templates(class, Mode::Forwarded, l, c)?;
+    Ok(template_locals(4))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Violation,
+    Forwarded,
+    Delegate,
 }
 
 // Only explicit delegation links the descriptor-to-template dispatch. Reuse
@@ -163,7 +177,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
     c.push(W::LocalSet(CURRENT));
     field(context, 1, 2, c);
     c.push(W::LocalSet(4));
-    let bundles = templates(class, true, l, c)?;
+    let bundles = templates(class, Mode::Delegate, l, c)?;
     c.push(W::End);
     bundles.interpolate(1, l, c)?;
     Ok(template_locals(4))
@@ -177,7 +191,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn violation<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     let class = l.builtin_instance(B(Engine));
     c.extend([W::LocalGet(2), W::LocalSet(4)]);
-    templates(class, false, l, c)?;
+    templates(class, Mode::Violation, l, c)?;
     Ok(template_locals(3))
 }
 
@@ -190,10 +204,11 @@ fn template_locals(first: usize) -> Vec<ValType> {
 
 fn templates<R: Read + Seek>(
     class: u32,
-    expressions: bool,
+    mode: Mode,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<Messages> {
+    let delegated = mode == Mode::Delegate;
     let bundles = Messages::read(l)?;
     let beans = index::plan(l)?.0;
     let methods = executable::plan(l)?.0;
@@ -201,7 +216,15 @@ fn templates<R: Read + Seek>(
     for (registry, method) in [(&beans, false), (&methods, true)] {
         for (pos, (a, types)) in registry.annotations().enumerate() {
             let id = if method { !(pos as i32) } else { pos as i32 };
-            if !expressions && !registry.has_application_validator(&a.descriptor) {
+            if mode == Mode::Forwarded
+                && !a
+                    .custom_offsets
+                    .as_ref()
+                    .is_some_and(|slots| slots.contains_key("message"))
+            {
+                continue;
+            }
+            if mode == Mode::Violation && !registry.has_application_validator(&a.descriptor) {
                 continue;
             }
             let params = if registry.contains(&a.descriptor) {
@@ -215,7 +238,7 @@ fn templates<R: Read + Seek>(
                     annotation: a,
                     // Delegation supplies a MessageContext in argument 2.
                     // A validator-created violation uses its engine directly.
-                    bounds: a.bound_offset.map(|offset| (offset, expressions)),
+                    bounds: a.bound_offset.map(|offset| (offset, delegated)),
                 }
                 .bound(key, &value);
                 attributes
@@ -223,15 +246,15 @@ fn templates<R: Read + Seek>(
                     .or_insert_with(Vec::new)
                     .push(id);
             }
-            if !expressions {
+            if mode == Mode::Violation {
                 continue;
             }
             c.extend([W::LocalGet(4), W::I32Const(id), W::I32Eq, W::If(EMPTY)]);
             for (n, ty) in types.iter().enumerate() {
                 let plan = if registry.contains(&a.descriptor) {
-                    custom::message(a, &bundles, ty, l.classes.target_release(), true)
+                    custom::message(a, &bundles, ty, l.classes.target_release(), delegated)
                 } else {
-                    Some(rules::message(a, ty, &bundles, true))
+                    Some(rules::message(a, ty, &bundles, delegated))
                 };
                 let Some((raw, text)) = plan else { continue };
                 c.extend([
@@ -263,7 +286,7 @@ fn templates<R: Read + Seek>(
     dynamic::check_template(l, c)?;
     bundles.interpolate(1, l, c)?;
     c.push(W::LocalSet(1));
-    dynamic::emit(class, attributes, expressions, l, c)?;
+    dynamic::emit(class, attributes, mode, l, c)?;
     Ok(bundles)
 }
 

@@ -29,6 +29,10 @@ elif [[ ${1:-} == --class-bundle ]]; then
     shift
     probe=DefinedClassBundleProbe
     bodies=(Reader Messages Missing Broken)
+elif [[ ${1:-} == --bundle-control ]]; then
+    shift
+    probe=DefinedBundleControlProbe
+    bodies=(Reader)
 elif [[ ${1:-} == --bundle-cache ]]; then
     shift
     probe=DefinedBundleCacheProbe
@@ -104,7 +108,11 @@ elif [[ ${1:-} == --order ]]; then
     release=8
 fi
 javac --release "$release" -Xlint:-options -d "$work/c" "tests/fixtures/$probe.java"
-if [[ $probe == DefinedBundleCacheProbe ]]; then
+if [[ $probe == DefinedBundleControlProbe ]]; then
+    mkdir -p "$work/c/META-INF/services"
+    echo 'DefinedBundleControlProbe$Provider' >"$work/c/META-INF/services/java.util.spi.ResourceBundleControlProvider"
+fi
+if [[ $probe == DefinedBundleCacheProbe || $probe == DefinedBundleControlProbe ]]; then
     echo 'message=ok' >"$work/c/ProbeMessages.properties"
 fi
 if [[ $probe == DefinedFileServicesProbe ]]; then

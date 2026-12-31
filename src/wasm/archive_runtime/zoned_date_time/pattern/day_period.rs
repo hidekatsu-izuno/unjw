@@ -104,10 +104,22 @@ impl Parsed {
         let minute = self.minute.unwrap_or(0);
         if let Some(hour) = self.hour_half.take() {
             let pm = (hour.rem_euclid(12) + 12) * 60 + minute.rem_euclid(60);
-            let hour = if period.includes(pm) { hour + 12 } else { hour };
+            let hour = if period.includes(pm) {
+                hour.checked_add(12).ok_or_else(ParseError::overflow)?
+            } else {
+                hour
+            };
             resolved::set_hour(&mut self.hour, hour, "HourOfDay", "HourOfAmPm")?;
         } else if let Some(hour) = self.hour {
-            if resolver != Resolver::Lenient && !period.includes(hour * 60 + minute) {
+            // A complete clock resolves before period matching. A partial clock
+            // with a gap stays in the field map without defaulting any units.
+            if self.clock_has_gap() || self.nanos.is_some() {
+                return Ok(());
+            }
+            // Parsed checks the period with Java long arithmetic before validating the time.
+            if resolver != Resolver::Lenient
+                && !period.includes(hour.wrapping_mul(60).wrapping_add(minute))
+            {
                 return Err(ParseError::invalid(format!(
                     "Conflict found: Resolved time {hour:02}:{minute:02} conflicts with {period}"
                 )));

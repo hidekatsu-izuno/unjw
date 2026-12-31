@@ -7,12 +7,13 @@ trap 'rm -rf "$work"' EXIT
 probes=(ProxyNullArgumentsProbe ProxyResultErrorsProbe ProxyRejectionProbe)
 defaults=(ProxyDefaultProbe ProxyDefaultErrorsProbe ProxyDefaultAccessProbe)
 case ${1:-} in
+    --restricted) probes=(ProxyRestrictedInterfaceProbe); shift ;;
     --access) probes=(ProxyDefaultAccessProbe); shift ;;
     --arguments) shift ;;
     --defaults) probes=("${defaults[@]}"); shift ;;
     --returns) probes=(ProxyReturnConflictsProbe); shift ;;
     --loaders) probes=(ProxySignatureVisibilityProbe); shift ;;
-    *) probes+=("${defaults[@]}" ProxySignatureVisibilityProbe ProxyReturnConflictsProbe) ;;
+    *) probes+=("${defaults[@]}" ProxySignatureVisibilityProbe ProxyReturnConflictsProbe ProxyRestrictedInterfaceProbe) ;;
 esac
 if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for probe in "${probes[@]}"; do
@@ -20,6 +21,10 @@ for probe in "${probes[@]}"; do
     if [[ $probe == ProxyDefault* ]]; then minimum=17; fi
     if [[ $probe == ProxyDefaultAccessProbe ]]; then
         javac --release "$minimum" -d "$work/$probe" tests/fixtures/proxy-default-access/*.java
+    elif [[ $probe == ProxyRestrictedInterfaceProbe ]]; then
+        minimum=17
+        javac --release "$minimum" -d "$work/$probe" "tests/fixtures/$probe.java"
+        mv "$work/$probe/HiddenProxyInterface.class" "$work/$probe/hidden.bin"
     elif [[ $probe == ProxySignatureVisibilityProbe ]]; then
         minimum=11
         javac --release "$minimum" -Xlint:-options -d "$work/$probe" \

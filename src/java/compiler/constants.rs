@@ -160,14 +160,20 @@ where
     D: Fn(&Type) -> Option<String>,
 {
     pub(super) fn evaluate(&self, id: ExprId) -> Option<Constant> {
-        self.evaluate_inner(id, 0)
+        self.evaluate_inner(id, 0, false)
     }
 
-    fn evaluate_inner(&self, id: ExprId, depth: usize) -> Option<Constant> {
+    // An annotation element has no bytecode location for its own casts.
+    // The binder validates their type annotations before folding the value.
+    pub(super) fn evaluate_annotation_element(&self, id: ExprId) -> Option<Constant> {
+        self.evaluate_inner(id, 0, true)
+    }
+
+    fn evaluate_inner(&self, id: ExprId, depth: usize, annotation_element: bool) -> Option<Constant> {
         if depth >= 256 {
             return None;
         }
-        let evaluate = |id| self.evaluate_inner(id, depth + 1);
+        let evaluate = |id| self.evaluate_inner(id, depth + 1, annotation_element);
         match &(self.expression)(id).kind {
             kind @ (ExprKind::Name(_) | ExprKind::Select { .. }) => (self.reference)(kind),
             ExprKind::Parenthesized(inner) => evaluate(*inner),
@@ -194,7 +200,7 @@ where
                     }
                     return None;
                 };
-                if !annotations.is_empty() {
+                if !annotations.is_empty() && !annotation_element {
                     return None;
                 }
                 let value = evaluate(*operand)?;

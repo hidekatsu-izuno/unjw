@@ -1,5 +1,6 @@
 //! Default behavior inherited by archive-defined locale service providers.
 use super::*;
+use crate::wasm::bytecode::services::shared::providers;
 
 pub(super) fn supports_locale<R: Read + Seek>(
     linker: &mut Linker<R>,
@@ -162,21 +163,22 @@ pub(super) fn dispatch<R: Read + Seek>(
         _ => return Ok(()),
     };
     let service = provider.builtin();
-    if !linker.classes.declares_service(service) {
+    let Some(slot) = declared(provider, linker) else {
         return Ok(());
-    }
+    };
     let desc = Method::operation_signatures(provider)
         .find(|(method, _)| *method == name)
         .expect("text provider method")
         .1;
     let locale =
         locals.len() as u32 + style_count + u32::from(explicit) + u32::from(explicit && compact);
-    let iter = locale + 1;
-    let current = iter + 1;
+    let list = locale + 1;
+    let current = list + 1;
     let candidates = current + 1;
     let index = candidates + 1;
+    let position = index + 1;
     locals.extend([PAYLOAD; 4]);
-    locals.push(ValType::I32);
+    locals.extend([ValType::I32; 2]);
     let mut code = vec![
         W::Block(BlockType::Empty),
         W::Call(linker.import(Import::TextSpiEnabled)),
@@ -233,7 +235,7 @@ pub(super) fn dispatch<R: Read + Seek>(
         W::I32GeU,
         W::BrIf(1),
     ]);
-    providers(service, iter, current, linker, &mut code)?;
+    providers(slot, list, position, current, linker, &mut code)?;
     code.extend([
         W::LocalGet(current),
         W::LocalGet(candidates),
@@ -285,53 +287,21 @@ pub(super) fn dispatch<R: Read + Seek>(
     Ok(())
 }
 
-// Open a block and iterator loop. The caller emits the body and closes both.
-fn providers<R: Read + Seek>(
-    service: Builtin,
-    iter: u32,
-    current: u32,
-    linker: &mut Linker<R>,
-    code: &mut Vec<W<'static>>,
-) -> Result<()> {
-    use crate::wasm::bytecode::{Value, collections, services};
-    let loader = Builtin::Services(services::Class::Loader);
-    let iterator = Builtin::Collections(collections::Class::Iterator);
-    let loader_class = linker.builtin_instance(loader);
-    let cache = linker.global(Value::Ref(loader_class));
-    let ty = linker.classes.load_builtin(service);
-    code.extend([
-        W::Block(BlockType::Empty),
-        W::GlobalGet(cache),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-    ]);
-    services::module_loader(ty, current, linker, code);
-    code.extend([
-        W::GlobalSet(cache),
-        W::End,
-        W::GlobalGet(cache),
-        W::Call(virtual_call(
-            loader,
-            "iterator",
-            "()Ljava/util/Iterator;",
-            linker,
-        )?),
-        W::LocalSet(iter),
-        W::Loop(BlockType::Empty),
-        W::LocalGet(iter),
-        W::Call(virtual_call(iterator, "hasNext", "()Z", linker)?),
-        W::I32Eqz,
-        W::BrIf(1),
-        W::LocalGet(iter),
-        W::Call(virtual_call(
-            iterator,
-            "next",
-            "()Ljava/lang/Object;",
-            linker,
-        )?),
-        W::LocalSet(current),
-    ]);
-    Ok(())
+// Same order as dynamic_class::SHARED_PROVIDER_EXPORTS.
+pub(in crate::wasm::bytecode) const PROVIDERS: [Class; 6] = [
+    BreakIteratorProvider,
+    CollatorProvider,
+    DateFormatProvider,
+    DateFormatSymbolsProvider,
+    DecimalFormatSymbolsProvider,
+    NumberFormatProvider,
+];
+
+fn declared<R: Read + Seek>(service: Class, linker: &Linker<R>) -> Option<u8> {
+    let index = PROVIDERS.iter().position(|&p| p == service)? as u8;
+    (linker.archive_shared_providers & (1 << index) != 0
+        || linker.classes.declares_service(service.builtin()))
+    .then_some(index)
 }
 
 pub(in crate::wasm::bytecode) fn available<R: Read + Seek>(
@@ -347,21 +317,15 @@ pub(in crate::wasm::bytecode) fn available<R: Read + Seek>(
         _ => Import::TextFormatLocales,
     };
     locales_array(import, linker, code)?;
-    let declared: Vec<_> = [
-        BreakIteratorProvider,
-        CollatorProvider,
-        DateFormatProvider,
-        DateFormatSymbolsProvider,
-        DecimalFormatSymbolsProvider,
-        NumberFormatProvider,
-    ]
-    .into_iter()
-    .filter(|&p| owner.is_none_or(|o| p == o) && linker.classes.declares_service(p.builtin()))
-    .collect();
+    let declared: Vec<_> = PROVIDERS
+        .into_iter()
+        .filter(|&p| owner.is_none_or(|o| p == o))
+        .filter_map(|p| declared(p, linker))
+        .collect();
     if linker.classes.target_release() == 8 || declared.is_empty() {
         return Ok(vec![]);
     }
-    let (result, iter, current) = (0, 1, 2);
+    let (result, list, current, position) = (0, 1, 2, 3);
     let array = linker.classes.load("[Ljava/util/Locale;")?;
     let chars = linker.classes.load("[C")?;
     let locale = linker.builtin_instance(Builtin::Collections(collections::Class::Locale));
@@ -377,7 +341,7 @@ pub(in crate::wasm::bytecode) fn available<R: Read + Seek>(
         W::If(BlockType::Empty),
     ]);
     for provider in declared {
-        providers(provider.builtin(), iter, current, linker, code)?;
+        providers(provider, list, position, current, linker, code)?;
         code.extend([
             W::LocalGet(result),
             cast(array),
@@ -396,5 +360,5 @@ pub(in crate::wasm::bytecode) fn available<R: Read + Seek>(
         ]);
     }
     code.extend([W::End, W::LocalGet(result)]);
-    Ok(vec![PAYLOAD; 3])
+    Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
 }

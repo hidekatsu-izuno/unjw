@@ -21,7 +21,7 @@ public class SwingTableTree {
             (event.getSource() == table) + " " + event.getType() + " " +
             event.getFirstRow() + " " + event.getLastRow() + " " + event.getColumn());
         table.addTableModelListener(listener);
-        table.addRow(new Object[]{"A", "a"});
+        table.addRow(new String[]{"A", "a"});
         table.addRow(new Object[]{"C"});
         table.insertRow(1, new Object[]{"B", "b", "extra"});
         table.addRow((Object[]) null);

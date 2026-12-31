@@ -121,6 +121,7 @@ pub struct Resolver<'a, 'tree> {
     imports: Vec<ImportScope>,
     diagnostics: Vec<ImportDiagnostic>,
     hierarchy: Hierarchy,
+    pub(super) completions: Option<RefCell<HashMap<Class, HashSet<Class>>>>,
     anonymous_parents: RefCell<HashMap<TypeId, (Class, Option<super::signature::Type>)>>,
     early_anonymous_classes: RefCell<HashSet<TypeId>>,
     hierarchy_diagnostics: Vec<HierarchyDiagnostic>,
@@ -138,7 +139,17 @@ impl<'a, 'tree> Resolver<'a, 'tree> {
         declarations: &'a Declarations<'tree>,
         classpath: &'a ClassPath,
     ) -> Self {
+        Self::with_completions(sources, declarations, classpath, false)
+    }
+
+    pub(super) fn with_completions(
+        sources: &[Source<'tree>],
+        declarations: &'a Declarations<'tree>,
+        classpath: &'a ClassPath,
+        record: bool,
+    ) -> Self {
         let mut resolver = Self {
+            completions: record.then(RefCell::default),
             declarations,
             classpath,
             modules: Modules::new(sources, declarations, classpath),
@@ -330,7 +341,7 @@ impl<'a, 'tree> Resolver<'a, 'tree> {
         let Some((&first, rest)) = name.split_first() else {
             return Err(LookupError::Missing);
         };
-        match self.simple_type(source, owner, first, in_base_clause, position) {
+        let result = match self.simple_type(source, owner, first, in_base_clause, position) {
             found @ Ok(_) if rest.is_empty() => found,
             Ok(ResolvedType::Class(class)) => {
                 let class = rest.iter().try_fold(class, |qualifier, name| {
@@ -338,12 +349,26 @@ impl<'a, 'tree> Resolver<'a, 'tree> {
                 })?;
                 Ok(ResolvedType::Class(class))
             }
-            Err(LookupError::Missing) if !rest.is_empty() => self
-                .qualified_type(source, owner, name)
-                .map(ResolvedType::Class),
+            // An inaccessible member of a superclass does not shadow a
+            // package. Keep its diagnostic if package lookup also fails.
+            Err(fallback @ (LookupError::Missing | LookupError::Inaccessible(_)))
+                if !rest.is_empty() =>
+            {
+                match self.qualified_type(source, owner, name) {
+                    Err(LookupError::Missing) => Err(fallback),
+                    result => result.map(ResolvedType::Class),
+                }
+            }
             Err(error) => Err(error),
             Ok(_) => Err(LookupError::Missing),
+        };
+        if let (Some(deps), Some(owner), Ok(ResolvedType::Class(target))) =
+            (&self.completions, owner, &result)
+            && *target != Class::Source(owner)
+        {
+            deps.borrow_mut().entry(Class::Source(owner)).or_default().insert(*target);
         }
+        result
     }
 
     fn simple_type(
@@ -360,7 +385,13 @@ impl<'a, 'tree> Resolver<'a, 'tree> {
         while let Some(id) = enclosing {
             let class = Class::Source(id);
             let ty = self.declarations.ty(id);
-            let inside = !(in_base_clause && Some(id) == owner);
+            // Signature emission and erasure revisit header types after the
+            // hierarchy has been linked. Members of the class, including
+            // inherited ones, only enter scope inside its body.
+            let in_header = matches!((ty.origin, position),
+                (TypeOrigin::Explicit(tree), Some(offset))
+                    if (tree.name.span.end..tree.body.span.start).contains(&offset));
+            let inside = Some(id) != owner || !(in_base_clause || in_header);
             if inside
                 && let Some(local) = position
                     .and_then(|position| self.declarations.local_type_at(id, name, position))

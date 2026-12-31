@@ -12,6 +12,7 @@ use super::{
 };
 
 pub(in crate::java::compiler) struct FunctionalMethod {
+    pub generic_method: bool,
     pub factory_type: String,
     pub additional_interfaces: Vec<String>,
     pub name: String,
@@ -176,7 +177,21 @@ impl Resolver<'_, '_> {
                                 specialize(
                                     signature
                                         .as_ref()
-                                        .and_then(|signature| signature.formals.get(index)),
+                                        .and_then(|signature| {
+                                            let formal = signature.formals.get(index)?;
+                                            // Method type variables shadow interface parameters.
+                                            // An adapter must accept their full declared bounds.
+                                            let mut element = formal;
+                                            while let GenericType::Array(component) = element {
+                                                element = component;
+                                            }
+                                            if let GenericType::Variable(name) = element
+                                                && signature.parameters.iter().any(|p| &p.name == name)
+                                            {
+                                                return None;
+                                            }
+                                            Some(formal)
+                                        }),
                                     erased,
                                 )
                             })
@@ -225,10 +240,16 @@ impl Resolver<'_, '_> {
                 .all(|method| method.name == first.name && method.formals == first.formals),
             "target must have a single abstract method"
         );
-        ensure!(
-            !remaining.iter().any(|method| method.generic_method),
-            "generic abstract method references are unsupported"
-        );
+        let generic_method = remaining.iter().all(|method| method.generic_method);
+        // A method reference can implement a generic function descriptor
+        // when its invocation signature is independent of the type variables.
+        if generic_method {
+            ensure!(remaining.iter().all(|method| {
+                !method.result.ty.uses_type_variables()
+                    && method.formals.iter().chain(&method.exceptions)
+                        .all(|arg| !arg.ty.uses_type_variables())
+            }), "generic function descriptor requires type variable adaptation");
+        }
         let method = remaining
             .iter()
             .copied()
@@ -275,6 +296,7 @@ impl Resolver<'_, '_> {
             .map(|class| self.binary_name(class).replace('.', "/"))
             .collect();
         Ok(FunctionalMethod {
+            generic_method,
             factory_type: self.class_descriptor(primary, 0),
             additional_interfaces,
             name: method.name.clone(),
@@ -321,26 +343,55 @@ impl Resolver<'_, '_> {
         else {
             unreachable!()
         };
+        let mut bindings = vec![None; arguments.len()];
         for (formal, parameter) in formals.iter().zip(explicit) {
             let Some(parameter) = parameter else { continue };
-            let Some(GenericType::Variable(name)) =
+            let Some(pattern) =
                 self.specialize_member_type(interface, Some(&symbolic), declaring, formal.clone())?
             else {
                 continue;
             };
-            let Some(index) = name
-                .strip_prefix("#wildcard")
-                .and_then(|n| n.parse::<usize>().ok())
-            else {
-                continue;
-            };
+            // Explicit lambda parameters impose equality, including within
+            // arrays and corresponding arguments of parameterized types.
+            let mut pending = vec![(&pattern, &parameter.ty)];
+            while let Some((formal, actual)) = pending.pop() {
+                match (formal, actual) {
+                    (GenericType::Variable(name), _) => {
+                        if let Some(index) = name.strip_prefix("#wildcard")
+                            .and_then(|n| n.parse::<usize>().ok())
+                        {
+                            ensure!(bindings[index].is_none_or(|old| old == actual),
+                                "inconsistent explicit lambda parameter types");
+                            bindings[index] = Some(actual);
+                        }
+                    }
+                    (GenericType::Array(a), GenericType::Array(b)) => pending.push((a, b)),
+                    (
+                        GenericType::Class { name: a, arguments: left, .. },
+                        GenericType::Class { name: b, arguments: right, .. },
+                    ) if a == b => {
+                        for pair in left.iter().zip(right) {
+                            match pair {
+                                (Argument::Exact(a), Argument::Exact(b))
+                                | (Argument::Extends(a), Argument::Extends(b))
+                                | (Argument::Super(a), Argument::Super(b)) => pending.push((a, b)),
+                                _ => {}
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (index, actual) in bindings.into_iter().enumerate() {
+            let Some(actual) = actual else { continue };
             ensure!(
-                parameter.erasure.starts_with(['L', '[']),
+                !matches!(actual, GenericType::Primitive(_)),
                 "lambda type argument must be a reference"
             );
             let compatible = match &arguments[index] {
-                Argument::Extends(upper) => self.generic_bound(source, &parameter.ty, upper)?,
-                Argument::Super(lower) => self.generic_bound(source, lower, &parameter.ty)?,
+                Argument::Extends(upper) => self.generic_bound(source, actual, upper)?,
+                Argument::Super(lower) => self.generic_bound(source, lower, actual)?,
                 Argument::Any => true,
                 Argument::Exact(_) => false,
             };
@@ -348,7 +399,7 @@ impl Resolver<'_, '_> {
                 compatible,
                 "explicit lambda parameter outside wildcard bounds"
             );
-            results[index] = Argument::Exact(parameter.ty.clone());
+            results[index] = Argument::Exact(actual.clone());
         }
         Ok(inferred)
     }

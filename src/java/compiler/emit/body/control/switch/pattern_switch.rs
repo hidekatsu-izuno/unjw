@@ -12,14 +12,19 @@ impl BodyEmitter<'_, '_, '_> {
     pub(super) fn switch_with_patterns(
         &mut self,
         tree: &dyn BodySyntax,
-        selector: Value,
+        mut selector: Value,
         arms: &[SwitchArm],
         result: Option<(&str, Option<&GenericType>)>,
     ) -> Result<()> {
-        ensure!(
-            is_reference(&selector.descriptor),
-            "pattern switches require a reference selector"
-        );
+        let primitive = !is_reference(&selector.descriptor);
+        if primitive {
+            self.require_primitive_patterns()?;
+            let wrapper = crate::java::compiler::resolve::WRAPPERS.iter()
+                .find(|&&(ty, _, _)| ty == selector.descriptor)
+                .context("invalid primitive selector")?.1;
+            self.convert_value(&mut selector, wrapper,
+                crate::java::compiler::resolve::InvocationConversion::Box)?;
+        }
         let scope = self.scope.len();
         let slot = self.next_slot;
         let input = self.pattern_input(selector)?;
@@ -48,6 +53,7 @@ impl BodyEmitter<'_, '_, '_> {
         }
         self.load_pattern_slot(&input)?;
         if let Some(null) = null {
+            ensure!(!primitive, "null case on primitive selector");
             self.branch(0xc6, 0xc7, 1, true, null)?;
         } else {
             let nonnull = self.flow.label();
@@ -102,6 +108,16 @@ impl BodyEmitter<'_, '_, '_> {
                     CaseLabel::Constant(id) => {
                         let key = self.test_switch_constant(tree, &input, *id, next)?;
                         for pattern in &unguarded_patterns {
+                            // Numeric constants are compared after unboxing.
+                            // A reference pattern does not dominate a primitive label.
+                            if matches!(key, Constant::Int(_)) && self.class.release.release() >= 25 {
+                                use crate::java::compiler::syntax::expression::{BindingType, PatternKind};
+                                if let PatternKind::Binding { ty: BindingType::Explicit(ty), .. } = &pattern.kind
+                                    && is_reference(&self.annotated_type(ty, 0)?.0)
+                                {
+                                    continue;
+                                }
+                            }
                             ensure!(
                                 !self.unconditional_pattern(pattern, &input.descriptor)?,
                                 "dominated switch constant"

@@ -537,6 +537,8 @@ enum Task {
     SharedPropertiesLoad(u32),
     UnlinkFork,
     Services(services::Helper),
+    SharedProviders(u8),
+    ExportProviders(u8),
     StackCapture(stack_trace::Capture),
     StackPrint(stack_trace::Sink),
     FutureRefresh,
@@ -802,6 +804,7 @@ pub(super) struct Linker<R> {
     reflection_executable: Option<(u32, u32)>,
     owns_module_graph: bool,
     shared_type_layout: bool,
+    pub(super) archive_shared_providers: u8,
     uses_scratch_memory: bool,
     uses_arena_memory: bool,
     arena: lower::arena::Plan,
@@ -1057,6 +1060,7 @@ impl<R: Read + Seek> Linker<R> {
             reflection_executable: None,
             owns_module_graph: false,
             shared_type_layout: false,
+            archive_shared_providers: 0,
             uses_scratch_memory: false,
             uses_arena_memory: false,
             arena: lower::arena::Plan::default(),
@@ -1276,6 +1280,18 @@ impl<R: Read + Seek> Linker<R> {
             self.classes.native_classes().is_none(),
             "native output cannot generate new classes at run time (defineClass or dynamic proxy)"
         );
+        if !self.runtime_class_definition && self.application_image {
+            if self.classes.target_release() >= 9 {
+                for (i, service) in super::text::spi::PROVIDERS.into_iter().enumerate() {
+                    if self.classes.declares_service(Builtin::Text(service)) {
+                        self.request(Task::ExportProviders(i as u8));
+                    }
+                }
+            }
+            if services::shared::has_bundle_control(self) {
+                self.request(Task::ExportProviders(services::shared::BUNDLE_CONTROL));
+            }
+        }
         self.runtime_class_definition = true;
         self.check_class_preparation();
         self.request(Task::ThrowVerifyError);
@@ -1933,6 +1949,10 @@ impl<R: Read + Seek> Linker<R> {
 
     pub fn map_helper(&mut self, helper: collections::map::Helper) -> u32 {
         self.request(Task::MapHelper(helper))
+    }
+
+    pub(super) fn shared_providers(&mut self, index: u8) -> u32 {
+        self.request(Task::SharedProviders(index))
     }
 
     pub fn service_helper(&mut self, helper: services::Helper) -> u32 {
@@ -11643,6 +11663,17 @@ impl<R: Read + Seek> Linker<R> {
                 W::If(BlockType::Empty),
                 W::LocalGet(0),
                 W::Call(dispatch.probe),
+            ]);
+            // A Java thread publishes its Runnable even when it runs locally.
+            // A host round trip would prevent suspension across the Rust frame
+            // if another worker blocks on a monitor held by this continuation.
+            if self.classes.builtin(call.receiver) == Some(Builtin::Sam(super::sam::RUNNABLE))
+                && call.method.name == "run" && call.method.descriptor == "()V"
+            {
+                // Zero and LOCAL_RUNNABLE both use the local type cases.
+                code.extend([W::I32Const(1), W::I32Eq]);
+            }
+            code.extend([
                 W::If(BlockType::Empty),
                 W::LocalGet(0),
                 W::Call(dispatch.receiver_mirror),
@@ -12055,6 +12086,49 @@ impl<R: Read + Seek> Linker<R> {
             .any(|ancestor| self.classes.builtin(ancestor) == Some(Builtin::ClassLoader))
     }
 
+    fn provider_receiver(&self, receiver: u32) -> bool {
+        match self.classes.builtin(receiver) {
+            Some(Builtin::Text(ty)) => {
+                ty == super::text::Class::LocaleServiceProvider
+                    || super::text::spi::PROVIDERS.contains(&ty)
+            }
+            Some(Builtin::Collections(super::collections::Class::BundleControlProvider)) => true,
+            _ => false,
+        }
+    }
+
+    // Expose only targets already linked for a local provider call. A class
+    // defined later may use a different method, which stays demand-compiled.
+    fn provider_callbacks(&self, definitions: &[Definition]) -> BTreeMap<String, u32> {
+        let mut exports = BTreeMap::new();
+        for (call, targets) in &self.implementations {
+            if !self.provider_receiver(call.receiver) {
+                continue;
+            }
+            let Some(&index) = self.indices.get(&Task::Virtual(call.clone())) else {
+                continue;
+            };
+            let Definition::Virtual(_, _, _, _, _, Some(dispatch), _) = &definitions[index as usize]
+            else {
+                continue;
+            };
+            let Definition::VirtualImport(_, _, key) = &definitions[dispatch.fallback as usize]
+            else {
+                continue;
+            };
+            for (&class, &target) in targets {
+                if let DispatchTarget::Method(method) = target
+                    && matches!(self.queue.get(method as usize), Some(Task::Method(_)))
+                    && let Some(identity) = self.classes.archive_key(class)
+                {
+                    let name = dynamic_class::provider_callback_export(&identity, key);
+                    exports.insert(name, method);
+                }
+            }
+        }
+        exports
+    }
+
     // Publishing these objects makes their identity visible to other images.
     // Prefer the local override when the class identity matches. This keeps
     // stream buffers, application content handlers, cookie maps and queued
@@ -12063,6 +12137,10 @@ impl<R: Read + Seek> Linker<R> {
     // in its callbacks, including non-public builders and container views.
     fn local_archive_dispatch(&self, receiver: u32, class: u32) -> bool {
         self.loader_receiver(class)
+            // A shared locale provider can refer to static fields of its
+            // enclosing application class. Keep the callback in its defining
+            // image when the registered receiver has the exact local class ID.
+            || self.provider_receiver(receiver)
             // DriverManager publishes both callbacks in its shared registry.
             // When the defining archive calls back into its own driver, keep
             // its application methods and proxies in that image. The class ID
@@ -12479,6 +12557,7 @@ pub(in crate::wasm) fn compile_defined_class<'a, R: Read + Seek>(
     name: &str,
     id: Option<i32>,
     bind_instance: bool,
+    shared_providers: u8,
     mut methods: impl Iterator<Item = dynamic_class::Method<'a>>,
     hierarchy: &[crate::wasm::dynamic_class::LinkedClass<'_>],
     names: &dynamic_class::LinkedNames,
@@ -12489,6 +12568,7 @@ pub(in crate::wasm) fn compile_defined_class<'a, R: Read + Seek>(
     let mut linker = Linker::new(archive, target, preview);
     linker.classes.set_builtin_abi(builtin_abi);
     linker.shared_type_layout = true;
+    linker.archive_shared_providers = shared_providers;
     linker.allocated.extend(linker.classes.shared_receivers());
     linker.classes.remap_servlet_namespace(remap);
     linker.classes.define_runtime_types(hierarchy, names);
@@ -16287,6 +16367,14 @@ fn emit_with_archive<R: Read + Seek>(
                     let (signature, body) = bundles::factory(source, &mut linker)?;
                     Definition::Method(signature, body)
                 }
+                Task::ExportProviders(index) => {
+                    let (signature, body) = services::shared::export(index, &mut linker)?;
+                    Definition::Method(signature, body)
+                }
+                Task::SharedProviders(index) => {
+                    let (signature, body) = services::shared::instances(index, &mut linker)?;
+                    Definition::Method(signature, body)
+                }
                 Task::Services(helper) => {
                     if linker.service_catalogue.is_none() {
                         linker.service_catalogue = Some(services::Catalogue::read(&mut linker)?);
@@ -17643,6 +17731,19 @@ fn emit_with_archive<R: Read + Seek>(
         && let Some(&function) = linker.indices.get(&Task::ResolveClass)
     {
         entry_points.push((dynamic_class::RESOLVE_ARCHIVE_CLASS, function));
+    }
+    let provider_callbacks;
+    if linker.runtime_class_definition && linker.application_image {
+        let before = entry_points.len();
+        for (i, name) in dynamic_class::SHARED_PROVIDER_EXPORTS.into_iter().enumerate() {
+            if let Some(&function) = linker.indices.get(&Task::ExportProviders(i as u8)) {
+                entry_points.push((name, function));
+            }
+        }
+        if entry_points.len() != before {
+            provider_callbacks = linker.provider_callbacks(&definitions);
+            entry_points.extend(provider_callbacks.iter().map(|(name, &id)| (name.as_str(), id)));
+        }
     }
     if let Some(&function) = linker.indices.get(&Task::ArchiveClassAnnotations) {
         entry_points.push((dynamic_class::ARCHIVE_CLASS_ANNOTATIONS, function));

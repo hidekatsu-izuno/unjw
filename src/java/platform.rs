@@ -219,9 +219,9 @@ fn read_platform_entry(name: &str) -> String {
 }
 
 pub(crate) fn system_modules(release: u16) -> Option<&'static SystemModules> {
-    static DESCRIPTORS: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
-    static TABLES: [OnceLock<SystemModules>; 4] = [const { OnceLock::new() }; 4];
-    let index = super::JavaVersion::release_index(release)?.checked_sub(1)?;
+    static DESCRIPTORS: [OnceLock<String>; 5] = [const { OnceLock::new() }; 5];
+    static TABLES: [OnceLock<SystemModules>; 5] = [const { OnceLock::new() }; 5];
+    let index = super::JavaVersion::compiler_release(release)?.index().checked_sub(1)?;
     Some(TABLES[index].get_or_init(|| {
         let data = DESCRIPTORS[index]
             .get_or_init(|| read_platform_entry(&format!("module-descriptors-{release}.tsv")));
@@ -230,8 +230,8 @@ pub(crate) fn system_modules(release: u16) -> Option<&'static SystemModules> {
 }
 
 pub(crate) fn module_packages(release: u16) -> Option<&'static str> {
-    static PACKAGES: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
-    let index = super::JavaVersion::release_index(release)?.checked_sub(1)?;
+    static PACKAGES: [OnceLock<String>; 5] = [const { OnceLock::new() }; 5];
+    let index = super::JavaVersion::compiler_release(release)?.index().checked_sub(1)?;
     Some(
         PACKAGES[index]
             .get_or_init(|| read_platform_entry(&format!("modules-{release}.tsv")))

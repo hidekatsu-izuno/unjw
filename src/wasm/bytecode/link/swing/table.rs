@@ -212,7 +212,9 @@ pub(super) fn bind<R: Read + Seek>(
                         I32Const(0),
                         I32Const(0),
                         LocalGet(next - 1),
-                        RefCastNullable(HeapType::Concrete(array)),
+                        RefCastNullable(HeapType::Concrete(
+                            l.classes.reference_array().context("table row array")?,
+                        )),
                     ]);
                 } else {
                     for arg in 1..=3 {

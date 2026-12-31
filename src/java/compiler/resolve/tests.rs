@@ -97,6 +97,45 @@ fn named_imports_shadow_the_package_and_wildcards_report_ambiguity_at_use() {
 }
 
 #[test]
+fn inaccessible_member_type_does_not_shadow_a_package() {
+    let release = JavaVersion::Java25;
+    let app = parsed(
+        "package app;
+         class Base { public class app {} }
+         class Child extends app.Middle { app.Child field; }
+         class Middle extends app.Base { private class app {} }
+         class Peer extends app.Base {}",
+        release,
+    );
+    let sources = [source("Example.java", None, &app)];
+    let declarations = enter(&sources, release);
+    let classpath = ClassPath::default();
+    let resolver = Resolver::new(&sources, &declarations, &classpath);
+    let child = declarations.canonical_type(None, "app.Child").unwrap();
+    let peer = declarations.canonical_type(None, "app.Peer").unwrap();
+    let hidden = declarations.canonical_type(None, "app.Middle.app").unwrap();
+    assert_eq!(
+        resolve_name(&resolver, 0, Some(child), "app.Child"),
+        Ok("app.Child")
+    );
+    for name in ["app", "app.Missing"] {
+        assert_eq!(
+            resolve_name(&resolver, 0, Some(child), name),
+            Err(LookupError::Inaccessible(Class::Source(hidden)))
+        );
+    }
+    // An accessible inherited member still shadows the package.
+    assert_eq!(
+        resolve_name(&resolver, 0, Some(peer), "app"),
+        Ok("app.Base$app")
+    );
+    assert_eq!(
+        resolve_name(&resolver, 0, Some(peer), "app.Child"),
+        Err(LookupError::Missing)
+    );
+}
+
+#[test]
 fn member_types_and_type_parameters_are_resolved_in_their_lexical_scopes() {
     let release = JavaVersion::Java25;
     let app = parsed(

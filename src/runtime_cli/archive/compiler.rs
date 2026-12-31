@@ -5,6 +5,8 @@ mod file_manager;
 mod documentation;
 mod doclint;
 mod implicit;
+mod print;
+mod trace;
 #[cfg(feature = "compiler")]
 mod processing;
 mod modules;
@@ -49,15 +51,17 @@ pub(super) fn link<T: 'static>(
         Import::JavaCompilerOption.name(),
         |mut caller: Caller<'_, T>, option: GuestArray, release: i32| {
             let option = String::from_utf16_lossy(&units(&mut caller, &option)?);
-            let count = if matches!(option.as_str(), "-proc:none" | "-g:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none")
-                || matches!(option.as_str(), "-Xlint:options" | "-Xlint:-options" | "-Xlint:dep-ann" | "-Xlint:-dep-ann" | "-Xlint:rawtypes" | "-Xlint:-rawtypes" | "-Xlint:cast" | "-Xlint:-cast" | "-Xlint:unchecked" | "-Xlint:-unchecked" | "-Xlint:deprecation" | "-Xlint:-deprecation")
-                || matches!(option.as_str(), "-Xprefer:source" | "-Xprefer:newer")
+            let count = if matches!(option.as_str(), "-proc:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror")
+                || DebugOptions::parse(&option).is_some()
+                || (release >= 25 && option.starts_with("--debug="))
+                || Lints::default().apply(&option, release)
+                || matches!(option.as_str(), "-Xprefer:source" | "-Xprefer:newer" | "-O" | "-doe" | "-Xprint")
                 || doclint::Options::parse(&option).is_some()
                 || option == "-Xjcov"
                 || (release >= 12 && option == "--enable-preview")
             {
                 0
-            } else if matches!(option.as_str(), "-source" | "-target") {
+            } else if matches!(option.as_str(), "-source" | "-target") || (release >= 25 && option == "--debug") {
                 1
             } else if release >= 9
                 && (option == "-m" || ["--source", "--target", "--release", "--add-modules", "--module"].iter().any(|name| {
@@ -491,6 +495,59 @@ fn decode_source(bytes: &[u8], encoding: Encoding, path: &str) -> anyhow::Result
     Ok(text.encode_utf16().collect())
 }
 
+#[derive(Default)]
+struct Lints(std::collections::HashSet<&'static str>);
+
+impl Lints {
+    fn for_compiler(release: JavaVersion) -> Self {
+        let mut flags = Self::default();
+        flags.0.insert("options");
+        if release >= JavaVersion::Java11 {
+            flags.0.insert("dep-ann");
+        }
+        flags
+    }
+
+    fn enabled(&self, key: &str) -> bool {
+        self.0.contains(key)
+    }
+
+    // Both JavaCompiler.isSupportedOption and the command line use this parser.
+    fn apply(&mut self, option: &str, release: i32) -> bool {
+        const KEYS: &[(&str, i32)] = &[
+            ("options", 8), ("dep-ann", 8), ("rawtypes", 8), ("cast", 8),
+            ("unchecked", 8), ("deprecation", 8), ("missing-explicit-ctor", 16),
+            ("serial", 8), ("try", 8), ("auxiliaryclass", 8),
+            ("dangling-doc-comments", 23),
+        ];
+        let categories = match option {
+            "-Xlint" => "all",
+            _ => match option.strip_prefix("-Xlint:") {
+                Some(categories) => categories,
+                None => return false,
+            },
+        };
+        for entry in categories.split(',') {
+            match entry {
+                "none" => self.0.clear(),
+                "all" => self.0.extend(KEYS.iter().filter(|(_, since)| release >= *since).map(|p| p.0)),
+                _ => {
+                    let key = entry.strip_prefix('-').unwrap_or(entry);
+                    let Some(&(name, _)) = KEYS.iter().find(|&&(name, since)| name == key && release >= since) else {
+                        return false;
+                    };
+                    if entry.starts_with('-') {
+                        self.0.remove(name);
+                    } else {
+                        self.0.insert(name);
+                    }
+                }
+            }
+        }
+        true
+    }
+}
+
 struct Arguments<'a> {
     encoding: Encoding,
     source: JavaVersion,
@@ -504,13 +561,12 @@ struct Arguments<'a> {
     prefer_source: bool,
     doclint: Option<doclint::Options>,
     coverage: bool,
+    debug: DebugOptions,
+    trace: trace::Settings<'a>,
+    dump_on_error: bool,
+    print_declarations: bool,
     quiet: bool,
-    lint_options: bool,
-    lint_dep_ann: bool,
-    lint_raw_types: bool,
-    lint_cast: bool,
-    lint_deprecation: bool,
-    lint_unchecked: bool,
+    lint: Lints,
     preview: bool,
     warnings_as_errors: bool,
     module_path: Option<&'a str>,
@@ -521,9 +577,36 @@ struct Arguments<'a> {
     sources: Vec<&'a str>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct DebugOptions {
+    source: bool,
+    lines: bool,
+    vars: bool,
+}
+
+impl DebugOptions {
+    fn parse(option: &str) -> Option<Self> {
+        let flags = match option {
+            "-g" => "source,lines,vars",
+            "-g:none" => return Some(Self { source: false, lines: false, vars: false }),
+            _ => option.strip_prefix("-g:")?,
+        };
+        let mut debug = Self { source: false, lines: false, vars: false };
+        for flag in flags.split(',') {
+            match flag {
+                "source" => debug.source = true,
+                "lines" => debug.lines = true,
+                "vars" => debug.vars = true,
+                _ => return None,
+            }
+        }
+        Some(debug)
+    }
+}
+
 impl<'a> Arguments<'a> {
     fn check_obsolete_levels(&self) -> std::result::Result<(), Failure> {
-        if self.quiet || !self.lint_options || self.options.compiler_release < JavaVersion::Java21 {
+        if self.quiet || !self.lint.enabled("options") || self.options.compiler_release < JavaVersion::Java21 {
             return Ok(());
         }
         let mut warned = false;
@@ -574,13 +657,12 @@ impl<'a> Arguments<'a> {
             prefer_source: false,
             doclint: None,
             coverage: false,
+            trace: trace::Settings::default(),
+            debug: DebugOptions { source: true, lines: true, vars: false },
+            dump_on_error: false,
+            print_declarations: false,
             quiet: false,
-            lint_options: true,
-            lint_dep_ann: release >= JavaVersion::Java11,
-            lint_raw_types: false,
-            lint_cast: false,
-            lint_deprecation: false,
-            lint_unchecked: false,
+            lint: Lints::for_compiler(release),
             preview: false,
             warnings_as_errors: false,
             module_path: None,
@@ -665,8 +747,9 @@ impl<'a> Arguments<'a> {
                     explicit_release = true;
                     let target = value()?;
                     arguments.target = target
-                        .parse::<JavaVersion>()
+                        .parse::<u16>()
                         .ok()
+                        .and_then(JavaVersion::compiler_release)
                         .filter(|&target| target <= release)
                         .ok_or_else(|| {
                             Failure::usage(format!("release version {target} not supported"))
@@ -683,32 +766,22 @@ impl<'a> Arguments<'a> {
                 "-Xprefer:source" => arguments.prefer_source = true,
                 "-Xprefer:newer" => arguments.prefer_source = false,
                 "-Xjcov" => arguments.coverage = true,
+                // javac accepts the obsolete optimization switch as a no-op.
+                "-O" => {}
+                "-doe" => arguments.dump_on_error = true,
+                "-Xprint" => arguments.print_declarations = true,
+                "--debug" if release >= JavaVersion::Java25 => arguments.trace.parse(value()?)?,
                 _ if doclint::Options::parse(arg).is_some() => {
                     arguments.doclint = doclint::Options::parse(arg);
                 }
                 "-nowarn" => arguments.quiet = true,
-                "-Xlint:none" => {
-                    arguments.lint_options = false;
-                    arguments.lint_dep_ann = false;
-                    arguments.lint_raw_types = false;
-                    arguments.lint_cast = false;
-                    arguments.lint_deprecation = false;
-                    arguments.lint_unchecked = false;
-                }
-                "-Xlint:-options" => arguments.lint_options = false,
-                "-Xlint:options" => arguments.lint_options = true,
-                "-Xlint:deprecation" => arguments.lint_deprecation = true,
-                "-Xlint:unchecked" => arguments.lint_unchecked = true,
-                "-Xlint:-deprecation" => arguments.lint_deprecation = false,
-                "-Xlint:-unchecked" => arguments.lint_unchecked = false,
-                "-Xlint:cast" => arguments.lint_cast = true,
-                "-Xlint:-cast" => arguments.lint_cast = false,
-                "-Xlint:rawtypes" => arguments.lint_raw_types = true,
-                "-Xlint:-rawtypes" => arguments.lint_raw_types = false,
-                "-Xlint:dep-ann" => arguments.lint_dep_ann = true,
-                "-Xlint:-dep-ann" => arguments.lint_dep_ann = false,
+                _ if arguments.lint.apply(option, release.release().into()) => {}
                 "-Werror" => arguments.warnings_as_errors = true,
-                "-g:none" => arguments.options.source_file = false,
+                _ if option.starts_with("-g:") || option == "-g" => {
+                    arguments.debug = DebugOptions::parse(option)
+                        .ok_or_else(|| Failure::usage(format!("invalid flag: {option}")))?;
+                    arguments.options.source_file = arguments.debug.source;
+                }
                 "-parameters" => arguments.options.parameter_names = true,
                 _ if command && arg.ends_with(".java") && !arg.starts_with('-') => {
                     // javac enters a repeated command-line path once. Distinct
@@ -735,7 +808,7 @@ impl<'a> Arguments<'a> {
         if command && arguments.sources.is_empty() && arguments.selected_modules.is_empty() {
             return Err(Failure::usage("no source files"));
         }
-        if arguments.target < JavaVersion::Java11
+        if arguments.target < JavaVersion::Java10
             && (!arguments.selected_modules.is_empty() || arguments.module_path.is_some() || !arguments.module_roots.is_empty() || !arguments.patches.is_empty())
         {
             return Err(Failure::usage(
@@ -863,6 +936,10 @@ fn run(
             text,
         })
         .collect();
+    if arguments.print_declarations {
+        return print::write_declarations(&files, arguments.source, &class_path)
+            .map_err(|error| Failure::compilation(format!("{error:#}")));
+    }
     let batch = implicit::compile(runtime, &arguments, &mut class_path, &files, &source_modules,
         &roots, arguments.destination).map_err(|error| Failure::compilation(format!("{error:#}")))?;
     // Only files actually requested during attribution count. Merely
@@ -930,6 +1007,10 @@ fn compile_task(
         locations.patch_paths,
         None,
     )?;
+    if arguments.print_declarations {
+        print::write_declarations(files, arguments.source, &class_path)?;
+        return Ok(None);
+    }
     let batch = implicit::compile(runtime, &arguments, &mut class_path, files,
         locations.source_modules, locations.roots, destination)?;
     if custom_output {
@@ -1033,7 +1114,7 @@ fn load_class_path(
         None => module_locations.to_vec(),
     };
     anyhow::ensure!(
-        arguments.target >= JavaVersion::Java11 || module_paths.is_empty(),
+        arguments.target >= JavaVersion::Java10 || module_paths.is_empty(),
         "a module path requires a modular Java release"
     );
     let entries = modules::binary_module_entries(runtime, &module_paths, arguments.target)?;
@@ -1042,7 +1123,7 @@ fn load_class_path(
             paths.split(':').map(move |path| (name, path))
         }));
     for (name, path) in patches {
-        anyhow::ensure!(arguments.target >= JavaVersion::Java11, "patches require a modular Java release");
+        anyhow::ensure!(arguments.target >= JavaVersion::Java10, "patches require a modular Java release");
         if path.is_empty() || !(class_path.has_module(name) || entries.iter().any(|(m, _)| m == name)) {
             continue;
         }
@@ -1152,7 +1233,7 @@ fn validate_modules(modules: &[String], target: JavaVersion, output: Option<&str
     if modules.is_empty() {
         return Ok(());
     }
-    anyhow::ensure!(target >= JavaVersion::Java11, "module source path requires a modular Java release");
+    anyhow::ensure!(target >= JavaVersion::Java10, "module source path requires a modular Java release");
     anyhow::ensure!(output.is_some(), "no class output directory specified");
     // Names provided by a guest file manager become output path components.
     for name in modules {
@@ -1201,6 +1282,43 @@ fn file_name(path: &str) -> &str {
 
 #[cfg(test)]
 #[test]
+fn dangling_doc_comments_can_be_opted_in_or_suppressed() {
+    let key = "dangling-doc-comments";
+    let mut flags = Lints::for_compiler(JavaVersion::Java25);
+    assert!(!flags.enabled(key));
+    assert!(!flags.apply("-Xlint:dangling-doc-comments", 21));
+    assert!(flags.apply("-Xlint:dangling-doc-comments", 25));
+    assert!(flags.enabled(key));
+    assert!(flags.apply("-Xlint:all,-dangling-doc-comments", 25));
+    assert!(!flags.enabled(key));
+    assert!(flags.apply("-Xlint", 25));
+    assert!(flags.enabled(key));
+    assert!(flags.apply("-Xlint:-dangling-doc-comments", 25));
+    assert!(!flags.enabled(key));
+}
+
+#[cfg(test)]
+#[test]
+fn debug_options_select_individual_tables() {
+    for (flags, expected) in [
+        (vec![], (true, true, false)),
+        (vec!["-g"], (true, true, true)),
+        (vec!["-g:none"], (false, false, false)),
+        (vec!["-g:vars,lines"], (false, true, true)),
+        (vec!["-g:none", "-g:source"], (true, false, false)),
+    ] {
+        let args = flags.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        let parsed = Arguments::parse(JavaVersion::Java25, &args, false)
+            .unwrap_or_else(|error| panic!("{}", error.message));
+        assert_eq!((parsed.options.source_file, parsed.debug.lines, parsed.debug.vars), expected);
+    }
+    for invalid in ["-g:", "-g:source,none", "-g:unknown"] {
+        assert!(Arguments::parse(JavaVersion::Java25, &[invalid.to_owned()], false).is_err());
+    }
+}
+
+#[cfg(test)]
+#[test]
 fn obsolete_release_respects_options_lint_and_werror() {
     let check = |flags: &[&str]| {
         let args = ["--release", "8", "-Werror"]
@@ -1216,4 +1334,11 @@ fn obsolete_release_respects_options_lint_and_werror() {
     assert!(check(&["-Xlint:-options"]).is_ok());
     assert!(check(&["-Xlint:-options", "-Xlint:options"]).is_err());
     assert!(check(&["-Xlint:none"]).is_ok());
+    assert!(check(&["-Xlint:missing-explicit-ctor,-options"]).is_ok());
+    let mut flags = Lints::default();
+    assert!(!flags.apply("-Xlint:missing-explicit-ctor,invalid", 25));
+    assert!(!flags.apply("-Xlint:missing-explicit-ctor", 11));
+    assert!(flags.apply("-Xlint:all,-cast", 25));
+    assert!(flags.enabled("unchecked"));
+    assert!(!flags.enabled("cast"));
 }

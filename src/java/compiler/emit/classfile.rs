@@ -2,6 +2,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
+mod debug;
+
 use anyhow::{Context, Result, ensure};
 
 use crate::java::{
@@ -295,6 +297,7 @@ struct CharacterRange {
 
 #[derive(Default)]
 pub(super) struct Code {
+    debug: Option<Box<debug::Tables>>,
     character_ranges: Vec<CharacterRange>,
     bytes: Vec<u8>,
     depth: u16,
@@ -382,6 +385,9 @@ impl Code {
             self.switch_alignment = true;
         }
         let base = self.bytes.len();
+        if let Some(debug) = other.debug {
+            self.debug.get_or_insert_with(Default::default).append(*debug, base);
+        }
         self.character_ranges.extend(other.character_ranges.into_iter().map(|mut row| {
             row.pc.start += base;
             row.pc.end += base;
@@ -463,7 +469,7 @@ impl Code {
                 end,
                 slot,
                 assigned_on_entry,
-                declaration,
+                declaration: LocalInfo::Annotation(declaration),
             });
         }
     }
@@ -536,6 +542,9 @@ impl Code {
         }
         self.frames.dedup();
         self.finish_local_annotations();
+        if let Some(debug) = &mut self.debug {
+            debug.finish(self.bytes.len());
+        }
         for (index, handler) in self.handlers.iter().enumerate() {
             self.type_annotations
                 .append_at(&handler.annotations, TypeAnnotationTarget::Catch(index));
@@ -557,11 +566,18 @@ impl Code {
             if ranges.is_empty() {
                 continue;
             }
+            let declaration = match local.declaration {
+                LocalInfo::Annotation(declaration) => declaration,
+                LocalInfo::Variable(variable) => {
+                    self.debug.get_or_insert_with(Default::default).add_ranges(variable, ranges);
+                    continue;
+                }
+            };
             // A flow-scoped binding may leave scope and reenter at a later label.
             let index = *indices
-                .entry(Rc::as_ptr(&local.declaration))
+                .entry(Rc::as_ptr(&declaration))
                 .or_insert_with(|| {
-                    declarations.push((local.declaration, Vec::new()));
+                    declarations.push((declaration, Vec::new()));
                     declarations.len() - 1
                 });
             declarations[index].1.extend(ranges);
@@ -595,12 +611,17 @@ pub(super) struct LocalAnnotation {
     pub(super) annotations: TypeAnnotations,
 }
 
+enum LocalInfo {
+    Annotation(Rc<LocalAnnotation>),
+    Variable(Rc<debug::Variable>),
+}
+
 struct AnnotatedLocal {
     start: usize,
     end: usize,
     slot: u16,
     assigned_on_entry: bool,
-    declaration: Rc<LocalAnnotation>,
+    declaration: LocalInfo,
 }
 
 impl AnnotatedLocal {
@@ -904,10 +925,14 @@ pub(super) fn write(
                 put(
                     &mut attributes,
                     u16::from(!frames.is_empty()) + type_annotation_count(&code.type_annotations)
-                        + u16::from(!code.character_ranges.is_empty()),
+                        + u16::from(!code.character_ranges.is_empty())
+                        + code.debug.as_ref().map_or(0, |debug| debug.count()),
                 );
                 attributes.extend(write_stack_maps(frames, &mut pool)?);
                 code.write_ranges(&mut attributes, &mut pool)?;
+                if let Some(debug) = &code.debug {
+                    debug.write(&mut attributes, &mut pool)?;
+                }
                 write_type_annotations(&mut attributes, &mut pool, &code.type_annotations)?;
                 put(&mut header, pool.utf8("Code")?);
                 let length = 10 + code.bytes.len() + 8 * handlers.len() + attributes.len();

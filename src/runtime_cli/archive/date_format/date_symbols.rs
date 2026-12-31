@@ -309,6 +309,16 @@ pub(super) fn zone_name(
     }
     super::super::string_case::release_index(release)?;
     let [language, script, country, _] = locale.each_ref().map(String::as_str);
+    // TimeZone and DateTimeFormatter share TimeZoneNameUtility on JDK 25.
+    // Prefer the full locale's regional names, including localized GMT
+    // offsets. The legacy table additionally covers non-region aliases.
+    if legacy && release >= 25 {
+        let tag = symbols(release, locale).tag;
+        // TimeZone.SHORT is 0, whereas zone strings store the long name first.
+        if let Some(label) = zone_names::display(release, 'F', tag, id, style ^ 1) {
+            return Ok(label);
+        }
+    }
     // JDK-8250815: Troll uses GMT in winter and UTC+02 in summer.
     if legacy && style == 2 && language == "en" && id == "Antarctica/Troll" {
         return Ok("CEST".to_owned());

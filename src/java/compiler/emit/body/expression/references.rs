@@ -25,6 +25,8 @@ enum Qualifier {
 }
 
 pub(super) struct Reference {
+    pub(super) variable_receiver: Option<GenericType>,
+    start: usize,
     qualifier: Qualifier,
     member: ReferenceMember,
     explicit: Vec<InvocationTypeArgument>,
@@ -33,7 +35,8 @@ pub(super) struct Reference {
 
 pub(super) struct BoundReference {
     pub(super) result: InvocationValue,
-    function: FunctionalMethod,
+    pub(super) function: FunctionalMethod,
+    pub(super) exact: bool,
     action: Action,
 }
 
@@ -53,6 +56,36 @@ enum Action {
 }
 
 impl BodyEmitter<'_, '_, '_> {
+    // An ambiguous name before :: can denote a type variable. Use its
+    // erasure for method lookup and retain the bounds for generic adaptation.
+    fn variable_reference_qualifier(&self, kind: &ExprKind) -> Result<Option<(Qualifier, GenericType)>> {
+        let ExprKind::Name(name) = kind else { return Ok(None) };
+        let resolver = self.class.resolver;
+        let variable = GenericType::Variable(name.text.clone());
+        let scope = self.invocation_scope();
+        let Some(descriptor) = resolver.invocation_erasure(&variable, &[], Some(scope))? else {
+            return Ok(None);
+        };
+        // In expression context a local or field hides the type name.
+        if self.locals.contains_key(&name.text)
+            || self.capture_constant(&name.text).is_some()
+            || self.lambda_scope.as_ref().is_some_and(|s| s.enclosing_names.contains(&name.text))
+            || resolver.resolve_field(self.class.owner, self.qualifier(&Receiver::Implicit)?, &name.text).is_ok()
+        {
+            return Ok(None);
+        }
+        let class = descriptor.strip_prefix('L').and_then(|s| s.strip_suffix(';'))
+            .and_then(|s| resolver.class_from_descriptor(self.class.source, s))
+            .context("unresolved method reference type variable bound")?;
+        let mut bounds = resolver.declared_bounds(self.class.owner, scope.parameters, Some(&variable))?;
+        let ty = if bounds.len() > 1 {
+            Some(GenericType::Intersection(bounds))
+        } else {
+            bounds.pop()
+        };
+        Ok(Some((Qualifier::Type(class, ty), variable)))
+    }
+
     pub(super) fn prepare_reference(
         &mut self,
         get: &dyn BodySyntax,
@@ -66,6 +99,10 @@ impl BodyEmitter<'_, '_, '_> {
         else {
             unreachable!("method reference expression");
         };
+        let start = match qualifier {
+            ReferenceQualifier::Type(ty) => ty.span.start,
+            ReferenceQualifier::Expression(id) => get.expression(*id).span.start,
+        };
         let constructor = matches!(member, ReferenceMember::Constructor(_));
         let mut annotations = match qualifier {
             ReferenceQualifier::Type(ty) => self.expression_type_annotations(
@@ -77,6 +114,7 @@ impl BodyEmitter<'_, '_, '_> {
             )?,
             ReferenceQualifier::Expression(_) => TypeAnnotations::default(),
         };
+        let mut variable_receiver = None;
         let qualifier = match qualifier {
             ReferenceQualifier::Type(ty) if !ty.dimensions.is_empty() => {
                 let (descriptor, signature) = self.annotated_type(ty, 0)?;
@@ -92,10 +130,19 @@ impl BodyEmitter<'_, '_, '_> {
                 let (class, signature) = self.annotated_class_type(ty)?;
                 Qualifier::Type(class, signature)
             }
-            ReferenceQualifier::Expression(id) => match self.receiver(get, *id)? {
-                Receiver::Type(class) => Qualifier::Type(class, None),
-                receiver => Qualifier::Captured(receiver),
-            },
+            ReferenceQualifier::Expression(id) => {
+                if !constructor
+                    && let Some((site, variable)) = self.variable_reference_qualifier(&get.expression(*id).kind)?
+                {
+                    variable_receiver = Some(variable);
+                    site
+                } else {
+                    match self.receiver(get, *id)? {
+                        Receiver::Type(class) => Qualifier::Type(class, None),
+                        receiver => Qualifier::Captured(receiver),
+                    }
+                }
+            }
         };
         let (explicit, argument_annotations) =
             self.invocation_type_arguments(type_arguments, |index| {
@@ -107,6 +154,8 @@ impl BodyEmitter<'_, '_, '_> {
             })?;
         annotations.append_code(argument_annotations, 0);
         Ok(Reference {
+            variable_receiver,
+            start,
             qualifier,
             member: member.clone(),
             explicit,
@@ -131,11 +180,23 @@ impl Reference {
     pub(super) fn constraints(
         &self,
         emitter: &BodyEmitter<'_, '_, '_>,
-        function: FunctionalMethod,
+        mut function: FunctionalMethod,
     ) -> Result<Vec<(GenericType, GenericType)>> {
         let ReferenceMember::Method(name) = &self.member else { return Ok(Vec::new()) };
-        if function.formals.iter().any(|t| t.ty.uses_type_variables()) {
-            return Ok(Vec::new());
+        let deferred = function.formals.iter().any(|t| t.ty.uses_type_variables());
+        if deferred {
+            if !function.exceptions.iter().any(|t| t.ty.uses_type_variables()) {
+                return Ok(Vec::new());
+            }
+            // A stuck parameter need not prevent us from discovering checked
+            // exceptions. Use its erasure for this trial only. Final method
+            // selection and return adaptation use the inferred descriptor.
+            for formal in &mut function.formals {
+                if formal.ty.uses_type_variables() {
+                    formal.ty = crate::java::compiler::signature::field(&formal.erasure)
+                        .context("invalid method reference parameter")?;
+                }
+            }
         }
         let types = InvocationTypes {
             explicit: &self.explicit,
@@ -146,7 +207,13 @@ impl Reference {
         let (method, returned, _) = self.bind_method(emitter, &name.text, &function, types)?;
         let exceptions = emitter.class.resolver.invocation_exceptions(&method)?;
         let mut constraints = emitter.exception_constraints(&exceptions, &function.exceptions);
-        if function.result.ty.uses_type_variables()
+        // A parameterless generic factory can adapt to the inferred target.
+        // Its standalone return type contains defaults, not input constraints.
+        let poly_factory = self.explicit.is_empty()
+            && emitter.class.resolver.method_generic_signature(method.method)?
+                .is_some_and(|sig| sig.formals.is_empty() && sig.parameters.iter()
+                    .any(|p| sig.result.mentions_variable(&p.name)));
+        if !deferred && !poly_factory && function.result.ty.uses_type_variables()
             && let Some(ty) = returned.generic_type
                 .or_else(|| crate::java::compiler::signature::field(&returned.descriptor))
         {
@@ -334,7 +401,15 @@ impl Reference {
             Action::Array(_) | Action::ArrayClone(_) => Vec::new(),
         };
         emitter.check_exception_types(&exceptions, &function.exceptions)?;
+        let exact = match &action {
+            Action::Invoke { method, .. } => {
+                resolver.exact_method_reference(owner, method, !self.explicit.is_empty())
+            }
+            Action::Array(_) | Action::ArrayClone(_) => true,
+            Action::Construct { .. } => false,
+        };
         Ok(BoundReference {
+            exact,
             result: InvocationValue {
                 descriptor: function.factory_type.clone(),
                 generic_type: Some(target.ty.clone()),
@@ -630,10 +705,12 @@ impl Reference {
         let code = result.code.body(index, Vec::new(), Vec::new())?;
         capture_code.add_type_annotations(self.annotations, 0);
         emitter.emit_function_object(
+            (self.start, true),
             &bound.result,
             function,
             (&capture_types, capture_slots, capture_code),
             code,
+            TypeAnnotations::default(),
         )
     }
 }
