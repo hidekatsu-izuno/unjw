@@ -108,7 +108,15 @@ impl Method {
             Self::Close => close(linker, code),
             Self::Task(runnable) => new_task(class, runnable, linker, code),
             Self::Submit(kind) => submit(class, kind, linker, code),
-            Self::InvokeAll(timed) => super::executor_bulk::invoke_all(class, timed, linker, code),
+            Self::InvokeAll(timed) => {
+                use super::executor_bulk::{AllWait, invoke_all};
+                let mode = if timed {
+                    AllWait::Timed
+                } else {
+                    AllWait::Interruptible
+                };
+                invoke_all(class, mode, linker, code)
+            }
             Self::InvokeAny(timed) => super::executor_bulk::invoke_any(class, timed, linker, code),
             Self::QueueDone => super::executor_bulk::queue_done(class, linker, code),
         }

@@ -3167,6 +3167,8 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **✅ Duration の乗除算と解析時の原因例外を比較済み** `bash tests/compare-runtime.sh --duration-scale` で [倍率計算と解析](../tests/fixtures/DurationScaleProbe.java) を OpenJDK 8・11・17・21・25 と比較し、[Duration 同士の除算](../tests/fixtures/DurationRatioProbe.java) は 11・17・21・25 と比較した。負の端数の切り捨て方向、ゼロ除算、long の境界、恒等演算と ZERO の同一性、DateTimeParseException の原因とメッセージが一致した。既存の `--duration-arithmetic` 5 件も Java 25 で再確認した。
 
+**✅ 独自の日付記号と配列境界**　[日付表示](../src/runtime_cli/archive/date_format.rs)では月・曜日・午前午後の指定配列が短いとき、出力済みの文字列と `FieldPosition` を維持し、Java 側で `ArrayIndexOutOfBoundsException` を送出する。紀元の配列不足は空表示とする。月名の null は数値表示、空文字は空表示、`L` は暦の単独月名を使う。[解析](../src/runtime_cli/archive/date_format/parse.rs)はゲストから取得済みの UTF-16 列を直接比較し、同じ長さでは先の候補を採用する。検索した配列の null 要素は `ParsePosition` を変えずに `NullPointerException` を送出する。[比較試験](../tests/compare-date-format-settings.sh)は孤立サロゲート、例外後の再利用も含め OpenJDK 17・21・25 と一致した。`--date-styles` も OpenJDK 25 で確認した。
+
 **✅ 完了** `DateFormat` のファクトリ10種類を追加した。Java 8・11・17・21・25 の各 OpenJDK から日付4種・時刻4種・組み合わせ16種を[生成](../tests/generators/README.md)した。全4,148件のロケール別データで短い日時書式が既存データと一致した。[米・仏・独・日の書式比較](../tests/fixtures/DateStyleProbe.java)と[解析テスト](../tests/fixtures/DateFormatParseProbe.java)は同じ JAR を各バージョンの OpenJDK と unjw で実行し、出力が一致した。
 
 **✅ 完了** `DateTimeFormatter.withLocale` はパターン、ビルダー、定義済み書式のロケールを変更し、元の書式と設定済みのタイムゾーンを維持する。[英・仏・独の書式と解析](../tests/fixtures/FormatterLocaleProbe.java)を Java 8・11・17・21・25 で比較し、各 OpenJDK と一致した。日時書式の軽量テストは `UNJW_REFERENCE_JAVA=/path/to/java bash tests/compare-runtime.sh --date-styles` で実行できる。
@@ -3287,7 +3289,7 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **✅ 比較済み** `--zone-display` で [TimeZone の表示名](../tests/fixtures/TimeZoneDisplayProbe.java) を Java 8・11・17・21・25 の OpenJDK と照合した。標準時と夏時間、長い名前と略称、表示用ロケール、独自のタイムゾーン、例外、SHORT・LONG 定数を確認した。各バージョンの表示名データは 25 ロケールを収録。
 
-**✅ 比較済み** `--date-fields` で [Date の旧 API](../tests/fixtures/LegacyDateFieldsProbe.java)、[文字列の解析](../tests/fixtures/LegacyDateParseProbe.java)、[JDBC の日時変換](../tests/fixtures/SqlDateTimeProbe.java) を Java 8・11・17・21・25 の OpenJDK と照合した。連続した setter と clone、夏時間の欠落・重複時刻、1582 年の改暦、負のエポック時刻、Timestamp のナノ秒を含む。Date のロケール依存の表示は米国英語で比較した。
+**✅ 比較済み** `--date-fields` で [Date の旧 API](../tests/fixtures/LegacyDateFieldsProbe.java)、[文字列の解析](../tests/fixtures/LegacyDateParseProbe.java)、[JDBC の日時変換](../tests/fixtures/SqlDateTimeProbe.java) を Java 8・11・17・21・25 の OpenJDK と照合した。連続した setter と clone、夏時間の欠落・重複時刻、1582 年の改暦、負のエポック時刻、Timestamp のナノ秒を含む。Date のロケール依存の表示は米国英語で比較した。JDBC の共通試験を有効な 2024 年 2 月 29 日に変更して OpenJDK 17・21・25 で再比較した。2 月 31 日は [JDK-8222249](ISSUES_OpenJDK.md) に関する意図的な差異のため、[独自の例外試験](../tests/fixtures/OpenJdkSqlProbe.java) で Java 8・11・17・21・25 設定すべての拒否を確認した。
 
 **✅ 比較済み** `--format-errors` で [Formatter の例外と BigDecimalLayoutForm](../tests/fixtures/FormatExceptionProbe.java) を Java 8・11・17・21・25 の OpenJDK と照合した。直接生成した例外と書式処理中の例外について、メッセージ、取得値、原因の設定を確認した。
 

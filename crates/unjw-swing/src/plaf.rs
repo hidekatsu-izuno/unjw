@@ -1,4 +1,5 @@
 //! Public delegate contracts, UI resources, and multiplexing support.
+pub mod basic;
 pub mod metal;
 pub mod multi;
 pub mod nimbus;

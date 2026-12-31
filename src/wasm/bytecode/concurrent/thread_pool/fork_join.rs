@@ -1,4 +1,6 @@
 //! Fork/join pool lifecycle and submissions on the guest executor scheduler.
+mod timeout;
+
 use super::scheduled::{REPEAT, SCHEDULE_CALLABLE, SCHEDULE_RUNNABLE};
 use super::*;
 use crate::java::classfile::ABSTRACT;
@@ -20,6 +22,11 @@ const NEXT_INDEX: u32 = 6;
 pub(super) const HEAD: u32 = 7;
 pub(super) const TAIL: u32 = 8;
 pub(super) const QUIESCING: u32 = 9;
+const WORKER_LIMIT: u32 = 11;
+const MIN_RUNNABLE: u32 = 12;
+const SATURATE: u32 = 13;
+const UNREPLACED: u32 = 14;
+const TIMER_POOL: u32 = 15;
 pub(super) const FIELDS: &[ValType] = &[
     PAYLOAD,
     ValType::I32,
@@ -32,6 +39,11 @@ pub(super) const FIELDS: &[ValType] = &[
     PAYLOAD,
     ValType::I32,
     ValType::I64,
+    ValType::I32,
+    ValType::I32,
+    PAYLOAD,
+    ValType::I32,
+    PAYLOAD,
 ];
 pub(super) const THREAD_POOL: u32 = threads::FIELDS.len() as u32;
 const INDEX: u32 = THREAD_POOL + 1;
@@ -285,61 +297,7 @@ impl Method {
                 }
             }
             Self::Hook => {}
-            Self::Timeout => {
-                nonnull(1, linker, code);
-                nonnull(3, linker, code);
-                let task = linker.classes.load_builtin(builtin(SubmittedTask));
-                code.extend([
-                    W::LocalGet(1),
-                    W::Call(static_call(
-                        class,
-                        builtin(ForkTask),
-                        "adaptInterruptible",
-                        CALL,
-                        linker,
-                    )?),
-                    W::LocalSet(5),
-                ]);
-                field(class, DELEGATE, 0, code);
-                code.extend([
-                    W::I32Const(1),
-                    W::Call(virtual_call(
-                        builtin(ScheduledPool),
-                        "setRemoveOnCancelPolicy",
-                        "(Z)V",
-                        linker,
-                    )?),
-                ]);
-                code.extend([
-                    W::LocalGet(5),
-                    cast(task),
-                    W::LocalGet(0),
-                    W::LocalGet(5),
-                    W::LocalGet(4),
-                    W::StructNew(linker.builtin_instance(builtin(ForkTimeout))),
-                    W::LocalGet(2),
-                    W::LocalGet(3),
-                    W::Call(virtual_call(
-                        FORK_POOL,
-                        "schedule",
-                        SCHEDULE_RUNNABLE,
-                        linker,
-                    )?),
-                    W::StructSet {
-                        struct_type_index: task,
-                        field_index: fork_task::TIMER,
-                    },
-                    W::LocalGet(0),
-                    W::LocalGet(5),
-                    W::Call(virtual_call(
-                        FORK_POOL,
-                        "externalSubmit",
-                        SUBMIT_TASK,
-                        linker,
-                    )?),
-                ]);
-                return Ok(vec![PAYLOAD]);
-            }
+            Self::Timeout => return timeout::submit(class, linker, code),
             Self::TimeoutAction => {
                 let task = builtin(ForkTask);
                 field(class, 0, 0, code);
@@ -466,9 +424,18 @@ impl Method {
                 throw(Builtin::IllegalArgumentException, linker, code);
                 code.push(W::End);
                 field(class, PARALLELISM, 0, code);
+                // Preserve slots on loan to blocked workers until the matching
+                // wait finishes. Local 2 holds the requested parallelism.
+                code.extend([W::LocalGet(1), W::LocalSet(2)]);
+                field(class, DELEGATE, 0, code);
+                let get = virtual_call(builtin(Pool), "getCorePoolSize", "()I", linker)?;
+                code.push(W::Call(get));
+                field(class, PARALLELISM, 0, code);
+                code.extend([W::I32Sub, W::LocalGet(1), W::I32Add, W::LocalSet(1)]);
                 let fixed = linker.classes.target_release() < 25;
                 if fixed {
-                    field(class, PARALLELISM, 0, code);
+                    field(class, DELEGATE, 0, code);
+                    code.push(W::Call(get));
                     code.extend([W::LocalGet(1), W::I32LtS, W::If(BlockType::Empty)]);
                     forward(
                         class,
@@ -501,33 +468,29 @@ impl Method {
                         code,
                     )?;
                 }
-                store(class, 0, PARALLELISM, W::LocalGet(1), code);
+                store(class, 0, PARALLELISM, W::LocalGet(2), code);
+                return Ok(vec![ValType::I32]);
             }
-            Self::Policy => {
-                field(class, DELEGATE, 0, code);
-                code.extend([
-                    W::I32Const(0),
-                    W::Call(virtual_call(
-                        builtin(ScheduledPool),
-                        "setExecuteExistingDelayedTasksAfterShutdownPolicy",
-                        "(Z)V",
-                        linker,
-                    )?),
-                ]);
-            }
+            Self::Policy => timeout::cancel_on_shutdown(class, linker, code)?,
             Self::Delayed => {
-                forward(
-                    class,
-                    builtin(Pool),
-                    "getQueue",
-                    QUEUE_TYPE,
-                    0,
-                    linker,
-                    code,
-                )?;
+                let queue = virtual_call(builtin(Pool), "getQueue", QUEUE_TYPE, linker)?;
+                let count = virtual_call(COLLECTION, "size", "()I", linker)?;
+                field(class, DELEGATE, 0, code);
+                code.extend([W::Call(queue), W::Call(count), W::I64ExtendI32U]);
+                field(class, TIMER_POOL, 0, code);
                 code.extend([
-                    W::Call(virtual_call(COLLECTION, "size", "()I", linker)?),
+                    W::RefIsNull,
+                    W::If(BlockType::Result(ValType::I64)),
+                    W::I64Const(0),
+                    W::Else,
+                ]);
+                field(class, TIMER_POOL, 0, code);
+                code.extend([
+                    W::Call(queue),
+                    W::Call(count),
                     W::I64ExtendI32U,
+                    W::End,
+                    W::I64Add,
                 ]);
             }
             Self::Text => return text(class, linker, code),
@@ -543,6 +506,12 @@ impl Method {
                     if run { RUN_RESULT } else { CALL },
                     linker,
                 )?));
+            }
+            Self::Bulk("invokeAll", ALL, uninterruptible)
+                if uninterruptible || linker.classes.target_release() <= 21 =>
+            {
+                use super::super::executor_bulk::{AllWait, invoke_all};
+                return invoke_all(class, AllWait::ForkJoin, linker, code);
             }
             Self::Bulk(name, desc, _) => {
                 let base = linker
@@ -625,6 +594,7 @@ impl Method {
                 } else {
                     forward(class, builtin(Pool), "shutdown", "()V", 0, linker, code)?;
                 }
+                timeout::shutdown(class, now, linker, code)?;
                 code.push(W::End);
                 if now {
                     code.push(W::Call(static_call(
@@ -642,6 +612,7 @@ impl Method {
             Self::Close => {
                 field(class, COMMON, 0, code);
                 code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+                timeout::shutdown(class, false, linker, code)?;
                 forward(
                     class,
                     super::super::executor::EXECUTOR_SERVICE,
@@ -875,38 +846,128 @@ impl Method {
 // Permit another worker to service submissions while a guest worker blocks.
 // Use a delta on both entry and exit so overlapping blockers restore the
 // correct capacity even when they return in a different order.
+// A zero size records a wait using existing capacity. Only the wait that
+// added a replacement may undo its resize, even when waits overlap.
 fn compensate<R: Read + Seek>(
     grow: bool,
+    timed_task: bool,
     base: u32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
+    let pool = linker.classes.load_builtin(FORK_POOL);
     let executor = builtin(Pool);
     let get = virtual_call(executor, "getCorePoolSize", "()I", linker)?;
     let core = virtual_call(executor, "setCorePoolSize", "(I)V", linker)?;
     let maximum = virtual_call(executor, "setMaximumPoolSize", "(I)V", linker)?;
+    let size = base + 1;
     code.extend([
         W::LocalGet(base),
         W::RefIsNull,
         W::I32Eqz,
         W::If(BlockType::Empty),
-        W::LocalGet(base),
-        W::Call(get),
+    ]);
+    if grow {
+        code.extend([
+            W::I32Const(0),
+            W::LocalSet(size),
+            W::Block(BlockType::Empty),
+        ]);
+        field(pool, PARALLELISM, base, code);
+        field(pool, UNREPLACED, base, code);
+        code.push(W::I32Sub);
+        field(pool, MIN_RUNNABLE, base, code);
+        code.extend([W::I32GtS, W::BrIf(0)]);
+        field(pool, MIN_RUNNABLE, base, code);
+        code.extend([W::I32Const(0), W::I32LeS, W::BrIf(0)]);
+        // With a high minimum, a not-yet-started worker can still replace
+        // this one within the pool's existing core capacity.
+        field(pool, DELEGATE, base, code);
+        code.push(W::Call(virtual_call(
+            executor,
+            "getPoolSize",
+            "()I",
+            linker,
+        )?));
+        field(pool, DELEGATE, base, code);
+        code.extend([W::Call(get), W::I32LtS, W::BrIf(0)]);
+        field(pool, DELEGATE, base, code);
+        code.extend([W::Call(get), W::LocalSet(size), W::LocalGet(size)]);
+        field(pool, WORKER_LIMIT, base, code);
+        code.extend([
+            W::I32GeS,
+            W::LocalGet(size),
+            W::I32Const(32767),
+            W::I32GeS,
+            W::I32Or,
+            W::If(BlockType::Empty),
+            W::I32Const(0),
+            W::LocalSet(size),
+        ]);
+        // JDK 21 permits timed task waits at saturation without calling
+        // the predicate. Timed Phaser waits still use managedBlock.
+        if !timed_task || linker.classes.target_release() != 21 {
+            if linker.classes.target_release() >= 9 {
+                let test = virtual_call(
+                    Builtin::Sam(sam::PREDICATE),
+                    "test",
+                    "(Ljava/lang/Object;)Z",
+                    linker,
+                )?;
+                field(pool, SATURATE, base, code);
+                code.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+                field(pool, SATURATE, base, code);
+                code.extend([W::LocalGet(base), W::Call(test), W::BrIf(2), W::End]);
+            }
+            let msg = crate::wasm::bytecode::concat::word(
+                "Thread limit exceeded replacing blocked worker",
+                linker,
+            );
+            exceptions::throw_new_with_message(
+                linker.exception(Builtin::RejectedExecutionException),
+                W::Call(msg),
+                code,
+            );
+        }
+        code.extend([W::End, W::End]);
+    }
+    code.extend([W::LocalGet(size), W::If(BlockType::Empty)]);
+    if grow {
+        code.push(W::LocalGet(size));
+    } else {
+        field(pool, DELEGATE, base, code);
+        code.push(W::Call(get));
+    }
+    code.extend([
         W::I32Const(if grow { 1 } else { -1 }),
         W::I32Add,
-        W::LocalSet(base + 1),
+        W::LocalSet(size),
     ]);
-    let resize = |method| [W::LocalGet(base), W::LocalGet(base + 1), W::Call(method)];
+    let resize = |method, code: &mut Vec<W<'static>>| {
+        field(pool, DELEGATE, base, code);
+        code.extend([W::LocalGet(size), W::Call(method)]);
+    };
     // The Java 25 delegate is a scheduled executor with an unbounded maximum.
     let fixed = linker.classes.target_release() < 25;
     if grow && fixed {
-        code.extend(resize(maximum));
+        resize(maximum, code);
     }
-    code.extend(resize(core));
+    resize(core, code);
     if !grow && fixed {
-        code.extend(resize(maximum));
+        resize(maximum, code);
     }
-    code.push(W::End);
+    code.extend([W::Else, W::LocalGet(base), cast(pool)]);
+    field(pool, UNREPLACED, base, code);
+    code.extend([
+        W::I32Const(if grow { 1 } else { -1 }),
+        W::I32Add,
+        W::StructSet {
+            struct_type_index: pool,
+            field_index: UNREPLACED,
+        },
+        W::End,
+        W::End,
+    ]);
     Ok(())
 }
 
@@ -926,7 +987,7 @@ fn managed_block<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
-    compensated(class, 1, linker, code, |_, code| {
+    compensated(class, 1, false, linker, code, |_, code| {
         code.extend([
             W::Block(BlockType::Empty),
             W::Loop(BlockType::Empty),
@@ -953,35 +1014,27 @@ pub(in crate::wasm::bytecode::concurrent) const COMPENSATION: &[ValType] =
 pub(in crate::wasm::bytecode::concurrent) fn compensated<R: Read + Seek>(
     class: u32,
     base: u32,
+    timed_task: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
     body: impl FnOnce(&mut Linker<R>, &mut Vec<W<'static>>) -> Result<()>,
 ) -> Result<()> {
     let current = static_call(class, builtin(ForkTask), "getPool", POOL_TYPE, linker)?;
-    let pool = linker.classes.load_builtin(FORK_POOL);
     let failure = base + 2;
     code.extend([
         W::Call(current),
-        W::LocalTee(base),
-        W::RefIsNull,
-        W::I32Eqz,
-        W::If(BlockType::Empty),
-    ]);
-    field(pool, DELEGATE, base, code);
-    code.extend([
         W::LocalSet(base),
-        W::End,
         W::RefNull(NULL_REF),
         W::LocalSet(failure),
     ]);
-    compensate(true, base, linker, code)?;
+    compensate(true, timed_task, base, linker, code)?;
     code.push(W::Block(BlockType::Empty));
     exceptions::open_catch(code);
     body(linker, code)?;
     code.push(W::Br(2));
     exceptions::close_catch(code);
     code.extend([W::LocalSet(failure), W::End]);
-    compensate(false, base, linker, code)?;
+    compensate(false, timed_task, base, linker, code)?;
     code.extend([
         W::LocalGet(failure),
         W::RefIsNull,
@@ -1009,10 +1062,30 @@ fn task_get<R: Read + Seek>(
         nonnull(2, linker, code);
         code.extend([W::LocalGet(1), W::I64Const(0), W::I64LeS, W::I32Or]);
     }
+    code.extend([
+        W::Call(linker.current_thread()),
+        W::Call(virtual_call(
+            Builtin::Thread,
+            "isInterrupted",
+            "()Z",
+            linker,
+        )?),
+        W::I32Or,
+    ]);
+    if args == 0 || linker.classes.target_release() >= 21 {
+        code.extend([
+            W::If(BlockType::Result(ValType::I32)),
+            W::I32Const(1),
+            W::Else,
+        ]);
+        fork_queue::help_target(args + 1, args + 3, linker, code)?;
+        forward(class, future, "isDone", "()Z", 0, linker, code)?;
+        code.push(W::End);
+    }
     code.push(W::If(BlockType::Empty));
     forward(class, future, "get", desc, args, linker, code)?;
     code.extend([W::Drop, W::Else]);
-    compensated(class, args + 1, linker, code, |linker, code| {
+    compensated(class, args + 1, args == 2, linker, code, |linker, code| {
         forward(class, future, "get", desc, args, linker, code)?;
         code.push(W::Drop);
         Ok(())
@@ -1182,27 +1255,7 @@ fn join<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     let getter = virtual_call(builtin(ForkTask), "get", GET, linker)?;
     let interrupted = linker.exception(Builtin::InterruptedException);
-    // A worker can claim its most recent fork before blocking. The queued
-    // submission then has no task and cannot execute it a second time.
-    let worker = linker.classes.load_builtin(builtin(ForkThread));
-    code.extend([
-        W::Call(linker.current_thread()),
-        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(worker)),
-        W::If(BlockType::Empty),
-        W::LocalGet(0),
-        W::Call(virtual_call(builtin(ForkTask), "tryUnfork", "()Z", linker)?),
-        W::If(BlockType::Empty),
-        W::LocalGet(0),
-        W::StructNew(linker.builtin_instance(builtin(TaskComputation))),
-        W::Call(virtual_call(
-            Builtin::Sam(sam::RUNNABLE),
-            "run",
-            "()V",
-            linker,
-        )?),
-        W::End,
-        W::End,
-    ]);
+    // get() also claims local tasks before attempting to block.
     code.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
     exceptions::open_catch(code);
     code.extend([W::LocalGet(0), W::Call(getter), W::LocalSet(1), W::Br(3)]);
@@ -1227,7 +1280,24 @@ fn join<R: Read + Seek>(
         W::Call(virtual_call(Builtin::Thread, "interrupt", "()V", linker)?),
         W::End,
     ]);
-    if !quiet {
+    if quiet {
+        // quietlyJoin suppresses the task's failure, but a failure to
+        // begin waiting (including saturation) still reaches the caller.
+        code.extend([
+            W::LocalGet(2),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(0),
+            W::Call(virtual_call(builtin(ForkTask), "isDone", "()Z", linker)?),
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(2),
+            W::Throw(exceptions::TAG),
+            W::End,
+            W::End,
+        ]);
+    } else {
         code.extend([
             W::LocalGet(2),
             W::RefIsNull,
@@ -1388,6 +1458,12 @@ fn init_pool<R: Read + Seek>(
         throw(Builtin::IllegalArgumentException, linker, code);
         code.push(W::End);
         nonnull(10, linker, code);
+        store(class, 0, WORKER_LIMIT, W::LocalGet(6), code);
+        store(class, 0, MIN_RUNNABLE, W::LocalGet(7), code);
+        store(class, 0, SATURATE, W::LocalGet(8), code);
+    } else {
+        store(class, 0, WORKER_LIMIT, W::I32Const(32767), code);
+        store(class, 0, MIN_RUNNABLE, W::I32Const(1), code);
     }
     if n >= 4 {
         nonnull(2, linker, code);
@@ -1606,13 +1682,15 @@ fn timed_join<R: Read + Seek>(
     ]);
     clock(linker, code);
     code.push(W::LocalSet(START));
+    fork_queue::help_target(3, 5, linker, code)?;
+    done(linker, code)?;
     let nanos = linker.object_constant(UNIT, "NANOSECONDS");
     code.extend([
         W::Call(linker.initialize(nanos.owner)),
         W::GlobalGet(nanos.index),
         W::LocalSet(2),
     ]);
-    compensated(class, 3, linker, code, |linker, code| {
+    compensated(class, 3, true, linker, code, |linker, code| {
         code.extend([
             W::Block(BlockType::Empty),
             W::Loop(BlockType::Empty),

@@ -5,9 +5,27 @@ exclude this crate. The implementation is handwritten from the
 [local Swing tree](../../java/swing/src/main/java). Building it requires
 neither a JDK nor generated class files.
 
-The current subset covers button states, bounded ranges, lists, selection intervals,
-combo boxes, tables, stable row sorting, tree selection, mutable trees, listener notifications, layout size
-requirements, UTF-16 plain text edits and undo history. These APIs use Rust values and callbacks.
+## Direct Rust implementation
+
+The port is in progress. These modules use Rust values and callbacks. The
+Java application bindings cover a smaller subset, listed below.
+
+* `controls`, `choice`, `spinner`, `colorchooser`, `filechooser`, `menu`,
+  `panes`, `desktop` and `windows` hold component state and handle interactions.
+  Displaying a top-level window still requires an AWT peer.
+* `layout`, `spring`, `utilities` and `managers` cover sizing, positioning,
+  focus traversal, keyboard bindings, dirty regions and tooltip timing.
+* `table_view` and `tree_view` connect selection, sorting and expansion to
+  visible rows. `action`, `event`, `timer`, `progress` and `undo` handle
+  callbacks, scheduling and edits.
+* `text` includes UTF-16 storage, positions, styles, formatted input, text views
+  and partial HTML, CSS and RTF support. The HTML DTD, default stylesheet and
+  RTF character maps in `resources` come from the local Swing tree.
+* `border`, `defaults` and `plaf` include paint operations, basic delegates,
+  multiplexing, Metal themes and Nimbus color and coordinate calculations.
+  The graphics backend and the full set of UI delegates are still pending.
+
+## Java application bindings
 
 Java applications can use the following operations without a Swing JAR.
 

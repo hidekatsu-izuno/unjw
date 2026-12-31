@@ -1,3 +1,11 @@
+pub mod view;
+pub mod html;
+pub mod rtf;
+pub mod editor;
+pub mod formatter;
+pub mod styled;
+pub mod style;
+pub mod content;
 pub mod components;
 use super::EventListenerList;
 

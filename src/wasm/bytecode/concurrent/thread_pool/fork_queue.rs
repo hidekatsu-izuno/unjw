@@ -386,6 +386,53 @@ impl Method {
     }
 }
 
+// Unlike tryUnfork, a wait can claim its target below newer submissions.
+// Use the existing submission runner so unlink, completion and exception
+// handling are identical to a normally dequeued task.
+pub(super) fn help_target<R: Read + Seek>(
+    thread: u32,
+    item: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let worker = linker.classes.load_builtin(builtin(ForkThread));
+    let node = linker.classes.load_builtin(builtin(ForkSubmission));
+    let run = virtual_call(Builtin::Sam(sam::RUNNABLE), "run", "()V", linker)?;
+    code.extend([
+        W::Call(linker.current_thread()),
+        W::LocalTee(thread),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(worker)),
+        W::If(BlockType::Empty),
+    ]);
+    field(worker, LOCAL_HEAD, thread, code);
+    code.extend([
+        W::LocalSet(item),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(item),
+        W::RefIsNull,
+        W::BrIf(1),
+    ]);
+    field(node, TASK, item, code);
+    code.extend([W::LocalGet(0), W::RefEq, W::If(BlockType::Empty)]);
+    field(node, SUBMITTER, item, code);
+    code.extend([
+        W::LocalGet(thread),
+        W::RefEq,
+        W::If(BlockType::Empty),
+        W::LocalGet(item),
+        W::Call(run),
+        W::Br(3),
+        W::End,
+        W::End,
+    ]);
+    field(worker, LOCAL_TAIL, thread, code);
+    code.extend([W::LocalGet(item), W::RefEq, W::BrIf(1)]);
+    field(node, OLDER, item, code);
+    code.extend([W::LocalSet(item), W::Br(0), W::End, W::End, W::End]);
+    Ok(())
+}
+
 pub(super) fn enqueue<R: Read + Seek>(
     pool: u32,
     external: bool,

@@ -71,12 +71,21 @@ impl Locals {
     }
 }
 
+pub(super) enum AllWait {
+    Interruptible,
+    Timed,
+    ForkJoin,
+}
+
 pub(super) fn invoke_all<R: Read + Seek>(
     receiver: u32,
-    timed: bool,
+    mode: AllWait,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
+    use super::thread_pool::{FORK_POOL, Kind::ForkTask, builtin};
+    let timed = matches!(mode, AllWait::Timed);
+    let join = matches!(mode, AllWait::ForkJoin);
     let locals = Locals::new(if timed { 4 } else { 2 });
     let legacy = linker.classes.target_release() == 8;
     super::thread_pool::require_argument(1, "tasks", linker, code);
@@ -111,23 +120,46 @@ pub(super) fn invoke_all<R: Read + Seek>(
     let has_next = virtual_call(ITERATOR, "hasNext", "()Z", linker)?;
     let next = virtual_call(ITERATOR, "next", "()Ljava/lang/Object;", linker)?;
     let add = virtual_call(LIST, "add", "(Ljava/lang/Object;)Z", linker)?;
-    let new_task = linker
-        .virtual_call(
+    let (new_task, execute) = if join {
+        let adapt = crate::wasm::bytecode::instant::static_call(
             receiver,
-            &MethodRef {
-                class: "java/util/concurrent/AbstractExecutorService".into(),
-                name: "newTaskFor".into(),
-                descriptor: TASK_FROM_CALLABLE.into(),
-            },
-            false,
-        )?
-        .0;
-    let execute = virtual_call(
-        Builtin::Sam(sam::EXECUTOR),
-        "execute",
-        "(Ljava/lang/Runnable;)V",
-        linker,
-    )?;
+            builtin(ForkTask),
+            "adapt",
+            "(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/ForkJoinTask;",
+            linker,
+        )?;
+        let execute = linker
+            .special_call(
+                receiver,
+                &MethodRef {
+                    class: FORK_POOL.name().into(),
+                    name: "execute".into(),
+                    descriptor: "(Ljava/util/concurrent/ForkJoinTask;)V".into(),
+                },
+                false,
+            )?
+            .0;
+        (adapt, execute)
+    } else {
+        let new_task = linker
+            .virtual_call(
+                receiver,
+                &MethodRef {
+                    class: "java/util/concurrent/AbstractExecutorService".into(),
+                    name: "newTaskFor".into(),
+                    descriptor: TASK_FROM_CALLABLE.into(),
+                },
+                false,
+            )?
+            .0;
+        let execute = virtual_call(
+            Builtin::Sam(sam::EXECUTOR),
+            "execute",
+            "(Ljava/lang/Runnable;)V",
+            linker,
+        )?;
+        (new_task, execute)
+    };
     code.extend([
         W::StructNewDefault(list),
         W::LocalTee(locals.list),
@@ -148,10 +180,11 @@ pub(super) fn invoke_all<R: Read + Seek>(
         W::I32Eqz,
         W::BrIf(1),
         W::LocalGet(locals.list),
-        W::LocalGet(0),
-        W::LocalGet(locals.iterator),
-        W::Call(next),
     ]);
+    if !join {
+        code.push(W::LocalGet(0));
+    }
+    code.extend([W::LocalGet(locals.iterator), W::Call(next)]);
     let callable = linker.classes.load_builtin(Builtin::Sam(sam::CALLABLE));
     linker.checked_cast(callable, locals.future, code);
     code.extend([
@@ -189,7 +222,63 @@ pub(super) fn invoke_all<R: Read + Seek>(
         code.extend([W::I32Const(0), W::LocalSet(locals.index)]);
     }
 
-    loop_over_list(&locals, linker, code)?;
+    if join {
+        // Workers pop their newest submissions first. The returned list
+        // stays in input order. quietlyJoin restores the interrupt flag.
+        let get = virtual_call(LIST, "get", "(I)Ljava/lang/Object;", linker)?;
+        let join_task = virtual_call(builtin(ForkTask), "quietlyJoin", "()V", linker)?;
+        code.extend([
+            W::LocalGet(locals.list),
+            W::Call(size),
+            W::LocalSet(locals.index),
+            W::Block(BlockType::Empty),
+            W::Loop(BlockType::Empty),
+            W::LocalGet(locals.index),
+            W::I32Eqz,
+            W::BrIf(1),
+            W::LocalGet(locals.list),
+            W::LocalGet(locals.index),
+            W::I32Const(1),
+            W::I32Sub,
+            W::LocalTee(locals.index),
+            W::Call(get),
+            W::Call(join_task),
+            W::Br(0),
+            W::End,
+            W::End,
+        ]);
+    } else {
+        await_futures(&locals, timed, linker, code)?;
+    }
+    code.extend([W::LocalGet(locals.list), W::Return]);
+    exceptions::close_catch(code);
+    code.extend([
+        W::LocalSet(locals.failure),
+        W::I32Const(0),
+        W::LocalSet(locals.index),
+    ]);
+    cancel_remaining(&locals, linker, code)?;
+    code.extend([
+        W::LocalGet(locals.failure),
+        W::Throw(TAG),
+        W::End,
+        W::LocalGet(locals.start_cancel),
+        W::LocalSet(locals.index),
+    ]);
+    if timed {
+        cancel_remaining(&locals, linker, code)?;
+    }
+    code.push(W::LocalGet(locals.list));
+    Ok(Locals::types())
+}
+
+fn await_futures<R: Read + Seek>(
+    locals: &Locals,
+    timed: bool,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    loop_over_list(locals, linker, code)?;
     let done = virtual_call(FUTURE, "isDone", "()Z", linker)?;
     code.extend([
         W::RefNull(NULL_REF),
@@ -203,7 +292,7 @@ pub(super) fn invoke_all<R: Read + Seek>(
     exceptions::open_catch(code);
     code.push(W::LocalGet(locals.future));
     if timed {
-        time_left(&locals, linker, code);
+        time_left(locals, linker, code);
         let nanos = linker.object_constant(UNIT, "NANOSECONDS");
         code.extend([
             W::Call(linker.initialize(nanos.owner)),
@@ -251,27 +340,8 @@ pub(super) fn invoke_all<R: Read + Seek>(
         W::Throw(TAG),
         W::End,
     ]);
-    repeat(&locals, code);
-    code.extend([W::LocalGet(locals.list), W::Return]);
-    exceptions::close_catch(code);
-    code.extend([
-        W::LocalSet(locals.failure),
-        W::I32Const(0),
-        W::LocalSet(locals.index),
-    ]);
-    cancel_remaining(&locals, linker, code)?;
-    code.extend([
-        W::LocalGet(locals.failure),
-        W::Throw(TAG),
-        W::End,
-        W::LocalGet(locals.start_cancel),
-        W::LocalSet(locals.index),
-    ]);
-    if timed {
-        cancel_remaining(&locals, linker, code)?;
-    }
-    code.push(W::LocalGet(locals.list));
-    Ok(Locals::types())
+    repeat(locals, code);
+    Ok(())
 }
 
 fn time_left<R: Read + Seek>(locals: &Locals, linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {

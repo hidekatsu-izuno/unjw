@@ -284,3 +284,69 @@ impl<D: Clone + PartialOrd, C: Fn(&D, i32, i32) -> D> SpinnerModel for SpinnerDa
         (!self.start.as_ref().is_some_and(|start| start > &prev)).then_some(prev)
     }
 }
+
+pub struct JSpinner<M: SpinnerModel> {
+    model: M,
+    listener: ListenerId,
+    pub changes: std::rc::Rc<EventListenerList<()>>,
+    pub editor: Option<usize>,
+}
+impl<M: SpinnerModel> JSpinner<M> {
+    pub fn new(model: M) -> Self {
+        let changes = std::rc::Rc::new(EventListenerList::<()>::default());
+        let sink = changes.clone();
+        let listener = model.model().add_change_listener(move || sink.fire(()));
+        Self {
+            model,
+            listener,
+            changes,
+            editor: None,
+        }
+    }
+    pub fn model(&self) -> &M {
+        &self.model
+    }
+    pub fn set_model(&mut self, model: M) {
+        self.model.model().remove_change_listener(&self.listener);
+        let sink = self.changes.clone();
+        self.listener = model.model().add_change_listener(move || sink.fire(()));
+        self.model = model;
+    }
+    pub fn value(&self) -> &M::Value {
+        self.model.value()
+    }
+    pub fn set_value(&mut self, value: M::Value) -> Result<(), SpinnerError> {
+        self.model.set_value(value)
+    }
+    pub fn next_value(&self) -> Option<M::Value> {
+        self.model.next_value()
+    }
+    pub fn previous_value(&self) -> Option<M::Value> {
+        self.model.previous_value()
+    }
+    pub fn step(&mut self, forward: bool) -> Result<bool, SpinnerError> {
+        let value = if forward {
+            self.next_value()
+        } else {
+            self.previous_value()
+        };
+        if let Some(value) = value {
+            self.set_value(value)?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+    pub fn commit_edit(
+        &mut self,
+        editor: &mut crate::text::formatter::JFormattedTextField<M::Value>,
+    ) -> Result<(), crate::text::formatter::ParseException> {
+        editor.commit_edit()?;
+        if let Some(v) = editor.value() {
+            if self.set_value(v.clone()).is_err() {
+                editor.set_value(Some(self.value().clone()))
+            }
+        }
+        Ok(())
+    }
+}

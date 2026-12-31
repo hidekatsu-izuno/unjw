@@ -5,6 +5,8 @@ import java.net.URI;
 import java.sql.*;
 import java.util.List;
 import javax.sql.RowSet;
+import javax.sql.RowSetEvent;
+import javax.sql.RowSetListener;
 import javax.sql.rowset.*;
 import javax.sql.rowset.serial.SerialDatalink;
 import org.junit.jupiter.api.Test;
@@ -28,8 +30,9 @@ class RowSetDataTest {
         try (CachedRowSet rows = factory.createCachedRowSet()) {
             populate(rows, 2);
             rows.setKeyColumns(new int[]{1});
+            rows.setQueryTimeout(9);
             assertEquals(3, rows.toCollection().size());
-            assertNull(rows.getRowSetWarnings());
+            assertNull(rows.getRowSetWarnings().getNextWarning());
             try (var copy = rows.createCopy();
                  var schema = rows.createCopySchema();
                  var plain = rows.createCopyNoConstraints()) {
@@ -40,7 +43,8 @@ class RowSetDataTest {
                 assertEquals(0, schema.size());
                 assertEquals(Types.BIGINT, schema.getMetaData().getColumnType(1));
                 assertEquals(3, plain.size());
-                assertNull(plain.getKeyColumns());
+                assertEquals(9, copy.getQueryTimeout());
+                assertEquals(0, plain.getQueryTimeout());
             }
         }
     }
@@ -140,5 +144,59 @@ class RowSetDataTest {
         assertFalse(meta.isReadOnly(1));
         assertTrue(meta.isWritable(1));
         assertTrue(meta.isDefinitelyWritable(1));
+    }
+
+    @Test
+    void switchingToDataSourceClearsUrlAndParametersCanBeDiscarded() throws Exception {
+        try (CachedRowSet rows = factory.createCachedRowSet()) {
+            RowSet config = rows;
+            config.setUrl("jdbc:h2:mem:");
+            config.setDataSourceName("jdbc/orders");
+            assertNull(config.getUrl());
+            assertEquals("jdbc/orders", config.getDataSourceName());
+            config.setPassword("sample");
+            BaseRowSet base = (BaseRowSet) rows;
+            assertEquals("sample", base.getPassword());
+            base.setPassword(null);
+            assertNull(config.getPassword());
+            Blob binary = new javax.sql.rowset.serial.SerialBlob(new byte[]{4, 5});
+            config.setBlob(1, binary);
+            base.setBlob(2, binary);
+            binary.free();
+            for (Object parameter : base.getParams()) {
+                assertArrayEquals(new byte[]{4, 5}, ((Blob) parameter).getBytes(1, 2));
+            }
+            assertEquals(2, base.getParams().length);
+            config.clearParameters();
+            assertEquals(0, base.getParams().length);
+        }
+    }
+
+    @Test
+    void listenerCanBeRemovedThroughEitherView() throws Exception {
+        try (CachedRowSet rows = factory.createCachedRowSet()) {
+            var events = new java.util.ArrayList<String>();
+            RowSetListener listener = new RowSetListener() {
+                public void cursorMoved(RowSetEvent e) { events.add("move"); }
+                public void rowChanged(RowSetEvent e) { events.add("change"); }
+                public void rowSetChanged(RowSetEvent e) {
+                    assertSame(rows, e.getSource());
+                    events.add("set");
+                }
+            };
+            BaseRowSet base = (BaseRowSet) rows;
+            base.addRowSetListener(listener);
+            populate(rows, 1);
+            assertEquals(List.of("set"), events);
+            RowSet config = rows;
+            config.removeRowSetListener(listener);
+            assertTrue(rows.next());
+            assertEquals(List.of("set"), events);
+            config.addRowSetListener(listener);
+            assertTrue(rows.next());
+            base.removeRowSetListener(listener);
+            assertTrue(rows.next());
+            assertEquals(List.of("set", "move"), events);
+        }
     }
 }

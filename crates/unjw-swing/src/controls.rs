@@ -26,6 +26,11 @@ pub struct JComponent {
     pub name: Option<String>,
     pub bounds: Rectangle,
     pub opaque: bool,
+    pub background: Option<u32>,
+    pub foreground: Option<u32>,
+    pub right_to_left: bool,
+    pub disabled: bool,
+    pub children: Vec<usize>,
     pub double_buffered: bool,
     pub autoscrolls: bool,
     pub tooltip: Option<String>,
@@ -453,5 +458,74 @@ impl AbstractCellEditor {
     }
     pub fn cancel_cell_editing(&self) {
         self.listeners.fire(Editing::Canceled);
+    }
+}
+
+pub struct JPanel {
+    pub component: JComponent,
+}
+impl Default for JPanel {
+    fn default() -> Self {
+        Self {
+            component: JComponent {
+                opaque: true,
+                double_buffered: true,
+                ..Default::default()
+            },
+        }
+    }
+}
+#[derive(Default)]
+pub struct JSeparator {
+    pub component: JComponent,
+    pub orientation: Orientation,
+}
+#[derive(Default)]
+pub struct JToolTip {
+    pub component: JComponent,
+    pub owner: Option<usize>,
+    pub tip_text: Option<String>,
+}
+pub struct JToolBar {
+    pub component: JComponent,
+    pub orientation: Orientation,
+    pub floatable: bool,
+    pub border_painted: bool,
+    pub margin: Insets,
+    pub rollover: bool,
+    pub separators: BTreeMap<usize, (Orientation, Option<crate::panes::Dimension>)>,
+}
+impl Default for JToolBar {
+    fn default() -> Self {
+        Self {
+            component: Default::default(),
+            orientation: Orientation::Horizontal,
+            floatable: true,
+            border_painted: true,
+            margin: Default::default(),
+            rollover: false,
+            separators: Default::default(),
+        }
+    }
+}
+impl JToolBar {
+    pub fn component_index(&self, id: usize) -> Option<usize> {
+        self.component.children.iter().position(|&v| v == id)
+    }
+    pub fn component_at_index(&self, index: usize) -> Option<usize> {
+        self.component.children.get(index).copied()
+    }
+    pub fn add_separator(&mut self, id: usize, size: Option<crate::panes::Dimension>) {
+        let axis = if self.orientation == Orientation::Horizontal {
+            Orientation::Vertical
+        } else {
+            Orientation::Horizontal
+        };
+        self.separators.insert(id, (axis, size));
+        self.component.children.push(id)
+    }
+    pub fn remove(&mut self, id: usize) {
+        self.component.children.retain(|&c| c != id);
+        self.separators.remove(&id);
     }
 }

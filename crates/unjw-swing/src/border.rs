@@ -438,3 +438,129 @@ impl Border for TitledBorder {
         g.label(&self.title, self.color, t);
     }
 }
+
+pub struct BorderFactory;
+impl BorderFactory {
+    pub fn line(color: u32, thickness: i32, rounded: bool) -> LineBorder {
+        LineBorder {
+            color,
+            thickness,
+            rounded,
+        }
+    }
+    pub fn empty(edges: Insets) -> EmptyBorder {
+        EmptyBorder(edges)
+    }
+    pub fn compound(
+        outside: Option<Box<dyn Border>>,
+        inside: Option<Box<dyn Border>>,
+    ) -> CompoundBorder {
+        CompoundBorder { outside, inside }
+    }
+    pub fn bevel(raised: bool, highlights: [u32; 2], shadows: [u32; 2]) -> BevelBorder {
+        BevelBorder {
+            raised,
+            highlight_outer: highlights[0],
+            highlight_inner: highlights[1],
+            shadow_outer: shadows[0],
+            shadow_inner: shadows[1],
+        }
+    }
+    pub fn soft_bevel(raised: bool, highlights: [u32; 2], shadows: [u32; 2]) -> SoftBevelBorder {
+        SoftBevelBorder(Self::bevel(raised, highlights, shadows))
+    }
+    pub fn etched(raised: bool, highlight: u32, shadow: u32) -> EtchedBorder {
+        EtchedBorder {
+            raised,
+            highlight,
+            shadow,
+        }
+    }
+    pub fn matte(edges: Insets, matte: Matte) -> MatteBorder {
+        MatteBorder { edges, matte }
+    }
+    pub fn stroke(color: u32, width: f32) -> Option<StrokeBorder> {
+        (width >= 0.).then_some(StrokeBorder { color, width })
+    }
+    pub fn titled(
+        border: Box<dyn Border>,
+        title: String,
+        color: u32,
+        text_size: (i32, i32),
+    ) -> TitledBorder {
+        TitledBorder {
+            border,
+            title,
+            color,
+            text_size,
+            position: TitlePosition::Top,
+            justification: Justification::Leading,
+            left_to_right: true,
+        }
+    }
+    pub fn dashed(
+        color: u32,
+        thickness: f32,
+        length: f32,
+        spacing: f32,
+        rounded: bool,
+    ) -> Option<DashedBorder> {
+        if !(thickness >= 1. && length >= 1. && spacing >= 0.) {
+            return None;
+        }
+        Some(DashedBorder {
+            color,
+            thickness,
+            dash: [thickness * (length - 1.), thickness * (spacing + 1.)],
+            rounded,
+        })
+    }
+}
+pub struct DashedBorder {
+    pub color: u32,
+    pub thickness: f32,
+    pub dash: [f32; 2],
+    pub rounded: bool,
+}
+impl Border for DashedBorder {
+    fn insets(&self) -> Insets {
+        Insets::uniform(self.thickness.ceil() as i32)
+    }
+    fn paint(&self, g: &mut dyn Graphics, r: Rect) {
+        let w = self.thickness.ceil() as i32;
+        if w <= 0 || r.width < w || r.height < w {
+            return;
+        }
+        let mut phase = 0.;
+        let period = self.dash[0] + self.dash[1];
+        for (i, span) in [r.width - w, r.height - w, r.width - w, r.height - w]
+            .into_iter()
+            .enumerate()
+        {
+            let mut start = phase;
+            while start <= span as f32 {
+                let p = start.max(0.).round() as i32;
+                let q = (start + self.dash[0]).min(span as f32).round() as i32;
+                if q >= p {
+                    let region = match i {
+                        0 => Rect::new(r.x + p, r.y, q - p + w, w),
+                        1 => Rect::new(r.x + r.width - w, r.y + p, w, q - p + w),
+                        2 => Rect::new(r.x + r.width - w - q, r.y + r.height - w, q - p + w, w),
+                        _ => Rect::new(r.x, r.y + r.height - w - q, w, q - p + w),
+                    };
+                    if self.rounded {
+                        g.stroke(self.color, region, self.thickness, w)
+                    } else {
+                        g.fill(self.color, region)
+                    }
+                }
+                let next = start + period;
+                if next <= start {
+                    break;
+                }
+                start = next;
+            }
+            phase = start - span as f32 - period;
+        }
+    }
+}

@@ -517,17 +517,19 @@ fn wait<R: Read + Seek>(
     ]);
     phase(class, code);
     code.extend([W::LocalGet(1), W::I32Ne, W::BrIf(1)]);
-    if timed {
+    if interruptible {
         let interrupted = static_call(class, Builtin::Thread, "interrupted", "()Z", linker)?;
         code.extend([W::Call(interrupted), W::If(BlockType::Empty)]);
         throw(Builtin::InterruptedException, linker, code);
-        code.extend([W::End, W::LocalGet(duration)]);
+        code.push(W::End);
+    }
+    if timed {
+        code.push(W::LocalGet(duration));
         clock(linker, code);
         code.extend([
             W::LocalGet(start),
             W::I64Sub,
             W::I64Sub,
-            W::LocalTee(left),
             W::I64Const(0),
             W::I64LeS,
             W::LocalGet(duration),
@@ -549,7 +551,25 @@ fn wait<R: Read + Seek>(
     } else {
         4
     };
-    compensated(class, scratch, linker, code, |linker, code| {
+    compensated(class, scratch, false, linker, code, |linker, code| {
+        // A saturation predicate may advance this phaser reentrantly.
+        // Do not miss its notification or restart the timeout afterwards.
+        phase(class, code);
+        code.extend([W::LocalGet(1), W::I32Eq]);
+        if timed {
+            code.push(W::LocalGet(duration));
+            clock(linker, code);
+            code.extend([
+                W::LocalGet(start),
+                W::I64Sub,
+                W::I64Sub,
+                W::LocalTee(left),
+                W::I64Const(0),
+                W::I64GtS,
+                W::I32And,
+            ]);
+        }
+        code.push(W::If(BlockType::Empty));
         code.extend(get(class, LOCK, 0));
         if timed {
             code.extend([
@@ -570,6 +590,7 @@ fn wait<R: Read + Seek>(
                 linker,
             )?));
         }
+        code.push(W::End);
         Ok(())
     })?;
     if !interruptible {

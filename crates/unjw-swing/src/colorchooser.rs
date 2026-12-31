@@ -189,3 +189,153 @@ impl GrayFilter {
         pixels.iter().map(|&p| filter.filter_rgb(p)).collect()
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChooserPanel {
+    Swatches,
+    Model(ColorModel),
+    Custom(usize),
+}
+pub struct ColorChooserComponentFactory;
+impl ColorChooserComponentFactory {
+    pub fn default_chooser_panels() -> Vec<ChooserPanel> {
+        use ChooserPanel::*;
+        use ColorModel::*;
+        vec![Swatches, Model(Hsv), Model(Hsl), Model(Rgb), Model(Cmyk)]
+    }
+}
+pub struct JColorChooser<M: ColorSelectionModel = DefaultColorSelectionModel> {
+    pub model: M,
+    pub preview_panel: Option<usize>,
+    panels: Vec<ChooserPanel>,
+    pub drag_enabled: bool,
+    pub changes: EventListenerList<&'static str>,
+}
+impl Default for JColorChooser {
+    fn default() -> Self {
+        Self::new(Default::default())
+    }
+}
+impl<M: ColorSelectionModel> JColorChooser<M> {
+    pub fn new(model: M) -> Self {
+        Self {
+            model,
+            preview_panel: None,
+            panels: ColorChooserComponentFactory::default_chooser_panels(),
+            drag_enabled: false,
+            changes: Default::default(),
+        }
+    }
+    pub fn color(&self) -> u32 {
+        self.model.selected_color()
+    }
+    pub fn set_color(&mut self, color: u32) {
+        self.model.set_selected_color(color)
+    }
+    pub fn set_rgb(&mut self, r: u8, g: u8, b: u8) {
+        self.set_color(u32::from_be_bytes([255, r, g, b]))
+    }
+    pub fn set_packed_rgb(&mut self, value: u32) {
+        self.set_color(value | 0xff000000)
+    }
+    pub fn set_selection_model(&mut self, model: M) {
+        self.model = model;
+        self.changes.fire("selectionModel")
+    }
+    pub fn set_preview_panel(&mut self, preview: Option<usize>) {
+        if self.preview_panel != preview {
+            self.preview_panel = preview;
+            self.changes.fire("previewPanel")
+        }
+    }
+    pub fn panels(&self) -> &[ChooserPanel] {
+        &self.panels
+    }
+    pub fn set_chooser_panels(&mut self, panels: Vec<ChooserPanel>) {
+        self.panels = panels;
+        self.changes.fire("chooserPanels")
+    }
+    pub fn add_chooser_panel(&mut self, panel: ChooserPanel) {
+        self.panels.push(panel);
+        self.changes.fire("chooserPanels")
+    }
+    pub fn remove_chooser_panel(&mut self, panel: ChooserPanel) -> Option<ChooserPanel> {
+        let index = self.panels.iter().position(|p| *p == panel)?;
+        let removed = self.panels.remove(index);
+        self.changes.fire("chooserPanels");
+        Some(removed)
+    }
+}
+pub struct ColorPanel {
+    pub model: ColorModel,
+    pub channels: [f32; 5],
+    pub axis: usize,
+    pub transparency_enabled: bool,
+}
+impl ColorPanel {
+    pub fn new(model: ColorModel, color: u32) -> Self {
+        Self {
+            model,
+            channels: model.components(color),
+            axis: 0,
+            transparency_enabled: true,
+        }
+    }
+    pub fn set_color(&mut self, color: u32) {
+        self.channels = self.model.components(color)
+    }
+    pub fn color(&self) -> u32 {
+        let color = self.model.color(self.channels);
+        if self.transparency_enabled {
+            color
+        } else {
+            color | 0xff000000
+        }
+    }
+    pub fn set_channel(&mut self, index: usize, value: i32) -> bool {
+        if index >= self.model.labels().len() {
+            return false;
+        }
+        let maximum = self.model.maximum(index);
+        self.channels[index] = value.clamp(0, maximum) as f32 / maximum as f32;
+        true
+    }
+    pub fn diagram_color(&self, x: f32, y: f32) -> u32 {
+        let mut values = self.channels;
+        let mut axes = (0..3).filter(|i| *i != self.axis);
+        values[axes.next().unwrap()] = x.clamp(0., 1.);
+        values[axes.next().unwrap()] = 1. - y.clamp(0., 1.);
+        self.model.color(values)
+    }
+}
+pub struct RecentSwatchPanel {
+    pub colors: Vec<u32>,
+    pub columns: usize,
+}
+impl RecentSwatchPanel {
+    pub fn new(initial: u32) -> Self {
+        Self {
+            colors: vec![initial; 35],
+            columns: 5,
+        }
+    }
+    pub fn set_most_recent_color(&mut self, color: u32) {
+        if !self.colors.is_empty() {
+            self.colors.rotate_right(1);
+            self.colors[0] = color
+        }
+    }
+    pub fn color_at(&self, row: usize, column: usize, ltr: bool) -> Option<u32> {
+        if column >= self.columns {
+            return None;
+        }
+        let x = if ltr {
+            column
+        } else {
+            self.columns - 1 - column
+        };
+        self.colors
+            .get(row.checked_mul(self.columns)?.checked_add(x)?)
+            .copied()
+    }
+}
