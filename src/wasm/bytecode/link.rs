@@ -60,6 +60,7 @@ use super::{
 };
 
 #[cfg(feature = "swing")]
+#[path = "../../../crates/unjw-swing/bridge/link/mod.rs"]
 mod swing;
 #[cfg(feature = "remote-rmi")]
 mod remote_rmi;

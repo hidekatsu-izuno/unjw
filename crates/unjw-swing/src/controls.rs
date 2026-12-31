@@ -1224,7 +1224,7 @@ pub enum Editing {
 }
 #[derive(Default)]
 pub struct AbstractCellEditor {
-    pub listeners: EventListenerList<Editing>,
+    pub listeners: Rc<EventListenerList<Editing>>,
 }
 impl AbstractCellEditor {
     pub fn is_cell_editable(&self) -> bool {
@@ -1318,7 +1318,10 @@ pub struct JToolTip {
     pub owner: Option<usize>,
     pub tip_text: Option<String>,
 }
+pub mod toolbar;
 pub struct JToolBar {
+    explicit_margin: bool,
+    pub action_buttons: BTreeMap<usize, toolbar::ActionButton>,
     pub component: JComponent,
     pub orientation: Orientation,
     pub floatable: bool,
@@ -1330,6 +1333,8 @@ pub struct JToolBar {
 impl Default for JToolBar {
     fn default() -> Self {
         Self {
+            explicit_margin: false,
+            action_buttons: BTreeMap::new(),
             component: Default::default(),
             orientation: Orientation::Horizontal,
             floatable: true,
@@ -1348,29 +1353,15 @@ impl JToolBar {
         self.component.children.get(index).copied()
     }
     pub fn add_separator(&mut self, id: usize, size: Option<crate::panes::Dimension>) {
-        let axis = if self.orientation == Orientation::Horizontal {
-            Orientation::Vertical
-        } else {
-            Orientation::Horizontal
-        };
+        self.remove(id);
+        let axis = toolbar::separator_orientation(self.orientation);
         self.separators.insert(id, (axis, size));
         self.component.children.push(id)
     }
     pub fn remove(&mut self, id: usize) {
         self.component.children.retain(|&c| c != id);
         self.separators.remove(&id);
-    }
-}
-impl JToolBar {
-    pub fn set_orientation(&mut self, orientation: Orientation) {
-        self.orientation = orientation;
-        for (axis, _) in self.separators.values_mut() {
-            *axis = if orientation == Orientation::Horizontal {
-                Orientation::Vertical
-            } else {
-                Orientation::Horizontal
-            }
-        }
+        self.action_buttons.remove(&id);
     }
 }
 

@@ -73,6 +73,7 @@ pub(in crate::wasm::bytecode) enum Method {
     Stream(bool),
     HasNext,
     Next,
+    Each,
     Split(bool, bool),
     Quote(i32),
     Pattern,
@@ -103,6 +104,7 @@ impl Method {
         (RegexPattern, "splitAsStream", "(Ljava/lang/CharSequence;)Ljava/util/stream/Stream;") => Self::Stream(false),
         (RegexMatcher, "results", "()Ljava/util/stream/Stream;") => Self::Stream(true),
         (RegexIterator, "hasNext", BOOL) => Self::HasNext,
+        (RegexIterator, "forEachRemaining", "(Ljava/util/function/Consumer;)V") => Self::Each,
         (RegexIterator, "next", "()Ljava/lang/Object;") => Self::Next,
         (RegexPattern, "matcher", NEW_MATCHER) => Self::NewMatcher,
         (RegexPattern, "split", SPLIT | SPLIT_LIMIT) => Self::Split(descriptor == SPLIT_LIMIT, false),
@@ -162,6 +164,7 @@ impl Method {
             | Self::DefaultUnsupported(_)
             | Self::Property(abi::HAS_MATCH) => 20,
             Self::FunctionalReplace(_)
+            | Self::Each
             | Self::Stream(true)
             | Self::Append { builder: true, .. } => 9,
             _ => 8,
@@ -208,6 +211,7 @@ impl Method {
             Self::Stream(results) => pipeline::stream(class, results, linker, code)?,
             Self::HasNext => return pipeline::has_next(class, linker, code),
             Self::Next => pipeline::next(class, linker, code)?,
+            Self::Each => return pipeline::each(class, linker, code),
             Self::Split(limited, delimiters) => {
                 return split(class, limited, delimiters, linker, code);
             }

@@ -13,6 +13,12 @@ pub trait ComboRuntime {
     ) -> Result<bool, Self::Error>;
     fn editable(&mut self) -> Result<bool, Self::Error>;
     fn editor_item(&mut self, value: Self::Item) -> Result<(), Self::Error>;
+    fn configure_editor(&mut self, item: Option<Self::Item>) -> Result<(), Self::Error> {
+        if let Some(value) = item {
+            self.editor_item(value)?;
+        }
+        Ok(())
+    }
     fn selection(&mut self) -> Result<Option<Self::Item>, Self::Error>;
     fn select(&mut self, value: Option<Self::Item>) -> Result<(), Self::Error>;
     fn reminder(&mut self) -> Result<Option<Self::Item>, Self::Error>;
@@ -71,6 +77,18 @@ pub trait ComboRuntime {
             self.changed()?
         }
         Ok(())
+    }
+    // The Basic UI observes model changes before the box fires its own events.
+    fn model_changed(&mut self, added: bool) -> Result<(), Self::Error> {
+        if self.editable()? {
+            let selected = self.selection()?;
+            self.configure_editor(selected)?;
+        }
+        if added {
+            self.interval_added()
+        } else {
+            self.contents_changed()
+        }
     }
     fn contents_changed(&mut self) -> Result<(), Self::Error> {
         let old = self.reminder()?;
@@ -156,7 +174,7 @@ mod tests {
         }
         fn select(&mut self, item: Option<i32>) -> Result<(), ()> {
             self.selected = item;
-            self.contents_changed()
+            self.model_changed(false)
         }
         fn reminder(&mut self) -> Result<Option<i32>, ()> {
             Ok(self.remembered)
@@ -195,7 +213,7 @@ mod tests {
         m.log.clear();
         m.editable = true;
         m.set_selected_item(Some(7)).unwrap();
-        assert_eq!(m.log, [-3, 7, 0]);
+        assert_eq!(m.log, [70, -3, 7, 0]);
         assert_eq!(m.selected_index(), Ok(-1));
     }
     #[test]

@@ -181,6 +181,36 @@ impl Source {
     }
 }
 
+// Before RandomGenerator, a SplittableRandom prefix used its own child
+// generator. Keep the original mode and bounds for subsequent nested splits.
+pub(in crate::wasm::bytecode) fn split_prefix<R: Read + Seek>(
+    prefix: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    if linker.classes.target_release() >= 17 {
+        return Ok(());
+    }
+    let class = linker.builtin_instance(Builtin::Collections(Class::SplitRandomSupplier));
+    code.extend([
+        W::LocalGet(prefix),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(class)),
+        W::If(BlockType::Empty),
+    ]);
+    field(class, 0, prefix, code);
+    code.push(W::Call(virtual_call(
+        split::OWNER_SPLIT,
+        "split",
+        "()Ljava/util/SplittableRandom;",
+        linker,
+    )?));
+    for slot in 1..=3 {
+        field(class, slot, prefix, code);
+    }
+    code.extend([W::StructNew(class), W::LocalSet(prefix), W::End]);
+    Ok(())
+}
+
 pub(super) fn supply<R: Read + Seek>(
     class: u32,
     split: bool,

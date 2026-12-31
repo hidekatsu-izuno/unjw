@@ -32,6 +32,18 @@ public class TeeingProbe {
         System.out.println(trace);
     }
 
+    static <A> void split(Collector<String, A, String> collector) {
+        java.util.Spliterator<String> tail = Stream.of("a", "bb", "c", "dd", "e")
+            .parallel().filter(s -> !s.equals("c")).spliterator();
+        java.util.Spliterator<String> head = tail.trySplit();
+        A left = collector.supplier().get();
+        A right = collector.supplier().get();
+        java.util.function.BiConsumer<A, String> add = collector.accumulator();
+        head.forEachRemaining(s -> add.accept(left, s));
+        tail.forEachRemaining(s -> add.accept(right, s));
+        System.out.println(collector.finisher().apply(collector.combiner().apply(left, right)));
+    }
+
     static void flags(Collector<?, ?, ?> c) {
         Set<Collector.Characteristics> flags = c.characteristics();
         System.out.println(flags.contains(UNORDERED) + "/" + flags.contains(CONCURRENT) + "/" + flags.contains(IDENTITY_FINISH));
@@ -68,6 +80,14 @@ public class TeeingProbe {
         System.out.println(groups.get(1) + "/" + groups.get(2));
         String nested = Stream.of("a", "bc").collect(teeing(summary, summingInt(String::length), (s, n) -> s + "/" + n));
         System.out.println(nested);
+        split(summary);
+        Collector<String, ?, String> maps = teeing(
+            toConcurrentMap(String::length, s -> 1, Integer::sum),
+            toConcurrentMap(String::length, String::length, Integer::sum),
+            (counts, totals) -> counts.get(1) + "/" + counts.get(2) + ":" + totals.get(2));
+        flags(maps);
+        split(maps);
+        System.out.println(Stream.of("a", "bb", "dd", "e").parallel().collect(maps));
         reject(() -> teeing(null, toList(), (a, b) -> a));
         reject(() -> teeing(toList(), null, (a, b) -> b));
         reject(() -> teeing(toList(), toList(), null));

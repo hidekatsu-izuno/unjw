@@ -5,6 +5,19 @@ exclude this crate. The implementation is handwritten from the
 [local Swing tree](../../java/swing/src/main/java). Building it requires
 neither a JDK nor generated class files.
 
+## Code layout
+
+* [src/](src/) contains the Rust implementations. [src/api/](src/api/)
+  defines the Swing class hierarchy, members, constants and annotations.
+  The crate can query these definitions without linking the VM.
+* [bridge/link/](bridge/link/) and [bridge/runtime/](bridge/runtime/)
+  use private linker and runtime types. The main crate compiles them through
+  feature-gated module paths. They handle guest objects, virtual methods,
+  callbacks and conversion between Java and Rust values. Some event and UI
+  behavior still needs to move from the bridge into the standalone crate.
+* The VM [class file adapter](../../src/java/classfile/swing.rs) converts a
+  definition into the representation used by the class loader.
+
 ## Direct Rust implementation
 
 The port is in progress. These modules use Rust values and callbacks. The
@@ -117,6 +130,12 @@ Java application bindings cover a smaller subset, listed below.
 
 Java applications can use the following operations without a Swing JAR.
 
+* `DefaultCellEditor` supports text fields, check boxes and combo boxes.
+  Selection changes during combo popup preparation leave the editor open.
+  `JTable` maps reordered columns to model cells and resolves column and
+  default renderers. `JTree` accepts an application model or builds the
+  sample tree and converts node values to editor text. Both views still
+  need further work on painting, selection and editing through their UIs.
 * `JMenuBar` tracks selection and notifies listeners when the model or
   margins change. Check box and radio menu items share button selection
   and action bindings. Popup insertion preserves the removal and addition
@@ -140,8 +159,14 @@ Java applications can use the following operations without a Swing JAR.
   key selection and switching between Metal and Nimbus. The popup list tracks
   model and renderer replacement. Tests cover mouse release and uninstall.
   Screen placement, dragging and autoscroll remain unverified.
+* `JToolBar` supports action buttons, component lookup, margins and rollover.
+  Orientation changes update the default layout and rotate toolbar separators.
+  Java applications still need floating windows, drag handling and custom
+  action change listeners.
 * `JTabbedPane` supports insertion, removal, selection and per-tab properties.
-  Header painting, scroll buttons and accessibility remain open.
+  A tab with no tooltip suppresses the pane tooltip over that tab.
+  Tests cover wrapped layouts and accessible page identity, names and
+  selection. Header painting, scroll buttons and accessible icons remain open.
 * `JSplitPane` lays out both panes and the divider, applies resize weights
   and paints the Metal border. Divider dragging and one-touch controls
   remain open.

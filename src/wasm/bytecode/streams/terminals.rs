@@ -37,30 +37,7 @@ impl Terminal {
                 nonnull(3, linker, &mut code);
             }
             Self::Reduce(true) => nonnull(2, linker, &mut code),
-            Self::Collect(true) => {
-                nonnull(1, linker, &mut code);
-                // Resolve the callbacks before claiming the stream. A failed
-                // accessor leaves the pipeline available for another terminal.
-                for (name, descriptor, save) in [
-                    (
-                        "supplier",
-                        "()Ljava/util/function/Supplier;",
-                        W::LocalSet(2),
-                    ),
-                    (
-                        "accumulator",
-                        "()Ljava/util/function/BiConsumer;",
-                        W::LocalSet(3),
-                    ),
-                    ("combiner", "()Ljava/util/function/BinaryOperator;", W::Drop),
-                ] {
-                    code.extend([
-                        W::LocalGet(1),
-                        W::Call(call(Collector.name(), name, descriptor, linker)?),
-                        save,
-                    ]);
-                }
-            }
+            Self::Collect(true) => prepare_collector(linker, &mut code)?,
             Self::Collect(false) => {
                 for local in 1..=3 {
                     nonnull(local, linker, &mut code);
@@ -409,7 +386,7 @@ fn has_characteristic<R: Read + Seek>(
         W::Call(call(
             Collector.name(),
             "characteristics",
-            "()Ljava/util/Set;",
+            collector::CHAR_SET,
             linker,
         )?),
     ]);
@@ -423,13 +400,81 @@ fn has_characteristic<R: Read + Seek>(
     Ok(())
 }
 
+const CONTAINER: u32 = 2;
+const SHARED: u32 = 3;
+const ACCUMULATOR: u32 = 4;
+
+// ReferencePipeline.collect selects the shared container before claiming
+// the stream. In particular, a failed supplier can leave the stream reusable.
+fn prepare_collector<R: Read + Seek>(
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    nonnull(1, linker, code);
+    pipeline::is_parallel(linker, code);
+    code.push(W::If(BlockType::Empty));
+    has_characteristic("CONCURRENT", linker, code)?;
+    code.push(W::If(BlockType::Empty));
+    code.push(W::LocalGet(0));
+    spliterator::is_unordered(linker, code);
+    code.extend([
+        W::If(BlockType::Result(ValType::I32)),
+        W::I32Const(1),
+        W::Else,
+    ]);
+    has_characteristic("UNORDERED", linker, code)?;
+    code.extend([W::End, W::LocalSet(SHARED), W::End, W::End]);
+
+    code.extend([
+        W::LocalGet(1),
+        W::Call(call(
+            Collector.name(),
+            "supplier",
+            collector::SUPPLY,
+            linker,
+        )?),
+        W::LocalSet(CONTAINER),
+        W::LocalGet(SHARED),
+        W::If(BlockType::Empty),
+        W::LocalGet(CONTAINER),
+        W::Call(call(SUPPLIER, "get", OBJECT, linker)?),
+        W::LocalSet(CONTAINER),
+        W::End,
+        W::LocalGet(1),
+        W::Call(call(
+            Collector.name(),
+            "accumulator",
+            collector::ACCUMULATE,
+            linker,
+        )?),
+        W::LocalSet(ACCUMULATOR),
+        W::LocalGet(SHARED),
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        W::Call(call(
+            Collector.name(),
+            "combiner",
+            collector::COMBINE,
+            linker,
+        )?),
+        W::Drop,
+        W::End,
+    ]);
+    Ok(())
+}
+
 fn collect<R: Read + Seek>(
     collector: bool,
     traversal: Traversal,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let (result, accumulator) = if collector { (2, 3) } else { (4, 2) };
+    let (result, accumulator) = if collector {
+        (CONTAINER, ACCUMULATOR)
+    } else {
+        (4, 2)
+    };
     let supplier = call(SUPPLIER, "get", OBJECT, linker)?;
     let accumulate = call(
         BI_CONSUMER,
@@ -438,17 +483,17 @@ fn collect<R: Read + Seek>(
         linker,
     )?;
     if collector {
-        // The sequential pipeline queries ordering even though it never splits.
+        code.extend([W::LocalGet(SHARED), W::I32Eqz, W::If(BlockType::Empty)]);
         has_characteristic("UNORDERED", linker, code)?;
         code.extend([W::Drop, W::LocalGet(result)]);
     } else {
         code.push(W::LocalGet(1));
     }
-    code.extend([
-        W::Call(supplier),
-        W::LocalSet(result),
-        W::Block(BlockType::Empty),
-    ]);
+    code.extend([W::Call(supplier), W::LocalSet(result)]);
+    if collector {
+        code.push(W::End);
+    }
+    code.push(W::Block(BlockType::Empty));
     let direct = long::multi::DirectTerminal::Collect {
         result,
         accumulator,
@@ -469,7 +514,7 @@ fn collect<R: Read + Seek>(
             W::Call(call(
                 Collector.name(),
                 "finisher",
-                "()Ljava/util/function/Function;",
+                collector::FINISH,
                 linker,
             )?),
             W::LocalGet(result),
@@ -484,7 +529,11 @@ fn collect<R: Read + Seek>(
         ]);
     }
     code.push(W::LocalGet(result));
-    let mut locals = vec![PAYLOAD; if collector { 2 } else { 1 }];
+    let mut locals = if collector {
+        vec![PAYLOAD, ValType::I32, PAYLOAD]
+    } else {
+        vec![PAYLOAD]
+    };
     locals.extend(direct);
     Ok(locals)
 }

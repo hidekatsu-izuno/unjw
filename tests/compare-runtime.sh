@@ -1523,13 +1523,18 @@ fi
 
 if [[ ${1:-} == --resource-streams ]]; then
     release=8 compare_probe SuppliedStreamProbe
-    if (( version >= 11 )); then release=11 compare_probe ResourceStreamProbe; fi
+    if (( version >= 11 )); then
+        release=11 compare_probe ResourceStreamProbe
+        release=11 compare_probe ResourceSplitProbe
+    fi
     exit 0
 fi
 
 if [[ ${1:-} == --random-streams ]]; then
     release="$version" compare_probe RandomSerializationProbe
     release=8 compare_probe RandomStreamProbe
+    release=8 compare_probe RandomSplitProbe
+    release=8 compare_probe RandomActionProbe
     if (( version >= 17 )); then release=17 compare_probe GeneratorStreamProbe; fi
     exit 0
 fi

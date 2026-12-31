@@ -89,10 +89,8 @@ pub(in crate::wasm::bytecode::streams) fn flags<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
-    for (stage, resolve) in super::SOURCES {
+    for (stage, _) in super::SOURCES {
         any_stage(STAGE, &[stage], &mut code);
-        code.extend(field(stream, 0, ARGUMENT));
-        code.extend([W::Call(linker.stream_helper(resolve)), W::Drop]);
         code.extend(field(stream, 0, FENCE));
         code.extend([W::Return, W::End]);
     }

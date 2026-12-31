@@ -3772,7 +3772,7 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 <a id="scope-streams"></a>
 
-**✅ リソースストリームの遅延検索を実装・比較済み** `ClassLoader.resources` は `getResources` の呼び出しをストリームの評価時まで遅らせ、検索時の `IOException` を原因付きの `UncheckedIOException` に変換する。[検索回数と例外](../tests/fixtures/ResourceStreamProbe.java) は OpenJDK 11・17・21・25、[StreamSupport の Supplier と分割処理](../tests/fixtures/SuppliedStreamProbe.java) は 8・11・17・21・25 で同一 JAR を Wasmtime と比較した。再実行は `bash tests/compare-runtime.sh --resource-streams`。[残課題「並列ストリーム」](#todo-streams)。
+**✅ リソースストリームの遅延検索を実装・比較済み** `ClassLoader.resources` は `getResources` の呼び出しをストリームの評価時まで遅らせ、検索時の `IOException` を原因付きの `UncheckedIOException` に変換する。[検索回数と例外](../tests/fixtures/ResourceStreamProbe.java) は OpenJDK 11・17・21・25、[StreamSupport の Supplier と分割処理](../tests/fixtures/SuppliedStreamProbe.java) は 8・11・17・21・25 で同一 JAR を Wasmtime と比較した。[分割比較](../tests/fixtures/ResourceSplitProbe.java) では 11・17・21・25 で 1,031 件を先頭 1,024 件と残りに分け、順序とサイズ特性を照合した。`map` 後の逐次走査器は `trySplit()` だけで検索せず、特性の取得時に検索する。検索失敗後の再試行も比較した。再実行は `bash tests/compare-runtime.sh --resource-streams`。[残課題「並列ストリーム」](#todo-streams)。
 
 **✅ ContentHandlerFactory と ContentHandler を比較済み** [比較テスト](../tests/compare-content-factory.sh) で MIME パラメーターの除去、型指定付きのオーバーライド、ストリームへのフォールバック、例外伝播と再登録拒否を確認した。通常 JAR は Java 8・11・17・21・25 で一致。Java 25 では Spring Boot の JAR・WAR 内のライブラリからも独自ハンドラーでデータを読み出した。
 
@@ -4053,7 +4053,7 @@ Java 11 以降では、`unjw compile` と `run` の `--module-path` で通常の
 
 **✅ 関数による正規表現置換を比較済み** [比較テスト](../tests/fixtures/RegexFunctionProbe.java) で `Matcher.replaceAll(Function)` と `replaceFirst(Function)` の番号・名前付き参照、空一致、マッチ状態、コールバックによる変更や例外、null と不正な戻り値を OpenJDK 11・17・21・25 と照合。
 
-**✅ 正規表現の遅延ストリームを比較済み** [比較テスト](../tests/compare-regex-streams.sh) で `Pattern.splitAsStream` は全 5 版、`Matcher.results` は 11 以降の 4 版で確認。空入力・ゼロ幅一致・可変入力、短絡、領域指定、結果の保持、変更検出を含む。[残課題「並列ストリーム」](#todo-streams)。
+**✅ 正規表現の遅延ストリームを比較済み** [比較テスト](../tests/compare-regex-streams.sh) で `Pattern.splitAsStream` は全 5 版、`Matcher.results` は 11 以降の 4 版で確認。空入力・ゼロ幅一致・可変入力、短絡、領域指定、結果の保持、変更検出を含む。[分割と一括走査の比較](../tests/fixtures/RegexResultSplitProbe.java) では、3・1,024・1,027 件の入力で `parallel().spliterator().trySplit()` が返した一致結果を `Matcher.reset()` の後にも読み出せることと、元の走査器の変更検出を確認した。[一括走査](../src/wasm/bytecode/text/regular/pipeline.rs) はコールバック開始前に残りを引き受け、再入時や例外後に未処理の要素を再び渡さない。コールバックから戻るたびに変更を検査し、変更があれば `ConcurrentModificationException` を送出する。終端操作からの自動分割と複数 CPU 上の実行は[並列ストリームの残課題](#todo-streams)。
 
 **✅ Scanner のストリームを比較済み** [比較テスト](../tests/compare-scanner-pipeline.sh) で `tokens()` と `findAll(Pattern/String)` の遅延読み取り、短絡、クローズ、空一致、結果の保持、変更検出と分割を OpenJDK 11・17・21・25 と照合した。並列処理の分割サイズと内部クラス名は JDK と異なる場合がある。
 
@@ -4076,6 +4076,8 @@ Java 25 向けに変換した上記3ケースを含む Wasm を同じ開発用 C
 **✅ 乱数の分布生成を比較済み** [既定メソッドの比較](../tests/fixtures/RandomDistributionProbe.java) で Java 17・21・25 の独自生成器、Random、SplittableRandom ごとに正規分布、平均と標準偏差指定の正規分布、指数分布を各 32,768 回生成し、結果のビット列から計算したハッシュと次の乱数が一致した。独自生成器では nextLong の呼び出し回数も一致した。[Ziggurat 法の表](../build/RandomTables.java) は3版で同一の 12,800 バイトをランタイム側に一つ置く。途中の状態は Wasm のローカル変数に保持する。
 
 **✅ 乱数生成器の公開メソッドと等間隔の値の生成を比較済み** `bash tests/compare-random-wrapper.sh --methods` で RandomGenerator、RandomGeneratorFactory、入れ子の5インターフェースの公開メソッド名と引数・戻り値を照合する。Java 17・21 は各92件、25 は93件で一致した。Java 22 で追加された `equiDoubles` は区間を先に検査し、消費時に `nextLong(bound)` を使って等間隔の候補から選ぶ。[Java 25 の比較](../tests/fixtures/EquiDoublesProbe.java) で端点の開閉、空区間、符号付きゼロ、非正規化数、最大有限値、乱数を消費する順序を確認した。
+
+**✅ 乱数ストリームの分割と例外後の残数**　[分割試験](../tests/fixtures/RandomSplitProbe.java)で、Java 8・11 の `SplittableRandom` は先頭部分に子生成器を割り当て、17・21・25 は元の生成器を共有する。再分割、範囲指定、親の次の値も照合した。[コールバック試験](../tests/fixtures/RandomActionProbe.java)では件数指定時の `tryAdvance` が成功後に残数を減らし、`forEachRemaining` が最初の呼び出し前に残数をゼロにすることを確認した。`bash tests/compare-runtime.sh --random-streams` は 5 版で計 23 件成功。件数省略時は [JDK-8358143](ISSUES_OpenJDK.md) の回避を維持し、[回帰試験](../tests/fixtures/OpenJdkBulkProbe.java)を 5 版で確認した。複数 CPU での自動分割・実行・結合は[並列ストリームの残課題](#todo-streams)。
 
 **✅ 乱数ストリームの逐次処理を実装・比較済み** [乱数ソース](../src/wasm/bytecode/collections/random/stream.rs) は `Random` と `RandomGenerator` の `ints`・`longs`・`doubles` 各 4 形式を遅延生成する。`bash tests/compare-runtime.sh --random-streams` で [Random](../tests/fixtures/RandomStreamProbe.java) の乱数列、範囲検査、`count()` 後の状態、`OfLong.trySplit()` の残数と消費順を OpenJDK 8・11・17・21・25 と比較した。[独自の生成器](../tests/fixtures/GeneratorStreamProbe.java) のオーバーライド呼び出しと生成回数は 17・21・25 で比較した。[残課題「並列ストリーム」](#todo-streams)。
 
@@ -6434,6 +6436,8 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **任意の Swing 実装**　Cargo の `swing` feature で [unjw-swing](../crates/unjw-swing/) を選択する。既定ビルドはこのクレートに依存しない。移植元は `java/swing/src/main/java` に限定し、JDK 本体の Swing は取り込まない。各機能を Rust で手書きし、Java の命令列の変換や埋め込みは行わない。
 
+**Swing の配置**　クラス定義は [unjw-swing の api](../crates/unjw-swing/src/api.rs)、動作の実装は同クレートの [src](../crates/unjw-swing/src/) に置く。VM 内部の型に依存する [bridge](../crates/unjw-swing/bridge/) は本体の `swing` feature でコンパイルする。橋渡し部分に残るイベント処理や UI の判定は順次クレート単体で実行できる形に移す。本体の [クラス変換処理](../src/java/classfile/swing.rs) は宣言を VM の形式に変換する。
+
 **Swing の Rust API**　モデル、イベント、レイアウト計算、取り消し履歴のほか、スタイル付き文書、HTML・CSS・RTF の読み書き、表とテキストの印刷範囲計算を部分的に移植した。Metal と Synth のファイル選択画面では一覧・詳細表示と選択処理を共有する。Synth のスタイル XML の一部を解釈し、Nimbus の状態別の描画には移植元のパスとグラデーションを使う。部品ごとの Nimbus 設定、キー入力、ボタングループ、アクセシビリティの一部を Rust API で扱える。[直接比較](../crates/unjw-swing/tests/reference.rs) ではボタンの選択、支援技術向けの操作と値、段落を結合する削除と取り消し、スタイル付き文書のキャレット位置、アイコンのコピーをローカル Java 版と照合する。コンボボックスとテキスト欄の描画は Metal と Nimbus の切り替えに対応する。ファイル一覧とページの非同期読み込みはホストの実行機構を使い、イベント処理スレッドで結果を反映する。描画範囲のテストと画面出力の一致検証は別に扱う。AWT との接続、各 UI の動作、文書形式の互換性には未実装部分がある。
 
 **HTML 表示**　Rust 版のラベルとボタンは、エディターと同じ処理で HTML から表示用の文字列を取り出す。改行、単語の折り返し、文字色、下線と取り消し線に対応する。太字と斜体の計測・描画はホストが担当する。ホストが提供する画像を HTML の幅と高さに合わせて配置する。Java アプリへの接続は未完了。
@@ -6508,7 +6512,11 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **コンボボックス**　Java 8 と 25 で [選択とモデルの更新](../tests/fixtures/SwingComboWidget.java)、[編集とイベントの順序](../tests/fixtures/SwingComboEvents.java)、[キー入力と Metal・Nimbus の切り替え](../tests/fixtures/SwingComboUI.java)を比較した。[ポップアップのリスト](../tests/fixtures/SwingComboPopup.java)ではモデルと描画部品の交換、マウスボタンを離したときの選択確定、UI 解除後のリストを確認した。画面上での表示位置、ドラッグと自動スクロールは未検証。
 
-**タブ付きペイン**　Java 8 と 25 で [タブの追加・削除と選択](../tests/fixtures/SwingTabbedPane.java)、[タブごとの属性](../tests/fixtures/SwingTabProperties.java)を比較した。タブ見出しの描画、スクロールボタン、アクセシビリティは未完了。
+**キーイベントとフォーカス**　Java 8 と 25 で [キーを押したときと離したときのイベント処理順](../tests/fixtures/SwingKeyEvents.java)、[コンボボックスの編集欄への転送](../tests/fixtures/SwingComboKeys.java)、[フォーカスの既定の移動先](../tests/fixtures/SwingFocusTargets.java)を比較した。ウィンドウを表示した状態でのフォーカス移動は未検証。
+
+**ツールバー**　Java 8 と 25 で [基本属性と Metal・Nimbus の切り替え](../tests/fixtures/SwingToolBar.java)、[子の検索と区切り線の回転](../tests/fixtures/SwingToolBarChildren.java)、[配置軸の変更とアプリ指定のレイアウト](../tests/fixtures/SwingToolBarLayout.java)、[アクションから作ったボタンの表示・通知](../tests/fixtures/SwingToolBarAction.java)を比較した。Java アプリでのドラッグ、フローティング表示、独自のアクション変更リスナーは未完了。
+
+**タブ付きペイン**　Java 8 と 25 で [タブの追加・削除と選択](../tests/fixtures/SwingTabbedPane.java)、[タブごとの属性](../tests/fixtures/SwingTabProperties.java)を比較した。[タブの折り返しと向き別の配置](../tests/fixtures/SwingTabLayout.java)、[アクセシビリティ](../tests/fixtures/SwingTabAccess.java)でのページの名前、選択値、挿入後の同一性も Java 8 と 25 で比較した。[ツールチップ](../tests/fixtures/SwingTabTips.java)では、タブに説明のない場合とタブの外側にマウスがある場合の違いを確認した。タブ見出しの描画、スクロールボタン、アクセシビリティでのアイコン取得は未完了。
 
 **分割と配置**　Java 8 と 25 で `JSplitPane` の[分割位置とサイズ変更](../tests/fixtures/SwingSplit.java)、[境界線の描画](../tests/fixtures/SwingSplitBorder.java)、`GroupLayout` の[サイズの連動](../tests/fixtures/SwingGroups.java)を比較した。分割バーのドラッグとワンタッチ操作は未実装。
 

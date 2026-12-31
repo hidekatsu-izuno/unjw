@@ -1,5 +1,6 @@
 //! Swing tables, column order, filtering, sorting and coordinate conversion.
 mod scrolling;
+pub mod selection;
 use crate::{
     ColumnWidths, DefaultListSelectionModel, DefaultTableModel, EventListenerList, Rectangle,
     size_sequence::SizeSequence,
@@ -750,28 +751,18 @@ impl<T: Ord> JTable<T> {
             return;
         }
         let selected = self.is_cell_selected(row, column);
-        let anchor_row = self.rows.anchor().unwrap_or(0);
-        let anchor_col = self.columns.selection.anchor().unwrap_or(0);
-        let anchor_selected = self.is_cell_selected(anchor_row, anchor_col);
-        let update = |model: &mut DefaultListSelectionModel, index: usize, anchor: usize| {
-            if extend {
-                if toggle {
-                    if anchor_selected {
-                        model.add_interval(anchor, index)
-                    } else {
-                        model.remove_interval(anchor, index)
-                    }
-                } else {
-                    model.set_interval(anchor, index)
-                }
-            } else if toggle {
-                if selected {
-                    model.remove_interval(index, index)
-                } else {
-                    model.add_interval(index, index)
-                }
-            } else {
-                model.set_interval(index, index)
+        let row_anchor=self.rows.anchor().filter(|&a|a<self.row_count());
+        let col_anchor=self.columns.selection.anchor().filter(|&a|a<self.column_count());
+        let anchor_row=row_anchor.unwrap_or(0);
+        let anchor_col=col_anchor.unwrap_or(0);
+        let anchor_selected=row_anchor.is_some() && col_anchor.is_some() && self.is_cell_selected(anchor_row, anchor_col);
+        let op=selection::interval(toggle,extend,selected,anchor_selected);
+        let update=|model:&mut DefaultListSelectionModel,index:usize,anchor:usize|{
+            let start=if extend{anchor}else{index};
+            match op {
+                selection::Interval::Set=>model.set_interval(start,index),
+                selection::Interval::Add=>model.add_interval(start,index),
+                selection::Interval::Remove=>model.remove_interval(start,index),
             }
         };
         update(&mut self.columns.selection, column, anchor_col);
@@ -784,10 +775,9 @@ impl<T: Ord> JTable<T> {
     }
     pub fn select_all(&mut self) {
         let (n, m) = (self.row_count(), self.column_count());
-        if n > 0 && m > 0 {
-            self.rows.select_all_preserving_lead(n);
-            self.columns.selection.select_all_preserving_lead(m)
-        }
+        let [rows,cols]=selection::select_axes(n as i32,m as i32,self.row_selection_allowed,self.columns.selection_allowed);
+        if rows{self.rows.select_all_preserving_lead(n);}
+        if cols{self.columns.selection.select_all_preserving_lead(m);}
     }
 }
 
@@ -1398,4 +1388,20 @@ impl JTableHeader {
             self.header_rect(table, self.selected_column as i32),
         ))
     }
+}
+
+/// Rebuild the view columns in model order, retaining the column model and
+/// delivering each removal and insertion to its listeners.
+pub fn rebuild_columns<E>(
+    mut remove_first: impl FnMut() -> Result<bool, E>,
+    mut count: impl FnMut() -> Result<i32, E>,
+    mut insert: impl FnMut(i32) -> Result<(), E>,
+) -> Result<(), E> {
+    while remove_first()? {}
+    let mut index = 0;
+    while index < count()? {
+        insert(index)?;
+        index += 1;
+    }
+    Ok(())
 }

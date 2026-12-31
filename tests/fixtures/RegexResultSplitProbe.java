@@ -67,5 +67,13 @@ public class RegexResultSplitProbe {
         rest(it);
         m.reset("ab");
         rest(it);
+        Spliterator<MatchResult> initial = m.results().parallel().spliterator();
+        action(() -> initial.forEachRemaining(null));
+        rest(initial);
+        Spliterator<MatchResult> tail = m.reset().results().parallel().spliterator();
+        while (tail.tryAdvance(result -> System.out.print(result.group()))) {}
+        rest(tail);
+        m.reset();
+        rest(tail);
     }
 }

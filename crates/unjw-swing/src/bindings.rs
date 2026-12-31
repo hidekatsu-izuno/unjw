@@ -884,3 +884,36 @@ pub fn sync_action_selection<H, V, E>(
     }
     Ok(())
 }
+
+/// All callbacks may run application code. Read the current pressed keys
+/// after listeners return and publish changes before entering the action.
+pub trait KeyEventRuntime {
+    type Error;
+    fn notify_listeners(&mut self) -> Result<(), Self::Error>;
+    fn consumed(&mut self) -> Result<bool, Self::Error>;
+    fn component_key(&mut self) -> Result<(), Self::Error>;
+    fn key(&mut self) -> Result<(i32, i32), Self::Error>;
+    fn pressed_keys(&mut self) -> Result<Vec<i32>, Self::Error>;
+    fn replace_pressed_keys(&mut self, codes: Vec<i32>) -> Result<(), Self::Error>;
+    fn process_bindings(&mut self) -> Result<bool, Self::Error>;
+    fn consume(&mut self) -> Result<(), Self::Error>;
+
+    fn process_key_event(&mut self) -> Result<(), Self::Error> {
+        self.notify_listeners()?;
+        if !self.consumed()? {
+            self.component_key()?;
+        }
+        // A consumed press still pairs with its eventual release.
+        let (id, code) = self.key()?;
+        let mut pressed = self.pressed_keys()?;
+        let before = pressed.len();
+        let process = process_key_state(&mut pressed, id, code);
+        if before != pressed.len() {
+            self.replace_pressed_keys(pressed)?;
+        }
+        if process && !self.consumed()? && self.process_bindings()? {
+            self.consume()?;
+        }
+        Ok(())
+    }
+}

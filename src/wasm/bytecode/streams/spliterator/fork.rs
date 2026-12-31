@@ -206,19 +206,22 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
             W::Call(call(SPLITERATOR, "characteristics", "()I", linker)?),
             W::LocalSet(END),
         ]);
-        if legacy && stage == Stage::IntSpliterator {
-            // A sized batch does not make an unsized wrapping pipeline sized.
-            any_stage(STAGE, &[stage], &mut code);
-            code.extend(field(stream, 0, FENCE));
-            code.extend([
-                W::I32Const(!long_split::SIZE_FLAGS),
-                W::I32Or,
-                W::LocalGet(END),
-                W::I32And,
-                W::LocalSet(END),
-                W::End,
-            ]);
-        }
+        // A sized batch does not make an unsized wrapping pipeline sized.
+        // Iterate stores its batch counter in FENCE instead of characteristics.
+        any_stage(STAGE, &[stage], &mut code);
+        code.extend(field(stream, 0, FENCE));
+        code.extend([
+            W::I32Const(long_split::SIZED),
+            W::I32And,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(END),
+            W::I32Const(!long_split::SIZE_FLAGS),
+            W::I32And,
+            W::LocalSet(END),
+            W::End,
+            W::End,
+        ]);
         any_stage(STAGE, &[iterate], &mut code);
         code.extend(field(adapter, ADAPTER, collections::spliterators::BATCH));
         code.push(W::LocalSet(START));
@@ -274,10 +277,11 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
         W::I64ShrU,
         W::LocalSet(HALF),
     ]);
-    // Split only the remaining length. Both halves draw from the same supplier.
+    // Split the remaining length without drawing any stream elements.
     any_stage(STAGE, &[Stage::SizedGenerate], &mut code);
     code.extend(field(stream, 0, ARGUMENT));
     code.push(W::LocalSet(PREFIX));
+    collections::random::stream::split_prefix(PREFIX, linker, &mut code)?;
     code.extend(field(stream, 0, REMAINING));
     code.extend([W::LocalGet(HALF), W::I64Sub, W::LocalSet(LONG)]);
     code.extend(write(stream, 0, REMAINING, W::LocalGet(LONG)));
@@ -327,6 +331,7 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
     ]);
     code.extend(field(stream, 0, ARGUMENT));
     code.push(W::LocalSet(PREFIX));
+    collections::random::stream::split_prefix(PREFIX, linker, &mut code)?;
     code.extend(write(stream, 0, LONG_FENCE, W::LocalGet(LONG)));
     pipeline::source_with_kind(
         W::LocalGet(STAGE),
@@ -551,16 +556,36 @@ pub(in crate::wasm::bytecode::streams) fn prepare_split<R: Read + Seek>(
     const ARRAY_KIND: u32 = 2;
     const BUFFER: u32 = 3;
     let mut code = Vec::new();
-    pipeline::is_parallel(linker, &mut code);
-    code.extend([W::I32Eqz, W::If(BlockType::Empty), W::Return, W::End]);
     code.extend(field(stream, 0, KIND));
     code.push(W::LocalSet(STAGE));
+    // A wrapping view binds its supplier on inspection even in sequential
+    // mode. Do this here, not when unordered() asks for pipeline flags.
+    any_stage(STAGE, &[Stage::ReferenceSpliterator], &mut code);
+    reference_source(stream, 0, linker, &mut code);
+    code.extend([
+        W::Call(linker.stream_helper(Helper::ResolveReferenceSplit)),
+        W::Drop,
+        W::Return,
+        W::End,
+    ]);
+    for (stage, resolve) in long_split::SOURCES {
+        any_stage(STAGE, &[stage], &mut code);
+        code.extend(field(stream, 0, ARGUMENT));
+        code.extend([
+            W::Call(linker.stream_helper(resolve)),
+            W::Drop,
+            W::Return,
+            W::End,
+        ]);
+    }
     any_stage(STAGE, pipeline::ARRAY_STAGES, &mut code);
     code.extend([W::Return, W::End]);
     code.extend(field(stream, 0, PARENT));
     code.extend([W::RefIsNull, W::If(BlockType::Empty), W::Return, W::End]);
     code.extend(field(stream, 0, PARENT));
     code.push(W::Call(linker.stream_helper(Helper::PrepareSplit)));
+    pipeline::is_parallel(linker, &mut code);
+    code.extend([W::I32Eqz, W::If(BlockType::Empty), W::Return, W::End]);
     buffered::prepare(stream, STAGE, ARRAY_KIND, BUFFER, linker, &mut code)?;
     any_stage(STAGE, pipeline::SORT_STAGES, &mut code);
     code.extend([

@@ -635,6 +635,21 @@ impl<T> Accessible for JTabbedPane<T> {
     }
 }
 impl<T> JTabbedPane<T> {
+    pub fn set_accessible_tab_value(&mut self, index: usize, value: i32) -> bool {
+        if index >= self.tabs().len() {
+            return false;
+        }
+        crate::choice::tabs::set_accessible_value(
+            index as i32,
+            self.model.selected_index(),
+            value,
+            |next| {
+                self.set_selected_index(next);
+                Ok::<_, std::convert::Infallible>(())
+            },
+        )
+        .unwrap()
+    }
     pub fn accessible_tab(&self, index: usize) -> Option<AccessibleJComponent> {
         let page = self.tabs().get(index)?;
         let mut ctx = AccessibleJComponent {
@@ -690,9 +705,7 @@ impl Accessible for JToolTip {
 }
 impl Accessible for JToolBar {
     fn accessible_context(&self) -> AccessibleJComponent {
-        let mut ctx = self.component.context(Role::ToolBar, None);
-        ctx.orientation(self.orientation);
-        ctx
+        self.component.context(Role::ToolBar, None)
     }
 }
 impl Accessible for JSeparator {

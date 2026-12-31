@@ -3757,7 +3757,7 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingRenderCell => "swing-render-cell" : [EQ, EQ, EQ, I32, I32, I32, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
-        SwingKeyState => "swing-key-state" : [ARRAY_REF, I32, I32] -> [ARRAY_REF, I32],
+        SwingKeyEvent => "swing-key-event" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
         SwingRouteKey => "swing-route-key" : [EQ, EQ, I32, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
@@ -3799,6 +3799,20 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingTabbedLayout => "swing-tabbed-layout" : [EQ, EQ, ARRAY_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32, I32, I32],
         #[cfg(feature = "swing")]
+        SwingToolBarIcon => "swing-toolbar-icon" : [EQ, EQ, EQ, Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingCellEditorEvent => "swing-cell-editor-event" : [I32, I32, I32, I32, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingCellEditorValue => "swing-cell-editor-value" : [I32, EQ, EQ, I32, EQ, EQ, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        #[cfg(feature = "swing")]
+        SwingToolBarAxis => "swing-toolbar-axis" : [I32, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingToolBarChildren => "swing-toolbar-children" : [ARRAY_REF, I32, I32, EQ, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ, I32],
+        #[cfg(feature = "swing")]
+        SwingTabTip => "swing-tab-tip" : [EQ, EQ, EQ, ARRAY_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
+        #[cfg(feature = "swing")]
+        SwingTabValue => "swing-tab-value" : [EQ, I32, I32, I32, Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
         SwingTabbedEdit => "swing-tabbed-edit" : [EQ, ARRAY_REF, I32, I32, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
         SwingTabbedMnemonic => "swing-tabbed-mnemonic" : [ARRAY_REF, I32] -> [I32],
@@ -3830,6 +3844,12 @@ mod import_table {
         SwingLayerQuery => "swing-layer-query" : [EQ, I32, EQ, I32, I32, ARRAY_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, EQ],
         #[cfg(feature = "swing")]
         SwingMenuInput => "swing-menu-input" : [I32, I32, I32] -> [I32, I32],
+        #[cfg(feature = "swing")]
+        SwingExampleTree => "swing-example-tree" : [ARRAY_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
+        #[cfg(feature = "swing")]
+        SwingBuildColumns => "swing-build-columns" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        #[cfg(feature = "swing")]
+        SwingComboOpening => "swing-combo-opening" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), EQ, I32] -> [],
         #[cfg(feature = "swing")]
         SwingMenuDispatch => "swing-menu-dispatch" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
@@ -5030,7 +5050,7 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
-        let swing = 177 * usize::from(cfg!(feature = "swing"));
+        let swing = 187 * usize::from(cfg!(feature = "swing"));
         assert_eq!(
             Import::ALL.iter().filter(|i| i.name().starts_with("swing-")).count(),
             swing,

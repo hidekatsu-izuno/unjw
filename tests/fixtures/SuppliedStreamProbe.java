@@ -38,6 +38,13 @@ public class SuppliedStreamProbe {
         Spliterator.OfLong longs = StreamSupport.longStream(EmptyLong::new, Spliterator.SIZED, false).spliterator();
         System.out.println(longs.getExactSizeIfKnown());
         System.out.println(longs.toString());
+        Spliterator<String> wrapped = source(false).map(s -> s).spliterator();
+        System.out.println(wrapped.trySplit() == null);
+        System.out.println(calls);
+        System.out.println(wrapped.characteristics());
+        System.out.println(calls);
+        System.out.println(wrapped.estimateSize());
+        System.out.println(calls);
         source(false).close();
         System.out.println(calls);
         Stream<String> stream = source(true);

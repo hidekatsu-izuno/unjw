@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 pub mod accessible;
 pub mod action;
+pub mod api;
 pub mod bindings;
 pub mod border;
 mod button;

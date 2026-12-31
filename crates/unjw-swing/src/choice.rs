@@ -376,6 +376,7 @@ pub struct JTabbedPane<C> {
     pub layout_policy: TabLayoutPolicy,
     pub model: DefaultSingleSelectionModel,
     pages: Vec<Page<C>>,
+    registered_tab_tips: bool,
 }
 impl<C> Default for JTabbedPane<C> {
     fn default() -> Self {
@@ -385,6 +386,7 @@ impl<C> Default for JTabbedPane<C> {
             layout_policy: Default::default(),
             model: Default::default(),
             pages: vec![],
+            registered_tab_tips: false,
         }
     }
 }
@@ -405,6 +407,32 @@ impl<C> JTabbedPane<C> {
             .get(self.model.selected_index() as usize)?
             .component
             .as_ref()
+    }
+    fn register_tab_tips(&mut self, index: usize) {
+        if !self.registered_tab_tips && self.pages[index].tip.is_some() {
+            self.registered_tab_tips = true;
+            self.component
+                .requests
+                .fire(crate::controls::ComponentRequest::RegisterToolTip(true));
+        }
+    }
+    pub fn set_tool_tip_text_at(&mut self, index: usize, text: Option<String>) {
+        self.pages[index].tip = text;
+        self.register_tab_tips(index);
+    }
+    pub fn tool_tip_text(
+        &self,
+        layout: Option<&tabs::layout::TabBounds>,
+        x: i32,
+        y: i32,
+    ) -> Option<&str> {
+        tabs::tool_tip::<_, _, std::convert::Infallible>(
+            self,
+            layout.map(|bounds| bounds.index_at(x, y)),
+            |pane, i| Ok(pane.pages[i].tip.as_deref()),
+            |pane| Ok(pane.component.tooltip.as_deref()),
+        )
+        .unwrap()
     }
     pub fn set_enabled_at(&mut self, i: usize, enabled: bool) {
         let page = &mut self.pages[i];
@@ -474,6 +502,7 @@ impl<C> JTabbedPane<C> {
         {
             self.model.set_selected_index(next);
         }
+        self.register_tab_tips(i);
     }
     pub fn add_tab(&mut self, page: Page<C>) {
         self.insert_tab(self.pages.len(), page)

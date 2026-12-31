@@ -836,3 +836,34 @@ impl<T, E: TreeCellEditor> TreeCellEditor for DefaultTreeCellEditor<T, E> {
         self.editor.edit_tree_cell(text)
     }
 }
+
+/// Build the sample model using either native nodes or VM-owned nodes.
+pub fn example_tree<T: Clone, E>(
+    mut add: impl FnMut(Option<T>, &'static str) -> Result<T, E>,
+) -> Result<T, E> {
+    let root = add(None, "JTree")?;
+    for (category, children) in [
+        ("colors", ["blue", "violet", "red", "yellow"]),
+        ("sports", ["basketball", "soccer", "football", "hockey"]),
+        ("food", ["hot dogs", "pizza", "ravioli", "bananas"]),
+    ] {
+        let parent = add(Some(root.clone()), category)?;
+        for child in children {
+            add(Some(parent.clone()), child)?;
+        }
+    }
+    Ok(root)
+}
+impl Default for JTree<String> {
+    fn default() -> Self {
+        let root = example_tree(|parent: Option<Node<String>>, s| {
+            let node = DefaultMutableTreeNode::new(s.to_owned(), true);
+            if let Some(parent) = parent {
+                parent.add(node.clone())?;
+            }
+            Ok::<_, crate::tree::TreeError>(node)
+        })
+        .expect("new sample nodes have no parent");
+        Self::new(DefaultTreeModel::new(root))
+    }
+}

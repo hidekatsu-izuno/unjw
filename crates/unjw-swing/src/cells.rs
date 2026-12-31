@@ -1,10 +1,12 @@
 //! Swing list, table and tree editors and reusable cell renderers.
+pub mod editor;
 use crate::{
     Rectangle,
     choice::JComboBox,
     controls::{AbstractCellEditor, Alignment, JCheckBox, JComponent, JLabel},
     text::components::JTextField,
 };
+use editor::Kind;
 use std::rc::Rc;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CellValue<T> {
@@ -50,21 +52,55 @@ pub trait TreeCellEditor: CellEditor {
 }
 impl<T: ToString + PartialEq> DefaultCellEditor<T> {
     pub fn new(mut editor: EditorComponent<T>) -> Self {
-        if let EditorComponent::Combo(combo) = &mut editor {
-            combo
-                .component
-                .put_client_property("JComboBox.isTableCellEditor".into(), Some(true))
-        }
-        let clicks = if matches!(editor, EditorComponent::Text(_)) {
-            2
-        } else {
-            1
+        let base = AbstractCellEditor::default();
+        let weak = Rc::downgrade(&base.listeners);
+        let stop = move || {
+            if let Some(listeners) = weak.upgrade() {
+                listeners.fire(crate::controls::Editing::Stopped)
+            }
+        };
+        let kind = match &mut editor {
+            EditorComponent::Text(field) => {
+                field.actions.add(move |_| stop());
+                Kind::Text
+            }
+            EditorComponent::Check(check) => {
+                check
+                    .button
+                    .label
+                    .component
+                    .set_request_focus_enabled(false);
+                check.button.events.add(move |e| {
+                    if matches!(e, crate::ButtonEvent::Action { .. }) {
+                        stop()
+                    }
+                });
+                Kind::Check
+            }
+            EditorComponent::Combo(combo) => {
+                combo
+                    .component
+                    .put_client_property("JComboBox.isTableCellEditor".into(), Some(true));
+                combo.events.add(move |e| {
+                    if matches!(e, crate::choice::ComboEvent::Action(_)) {
+                        stop()
+                    }
+                });
+                Kind::Combo
+            }
         };
         Self {
             editor,
-            base: Default::default(),
-            click_count_to_start: clicks,
+            base,
+            click_count_to_start: kind.clicks() as usize,
             editing_item: None,
+        }
+    }
+    pub fn kind(&self) -> Kind {
+        match self.editor {
+            EditorComponent::Text(_) => Kind::Text,
+            EditorComponent::Check(_) => Kind::Check,
+            EditorComponent::Combo(_) => Kind::Combo,
         }
     }
     pub fn set_value(&mut self, value: CellValue<T>) {
@@ -99,7 +135,7 @@ impl<T: ToString + PartialEq> DefaultCellEditor<T> {
         }
     }
     pub fn action_performed(&mut self, preparing_popup: bool) {
-        if !(preparing_popup && matches!(self.editor, EditorComponent::Combo(_))) {
+        if self.kind().accept_action(preparing_popup) {
             self.stop_cell_editing();
         }
     }
@@ -117,12 +153,12 @@ impl<T: ToString + PartialEq> CellEditor for DefaultCellEditor<T> {
         clicks.is_none_or(|n| n >= self.click_count_to_start)
     }
     fn should_select_cell(&self, mouse_dragged: bool) -> bool {
-        !mouse_dragged || !matches!(self.editor, EditorComponent::Combo(_))
+        self.kind().should_select(mouse_dragged)
     }
     fn stop_cell_editing(&mut self) -> bool {
         if let EditorComponent::Combo(c) = &mut self.editor {
             if c.editable {
-                c.set_selected_item(self.editing_item.clone());
+                c.editor_action(self.editing_item.clone());
             }
         }
         self.base.stop_cell_editing()

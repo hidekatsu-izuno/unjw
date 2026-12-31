@@ -21,11 +21,11 @@ pub(in crate::wasm::bytecode) const CHARACTERISTICS: &[&str] =
     &["CONCURRENT", "UNORDERED", "IDENTITY_FINISH"];
 
 const COLLECTOR: &str = "()Ljava/util/stream/Collector;";
-const CHAR_SET: &str = "()Ljava/util/Set;";
-const SUPPLY: &str = "()Ljava/util/function/Supplier;";
-const ACCUMULATE: &str = "()Ljava/util/function/BiConsumer;";
-const COMBINE: &str = "()Ljava/util/function/BinaryOperator;";
-const FINISH: &str = "()Ljava/util/function/Function;";
+pub(super) const CHAR_SET: &str = "()Ljava/util/Set;";
+pub(super) const SUPPLY: &str = "()Ljava/util/function/Supplier;";
+pub(super) const ACCUMULATE: &str = "()Ljava/util/function/BiConsumer;";
+pub(super) const COMBINE: &str = "()Ljava/util/function/BinaryOperator;";
+pub(super) const FINISH: &str = "()Ljava/util/function/Function;";
 const DECLARED: &str = "(Ljava/util/function/Supplier;Ljava/util/function/BiConsumer;Ljava/util/function/BinaryOperator;[Ljava/util/stream/Collector$Characteristics;)Ljava/util/stream/Collector;";
 const TRANSFORM: &str = "(Ljava/util/function/Supplier;Ljava/util/function/BiConsumer;Ljava/util/function/BinaryOperator;Ljava/util/function/Function;[Ljava/util/stream/Collector$Characteristics;)Ljava/util/stream/Collector;";
 const GROUP_DEFAULT: &str = "(Ljava/util/function/Function;)Ljava/util/stream/Collector;";

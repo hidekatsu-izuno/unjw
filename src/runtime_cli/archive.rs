@@ -13,6 +13,7 @@ pub(super) mod assertions;
 mod telemetry;
 mod base;
 #[cfg(feature = "swing")]
+#[path = "../../crates/unjw-swing/bridge/runtime/mod.rs"]
 mod swing;
 mod base64;
 mod services;

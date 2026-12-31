@@ -30,5 +30,7 @@ public class RegexSplitStreamProbe {
         System.out.println(deferred.collect(Collectors.joining("/")));
         System.out.println(comma.splitAsStream("left,right,last").limit(1).findFirst().get());
         System.out.println(comma.splitAsStream("a,b").spliterator().characteristics());
+        comma.splitAsStream("a,,b,,,").parallel().spliterator()
+            .forEachRemaining(s -> System.out.println("[" + s + "]"));
     }
 }

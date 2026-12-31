@@ -107,6 +107,112 @@ pub(super) fn next<R: Read + Seek>(
     Ok(())
 }
 
+fn check_version<R: Read + Seek>(
+    class: u32,
+    matcher: u32,
+    current: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    read(class, 0, EXPECTED, code);
+    code.extend([W::I32Const(0), W::I32GeS, W::If(BlockType::Empty)]);
+    read(class, 0, EXPECTED, code);
+    read(matcher, current, VERSION, code);
+    code.extend([W::I32Ne, W::If(BlockType::Empty)]);
+    code.extend(exceptions::throw_new(
+        linker.exception(Builtin::ConcurrentModificationException),
+    ));
+    code.extend([W::End, W::End]);
+}
+
+// Matcher.results claims the rest of the iterator before invoking user code.
+// An exception or reentrant traversal must not expose a second cursor.
+pub(super) fn each<R: Read + Seek>(
+    class: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    const MATCH: u32 = 2;
+    const VERSION_BEFORE: u32 = 3;
+    let matcher = linker.classes.load_builtin(RegexMatcher.builtin());
+    let find = call_virtual(RegexMatcher.builtin(), "find", BOOL, linker)?;
+    let snapshot = call_virtual(RegexMatcher.builtin(), "toMatchResult", NEW_RESULT, linker)?;
+    let accept = call_virtual(
+        Builtin::Sam(crate::wasm::bytecode::sam::CONSUMER),
+        "accept",
+        "(Ljava/lang/Object;)V",
+        linker,
+    )?;
+    // Pattern.splitAsStream uses the same iterator class and ordinary traversal.
+    let (default_each, _) = linker.special_call(
+        class,
+        &MethodRef {
+            class: collections::Class::Iterator.name().into(),
+            name: "forEachRemaining".into(),
+            descriptor: "(Ljava/util/function/Consumer;)V".into(),
+        },
+        true,
+    )?;
+    read(class, 0, PATTERN, code);
+    code.extend([
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::LocalGet(1),
+        W::Call(default_each),
+        W::Return,
+        W::End,
+    ]);
+    nonnull(1, linker, code);
+    read(class, 0, MATCHER, code);
+    code.push(W::LocalSet(MATCH));
+    check_version(class, matcher, MATCH, linker, code);
+    read(class, 0, DONE, code);
+    code.extend([W::If(BlockType::Empty), W::Return, W::End]);
+    put(class, 0, DONE, W::I32Const(1), code);
+    put(class, 0, EXPECTED, W::I32Const(-1), code);
+    read(class, 0, PENDING, code);
+    code.extend([
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::LocalGet(MATCH),
+        W::Call(find),
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::Return,
+        W::End,
+        W::Else,
+    ]);
+    put(class, 0, PENDING, W::RefNull(NULL_REF), code);
+    code.extend([W::End, W::Loop(BlockType::Empty)]);
+    read(matcher, MATCH, VERSION, code);
+    code.extend([
+        W::LocalSet(VERSION_BEFORE),
+        W::LocalGet(1),
+        W::LocalGet(MATCH),
+        W::Call(snapshot),
+        W::Call(accept),
+    ]);
+    read(matcher, MATCH, VERSION, code);
+    code.extend([
+        W::LocalGet(VERSION_BEFORE),
+        W::I32Ne,
+        W::If(BlockType::Empty),
+    ]);
+    code.extend(exceptions::throw_new(
+        linker.exception(Builtin::ConcurrentModificationException),
+    ));
+    code.extend([
+        W::End,
+        W::LocalGet(MATCH),
+        W::Call(find),
+        W::BrIf(0),
+        W::End,
+    ]);
+    Ok(vec![PAYLOAD, ValType::I32])
+}
+
 pub(super) fn has_next<R: Read + Seek>(
     class: u32,
     linker: &mut Linker<R>,
@@ -126,15 +232,7 @@ pub(super) fn has_next<R: Read + Seek>(
 
     // Matcher.results continues from the current matcher, binding its
     // modification count on the first find rather than at stream creation.
-    read(class, 0, EXPECTED, code);
-    code.extend([W::I32Const(0), W::I32GeS, W::If(BlockType::Empty)]);
-    read(class, 0, EXPECTED, code);
-    read(matcher, MATCH, VERSION, code);
-    code.extend([W::I32Ne, W::If(BlockType::Empty)]);
-    code.extend(exceptions::throw_new(
-        linker.exception(Builtin::ConcurrentModificationException),
-    ));
-    code.extend([W::End, W::End]);
+    check_version(class, matcher, MATCH, linker, code);
     read(class, 0, PENDING, code);
     code.push(W::RefIsNull);
     code.extend([
@@ -150,13 +248,14 @@ pub(super) fn has_next<R: Read + Seek>(
         W::If(BlockType::Empty),
         W::LocalGet(MATCH),
         W::Call(find),
-        W::If(BlockType::Empty),
+        // A failed find also advances the version observed by a later bulk read.
         W::LocalGet(0),
         cast(class),
     ]);
     read(matcher, MATCH, VERSION, code);
     code.extend([
         write(class, EXPECTED),
+        W::If(BlockType::Empty),
         W::LocalGet(0),
         cast(class),
         W::LocalGet(MATCH),

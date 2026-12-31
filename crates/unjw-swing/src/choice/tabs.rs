@@ -67,6 +67,36 @@ impl Field {
     }
 }
 
+/// A selected page cannot be deselected through AccessibleValue. A nonzero
+/// value selects an unselected page, without firing duplicate change events.
+pub fn set_accessible_value<E>(
+    index: i32,
+    selected: i32,
+    value: i32,
+    select: impl FnOnce(i32) -> Result<(), E>,
+) -> Result<bool, E> {
+    if index == selected {
+        return Ok(value != 0);
+    }
+    if value != 0 {
+        select(index)?;
+    }
+    Ok(true)
+}
+
+#[test]
+fn accessible_value_only_changes_an_unselected_page() {
+    let mut events = Vec::new();
+    for (index, value, accepted) in [(0, 0, false), (0, 1, true), (1, 0, true), (1, -1, true)] {
+        let actual = set_accessible_value(index, 0, value, |i| {
+            events.push(i);
+            Ok::<_, ()>(())
+        });
+        assert_eq!(actual, Ok(accepted));
+    }
+    assert_eq!(events, [1]);
+}
+
 pub trait TabRuntime {
     type Object: Copy;
     type Error;
@@ -268,4 +298,86 @@ impl Operation {
         Self::Sync,
         Self::Find,
     ];
+}
+
+/// Guest adapters decode arguments, while this crate handles the order of
+/// selection, model and container callbacks.
+#[derive(Debug, PartialEq, Eq)]
+pub enum EditResult {
+    Done,
+    Found(i32),
+    InvalidIndex,
+    HeaderIsContent,
+    MissingPage,
+    InvalidField,
+}
+
+pub fn edit<T: TabRuntime>(
+    t: &mut T,
+    op: Operation,
+    index: i32,
+    arg: Option<T::Object>,
+    component: Option<T::Object>,
+) -> Result<EditResult, T::Error> {
+    use EditResult::*;
+    if matches!(
+        op,
+        Operation::Insert | Operation::Remove | Operation::Replace | Operation::Header
+    ) {
+        let n = t.count()?;
+        if index < 0 || index > n || index == n && op != Operation::Insert {
+            return Ok(InvalidIndex);
+        }
+    }
+    match op {
+        Operation::Insert => {
+            let Some(page) = arg else {
+                return Ok(MissingPage);
+            };
+            t.insert(index, page, component)?;
+        }
+        Operation::Remove => t.remove(index)?,
+        Operation::RemoveAll => {
+            t.select(-1)?;
+            for i in (0..t.count()?).rev() {
+                t.remove(i)?;
+            }
+        }
+        Operation::RemoveChild => {
+            let i = t.find(Field::Component, arg)?;
+            if i >= 0 {
+                t.remove(i)?;
+            } else if let Some(c) = arg {
+                t.detach(c)?;
+            }
+        }
+        Operation::Replace => t.replace(index, arg)?,
+        Operation::Header => {
+            if !t.set_header(index, arg)? {
+                return Ok(HeaderIsContent);
+            }
+        }
+        Operation::Sync => t.sync_visible()?,
+        Operation::Find => {
+            let Some(&field) = Field::ALL.get(index as usize) else {
+                return Ok(InvalidField);
+            };
+            return Ok(Found(t.find(field, arg)?));
+        }
+    }
+    Ok(Done)
+}
+
+/// A tab without a tooltip suppresses the pane's tooltip. Only the area
+/// outside all tabs, or a pane with no UI, uses the component fallback.
+pub fn tool_tip<C, T, E>(
+    context: C,
+    hit: Option<i32>,
+    page: impl FnOnce(C, usize) -> Result<Option<T>, E>,
+    fallback: impl FnOnce(C) -> Result<Option<T>, E>,
+) -> Result<Option<T>, E> {
+    match hit {
+        Some(i) if i != -1 => page(context, i as usize),
+        _ => fallback(context),
+    }
 }

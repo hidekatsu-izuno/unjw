@@ -7899,7 +7899,10 @@ fn scrolling_headers_and_interdependent_bars() {
     assert_eq!(layout.viewport, R::new(10, 8, 82, 88));
     assert_eq!(layout.upper_left, R::new(2, 3, 8, 5));
     assert_eq!(layout.lower_right, R::new(92, 96, 10, 7));
-    assert_eq!(Part::resolve(K::LOWER_LEADING_CORNER, Some(false)), Some(Part::LowerRight));
+    assert_eq!(
+        Part::resolve(K::LOWER_LEADING_CORNER, Some(false)),
+        Some(Part::LowerRight)
+    );
     assert_eq!(Part::resolve(K::UPPER_TRAILING_CORNER, None), None);
     m.vertical_policy = ScrollBarPolicy::Never;
     let layout = m.place(outer, true);
@@ -7920,4 +7923,174 @@ fn scroll_sync_preserves_positions_before_and_after_layout() {
     assert_eq!(sync.horizontal_position(true, 22, 120, 40, 0), 22);
     assert_eq!(ScrollSync::vertical_value(-5, 6, 25), 0);
     assert_eq!(ScrollSync::vertical_value(23, 6, 25), 19);
+}
+
+#[test]
+fn tab_tooltips_suppress_pane_fallback_and_register_once() {
+    use unjw_swing::{
+        Rectangle,
+        choice::{JTabbedPane, Page, tabs::layout::TabBounds},
+        controls::ComponentRequest,
+    };
+    let mut pane = JTabbedPane::<()>::default();
+    pane.component.set_tool_tip_text(Some("pane".into()));
+    let registered = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = registered.clone();
+    pane.component.requests.add(move |event| {
+        if matches!(event, ComponentRequest::RegisterToolTip(true)) {
+            count.set(count.get() + 1);
+        }
+    });
+    let mut first = Page::new("a".into(), None);
+    first.tip = Some("first".into());
+    pane.add_tab(first);
+    pane.add_tab(Page::new("b".into(), None));
+    let layout = TabBounds {
+        tabs: vec![Rectangle::new(0, 0, 3, 4), Rectangle::new(3, 0, 3, 4)],
+        ..Default::default()
+    };
+    assert_eq!(pane.tool_tip_text(Some(&layout), 2, 2), Some("first"));
+    assert_eq!(pane.tool_tip_text(Some(&layout), 3, 2), None);
+    assert_eq!(pane.tool_tip_text(Some(&layout), 6, 2), Some("pane"));
+    assert_eq!(pane.tool_tip_text(None, 0, 0), Some("pane"));
+    pane.set_tool_tip_text_at(1, Some("second".into()));
+    pane.remove_tab_at(0);
+    assert_eq!(pane.tool_tip_text(Some(&layout), 0, 2), Some("second"));
+    assert_eq!(registered.get(), 1);
+}
+
+#[test]
+fn toolbar_orientation_and_actions() {
+    use unjw_swing::{
+        controls::{Alignment, JToolBar, Orientation::*},
+        panes::Dimension,
+    };
+    let mut bar = JToolBar::new(Some("tools".into()), Horizontal);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let events = changes.clone();
+    bar.component
+        .changes
+        .add(move |change| events.borrow_mut().push(change.name.clone()));
+    bar.add_separator(3, Some(Dimension::new(4, 9)));
+    bar.set_orientation(Vertical);
+    bar.set_orientation(Vertical);
+    assert_eq!(bar.separators[&3], (Horizontal, Some(Dimension::new(9, 4))));
+    bar.set_border_painted(false);
+    bar.set_floatable(false);
+    bar.set_rollover(true);
+    assert!(bar.is_rollover());
+    assert_eq!(
+        &*changes.borrow(),
+        &[
+            "orientation",
+            "borderPainted",
+            "floatable",
+            "JToolBar.isRollover"
+        ]
+    );
+    let a = Rc::new(RefCell::new(AbstractAction::new(
+        Some("run".into()),
+        Some(42),
+    )));
+    let b = bar.add_action(7, &a, |_| {});
+    assert!(!b.default_capable);
+    assert!(b.button.borrow().hide_action_text);
+    assert_eq!(
+        b.button.borrow().label.vertical_text_position,
+        Alignment::Bottom
+    );
+    assert_eq!(
+        b.button.borrow().label.horizontal_text_position,
+        Alignment::Center
+    );
+    let detached = b.button.clone();
+    a.borrow_mut().set_enabled(false);
+    assert!(detached.borrow().label.component.disabled);
+    bar.remove(7);
+    a.borrow_mut().set_enabled(true);
+    assert!(detached.borrow().label.component.disabled);
+    assert_eq!(bar.component_at_index(1), None);
+}
+
+#[test]
+fn default_editor_component_actions_finish_editing() {
+    use unjw_swing::{
+        cells::*,
+        choice::JComboBox,
+        controls::{Editing, JCheckBox},
+    };
+    let mut editors = [
+        DefaultCellEditor::new(EditorComponent::Text(Default::default())),
+        DefaultCellEditor::new(EditorComponent::Check(JCheckBox::new(None, false))),
+        DefaultCellEditor::new(EditorComponent::Combo(JComboBox::new(vec![
+            Rc::new(7),
+            Rc::new(9),
+        ]))),
+    ];
+    for editor in &mut editors {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let events = log.clone();
+        editor
+            .base
+            .listeners
+            .add(move |e| events.borrow_mut().push(*e));
+        match &mut editor.editor {
+            EditorComponent::Text(t) => t.post_action_event(),
+            EditorComponent::Check(c) => {
+                assert!(!c.button.label.component.is_request_focus_enabled());
+                c.button.do_click(42, 0);
+            }
+            EditorComponent::Combo(c) => {
+                assert!(c.set_selected_index(Some(1)));
+            }
+        }
+        editor.cancel_cell_editing();
+        assert_eq!(*log.borrow(), [Editing::Stopped, Editing::Canceled]);
+    }
+}
+
+#[test]
+fn tree_example_has_independent_categories_and_expanded_root() {
+    let tree = unjw_swing::tree_view::JTree::<String>::default();
+    let root = &tree.model.root;
+    assert_eq!(root.user_object().as_str(), "JTree");
+    assert_eq!(tree.row_count(), 4);
+    assert_eq!(root.child_count(), 3);
+    for (i, (category, last)) in [
+        ("colors", "yellow"),
+        ("sports", "hockey"),
+        ("food", "bananas"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let branch = root.child(i).unwrap();
+        assert_eq!(branch.user_object().as_str(), category);
+        assert_eq!(branch.child_count(), 4);
+        assert_eq!(branch.child(3).unwrap().user_object().as_str(), last);
+    }
+}
+#[test]
+fn table_rebuild_removes_first_and_propagates_insertion_failure() {
+    let columns = std::cell::RefCell::new(vec![3, 1]);
+    let result = unjw_swing::table_view::rebuild_columns(
+        || {
+            let mut columns = columns.borrow_mut();
+            if columns.is_empty() {
+                return Ok(false);
+            }
+            columns.remove(0);
+            Ok(true)
+        },
+        || Ok(4),
+        |index| {
+            if index == 2 {
+                return Err(index);
+            }
+            columns.borrow_mut().push(index);
+            Ok(())
+        },
+    );
+    assert_eq!(result, Err(2));
+    assert_eq!(*columns.borrow(), [0, 1]);
 }
