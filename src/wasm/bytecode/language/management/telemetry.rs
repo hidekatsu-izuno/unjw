@@ -16,6 +16,8 @@ use wasm_encoder::{BlockType, Instruction as W, ValType};
 pub(in crate::wasm::bytecode) enum Class {
     Signal(signals::Kind),
     Disabled(signals::Kind),
+    LogAttribute,
+    LogVisitor,
     Value,
     ValueType,
     Empty,
@@ -117,6 +119,8 @@ impl Class {
         match self {
             Signal(k) => k.name(),
             Disabled(k) => k.implementation(),
+            LogAttribute => "unjw/internal/LogAttribute",
+            LogVisitor => "unjw/internal/LogVisitor",
             Value => "io/opentelemetry/api/common/Value",
             ValueType => "io/opentelemetry/api/common/ValueType",
             Empty => "io/opentelemetry/api/common/Empty",
@@ -239,7 +243,7 @@ impl Class {
             BagBuilderImpl => const { &[builtin(BagBuilder)] },
             BagEntryImpl => const { &[builtin(BagEntry)] },
             BagMetaImpl => const { &[builtin(BagMeta)] },
-            BagWriter => &[Builtin::Sam(sam::BI_CONSUMER)],
+            BagWriter | LogVisitor => &[Builtin::Sam(sam::BI_CONSUMER)],
             SpanImpl => const { &[builtin(Span)] },
             SpanContextImpl => const { &[builtin(SpanContext)] },
             FlagsImpl => const { &[builtin(Flags)] },
@@ -272,6 +276,11 @@ impl Class {
     }
     pub(super) fn fields(self) -> &'static [ValType] {
         match self {
+            Disabled(signals::Kind::LoggerProvider) => &[ValType::I32],
+            Disabled(signals::Kind::LoggerBuilder | signals::Kind::Logger) => &[PAYLOAD; 3],
+            Disabled(signals::Kind::LogRecordBuilder) => &[PAYLOAD; 11],
+            LogAttribute => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32],
+            LogVisitor => &[PAYLOAD],
             ContextImpl => &[PAYLOAD; 3],
             BagWriter => &[PAYLOAD, ValType::I32],
             Pair | AttrKeyImpl | Composite | BagEntryImpl | ScopeImpl | WrappedExecutor
@@ -599,7 +608,7 @@ impl Method {
                     }
                     Self::GlobalGet(init) => {
                         c.extend([W::GlobalGet(slot), W::RefIsNull, W::If(BlockType::Empty)]);
-                        singleton(Noop, l, c);
+                        signals::default_api(l, c);
                         c.extend([
                             if init { W::GlobalSet(slot) } else { W::Return },
                             W::End,

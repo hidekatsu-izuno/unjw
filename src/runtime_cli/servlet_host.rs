@@ -94,6 +94,7 @@ pub(super) fn serve(
             let listener = super::network::bind_http(addr)
                 .await
                 .context("binding HTTP listener")?;
+            let (spans, exporter) = otlp.map(super::otlp::Endpoint::start).unzip();
             let (deployment, mut binary_runner) = if let Some(routes) = routes {
                 let instance = tokio::task::block_in_place(|| {
                     binary_servlet::Deployment::instantiate(
@@ -106,6 +107,7 @@ pub(super) fn serve(
                         directories,
                         realm,
                         https_redirect,
+                        spans.clone(),
                         cache,
                     )
                 })?;
@@ -126,6 +128,7 @@ pub(super) fn serve(
                         environment,
                         realm,
                         https_redirect,
+                        spans.clone(),
                         cache,
                     )
                     .await?;
@@ -142,7 +145,6 @@ pub(super) fn serve(
                     (Serving::Component(Arc::new(Mutex::new(instance))), None)
                 }
             };
-            let (spans, exporter) = otlp.map(super::otlp::Endpoint::start).unzip();
             let (shutdown, _) = watch::channel(false);
             let mut connections = JoinSet::new();
             let mut drivers = binary_runner.as_ref().map(|runner| {

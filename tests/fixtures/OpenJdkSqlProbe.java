@@ -66,6 +66,7 @@ public class OpenJdkSqlProbe {
             return new SerialBlob(new byte[]{42}).getBytes(1, 1)[0] == 42;
         });
         check(8222249, () -> invalid(() -> Date.valueOf("2019-02-30") != null)
+                && invalid(() -> Date.valueOf("2024-2-31") != null)
                 && invalid(() -> Date.valueOf("2019-04-31") != null)
                 && invalid(() -> Date.valueOf("1900-02-29") != null)
                 && Date.valueOf("2000-2-29").toString().equals("2000-02-29"));

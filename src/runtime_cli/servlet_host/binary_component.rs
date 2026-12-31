@@ -71,6 +71,7 @@ impl Deployment {
         environment: &[(String, String)],
         realm: Realm,
         https_redirect: Option<HttpsRedirect>,
+        telemetry: Option<crate::runtime_cli::otlp::Sender>,
         cache: Option<&aot_cache::Cache>,
     ) -> Result<Self> {
         let engine = engine(false)?;
@@ -113,6 +114,7 @@ impl Deployment {
                 directories,
                 realm,
                 https_redirect,
+                telemetry,
                 cache,
             )
         })?;

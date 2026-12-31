@@ -32,6 +32,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                     "getListeners",
                     "(Ljava/lang/Class;)[Ljava/util/EventListener;",
                 ),
+                ("findColumn", "(Ljava/lang/String;)I"),
                 ("fireTableChanged", CHANGED),
                 ("fireTableCellUpdated", "(II)V"),
                 ("fireTableRowsUpdated", "(II)V"),
@@ -45,13 +46,39 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         }
         TABLE => {
             f.super_class = Some(TABLE_BASE.into());
-            f.declare_field(PRIVATE, "cells", "[Ljava/lang/Object;");
-            for key in ["rows", "columns"] {
-                f.declare_field(PRIVATE, key, "I");
+            for key in ["dataVector", "columnIdentifiers"] {
+                f.declare_field(PROTECTED, key, "Ljava/util/Vector;");
             }
+            for d in [
+                "([Ljava/lang/Object;)Ljava/util/Vector;",
+                "([[Ljava/lang/Object;)Ljava/util/Vector;",
+            ] {
+                f.declare_method(PROTECTED | STATIC | NATIVE, "convertToVector", d);
+            }
+            f.declare_method(PRIVATE | NATIVE, "normalizeRows", "(II)V");
             for (key, desc) in [
+                ("<init>", "(Ljava/util/Vector;I)V"),
+                ("<init>", "(Ljava/util/Vector;Ljava/util/Vector;)V"),
+                ("setDataVector", "(Ljava/util/Vector;Ljava/util/Vector;)V"),
+                ("getDataVector", "()Ljava/util/Vector;"),
+                ("newRowsAdded", CHANGED),
+                ("newDataAvailable", CHANGED),
+                ("rowsRemoved", CHANGED),
+                ("addRow", "(Ljava/util/Vector;)V"),
+                ("insertRow", "(ILjava/util/Vector;)V"),
+                ("addColumn", "(Ljava/lang/Object;Ljava/util/Vector;)V"),
+                ("setColumnIdentifiers", "(Ljava/util/Vector;)V"),
                 ("<init>", "()V"),
                 ("<init>", "(II)V"),
+                ("<init>", "([Ljava/lang/Object;I)V"),
+                ("<init>", "([[Ljava/lang/Object;[Ljava/lang/Object;)V"),
+                (
+                    "setDataVector",
+                    "([[Ljava/lang/Object;[Ljava/lang/Object;)V",
+                ),
+                ("setColumnIdentifiers", "([Ljava/lang/Object;)V"),
+                ("addColumn", "(Ljava/lang/Object;)V"),
+                ("addColumn", "(Ljava/lang/Object;[Ljava/lang/Object;)V"),
                 ("setRowCount", "(I)V"),
                 ("setNumRows", "(I)V"),
                 ("setColumnCount", "(I)V"),
@@ -91,6 +118,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         _ => return false,
     }
     if matches!(name, MODEL | TABLE_BASE) {
+        f.declare_method(access, "getColumnClass", "(I)Ljava/lang/Class;");
         for key in ["addTableModelListener", "removeTableModelListener"] {
             f.declare_method(access, key, "(Ljavax/swing/event/TableModelListener;)V");
         }
@@ -105,6 +133,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         }
     }
     if matches!(name, MODEL | TABLE | TABLE_BASE) {
+        f.declare_method(access, "getColumnName", "(I)Ljava/lang/String;");
         f.declare_method(access, "isCellEditable", "(II)Z");
         f.declare_method(access, "setValueAt", "(Ljava/lang/Object;II)V");
     }

@@ -182,7 +182,7 @@ pub(super) fn bind<R: Read + Seek>(
         }
     } else {
         let level = slot(l, class, m, SUPPORT, "updateLevel", "I")?;
-        let group = slot(l, class, m, SUPPORT, "compoundEdit", GROUP)?;
+        let group = slot(l, class, m, SUPPORT, "compoundEdit", COMPOUND_TYPE)?;
         match key {
             "<init>" => {
                 let arg = m.descriptor != "()V";
@@ -324,7 +324,7 @@ pub(super) fn bind<R: Read + Seek>(
                     c.extend([call!(COMPOUND, "end", "()V"), LocalGet(0)]);
                     field(class, group, 0, &mut c);
                     c.push(call!(SUPPORT, "_postEdit", POST_EDIT));
-                    put!("compoundEdit", GROUP, RefNull(NULL_REF));
+                    put!("compoundEdit", COMPOUND_TYPE, RefNull(NULL_REF));
                     c.push(End);
                 }
             }

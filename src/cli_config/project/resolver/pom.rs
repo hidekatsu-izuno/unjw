@@ -8,13 +8,13 @@ pub(super) struct Model {
     pub(super) dependencies: Vec<(String, Dependency)>,
 }
 
-pub(super) fn child(node: &Node, name: &str) -> Option<Node> {
+pub(in crate::cli_config::project) fn child(node: &Node, name: &str) -> Option<Node> {
     node.get_child_elements()
         .into_iter()
         .find(|n| n.get_name() == name)
 }
 
-pub(super) fn text(node: &Node, name: &str) -> Option<String> {
+pub(in crate::cli_config::project) fn text(node: &Node, name: &str) -> Option<String> {
     child(node, name)?
         .get_content()
         .map(|s| s.trim().to_owned())

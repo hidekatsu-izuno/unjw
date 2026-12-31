@@ -2287,22 +2287,22 @@ mod import_table {
         ZonedFormat => "zoned-format" : [ARRAY_REF, I32, I64, I32, I32, NULLABLE_ARRAY] -> [ARRAY_REF, I32],
         ZonedLocalized => "zoned-localized" : [STRUCT_REF, I32, I32] -> [EXTERN_REF],
         ZonedLocalizedPattern => "zoned-localized-pattern" : [ARRAY_REF, STRUCT_REF, I32, I32] -> [ARRAY_REF],
-        ZonedResumeParse => "zoned-resume-parse" : [ARRAY_REF, EXTERN_REF, EXTERN_REF, I32] -> [EXTERN, NULLABLE_ARRAY, I32, NULLABLE_ARRAY, NULLABLE_ARRAY],
+        ZonedResumeParse => "zoned-resume-parse" : [ARRAY_REF, EXTERN_REF, EXTERN_REF, I32, I64] -> [EXTERN, NULLABLE_ARRAY, I32, NULLABLE_ARRAY, NULLABLE_ARRAY],
         ZonedPatternDecimal => "zoned-pattern-decimal" : [EXTERN, I32, STRUCT_REF, I32, I32, I32, I32, I32] -> [EXTERN_REF],
         ZonedPatternLocale => "zoned-pattern-locale" : [EXTERN, STRUCT_REF] -> [EXTERN],
         ZonedPatternCompile => "zoned-pattern-compile" : [ARRAY_REF, STRUCT_REF, I32] -> [EXTERN, NULLABLE_ARRAY],
         ZonedPatternPreset => "zoned-pattern-preset" : [I32, STRUCT_REF, I32] -> [EXTERN_REF],
         ZonedPatternLayout => "zoned-pattern-layout-v1" : [I64, I64, I64, STRUCT_REF, I32] -> [EXTERN_REF],
         ZonedBuilderNew => "zoned-builder-new" : [] -> [EXTERN_REF],
-        ZonedDescription => "zoned-description" : [ARRAY_REF, I32, EXTERN] -> [ARRAY_REF],
+        ZonedDescription => "zoned-description" : [ARRAY_REF, I32, EXTERN, EXTERN] -> [ARRAY_REF, I32, EXTERN],
         ZonedResolverFields => "zoned-resolver-fields" : [I32, EXTERN, STRUCT_REF, I32, I64] -> [EXTERN_REF],
-        ZonedParsePosition => "zoned-parse-position" : [ARRAY_REF, I32, EXTERN, I32, NULLABLE_ARRAY, I32, STRUCT_REF, I32, I32] -> [EXTERN, NULLABLE_ARRAY, I32],
-        ZonedBuilderDirective => "zoned-builder-directive" : [EXTERN_REF, I32, I32, I32, I32, I64, NULLABLE_ARRAY, NULLABLE_ARRAY, ARRAY_REF] -> [NULLABLE_ARRAY],
+        ZonedParsePosition => "zoned-parse-position" : [ARRAY_REF, I32, EXTERN, I32, NULLABLE_ARRAY, I32, STRUCT_REF, I32, I32, EXTERN, I64] -> [EXTERN, NULLABLE_ARRAY, I32, I32],
+        ZonedBuilderDirective => "zoned-builder-directive" : [EXTERN_REF, I32, I32, I32, I32, I64, NULLABLE_ARRAY, NULLABLE_ARRAY, ARRAY_REF] -> [NULLABLE_ARRAY, I32],
         ZonedSkeleton => "zoned-skeleton" : [ARRAY_REF, STRUCT_REF, I32] -> [ARRAY_REF, I32],
         ZonedBuilderOptional => "zoned-builder-optional" : [EXTERN_REF, I32] -> [I32],
         ZonedBuilderCase => "zoned-builder-case" : [EXTERN_REF, I32] -> [],
         ZonedBuilderAppend => "zoned-builder-append" : [EXTERN_REF, ARRAY_REF, I32] -> [NULLABLE_ARRAY],
-        ZonedBuilderCompose => "zoned-builder-compose" : [EXTERN_REF, EXTERN, I32] -> [],
+        ZonedBuilderCompose => "zoned-builder-compose" : [EXTERN_REF, EXTERN, I32, I32] -> [],
         ZonedLookupNew => "zoned-lookup-new" : [] -> [EXTERN_REF],
         ZonedLookupPut => "zoned-lookup-put" : [EXTERN_REF, I32, I64, NULLABLE_ARRAY] -> [],
         ZonedBuilderLookup => "zoned-builder-lookup" : [EXTERN_REF, I32, EXTERN_REF] -> [I32],
@@ -2311,7 +2311,7 @@ mod import_table {
         ZonedParsedInfo => "zoned-parsed-info" : [EXTERN_REF, I32] -> [I32],
         ZonedBuilderOffset => "zoned-builder-offset" : [EXTERN_REF] -> [],
         ZonedBuilderFinish => "zoned-builder-finish" : [EXTERN_REF, STRUCT_REF, I32] -> [EXTERN_REF],
-        ZonedPatternParse => "zoned-pattern-parse" : [ARRAY_REF, I32, EXTERN, I32, NULLABLE_ARRAY, I32] -> [I64, I32, I32, I32, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY],
+        ZonedPatternParse => "zoned-pattern-parse" : [ARRAY_REF, I32, EXTERN, I32, NULLABLE_ARRAY, I32, EXTERN, I64] -> [I64, I32, I32, I32, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, EXTERN],
         ZonedTemporalParse => "zoned-temporal-parse" : [ARRAY_REF, I32, EXTERN, I32, NULLABLE_ARRAY, I32] -> [EXTERN, NULLABLE_ARRAY, I32, NULLABLE_ARRAY, NULLABLE_ARRAY],
         ZonedTemporalFieldValue => "zoned-temporal-field-value" : [EXTERN_REF, I32, I32] -> [I64, I32],
         ZonedTemporalParts => "zoned-temporal-parts" : [EXTERN_REF] -> [I64, I32, I32, I32],
@@ -2407,7 +2407,7 @@ mod import_table {
         MessageRenderAttributed => "message-render-attributed" : [EXTERN_REF, ARRAY_REF, I32, I32, I64, NULLABLE_STRUCT, I32, EXTERN_REF, I32] -> [NULLABLE_ARRAY],
         FormatMerge => "format-merge" : [EXTERN_REF, EXTERN_REF, I32] -> [],
         DecimalFields => "decimal-fields" : [EXTERN_REF, EXTERN_REF, ARRAY_REF, EXTERN, I64, I32, I32, EXTERN] -> [NULLABLE_ARRAY, I32, I32],
-        DateFields => "date-fields" : [EXTERN_REF, ARRAY_REF, I64, I32, EXTERN_REF, EXTERN] -> [ARRAY_REF, I32, I32],
+        DateFields => "date-fields" : [EXTERN_REF, ARRAY_REF, I64, I32, EXTERN_REF, EXTERN] -> [ARRAY_REF, I32, I32, NULLABLE_ARRAY],
         MessageStep => "message-step" : [EXTERN_REF, ARRAY_REF, I32] -> [I32, I32, NULLABLE_ARRAY],
         ListCustom => "list-custom" : [ARRAY_REF] -> [EXTERN],
         ListCreate => "list-create" : [STRUCT_REF, I32, I32] -> [EXTERN_REF],
@@ -3602,6 +3602,8 @@ mod import_table {
         RuntimeManagementMetric => "runtime-management-metric" : [I32] -> [I64],
         RuntimeManagementName => "runtime-management-name" : [ARRAY_REF] -> [ARRAY_REF],
         RuntimeInputArguments => "runtime-input-arguments" : [ARRAY_REF, ARRAY_REF, STRUCT_REF] -> [ARRAY_REF],
+        TelemetryEnabled => "telemetry-enabled" : [] -> [I32],
+        TelemetryLog => "telemetry-log" : [STRUCT_REF, Ref(RefType::FUNCREF)] -> [I32],
         JmxPermission => "jmx-permission" : [I32, ARRAY_REF, ARRAY_REF, I32] -> [ARRAY_REF, I32],
         JmxRestoreUrl => "jmx-restore-url" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32, NULLABLE_ARRAY] -> [I32, ARRAY_REF],
         JmxServiceUrl => "jmx-service-url" : [ARRAY_REF, NULLABLE_ARRAY, I32, NULLABLE_ARRAY] -> [ARRAY_REF, ARRAY_REF, ARRAY_REF, ARRAY_REF, I32],
@@ -3724,17 +3726,29 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingPosition => "swing-position" : [I32, I32, I32] -> [I32],
         #[cfg(feature = "swing")]
-        SwingLines => "swing-lines" : [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32, I32] -> [ARRAY_REF, ARRAY_REF],
+        SwingLines => "swing-lines" : [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32, I32] -> [ARRAY_REF, ARRAY_REF, I32, I32, I32],
         #[cfg(feature = "swing")]
         SwingParagraph => "swing-paragraph" : [ARRAY_REF, I32] -> [I32],
         #[cfg(feature = "swing")]
-        SwingHistory => "swing-history" : [ARRAY_REF, I32, I32, NULLABLE_ARRAY, I32] -> [ARRAY_REF, I32, ARRAY_REF],
+        SwingColumn => "swing-column" : [I32, I32, I32, I32, I32, I32] -> [I32, I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingNumericFilter => "swing-numeric-filter" : [ARRAY_REF, ARRAY_REF] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingSortStep => "swing-sort-step" : [ARRAY_REF, ARRAY_REF, I32, I32, I32, I32, I32] -> [I32, I32, I32, I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingHistory => "swing-history" : [I32, I32, I32] -> [I32, I32],
         #[cfg(feature = "swing")]
         SwingCaret => "swing-caret" : [I32, I32, I32, I32, I32, I32] -> [I32, I32, I32, I32, I32],
         #[cfg(feature = "swing")]
         SwingText => "swing-text" : [ARRAY_REF, I32, I32, I32, NULLABLE_ARRAY, I32] -> [ARRAY_REF, I32, I32],
         #[cfg(feature = "swing")]
         SwingTree => "swing-tree" : [I32, I32, I32, I32, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingTreeSelection => "swing-tree-selection" : [ARRAY_REF, ARRAY_REF, NULLABLE_ARRAY, ARRAY_REF, I32, I32, I32, I32] -> [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32],
+        #[cfg(feature = "swing")]
+        SwingVisibleRows => "swing-visible-rows" : [ARRAY_REF] -> [NULLABLE_ARRAY],
+        #[cfg(feature = "swing")]
+        SwingColumnName => "swing-column-name" : [ARRAY_REF, I32] -> [ARRAY_REF],
         #[cfg(feature = "swing")]
         SwingTable => "swing-table" : [ARRAY_REF, I32, I32, I32, I32, I32, I32, NULLABLE_ARRAY] -> [ARRAY_REF, I32, I32, I32, I32, I32],
         RmiMethodHash => "rmi-method-hash" : [ARRAY_REF] -> [I64],
@@ -4695,8 +4709,8 @@ mod tests {
     fn import_table_names_are_unique_and_signatures_valid() {
         let optional = 5 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
-            + 16 * usize::from(cfg!(feature = "swing"));
-        assert_eq!(Import::ALL.len(), 1714 + optional);
+            + 22 * usize::from(cfg!(feature = "swing"));
+        assert_eq!(Import::ALL.len(), 1716 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {
             let name = import.name();

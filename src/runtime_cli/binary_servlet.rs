@@ -387,6 +387,7 @@ impl Deployment {
         directories: &[(PathBuf, String)],
         realm: super::servlet_realm::Realm,
         https_redirect: Option<super::servlet_transport::HttpsRedirect>,
+        telemetry: Option<super::otlp::Sender>,
         cache: Option<&super::aot_cache::Cache>,
     ) -> Result<Self> {
         let engine = super::archive_engine(
@@ -401,7 +402,7 @@ impl Deployment {
             && module.get_export(abi::SERVLET_ISOLATED).is_some();
         #[allow(unused_mut)]
         let mut owner = Self::from_module(module.clone(), compilation, bytes, libraries,
-            metadata, context_path, max_locales, environment, directories, realm, https_redirect, cache, false)?;
+            metadata, context_path, max_locales, environment, directories, realm, https_redirect, telemetry.clone(), cache, false)?;
         #[cfg(feature = "compiler")]
         if eligible && owner.thread_tick.is_none() && owner.future_tick.is_none()
             && owner.expire_session.is_none()
@@ -414,7 +415,7 @@ impl Deployment {
             owner.isolated.create = Some(Box::new(move |local| {
                 Self::from_module(module.clone(), std::time::Duration::ZERO, &bytes,
                     Default::default(), &metadata, &context, max_locales, &environment,
-                    &[], Default::default(), None, cache.as_ref(), local)
+                    &[], Default::default(), None, telemetry.clone(), cache.as_ref(), local)
             }));
         }
         Ok(owner)
@@ -432,6 +433,7 @@ impl Deployment {
         directories: &[(PathBuf, String)],
         realm: super::servlet_realm::Realm,
         https_redirect: Option<super::servlet_transport::HttpsRedirect>,
+        telemetry: Option<super::otlp::Sender>,
         cache: Option<&super::aot_cache::Cache>,
         local: bool,
     ) -> Result<Self> {
@@ -454,8 +456,10 @@ impl Deployment {
         let temporary = super::servlet_host::ServletDirectory::mount(&mut wasi)?;
         super::preopen_directories(&mut wasi, directories)?;
         let mounts = super::unix_filesystem::mounts(&mut wasi.build_p1())?;
+        let mut archive = archive::Runtime::new(&[], environment, mounts, cache);
+        archive.telemetry = telemetry;
         let (host, tomcat) = Host::prepare(
-            archive::Runtime::new(&[], environment, mounts, cache),
+            archive,
             &module,
             bytes,
             metadata,

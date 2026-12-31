@@ -26,6 +26,9 @@ pub(crate) const PASSWORD: &str = "javax/swing/JPasswordField";
 pub(crate) const POSITION: &str = "javax/swing/text/Position";
 pub(crate) const MARK: &str = "javax/swing/text/UnjwPosition";
 pub(crate) const REV: &str = "javax/swing/text/UnjwRevision";
+pub(crate) const ELEMENT_CHANGE: &str = "javax/swing/event/DocumentEvent$ElementChange";
+pub(crate) const LINE_CHANGE: &str = "javax/swing/text/UnjwLineChange";
+pub(crate) const ELEMENT_ARRAY: &str = "[Ljavax/swing/text/Element;";
 pub(crate) const ELEMENT: &str = "javax/swing/text/Element";
 pub(crate) const ABSTRACT_ELEMENT: &str = "javax/swing/text/AbstractDocument$AbstractElement";
 pub(crate) const BRANCH: &str = "javax/swing/text/AbstractDocument$BranchElement";
@@ -39,6 +42,7 @@ pub(crate) fn binding(name: &str) -> bool {
     matches!(
         name,
         BASE_DOC
+            | LINE_CHANGE
             | MARK
             | ABSTRACT_ELEMENT
             | BRANCH
@@ -57,7 +61,12 @@ pub(crate) fn binding(name: &str) -> bool {
 pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
     let a = if matches!(
         name,
-        DOC | POSITION | ELEMENT | DOC_LISTENER | DOC_EVENT | "javax/swing/text/AttributeSet"
+        DOC | ELEMENT_CHANGE
+            | POSITION
+            | ELEMENT
+            | DOC_LISTENER
+            | DOC_EVENT
+            | "javax/swing/text/AttributeSet"
     ) {
         f.access |= ABSTRACT | INTERFACE;
         PUBLIC | ABSTRACT
@@ -81,11 +90,34 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(STATIC | NATIVE, "<clinit>", "()V");
             f.declare_method(a, "toString", "()Ljava/lang/String;");
         }
+        ELEMENT_CHANGE | LINE_CHANGE => {
+            if name == LINE_CHANGE {
+                f.interfaces.push(ELEMENT_CHANGE.into());
+                f.access = FINAL;
+            }
+            for (field, ty, key) in [
+                ("element", "Ljavax/swing/text/Element;", "getElement"),
+                ("index", "I", "getIndex"),
+                ("removed", ELEMENT_ARRAY, "getChildrenRemoved"),
+                ("added", ELEMENT_ARRAY, "getChildrenAdded"),
+            ] {
+                if name == LINE_CHANGE {
+                    f.declare_field(0, field, ty);
+                }
+                f.declare_method(a, key, &format!("(){ty}"));
+            }
+        }
         DOC_EVENT | EVENT_IMPL => {
+            f.declare_method(
+                a,
+                "getChange",
+                "(Ljavax/swing/text/Element;)Ljavax/swing/event/DocumentEvent$ElementChange;",
+            );
             if name == EVENT_IMPL {
                 f.super_class = Some(undo::COMPOUND.into());
                 f.interfaces.push(DOC_EVENT.into());
                 f.declare_field(0, "change", "[C");
+                f.declare_field(0, "lines", OBJ);
                 for k in ["undo", "redo"] {
                     f.declare_method(a, k, "()V");
                 }

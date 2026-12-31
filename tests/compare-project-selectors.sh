@@ -22,9 +22,9 @@ for module in peer tool test api; do
 done
 # The blocked artifact is deliberately missing, including its POM.
 echo '{"build":{"repositories":["repo"]}}' >unjw.config.json
-"$cli" install --offline demo:blocked:exclude
-"$cli" install --offline demo:api:latest
-"$cli" install --offline --peer demo:peer:latest
+"$cli" add --offline demo:blocked:exclude
+"$cli" add --offline demo:api:latest
+"$cli" add --offline --peer demo:peer:latest
 python3 - <<'PY'
 import json
 p='unjw.config.json'
@@ -69,7 +69,7 @@ PY
 "$cli" outdated --offline | grep 'No updates found'
 mv repo/demo/api/maven-metadata.xml metadata
 "$cli" install --offline --locked
-if "$cli" uninstall --offline demo:blocked >out 2>err; then exit 1; fi
+if "$cli" remove --offline demo:blocked >out 2>err; then exit 1; fi
 grep -q 'demo:blocked' err
 cmp original unjw.config.json
 echo 'PASS latest pins, updates and global exclusions'

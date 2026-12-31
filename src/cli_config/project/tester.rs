@@ -21,9 +21,9 @@ Compile src/main/java and src/test/java into two JARs, convert the test archive
 into a single Wasm module with AOT caching, and invoke the test launcher's main.
 Defaults to org.junit.platform.console.ConsoleLauncher with 'execute --scan-classpath'
 when no arguments are provided after --.
-Use --launcher CLASS (or set it in the \"test\" array of unjw.config.json) to choose another runner.";
+Use --launcher CLASS (or set it in test.args of unjw.config.json) to choose another runner.";
 
-pub(crate) fn test(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
+pub(crate) fn test(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<ExitCode, String> {
     let mut args = args.peekable();
     let mut config_file = None;
     let mut offline = false;
@@ -106,7 +106,7 @@ pub(crate) fn test(args: impl Iterator<Item = OsString>) -> Result<ExitCode, Str
         offline,
         cli_launcher,
         cli_run_args,
-        overrides,
+        use_defaults.then_some(overrides),
         launcher_args,
     )
     .map_err(|e| format!("{}: {e:#}", file.display()))
@@ -114,11 +114,11 @@ pub(crate) fn test(args: impl Iterator<Item = OsString>) -> Result<ExitCode, Str
 
 fn execute(
     file: &Path,
-    locked: bool,
-    offline: bool,
+    mut locked: bool,
+    mut offline: bool,
     cli_launcher: Option<String>,
     cli_run_args: Vec<OsString>,
-    overrides: HashSet<(&'static str, String)>,
+    overrides: Option<HashSet<(&'static str, String)>>,
     launcher_args: Vec<OsString>,
 ) -> Result<ExitCode> {
     let config_abs = env::current_dir()?.join(file);
@@ -131,11 +131,19 @@ fn execute(
     ensure!(component(&project.name), "invalid project name");
 
     // Expand config defaults for test options, splitting out --launcher.
-    let config_test = defaults("test", cfg.test, &overrides).map_err(anyhow::Error::msg)?;
+    let config_test = if let Some(overrides) = overrides {
+        defaults("test", cfg.test, &overrides).map_err(anyhow::Error::msg)?
+    } else {
+        Vec::new()
+    };
     let mut config_launcher = None;
     let mut run_args = Vec::new();
     for (arg, value) in test_options(&config_test) {
-        if arg == "--launcher" || arg.starts_with("--launcher=") {
+        if arg == "--offline" {
+            offline = true;
+        } else if arg == "--locked" {
+            locked = true;
+        } else if arg == "--launcher" || arg.starts_with("--launcher=") {
             let launcher = arg
                 .strip_prefix("--launcher=")
                 .or_else(|| value.and_then(OsStr::to_str))
@@ -222,6 +230,7 @@ fn execute(
         )?
     } else {
         resolver::Paths {
+            direct: Default::default(),
             compile: main_deps.compile.clone(),
             runtime: main_deps.runtime.clone(),
         }
@@ -272,6 +281,11 @@ fn execute(
     }
     let main_lib_entries =
         builder::stage_runtime_libs(&main_deps.runtime, &out.join("lib"), "lib")?;
+    super::record(
+        &out,
+        &project.name,
+        main_lib_entries.iter().map(|entry| out.join(entry)),
+    )?;
     builder::write_manifest_classpath(&mut main_manifest, &main_lib_entries)?;
     drop(main_manifest);
 
@@ -285,6 +299,7 @@ fn execute(
         &root.join("src/main/resources"),
     )?;
     fs::rename(staged_main, &main_jar)?;
+    super::record(&out, &project.name, [main_jar.clone()])?;
 
     // 2. Compile src/test/java -> build/<name>-test.jar
     let mut test_compile_cp = Vec::with_capacity(1 + test_deps.compile.len());
@@ -338,6 +353,11 @@ fn execute(
         builder::stage_runtime_libs(&extra_test_runtime, &out.join("test-lib"), "test-lib")?;
     let mut test_cp_entries = Vec::with_capacity(1 + extra_test_entries.len());
     test_cp_entries.push(format!("{}.jar", project.name));
+    super::record(
+        &out,
+        &project.name,
+        extra_test_entries.iter().map(|entry| out.join(entry)),
+    )?;
     test_cp_entries.extend(extra_test_entries);
 
     let test_manifest_path = test_work.join("manifest");
@@ -357,6 +377,7 @@ fn execute(
         &root.join("src/test/resources"),
     )?;
     fs::rename(staged_test, &test_jar)?;
+    super::record(&out, &project.name, [test_jar.clone()])?;
 
     // 3. Convert test JAR (+ main JAR + dependencies via manifest Class-Path) into a single Wasm.
     let test_wasm = out.join(format!("{}-test.wasm", project.name));
@@ -378,8 +399,13 @@ fn execute(
             OsString::from("--"),
             test_jar.clone().into_os_string(),
         ]);
-        let status = crate::compile_archive("wasm", compile_args.into_iter(), &[])
-            .map_err(anyhow::Error::msg)?;
+        let status = crate::compile_archive(
+            "wasm",
+            compile_args.into_iter(),
+            &[],
+            Some((&out, &project.name)),
+        )
+        .map_err(anyhow::Error::msg)?;
         ensure!(status == ExitCode::SUCCESS, "test Wasm compilation failed");
         save_test_wasm_stamp(&wasm_stamp, &test_wasm, &wasm_key)?;
     }

@@ -90,7 +90,7 @@ done
 javac -Xlint:-options --release "$release" -processorpath repo/probe/tools/1/tools-1.jar -processor probe.Check \
     -classpath repo/probe/lib/1/lib-1.jar -d reference src/main/java/app/Outer.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release"]},
  "dependencies":{"probe:lib":{"version":"1"}},
  "processors":["probe.Check"],"buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}

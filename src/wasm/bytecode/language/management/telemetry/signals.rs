@@ -1,6 +1,8 @@
 //! OpenTelemetry Java 1.68.0 metrics and logs. No-op handles are shared
 //! by type and never retain measurement values, callbacks or log records.
 use super::*;
+mod logs;
+pub(super) use logs::default_api;
 use crate::{java::classfile::MethodRef, wasm::bytecode::enums};
 
 pub(in crate::wasm::bytecode) const SEVERITY: Builtin = builtin(Severity);
@@ -48,7 +50,7 @@ macro_rules! signal_types {
             }
         }
         pub(in crate::wasm::bytecode) fn classes()->impl Iterator<Item=Class> {
-            [Severity].into_iter().chain([$($(Kind::$k,)+)+].into_iter().flat_map(|k|[Signal(k),Disabled(k)]))
+            [Severity, LogAttribute, LogVisitor].into_iter().chain([$($(Kind::$k,)+)+].into_iter().flat_map(|k|[Signal(k),Disabled(k)]))
         }
     };
 }
@@ -113,6 +115,7 @@ impl Kind {
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Op {
     Abstract,
+    Log(logs::Action),
     Handle(Kind),
     Provider(Kind),
     Chain,
@@ -346,6 +349,13 @@ const LOG_CONTEXT: &str =
 fn entries(class: Class) -> &'static [MethodSpec] {
     match class {
         Signal(k) | Disabled(k) => methods(k),
+        LogAttribute => &[("readValue", logs::READ, Static, Op::Log(logs::Action::Read))],
+        LogVisitor => &[(
+            "accept",
+            "(Ljava/lang/Object;Ljava/lang/Object;)V",
+            Required,
+            Op::Log(logs::Action::Visit),
+        )],
         Global => &[
             (
                 "getMeterProvider",
@@ -419,6 +429,9 @@ pub(super) fn signatures(class: Class) -> impl Iterator<Item = (&'static str, &'
 
 pub(super) fn lookup(class: Class, name: &str, desc: &str) -> Option<Op> {
     let (_, _, mode, op) = declared(class).find(|(n, d, _, _)| *n == name && *d == desc)?;
+    if let Some(action) = logs::lookup(class, name, desc) {
+        return Some(Op::Log(action));
+    }
     Some(match (class, mode, name) {
         (Signal(_), Required, _) => Op::Abstract,
         (Signal(Logger), Default, "isEnabled") if desc != LOG_CONTEXT => Op::LogEnabled,
@@ -432,7 +445,8 @@ impl Op {
     pub(super) fn flags(self) -> u16 {
         match self {
             Self::Abstract => ABSTRACT,
-            Self::Provider(_)
+            Self::Log(logs::Action::Read)
+            | Self::Provider(_)
             | Self::GlobalMeterProvider
             | Self::MeterLookup(true, _)
             | Self::Values
@@ -448,6 +462,7 @@ impl Op {
         c: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
         match self {
+            Self::Log(action) => return action.emit(class, l, c),
             Self::Abstract => c.push(W::Unreachable),
             Self::Handle(k) | Self::Provider(k) => singleton(Disabled(k), l, c),
             Self::Chain => c.push(W::LocalGet(0)),

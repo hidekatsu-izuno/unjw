@@ -34,9 +34,9 @@ if [[ ${1:-} == --launch ]]; then
     "$cli" run -Djava.awt.headless=false "$work/main-cli.wasm" -- argument > "$work/actual"
     printf 'headless argument\nno screen\n' > "$work/expected"
     diff -u "$work/expected" "$work/actual"
-    echo '{"wasm":["--web","--main-class=demo.BrowserMain"]}' > "$work/config.json"
-    "$cli" wasm --config "$work/config.json" "$work/sample.jar" -o "$work/explicit.wasm"
-    "$cli" wasm --config "$work/config.json" --applet-class=demo.BrowserApplet "$work/sample.jar" -o "$work/applet.wasm"
+    echo '{"wasm": {"args": ["--web","--main-class=demo.BrowserMain"]}}' > "$work/config.json"
+    "$cli" wasm -- --config "$work/config.json" "$work/sample.jar" -o "$work/explicit.wasm"
+    "$cli" wasm -- --config "$work/config.json" --applet-class=demo.BrowserApplet "$work/sample.jar" -o "$work/applet.wasm"
     python3 tests/fixtures/serve_browser.py "$cli" "$work" main applet
     exit 0
 fi
@@ -65,8 +65,8 @@ if [[ ${1:-} != --widgets ]]; then
     "$cli" wasm --web --main-class=demo.BrowserControls "$work/sample.jar" -o "$work/controls.wasm"
     "$cli" wasm --web --main-class=demo.BrowserCards "$work/sample.jar" -o "$work/cards.wasm"
     "$cli" wasm --web --main-class=demo.BrowserDirection "$work/sample.jar" -o "$work/direction.wasm"
-    echo '{"wasm":["--web","--main-class=demo.BrowserSession"]}' > "$work/config.json"
-    "$cli" wasm --config "$work/config.json" "$work/sample.jar" -o "$work/session.wasm"
+    echo '{"wasm": {"args": ["--web","--main-class=demo.BrowserSession"]}}' > "$work/config.json"
+    "$cli" wasm -- --config "$work/config.json" "$work/sample.jar" -o "$work/session.wasm"
     "$cli" wasm --web --main-class=demo.BrowserCounter "$work/sample.jar" -o "$work/counter.wasm"
     "$cli" wasm --web --applet-class=demo.BrowserCounterApplet "$work/sample.jar" -o "$work/counterApplet.wasm"
     "$cli" wasm --web --main-class=demo.BrowserMenus "$work/sample.jar" -o "$work/menus.wasm"
@@ -98,8 +98,8 @@ if [[ ${1:-} != --widgets ]]; then
     fi
     exit 0
 fi
-echo '{"wasm":["--web","--main-class=demo.BrowserMain"]}' > "$work/config.json"
-"$cli" wasm --config "$work/config.json" --applet-class=demo.BrowserApplet "$work/sample.jar" -o "$work/override.wasm"
+echo '{"wasm": {"args": ["--web","--main-class=demo.BrowserMain"]}}' > "$work/config.json"
+"$cli" wasm -- --config "$work/config.json" --applet-class=demo.BrowserApplet "$work/sample.jar" -o "$work/override.wasm"
 "$cli" wasm --web --main-class=demo.BrowserControls "$work/sample.jar" -o "$work/controls.wasm"
 "$cli" wasm --web --main-class=demo.BrowserMenus "$work/sample.jar" -o "$work/menus.wasm"
 "$cli" wasm --web --main-class=demo.BrowserFrames "$work/sample.jar" -o "$work/frames.wasm"

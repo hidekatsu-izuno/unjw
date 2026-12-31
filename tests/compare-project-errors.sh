@@ -62,7 +62,7 @@ grep -q 'expected failure' diagnostics
 grep -q 'error at type' diagnostics
 grep -q 'error without element' diagnostics
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release","-Aflag","-Akey=a=b"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release","-Aflag","-Akey=a=b"]},
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}

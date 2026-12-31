@@ -41,6 +41,7 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
         #[cfg(feature = "remote-rmi")]
         |l, r, _, _| rmi::remote(l, r),
         |l, _, _, _| rmi::link(l),
+        |l, r, _, _| super::telemetry::link(l, r),
         |l, _, _, _| trace::link(l),
         |l, _, _, _| baggage::link(l),
         |l, r, _, _| memory::link(l, r),

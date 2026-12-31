@@ -1,10 +1,61 @@
-//! Guest tables use a flat array of GC references. Keep references in the
-//! caller's store and copy them directly between arrays during a reshape.
+//! Keep guest references in the caller store while remapping rows and text.
 use super::*;
+mod tree_selection;
 use unjw_swing::{TableChange, TableEdit, TableModelEvent};
 use wasmtime::{ArrayRef, ArrayRefPre, Caller, Rooted, Val};
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    tree_selection::link(linker)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingColumnName.name(),
+        column_name::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSortStep.name(),
+        |mut caller: Caller<'_, T>,
+         view: Rooted<ArrayRef>,
+         inverse: Rooted<ArrayRef>,
+         width: i32,
+         dest: i32,
+         left: i32,
+         right: i32,
+         comparison: i32|
+         -> Result<(i32, i32, i32, i32, i32, i32)> {
+            let n = view.len(&caller)? as usize;
+            let total = inverse.len(&caller)? as usize;
+            if n > total
+                || total > i32::MAX as usize
+                || [width, dest, left, right].iter().any(|&i| i as usize > n)
+                || (width != 0 && !(width as usize).is_power_of_two())
+            {
+                wasmtime::bail!("invalid Swing row sort cursor");
+            }
+            let mut rows = GuestRows {
+                caller: &mut caller,
+                arrays: [view, inverse],
+                lengths: [n, total],
+            };
+            let mut cursor = unjw_swing::MergeCursor {
+                width: width as usize,
+                dest: dest as usize,
+                left: left as usize,
+                right: right as usize,
+            };
+            Ok(match cursor.advance(&mut rows, comparison)? {
+                Some((a, b)) => (
+                    cursor.width as i32,
+                    cursor.dest as i32,
+                    cursor.left as i32,
+                    cursor.right as i32,
+                    a,
+                    b,
+                ),
+                None => (0, 0, 0, 0, -1, -1),
+            })
+        },
+    )?;
     linker.func_wrap(
         abi::MODULE,
         Import::SwingPosition.name(),
@@ -19,7 +70,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          old: Rooted<ArrayRef>,
          offset: i32,
          inserted: i32|
-         -> Result<(Rooted<ArrayRef>, Rooted<ArrayRef>)> {
+         -> Result<(Rooted<ArrayRef>, Rooted<ArrayRef>, i32, i32, i32)> {
             let doc =
                 unjw_swing::PlainDocument::from_units(super::http::units(&mut caller, &data)?);
             let edges: Vec<_> = doc.element_boundaries().collect();
@@ -31,7 +82,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let values: Vec<_> = edges.into_iter().map(Val::I32).collect();
             let bounds = ArrayRef::new_fixed(&mut caller, &pre, &values)?;
             if changed.is_empty() {
-                return Ok((bounds, old));
+                return Ok((bounds, old, 0, 0, 0));
             }
             let ty = old.ty(&caller)?;
             let pre = ArrayRefPre::new(&mut caller, ty);
@@ -47,7 +98,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 child.ensure_rooted(&mut scope)?;
                 children.set(&mut scope, i as u32, child)?;
             }
-            Ok((bounds, children))
+            let removed = previous - (n - changed.len());
+            Ok((
+                bounds,
+                children,
+                changed.start as i32,
+                removed as i32,
+                changed.len() as i32,
+            ))
         },
     )?;
     linker.func_wrap(
@@ -64,41 +122,29 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     )?;
     linker.func_wrap(
         abi::MODULE,
-        Import::SwingHistory.name(),
+        Import::SwingColumn.name(),
+        unjw_swing::update_column,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingNumericFilter.name(),
         |mut caller: Caller<'_, T>,
-         old: Rooted<ArrayRef>,
-         cursor: i32,
-         limit: i32,
-         addition: Option<Rooted<ArrayRef>>,
-         discard: i32|
-         -> Result<(Rooted<ArrayRef>, i32, Rooted<ArrayRef>)> {
-            let size = old.len(&caller)? as usize;
-            let (keep, index, dead) = unjw_swing::history_transition(
-                size,
-                cursor as usize,
-                limit,
-                addition.is_some(),
-                discard != 0,
-            );
-            let ty = old.ty(&caller)?;
-            let pre = ArrayRefPre::new(&mut caller, ty);
-            let mut copy = |indices: Vec<usize>| -> Result<Rooted<ArrayRef>> {
-                let dst =
-                    ArrayRef::new(&mut caller, &pre, &Val::AnyRef(None), indices.len() as u32)?;
-                for (i, src) in indices.into_iter().enumerate() {
-                    let mut scope = wasmtime::RootScope::new(&mut caller);
-                    let mut edit = if src == size {
-                        addition.as_ref().unwrap().get(&mut scope, 0)?
-                    } else {
-                        old.get(&mut scope, src as u32)?
-                    };
-                    edit.ensure_rooted(&mut scope)?;
-                    dst.set(&mut scope, i as u32, edit)?;
-                }
-                Ok(dst)
-            };
-            Ok((copy(keep)?, index as i32, copy(dead)?))
+         left: Rooted<ArrayRef>,
+         right: Rooted<ArrayRef>|
+         -> Result<i32> {
+            use super::http::units;
+            let a = String::from_utf16_lossy(&units(&mut caller, &left)?);
+            let b = String::from_utf16_lossy(&units(&mut caller, &right)?);
+            match unjw_swing::compare_filter_numbers(&a, &b) {
+                Some(result) => Ok(result as i32),
+                None => wasmtime::bail!("invalid numeric row filter value"),
+            }
         },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingHistory.name(),
+        unjw_swing::history_window,
     )?;
     linker.func_wrap(
         abi::MODULE,
@@ -282,6 +328,13 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     let mut val = if let Some(src) = change.source(row, col) {
                         cells.get(&mut scope, src as u32)?
                     } else if let Some(input) = &insert
+                        && op == TableEdit::AddColumn as i32
+                        && col == cols
+                        && (row as u32) < supplied
+                    {
+                        input.get(&mut scope, row as u32)?
+                    } else if let Some(input) = &insert
+                        && op == TableEdit::Insert as i32
                         && row == a
                         && (col as u32) < supplied
                     {
@@ -382,4 +435,44 @@ fn size<T: 'static>(
         spans.set(&mut caller, i as u32, Val::I32(p.span))?;
     }
     Ok((0, 0, 0, 0., 0))
+}
+
+struct GuestRows<'a, 'b, T: 'static> {
+    caller: &'a mut Caller<'b, T>,
+    arrays: [Rooted<ArrayRef>; 2],
+    lengths: [usize; 2],
+}
+impl<T: 'static> unjw_swing::RowBuffers for GuestRows<'_, '_, T> {
+    type Error = wasmtime::Error;
+    fn len(&self, scratch: bool) -> usize {
+        self.lengths[usize::from(scratch)]
+    }
+    fn read(&mut self, scratch: bool, i: usize) -> Result<i32> {
+        let Val::I32(x) = self.arrays[usize::from(scratch)].get(&mut *self.caller, i as u32)?
+        else {
+            wasmtime::bail!("invalid Swing row")
+        };
+        Ok(x)
+    }
+    fn write(&mut self, scratch: bool, i: usize, x: i32) -> Result<()> {
+        self.arrays[usize::from(scratch)].set(&mut *self.caller, i as u32, Val::I32(x))?;
+        Ok(())
+    }
+}
+
+fn column_name<T: 'static>(
+    mut caller: Caller<'_, T>,
+    sample: Rooted<ArrayRef>,
+    index: i32,
+) -> Result<Rooted<ArrayRef>> {
+    let name = usize::try_from(index)
+        .map(unjw_swing::default_column_name)
+        .unwrap_or_default();
+    let values: Vec<_> = name
+        .encode_utf16()
+        .map(|x| Val::I32(i32::from(x)))
+        .collect();
+    let ty = sample.ty(&caller)?;
+    let pre = ArrayRefPre::new(&mut caller, ty);
+    Ok(ArrayRef::new_fixed(&mut caller, &pre, &values)?)
 }

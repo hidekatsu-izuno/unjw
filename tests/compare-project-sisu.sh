@@ -37,7 +37,7 @@ for release in "$@"; do
         -processor "$processor" -d "reference/$release" src/main/java/app/Service.java
     grep -Fx 'app.Service$Nested' "reference/$release/$index"
     cat >unjw.config.json <<JSON
-{"project":{"name":"service$release"},"compile":["--release","$release"],
+{"project":{"name":"service$release"},"compile": {"args": ["--release","$release"]},
  "dependencies":{"javax.inject:javax.inject":"1"},
  "processors":["$processor"],
   "buildDependencies":{"org.eclipse.sisu:org.eclipse.sisu.inject":{"version":"0.3.5"}},

@@ -40,6 +40,21 @@ pub(super) fn record<R: Read + Seek>(
         ]);
     }
     c.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+    record_object(class, temp, compose, 1, l, c)?;
+    c.push(W::End);
+    Ok(())
+}
+
+// Reduced base dates share the guest reference list with application fields.
+pub(super) fn record_object<R: Read + Seek>(
+    class: u32,
+    temp: u32,
+    compose: bool,
+    source: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let formatter = l.classes.load_builtin(Formatter.builtin());
     field(class, BUILDER_FIELDS, 0, c);
     let (list, init) = collections::constructor(class, LIST, "()V", l)?;
     c.extend([
@@ -69,11 +84,11 @@ pub(super) fn record<R: Read + Seek>(
         )?));
     } else {
         c.extend([
-            W::LocalGet(1),
+            W::LocalGet(source),
             W::Call(virtual_call(LIST, "add", "(Ljava/lang/Object;)Z", l)?),
         ]);
     }
-    c.extend([W::Drop, W::End]);
+    c.push(W::Drop);
     Ok(())
 }
 
@@ -172,6 +187,28 @@ pub(super) fn week_key<R: Read + Seek>(
         ]);
     }
     c.extend([W::Unreachable, W::End, W::LocalSet(key)]);
+    Ok(())
+}
+
+// Read the guest date only on request. Never retain a guest reference on the host.
+pub(super) fn base_day<R: Read + Seek>(
+    class: u32,
+    format: u32,
+    slot: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    field(class, FORMAT_FIELDS, format, c);
+    c.extend([
+        W::LocalGet(slot),
+        W::Call(virtual_call(LIST, "get", GET, l)?),
+        W::Call(virtual_call(
+            local_date::Class::Chrono.builtin(),
+            "toEpochDay",
+            "()J",
+            l,
+        )?),
+    ]);
     Ok(())
 }
 
@@ -296,6 +333,20 @@ pub(super) fn render<R: Read + Seek>(
         W::I32Const(4),
         W::I32LtS,
         W::BrIf(1),
+    ]);
+    c.extend([
+        W::LocalGet(STATUS),
+        W::I32Const(abi::pattern::RENDER_DATE),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+    ]);
+    base_day(class, 0, pos, l, c)?;
+    c.extend([
+        W::LocalSet(number),
+        W::I32Const(1),
+        W::LocalSet(present),
+        W::Br(1),
+        W::End,
     ]);
     // AM/PM already has its numeric value from the source time.
     c.extend([

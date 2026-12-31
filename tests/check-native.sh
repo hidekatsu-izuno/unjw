@@ -110,8 +110,8 @@ JAVA
     done
     javac --release 17 -d classes Reflect.java First.java Second.java Exact.java Skip.java
     jar cfe reflect.jar Reflect -C classes Reflect.class -C classes sample
-    echo '{"wasm":["--java-version","17","--keep-class","sample.plugins.**"]}' >config.json
-    "$cli" wasm --config config.json --keep-class sample.Exact reflect.jar
+    echo '{"wasm": {"args": ["--java-version","17","--keep-class","sample.plugins.**"]}}' >config.json
+    "$cli" wasm -- --config config.json --keep-class sample.Exact reflect.jar
     "$cli" native reflect.wasm -o inspect-classes
     mv inspect-classes bin/
     mv reflect.jar hidden-reflect.jar

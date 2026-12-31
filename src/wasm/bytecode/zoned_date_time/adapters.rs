@@ -129,11 +129,58 @@ impl Method {
             }
             Self::Description => {
                 empty_chars(l, c)?;
+                let string = l.runtime_string();
+                c.extend([
+                    Set(1),
+                    W::Block(BlockType::Empty),
+                    W::Loop(BlockType::Empty),
+                    Get(1),
+                    W::RefCastNonNull(ARRAY_HEAP),
+                ]);
                 field(class, STYLE, 0, c);
                 field(class, formatters::PROGRAM, 0, c);
                 c.extend([
+                    Get(3),
                     Call(l.import(Import::ZonedDescription)),
-                    W::StructNew(l.runtime_string()),
+                    Set(3),
+                    Set(2),
+                    Set(1),
+                    Get(3),
+                    W::RefIsNull,
+                    W::BrIf(1),
+                ]);
+                field(class, fields::FORMAT_FIELDS, 0, c);
+                c.extend([
+                    Get(2),
+                    Call(virtual_call(
+                        Builtin::Collections(Coll::ArrayList),
+                        "get",
+                        "(I)Ljava/lang/Object;",
+                        l,
+                    )?),
+                    Call(static_call(
+                        class,
+                        Builtin::String,
+                        "valueOf",
+                        "(Ljava/lang/Object;)Ljava/lang/String;",
+                        l,
+                    )?),
+                    Set(1),
+                ]);
+                field(string, 0, 1, c);
+                c.extend([
+                    Set(1),
+                    W::Br(0),
+                    W::End,
+                    W::End,
+                    Get(1),
+                    W::RefCastNonNull(ARRAY_HEAP),
+                    W::StructNew(string),
+                ]);
+                return Ok(vec![
+                    PAYLOAD,
+                    ValType::I32,
+                    ValType::Ref(wasm_encoder::RefType::EXTERNREF),
                 ]);
             }
             Self::Get => field(class, formatters::RESOLVER_FIELDS, 0, c),
@@ -361,6 +408,7 @@ fn positional<R: Read + Seek>(
     temporal::string_from_sequence(1, l, c)?;
     c.push(Set(1));
     let string = l.runtime_string();
+    c.extend([W::Block(EMPTY), W::Loop(EMPTY)]);
     field(string, 0, 1, c);
     c.push(W::RefCastNonNull(ARRAY_HEAP));
     formatters::parse_input(0, None, l, c)?;
@@ -370,10 +418,33 @@ fn positional<R: Read + Seek>(
         Get(2),
         Call(virtual_call(POSITION, "getIndex", "()I", l)?),
         Int(raw.into()),
+        Get(5),
+        Get(6),
         Call(l.import(Import::ZonedParsePosition)),
+        Set(7),
         Set(3),
         Set(4),
         Set(5),
+        Get(7),
+        Int(0),
+        W::I32LtS,
+        W::BrIf(1),
+    ]);
+    if !raw {
+        c.push(W::Block(EMPTY));
+        exceptions::open_catch(c);
+    }
+    fields::base_day(class, 0, 7, l, c)?;
+    c.push(Set(6));
+    if !raw {
+        c.push(W::Br(2));
+        parsed::close_parse_catch(1, 4, 8, l, c)?;
+        c.push(W::End);
+    }
+    c.extend([
+        W::Br(0),
+        W::End,
+        W::End,
         Get(3),
         Int(i32::MIN),
         W::I32Eq,
@@ -436,6 +507,9 @@ fn positional<R: Read + Seek>(
         ValType::I32,
         PAYLOAD,
         ValType::Ref(wasm_encoder::RefType::EXTERNREF),
+        ValType::I64,
+        ValType::I32,
+        PAYLOAD,
     ])
 }
 

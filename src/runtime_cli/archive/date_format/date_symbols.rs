@@ -2,7 +2,7 @@
 
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 use unjw::wasm::archive_runtime::{Import, MODULE, zoned_date_time as abi};
-use wasmtime::{ArrayRef, ArrayRefPre, Caller, Linker, Result, Val};
+use wasmtime::{ArrayRef, ArrayRefPre, Caller, Linker, Result, Val, error::Context};
 
 use super::{char_array, locale, symbols};
 use crate::runtime_cli::archive::{
@@ -12,23 +12,28 @@ use crate::runtime_cli::archive::{
 
 use crate::runtime_cli::archive::Object;
 
+pub(super) type Labels = Vec<Option<Vec<u16>>>;
+
 pub(super) struct Custom {
-    pub(super) labels: [Vec<String>; 6],
+    pub(super) labels: [Labels; 6],
     pub(super) zones: Vec<Vec<String>>,
 }
 
-fn strings<T>(c: &mut Caller<'_, T>, row: Val) -> Result<Vec<String>> {
+fn strings<T>(c: &mut Caller<'_, T>, row: Val) -> Result<Labels> {
     let Some(row) = row.anyref().flatten() else {
         return Ok(vec![]);
     };
-    let row = row.rooted_array(&mut *c)?.expect("symbol array");
-    let mut labels = Vec::new();
-    for i in 0..row.len(&*c)? {
+    let row = row
+        .rooted_array(&mut *c)?
+        .context("invalid date symbol array")?;
+    let count = row.len(&*c)?;
+    let mut labels = Vec::with_capacity(count as usize);
+    for i in 0..count {
         let text = row.get(&mut *c, i)?;
         labels.push(if text.anyref().flatten().is_some() {
-            String::from_utf16_lossy(&locale::read_string(c, text)?)
+            Some(locale::read_string(c, text)?)
         } else {
-            String::new()
+            None
         });
     }
     Ok(labels)
@@ -101,10 +106,17 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             }
             let table = symbols.payload_field(&mut caller, 7)?;
             if let Some(table) = table.anyref().flatten() {
-                let rows = table.rooted_array(&mut caller)?.expect("zone rows");
+                let rows = table
+                    .rooted_array(&mut caller)?
+                    .context("invalid zone rows")?;
                 for i in 0..rows.len(&caller)? {
                     let row = rows.get(&mut caller, i)?;
-                    custom.zones.push(strings(&mut caller, row)?);
+                    custom.zones.push(
+                        strings(&mut caller, row)?
+                            .into_iter()
+                            .map(|s| String::from_utf16_lossy(s.as_deref().unwrap_or_default()))
+                            .collect(),
+                    );
                 }
             }
             program.context.custom = Some(std::sync::Arc::new(custom));

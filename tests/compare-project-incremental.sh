@@ -9,7 +9,7 @@ mkdir -p src/main/java src/main/resources
 echo 'public class App { public static void main(String[] args) { System.out.println(123); } }' >src/main/java/App.java
 echo 'class Removed {}' >src/main/java/Removed.java
 echo foo >src/main/resources/note
-echo '{"project":{"name":"app","mainClass":"App"},"compile":["--release","17"]}' >unjw.config.json
+echo '{"project":{"name":"app","mainClass":"App"},"compile": {"args": ["--release","17"]}}' >unjw.config.json
 recompile() {
     "$cli" jar --offline >log
     grep -qx 'Running unjw JavaCompiler' log

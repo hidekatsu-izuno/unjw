@@ -57,7 +57,7 @@ impl DayPeriods {
             _ => 2,
         };
         let rules = self.rules.get_or_init(|| {
-            let mut fields = self.source.split('\t');
+            let mut fields = self.source.split('\t').skip(1);
             let mut rules = Vec::new();
             while let Some(start) = fields.next() {
                 let start = start.parse().unwrap();
@@ -70,6 +70,21 @@ impl DayPeriods {
         rules
             .iter()
             .map(move |(interval, labels)| (*interval, labels[style]))
+    }
+
+    // Calendar.AM_PM exposes additional display names at indices 2..=11.
+    // Most are already present among the short day-period labels.
+    pub(super) fn calendar_name(&self, index: usize) -> Option<&'static str> {
+        let (names, _) = self.source.split_once('\t')?;
+        let mut parts = names.split('|');
+        let key = *parts.next()?.as_bytes().get(index.checked_sub(2)?)?;
+        match key {
+            b'.' => Some(""),
+            b'a'..=b'z' => self.labels(1).nth(usize::from(key - b'a'))
+                .map(|(_, text)| text.strip_prefix('~').unwrap_or(text)),
+            b'A'..=b'Z' => parts.nth(usize::from(key - b'A')),
+            _ => None,
+        }
     }
 
     pub(super) fn format(&self, width: usize, minute: i64) -> Option<&'static str> {

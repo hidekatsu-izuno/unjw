@@ -1,6 +1,7 @@
-//! Project build and test can read local settings. Other commands require --config. Keep positional arguments,
-//! guest arguments and the choice of command under the caller's control.
+//! Load command defaults only for a bare command or a leading --.
+//! Application arguments after the guest delimiter are never parsed as options.
 pub(super) mod project;
+mod project_args;
 
 use serde::Deserialize;
 use std::{
@@ -16,6 +17,8 @@ struct Config {
     project: Option<project::Project>,
     #[serde(skip)]
     excluded: HashSet<String>,
+    #[serde(skip)]
+    stage_flags: Vec<(&'static str, String)>,
     dependencies: project::Dependencies,
     #[serde(rename = "dependencyManagement")]
     management: project::Dependencies,
@@ -26,56 +29,117 @@ struct Config {
     build_dependencies: project::Dependencies,
     #[serde(rename = "peerDependencies")]
     peer_dependencies: project::Dependencies,
+    #[serde(deserialize_with = "command_args")]
+    init: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    install: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    add: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    remove: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    tree: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    outdated: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    update: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    clean: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
+    publish: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
     test: Vec<String>,
+    #[serde(deserialize_with = "command_object")]
     build: project::Build,
+    #[serde(deserialize_with = "command_args")]
     compile: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
     jar: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
     wasm: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
     aot: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
     native: Vec<String>,
+    #[serde(deserialize_with = "command_args")]
     run: Vec<String>,
+}
+
+// Serde's derived struct visitor also accepts positional arrays, including [].
+// Require a map even for a command with no saved options.
+fn command_object<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    struct Object<T>(std::marker::PhantomData<T>);
+    impl<'de, T: Deserialize<'de>> serde::de::Visitor<'de> for Object<T> {
+        type Value = T;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str(r#"a subcommand object such as {"args": []}"#)
+        }
+        fn visit_map<M: serde::de::MapAccess<'de>>(self, map: M) -> Result<T, M::Error> {
+            T::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+        }
+    }
+    deserializer.deserialize_map(Object(std::marker::PhantomData))
+}
+
+fn command_args<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Command {
+        #[serde(default)]
+        args: Vec<String>,
+    }
+    let command: Command = command_object(deserializer)?;
+    Ok(command.args)
 }
 
 impl Config {
     fn parse(bytes: &[u8]) -> Result<Self, String> {
+        Self::parse_project(bytes, None)
+    }
+
+    fn parse_project(bytes: &[u8], skip: Option<&str>) -> Result<Self, String> {
         if bytes.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
             return Err("expected a JSON object".into());
         }
         let mut cfg: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        // Project stage switches belong to the dependency resolver, not javac,
+        // the JAR writer or the standalone Wasm/native command parsers.
+        for (stage, options) in [
+            ("compile", &mut cfg.compile),
+            ("jar", &mut cfg.jar),
+            ("wasm", &mut cfg.wasm),
+            ("aot", &mut cfg.aot),
+            ("native", &mut cfg.native),
+        ] {
+            if skip == Some(stage) {
+                options.clear();
+                continue;
+            }
+            let mut value = false;
+            options.retain(|arg| {
+                if std::mem::take(&mut value) {
+                    return true;
+                }
+                if matches!(arg.as_str(), "--offline" | "--locked") {
+                    cfg.stage_flags.push((stage, arg.clone()));
+                    return false;
+                }
+                let action = if stage == "wasm" { "compile" } else { stage };
+                value = kind(action, arg).is_some_and(|spec| spec.takes_value(arg))
+                    || stage == "aot" && arg == "--aot-cache-dir";
+                true
+            });
+        }
         cfg.apply_exclusions();
         cfg.validate_processors()?;
         cfg.dependencies
             .add_peers(std::mem::take(&mut cfg.peer_dependencies))?;
-        // Recognize old archive options while leaving javac options untouched.
-        if cfg.compile.iter().any(|s| {
-            matches!(
-                s.as_str(),
-                "--java-version"
-                    | "--split-jar"
-                    | "--split-report"
-                    | "--lifetime-report"
-                    | "--command"
-                    | "--entry"
-                    | "--servlet"
-                    | "--enable-opentelemetry"
-                    | "--disable-opentelemetry"
-                    | "--keep-assertions"
-                    | "--disable-javax-to-jakarta"
-                    | "--web"
-                    | "--desktop"
-                    | "--with-aot"
-                    | "--wasi-http-component"
-                    | "--session-store"
-                    | "--cdi-xml-alternatives"
-                    | "--output"
-                    | "-o"
-            ) || crate::runtime_cli::browser::selector(s).is_some()
-        }) {
-            if !cfg.wasm.is_empty() {
-                return Err("move archive conversion options from compile to wasm".into());
-            }
-            cfg.wasm = std::mem::take(&mut cfg.compile);
-        }
         if cfg
             .compile
             .iter()
@@ -372,12 +436,18 @@ Usage: unjw compile [javac options] [sources.java ...]
        unjw jar [--config FILE] [--with-javadoc] [--with-sources]
        unjw aot [--aot-cache-dir PATH] [app.wasm]
        unjw wasm [--keep-class PATTERN]... [--with-aot [--aot-cache-dir PATH]] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command [--module-path PATHS] | --module-path PATHS | --entry 'Class.method(I)I' | --servlet CLASS | (--web | --desktop) [--main-class=CLASS | --applet-class=CLASS]] [--session-store nosql:NAMESPACE[:BEAN]] [--cdi-xml-alternatives] [--wasi-http-component] [--split-jar [NAME=]PATTERN]... [--split-report FILE] [--lifetime-report FILE] <app.jar|app.war> [-o | --output <file.wasm>]
-       unjw init [--package-name NAME] [--type jar|war]
-       unjw install [--config FILE] [--offline] [--locked] [--dev | --peer] [groupId:artifactId[:version]]
+       unjw init [--config FILE] [--package-name NAME] [--type jar|war]
+       unjw --version | -V
+       unjw clean [--config FILE] [--dry-run]
+       unjw publish (--repository DIR|HTTPS_URL | --central) [--version VERSION] [--dry-run]
+       unjw publish --central [--bundle FILE] [--signing-key ID]
+       unjw publish --central (--status ID | --release ID | --drop ID)
+       unjw install [--config FILE] [--offline] [--locked]
+       unjw add [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId[:version]
        unjw tree [--config FILE] [--offline] [--locked]
-       unjw uninstall [--config FILE] [--offline] [--dev | --peer] groupId:artifactId
-       unjw update [--latest] [--config FILE] [--offline] [--dev | --peer] [groupId:artifactId]
-       unjw outdated [--latest] [--config FILE] [--offline] [--dev | --peer] [groupId:artifactId]
+       unjw remove [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId
+       unjw update [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
+       unjw outdated [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
        unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--offline] [--locked]
        unjw native <app.wasm> [-o | --output <executable>]
        {RUN_WASM_USAGE}
@@ -389,7 +459,8 @@ Use -Djdk.util.jar.version=N or -Djdk.util.jar.enableMultiRelease=false to selec
 Use -Dloader.config.location=LOCATION to select Spring Boot PropertiesLauncher settings.
 Use -Djava.system.class.loader=CLASS when compiling or directly running an executable JAR.
 For Java 8, -Djava.ext.dirs=PATHS includes extension archives when compiling or running a JAR or WAR.
-Use --config FILE to load command options from unjw.config.json.
+Use --config FILE to select unjw.config.json. With no arguments or a leading --,
+load the subcommand's args defaults. Other arguments skip defaults. Example: unjw run -- app.jar -- input
 JARs default to CLI and WARs to Web. Use --command to launch an executable WAR through main. Use --web for browser display. Use --desktop for Windows GUI subsystem packaging. Desktop rendering is pending.
 Use --trace-config-sources to report Java configuration sources on stderr.
 Use --ipp-uri URI and --aot-cache-dir PATH with run.
@@ -410,7 +481,8 @@ Usage: {RUN_WASM_USAGE}
        {RUN_ARCHIVE_USAGE}
        unjw test [--config FILE] [--offline] [--locked] [--launcher CLASS] [run options] [-- args...]
        {WEB_USAGE}
-Use --config FILE to load command options from unjw.config.json.
+Use --config FILE to select unjw.config.json. With no arguments or a leading --,
+load the subcommand's args defaults. Other arguments skip defaults. Example: unjw run -- app.jar -- input
 run selects command, Servlet or Web AWT execution from the compiled artifact.
 Use --command with an executable WAR to run its main method directly.
 
@@ -448,6 +520,9 @@ fn kind(action: &str, name: &str) -> Option<Kind> {
         return Some(spec.kind);
     }
     use Kind::*;
+    if mask == TEST && matches!(name, "--offline" | "--locked") {
+        return Some(Flag);
+    }
     let runtime = (mask & (RUN | TEST)) != 0;
     let compiling = (mask & COMPILE) != 0;
     let launcher = (mask & LAUNCHER) != 0;
@@ -519,7 +594,25 @@ fn defaults(
 ) -> Result<Vec<OsString>, String> {
     let mut tokens = tokens.into_iter();
     let mut result = Vec::new();
+    let mut run_input = false;
     while let Some(option) = tokens.next() {
+        if action == "run"
+            && !run_input
+            && !option.starts_with('-')
+            && !option.contains('\0')
+            && matches!(
+                std::path::Path::new(&option)
+                    .extension()
+                    .and_then(OsStr::to_str),
+                Some("jar" | "war" | "wasm")
+            )
+        {
+            run_input = true;
+            if !overrides.contains(&("input", String::new())) {
+                result.push(option.into());
+            }
+            continue;
+        }
         let spec = kind(action, &option)
             .ok_or_else(|| format!("{action}: expected a supported option, got {option:?}"))?;
         let value = if spec.takes_value(&option) {
@@ -565,25 +658,38 @@ fn config_path(
 
 #[cfg(test)]
 fn expand(args: impl Iterator<Item = OsString>) -> Result<Vec<OsString>, String> {
-    expand_command(args)
+    expand_command(args).map(|(argv, _)| argv)
 }
 
+fn is_config(arg: &OsString) -> bool {
+    arg == "--config" || arg.to_str().is_some_and(|s| s.starts_with("--config="))
+}
+
+// Decide once, before project stages are lowered to "build --target ...".
+// A later -- belongs to the application or test launcher.
 pub(super) fn expand_command(
     args: impl Iterator<Item = OsString>,
-) -> Result<Vec<OsString>, String> {
-    let args: Vec<_> = args.collect();
-    let is_config = |arg: &OsString| {
-        arg == "--config" || arg.to_str().is_some_and(|s| s.starts_with("--config="))
-    };
-    let mut args = args.into_iter().peekable();
+) -> Result<(Vec<OsString>, Option<OsString>), String> {
+    let mut args = args.collect::<Vec<_>>().into_iter().peekable();
     let mut path = None;
     if let Some(first) = args.next_if(is_config) {
         path = config_path(&first, &mut args)?;
     }
     let Some(action) = args.next() else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     };
-    let mut action = action;
+    let use_defaults = args.peek().is_none() || args.next_if(|arg| arg == "--").is_some();
+    let skip = (!use_defaults).then(|| action.clone());
+    let argv = expand_selected(action, path, args, use_defaults)?;
+    Ok((argv, skip))
+}
+
+fn expand_selected(
+    mut action: OsString,
+    mut path: Option<PathBuf>,
+    mut args: impl Iterator<Item = OsString> + Clone,
+    use_defaults: bool,
+) -> Result<Vec<OsString>, String> {
     let command = action.to_str().unwrap_or("");
     let rest = args.clone().collect::<Vec<_>>();
     let has_source = rest.iter().any(|s| {
@@ -604,12 +710,15 @@ pub(super) fn expand_command(
         }
     }
     if command == "jar" || project_stage {
-        let target = if with_aot { "aot".into() } else { action };
-        let mut result = vec!["build".into(), "--target".into(), target];
-        if let Some(file) = path {
-            result.extend([OsString::from("--config"), file.into_os_string()]);
-        }
-        result.extend(args.filter(|s| !with_aot || s != "--with-aot"));
+        let target = if with_aot { "aot" } else { command };
+        let mut result = vec!["build".into(), "--target".into(), OsString::from(target)];
+        let stage = project_args::expand(command, path, args, use_defaults)?;
+        result.extend(
+            stage
+                .into_iter()
+                .skip(1)
+                .filter(|s| !with_aot || s != "--with-aot"),
+        );
         return Ok(result);
     }
     if command == "compile"
@@ -641,17 +750,28 @@ pub(super) fn expand_command(
     }
     if matches!(
         action.to_str(),
-        Some("build" | "install" | "uninstall" | "update" | "outdated" | "tree" | "test")
+        Some(
+            "init"
+                | "clean"
+                | "publish"
+                | "build"
+                | "install"
+                | "add"
+                | "remove"
+                | "update"
+                | "outdated"
+                | "tree"
+        )
     ) {
+        return project_args::expand(action.to_str().unwrap(), path, args, use_defaults);
+    }
+    if action == "test" {
         let mut result = vec![action];
         if let Some(file) = path {
             result.extend([OsString::from("--config"), file.into_os_string()]);
         }
         result.extend(args);
         return Ok(result);
-    }
-    if action == "init" && path.is_some() {
-        return Err("init creates unjw.config.json in the current directory".into());
     }
     let Some(action) = action.to_str().filter(|name| action_mask(name) != 0) else {
         return Ok(std::iter::once(action).chain(args).collect());
@@ -684,29 +804,38 @@ pub(super) fn expand_command(
             cli.push(arg);
             cli.extend(value);
         } else {
+            if action == "run" && !arg.to_string_lossy().starts_with('-') {
+                overrides.insert(("input", String::new()));
+            }
             cli.push(arg);
         }
     }
     let mut result = vec![OsString::from(action)];
-    if let Some(path) = path {
-        let load = || -> Result<Vec<OsString>, String> {
-            let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-            let cfg = Config::parse(&bytes)?;
-            let mut selected = Vec::new();
-            for (command, tokens) in [
-                ("compile", cfg.wasm),
-                ("native", cfg.native),
-                ("run", cfg.run),
-                ("test", cfg.test),
-            ] {
-                let options = defaults(command, tokens, &overrides)?;
-                if command == action {
-                    selected = options;
+    if use_defaults {
+        let path = path.or_else(|| {
+            let local = project::default_config();
+            local.exists().then_some(local)
+        });
+        if let Some(path) = path {
+            let load = || -> Result<Vec<OsString>, String> {
+                let bytes = fs::read(&path).map_err(|e| e.to_string())?;
+                let cfg = Config::parse(&bytes)?;
+                let mut selected = Vec::new();
+                for (command, tokens) in [
+                    ("compile", cfg.wasm),
+                    ("native", cfg.native),
+                    ("run", cfg.run),
+                    ("test", cfg.test),
+                ] {
+                    let options = defaults(command, tokens, &overrides)?;
+                    if command == action {
+                        selected = options;
+                    }
                 }
-            }
-            Ok(selected)
-        };
-        result.extend(load().map_err(|e| format!("{}: {e}", path.display()))?);
+                Ok(selected)
+            };
+            result.extend(load().map_err(|e| format!("{}: {e}", path.display()))?);
+        }
     }
     result.extend(cli);
     Ok(result)

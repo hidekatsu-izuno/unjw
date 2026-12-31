@@ -9,6 +9,7 @@ mod extensions;
 mod skeleton;
 pub use skeleton::{localized_skeleton, validate_skeleton};
 use extensions::Directive;
+pub use extensions::DirectiveStatus;
 pub(super) mod calendar_date;
 mod day_period;
 pub use day_period::DayPeriods;
@@ -65,10 +66,15 @@ pub const APPLICATION: i32 = 2048;
 // Providers select a name table independently of their arithmetic.
 pub const TEXT_SHIFT: u32 = 5;
 pub const UNKNOWN_TEXT: i32 = 1 << 16;
+// Only JapaneseChronology shifts ERA. A user chronology can select the
+// same labels via getCalendarType() and still use Calendar.ERA numbering.
+pub const JAPANESE_ERA: i32 = 1 << 20;
+pub const NON_ISO_TEXT: i32 = 1 << 21;
 pub const TEXT_CALENDAR: i32 = (CALENDAR << TEXT_SHIFT) | UNKNOWN_TEXT;
+pub const TEXT_REPLY: i32 = TEXT_CALENDAR | JAPANESE_ERA | NON_ISO_TEXT;
 
 fn text_calendar(mask: i32) -> i32 {
-    if mask & APPLICATION != 0 {
+    if mask & (APPLICATION | ACCESSOR) != 0 {
         (mask & TEXT_CALENDAR) >> TEXT_SHIFT
     } else {
         mask & CALENDAR
@@ -114,6 +120,7 @@ pub struct Pattern {
     parts: Vec<Part>,
     open: Vec<usize>,
     custom_count: usize,
+    guest_dates: bool,
 }
 
 #[derive(Default)]
@@ -146,6 +153,7 @@ pub enum RenderStep {
         text: bool,
     },
     CalendarLabels,
+    BaseDate(usize),
     Week(week::Field, bool, bool),
     Quarter(bool),
     Error(String, bool),
@@ -164,7 +172,7 @@ enum Part {
     Field(Field, usize),
     Week(week::Field, usize),
     Quarter(usize, bool),
-    Boundary,
+    Boundary(Option<char>),
     Number(Selector, builder::Number),
     Lookup(Selector, std::sync::Arc<builder::TextLookup>),
     Instant(i32),
@@ -539,6 +547,7 @@ impl Pattern {
             | RenderStep::CalendarField { .. }
             | RenderStep::Week(..)
             | RenderStep::Quarter(..)
+            | RenderStep::BaseDate(_)
             | RenderStep::CalendarLabels => Err(("Unsupported field: TemporalField".into(), true)),
         }
     }
@@ -615,6 +624,58 @@ impl Pattern {
                             }
                         }
                     }
+                    // Keep the temporal field across the base date callback.
+                    // Missing optional fields must not invoke the base date.
+                    let bound;
+                    let part = if let Part::Extra(Directive::Reduced(
+                        f,
+                        min,
+                        max,
+                        extensions::ReducedBase::Guest(slot),
+                    )) = part
+                    {
+                        if values.is_empty() {
+                            let raw = if accessor
+                                || (available & APPLICATION != 0 && part.calendar_field().is_some())
+                            {
+                                let Some(v) = reply.take() else {
+                                    return RenderStep::CalendarField {
+                                        field: *f,
+                                        optional: !checkpoints.is_empty(),
+                                        reduced: false,
+                                        text: false,
+                                    };
+                                };
+                                v
+                            } else {
+                                None
+                            };
+                            if Selector::Standard(*f)
+                                .value(value, available, release, raw, &remaining.chrono)
+                                .is_ok()
+                            {
+                                values.push(raw);
+                                return RenderStep::BaseDate(*slot);
+                            }
+                            // Preserve the field's standard missing-value diagnostic.
+                            reply = Some(raw);
+                            part
+                        } else {
+                            let Some(Some(day)) = reply.take() else {
+                                return RenderStep::BaseDate(*slot);
+                            };
+                            reply = values.pop();
+                            bound = Part::Extra(Directive::Reduced(
+                                *f,
+                                *min,
+                                *max,
+                                extensions::ReducedBase::EpochDay(day),
+                            ));
+                            &bound
+                        }
+                    } else {
+                        part
+                    };
                     let custom = match part {
                         Part::Lookup(Selector::Custom(slot), _)
                         | Part::Number(Selector::Custom(slot), _) => {
@@ -647,7 +708,8 @@ impl Pattern {
                                     field,
                                     optional: !checkpoints.is_empty()
                                         || matches!(part, Part::IsoOffset { optional: true, .. }),
-                                    reduced: false, text: false,
+                                    reduced: false,
+                                    text: part.calendar_text(),
                                 };
                             };
                             value
@@ -869,10 +931,47 @@ impl Pattern {
                             state.pad_end = Some(parser.position + width);
                         }
                         let content_start = parser.position;
+                        let bound;
+                        let part = if let Part::Extra(Directive::Reduced(
+                            f,
+                            min,
+                            max,
+                            extensions::ReducedBase::Guest(slot),
+                        )) = part
+                        {
+                            if let Some(day) = state.day.take() {
+                                bound = Part::Extra(Directive::Reduced(
+                                    *f,
+                                    *min,
+                                    *max,
+                                    extensions::ReducedBase::EpochDay(day),
+                                ));
+                                &bound
+                            } else {
+                                // A failed optional must not call the application.
+                                // Check the digits first, then suspend at this part.
+                                let mut probe = Parser {
+                                    text: parser.text,
+                                    position: parser.position,
+                                };
+                                extensions::reduced_digits(
+                                    &mut probe,
+                                    state.fields.lenient,
+                                    *min,
+                                    *max,
+                                )?;
+                                state.pad_end = end;
+                                state.request = Some(*slot);
+                                return Ok(());
+                            }
+                        } else {
+                            part
+                        };
                         part.read(
                             &mut parser,
                             &mut state.fields,
-                            state.index > 0 && matches!(self.parts[state.index - 1], Part::Number(..)),
+                            state.index > 0
+                                && matches!(self.parts[state.index - 1], Part::Number(..)),
                             following,
                             names,
                             &mut state.insensitive,
@@ -883,6 +982,9 @@ impl Pattern {
                         }
                         Ok(())
                     })();
+                    if state.request.is_some() {
+                        break;
+                    }
                     if let Err(error) = result {
                         // Case directives are parser settings, not parsed field values.
                         if error.cause.is_none()
@@ -905,6 +1007,8 @@ impl Pattern {
 }
 
 struct ParseCursor {
+    request: Option<usize>,
+    day: Option<i64>,
     pad_end: Option<usize>,
     index: usize,
     position: usize,
@@ -916,6 +1020,8 @@ struct ParseCursor {
 impl ParseCursor {
     fn new(insensitive: bool, calendar: i32) -> Self {
         Self {
+            request: None,
+            day: None,
             pad_end: None,
             index: 0,
             position: 0,
@@ -935,19 +1041,104 @@ pub const PROVIDER_WEEKS: i32 = -3;
 /// Resolution failed at index zero with an ArithmeticException.
 pub const ARITHMETIC_ERROR: i32 = -4;
 
+impl Pattern {
+    pub fn has_guest_dates(&self) -> bool {
+        self.guest_dates
+    }
+}
+
+pub const REQUEST_DATE: i32 = -5;
+// Rendering reserves 16..=19 for quarter and week fields.
+pub const RENDER_DATE: i32 = 20;
+
 pub struct ProviderParse {
+    calendar: i32,
+    resolver: Resolver,
     text: Vec<u16>,
     zone: Option<String>,
     state: ParseCursor,
 }
 
 impl ProviderParse {
-    pub fn new(text: Vec<u16>, zone: Option<String>) -> Self {
+    pub fn new(text: Vec<u16>, zone: Option<String>, calendar: i32, resolver: Resolver) -> Self {
+        let mut state = ParseCursor::new(false, calendar);
+        state.fields.strict_rfc = resolver == Resolver::Strict;
         Self {
             text,
             zone,
-            state: ParseCursor::new(false, APPLICATION),
+            calendar,
+            resolver,
+            state,
         }
+    }
+
+    pub fn request(&self) -> i32 {
+        self.state
+            .request
+            .map_or(REQUEST_LABELS, |slot| REQUEST_DATE - slot as i32)
+    }
+
+    pub fn supply_day(&mut self, day: i64) {
+        if self.state.request.take().is_some() {
+            self.state.day = Some(day);
+        }
+    }
+
+    pub fn calendar(&self) -> i32 {
+        self.calendar
+    }
+
+    fn scanned(
+        &mut self,
+        pattern: &Pattern,
+        names: &Names<'_>,
+        release: i32,
+        labels: Option<i32>,
+        provider: bool,
+    ) -> Result<bool, ParseError> {
+        pattern.read_parts(
+            &mut self.state,
+            &self.text,
+            names,
+            release,
+            provider,
+            labels,
+        )?;
+        Ok(self.state.index == pattern.parts.len())
+    }
+
+    pub fn positioned(
+        &mut self,
+        pattern: &Pattern,
+        names: &Names<'_>,
+        release: i32,
+        raw: bool,
+    ) -> Result<Option<(Resolved, usize)>, ParseError> {
+        if !self.scanned(pattern, names, release, None, false)? {
+            return Ok(None);
+        }
+        let parsed = std::mem::take(&mut self.state.fields);
+        let value =
+            pattern.position_result(parsed, release, self.resolver, self.zone.as_deref(), raw)?;
+        Ok(Some((value, self.state.position)))
+    }
+
+    pub fn zoned(
+        &mut self,
+        pattern: &Pattern,
+        names: &Names<'_>,
+        release: i32,
+    ) -> Result<Option<(DateTime, Option<String>)>, ParseError> {
+        if !self.scanned(pattern, names, release, None, false)? {
+            return Ok(None);
+        }
+        if self.state.position != self.text.len() {
+            return Err(ParseError::trailing(self.state.position));
+        }
+        let parsed = pattern.filter_fields(std::mem::take(&mut self.state.fields))?;
+        parsed
+            .zoned(self.zone.as_deref(), release, self.resolver)
+            .map(Some)
     }
 
     pub fn text(&self) -> &[u16] {
@@ -961,16 +1152,22 @@ impl ProviderParse {
         release: i32,
         labels: Option<i32>,
     ) -> Result<Option<Resolved>, ParseError> {
-        pattern.read_parts(&mut self.state, &self.text, names, release, true, labels)?;
-        if self.state.index < pattern.parts.len() {
+        let provider = self.calendar == APPLICATION;
+        if !self.scanned(pattern, names, release, labels, provider)? {
             return Ok(None);
         }
         if self.state.position != self.text.len() {
             return Err(ParseError::trailing(self.state.position));
         }
-        Ok(Some(
-            std::mem::take(&mut self.state.fields).application_fields(self.zone.as_deref()),
-        ))
+        let parsed = std::mem::take(&mut self.state.fields);
+        if provider {
+            Ok(Some(parsed.application_fields(self.zone.as_deref())))
+        } else {
+            pattern
+                .filter_fields(parsed)?
+                .resolve(self.zone.as_deref(), release, self.resolver)
+                .map(Some)
+        }
     }
 }
 
@@ -1063,8 +1260,12 @@ impl Part {
                 }
                 return Ok(());
             }
-            Part::Extra(d) => return d.render(output, value, available, remaining, zone, names, release, custom),
-            Part::Insensitive(_) | Part::Boundary => return Ok(()),
+            Part::Extra(d) => {
+                return d.render(
+                    output, value, available, remaining, zone, names, release, custom,
+                );
+            }
+            Part::Insensitive(_) | Part::Boundary(_) => return Ok(()),
             Part::Lookup(field, table) => {
                 table.format(
                     field.value(value, available, release, custom, &remaining.chrono)?,
@@ -1200,22 +1401,52 @@ impl Part {
                 number += shifted::year_shift(kind);
             }
         }
+        // CalendarDataUtility takes int keys, while ISO text maps use Long.
+        // Keep the original value for numeric fallback and numeric patterns.
+        let calendar_name = available & (CALENDAR | APPLICATION | NON_ISO_TEXT) != 0;
+        let name_key = if calendar_name {
+            i64::from(number as i32)
+        } else {
+            number
+        };
         match field {
-            // Non-ISO names use Calendar's empty UNDECIMBER slot.
-            Field::Month(_)
-                if width >= 3 && number == 13 && available & (CALENDAR | APPLICATION) != 0 => {}
-            Field::Month(_) if width >= 3 && !(1..=12).contains(&number) => {
-                // TextPrinterParser falls back to a number for unknown labels.
-                output.extend(number.to_string().encode_utf16());
+            Field::Month(standalone) if width >= 3 => {
+                match name_key {
+                    // Calendar.UNDECIMBER has an empty display name.
+                    13 if calendar_name => {}
+                    1..=12 => {
+                        let month = name_key as usize;
+                        let label = if text_calendar(available) == HIJRAH {
+                            names
+                                .calendar_eras
+                                .hijrah_month(Names::era_style(standalone, width), month)
+                        } else {
+                            names.months(standalone, width)[month - 1]
+                        };
+                        output.extend(label.encode_utf16());
+                    }
+                    _ => output.extend(number.to_string().encode_utf16()),
+                }
             }
             Field::Era(true) if available & (CALENDAR | APPLICATION) == 0 => {
                 // A complete ISO date supplies the year, a partial parse the era.
                 let era = raw.unwrap_or_else(|| i64::from(number > 0));
                 output.extend(era.to_string().encode_utf16());
             }
-            Field::Era(standalone) if available & APPLICATION != 0 => {
+            Field::Era(standalone) if raw.is_some() => {
                 let labels = names.provider_eras(available, standalone, width, release);
-                if let Some(label) = usize::try_from(number)
+                // ISO keys are longs. Calendar name lookup narrows to int,
+                // but the numeric fallback still prints the original long.
+                let index = if available & (JAPANESE_ERA | JAPANESE) != 0 {
+                    if number == -999 {
+                        0
+                    } else {
+                        i64::from((number as i32).wrapping_add(2))
+                    }
+                } else {
+                    name_key
+                };
+                if let Some(label) = usize::try_from(index)
                     .ok()
                     .and_then(|i| labels.get(i))
                     .copied()
@@ -1233,8 +1464,7 @@ impl Part {
                         .calendar_eras
                         .date_era(9 * 6 + Names::era_style(standalone, width), release)
                 } else if available & JAPANESE != 0 {
-                    let slot = (raw.unwrap_or_else(|| japanese::era(value.local().0)) + 1) as usize
-                        * 6
+                    let slot = (japanese::era(value.local().0) + 1) as usize * 6
                         + Names::era_style(standalone, width);
                     names.calendar_eras.date_era(slot, release)
                 } else if let Some(kind) = calendar(available) {
@@ -1246,22 +1476,22 @@ impl Part {
                 };
                 output.extend(label.encode_utf16());
             }
-            Field::Month(standalone) if width >= 3 && text_calendar(available) == HIJRAH => {
-                let label = names
-                    .calendar_eras
-                    .hijrah_month(Names::era_style(standalone, width), number as usize);
-                output.extend(label.encode_utf16());
-            }
-            Field::Month(standalone) if width >= 3 => {
-                let table = names.months(standalone, width);
-                output.extend(table[number as usize - 1].encode_utf16());
-            }
-            Field::Weekday(_) if !(1..=7).contains(&number) => {
-                output.extend(number.to_string().encode_utf16());
-            }
             Field::Weekday(standalone) => {
-                let table = names.weekdays(standalone, width);
-                output.extend(table[number as usize % 7 + 1].encode_utf16());
+                // Calendar is Sunday-first. Its text provider maps indices
+                // above SATURDAY to SUNDAY after the Java int addition.
+                let index = if calendar_name {
+                    let index = (number as i32).wrapping_add(1);
+                    if index > 7 { 1 } else { index }
+                } else if (1..=7).contains(&number) {
+                    number as i32 % 7 + 1
+                } else {
+                    -1
+                };
+                if (1..=7).contains(&index) {
+                    output.extend(names.weekdays(standalone, width)[index as usize].encode_utf16());
+                } else {
+                    output.extend(number.to_string().encode_utf16());
+                }
             }
             Field::Year(era) => {
                 let year = if raw.is_some() {
@@ -1288,7 +1518,15 @@ impl Part {
             }
             Field::AmPm => {
                 let index = raw.unwrap_or(number / 12);
-                if let Some(name) = names.am_pm.get(index as usize) {
+                let key = if raw.is_some() { name_key } else { index };
+                let label = match key {
+                    0..=1 => names.am_pm.get(key as usize).copied(),
+                    2..=11 if calendar_name => {
+                        names.periods.and_then(|p| p.calendar_name(key as usize))
+                    }
+                    _ => None,
+                };
+                if let Some(name) = label {
                     output.extend(name.encode_utf16());
                 } else {
                     output.extend(index.to_string().encode_utf16());
@@ -1409,8 +1647,8 @@ impl Part {
                 };
                 return set(&mut fields.quarter, quarter, first);
             }
-            Part::Extra(d) => return d.read(parser,fields,names,case_insensitive,release),
-            Part::Boundary => return Ok(()),
+            Part::Extra(d) => return d.read(parser, fields, names, case_insensitive, release),
+            Part::Boundary(_) => return Ok(()),
             Part::Lookup(field, table) => {
                 table.parse(*field, parser, fields, insensitive, release)?;
                 return Ok(());

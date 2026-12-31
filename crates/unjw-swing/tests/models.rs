@@ -422,29 +422,31 @@ fn split_and_merge_preserve_unaffected_lines() {
 }
 
 #[test]
-fn history_branch_and_trim() {
-    assert_eq!(
-        history_transition(5, 2, 3, true, false),
-        (vec![0, 1, 5], 3, vec![4, 3, 2])
-    );
-    assert_eq!(
-        history_transition(6, 3, 3, false, false),
-        (vec![1, 2, 3], 2, vec![5, 4, 0])
-    );
-    assert_eq!(
-        history_transition(2, 2, 0, true, false),
-        (vec![], 0, vec![2, 1, 0])
-    );
-    assert_eq!(
-        history_transition(2, 1, -1, false, true),
-        (vec![], 0, vec![0, 1])
-    );
+fn history_limit_bounds() {
+    assert_eq!(history_window(5, 2, 3), (0, 3));
+    assert_eq!(history_window(6, 3, 3), (1, 4));
+    assert_eq!(history_window(6, 6, 3), (3, 6));
+    assert_eq!(history_window(2, 2, 0), (2, 2));
+    assert_eq!(history_window(2, 1, -1), (0, 2));
 }
 
 #[test]
-fn column_width_changes(){
-    assert_eq!(update_column(0,-5,0,0,0,0),(0,0,0,i32::MAX));
-    assert_eq!(update_column(3,50,10,75,5,100),(50,75,50,100));
-    assert_eq!(update_column(4,10,50,75,20,100),(20,20,20,20));
-    assert_eq!(update_column(1,50,30,75,10,100),(50,75,10,100));
+fn column_width_changes() {
+    assert_eq!(update_column(0, -5, 0, 0, 0, 0), (0, 0, 0, i32::MAX));
+    assert_eq!(update_column(3, 50, 10, 75, 5, 100), (50, 75, 50, 100));
+    assert_eq!(update_column(4, 10, 50, 75, 20, 100), (20, 20, 20, 20));
+    assert_eq!(update_column(1, 50, 30, 75, 10, 100), (50, 75, 10, 100));
+}
+
+#[test]
+fn table_column_growth_and_labels() {
+    let change = TableChange::new(TableEdit::AddColumn as i32, 2, 3, 4, 0, 0).unwrap();
+    assert_eq!((change.rows, change.columns), (4, 4));
+    assert_eq!(change.source(1, 2), Some(5));
+    assert_eq!(change.source(1, 3), None);
+    assert_eq!(change.source(2, 0), None);
+    assert_eq!(change.event, Some(TableModelEvent::Structure));
+    for (at, label) in [(0, "A"), (25, "Z"), (26, "AA"), (701, "ZZ"), (702, "AAA")] {
+        assert_eq!(default_column_name(at), label);
+    }
 }

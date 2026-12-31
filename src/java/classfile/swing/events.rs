@@ -71,6 +71,19 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
     let a = PUBLIC | NATIVE;
     if short.ends_with("Listener") {
         let (event, methods): (&str, &[&str]) = match short {
+            "MenuDragMouseListener" => (
+                "MenuDragMouseEvent",
+                &[
+                    "menuDragMouseEntered",
+                    "menuDragMouseExited",
+                    "menuDragMouseDragged",
+                    "menuDragMouseReleased",
+                ],
+            ),
+            "MenuKeyListener" => (
+                "MenuKeyEvent",
+                &["menuKeyTyped", "menuKeyPressed", "menuKeyReleased"],
+            ),
             "CaretListener" => ("CaretEvent", &["caretUpdate"]),
             "CellEditorListener" => ("ChangeEvent", &["editingStopped", "editingCanceled"]),
             "AncestorListener" => (

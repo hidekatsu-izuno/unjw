@@ -1,6 +1,7 @@
 //! The JMX service URL grammar differs from java.net.URL. Parsing never
 //! contacts the named host or restricts the port to the TCP port range.
 use std::net::Ipv6Addr;
+use super::super::uri::inet_ipv6;
 
 use unjw::wasm::archive_runtime::{Import, MODULE};
 use wasmtime::{Caller, Linker, Result};
@@ -130,9 +131,7 @@ impl Address {
             let (ip, zone) = host
                 .split_once('%')
                 .map_or((host, None), |(ip, zone)| (ip, Some(zone)));
-            if !ip
-                .parse::<Ipv6Addr>()
-                .is_ok_and(|addr| zone.is_none_or(|name| valid_scope(addr, name)))
+            if !inet_ipv6(ip).is_some_and(|addr| zone.is_none_or(|name| valid_scope(addr, name)))
             {
                 return Err(format!("Bad IPv6 address: {host}"));
             }
@@ -176,8 +175,11 @@ impl Address {
 }
 
 fn valid_scope(address: Ipv6Addr, name: &str) -> bool {
+    if name.is_empty() || address.to_ipv4_mapped().is_some() {
+        return false;
+    }
     if name.bytes().all(|b| b.is_ascii_digit()) {
-        return name.parse::<u32>().is_ok();
+        return name.parse::<i32>().is_ok();
     }
     // Use the same permission-filtered snapshot as NetworkInterface. A
     // scoped local address needs another address of its own scope on the NIC.

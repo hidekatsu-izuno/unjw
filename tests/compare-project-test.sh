@@ -115,9 +115,9 @@ cat >unjw.config.json <<'JSON'
   "project": {"name": "demo"},
   "dependencies": {"example:helper": "1"},
   "devDependencies": {"org.junit.platform:junit-platform-console": "1"},
-  "compile": ["--release", "17"],
-  "wasm": ["--split-jar", "helper-1.jar"],
-  "test": ["-Dstage=test", "--allow-env", "--launcher=NOT_A_LAUNCHER"],
+  "compile": {"args": ["--release", "17"]},
+  "wasm": {"args": ["--split-jar", "helper-1.jar"]},
+  "test": {"args": ["-Dstage=test", "--allow-env", "--launcher=NOT_A_LAUNCHER"]},
   "build": {"repositories": ["repo"]}
 }
 JSON
@@ -126,7 +126,7 @@ JSON
 test ! -f unjw.lock
 
 # 1. Default launcher (ConsoleLauncher) with default args ("execute --scan-classpath").
-"$cli" test --offline >actual 2>err1
+"$cli" test -- --offline >actual 2>err1
 test -s build/demo.jar
 test -s build/demo-test.jar
 test -s build/demo-test.wasm
@@ -161,7 +161,7 @@ set -e
 test "$status" -eq 1
 
 # 4. Custom launcher via --launcher CLI option.
-"$cli" test --offline --locked --launcher example.CustomRunner -- arg1 arg2 >custom.out 2>custom.err
+"$cli" test -- --offline --locked --launcher example.CustomRunner -- arg1 arg2 >custom.out 2>custom.err
 grep -Fxq 'custom=arg1,arg2:test' custom.out
 grep -Fxq 'sum=15 res=test-res' custom.out
 
@@ -174,7 +174,7 @@ cat >unjw.config.json <<'JSON'
 {
   "project": {"name": "demo"},
   "dependencies": {"example:helper": "1"},
-  "compile": ["--release", "17"],
+  "compile": {"args": ["--release", "17"]},
   "build": {"repositories": ["repo"]}
 }
 JSON

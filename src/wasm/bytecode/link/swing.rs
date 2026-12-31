@@ -7,13 +7,20 @@ mod button;
 mod component;
 use crate::java::classfile::swing::button::*;
 use crate::java::classfile::swing::component::ABSTRACT_BUTTON;
+mod column;
 mod events;
+mod filter;
+mod frame;
 mod geometry;
 mod laf;
 mod list;
+mod menu;
 mod path;
 mod resources;
+mod rows;
+mod sorter;
 mod text;
+mod tree_selection;
 use crate::java::classfile::swing::undo::*;
 mod tree_events;
 use crate::java::classfile::swing::path::{
@@ -66,6 +73,47 @@ fn slot<R: Read + Seek>(
     .index)
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if crate::java::classfile::swing::rows::binding(&m.class) {
+        return rows::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::frame::binding(&m.class) {
+        return frame::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::tree_selection::CHOICE {
+        return tree_selection::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::filter::binding(&m.class) {
+        return filter::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::sorter::binding(&m.class) {
+        return sorter::bind(l, class, m);
+    }
+    if crate::java::classfile::swing::menu::binding(&m.class) {
+        return menu::bind(l, class, m);
+    }
+    if m.class == crate::java::classfile::swing::UTILITIES
+        && matches!(m.name.as_str(), "invokeLater" | "isEventDispatchThread")
+    {
+        let mut c = vec![];
+        let key = if m.name == "invokeLater" {
+            c.push(LocalGet(0));
+            "invokeLater"
+        } else {
+            "isDispatchThread"
+        };
+        c.extend([
+            Call(l.call(
+                class,
+                &method("java/awt/EventQueue", key, &m.descriptor),
+                false,
+            )?),
+            End,
+        ]);
+        return Ok(Body::new([], c));
+    }
+    if crate::java::classfile::swing::column::binding(&m.class) {
+        return column::bind(l, class, m);
+    }
     if crate::java::classfile::swing::events::binding(&m.class) {
         return events::bind(l, class, m);
     }

@@ -711,6 +711,8 @@ pub(super) struct Linker<R> {
     compute: Option<compute::State>,
     thread_scheduling: bool,
     pub(super) browser: Option<super::desktop::widgets::Display>,
+    #[cfg(feature = "swing")]
+    pub(super) headless_events: Option<super::desktop::widgets::HeadlessEvents>,
     command_status: Option<u32>,
     dynamic_arrays: Option<DynamicArrays>,
     loader_parallel_flags: BTreeMap<u32, u32>,
@@ -967,6 +969,8 @@ impl<R: Read + Seek> Linker<R> {
             compute: None,
             thread_scheduling: false,
             browser: None,
+            #[cfg(feature = "swing")]
+            headless_events: None,
             command_status: None,
             dynamic_arrays: None,
             loader_parallel_flags: BTreeMap::new(),
@@ -11740,7 +11744,9 @@ impl<R: Read + Seek> Linker<R> {
         // An archive stream carries its own immutable payload key, including
         // when passed from a different image. Its final type lets read() avoid
         // a host receiver lookup on every byte.
-        use super::language::management::{Class::Jmx, jmx::Class as JmxClass};
+        use super::language::management::{
+            Class::{Jmx, Telemetry}, jmx::Class as JmxClass, telemetry::Class as Otel,
+        };
         // Archive classes have nominal Wasm types with a per-class marker.
         // A concrete final receiver from this archive cannot have a dynamic
         // override. Keep transferred synthetic callbacks and loader-defined
@@ -11812,6 +11818,17 @@ impl<R: Read + Seek> Linker<R> {
                             | Builtin::Language(
                                 super::language::Class::MethodType
                                     | super::language::Class::MethodHandlesLookup
+                                    // Thread.start publishes its Runnable. A telemetry wrapper
+                                    // still needs the archive's lambda targets and Context storage.
+                                    | super::language::Class::Management(Telemetry(
+                                        Otel::ContextImpl | Otel::ScopeImpl
+                                        | Otel::WrappedRunnable | Otel::WrappedCallable
+                                        | Otel::WrappedExecutor | Otel::WrappedSupplier
+                                        | Otel::WrappedFunction | Otel::WrappedBiFunction
+                                        | Otel::WrappedConsumer | Otel::WrappedBiConsumer
+                                        | Otel::FixedService | Otel::CurrentService
+                                        | Otel::FixedScheduled | Otel::CurrentScheduled
+                                    ))
                                     // QueryEval publishes the server through an inheritable
                                     // thread local. The archive owns the MBean contracts;
                                     // a standalone dispatch image cannot rediscover them.
@@ -18477,6 +18494,15 @@ fn emit_with_archive<R: Read + Seek>(
                     .copied()
                     .unwrap_or(main);
                 let mut code = vec![W::I32Const(0), W::GlobalSet(status), W::Call(entry)];
+                #[cfg(feature = "swing")]
+                let locals = if let Some(events) = linker.headless_events {
+                    events.finish(0, &mut code);
+                    vec![PAYLOAD]
+                } else {
+                    vec![]
+                };
+                #[cfg(not(feature = "swing"))]
+                let locals = [];
                 if let Some(&delete) = linker.indices.get(&Task::Import(Import::DeleteFilesOnExit))
                 {
                     code.push(W::Call(delete));
@@ -18490,7 +18516,7 @@ fn emit_with_archive<R: Read + Seek>(
                     W::End,
                     W::End,
                 ]);
-                (command::signature(), Body::new([], code))
+                (command::signature(), Body::new(locals, code))
             }
             Definition::BeginShutdown => {
                 let mut code = Vec::new();

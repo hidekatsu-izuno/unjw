@@ -17,11 +17,21 @@ public class Command {
 JAVA
 javac --release 17 -d "$work/classes" "$work/Command.java"
 jar cfe "$work/app.jar" Command -C "$work/classes" .
-javac --release 17 -cp "$tomcat" -d "$work/war/WEB-INF/classes" tests/fixtures/LocalWorkServlet.java
+if [[ ${1:-} == --logs ]]; then
+    cp=${UNJW_OTEL_CLASSPATH:?Set UNJW_OTEL_CLASSPATH to the reference jars}
+    javac --release 17 -cp "$tomcat:$cp" -d "$work/war/WEB-INF/classes" tests/fixtures/otel/TelemetryLogServlet.java
+else
+    javac --release 17 -cp "$tomcat" -d "$work/war/WEB-INF/classes" tests/fixtures/LocalWorkServlet.java
+fi
 jar cf "$work/web.war" -C "$work/war" .
 "$cli" wasm "$work/app.jar" -o "$work/off.wasm"
 "$cli" wasm --enable-opentelemetry "$work/app.jar" -o "$work/on.wasm"
 "$cli" wasm --enable-opentelemetry "$work/web.war" -o "$work/web.wasm"
+if [[ ${1:-} == --logs ]]; then
+    javac --release 17 -cp "$cp" -d "$work/logs" tests/fixtures/otel/TelemetryLogsProbe.java
+    jar cfe "$work/logs.jar" TelemetryLogsProbe -C "$work/logs" .
+    "$cli" wasm --enable-opentelemetry "$work/logs.jar" -o "$work/logs.wasm"
+fi
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
     -addext subjectAltName=IP:127.0.0.1 -out "$work/ca.pem" -keyout "$work/key.pem" 2>/dev/null
 SSL_CERT_FILE="$work/ca.pem" python3 - "$cli" "$work" <<'PY'
@@ -64,8 +74,8 @@ def run(*args, code=0):
         assert result.stdout == b"command\n", result
     return result.stderr
 
-def batch():
-    path, mime, raw = received.get(timeout=6)
+def batch(entry=None):
+    path, mime, raw = entry or received.get(timeout=6)
     assert path == "/collector/v1/traces" and mime == "application/json", (path, mime)
     assert b"PRIVATE" not in raw and b"/local" not in raw
     scope, = json.loads(raw)["resourceSpans"][0]["scopeSpans"]
@@ -76,6 +86,63 @@ def batch():
             assert re.fullmatch("[0-9a-f]+", value) and len(value) == width and int(value, 16)
         assert 0 < int(span["startTimeUnixNano"]) <= int(span["endTimeUnixNano"])
     return scope["spans"]
+
+if (root/"logs.wasm").exists():
+    def logs(*args):
+        p = subprocess.run([cli, "run", *args, root/"logs.wasm"], capture_output=True, timeout=120)
+        assert p.returncode == 0 and b'export failed' not in p.stderr and b'timed out' not in p.stderr, (p.stderr, p.stdout)
+        assert b"skipping invalid" not in p.stderr, p.stderr
+        assert b"PRIVATE" not in p.stderr
+        return p.stdout.decode().splitlines()
+    disabled = logs()
+    assert disabled[0] == "true" and "caught cycle" not in disabled
+    assert received.empty()
+    output = logs(*endpoint, "--allow-outgoing", authority)
+    assert output[0] == "false" and output[-1] == "emitted", output
+    assert output[-4:-1] == ["caught cycle"] * 3, output
+    assert all(line.endswith("/true/false") for line in output[1:-4]), output
+    groups = []
+    traces = 0
+    while not received.empty():
+        path, mime, raw = received.get_nowait()
+        assert mime == "application/json" and b"PRIVATE" not in raw, (mime, path)
+        if path == "/collector/v1/traces":
+            traces += 1
+        else:
+            assert path == "/collector/v1/logs", path
+            groups.extend(json.loads(raw)["resourceLogs"][0]["scopeLogs"])
+    assert traces == 1 and len(groups) == 5, (traces, len(groups))
+    group, structured, deeper, boundary, largest = groups
+    data, = structured["logRecords"]
+    item = {"key":"k","value":{"arrayValue":{"values":[{"doubleValue":3.5},{}]}}}
+    assert data["body"] == {"kvlistValue":{"values":[item, item]}}, data
+    assert {a["key"]:a["value"] for a in data["attributes"]} == {
+        "binary":{"bytesValue":"AP8="},"typed":{"boolValue":True},"bulk":{"intValue":"-1"}}, data
+    deep = boundary["logRecords"][0]["body"]
+    assert deeper["logRecords"][0]["body"] == {"arrayValue":{"values":[deep]}}
+    for _ in range(63):
+        deep, = deep["arrayValue"]["values"]
+    assert deep == {"stringValue":"boundary"}
+    deep = largest["logRecords"][0]["body"]
+    for _ in range(127):
+        deep, = deep["arrayValue"]["values"]
+    assert deep == {"stringValue":"boundary"}
+    assert group["scope"] == {"name":"service", "version":"1"}, group
+    assert group["schemaUrl"] == "https://example.org/"
+    event, = group["logRecords"]
+    assert event["body"] == {"stringValue":"body"} and event["eventName"] == "test", event
+    assert event["severityNumber"] == 13 and event["severityText"] == "warn", event
+    assert event["timeUnixNano"] == "123000000" and event["observedTimeUnixNano"] == "0", event
+    fields = {p["key"]:p["value"] for p in event["attributes"]}
+    for name, kind, values in [("labels","string",["abc","日本"]),("counts","int",["-1","2"]),
+                               ("flags","bool",[False,True]),("samples","double",[0.5,"NaN"])]:
+        assert fields[name] == {"arrayValue":{"values":[{kind+"Value":v} for v in values]}}, fields
+    assert fields["bulk"] == {"intValue":str(2**63-1)}, fields
+    assert fields["negative"] == {"intValue":"-12"} and fields["typed"] == {"boolValue":False}, fields
+    assert fields["id"] == {"intValue":"42"} and fields["key"] == {"stringValue":"v"}, fields
+    assert fields["d"] == {"doubleValue":3.5} and fields["b"] == {"boolValue":True}, fields
+    assert received.empty()
+    print("PASS OTLP application logs, noop, timestamps, typed attributes, cycles and depth 128", flush=True)
 
 run(on)
 assert b"--enable-opentelemetry" in run(*endpoint, root/"off.wasm", code=1)
@@ -117,8 +184,21 @@ with log.open("w") as output:
         app.terminate()
         app.wait(timeout=30)
 assert app.returncode == 0, log.read_text()
-spans = batch()
-if len(spans) == 1: spans.extend(batch())
+spans = []
+events = []
+while not received.empty():
+    item = received.get_nowait()
+    if item[0] == "/collector/v1/logs":
+        assert b"PRIVATE" not in item[2] and b"/local" not in item[2]
+        for group in json.loads(item[2])["resourceLogs"][0]["scopeLogs"]:
+            assert group["scope"]["name"] == "web"
+            events.extend(group["logRecords"])
+    else:
+        spans.extend(batch(item))
+assert len(events) == (2 if (root/"logs.wasm").exists() else 0), events
+for event in events:
+    assert event["body"] == {"stringValue":"request"}, event
+    assert event["attributes"] == [{"key":"id","value":{"stringValue":"1"}}], event
 assert len(spans) == 2 and spans[0]["traceId"] != spans[1]["traceId"]
 for s in spans:
     assert (s["name"], s["kind"], s["status"]["code"]) == ("GET", 2, 0)

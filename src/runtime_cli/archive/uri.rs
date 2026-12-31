@@ -660,6 +660,43 @@ fn parse_ipv6(host: &str) -> bool {
     })
 }
 
+// InetAddress and JMX check the numeric value of each hex group, while
+// URI also restricts its width. Only InetAddress limits a dotted tail
+// to the 15 characters of an IPv4 literal. Never perform a DNS lookup.
+pub(super) fn inet_ipv6(host: &str) -> Option<Ipv6Addr> {
+    if let Ok(ip) = host.parse() {
+        return Some(ip);
+    }
+    if !host.contains(':') || !host.is_ascii() {
+        return None;
+    }
+    let mut normalized = String::with_capacity(45);
+    let mut groups = host.split(':').peekable();
+    let mut separators = 0;
+    while let Some(group) = groups.next() {
+        if group.contains('.') {
+            if groups.peek().is_some() || group.len() > 15 {
+                return None;
+            }
+            normalized.push_str(&parse_ipv4(group)?.to_string());
+        } else if !group.is_empty() {
+            let digits = group.trim_start_matches('0');
+            if digits.len() > 4 {
+                return None;
+            }
+            normalized.push_str(if digits.is_empty() { "0" } else { digits });
+        }
+        if groups.peek().is_some() {
+            separators += 1;
+            if separators > 8 {
+                return None;
+            }
+            normalized.push(':');
+        }
+    }
+    normalized.parse().ok()
+}
+
 fn broad(byte: u8) -> bool {
     path_char(byte) || matches!(byte, b'?' | b'[' | b']')
 }

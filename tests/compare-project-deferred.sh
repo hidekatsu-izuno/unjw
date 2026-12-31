@@ -104,7 +104,7 @@ for label in gen skip; do
     javac -J-Duser.language=en --release "$release" -processorpath "$base.jar" -processor probe.Check \
         -d "$label" "${args[@]}" src/main/java/app/Main.java >ref.log 2>&1 || ref=$?
     cat >unjw.config.json <<JSON
-{"project":{"name":"$label"},"compile":["--release","$release"$options],
+{"project":{"name":"$label"},"compile": {"args": ["--release","$release"$options]},
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}

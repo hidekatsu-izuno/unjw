@@ -98,7 +98,7 @@ for path in libs library; do
     if [[ $path == library ]]; then overlay=patch.jar; fi
     javac --release "$release" -cp "$base.jar" --module-path "$path" --patch-module library=$overlay -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/module-info.java src/main/java/app/App.java >expected
     cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release","--module-path","$path","--patch-module","library=$overlay"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release","--module-path","$path","--patch-module","library=$overlay"]},
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}

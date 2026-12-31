@@ -108,13 +108,19 @@ impl Endpoint {
         Self::send(routing, &self.0, data, "rejectedSpans").await
     }
 
-    async fn logs(&self, routing: &mut Routing, logs: Vec<Value>) -> Option<()> {
+    async fn logs(&self, routing: &mut Routing, logs: Vec<Vec<u8>>) -> Option<()> {
         let base = self.0.to_string();
         let uri: Uri = format!("{}logs", base.strip_suffix("traces")?).parse().ok()?;
-        let data = serde_json::to_vec(&json!({"resourceLogs":[{
-            "resource":{"attributes":[{"key":"service.name","value":{"stringValue":"unjw"}}]},
-            "scopeLogs":logs
-        }]})).ok()?;
+        // Each scope is already encoded on the guest thread. Avoid parsing a
+        // potentially deeply nested body again when assembling the batch.
+        let mut data = br#"{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"unjw"}}]},"scopeLogs":["#.to_vec();
+        for (index, scope) in logs.into_iter().enumerate() {
+            if index != 0 {
+                data.push(b',');
+            }
+            data.extend_from_slice(&scope);
+        }
+        data.extend_from_slice(b"]}]}");
         Self::send(routing, &uri, data, "rejectedLogRecords").await
     }
 
@@ -172,7 +178,7 @@ impl Endpoint {
 
 enum Record {
     Span(Span),
-    Log(Value),
+    Log(Vec<u8>),
 }
 
 #[derive(Clone)]
@@ -183,7 +189,7 @@ impl Sender {
         self.enqueue(Record::Span(start.finish(Operation::Server(method, status))));
     }
 
-    pub(super) fn log(&self, log: Value) {
+    pub(super) fn log(&self, log: Vec<u8>) {
         self.enqueue(Record::Log(log));
     }
 

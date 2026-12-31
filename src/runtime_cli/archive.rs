@@ -10,6 +10,7 @@ mod array_classes;
 mod array_order;
 mod array_wire;
 pub(super) mod assertions;
+mod telemetry;
 mod base;
 #[cfg(feature = "swing")]
 mod swing;

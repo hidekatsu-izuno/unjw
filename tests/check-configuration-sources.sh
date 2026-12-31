@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/ConfigurationAccessProbe.java
 jar cfe "$work/app.jar" ConfigurationAccessProbe -C "$work/classes" .
-echo '{"run":["--trace-config-sources"]}' >"$work/trace.json"
+echo '{"run": {"args": ["--trace-config-sources"]}}' >"$work/trace.json"
 
 probe() {
     local api=$1 expected=$2 trace=$3
@@ -15,7 +15,7 @@ probe() {
     local -a opts=(run --trace-config-sources)
     case $trace in
         off) opts=(run); trace='' ;;
-        json) opts=(--config "$work/trace.json" run); trace='logging.properties user' ;;
+        json) opts=(--config "$work/trace.json" run --); trace='logging.properties user' ;;
     esac
     if ! "$cli" "${opts[@]}" "$@" "$work/app.wasm" -- "$api" >"$work/out" 2>"$work/err"; then
         cat "$work/err" >&2

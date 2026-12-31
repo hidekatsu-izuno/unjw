@@ -54,3 +54,24 @@
 2. references.tsv の id、型全体なら class_id で絞る。source と line が元ファイルを指す。コンパイラ入力は fixture 定義行を示す。assert、guard、output は重複し得るので、検証候補の合計には signals を使う。
 3. cases.tsv の Jupiter ID、reference_cases.tsv の参照環境のケース名と照合する。units.tsv で解析診断と個別再解析の採否、files.tsv で tests 全体、mentions.tsv で名前による手掛かりを確認する。unit は抽出断片を対応付ける識別子として使う。
 4. [再集計手順](../../tools/api-audit/README.md) を参照。ZIP にはテスト本体や外部 JAR は同梱していない。
+
+## java/others の追加テストとの照合
+
+[追加テストの照合表](others.zip) の others.tsv は、元の gaps.tsv と同じ 34,841 件を id で照合できる。追加前の評価を level に残し、[テストソース](../../java/others/src/test/java/others) の参照例を file、line、method に記録した。元の調査で直接使用が見つからなかった項目に限る場合は、level が none または indirect の行に絞る。
+
+- additional_evidence が pending の行は追加テストからも直接の根拠を取得できなかった。
+- method-reference と field-reference は javac が解決した宣言元、名前、JVM 記述子が一致した参照。member-reference は型に属するメンバーへの参照。context が assert の例を優先した。準備処理やヘルパー内の使用も含むため、実行や動作検証の完了を示す指標には使えない。
+- value-check は定数・列挙値を実行時に取得して照合するケース。直接参照がある場合はそちらを優先した。
+
+[実行方法と対象範囲](../../java/others/README.md) も参照できる。
+
+元の「直接使用なし」16,140 件に限った照合結果は以下のとおり。メソッドの行にはコンストラクターを含む。
+
+| 種別 | 追加テストでの参照例 | 参照例の件数 | 参照例なし |
+|---|---|---:|---:|
+| メソッド | アサーション内 5,165 件、その他 1,248 件 | 6,413 | 4,627 |
+| フィールド | 直接参照 1,601 件、実行時の値照合 2,317 件 | 3,918 | 141 |
+| 型 | その型で宣言されたメンバーの参照 | 461 | 580 |
+| 合計 | | 10,792 | 5,348 |
+
+未参照メソッドの内訳は JDK 3,691 件、Jakarta 936 件。元の「使用のみ」9,655 件と「検証候補 1 単位」9,046 件はこの表の対象外で、追加の参照例がないものがそれぞれ 8,342 件、7,965 件残る。

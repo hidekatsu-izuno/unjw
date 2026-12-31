@@ -93,6 +93,10 @@ pub(super) enum Number {
     },
 }
 
+pub(super) fn negative_value(label: &str, number: i64) -> (String, bool) {
+    (format!("Field {label} cannot be printed as the value {number} cannot be negative according to the SignStyle"), false)
+}
+
 impl Number {
     pub(super) fn fixed_width(self, release: i32) -> Option<usize> {
         match self {
@@ -128,13 +132,7 @@ impl Number {
                 }
                 let prefix = match (number < 0, sign) {
                     (true, Sign::NotNegative) => {
-                        return Err((
-                            format!(
-                                "Field {} cannot be printed as the value {number} cannot be negative according to the SignStyle",
-                                label
-                            ),
-                            false,
-                        ));
+                        return Err(negative_value(label, number));
                     }
                     (true, Sign::Never) => "",
                     (true, _) => "-",
@@ -511,20 +509,28 @@ impl Pattern {
         self.parts.push(Part::Field(Field::Offset(b'X'), 5));
     }
 
-    pub fn append_formatter(&mut self, source: Option<&Self>, style: i32) {
-        self.parts.push(Part::Boundary);
+    pub fn append_formatter(&mut self, source: Option<&Self>, style: i32, grouped: bool) {
+        self.parts.push(Part::Boundary(grouped.then_some('(')));
         if let Some(source) = source {
             let offset = self.custom_count;
-            self.parts
-                .extend(source.parts.iter().cloned().map(|mut part| {
+            self.parts.extend(
+                source.parts.iter().cloned().map(|mut part| {
                     match &mut part {
                         Part::Number(Selector::Custom(i), _)
-                        | Part::Lookup(Selector::Custom(i), _) => *i += offset,
+                        | Part::Lookup(Selector::Custom(i), _)
+                        | Part::Extra(Directive::Reduced(
+                            _,
+                            _,
+                            _,
+                            extensions::ReducedBase::Guest(i),
+                        )) => *i += offset,
                         _ => {}
                     }
                     part
-                }));
+                }),
+            );
             self.custom_count += source.custom_count;
+            self.guest_dates |= source.guest_dates;
         } else if style == BASIC_ISO_DATE {
             // Require minutes in the optional basic offset, so a following
             // literal '-' and a time such as 17:45 cannot consume it as -17.
@@ -563,7 +569,7 @@ impl Pattern {
                 self.parts.push(Part::IsoRegion);
             }
         }
-        self.parts.push(Part::Boundary);
+        self.parts.push(Part::Boundary(grouped.then_some(')')));
     }
 }
 

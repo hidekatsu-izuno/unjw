@@ -130,6 +130,7 @@ impl Method {
                 let formatter = linker.builtin_instance(Formatter.builtin());
                 field(formatter, super::formatters::PROGRAM, 1, code);
                 field(formatter, STYLE, 1, code);
+                code.push(W::I32Const(i32::from(!optional_child)));
                 code.push(W::Call(linker.import(Import::ZonedBuilderCompose)));
                 if optional_child {
                     optional(class, false, linker, code);

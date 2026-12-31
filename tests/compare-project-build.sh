@@ -65,7 +65,7 @@ cat >unjw.config.json <<'JSON'
 {
   "project": {"name":"demo","mainClass":"example.Main"},
   "dependencies": {"demo:api":"1","demo:extra":{"version":"1","scope":"runtime"}},
-  "compile": ["--release","17"],
+  "compile": {"args": ["--release","17"]},
   "build": {"repositories":["repo"]}
 }
 JSON
@@ -143,7 +143,7 @@ if [[ $(uname -s) == Linux ]]; then
     grep 'AOT reused' second
     "$cli" aot build/demo.wasm | grep 'AOT reused'
 fi
-sed -i '/"compile":/a\  "wasm":["--split-jar","shared-1.jar"],' unjw.config.json
+sed -i '/"compile":/a\  "wasm": {"args": ["--split-jar","shared-1.jar"]},' unjw.config.json
 "$cli" build --target wasm --offline --locked
 test -s build/demo.libs/shared-1.wasm
 "$cli" run --allow-dir "" build/demo.wasm >actual

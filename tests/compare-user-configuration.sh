@@ -9,7 +9,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/UserConfigur
 jar cfe "$work/probe.jar" UserConfigurationProbe -C "$work/classes" .
 printf 'user\nuser.invalid\nfile\n' >"$work/user"
 mkdir "$work/empty"
-echo '{"run":["-Djava.home=/jdk"]}' >"$work/unjw.config.json"
+echo '{"run": {"args": ["-Djava.home=/jdk"]}}' >"$work/unjw.config.json"
 check() {
     local expected=$1
     shift
@@ -40,7 +40,7 @@ for version in "$@"; do
     check user
     HOME="$home" XDG_CONFIG_HOME="$xdg" "$cli" run "$work/probe.wasm" -- "$dir" /unmapped visible >"$work/result"
     diff -u "$work/user" "$work/result"
-    HOME="$home" XDG_CONFIG_HOME="$xdg" "$cli" --config "$work/unjw.config.json" run --allow-dir "" \
+    HOME="$home" XDG_CONFIG_HOME="$xdg" "$cli" --config "$work/unjw.config.json" run -- --allow-dir "" \
         "$work/probe.wasm" -- "$dir" "$root" >"$work/result"
     diff -u "$work/default" "$work/result"
     check default "-Djava.home=$root"

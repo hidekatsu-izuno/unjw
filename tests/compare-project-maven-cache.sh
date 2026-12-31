@@ -18,7 +18,7 @@ echo '<project><groupId>org.demo</groupId><artifactId>lib</artifactId><version>1
 echo 'library' >"$repo/$artifact.jar"
 echo '<metadata><versioning><release>1</release></versioning></metadata>' >"$repo/$base/maven-metadata-central.xml"
 echo '{"project":{"name":"example"}}' >unjw.config.json
-"$cli" install --offline org.demo:lib:latest
+"$cli" add --offline org.demo:lib:latest
 grep -Fq "$central" unjw.lock
 if grep -Fq "$work" unjw.lock; then exit 1; fi
 test ! -e "$legacy"
@@ -68,7 +68,7 @@ if "$cli" install --offline --locked 2>err; then exit 1; fi
 grep -Fq 'checksum mismatch' err
 grep -qx changed "$MAVEN_REPO_LOCAL/$artifact.jar"
 cp saved.jar "$MAVEN_REPO_LOCAL/$artifact.jar"
-"$cli" uninstall --offline org.demo:lib
+"$cli" remove --offline org.demo:lib
 cmp saved.jar "$MAVEN_REPO_LOCAL/$artifact.jar"
 test -s "$MAVEN_REPO_LOCAL/$artifact.pom"
-echo 'PASS Maven local repository, offline metadata, cache migration and uninstall'
+echo 'PASS Maven local repository, offline metadata, cache migration and remove'

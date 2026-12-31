@@ -58,17 +58,25 @@ letter `B`.
 set -eu
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-javac --release 17 -d "$work" tests/generators/DayPeriodData.java
+javac --release 17 -d "$work" tests/generators/{DayPeriodData,CalendarPeriodNames}.java
 for version in 17 21 25; do
     home="JAVA${version}_HOME"
     "${!home}/bin/java" -Xmx128m --add-opens java.base/java.time.format=ALL-UNNAMED \
         -cp "$work" DayPeriodData "src/runtime_data/date-format-$version.tsv" \
         "$work/day-period-$version.tsv"
+    cut -f1 "src/runtime_data/date-format-$version.tsv" > "$work/$version"
+    "${!home}/bin/java" -cp "$work" CalendarPeriodNames "$work/$version" > "$work/labels$version"
 done
-python3 tests/generators/group_date_labels.py "$work" day-period 17 21 25 > src/runtime_data/day-period.tsv
+python3 tests/generators/group_date_labels.py "$work" day-period 17 21 25 |
+    python3 tests/generators/index_calendar_periods.py "$work" > "$work/day-period.tsv"
+(cd "$work" && zip -q -9 "$OLDPWD/src/runtime_data/runtime-tables.zip" day-period.tsv)
 ```
 
-The first column groups locale tags by release. Each successive group of
+The first column groups locale tags by release. The second stores the ten
+non-ISO Calendar.AM_PM slots from 2 through 11. Lowercase letters index short
+labels in rule order. Uppercase letters index additional labels after the
+pipe separator. A dot denotes an empty label and a dash means numeric fallback.
+Each successive group of
 five columns gives the start and end in minutes, then the short, full and
 narrow labels. A leading `~` marks a display-only label whose input maps
 to another rule. Equal endpoints denote an exact minute. The end of a range

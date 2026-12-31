@@ -1289,15 +1289,62 @@ impl MenuPass {
 
 const RUNNABLE: Builtin = Builtin::Sam(crate::wasm::bytecode::sam::RUNNABLE);
 
+// A command has no browser input loop. Dispatch deferred work in FIFO order
+// after main returns, including work posted by callbacks while draining.
+#[cfg(feature = "swing")]
+#[derive(Clone, Copy)]
+pub(in crate::wasm::bytecode) struct HeadlessEvents {
+    head: u32,
+    tail: u32,
+    pub dispatching: u32,
+    link: u32,
+    run: u32,
+}
+
+#[cfg(feature = "swing")]
+impl HeadlessEvents {
+    pub(super) fn get<R: Read + Seek>(l: &mut Linker<R>) -> Result<Self> {
+        if let Some(events) = l.headless_events {
+            return Ok(events);
+        }
+        let object = Value::Ref(crate::wasm::bytecode::classes::OBJECT);
+        let events = Self {
+            head: l.global(object),
+            tail: l.global(object),
+            dispatching: l.global(Value::Int),
+            link: l.builtin_instance(LINK),
+            run: virtual_call(RUNNABLE, "run", "()V", l)?,
+        };
+        l.headless_events = Some(events);
+        Ok(events)
+    }
+
+    pub(in crate::wasm::bytecode) fn finish(self, tmp: u32, c: &mut Vec<W<'static>>) {
+        c.extend([W::I32Const(1), W::GlobalSet(self.dispatching)]);
+        drain_events(self.head, self.tail, self.link, self.run, tmp, c);
+        c.extend([W::I32Const(0), W::GlobalSet(self.dispatching)]);
+    }
+}
+
 pub(super) fn later<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let Some(d) = l.browser else {
-        c.extend(exceptions::throw_new(
-            l.exception(Builtin::UnsupportedOperationException),
-        ));
-        return Ok(vec![]);
+    let (head, tail) = if let Some(d) = l.browser {
+        (d.head, d.tail)
+    } else {
+        #[cfg(feature = "swing")]
+        {
+            let events = HeadlessEvents::get(l)?;
+            (events.head, events.tail)
+        }
+        #[cfg(not(feature = "swing"))]
+        {
+            c.extend(exceptions::throw_new(
+                l.exception(Builtin::UnsupportedOperationException),
+            ));
+            return Ok(vec![]);
+        }
     };
     let link = l.builtin_instance(LINK);
     c.extend([
@@ -1305,19 +1352,19 @@ pub(super) fn later<R: Read + Seek>(
         NIL,
         W::StructNew(link),
         W::LocalSet(1),
-        W::GlobalGet(d.tail),
+        W::GlobalGet(tail),
         W::RefIsNull,
         W::If(BlockType::Empty),
         W::LocalGet(1),
-        W::GlobalSet(d.head),
+        W::GlobalSet(head),
         W::Else,
-        W::GlobalGet(d.tail),
+        W::GlobalGet(tail),
         cast(link),
         W::LocalGet(1),
         store(link, 1),
         W::End,
         W::LocalGet(1),
-        W::GlobalSet(d.tail),
+        W::GlobalSet(tail),
     ]);
     Ok(vec![PAYLOAD])
 }
@@ -1329,30 +1376,35 @@ fn drain<R: Read + Seek>(
     c: &mut Vec<W<'static>>,
 ) -> Result<()> {
     let link = l.classes.load_builtin(LINK);
+    let run = virtual_call(RUNNABLE, "run", "()V", l)?;
+    drain_events(d.head, d.tail, link, run, tmp, c);
+    Ok(())
+}
+
+fn drain_events(head: u32, tail: u32, link: u32, run: u32, tmp: u32, c: &mut Vec<W<'static>>) {
     c.extend([
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
-        W::GlobalGet(d.head),
+        W::GlobalGet(head),
         W::LocalTee(tmp),
         W::RefIsNull,
         W::BrIf(1),
     ]);
     field(link, 1, tmp, c);
     c.extend([
-        W::GlobalSet(d.head),
-        W::GlobalGet(d.head),
+        W::GlobalSet(head),
+        W::GlobalGet(head),
         W::RefIsNull,
         W::If(BlockType::Empty),
         NIL,
-        W::GlobalSet(d.tail),
+        W::GlobalSet(tail),
         W::End,
     ]);
     field(link, 0, tmp, c);
     c.extend([
-        W::Call(virtual_call(RUNNABLE, "run", "()V", l)?),
+        W::Call(run),
         W::Br(0),
         W::End,
         W::End,
     ]);
-    Ok(())
 }

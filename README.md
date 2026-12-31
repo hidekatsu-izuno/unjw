@@ -23,7 +23,7 @@ Keep your existing Maven or Gradle builds and run their JAR/WAR outputs directly
   - **Automatic `javax.*` → `jakarta.*` namespace mapping** is enabled by default, allowing both legacy Java EE and modern Jakarta EE applications to run seamlessly.
   - Built-in HTTP/1.1 & HTTP/2 Servlet server with TLS, authentication realms, and optional WASI HTTP component packaging.
 - **All-in-one Java project & dependency toolchain**:
-  - Manage dependencies directly from Maven Central with `unjw init`, `install`, `uninstall`, `tree`, `outdated`, `update`, `compile`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), a single lockfile (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
+  - Manage dependencies directly from Maven Central with `unjw init`, `install`, `add`, `remove`, `tree`, `outdated`, `update`, `compile`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), a single lockfile (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
 - **Explicit host access controls**:
   - Restrict environment variables (`--allow-env`), host directories (`--allow-dir`), incoming peers (`--allow-incoming`), network destinations (`--allow-outgoing`), and external processes (`--allow-process`) per run.
 - **Flexible deployment & interop**:
@@ -82,7 +82,7 @@ Source builds use unjw’s built-in Java compiler, JAR writer and documentation 
 mkdir hello && cd hello
 unjw init --package-name com.example.hello
 # Add com.example.hello.Main under src/main/java/com/example/hello/Main.java
-unjw install org.slf4j:slf4j-api:2.0.17
+unjw add org.slf4j:slf4j-api:2.0.17
 unjw build
 unjw run build/hello.wasm
 ```
@@ -93,9 +93,14 @@ unjw run build/hello.wasm
 
 | Command | Purpose |
 | --- | --- |
-| `unjw init [--package-name NAME] [--type jar\|war]` | Scaffold `unjw.config.json` and standard `src/` layout |
-| `unjw install [--offline] [--locked] [--dev\|--build\|--peer] [coord]` | Fetch dependencies or add `groupId:artifactId[:version]` |
-| `unjw uninstall [--offline] [--dev\|--build\|--peer] groupId:artifactId` | Remove a direct dependency and update the lockfile |
+| `unjw init [--config FILE] [--package-name NAME] [--type jar\|war]` | Scaffold `unjw.config.json` and standard `src/` layout |
+| `unjw --version` or `unjw -V` | Print the unjw version |
+| `unjw clean [--dry-run]` | Remove tracked project build outputs and compiler caches |
+| `unjw publish --repository DIR\|HTTPS_URL [--dry-run]` | Publish Maven releases or SNAPSHOTs |
+| `unjw publish --central [--dry-run] [--bundle FILE]` | Stage a signed Central Portal release or upload a SNAPSHOT |
+| `unjw install [--offline] [--locked]` | Resolve and fetch all configured dependencies |
+| `unjw add [--offline] [--dev\|--build\|--peer] groupId:artifactId[:version]` | Add or update a direct dependency |
+| `unjw remove [--offline] [--dev\|--build\|--peer] groupId:artifactId` | Remove a direct dependency and update the lockfile |
 | `unjw tree [--config FILE] [--offline] [--locked]` | Inspect the resolved Maven dependency tree |
 | `unjw outdated [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Check for newer dependency versions |
 | `unjw update [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh the lockfile |
@@ -108,7 +113,7 @@ unjw run build/hello.wasm
 | `unjw native [options] [app.wasm] [-o FILE]` | Link a Wasm module and stripped Rust runtime into a single native executable |
 | `unjw test [--offline] [--locked] [--launcher CLASS] [run options] [-- args...]` | Compile `src/main/java` and `src/test/java` into two JARs and run the test launcher |
 
-Use `-h` / `--help` for full syntax. Pass `--config FILE` (or `--config=FILE`) before or after a command to load saved defaults from a configuration file. For `run` and `test`, put all application arguments after `--`.
+Use `-h` / `--help` for full syntax. A bare subcommand or a leading `--` immediately after it loads its [default arguments](#default-arguments). Any other first argument skips those defaults. Use `--config FILE` before the command to choose a file.
 
 ## Usage
 
@@ -247,33 +252,104 @@ unjw run --invoke demo.Math.twice twice.wasm -- 21
   "devDependencies": {
     "org.junit.jupiter:junit-jupiter-api": {}
   },
-  "compile": ["--release", "17", "-encoding", "UTF-8", "-parameters"],
-  "wasm": [],
-  "build": { "targets": ["aot"] },
-  "test": ["--allow-dir", "", "-Dstage=test"]
+  "compile": {"args": ["--release", "17", "-encoding", "UTF-8", "-parameters"]},
+  "wasm": {"args": []},
+  "build": { "args": [], "targets": ["aot"] },
+  "test": {"args": ["--allow-dir", "", "-Dstage=test"]}
 }
 ```
 
+#### Default arguments
+
+Every subcommand uses an object with an optional `args` array in
+`unjw.config.json`. Each entry is one argument. **Migration required:** wrap each
+former array in an object, for example change `"run": ["-Dmode=dev"]` to
+`"run": {"args": ["-Dmode=dev"]}`. Direct arrays, including `[]`, are rejected.
+Keep Java compiler options under `compile.args` and archive conversion options
+under `wasm.args`. Other fields such as `processors` and `build.targets` keep
+their existing formats.
+
+```json
+{
+  "init": {"args": ["--type", "jar", "--package-name", "org.example"]},
+  "install": {"args": ["--locked"]},
+  "add": {"args": ["--dev"]},
+  "remove": {"args": ["--dev"]},
+  "tree": {"args": ["--offline"]},
+  "outdated": {"args": ["--latest"]},
+  "update": {"args": ["--offline"]},
+  "compile": {"args": ["--release", "17"]},
+  "jar": {"args": ["--with-sources"]},
+  "wasm": {"args": ["--keep-assertions"]},
+  "aot": {"args": ["--aot-cache-dir", "./aot-cache"]},
+  "native": {"args": []},
+  "build": {"args": ["--locked"], "targets": ["jar"], "outputDir": "build"},
+  "test": {"args": ["--locked", "-Dstage=test"]},
+  "run": {"args": ["-Dmode=dev"]},
+  "clean": {"args": ["--dry-run"]},
+  "publish": {"args": ["--repository", "./repo", "--with-sources"]}
+}
+```
+
+A subcommand expands its `args` only when invoked **without arguments** or
+when the **first argument is `--`**. The first `--` is consumed. Options after
+it extend the defaults and override matching options, including the dependency
+section, build targets and publication destination.
+
+| Invocation | Behavior with the example above |
+| --- | --- |
+| `unjw build` | Applies `build.args` and builds a JAR with the lockfile |
+| `unjw build -- --offline` | Combines `--locked` and `--offline` |
+| `unjw build --offline` | Skips `build.args` and keeps `build.targets`, `build.outputDir` and compiler settings |
+| `unjw add -- org.example:api:1` | Adds a development dependency |
+| `unjw add org.example:api:1` | Adds a regular dependency |
+| `unjw publish -- --dry-run` | Previews publication to `./repo` with sources |
+| `unjw publish --dry-run` | Skips `publish.args` and requires a destination |
+| `unjw run -- app.jar -- input.txt` | Applies `run.args` and passes `input.txt` to Java |
+| `unjw run app.jar -- input.txt` | Passes `input.txt` to Java without `run.args` |
+
+The default file is `unjw.config.json` in the current directory. To use another
+file, put `--config FILE` before the subcommand or after the leading `--`.
+A `--config` option immediately following the subcommand counts as an explicit
+argument and skips defaults. To initialize a new directory with saved options,
+use `unjw --config template.json init`. Only `init.args` is applied from the template.
+
+You can save one input file in `run.args`, e.g. `{"run":{"args":["build/app.wasm"]}}`.
+Then `unjw run` selects that file and `unjw run -- -- input.txt` passes an argument
+to it. A later `--` separates guest or test launcher arguments, without enabling
+defaults. Project metadata, dependencies and the settings of other build stages
+remain in effect when a command skips its own defaults.
+
+For a Central release you can save
+`"publish": {"args": ["--central", "--signing-key", "FINGERPRINT"]}`.
+Review the destination before publishing. Portal deployment operations
+(`--status`, `--release`, `--drop`) require an explicit `--central` and deployment
+ID on the command line. The Central origin override is also CLI-only.
+
 #### Dependencies and the lockfile
+
+Use `add` and `remove` to edit dependencies. When migrating scripts, change
+`install <coordinate>` to `add <coordinate>` and `uninstall <coordinate>` to
+`remove <coordinate>`. Keep `install` for fetching the configured dependencies.
 
 ```sh
 unjw install                                           # Resolve and lock all dependencies
-unjw install org.slf4j:slf4j-api:2.0.17                # Add/update a direct dependency
-unjw install --dev org.assertj:assertj-core:3.27.3     # Add a devDependency
-unjw install --peer jakarta.servlet:jakarta.servlet-api:6.1.0  # Add a provided dependency
-unjw install commons-logging:commons-logging:exclude   # Globally exclude a module
-unjw install org.slf4j:slf4j-api:latest                # Track latest release (pinned in lockfile)
-unjw uninstall org.slf4j:slf4j-api
+unjw add org.slf4j:slf4j-api:2.0.17                # Add/update a direct dependency
+unjw add --dev org.assertj:assertj-core:3.27.3     # Add a devDependency
+unjw add --peer jakarta.servlet:jakarta.servlet-api:6.1.0  # Add a provided dependency
+unjw add commons-logging:commons-logging:exclude   # Globally exclude a module
+unjw add org.slf4j:slf4j-api:latest                # Track latest release (pinned in lockfile)
+unjw remove org.slf4j:slf4j-api
 unjw tree                                              # Print resolved dependency trees
 unjw outdated                                          # Check available updates (--latest for major)
 unjw update                                            # Update versions and the lockfile
 ```
 
 - `unjw.lock` pins resolved versions, ranges, and snapshots. Application dependencies stay at the top level. Optional `tests` and `processors` sections keep separate classpaths in the same file. Commit `unjw.lock` and run with `--locked --offline` in CI.
-- Add build tools to `buildDependencies` with `unjw install --build example:codegen:1.0`. List processor classes in the top-level `"processors": ["example.Processor"]` array in invocation order. The processor path includes only build dependencies and their transitive dependencies. Test libraries in `devDependencies` stay separate. The built-in runner matches annotation names, module-qualified names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress. Run the [JSR 269 differential suite](tests/compare-project-jsr269.sh) with JDK 25 as the reference compiler. The [module test](tests/compare-project-modules.sh) checks lookup and output for two modules with identical package and type names. The [model test](tests/compare-project-model.sh) checks class-retained annotations and generic signatures against javac.
+- Add build tools to `buildDependencies` with `unjw add --build example:codegen:1.0`. List processor classes in the top-level `"processors": ["example.Processor"]` array in invocation order. The processor path includes only build dependencies and their transitive dependencies. Test libraries in `devDependencies` stay separate. The built-in runner matches annotation names, module-qualified names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress. Run the [JSR 269 differential suite](tests/compare-project-jsr269.sh) with JDK 25 as the reference compiler. The [module test](tests/compare-project-modules.sh) checks lookup and output for two modules with identical package and type names. The [model test](tests/compare-project-model.sh) checks class-retained annotations and generic signatures against javac.
 - Set `build.repositories` to customize Maven repositories (defaults to Maven Central).
 - unjw and Maven share Central downloads in `~/.m2/repository`. unjw honors `<localRepository>` in `~/.m2/settings.xml`. Set `MAVEN_REPO_LOCAL` to override that path for unjw. For example, point it at the directory you pass to `mvn -Dmaven.repo.local=...`.
-- `unjw uninstall` updates the project files and leaves cached dependencies intact. If a Central artifact is missing, unjw can read its old cache under `$XDG_CACHE_HOME/unjw/maven` (default `~/.cache/unjw/maven`) offline or import it on the next online install. Other HTTPS repositories keep separate caches by URL. Configured local directories are read directly.
+- `unjw remove` updates the project files and leaves cached dependencies intact. If a Central artifact is missing, unjw can read its old cache under `$XDG_CACHE_HOME/unjw/maven` (default `~/.cache/unjw/maven`) offline or import it on the next online install. Other HTTPS repositories keep separate caches by URL. Configured local directories are read directly.
 
 #### Build stages and tests
 
@@ -284,10 +360,127 @@ unjw build --target jar
 unjw build --target aot --target native --locked --offline
 unjw jar --with-sources --with-javadoc
 unjw test
-unjw test -- --select-class=example.CalcTest
+unjw test -- -- --select-class=example.CalcTest
 ```
 
-`unjw test` compiles `src/main/java` and `src/test/java` into `<name>.jar` and `<name>-test.jar`, converts the test archive into a single Wasm module (`<name>-test.wasm`) with AOT caching, and invokes the test launcher's `main` method (default: `org.junit.platform.console.ConsoleLauncher` with `execute --scan-classpath` when no arguments follow `--`; override with `--launcher CLASS` or the `"test"` array in `unjw.config.json`).
+`unjw test` compiles `src/main/java` and `src/test/java` into `<name>.jar` and `<name>-test.jar`, converts the test archive into a single Wasm module (`<name>-test.wasm`) with AOT caching, and invokes the test launcher's `main` method (default: `org.junit.platform.console.ConsoleLauncher` with `execute --scan-classpath` when no arguments follow `--`; override with `--launcher CLASS` or the `test.args` array in `unjw.config.json`).
+
+#### Cleaning build outputs
+
+Run `unjw clean --dry-run` to preview removals and `unjw clean` to apply them.
+Build and test commands record generated archives, staged libraries, Wasm files
+and the default native executable in `.unjw-outputs-<name>.json` under
+`build.outputDir`. Clean removes these files, marked class directories and
+compiler caches. It leaves untracked files (including older unrecorded archives),
+custom native output paths, `unjw.lock`, Maven repositories and AOT caches intact.
+
+#### Publishing Maven releases
+
+Set the project coordinates in `unjw.config.json`, for example
+`"project": {"name":"common","groupId":"org.example","version":"1.0.0"}`.
+The artifact ID defaults to `project.name`. Set `project.artifactId` to change it.
+Command-line overrides are `--group-id`, `--artifact-id` and `--version`.
+
+```sh
+unjw publish --repository ./repo --dry-run
+unjw publish --repository ./repo --with-sources --with-javadoc
+unjw publish --repository https://repo.example.org/releases --locked --dry-run
+```
+
+Set the destination in `publish.args` or on the command line. Relative repository paths start in the working directory.
+Dry runs resolve dependencies and build the files without writing to the destination.
+Use `--locked` to keep the lockfile unchanged and `--offline` for local publication.
+The published JAR omits local Class-Path entries. The POM includes resolved direct
+dependencies with their scopes and exclusions. Use a fixed release version, e.g.
+`unjw add org.example:common:1.0.0` with the destination in `build.repositories`.
+
+Local publication refuses to replace an existing version directory. HTTPS publication
+uses a separate PUT with `If-None-Match: *` for each file, uploading the POM last.
+Set `UNJW_PUBLISH_TOKEN` for Bearer authentication. Use a repository that enforces
+immutable releases. A failed upload may leave a partial release.
+
+#### Maven SNAPSHOTs
+
+Use a version ending in `-SNAPSHOT` in the project or on the command line.
+
+```sh
+unjw publish --repository ./repo --version 1.1.0-SNAPSHOT --with-sources
+unjw publish --repository https://repo.example.org/snapshots --version 1.1.0-SNAPSHOT
+unjw publish --central --version 1.1.0-SNAPSHOT
+```
+
+Each publication uses a UTC timestamp and build number and updates the artifact
+and version level `maven-metadata.xml` files after uploading the artifacts. Serialize
+uploads for the same group and artifact to avoid concurrent metadata changes.
+A remote dry run skips repository reads, so its build number is illustrative.
+Consumers can use `unjw add org.example:common:1.1.0-SNAPSHOT` with the repository
+in `build.repositories`. The lockfile pins the timestamped build until
+`unjw update org.example:common`. Locked builds need the pinned files to remain
+available locally or in the repository.
+
+For [Central SNAPSHOTs](https://central.sonatype.org/publish/publish-portal-snapshots/),
+enable SNAPSHOTs for your verified namespace and provide the Portal token described
+below. This sends files directly to `https://central.sonatype.com/repository/maven-snapshots/`.
+There is no staging or signing step for SNAPSHOTs.
+
+#### Central Portal releases
+
+Use your verified namespace as the group ID. Supply the [required POM metadata](https://central.sonatype.org/publish/requirements/)
+in `unjw.config.json`. Replace these example values with your project's details.
+
+```json
+{
+  "project": {
+    "name": "common",
+    "groupId": "org.example",
+    "version": "1.0.0",
+    "pom": {
+      "description": "Shared utilities for Example",
+      "url": "https://example.org/common",
+      "licenseName": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "developerName": "Example Maintainer",
+      "developerEmail": "maintainer@example.org",
+      "scmUrl": "https://example.org/common",
+      "scmConnection": "scm:git:https://example.org/common.git",
+      "scmDeveloperConnection": "scm:git:ssh://example.org/common.git"
+    }
+  }
+}
+```
+
+Install GnuPG, make your public signing key available to Central, and configure
+`gpg-agent` for the secret key. The default GPG signing key is used unless you
+pass `--signing-key FINGERPRINT`. A dry run still signs all four files. It requires
+no Portal credentials. Use a new filename for `--bundle`.
+
+```sh
+unjw publish --central --dry-run --bundle release.zip
+```
+
+The ZIP includes the JAR, sources JAR, Javadoc JAR and POM, each with an armored
+detached signature and MD5, SHA-1, SHA-256 and SHA-512 checksums. Release builds
+reject direct SNAPSHOT dependencies. Each invocation rebuilds and signs the files.
+To keep an exact copy of an upload, include `--bundle` on the staging command.
+
+Set `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` to the two parts of a **Portal user
+token** in your environment. Keep them out of project files. The
+[Portal API](https://central.sonatype.org/publish/publish-portal-api/) uses Bearer
+authentication and the SNAPSHOT repository uses Basic authentication. The default
+origin is `https://central.sonatype.com`. Only use `--central-url HTTPS_ORIGIN` for
+a trusted alternative service, as it receives the token.
+
+```sh
+unjw publish --central --locked
+unjw publish --central --status DEPLOYMENT_ID
+```
+
+The first command stages a `USER_MANAGED` deployment and prints its ID. Check
+status until `VALIDATED` or `FAILED`. A failed validation prints the Portal
+errors and exits with a nonzero status. To **publish permanently** after validation,
+run `unjw publish --central --release DEPLOYMENT_ID`. To discard a validated or
+failed deployment, use `unjw publish --central --drop DEPLOYMENT_ID`. These
+operations use the deployment ID directly and do not rebuild the project.
 
 ### Optional JNI and Foreign Function & Memory support
 
@@ -353,7 +546,7 @@ The equivalent `unjw.config.json` is
 
 ```json
 {
-  "run": ["--listen", "127.0.0.1:8080", "--allow-incoming", "localhost:8080", "--allow-outgoing", ""]
+  "run": {"args": ["--listen", "127.0.0.1:8080", "--allow-incoming", "localhost:8080", "--allow-outgoing", ""]}
 }
 ```
 
@@ -361,10 +554,10 @@ The equivalent `unjw.config.json` is
 
 unjw publishes each entry once and reuses the first file when writers race. Never edit a published file in place, including while a process may have it mapped. To rebuild a damaged entry, remove it after stopping its users and run `unjw aot` again. A rejected entry is left untouched. Normal runs can compile in memory, while explicit cache preparation reports a failure if it cannot persist a usable entry.
 
-Save reusable CLI defaults in `unjw.config.json` (see [docs/unjw.config.json](docs/unjw.config.json)) and load them with `--config FILE`:
+Save reusable CLI defaults in `unjw.config.json` (see [docs/unjw.config.json](docs/unjw.config.json)) and load them with a leading `--`:
 
 ```sh
-unjw run --config unjw.config.json app.wasm -- input.txt
+unjw --config unjw.config.json run -- app.wasm -- input.txt
 ```
 
 Per-user `logging.properties`, `net.properties`, and `jaxp.properties` can be placed in `$XDG_CONFIG_HOME/unjw/conf/` (`lib/` for Java 8; `~/Library/Application Support/unjw` on macOS; `%APPDATA%\unjw` on Windows). Security overrides use guest paths via `-Djava.home=/jdk` or `-Djava.security.properties=/path`. HTTPS/JSSE uses the OS trust store by default; see [TLS configuration](docs/COMPATIBILITY.md#tls-trust).
@@ -403,7 +596,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 
 #### Optional Java Libraries, Printing, and Diagnostics
 
-- **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications can use a subset of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, plain text editing and selection, and Metal and Nimbus selection. Swing painting is still pending. Other APIs still require the [Swing library](java/README.md).
+- **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications can use a subset of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, plain text editing and undo, column selection and movement, menu selection paths, and Metal and Nimbus selection. Swing painting is still pending. Other APIs still require the [Swing library](java/README.md).
 - **External JMX/RMI** requires the [remote-rmi feature](crates/unjw-remote-rmi/). Standard registries stay local to the Wasm instance and open no host ports.
 - **Headless printing**: Enable an IPP/IPPS printer with `unjw run --ipp-uri ipps://printer.example.org/ipp/print app.wasm` (disabled by default; see [printing and sound](docs/COMPATIBILITY.md#headless-printing-and-sound)).
 - **OpenTelemetry API**: Pass `--enable-opentelemetry` on `wasm` or archive `run` to prefer the bundled API over application classes (see [Local JMX and OpenTelemetry](docs/COMPATIBILITY.md#local-jmx-and-opentelemetry)).
@@ -420,7 +613,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--keep-assertions` | `wasm`, `run` | Keep `javac` assertion checks for runtime `-ea`/`-da` |
 | `--disable-javax-to-jakarta` | `wasm`, `run` | Disable automatic `javax.*` → `jakarta.*` mapping |
 | `--enable-opentelemetry`, `--disable-opentelemetry` | `wasm`, `run` | Select bundled OpenTelemetry API or application classes (default) |
-| `--otlp-endpoint HTTPS_BASE_URL` | `run` | Export command and Servlet spans to the collector under `/v1/traces`. Requires the bundled API and network access. |
+| `--otlp-endpoint HTTPS_BASE_URL` | `run` | Export runtime spans to `/v1/traces` and application logs, including explicit bodies and attributes, to `/v1/logs`. Requires the bundled API and network access. |
 | `--session-store nosql:NAMESPACE[:BEAN]` | `wasm`, `run` | Enable Jakarta NoSQL HTTP session storage during WAR conversion |
 | `--module-path PATHS` | `wasm`, `run` | Module path for JPMS launches (also supports `--add-modules`, `--add-reads`, `--add-exports`, `--add-opens`, `--enable-native-access`) |
 | `-o FILE`, `--output FILE` | `wasm`, `native` | Output file path |

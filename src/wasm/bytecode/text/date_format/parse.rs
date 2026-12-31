@@ -108,6 +108,28 @@ pub(super) fn position<R: Read + Seek>(
         W::LocalSet(END),
         W::LocalSet(VALUE),
         W::LocalGet(FAILURE),
+        W::I32Const(-3),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+    ]);
+    if linker.classes.target_release() >= 17 {
+        throw_message(
+            Builtin::NullPointerException,
+            W::Call(concat::word(
+                r#"Cannot invoke "String.length()" because "data[i]" is null"#,
+                linker,
+            )),
+            linker,
+            code,
+        );
+    } else {
+        code.extend(exceptions::throw_new(
+            linker.exception(Builtin::NullPointerException),
+        ));
+    }
+    code.extend([
+        W::End,
+        W::LocalGet(FAILURE),
         W::I32Const(-2),
         W::I32Eq,
         W::If(BlockType::Empty),

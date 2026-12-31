@@ -10,7 +10,7 @@ use unjw::wasm::archive_runtime::{Import, MODULE, inet_address as abi};
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, error::Context};
 
 use crate::runtime_cli::{
-    archive::Runtime,
+    archive::{Runtime, uri::inet_ipv6},
     http_io::bytes_array,
     network::{local_hostname, lookup, reverse},
 };
@@ -305,7 +305,7 @@ fn resolve_named(name: Option<String>, mode: i32, runtime: &Runtime) -> (Vec<Soc
     if matches!(mode, abi::LITERAL | abi::LITERAL_V6) && name.contains(':') {
         let host = unbracket(&name).unwrap_or(&name);
         if let Some((ip, zone)) = host.split_once('%') {
-            let Ok(ip) = ip.parse::<Ipv6Addr>() else {
+            let Some(ip) = inet_ipv6(ip) else {
                 return (Vec::new(), abi::NO_NAME);
             };
             if zone.is_empty() || ip.to_ipv4_mapped().is_some() {
@@ -332,7 +332,7 @@ fn resolve_named(name: Option<String>, mode: i32, runtime: &Runtime) -> (Vec<Soc
     }
     if let Some(address) = literal(&name) {
         (vec![address], abi::NO_NAME)
-    } else if mode == abi::LOOKUP && !name.contains(['[', ']']) {
+    } else if mode == abi::LOOKUP && !name.contains(['[', ']', ':']) {
         let policy = lookup::java_policy(prefer_ipv4, prefer_ipv6);
         (lookup::resolve(Some(name), policy), abi::INPUT_NAME)
     } else {
@@ -386,11 +386,16 @@ pub(in crate::runtime_cli::archive) fn from_octets(
 
 fn literal(host: &str) -> Option<SocketAddr> {
     if let Some(host) = unbracket(host).or_else(|| host.contains(':').then_some(host)) {
-        let (text, scope) = match host.split_once('%') {
-            Some((text, scope)) => (text, scope.parse().ok()?),
-            None => (host, 0),
+        let (ip, scope) = match host.split_once('%') {
+            Some((text, scope)) => {
+                let ip = inet_ipv6(text)?;
+                if ip.to_ipv4_mapped().is_some() || !scope.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                (ip, scope.parse::<i32>().ok()? as u32)
+            }
+            None => (inet_ipv6(host)?, 0),
         };
-        let ip = text.parse::<Ipv6Addr>().ok()?;
         return from_octets(&ip.octets(), scope);
     }
     ipv4(host, false)

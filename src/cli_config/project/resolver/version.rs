@@ -76,7 +76,7 @@ fn parts(value: &str) -> Vec<Part> {
     parts
 }
 
-pub(super) fn compare(left: &str, right: &str) -> Ordering {
+pub(in crate::cli_config::project) fn compare(left: &str, right: &str) -> Ordering {
     let l = parts(left);
     let r = parts(right);
     for i in 0..l.len().max(r.len()) {

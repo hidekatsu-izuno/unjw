@@ -1519,6 +1519,11 @@ fn parse<R: Read + Seek>(
     let string = linker.runtime_string();
     temporal::string_from_sequence(0, linker, code)?;
     code.push(W::LocalSet(text));
+    let cursor = text + 10;
+    if with_formatter {
+        locals.push(ValType::Ref(wasm_encoder::RefType::EXTERNREF));
+        code.extend([W::Block(BlockType::Empty), W::Loop(BlockType::Empty)]);
+    }
     field(string, 0, text, code);
     code.push(W::RefCastNonNull(ARRAY_HEAP));
     if with_formatter {
@@ -1526,13 +1531,18 @@ fn parse<R: Read + Seek>(
     } else {
         code.push(W::I32Const(abi::ISO_ZONED));
     }
+    code.push(W::I32Const(i32::from(linker.classes.target_release())));
+    if with_formatter {
+        code.extend([
+            W::LocalGet(cursor),
+            W::LocalGet(seconds),
+            W::Call(linker.import(Import::ZonedPatternParse)),
+            W::LocalSet(cursor),
+        ]);
+    } else {
+        code.push(W::Call(linker.import(Import::ZonedParse)));
+    }
     code.extend([
-        W::I32Const(i32::from(linker.classes.target_release())),
-        W::Call(linker.import(if with_formatter {
-            Import::ZonedPatternParse
-        } else {
-            Import::ZonedParse
-        })),
         W::LocalSet(cause),
         W::LocalSet(message),
         W::LocalSet(region),
@@ -1540,6 +1550,18 @@ fn parse<R: Read + Seek>(
         W::LocalSet(offset),
         W::LocalSet(nanos),
         W::LocalSet(seconds),
+    ]);
+    if with_formatter {
+        code.extend([W::LocalGet(cursor), W::RefIsNull, W::BrIf(1)]);
+        let formatter = linker.classes.load_builtin(Formatter.builtin());
+        code.push(W::Block(BlockType::Empty));
+        exceptions::open_catch(code);
+        fields::base_day(formatter, 1, index, linker, code)?;
+        code.extend([W::LocalSet(seconds), W::Br(2)]);
+        parsed::close_parse_catch(text, cause, message, linker, code)?;
+        code.extend([W::End, W::Br(0), W::End, W::End]);
+    }
+    code.extend([
         W::LocalGet(index),
         W::I32Const(0),
         W::I32GeS,

@@ -83,7 +83,7 @@ jar cf "$lib.jar" -C library .
 echo '<project><groupId>probe</groupId><artifactId>library</artifactId><version>1</version></project>' >"$lib.pom"
 javac --release "$release" "${flags[@]}" -classpath "$lib.jar" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"$options],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release"$options]},
  "processors":["probe.Check"],
  "dependencies":{"probe:library":"1"},
  "buildDependencies":{"probe:tools":"1"},

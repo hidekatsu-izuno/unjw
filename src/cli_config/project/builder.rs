@@ -10,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-pub(crate) fn build(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
+pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>) -> Result<ExitCode, String> {
     let mut args = args.peekable();
     let mut path = None;
     let mut offline = false;
@@ -56,7 +56,7 @@ pub(crate) fn build(args: impl Iterator<Item = OsString>) -> Result<ExitCode, St
         }
     }
     let file = path.unwrap_or_else(super::default_config);
-    execute(&file, locked, offline, targets, extras)
+    execute(&file, locked, offline, targets, extras, skip)
         .map_err(|e| format!("{}: {e:#}", file.display()))?;
     Ok(ExitCode::SUCCESS)
 }
@@ -332,19 +332,20 @@ pub(super) fn aot_directory(options: &[String]) -> Result<Option<PathBuf>> {
     }
 }
 
-fn execute(
+pub(super) fn execute(
     file: &Path,
     locked: bool,
     offline: bool,
     requested: Vec<Target>,
     mut extras: Extras,
+    skip: Option<&str>,
 ) -> Result<()> {
     let root = env::current_dir()?
         .join(file)
         .parent()
         .context("missing project directory")?
         .to_path_buf();
-    let mut cfg = Config::parse(&fs::read(file)?).map_err(anyhow::Error::msg)?;
+    let mut cfg = Config::parse_project(&fs::read(file)?, skip).map_err(anyhow::Error::msg)?;
     cfg.jar.retain(|option| {
         match option.as_str() {
             "--with-sources" => extras.sources = true,
@@ -445,8 +446,15 @@ fn execute(
         );
         writeln!(manifest, "Main-Class: {main}")?;
     }
-    let entries = stage_runtime_libs(&deps.runtime, &out.join("lib"), "lib")?;
-    write_manifest_classpath(&mut manifest, &entries)?;
+    if extras.publish.is_none() {
+        let entries = stage_runtime_libs(&deps.runtime, &out.join("lib"), "lib")?;
+        super::record(
+            &out,
+            &project.name,
+            entries.iter().map(|entry| out.join(entry)),
+        )?;
+        write_manifest_classpath(&mut manifest, &entries)?;
+    }
     drop(manifest);
     let jar = out.join(format!("{}.jar", project.name));
     let staged = work.path().join("app.jar");
@@ -497,10 +505,15 @@ fn execute(
             attachments.push(attachment(work.path(), &doc, "javadoc")?);
         }
     }
+    if let Some(publication) = extras.publish {
+        return publication.deploy(&deps.direct, &staged, &attachments);
+    }
     fs::rename(staged, &jar)?;
+    super::record(&out, &project.name, [jar.clone()])?;
     for (classifier, path) in attachments {
         let file = out.join(format!("{}-{classifier}.jar", project.name));
         fs::rename(path, &file)?;
+        super::record(&out, &project.name, [file.clone()])?;
         println!("JAR {}", file.display());
     }
     println!("JAR {}", jar.display());
@@ -521,7 +534,8 @@ fn execute(
             jar.into_os_string(),
         ]);
         let status =
-            crate::compile_archive("wasm", args.into_iter(), &[]).map_err(anyhow::Error::msg)?;
+            crate::compile_archive("wasm", args.into_iter(), &[], Some((&out, &project.name)))
+                .map_err(anyhow::Error::msg)?;
         ensure!(status == ExitCode::SUCCESS, "Wasm compilation failed");
         println!("Wasm {}", wasm.display());
         if targets.contains(&Target::Aot) && !with_aot {
@@ -538,13 +552,16 @@ fn execute(
             ensure!(options.len() <= 2, "expected one native output path");
             let output = crate::build_native(&wasm, options.get(1).map(PathBuf::from))
                 .map_err(anyhow::Error::msg)?;
+            if options.is_empty() {
+                super::record(&out, &project.name, [output.clone()])?;
+            }
             println!("Native {}", output.display());
         }
     }
     Ok(())
 }
 
-fn explicit(args: impl Iterator<Item = OsString>) -> Result<(Config, Vec<OsString>), String> {
+fn explicit(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<(Config, Vec<OsString>), String> {
     let mut file = None;
     let mut rest = vec![];
     let mut args = args.peekable();
@@ -557,7 +574,10 @@ fn explicit(args: impl Iterator<Item = OsString>) -> Result<(Config, Vec<OsStrin
             rest.push(arg);
         }
     }
-    let config = if let Some(path) = file {
+    let config = if use_defaults && let Some(path) = file.or_else(|| {
+        let local = super::default_config();
+        local.exists().then_some(local)
+    }) {
         Config::parse(&fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?)?
     } else {
         Config::default()
@@ -565,8 +585,8 @@ fn explicit(args: impl Iterator<Item = OsString>) -> Result<(Config, Vec<OsStrin
     Ok((config, rest))
 }
 
-pub(crate) fn compile_sources(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
-    let (cfg, rest) = explicit(args)?;
+pub(crate) fn compile_sources(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<ExitCode, String> {
+    let (cfg, rest) = explicit(args, use_defaults)?;
     let mut args = cfg.compile;
     for arg in rest {
         args.push(
@@ -583,8 +603,8 @@ fn precompile(wasm: &Path, options: &[String]) -> Result<()> {
     crate::runtime_cli::project::precompile(wasm, directory.as_deref())
 }
 
-pub(crate) fn aot(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
-    let (cfg, args) = explicit(args)?;
+pub(crate) fn aot(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<ExitCode, String> {
+    let (cfg, args) = explicit(args, use_defaults)?;
     let mut args = args.into_iter();
     let mut file = None;
     let mut directory = None;
@@ -609,9 +629,10 @@ pub(crate) fn aot(args: impl Iterator<Item = OsString>) -> Result<ExitCode, Stri
 }
 
 #[derive(Default)]
-struct Extras {
-    sources: bool,
-    javadoc: bool,
+pub(super) struct Extras {
+    pub sources: bool,
+    pub javadoc: bool,
+    pub publish: Option<super::publish::Publication>,
 }
 
 fn attachment(

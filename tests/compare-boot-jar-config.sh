@@ -69,11 +69,11 @@ echo 'loader.args=from-home' >home/selected.properties
 echo 'public class External { public static void main(String[] args) { System.out.println(args[0]); } }' >External.java
 javac --release 17 -d home/plugins External.java
 cat >unjw.config.json <<'JSON'
-{"compile":["-Dloader.home=home","-Dloader.path=plugins","-Dloader.main=External","-Dloader.config.name=wrong"]}
+{"wasm": {"args": ["-Dloader.home=home","-Dloader.path=plugins","-Dloader.main=External","-Dloader.config.name=wrong"]}}
 JSON
 "$java" -Dloader.home=home -Dloader.config.name=selected -Dloader.main=External -Dloader.path=plugins -jar app.jar >ref
 grep -Fxq from-home ref
-"$cli" --config unjw.config.json compile --java-version "$version" -Dloader.config.name=selected app.jar -o external.wasm
+"$cli" --config unjw.config.json compile -- --java-version "$version" -Dloader.config.name=selected app.jar -o external.wasm
 mv home saved
 "$cli" run external.wasm >out
 diff -u ref out

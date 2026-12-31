@@ -55,7 +55,7 @@ javac --release "$release" --module-source-path src/main/java --default-module-f
 option='"--default-module-for-created-files","left"'
 if ((release >= 21)); then option='"--default-module-for-created-files=left"'; fi
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release","--module-source-path","src/main/java",$option],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release","--module-source-path","src/main/java",$option]},
  "processors":["probe.Check"],"buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON

@@ -74,7 +74,7 @@ impl Compiled {
                         .append_pattern(&text.encode_utf16().collect::<Vec<_>>())
                         .expect("built-in date pattern");
                 }
-                _ => pattern.append_formatter(None, style),
+                _ => pattern.append_formatter(None, style, false),
             }
             Arc::new(pattern)
         });
@@ -141,6 +141,84 @@ fn localized(release: i32, location: &[String; 4], style: usize) -> Program {
     }
 }
 
+// Resume after each guest toString() call. Offsets are structural, so even
+// literal text containing formatter syntax cannot be mistaken for a slot.
+struct Description {
+    text: String,
+    slots: std::vec::IntoIter<(usize, usize)>,
+    start: usize,
+    result: Vec<u16>,
+}
+
+fn description<T>(
+    mut caller: Caller<'_, T>,
+    input: GuestArray,
+    style: i32,
+    handle: Option<Handle>,
+    cursor: Option<Handle>,
+) -> Result<(GuestArray, i32, Option<Handle>)> {
+    let mut state = if let Some(ref cursor) = cursor {
+        let mut state = crate::runtime_cli::archive::host_ref::<Mutex<Option<Description>>, _>(
+            &caller,
+            cursor,
+            "invalid description cursor",
+        )?
+        .lock_unpoisoned()
+        .take()
+        .context("completed description")?;
+        state.result.extend(units(&mut caller, &input)?);
+        state
+    } else {
+        let layout = match handle {
+            Some(h) => get(&caller, &h)?.pattern.clone(),
+            None => Compiled::fixed(style)?,
+        };
+        let mut inserts = Vec::new();
+        let text = layout.describe(&mut inserts);
+        if inserts.is_empty() {
+            return Ok((
+                char_array(&mut caller, &input, text.encode_utf16())?,
+                -1,
+                None,
+            ));
+        }
+        Description {
+            text,
+            slots: inserts.into_iter(),
+            start: 0,
+            result: Vec::new(),
+        }
+    };
+    if let Some((end, slot)) = state.slots.next() {
+        state
+            .result
+            .extend(state.text[state.start..end].encode_utf16());
+        state.start = end;
+        let cursor = match cursor {
+            Some(cursor) => {
+                *crate::runtime_cli::archive::host_ref::<Mutex<Option<Description>>, _>(
+                    &caller,
+                    &cursor,
+                    "invalid description cursor",
+                )?
+                .lock_unpoisoned() = Some(state);
+                cursor
+            }
+            None => ExternRef::new(&mut caller, Mutex::new(Some(state)))?,
+        };
+        Ok((input, slot as i32, Some(cursor)))
+    } else {
+        state
+            .result
+            .extend(state.text[state.start..].encode_utf16());
+        Ok((
+            char_array(&mut caller, &input, state.result.into_iter())?,
+            -1,
+            None,
+        ))
+    }
+}
+
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
@@ -171,17 +249,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::ZonedBuilderNew.name(),
         |mut caller: Caller<'_, T>| ExternRef::new(&mut caller, Mutex::new(Pattern::default())),
     )?;
-    linker.func_wrap(
-        MODULE,
-        Import::ZonedDescription.name(),
-        |mut caller: Caller<'_, T>, template: GuestArray, style: i32, handle: Option<Handle>| {
-            let layout = match handle {
-                Some(h) => get(&caller, &h)?.pattern.clone(),
-                None => Compiled::fixed(style)?,
-            };
-            char_array(&mut caller, &template, layout.description().encode_utf16())
-        },
-    )?;
+    linker.func_wrap(MODULE, Import::ZonedDescription.name(), description::<T>)?;
     linker.func_wrap(
         MODULE,
         Import::ZonedResolverFields.name(),
@@ -228,7 +296,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          release: i32,
          locale: Object,
          start: i32,
-         raw: i32| {
+         raw: i32,
+         cursor: Option<Handle>,
+         day: i64| {
             let units = units(&mut caller, &input)?;
             let zone = text(&mut caller, zone)?;
             let calendar = resolver & (pattern::CALENDAR | pattern::APPLICATION);
@@ -236,7 +306,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 abi::Resolver::from_ordinal(resolver & !(pattern::CALENDAR | pattern::APPLICATION))
                     .context("invalid resolver style")?;
             let Some(tail) = units.get(start as usize..) else {
-                return Ok((None, None, i32::MIN));
+                return Ok((None, None, i32::MIN, -1));
             };
             let layout = match handle {
                 Some(h) => get(&caller, &h)?.pattern.clone(),
@@ -247,15 +317,31 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             if layout.iso_week {
                 names.week = unjw::wasm::archive_runtime::chrono::week::Rule::new(1, 4).unwrap();
             }
-            match layout.positional(
-                tail,
-                &names,
-                release,
-                calendar,
-                resolver,
-                zone.as_deref(),
-                raw != 0,
-            ) {
+            let result = if layout.has_guest_dates() {
+                let mut state = match cursor {
+                    Some(cursor) => resume_date(&caller, &cursor, day)?,
+                    None => pattern::ProviderParse::new(tail.to_vec(), zone, calendar, resolver),
+                };
+                match state.positioned(&layout, &names, release, raw != 0) {
+                    Ok(None) => {
+                        let slot = pattern::REQUEST_DATE - state.request();
+                        let cursor = ExternRef::new(&mut caller, Mutex::new(Some(state)))?;
+                        return Ok((Some(cursor), None, 0, slot));
+                    }
+                    done => done.map(Option::unwrap),
+                }
+            } else {
+                layout.positional(
+                    tail,
+                    &names,
+                    release,
+                    calendar,
+                    resolver,
+                    zone.as_deref(),
+                    raw != 0,
+                )
+            };
+            match result {
                 Ok((parsed, end)) => {
                     let zone = parsed
                         .zone_id()
@@ -265,9 +351,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                         Some(ExternRef::new(&mut caller, parsed)?),
                         zone,
                         start + end as i32,
+                        -1,
                     ))
                 }
-                Err(error) => Ok((None, None, !(start + error.index as i32))),
+                Err(error) => Ok((None, None, !(start + error.index as i32), -1)),
             }
         },
     )?;
@@ -289,10 +376,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let result = builder(&caller, &handle)?
                 .lock_unpoisoned()
                 .directive(operation, field, a, b, value, first, second);
-            result
-                .err()
-                .map(|message| char_array(&mut caller, &template, message.encode_utf16()))
-                .transpose()
+            match result {
+                Ok(pattern::DirectiveStatus::Appended) => Ok((None, 0)),
+                Ok(pattern::DirectiveStatus::ReducedRangeOverflow) => Ok((None, 1)),
+                Err(message) => Ok((Some(char_array(&mut caller, &template, message.encode_utf16())?), 0)),
+            }
         },
     )?;
     linker.func_wrap(
@@ -362,14 +450,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ZonedBuilderCompose.name(),
-        |caller: Caller<'_, T>, handle: Handle, child: Option<Handle>, style: i32| -> Result<()> {
+        |caller: Caller<'_, T>, handle: Handle, child: Option<Handle>, style: i32, grouped: i32| -> Result<()> {
             let child = child
                 .as_ref()
                 .map(|handle| get(&caller, handle))
                 .transpose()?;
             builder(&caller, &handle)?
                 .lock_unpoisoned()
-                .append_formatter(child.map(|child| &*child.pattern), style);
+                .append_formatter(child.map(|child| &*child.pattern), style, grouped != 0);
             Ok(())
         },
     )?;
@@ -962,7 +1050,7 @@ fn step_fields<T>(
         program.for_calendar(state.available).advance(
             &mut state.cursor.lock_unpoisoned(),
             state.value,
-            state.available | (present.max(0) & pattern::TEXT_CALENDAR),
+            state.available | (present.max(0) & pattern::TEXT_REPLY),
             &state.remaining,
             state.region.as_deref(),
             &program.names,
@@ -975,6 +1063,7 @@ fn step_fields<T>(
         RenderStep::Field(slot, optional) => {
             return Ok((None, None, slot as i32, if optional { 5 } else { 4 }));
         }
+        RenderStep::BaseDate(slot) => return Ok((None, None, slot as i32, pattern::RENDER_DATE)),
         RenderStep::CalendarField {
             field,
             optional,
@@ -1091,6 +1180,22 @@ fn render<T>(
     Ok((char_array(&mut caller, &output, text)?, status))
 }
 
+fn resume_date<T>(
+    caller: &Caller<'_, T>,
+    cursor: &Handle,
+    day: i64,
+) -> Result<pattern::ProviderParse> {
+    let mut state = crate::runtime_cli::archive::host_ref::<
+        Mutex<Option<pattern::ProviderParse>>,
+        _,
+    >(caller, cursor, "invalid reduced date cursor")?
+    .lock_unpoisoned()
+    .take()
+    .context("completed reduced date cursor")?;
+    state.supply_day(day);
+    Ok(state)
+}
+
 fn parse<T>(
     mut caller: Caller<'_, T>,
     input: GuestArray,
@@ -1099,7 +1204,18 @@ fn parse<T>(
     resolver: i32,
     zone: Option<GuestArray>,
     release: i32,
-) -> Result<Parsed> {
+    cursor: Option<Handle>,
+    day: i64,
+) -> Result<(
+    i64,
+    i32,
+    i32,
+    i32,
+    Option<GuestArray>,
+    Option<GuestArray>,
+    Option<GuestArray>,
+    Option<Handle>,
+)> {
     let value = units(&mut caller, &input)?;
     let calendar = resolver & pattern::CALENDAR;
     let resolver = abi::Resolver::from_ordinal(resolver & !pattern::CALENDAR)
@@ -1107,18 +1223,36 @@ fn parse<T>(
     let zone = text(&mut caller, zone)?;
     let result = if let Some(program) = program {
         let program = get(&caller, &program)?;
-        program.for_calendar(calendar).parse(
-            &value,
-            &program.names,
-            zone.as_deref(),
-            release,
-            resolver,
-            calendar,
-        )
+        if program.pattern.has_guest_dates() {
+            let mut state = match cursor {
+                Some(cursor) => resume_date(&caller, &cursor, day)?,
+                None => pattern::ProviderParse::new(value.clone(), zone, calendar, resolver),
+            };
+            let step = state.zoned(&program.for_calendar(calendar), &program.names, release);
+            match step {
+                Ok(None) => {
+                    let slot = pattern::REQUEST_DATE - state.request();
+                    let cursor = ExternRef::new(&mut caller, Mutex::new(Some(state)))?;
+                    return Ok((0, 0, 0, slot, None, None, None, Some(cursor)));
+                }
+                done => done.map(Option::unwrap),
+            }
+        } else {
+            program.for_calendar(calendar).parse(
+                &value,
+                &program.names,
+                zone.as_deref(),
+                release,
+                resolver,
+                calendar,
+            )
+        }
     } else {
         abi::parse_with_resolver(&value, style, release, resolver, calendar)
     };
-    super::parsed(&mut caller, &input, &value, result)
+    let (seconds, nanos, offset, index, region, message, cause) =
+        super::parsed(&mut caller, &input, &value, result)?;
+    Ok((seconds, nanos, offset, index, region, message, cause, None))
 }
 
 type TemporalResult = (
@@ -1146,13 +1280,19 @@ fn temporal<T>(
     let zone = text(&mut caller, zone)?;
     let result = if let Some(program) = program {
         let program = get(&caller, &program)?;
-        if calendar == pattern::APPLICATION {
-            let mut state = pattern::ProviderParse::new(value, zone);
-            let result = state.advance(&program.pattern, &program.names, release, None);
+        if calendar == pattern::APPLICATION || program.pattern.has_guest_dates() {
+            let mut state = pattern::ProviderParse::new(value, zone, calendar, resolver);
+            let result = state.advance(
+                &program.for_calendar(calendar),
+                &program.names,
+                release,
+                None,
+            );
             return match result {
                 Ok(None) => {
+                    let request = state.request();
                     let handle = ExternRef::new(&mut caller, Mutex::new(Some(state)))?;
-                    Ok((Some(handle), None, pattern::REQUEST_LABELS, None, None))
+                    Ok((Some(handle), None, request, None, None))
                 }
                 done => finish_parse(caller, input, state.text(), done.map(Option::unwrap)),
             };
@@ -1187,22 +1327,26 @@ fn resume_parse<T>(
     format: Handle,
     handle: Handle,
     labels: i32,
+    day: i64,
 ) -> Result<TemporalResult> {
-    let slot = crate::runtime_cli::archive::host_ref::<Mutex<Option<pattern::ProviderParse>>, _>(&caller, &handle, "invalid date-time parse cursor")?;
+    let slot = crate::runtime_cli::archive::host_ref::<Mutex<Option<pattern::ProviderParse>>, _>(
+        &caller,
+        &handle,
+        "invalid date-time parse cursor",
+    )?;
     let mut state = slot
         .lock_unpoisoned()
         .take()
         .context("completed date-time parse cursor")?;
     let program = get(&caller, &format)?;
-    match state.advance(
-        &program.pattern,
-        &program.names,
-        program.release,
-        Some(labels),
-    ) {
+    let supplied_labels = (state.request() == pattern::REQUEST_LABELS).then_some(labels);
+    state.supply_day(day);
+    let layout = program.for_calendar(state.calendar());
+    match state.advance(&layout, &program.names, program.release, supplied_labels) {
         Ok(None) => {
+            let request = state.request();
             *slot.lock_unpoisoned() = Some(state);
-            Ok((Some(handle), None, pattern::REQUEST_LABELS, None, None))
+            Ok((Some(handle), None, request, None, None))
         }
         done => finish_parse(caller, input, state.text(), done.map(Option::unwrap)),
     }

@@ -80,7 +80,7 @@ echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1<
 javac -Xlint:-options --release "$release" -processorpath "$base.jar" -processor probe.Check \
     -d reference src/main/java/p/*.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release"]},
  "processors":["probe.Check"],"buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON

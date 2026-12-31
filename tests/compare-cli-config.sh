@@ -7,10 +7,12 @@ trap 'rm -rf "$work"' EXIT
 cp docs/unjw.config.json "$work/"
 cd "$work"
 
-printf '{"run":["--allow-env","","--allow-dir","","--allow-outgoing",""]}\n' > grants.json
-"$cli" run --config grants.json --help > grants-help.txt
-for resource in env dir net; do
+printf '{"run": {"args": ["--allow-env","","--allow-dir","","--allow-outgoing",""]}}\n' > grants.json
+"$cli" run -- --config grants.json --help > grants-help.txt
+for resource in env dir incoming outgoing; do
     grep -Fq -- "--allow-$resource" grants-help.txt
+done
+for resource in env dir net; do
     if "$cli" run "--$resource" "" --help >stdout 2>stderr; then
         echo "accepted obsolete option --$resource" >&2
         exit 1
@@ -37,7 +39,7 @@ if [[ $(uname -s) == Linux ]]; then
     "$cli" aot --aot-cache-dir "$work/cache" cached.wasm > reused
     grep -q 'AOT reused' reused
 fi
-"$cli" run --config unjw.config.json --listen 127.0.0.1:9090 --help > web-help.txt
+"$cli" run -- --config unjw.config.json --listen 127.0.0.1:9090 --help > web-help.txt
 grep -q -- '--listen' web-help.txt
 # A plain Wasm export must run through the embedded engine even if a
 # different Wasmtime executable is installed.
@@ -54,7 +56,7 @@ if PATH="$PWD/tools:$PATH" "$cli" run --invoke missing empty.wasm >stdout 2>stde
     exit 1
 fi
 grep -Fq 'no component function named missing' stderr
-if PATH="$PWD/tools:$PATH" "$cli" run --listen=127.0.0.1:invalid --config unjw.config.json empty.wasm >stdout 2>stderr; then
+if PATH="$PWD/tools:$PATH" "$cli" run -- --listen=127.0.0.1:invalid --config unjw.config.json empty.wasm >stdout 2>stderr; then
     exit 1
 fi
 grep -Fq 'server options require a Web deployment' stderr
@@ -94,20 +96,36 @@ for action in wasm run; do
         grep -Fq -- "$option" stderr
     done
 done
-"$cli" wasm --config=unjw.config.json probe.jar -o probe.wasm
-"$cli" run --config unjw.config.json probe.wasm -- --config missing.json > actual
+"$cli" wasm -- --config=unjw.config.json probe.jar -o probe.wasm
+"$cli" run -- --config unjw.config.json probe.wasm -- --config missing.json > actual
 printf '%s\n' true local 'Example App' --config missing.json > expected
+diff -u expected actual
+
+# A leading marker selects saved arguments. A later marker belongs to Java.
+echo '{"run":{"args":["-Dapp.name=saved","probe.wasm"]}}' > unjw.config.json
+unset APP_MODE
+"$cli" run >actual
+printf '%s\n' true null saved >expected
+diff -u expected actual
+"$cli" run -- -- --config guest >actual
+printf '%s\n' true null saved --config guest >expected
+diff -u expected actual
+"$cli" run probe.wasm -- --config guest >actual
+printf '%s\n' true null null --config guest >expected
+diff -u expected actual
+"$cli" run -- -Dapp.name=extra probe.wasm -- trailing >actual
+printf '%s\n' true null extra trailing >expected
 diff -u expected actual
 
 cat > unjw.config.json <<'JSON'
 {
-  "wasm": ["--output", "default.wasm"],
-  "run": ["--allow-env", "APP_MODE=file", "-Dapp.name=file", "-Djava.security.manager=default", "-Djava.security.policy=missing.policy", "--listen=127.0.0.1:8080", "--max-locales", "2", "--ipp-uri", "ipp://printer.local/print"]
+  "wasm": {"args": ["--output", "default.wasm"]},
+  "run": {"args": ["--allow-env", "APP_MODE=file", "-Dapp.name=file", "-Djava.security.manager=default", "-Djava.security.policy=missing.policy", "--listen=127.0.0.1:8080", "--max-locales", "2", "--ipp-uri", "ipp://printer.local/print"]}
 }
 JSON
-"$cli" run --config unjw.config.json --max-locales -1 --help > web-help.txt
+"$cli" run -- --config unjw.config.json --max-locales -1 --help > web-help.txt
 grep -q -- '--max-locales' web-help.txt
-"$cli" run --config unjw.config.json --ipp-uri ipps://printer.example/print --help > web-help.txt
+"$cli" run -- --config unjw.config.json --ipp-uri ipps://printer.example/print --help > web-help.txt
 grep -q -- '--ipp-uri' web-help.txt
 for count in -2 2147483648 invalid; do
     if "$cli" run --max-locales "$count" --help >stdout 2>stderr; then
@@ -118,12 +136,12 @@ for count in -2 2147483648 invalid; do
 done
 # A CLI application cannot use server options.
 sed -i 's/, "--listen=127.0.0.1:8080".*]/]/' unjw.config.json
-"$cli" --config unjw.config.json wasm probe.jar -o override.wasm
+"$cli" --config unjw.config.json wasm -- probe.jar -o override.wasm
 test -s override.wasm
 test ! -e default.wasm
 printf '%s\n' true cli 'CLI name' > expected
 for release in 8 11 17 21 25; do
-    "$cli" --config unjw.config.json run --java-version "$release" --allow-dir "" --allow-outgoing "" --allow-env APP_MODE=cli '-Dapp.name=CLI name' probe.jar > actual
+    "$cli" --config unjw.config.json run -- --java-version "$release" --allow-dir "" --allow-outgoing "" --allow-env APP_MODE=cli '-Dapp.name=CLI name' probe.jar > actual
     diff -u expected actual
 done
 
@@ -134,11 +152,11 @@ reject() {
     fi
     grep -q 'unjw.config.json' stderr
 }
-for invalid in '[]' '{"inspect":[]}' '{"sandbox":{}}' '{"run":["--config","other"]}' '{"run":["--"]}' '{"run":["probe.jar"]}' '{"run":["--allow-env"]}' '{"run":[],"run":[]}' '{"run":[1]}' '{"wasm":["--listen","localhost"]}'; do
+for invalid in '{"run":[]}' '{"build":[]}' '[]'  '{"inspect":[]}' '{"sandbox":{}}' '{"run": {"args": ["--config","other"]}}' '{"run": {"args": ["--"]}}' '{"run": {"args": ["bad.txt"]}}' '{"run": {"args": ["--allow-env"]}}' '{"run": {"args": []},"run": {"args": []}}' '{"run": {"args": [1]}}' '{"wasm": {"args": ["--listen","localhost"]}}'; do
     echo "$invalid" > unjw.config.json
-    reject run --config unjw.config.json --help
+    reject run -- --config unjw.config.json --help
 done
 "$cli" run --help | grep -q -- '--config'
 echo '{"serve":[]}' > unjw.config.json
-reject run --config unjw.config.json --help
+reject run -- --config unjw.config.json --help
 echo "CLI configuration checks passed"

@@ -12,11 +12,11 @@ use std::{
 };
 mod cache;
 mod metadata;
-mod pom;
+pub(super) mod pom;
 mod tree;
 pub(super) use tree::tree;
 mod updates;
-mod version;
+pub(super) mod version;
 pub(super) use updates::Updates;
 
 #[derive(Default, Serialize, Deserialize, PartialEq)]
@@ -45,6 +45,7 @@ struct Record {
 }
 
 pub(super) struct Paths {
+    pub direct: Dependencies,
     pub compile: Vec<PathBuf>,
     pub runtime: Vec<PathBuf>,
 }
@@ -214,6 +215,7 @@ impl Resolver {
                 queue.push_back((key.clone(), dep.clone(), Vec::new(), vec![index]));
             }
             let mut result = Paths {
+                direct: Dependencies::default(),
                 compile: vec![],
                 runtime: vec![],
             };
@@ -252,6 +254,10 @@ impl Resolver {
                 } else {
                     self.version(&key, &dep.version)?
                 };
+                if via.is_empty() {
+                    dep.version = version.clone();
+                    result.direct.0.push((key.clone(), dep.clone()));
+                }
                 via.push(format!("{key}:{version}"));
                 let model = self
                     .model(&key, &version)

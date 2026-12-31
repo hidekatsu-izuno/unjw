@@ -62,7 +62,7 @@ compare() {
     javac -J-Duser.language=en -Xlint:-options --release "$release" -processorpath "$base.jar" \
         -processor "probe.$processor" -d "reference/$label" -Aunused "$@" src/main/java/p/Main.java >ref.log 2>&1 || ref=$?
     cat >unjw.config.json <<JSON
-{"project":{"name":"$label"},"compile":["--release","$release","-Aunused"$options],
+{"project":{"name":"$label"},"compile": {"args": ["--release","$release","-Aunused"$options]},
  "processors":["probe.$processor"],"buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON

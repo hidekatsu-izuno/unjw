@@ -134,7 +134,7 @@ jar cf "$base.jar" -C tools .
 echo '<project><groupId>sample</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 javac --release "$release" -cp "$base.jar" -processor sample.Inspect,sample.Later -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release"]},
  "processors":["sample.Inspect","sample.Later"],
   "buildDependencies":{"sample:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}

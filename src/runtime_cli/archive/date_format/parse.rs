@@ -5,6 +5,9 @@ use crate::runtime_cli::archive::{big_integer::digit, calendar::parse as calenda
 use calendar_parse::{Field, Fields};
 
 type Parsed<T> = std::result::Result<T, usize>;
+// Ordinary parse failures carry a Java string index. A null label instead
+// raises an exception and leaves the caller's ParsePosition untouched.
+const NULL_LABEL: usize = usize::MAX;
 
 pub(in crate::runtime_cli) fn servlet_parse_http_date(input: &[u16]) -> Option<i64> {
     static FORMATS: OnceLock<[Program; 3]> = OnceLock::new();
@@ -122,6 +125,7 @@ pub(super) fn link<T: 'static>(
                 }
             }
             let end = match syntax {
+                Err(NULL_LABEL) => return Ok((0, start, -3, None)),
                 Err(index) => (0, start, index as i32),
                 Ok(()) => match calendar_parse::establish(
                     &caller,
@@ -158,9 +162,7 @@ struct Parser<'a> {
 impl Parser<'_> {
     fn parse(&mut self, program: &Program) -> Parsed<()> {
         let symbols = program.context.symbols;
-        let custom = program.context.custom.as_ref().map(|data|
-            data.labels.each_ref().map(|labels| labels.iter().map(String::as_str).collect::<Vec<_>>())
-        );
+        let custom = program.context.custom.as_ref().map(|data| &data.labels);
         let standalone = program
             .parts
             .iter()
@@ -184,7 +186,7 @@ impl Parser<'_> {
                 Some(Part::Literal(text)) => text.first().is_some_and(|&u| digit(u, 10).is_some()),
                 None => false,
             };
-            self.parse_field(letter, count, adjacent, standalone, symbols, custom.as_ref())?;
+            self.parse_field(letter, count, adjacent, standalone, symbols, custom)?;
         }
         Ok(())
     }
@@ -196,7 +198,7 @@ impl Parser<'_> {
         adjacent: bool,
         standalone: bool,
         symbols: &Symbols,
-        custom: Option<&[Vec<&str>;6]>,
+        custom: Option<&[date_symbols::Labels; 6]>,
     ) -> Parsed<()> {
         let start = self.at;
         while matches!(self.source.get(self.at), Some(9 | 32)) {
@@ -206,14 +208,34 @@ impl Parser<'_> {
             return Err(self.at);
         }
         if let Some(labels) = custom {
-            let named = match letter {
-                b'G' => Some((Field::Era, self.text(start, &[&labels[5]],0)?)),
-                b'M' | b'L' if count >= 3 => Some((Field::Month,self.text(start, &[&labels[0], &labels[1]],0)?)),
-                b'E' => Some((Field::Weekday,self.text(start, &[&labels[2], &labels[3]],1)?)),
-                b'a' => Some((Field::AmPm,self.text(start, &[&labels[4]],0)?)),
+            let named: Option<(Field, &[usize], usize)> = match letter {
+                b'G' => Some((Field::Era, &[5], 0)),
+                b'M' if count >= 3 => Some((Field::Month, &[0, 1], 0)),
+                b'E' => Some((Field::Weekday, &[2, 3], 1)),
+                b'a' => Some((Field::AmPm, &[4], 0)),
                 _ => None,
             };
-            if let Some(field)=named { self.fields.push(field);return Ok(()); }
+            if let Some((field, groups, first)) = named {
+                // Within each array Java chooses the first longest match.
+                // A match in the long names skips the short names entirely.
+                for &group in groups {
+                    let mut best = (0, 0);
+                    for (i, entry) in labels[group].iter().enumerate().skip(first) {
+                        let name = entry.as_deref().ok_or(NULL_LABEL)?;
+                        if name.len() > best.0
+                            && matches_units(self.source, start, name.iter().copied())
+                        {
+                            best = (name.len(), i);
+                        }
+                    }
+                    if best.0 != 0 {
+                        self.at = start + best.0;
+                        self.fields.push((field, best.1 as i64));
+                        return Ok(());
+                    }
+                }
+                return Err(self.at);
+            }
         }
         let field = match letter {
             b'G' => (Field::Era, self.text(start, &[&symbols.eras], 0)?),
@@ -431,17 +453,18 @@ fn numeric(letter: u8, width: usize) -> bool {
 }
 
 fn starts_with(source: &[u16], start: usize, name: &str) -> bool {
-    name.encode_utf16()
-        .zip(source.get(start..).unwrap_or_default())
-        .take_while(|&(a, &b)| {
-            a == b
-                || char::from_u32(u32::from(a))
-                    .zip(char::from_u32(u32::from(b)))
-                    .is_some_and(|(a, b)| {
-                        a.to_uppercase().eq(b.to_uppercase())
-                            || a.to_lowercase().eq(b.to_lowercase())
-                    })
-        })
-        .count()
-        == name.encode_utf16().count()
+    matches_units(source, start, name.encode_utf16())
+}
+
+fn matches_units(source: &[u16], start: usize, mut name: impl Iterator<Item = u16>) -> bool {
+    let mut rest = source.get(start..).unwrap_or_default().iter();
+    name.all(|a| {
+        let Some(&b) = rest.next() else { return false };
+        a == b
+            || char::from_u32(u32::from(a))
+                .zip(char::from_u32(u32::from(b)))
+                .is_some_and(|(a, b)| {
+                    a.to_uppercase().eq(b.to_uppercase()) || a.to_lowercase().eq(b.to_lowercase())
+                })
+    })
 }

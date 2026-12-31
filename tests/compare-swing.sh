@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fixtures=(SwingRange SwingRangeEvents SwingSingleSelection SwingLists OptionalSwing
           SwingTableTree SwingIntervals SwingSizes SwingPaths SwingResources SwingGeometry SwingButtons SwingComponents SwingThemes
-          SwingDocument SwingSegment SwingText SwingCaret SwingPositions SwingElements SwingUndo SwingCompoundEdit SwingState SwingEventList SwingEvents)
+          SwingDocument SwingSegment SwingText SwingCaret SwingPositions SwingElements SwingUndo SwingCompoundEdit SwingState SwingEventList SwingEvents SwingColumns SwingUndoHooks SwingMenus SwingPropertyEvents SwingLineChanges SwingSorter SwingEnums SwingFilter SwingTableSorter SwingTableData SwingWrappedRows SwingFrame SwingTableVectors SwingTreeSelection)
 sources=()
 for fixture in "${fixtures[@]}"; do
     sources+=("tests/fixtures/$fixture.java")
@@ -24,6 +24,16 @@ if [[ ${1:-} == disabled ]]; then
 fi
 javac --release 25 -d "$work/app" tests/fixtures/SwingSelectedIndices.java
 fixtures+=(SwingSelectedIndices)
+# A focused run still uses the same patched reference and application JAR.
+if (( $# )); then
+    for requested in "$@"; do
+        if [[ " ${fixtures[*]} " != *" $requested "* ]]; then
+            echo "Unknown Swing fixture: $requested" >&2
+            exit 2
+        fi
+    done
+    fixtures=("$@")
+fi
 # Use the local implementation for the reference, including SwingUtilities
 # and its package-private dependencies. Never put it on the guest classpath.
 src=java/swing/src/main/java

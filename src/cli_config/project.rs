@@ -1,5 +1,10 @@
 //! Project settings shared by init, dependency resolution and CLI defaults.
 mod builder;
+mod clean;
+pub(crate) use clean::clean;
+pub(crate) use clean::record;
+mod publish;
+pub(crate) use publish::publish;
 mod incremental;
 mod init;
 pub(crate) use init::init;
@@ -26,12 +31,17 @@ pub(super) fn default_config() -> PathBuf {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Project {
     pub name: String,
+    pub group_id: Option<String>,
+    pub artifact_id: Option<String>,
+    pub version: Option<String>,
     pub main_class: Option<String>,
+    pub pom: Option<publish::Pom>,
 }
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Build {
+    pub args: Vec<String>,
     pub output_dir: Option<PathBuf>,
     pub targets: Option<Vec<Target>>,
     pub repositories: Option<Vec<String>>,

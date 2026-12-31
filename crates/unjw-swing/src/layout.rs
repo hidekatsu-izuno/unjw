@@ -112,3 +112,186 @@ impl SizeRequirements {
             .collect()
     }
 }
+
+use crate::{Rectangle, border::Insets, panes::Dimension};
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LayoutChild {
+    pub x: SizeRequirements,
+    pub y: SizeRequirements,
+    pub visible: bool,
+}
+impl LayoutChild {
+    pub fn new(min: Dimension, pref: Dimension, max: Dimension) -> Self {
+        Self {
+            x: SizeRequirements::new(min.width, pref.width, max.width, 0.5),
+            y: SizeRequirements::new(min.height, pref.height, max.height, 0.5),
+            visible: true,
+        }
+    }
+    pub fn change_shape(&mut self, min: Dimension, pref: Dimension, max: Dimension) {
+        let mut shape = Self::new(min, pref, max);
+        shape.x.alignment = self.x.alignment;
+        shape.y.alignment = self.y.alignment;
+        shape.visible = self.visible;
+        *self = shape;
+    }
+    pub fn rigid_area(d: Dimension) -> Self {
+        Self::new(d, d, d)
+    }
+    pub fn horizontal_strut(width: i32) -> Self {
+        let d = Dimension::new(width, 0);
+        Self::new(d, d, Dimension::new(width, 32767))
+    }
+    pub fn vertical_strut(height: i32) -> Self {
+        let d = Dimension::new(0, height);
+        Self::new(d, d, Dimension::new(32767, height))
+    }
+    pub fn glue() -> Self {
+        Self::new(
+            Default::default(),
+            Default::default(),
+            Dimension::new(32767, 32767),
+        )
+    }
+    pub fn horizontal_glue() -> Self {
+        Self::vertical_strut(0)
+    }
+    pub fn vertical_glue() -> Self {
+        Self::horizontal_strut(0)
+    }
+}
+pub type Filler = LayoutChild;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    X,
+    Y,
+    Line,
+    Page,
+}
+pub struct BoxLayout {
+    pub axis: Axis,
+}
+pub struct OverlayLayout;
+pub struct LayoutRequests {
+    pub x: SizeRequirements,
+    pub y: SizeRequirements,
+    children: [Vec<SizeRequirements>; 2],
+    tiled: [bool; 2],
+    ltr: bool,
+}
+impl LayoutRequests {
+    fn new(children: &[LayoutChild], tiled: [bool; 2], ltr: bool) -> Self {
+        let requests = std::array::from_fn(|i| {
+            children
+                .iter()
+                .map(|c| {
+                    let r = if i == 0 { c.x } else { c.y };
+                    if c.visible || !tiled.contains(&true) {
+                        r
+                    } else {
+                        SizeRequirements::new(0, 0, 0, r.alignment)
+                    }
+                })
+                .collect::<Vec<_>>()
+        });
+        let total = |i: usize| {
+            if tiled[i] {
+                SizeRequirements::tiled(&requests[i])
+            } else {
+                SizeRequirements::aligned(&requests[i])
+            }
+        };
+        Self {
+            x: total(0),
+            y: total(1),
+            children: requests,
+            tiled,
+            ltr,
+        }
+    }
+    pub fn sizes(&self, insets: Insets) -> [Dimension; 3] {
+        let add = |w: i32, h: i32| {
+            Dimension::new(
+                w.saturating_add(insets.left).saturating_add(insets.right),
+                h.saturating_add(insets.top).saturating_add(insets.bottom),
+            )
+        };
+        [
+            add(self.x.minimum, self.y.minimum),
+            add(self.x.preferred, self.y.preferred),
+            add(self.x.maximum, self.y.maximum),
+        ]
+    }
+    pub fn layout(&self, size: Dimension, insets: Insets) -> Vec<Rectangle> {
+        let r = insets.interior(Rectangle::new(0, 0, size.width, size.height));
+        let allocate = |i: usize, total: SizeRequirements, span, ltr| {
+            if self.tiled[i] {
+                SizeRequirements::tiled_positions(span, &self.children[i], ltr)
+            } else {
+                total.aligned_positions(span, &self.children[i], ltr)
+            }
+        };
+        let x = allocate(0, self.x, r.width, self.ltr);
+        let y = allocate(1, self.y, r.height, true);
+        x.into_iter()
+            .zip(y)
+            .map(|(x, y)| {
+                Rectangle::new(
+                    r.x.saturating_add(x.offset),
+                    r.y.saturating_add(y.offset),
+                    x.span,
+                    y.span,
+                )
+            })
+            .collect()
+    }
+}
+impl BoxLayout {
+    pub fn requests(
+        &self,
+        children: &[LayoutChild],
+        horizontal: bool,
+        left_to_right: bool,
+    ) -> LayoutRequests {
+        let x = match self.axis {
+            Axis::X => true,
+            Axis::Y => false,
+            Axis::Line => horizontal,
+            Axis::Page => !horizontal,
+        };
+        LayoutRequests::new(
+            children,
+            [x, !x],
+            left_to_right || matches!(self.axis, Axis::X | Axis::Y),
+        )
+    }
+}
+impl OverlayLayout {
+    pub fn requests(&self, children: &[LayoutChild]) -> LayoutRequests {
+        LayoutRequests::new(children, [false, false], true)
+    }
+}
+pub struct SwingBox<T> {
+    pub layout: BoxLayout,
+    pub children: Vec<(T, LayoutChild)>,
+}
+impl<T> SwingBox<T> {
+    pub fn new(axis: Axis) -> Self {
+        Self {
+            layout: BoxLayout { axis },
+            children: Vec::new(),
+        }
+    }
+    pub fn layout_container(
+        &self,
+        size: Dimension,
+        insets: Insets,
+        horizontal: bool,
+        ltr: bool,
+    ) -> Vec<Rectangle> {
+        let children: Vec<_> = self.children.iter().map(|c| c.1).collect();
+        self.layout
+            .requests(&children, horizontal, ltr)
+            .layout(size, insets)
+    }
+}

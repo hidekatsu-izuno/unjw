@@ -412,6 +412,28 @@ pub(super) fn provider_labels<R: Read + Seek>(
                 "(Ljava/time/temporal/TemporalAccessor;)Ljava/time/chrono/Chronology;",
                 linker,
             )?),
+            W::LocalTee(scratch),
+            W::RefTestNonNull(HeapType::Concrete(
+                linker.classes.load_builtin(IsoChronology.builtin()),
+            )),
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(mask),
+            W::I32Const(pattern::NON_ISO_TEXT),
+            W::I32Or,
+            W::LocalSet(mask),
+            W::End,
+            W::LocalGet(scratch),
+            W::RefTestNonNull(HeapType::Concrete(
+                linker.classes.load_builtin(local_date::Class::JapaneseChronology.builtin()),
+            )),
+            W::If(BlockType::Empty),
+            W::LocalGet(mask),
+            W::I32Const(pattern::JAPANESE_ERA),
+            W::I32Or,
+            W::LocalSet(mask),
+            W::End,
+            W::LocalGet(scratch),
         ]);
     }
     apply_calendar_labels(mask, scratch, parsing, linker, code)

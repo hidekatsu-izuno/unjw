@@ -123,7 +123,7 @@ jar cf supplied.jar -C supplied .
 for source in supplied supplied.jar; do
 javac --release "$release" --source-path "$source" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release","--source-path","$source"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release","--source-path","$source"]},
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}

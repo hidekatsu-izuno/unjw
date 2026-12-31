@@ -30,26 +30,30 @@ fn show_help(text: &str) -> Result<ExitCode, String> {
 }
 
 fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
-    let mut args = cli_config::expand_command(args)?.into_iter();
+    let (argv, skip) = cli_config::expand_command(args)?;
+    let mut args = argv.into_iter();
     let command = args.next();
     let action =
         match command.as_deref().and_then(OsStr::to_str) {
             Some("--help" | "-h") => return show_help(&cli_config::usage()),
-            Some("javac") => return cli_config::project::compile_sources(args),
-            Some("aot") => return cli_config::project::aot(args),
-            Some("build") => return cli_config::project::build(args),
-            Some("test") => return cli_config::project::test(args),
-            Some(action @ ("install" | "uninstall" | "update" | "outdated" | "tree")) => return cli_config::project::install(action, args),
+            Some("--version" | "-V") if args.next().is_none() => return show_help(concat!("unjw ", env!("CARGO_PKG_VERSION"))),
+            Some("clean") => return cli_config::project::clean(args),
+            Some("publish") => return cli_config::project::publish(args),
+            Some("javac") => return cli_config::project::compile_sources(args, skip.is_none()),
+            Some("aot") => return cli_config::project::aot(args, skip.is_none()),
+            Some("build") => return cli_config::project::build(args, skip.as_deref().and_then(OsStr::to_str)),
+            Some("test") => return cli_config::project::test(args, skip.is_none()),
+            Some(action @ ("install" | "add" | "remove" | "update" | "outdated" | "tree")) => return cli_config::project::install(action, args),
             Some("init") => return cli_config::project::init(args),
             Some("run") => return runtime_cli::run(args),
             Some("native") => return native_command(args),
             Some("compile") => "wasm",
             _ => return Err(
-                "expected a subcommand: init, install, uninstall, update, outdated, tree, build, compile, jar, wasm, aot, native, run or test"
+                "expected a subcommand: init, install, add, remove, clean, publish, update, outdated, tree, build, compile, jar, wasm, aot, native, run or test"
                     .into(),
             ),
         };
-    compile_archive(action, args, &[])
+    compile_archive(action, args, &[], None)
 }
 
 fn native_command(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
@@ -100,6 +104,7 @@ fn compile_archive(
     action: &str,
     mut args: impl Iterator<Item = OsString>,
     libraries: &[PathBuf],
+    project: Option<(&Path, &str)>,
 ) -> Result<ExitCode, String> {
     let mut keep_classes = Vec::new();
     let mut version = JavaVersion::default();
@@ -444,6 +449,9 @@ fn compile_archive(
         for (file, bytes) in files.iter().zip(&result.libraries) {
             write_wasm(file, bytes).map_err(|e| format!("{}: {e}", file.display()))?;
         }
+        if let Some((out, name)) = project {
+            cli_config::project::record(out, name, files).map_err(|e| e.to_string())?;
+        }
         if let Some(file) = report {
             let json =
                 serde_json::to_vec_pretty(&result.manifest).map_err(|e| context(e.into()))?;
@@ -461,6 +469,9 @@ fn compile_archive(
         write_wasm(&file, &json).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     write_wasm(&output, &wasm).map_err(|error| format!("{}: {error}", output.display()))?;
+    if let Some((out, name)) = project {
+        cli_config::project::record(out, name, [output.clone()]).map_err(|e| e.to_string())?;
+    }
     if with_aot {
         drop(wasm);
         runtime_cli::project::precompile(&output, cache_dir.as_deref())

@@ -62,7 +62,7 @@ cat >unjw.config.json <<'JSON'
   "processors":["demo.Tool"],
   "buildDependencies":{"demo:tool":{"version":"1","scope":"provided"}},
   "devDependencies":{"demo:not-needed-at-build-time":"1"},
-  "compile":["--release","17"],
+  "compile": {"args": ["--release","17"]},
   "build":{"repositories":["repo"],"targets":["jar","wasm"]}
 }
 JSON

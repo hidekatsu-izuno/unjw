@@ -66,6 +66,8 @@ mod window;
 mod property;
 use property::Op as Property;
 pub(in crate::wasm::bytecode) use display::Display;
+#[cfg(feature = "swing")]
+pub(in crate::wasm::bytecode) use display::HeadlessEvents;
 use geometry::Operation as Geo;
 pub(in crate::wasm::bytecode) use layout::init_panel;
 use scroll::Operation as Scroll;
@@ -1365,10 +1367,16 @@ impl Method {
                     ]);
                 }
             }
-            Self::DispatchThread => c.push(
-                l.browser
-                    .map_or(W::I32Const(0), |d| W::GlobalGet(d.dispatching)),
-            ),
+            Self::DispatchThread => {
+                if let Some(d) = l.browser {
+                    c.push(W::GlobalGet(d.dispatching));
+                } else {
+                    #[cfg(feature = "swing")]
+                    c.push(W::GlobalGet(HeadlessEvents::get(l)?.dispatching));
+                    #[cfg(not(feature = "swing"))]
+                    c.push(W::I32Const(0));
+                }
+            }
             Self::Later => return display::later(l, c),
             Self::Control(op) => return op.emit(class, l, c),
             Self::Options(op) => return op.emit(class, l, c),

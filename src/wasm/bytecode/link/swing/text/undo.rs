@@ -1,6 +1,7 @@
 //! Keep Java callbacks and edit references in the guest. Rust chooses which
 //! entries survive when the cursor branches or the history limit changes.
 use super::*;
+const VECTOR: &str = "java/util/Vector";
 
 fn fail<R: Read + Seek>(
     l: &mut Linker<R>,
@@ -66,7 +67,49 @@ pub(super) fn bind<R: Read + Seek>(
             ])
         };
     }
-    if key.ends_with("PresentationName") {
+    if key == "toString" {
+        let base = match name {
+            HISTORY => COMPOUND,
+            COMPOUND => BASE_EDIT,
+            _ => "java/lang/Object",
+        };
+        c.extend([LocalGet(0), parent!(base)]);
+        let parts: &[(&str, &str, &str)] = match name {
+            BASE_EDIT => &[(" hasBeenDone: ", "undone", "Z"), (" alive: ", "dead", "Z")],
+            COMPOUND => &[
+                (" inProgress: ", "closed", "Z"),
+                (" edits: ", "edits", EDITS),
+            ],
+            HISTORY => &[
+                (" limit: ", "limit", "I"),
+                (" indexOfNextAdd: ", "cursor", "I"),
+            ],
+            _ => &[
+                (" updateLevel: ", "updateLevel", "I"),
+                (" listeners: ", "listeners", EDITS),
+                (" compoundEdit: ", "compoundEdit", COMPOUND_TYPE),
+            ],
+        };
+        for &(label, prop, ty) in parts {
+            c.extend([
+                literal(l, label),
+                call!(STRING, "concat", "(Ljava/lang/String;)Ljava/lang/String;"),
+            ]);
+            get!(prop, ty);
+            if ty == "Z" {
+                c.push(I32Eqz);
+            }
+            let arg = if ty.starts_with('L') { OBJ } else { ty };
+            c.extend([
+                Call(l.call(
+                    class,
+                    &method(STRING, "valueOf", &format!("({arg})Ljava/lang/String;")),
+                    false,
+                )?),
+                call!(STRING, "concat", "(Ljava/lang/String;)Ljava/lang/String;"),
+            ]);
+        }
+    } else if key.ends_with("PresentationName") {
         const STR: &str = "()Ljava/lang/String;";
         let redo = key == "getRedoPresentationName";
         let ui = l.call(
@@ -80,10 +123,9 @@ pub(super) fn bind<R: Read + Seek>(
         )?;
         if name == HISTORY && key == "getUndoOrRedoPresentationName" {
             get!("cursor", "I");
-            get!("history", EDIT_ARRAY);
+            get!("edits", EDITS);
             c.extend([
-                cast(l.classes.load(EDIT_ARRAY)?),
-                ArrayLen,
+                call!(VECTOR, "size", "()I"),
                 I32Eq,
                 If(EMPTY),
                 LocalGet(0),
@@ -177,6 +219,11 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalSet(1),
                 LocalGet(0),
                 call!(BASE_EDIT, "getPresentationName", STR),
+                Call(l.call(
+                    class,
+                    &method(STRING, "valueOf", "(Ljava/lang/Object;)Ljava/lang/String;"),
+                    false,
+                )?),
                 LocalTee(2),
                 call!(STRING, "length", "()I"),
                 I32Eqz,
@@ -218,15 +265,13 @@ pub(super) fn bind<R: Read + Seek>(
         match name {
             UNDO_EVENT => set!("edit", EDIT_TYPE, LocalGet(2)),
             COMPOUND => {
-                let array = l.classes.load(EDIT_ARRAY)?;
-                let history = slot(l, class, m, name, "history", EDIT_ARRAY)?;
-                c.extend([
-                    LocalGet(0),
-                    cast(class),
-                    I32Const(0),
-                    l.new_array(array),
-                    store(class, history),
-                ]);
+                let id = l.allocate(class, VECTOR)?;
+                let init = l
+                    .construct(class, &method(VECTOR, "<init>", "()V"), id, id)?
+                    .context("edit vector")?;
+                locals.push(PAYLOAD);
+                c.extend([l.new_object(id), LocalTee(1), Call(init)]);
+                set!("edits", EDITS, LocalGet(1));
                 set!("limit", "I", I32Const(-1));
             }
             HISTORY => set!("limit", "I", I32Const(100)),
@@ -290,19 +335,16 @@ pub(super) fn bind<R: Read + Seek>(
         }
     } else {
         let manager = name == HISTORY;
-        let array = l.classes.load(EDIT_ARRAY)?;
-        let history = slot(l, class, m, name, "history", EDIT_ARRAY)?;
         let cursor = slot(l, class, m, name, "cursor", "I")?;
         macro_rules! entries {
-            () => {{
-                field(class, history, 0, &mut c);
-                c.push(cast(array));
-            }};
+            () => {
+                get!("edits", EDITS)
+            };
         }
         macro_rules! size {
             () => {{
                 entries!();
-                c.push(ArrayLen);
+                c.push(call!(VECTOR, "size", "()I"));
             }};
         }
         macro_rules! index {
@@ -334,51 +376,10 @@ pub(super) fn bind<R: Read + Seek>(
             "end" => {
                 set!("closed", "Z", I32Const(1));
                 if manager {
-                    // A closed manager drops redo entries.
-                    locals.extend([PAYLOAD, ValType::I32]);
-                    entries!();
-                    c.push(LocalSet(1));
+                    c.push(LocalGet(0));
                     index!();
-                    c.push(LocalSet(2));
-                    c.extend([
-                        LocalGet(0),
-                        cast(class),
-                        LocalGet(2),
-                        l.new_array(array),
-                        store(class, history),
-                    ]);
-                    entries!();
-                    c.extend([
-                        I32Const(0),
-                        LocalGet(1),
-                        cast(array),
-                        I32Const(0),
-                        LocalGet(2),
-                        W::ArrayCopy {
-                            array_type_index_dst: array,
-                            array_type_index_src: array,
-                        },
-                        Block(EMPTY),
-                        Loop(EMPTY),
-                        LocalGet(2),
-                        LocalGet(1),
-                        cast(array),
-                        ArrayLen,
-                        I32GeU,
-                        BrIf(1),
-                        LocalGet(1),
-                        cast(array),
-                        LocalGet(2),
-                        ArrayGet(array),
-                        call!(EDIT, "die", "()V"),
-                        LocalGet(2),
-                        I32Const(1),
-                        I32Add,
-                        LocalSet(2),
-                        Br(0),
-                        End,
-                        End,
-                    ]);
+                    size!();
+                    c.extend([I32Const(1), I32Sub, call!(HISTORY, "trimEdits", "(II)V")]);
                 }
             }
             "undoableEditHappened" => c.extend([
@@ -393,113 +394,190 @@ pub(super) fn bind<R: Read + Seek>(
                 c.extend([I32Eqz, If(EMPTY), RefNull(NULL_REF), Return, End]);
                 entries!();
                 size!();
-                c.extend([I32Const(1), I32Sub, ArrayGet(array)]);
+                c.extend([
+                    I32Const(1),
+                    I32Sub,
+                    call!(VECTOR, "elementAt", "(I)Ljava/lang/Object;"),
+                ]);
             }
-            "addEdit" | "setLimit" | "discardAllEdits" => {
-                let add = key == "addEdit";
-                if add {
-                    get!("closed", "Z");
-                    c.extend([If(EMPTY), I32Const(0), Return, End]);
-                    // A previous edit can absorb the incoming edit, or the
-                    // incoming edit can replace it without killing it.
-                    index!();
-                    size!();
-                    c.extend([
-                        I32Eq,
-                        If(EMPTY),
-                        LocalGet(0),
-                        call!(COMPOUND, "lastEdit", GET_EDIT),
-                        LocalTee(next),
-                        RefIsNull,
-                        I32Eqz,
-                        If(EMPTY),
-                        LocalGet(next),
-                        LocalGet(1),
-                        call!(EDIT, "addEdit", ADD_EDIT),
-                        If(EMPTY),
-                        I32Const(1),
-                        Return,
-                        End,
-                        LocalGet(1),
-                        LocalGet(next),
-                        call!(EDIT, "replaceEdit", ADD_EDIT),
-                        If(EMPTY),
-                    ]);
-                    entries!();
-                    index!();
-                    c.extend([
-                        I32Const(1),
-                        I32Sub,
-                        LocalGet(1),
-                        ArraySet(array),
-                        I32Const(1),
-                        Return,
-                        End,
-                        End,
-                        End,
-                    ]);
-                } else if key == "setLimit" {
-                    get!("closed", "Z");
-                    c.push(If(EMPTY));
-                    throw(Builtin::IllegalStateException, l, &mut c);
-                    c.push(End);
-                    set!("limit", "I", LocalGet(1));
-                }
-                locals.extend([PAYLOAD, ValType::I32, PAYLOAD]);
-                entries!();
+            "setLimit" => {
+                get!("closed", "Z");
+                c.push(If(EMPTY));
+                throw(Builtin::IllegalStateException, l, &mut c);
+                c.push(End);
+                set!("limit", "I", LocalGet(1));
+                c.extend([LocalGet(0), call!(HISTORY, "trimForLimit", "()V")]);
+            }
+            "trimForLimit" => {
+                locals.extend([ValType::I32; 3]);
+                size!();
+                c.push(LocalTee(1));
                 index!();
                 get!("limit", "I");
-                if add {
-                    c.extend([
-                        I32Const(1),
-                        l.new_array(array),
-                        LocalTee(next),
-                        cast(array),
-                        I32Const(0),
-                        LocalGet(1),
-                        ArraySet(array),
-                        LocalGet(next),
-                        cast(array),
-                    ]);
-                } else {
-                    c.push(RefNull(HeapType::Concrete(array)));
-                }
                 c.extend([
-                    I32Const(i32::from(key == "discardAllEdits")),
                     Call(l.import(Import::SwingHistory)),
-                    LocalSet(next),
-                    LocalSet(next + 1),
-                    LocalSet(next + 2),
-                ]);
-                set!("history", EDIT_ARRAY, LocalGet(next + 2));
-                set!("cursor", "I", LocalGet(next + 1));
-                c.extend([
+                    LocalSet(3),
+                    LocalSet(2),
+                    LocalGet(3),
+                    LocalGet(1),
+                    I32LtS,
+                    LocalGet(2),
                     I32Const(0),
-                    LocalSet(next + 1),
-                    Block(EMPTY),
+                    I32GtS,
+                    I32Or,
+                    If(EMPTY),
+                    LocalGet(0),
+                    LocalGet(3),
+                    LocalGet(1),
+                    I32Const(1),
+                    I32Sub,
+                    call!(HISTORY, "trimEdits", "(II)V"),
+                    LocalGet(0),
+                    I32Const(0),
+                    LocalGet(2),
+                    I32Const(1),
+                    I32Sub,
+                    call!(HISTORY, "trimEdits", "(II)V"),
+                    End,
+                ]);
+            }
+            "trimEdits" => {
+                locals.push(ValType::I32);
+                c.extend([
+                    LocalGet(1),
+                    LocalGet(2),
+                    I32GtS,
+                    If(EMPTY),
+                    Return,
+                    End,
+                    LocalGet(2),
+                    LocalSet(3),
                     Loop(EMPTY),
-                    LocalGet(next + 1),
-                    LocalGet(next),
-                    cast(array),
-                    ArrayLen,
-                    I32GeU,
-                    BrIf(1),
-                    LocalGet(next),
-                    cast(array),
-                    LocalGet(next + 1),
-                    ArrayGet(array),
+                ]);
+                entries!();
+                c.extend([
+                    LocalGet(3),
+                    call!(VECTOR, "elementAt", "(I)Ljava/lang/Object;"),
                     call!(EDIT, "die", "()V"),
-                    LocalGet(next + 1),
+                ]);
+                entries!();
+                c.extend([
+                    LocalGet(3),
+                    call!(VECTOR, "removeElementAt", "(I)V"),
+                    LocalGet(3),
+                    I32Const(1),
+                    I32Sub,
+                    LocalTee(3),
+                    LocalGet(1),
+                    I32GeS,
+                    BrIf(0),
+                    End,
+                ]);
+                index!();
+                c.extend([LocalGet(2), I32GtS, If(EMPTY), LocalGet(0), cast(class)]);
+                index!();
+                c.extend([
+                    LocalGet(2),
+                    I32Sub,
+                    LocalGet(1),
+                    I32Add,
+                    I32Const(1),
+                    I32Sub,
+                    store(class, cursor),
+                    Else,
+                ]);
+                index!();
+                c.extend([LocalGet(1), I32GeS, If(EMPTY)]);
+                set!("cursor", "I", LocalGet(1));
+                c.extend([End, End]);
+            }
+            "discardAllEdits" => {
+                locals.push(ValType::I32);
+                c.extend([Block(EMPTY), Loop(EMPTY), LocalGet(1)]);
+                size!();
+                c.extend([I32GeU, BrIf(1)]);
+                entries!();
+                c.extend([
+                    LocalGet(1),
+                    call!(VECTOR, "elementAt", "(I)Ljava/lang/Object;"),
+                    call!(EDIT, "die", "()V"),
+                    LocalGet(1),
                     I32Const(1),
                     I32Add,
-                    LocalSet(next + 1),
+                    LocalSet(1),
                     Br(0),
                     End,
                     End,
                 ]);
-                if add {
-                    c.push(I32Const(1));
-                }
+                entries!();
+                c.push(call!(VECTOR, "clear", "()V"));
+                set!("cursor", "I", I32Const(0));
+            }
+            "addEdit" if manager => {
+                locals.push(ValType::I32);
+                c.push(LocalGet(0));
+                index!();
+                size!();
+                c.extend([
+                    I32Const(1),
+                    I32Sub,
+                    call!(HISTORY, "trimEdits", "(II)V"),
+                    LocalGet(0),
+                    LocalGet(1),
+                    parent!(COMPOUND),
+                    LocalSet(2),
+                    LocalGet(0),
+                    cast(class),
+                ]);
+                size!();
+                c.extend([
+                    store(class, cursor),
+                    LocalGet(0),
+                    call!(HISTORY, "trimForLimit", "()V"),
+                    LocalGet(2),
+                ]);
+            }
+            "addEdit" => {
+                locals.push(PAYLOAD);
+                get!("closed", "Z");
+                c.extend([
+                    If(EMPTY),
+                    I32Const(0),
+                    Return,
+                    End,
+                    LocalGet(0),
+                    call!(COMPOUND, "lastEdit", GET_EDIT),
+                    LocalTee(2),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(2),
+                    LocalGet(1),
+                    call!(EDIT, "addEdit", ADD_EDIT),
+                    If(EMPTY),
+                    I32Const(1),
+                    Return,
+                    End,
+                    LocalGet(1),
+                    LocalGet(2),
+                    call!(EDIT, "replaceEdit", ADD_EDIT),
+                    If(EMPTY),
+                ]);
+                entries!();
+                size!();
+                c.extend([
+                    I32Const(1),
+                    I32Sub,
+                    call!(VECTOR, "removeElementAt", "(I)V"),
+                    End,
+                    End,
+                ]);
+                entries!();
+                c.extend([
+                    LocalGet(1),
+                    call!(VECTOR, "addElement", "(Ljava/lang/Object;)V"),
+                    I32Const(1),
+                ]);
             }
             "undoOrRedo" | "canUndoOrRedo" => {
                 let check = key == "canUndoOrRedo";
@@ -541,7 +619,7 @@ pub(super) fn bind<R: Read + Seek>(
                     c.extend([I32Const(1), I32Sub]);
                 }
                 c.extend([
-                    ArrayGet(array),
+                    call!(VECTOR, "elementAt", "(I)Ljava/lang/Object;"),
                     LocalTee(2),
                     call!(EDIT, "isSignificant", "()Z"),
                     If(EMPTY),
@@ -585,28 +663,43 @@ pub(super) fn bind<R: Read + Seek>(
                     ]);
                 } else {
                     fail(l, class, redo, 2, &mut c)?;
-                    c.extend([End, Loop(EMPTY)]);
-                    entries!();
-                    index!();
-                    if !redo {
-                        c.extend([I32Const(1), I32Sub]);
-                    }
-                    c.extend([ArrayGet(array), LocalSet(2), LocalGet(0), cast(class)]);
-                    index!();
                     c.extend([
-                        I32Const(if redo { 1 } else { -1 }),
-                        I32Add,
-                        store(class, cursor),
-                        LocalGet(2),
-                        call!(EDIT, key, "()V"),
-                        LocalGet(1),
-                        LocalGet(2),
-                        RefEq,
-                        I32Eqz,
-                        BrIf(0),
                         End,
+                        LocalGet(0),
+                        LocalGet(1),
+                        call!(HISTORY, if redo { "redoTo" } else { "undoTo" }, POST_EDIT),
                     ]);
                 }
+            }
+            "undoTo" | "redoTo" => {
+                let forward = key == "redoTo";
+                locals.push(PAYLOAD);
+                c.push(Loop(EMPTY));
+                entries!();
+                index!();
+                if !forward {
+                    c.extend([I32Const(1), I32Sub]);
+                }
+                c.extend([
+                    call!(VECTOR, "elementAt", "(I)Ljava/lang/Object;"),
+                    LocalSet(2),
+                    LocalGet(0),
+                    cast(class),
+                ]);
+                index!();
+                c.extend([
+                    I32Const(if forward { 1 } else { -1 }),
+                    I32Add,
+                    store(class, cursor),
+                    LocalGet(2),
+                    call!(EDIT, if forward { "redo" } else { "undo" }, "()V"),
+                    LocalGet(1),
+                    LocalGet(2),
+                    RefEq,
+                    I32Eqz,
+                    BrIf(0),
+                    End,
+                ]);
             }
             "canUndo" | "canRedo" => {
                 get!("closed", "Z");
@@ -636,7 +729,10 @@ pub(super) fn bind<R: Read + Seek>(
                 if !redo {
                     c.extend([I32Const(1), I32Sub]);
                 }
-                c.extend([ArrayGet(array), call!(EDIT, key, &m.descriptor)]);
+                c.extend([
+                    call!(VECTOR, "elementAt", "(I)Ljava/lang/Object;"),
+                    call!(EDIT, key, &m.descriptor),
+                ]);
                 if check {
                     c.extend([If(EMPTY), I32Const(1), Return, End]);
                 }

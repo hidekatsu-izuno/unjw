@@ -127,7 +127,7 @@ jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 javac --release "$release" --module-source-path src/main/java -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/*/module-info.java src/main/java/*/*/*.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release","--module-source-path","src/main/java"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release","--module-source-path","src/main/java"]},
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}

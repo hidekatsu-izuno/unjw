@@ -18,7 +18,7 @@ echo 'private' >src/main/java/demo/ignored.txt
 echo 'ordinary resource' >src/main/resources/data.txt
 for mode in sources javadoc combined default; do
     cat >unjw.config.json <<JSON
-{"project":{"name":"sample"},"compile":["--release","17"],"build":{"outputDir":"$mode"}}
+{"project":{"name":"sample"},"compile": {"args": ["--release","17"]},"build":{"outputDir":"$mode"}}
 JSON
     flags=()
     case $mode in

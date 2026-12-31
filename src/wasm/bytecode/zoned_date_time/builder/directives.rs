@@ -84,7 +84,24 @@ pub(super) fn emit<R: Read + Seek>(
         ]);
     }
     state(class, c);
-    c.push(Int(if op == 3 && extra { 15 } else { op }));
+    let date_base = op == 3 && extra;
+    if date_base {
+        let date = l
+            .classes
+            .load_builtin(crate::wasm::bytecode::local_date::Class::Date.builtin());
+        c.extend([
+            Get(4),
+            W::RefTestNonNull(HeapType::Concrete(date)),
+            W::LocalTee(error + 1),
+            W::If(BlockType::Result(ValType::I32)),
+            Int(15),
+            W::Else,
+            Int(16),
+            W::End,
+        ]);
+    } else {
+        c.push(Int(op));
+    }
     if matches!(op, 2 | 3) {
         fields::selector(l.classes.load_builtin(Builtin::ChronoField), c)
     } else {
@@ -122,6 +139,8 @@ pub(super) fn emit<R: Read + Seek>(
     match op {
         2 => c.push(Get(2)),
         3 if extra => c.extend([
+            Get(error + 1),
+            W::If(BlockType::Result(ValType::I64)),
             Get(4),
             Call(virtual_call(
                 crate::wasm::bytecode::local_date::Class::Chrono.builtin(),
@@ -129,6 +148,9 @@ pub(super) fn emit<R: Read + Seek>(
                 "()J",
                 l,
             )?),
+            W::Else,
+            W::I64Const(0),
+            W::End,
         ]),
         3 => c.extend([Get(4), W::I64ExtendI32S]),
         _ => c.push(W::I64Const(0)),
@@ -144,7 +166,25 @@ pub(super) fn emit<R: Read + Seek>(
     }
     empty_chars(l, c)?;
     c.push(Call(l.import(Import::ZonedBuilderDirective)));
+    if op == 3 && !extra {
+        c.push(W::If(BlockType::Empty));
+        throw_message(
+            Builtin::DateTimeException,
+            concat::word("Unable to add printer-parser as the range exceeds the capacity of an int", l),
+            l,
+            c,
+        );
+        c.push(W::End);
+    } else {
+        c.push(W::Drop);
+    }
     append_result(error, chars, l, c);
+    if date_base {
+        c.extend([Get(error + 1), W::I32Eqz, W::If(BlockType::Empty)]);
+        fields::record_object(class, error, false, 4, l, c)?;
+        c.push(W::End);
+        return Ok(vec![PAYLOAD, ValType::I32]);
+    }
     Ok(vec![PAYLOAD])
 }
 

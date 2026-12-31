@@ -12,7 +12,7 @@ grep -q '"peerDependencies"' unjw.config.json
 cat >unjw.config.json <<'JSON'
 {
   "project":{"name":"app","mainClass":"Main"},
-  "compile":["--release","17"],
+  "compile": {"args": ["--release","17"]},
   "build":{"repositories":["repo"]}
 }
 JSON
@@ -36,7 +36,7 @@ for version in 1.0 1.1; do
     jar cf "$base.jar" -C classes demo/Api.class
 done
 echo '<metadata><versioning><release>1.1</release><versions><version>1.1</version></versions></versioning></metadata>' >repo/demo/api/maven-metadata.xml
-"$cli" install --offline --peer demo:api:1.0
+"$cli" add --offline --peer demo:api:1.0
 "$cli" install --locked --offline
 "$cli" jar --offline --locked
 python3 - <<'PY'
@@ -64,9 +64,9 @@ JAVA
 printf 'provided\nprovided\n' >expected
 diff -u expected actual
 sha256sum unjw.config.json *.lock >before
-if "$cli" install --offline demo:api:1.0 2>error; then exit 1; fi
+if "$cli" add --offline demo:api:1.0 2>error; then exit 1; fi
 grep -q 'both dependencies and peerDependencies' error
-if "$cli" install --offline --dev --peer demo:api:1.0 2>error; then exit 1; fi
+if "$cli" add --offline --dev --peer demo:api:1.0 2>error; then exit 1; fi
 "$cli" outdated --offline --peer >report
 grep -q $'demo:api\t1.0\t1.1' report
 sha256sum -c before
@@ -78,5 +78,5 @@ project = json.load(open('unjw.lock'))
 for lock in (project, project['tests']):
     assert lock['classpath'][0]['path'].endswith('api-1.1.jar')
 PY
-"$cli" uninstall --offline --peer demo:api
+"$cli" remove --offline --peer demo:api
 if grep -q 'demo:api' unjw.config.json unjw.lock; then exit 1; fi

@@ -8,16 +8,16 @@ use serde_json::{Value, json};
 use std::{ffi::OsString, fs, io::Write, path::Path, process::ExitCode};
 
 const HELP: &str = "Usage: unjw install [--config FILE] [--offline] [--locked]
-       unjw install [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId[:version]
+       unjw add [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId[:version]
        unjw tree [--config FILE] [--offline] [--locked]
-       unjw uninstall [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId
+       unjw remove [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId
        unjw update [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
        unjw outdated [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
 Use tree to display resolved dependencies without changing project files.
 Use outdated to preview updates without changing project files.
 Update saves versions to the project config and refreshes unjw.lock.
 Use --latest to cross major versions and replace ranges with the latest release.
-Without a package, install resolves project dependencies without compiling.
+Install resolves project dependencies without compiling.
 Use --dev for devDependencies, --build for buildDependencies or --peer for peerDependencies.
 Use :latest to track releases or :exclude to exclude a module from all paths.
 Omit the version to use an existing declaration,
@@ -69,10 +69,10 @@ pub(crate) fn install(
             );
         }
     }
-    let remove = action == "uninstall";
-    if (action == "tree" && (package.is_some() || section.is_some()))
-        || (package.is_none() && (remove || (section.is_some() && action == "install")))
-        || (locked && (package.is_some() || !matches!(action, "install" | "tree")))
+    let remove = action == "remove";
+    if (matches!(action, "install" | "tree") && (package.is_some() || section.is_some()))
+        || (matches!(action, "add" | "remove") && package.is_none())
+        || (locked && !matches!(action, "install" | "tree"))
     {
         return Err(HELP.into());
     }
@@ -92,7 +92,7 @@ pub(crate) fn install(
     }
     match package {
         Some(name) if remove => println!("Removed {name}"),
-        Some(name) => println!("Installed {name}"),
+        Some(name) => println!("Added {name}"),
         None => println!("Installed project dependencies"),
     }
     Ok(ExitCode::SUCCESS)
@@ -206,7 +206,7 @@ fn execute(
             &cfg,
             root,
             package,
-            action == "uninstall",
+            action == "remove",
             section.unwrap_or("dependencies"),
             offline,
         )?

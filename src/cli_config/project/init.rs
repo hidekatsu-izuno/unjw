@@ -9,9 +9,9 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "Usage: unjw init [--package-name NAME] [--type jar|war]
+const HELP: &str = "Usage: unjw init [--config FILE] [--package-name NAME] [--type jar|war]
 Create Maven source directories, unjw.config.json and missing .gitignore rules.
-Use --type war to add src/main/webapp/WEB-INF.";
+Use --type war to add src/main/webapp/WEB-INF. Use --config FILE to read init defaults.";
 
 const IGNORE: &[&str] = &[
     "/target/",
@@ -96,13 +96,23 @@ pub(super) fn create(dir: &Path, package: Option<&str>, war: bool) -> Result<(),
         "buildDependencies": {},
         "processors": [],
         "peerDependencies": {},
-        "test": [],
-        "compile": ["--release", "25", "-encoding", "UTF-8"],
-        "jar": [],
-        "wasm": [],
-        "aot": [],
-        "native": [],
-        "build": { "outputDir": "build", "targets": ["aot"] }
+        "init": {"args": []},
+        "install": {"args": []},
+        "add": {"args": []},
+        "remove": {"args": []},
+        "tree": {"args": []},
+        "update": {"args": []},
+        "outdated": {"args": []},
+        "publish": {"args": []},
+        "clean": {"args": []},
+        "run": {"args": []},
+        "test": {"args": []},
+        "compile": {"args": ["--release", "25", "-encoding", "UTF-8"]},
+        "jar": {"args": []},
+        "wasm": {"args": []},
+        "aot": {"args": []},
+        "native": {"args": []},
+        "build": { "args": [], "outputDir": "build", "targets": ["aot"] }
     });
     if dir.join(FILE).exists() {
         return Err(format!("{FILE} already exists"));

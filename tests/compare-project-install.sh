@@ -62,14 +62,14 @@ assert not {"scoped-1.jar", "processor-1.jar"} & jars(lock)
 PY
 "$cli" install --offline --locked
 cd ..
-"$cli" --config app/unjw.config.json install --offline org.demo:managed
-"$cli" install --config=app/unjw.config.json org.demo:lib --offline
+"$cli" --config app/unjw.config.json add --offline org.demo:managed
+"$cli" add --config=app/unjw.config.json org.demo:lib --offline
 test ! -f unjw.lock
 cd app
 grep -q 'extra-1.jar' unjw.lock
 grep -q 'managed-1.jar' unjw.lock
-"$cli" install --offline org.demo:core:2
-"$cli" install --offline --dev org.demo:check:1
+"$cli" add --offline org.demo:core:2
+"$cli" add --offline --dev org.demo:check:1
 python3 - <<'PY'
 import json
 lock = json.load(open("unjw.lock"))
@@ -82,37 +82,37 @@ assert d["org.demo:managed"] == {}
 assert d["org.demo:lib"] == "1.10"
 PY
 cp unjw.config.json before
-"$cli" install --offline org.demo:lib
+"$cli" add --offline org.demo:lib
 cmp before unjw.config.json
 sha256sum unjw.config.json *.lock >before.sha
-reject install --offline missing
-reject install --offline org.demo:missing:1
-reject install --offline org.demo:missing
-reject install --offline --locked org.demo:lib:2
-reject uninstall --offline org.demo:extra
-reject uninstall
-reject install --offline ../bad:entry:1
+reject add --offline missing
+reject add --offline org.demo:missing:1
+reject add --offline org.demo:missing
+reject add --offline --locked org.demo:lib:2
+reject remove --offline org.demo:extra
+reject remove
+reject add --offline ../bad:entry:1
 echo changed >repo/org/demo/processor/1/processor-1.jar
-reject install --offline org.demo:lib:2
+reject add --offline org.demo:lib:2
 grep -q 'checksum mismatch' err
 sha256sum -c before.sha
 artifact processor 1
-"$cli" uninstall --offline --dev org.demo:check
-"$cli" uninstall --offline org.demo:lib
+"$cli" remove --offline --dev org.demo:check
+"$cli" remove --offline org.demo:lib
 "$cli" install --offline --locked
 if grep -Eq '(lib-1.10|extra-1|check-1).jar' unjw.lock; then exit 1; fi
 test -f repo/org/demo/lib/1.10/lib-1.10.jar
 test -f repo/org/demo/extra/1/extra-1.jar
-"$cli" install --offline 'org.demo:lib:[1,2)'
+"$cli" add --offline 'org.demo:lib:[1,2)'
 grep -q 'lib-1.10.jar' unjw.lock
 # Removing the final dependency of each optional graph drops its section.
-"$cli" uninstall --offline --build org.demo:processor
-"$cli" uninstall --offline org.demo:scoped
+"$cli" remove --offline --build org.demo:processor
+"$cli" remove --offline org.demo:scoped
 if grep -Eq '"(processors|tests)":' unjw.lock; then exit 1; fi
 "$cli" install --offline --locked
 test "$(echo *.lock)" = unjw.lock
-"$cli" install --offline --build org.demo:processor:1
+"$cli" add --offline --build org.demo:processor:1
 grep -q '"buildDependencies"' unjw.config.json
 grep -q 'processor-1.jar' unjw.lock
-"$cli" uninstall --offline --build org.demo:processor
-echo 'PASS Maven install, update, uninstall, dependency scopes and rollback'
+"$cli" remove --offline --build org.demo:processor
+echo 'PASS Maven install, update, remove, dependency scopes and rollback'

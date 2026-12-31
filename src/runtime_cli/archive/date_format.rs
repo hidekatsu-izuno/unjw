@@ -213,7 +213,7 @@ pub(super) fn link<T: 'static>(
          attributes: Option<Handle>|
          -> Result<_> {
             let live = legacy_time_zone::state(&caller, &zone)?;
-            let (text, begin, end) = {
+            let (text, begin, end, failure) = {
                 let live = crate::runtime_cli::lock_unpoisoned(&live);
                 let program = program(&caller, &handle)?;
                 if let Some(handle) = attributes {
@@ -230,7 +230,15 @@ pub(super) fn link<T: 'static>(
                     program.render_in(value, field, Some(&live))
                 }
             };
-            Ok((char_array(&mut caller, &template, text)?, begin, end))
+            let failure = failure
+                .map(|message| char_array(&mut caller, &template, message.encode_utf16()))
+                .transpose()?;
+            Ok((
+                char_array(&mut caller, &template, text)?,
+                begin,
+                end,
+                failure,
+            ))
         },
     )?;
     linker.func_wrap(
@@ -449,7 +457,8 @@ fn compile(pattern: &[u16]) -> Result<Vec<Part>, String> {
 
 impl Program {
     fn render(&self, value: i64, field: i32) -> (Vec<u16>, i32, i32) {
-        self.render_in(value, field, None)
+        let (text, start, end, _) = self.render_in(value, field, None);
+        (text, start, end)
     }
 
     fn render_in(
@@ -457,7 +466,7 @@ impl Program {
         value: i64,
         field: i32,
         rules: Option<&legacy_time_zone::Rules>,
-    ) -> (Vec<u16>, i32, i32) {
+    ) -> (Vec<u16>, i32, i32, Option<String>) {
         self.render_fields(value, field, rules, |_, _, _| {})
     }
 
@@ -467,7 +476,7 @@ impl Program {
         field: i32,
         rules: Option<&legacy_time_zone::Rules>,
         mut record: impl FnMut(i32, i32, i32),
-    ) -> (Vec<u16>, i32, i32) {
+    ) -> (Vec<u16>, i32, i32, Option<String>) {
         let instant = Timestamp::from_millisecond(value).unwrap_or_else(|_| {
             if value < 0 {
                 Timestamp::MIN
@@ -488,9 +497,19 @@ impl Program {
         let in_day = local.rem_euclid(86_400_000) as i64;
         let (year, month, day) = calendar::civil(epoch_day, calendar::CUTOVER);
         let symbols = self.context.symbols;
-        let label = |field:usize, index:usize, fallback:&'static str| {
-            self.context.custom.as_ref().and_then(|s| s.labels[field].get(index))
-                .map(String::as_str).unwrap_or(fallback)
+        let label = |field: usize, index: usize, fallback: &'static str| {
+            let Some(custom) = &self.context.custom else {
+                return Item::Text(fallback);
+            };
+            let names = &custom.labels[field];
+            match names.get(index) {
+                Some(Some(name)) => Item::Units(name),
+                // SimpleDateFormat falls back to numeric months only for null entries.
+                Some(None) if field < 2 => Item::Number(month),
+                Some(None) => Item::Text(""),
+                None if field == 5 => Item::Text(""), // Eras are bounds-checked by Java.
+                None => Item::MissingSymbol(index, names.len()),
+            }
         };
         let year_start = epoch_first_day(year, 1);
         let year_week = week_start(year_start, symbols);
@@ -522,7 +541,14 @@ impl Program {
                 Part::Field(letter, count) => (*letter, *count),
             };
             let (id, item) = match letter {
-                b'G' => (0, Item::Text(label(5, usize::from(year >= 1), symbols.eras[usize::from(year >= 1)]))),
+                b'G' => (
+                    0,
+                    label(
+                        5,
+                        usize::from(year >= 1),
+                        symbols.eras[usize::from(year >= 1)],
+                    ),
+                ),
                 b'y' | b'Y' => {
                     let mut value = if letter == b'Y' { week_year } else { year };
                     if symbols.calendar == "buddhist" {
@@ -543,7 +569,16 @@ impl Program {
                         (false, true) => &symbols.months,
                         (false, false) => &symbols.short_months,
                     };
-                    (2, Item::Text(label(usize::from(count < 4), month as usize - 1, texts[month as usize - 1])))
+                    let index = month as usize - 1;
+                    // L always uses the calendar's standalone display name.
+                    (
+                        2,
+                        if letter == b'L' {
+                            Item::Text(texts[index])
+                        } else {
+                            label(usize::from(count < 4), index, texts[index])
+                        },
+                    )
                 }
                 b'M' | b'L' => (2, Item::Number(month)),
                 b'd' => (3, Item::Number(day)),
@@ -554,11 +589,11 @@ impl Program {
                 b'S' => (8, Item::Number(in_day % 1000)),
                 b'E' => (
                     9,
-                    Item::Text(if count >= 4 {
+                    if count >= 4 {
                         label(2, weekday, symbols.weekdays[weekday])
                     } else {
                         label(3, weekday, symbols.short_weekdays[weekday])
-                    }),
+                    },
                 ),
                 b'u' => (9, Item::Number((weekday as i64 + 5).rem_euclid(7) + 1)),
                 b'D' => (10, Item::Number(epoch_day - year_start + 1)),
@@ -574,8 +609,8 @@ impl Program {
                 ),
                 b'a' => {
                     let index = (hour / 12) as usize;
-                    (14, Item::Text(label(4, index, symbols.abbreviated_am_pm()[index])))
-                },
+                    (14, label(4, index, symbols.abbreviated_am_pm()[index]))
+                }
                 b'h' => (15, Item::Number(if hour12 == 0 { 12 } else { hour12 })),
                 b'K' => (16, Item::Number(hour12)),
                 b'z' => {
@@ -602,6 +637,14 @@ impl Program {
             };
             let begin = output.len();
             match item {
+                Item::MissingSymbol(index, length) => {
+                    let message = if symbols.release == 8 {
+                        index.to_string()
+                    } else {
+                        format!("Index {index} out of bounds for length {length}")
+                    };
+                    return (output, start, end, Some(message));
+                }
                 Item::Number(number) => {
                     let decimal = format!("{number:0count$}");
                     output.extend(decimal.bytes().map(|byte| {
@@ -612,6 +655,7 @@ impl Program {
                         }
                     }));
                 }
+                Item::Units(units) => output.extend_from_slice(units),
                 Item::Text(text) => output.extend(text.encode_utf16()),
                 Item::Owned(text) => output.extend(text.encode_utf16()),
             }
@@ -621,11 +665,13 @@ impl Program {
                 end = output.len() as i32;
             }
         }
-        (output, start, end)
+        (output, start, end, None)
     }
 }
 
 enum Item<'a> {
+    MissingSymbol(usize, usize),
+    Units(&'a [u16]),
     Number(i64),
     Text(&'a str),
     Owned(String),

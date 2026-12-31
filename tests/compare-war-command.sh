@@ -17,10 +17,10 @@ javac --release 17 -d "$classes" "$work/Main.java"
 jar cfe "$work/app.war" Main -C "$work/web" .
 args=('two words' '' --command 日本語)
 java -cp "$classes" Main "${args[@]}" >"$work/expected"
-printf '{"wasm":["--command"],"run":["--command"]}\n' >"$work/config.json"
-"$cli" --config "$work/config.json" run "$work/app.war" -- "${args[@]}" >"$work/direct"
+printf '{"wasm": {"args": ["--command"]},"run": {"args": ["--command"]}}\n' >"$work/config.json"
+"$cli" --config "$work/config.json" run -- "$work/app.war" -- "${args[@]}" >"$work/direct"
 diff -u "$work/expected" "$work/direct"
-"$cli" --config "$work/config.json" wasm "$work/app.war" -o "$work/command.wasm"
+"$cli" --config "$work/config.json" wasm -- "$work/app.war" -o "$work/command.wasm"
 "$cli" wasm "$work/app.war" -o "$work/web.wasm"
 # Sending a guest argument to a web artifact exits before binding a socket.
 reject() {

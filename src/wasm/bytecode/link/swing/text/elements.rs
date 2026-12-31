@@ -3,16 +3,176 @@
 use super::*;
 const CHILDREN: &str = "[Ljava/lang/Object;";
 
-/// Run after publishing new text, before notifying document listeners.
-/// Reuse the snapshot and event locals until the event is constructed.
+/// Capture replaced leaves before advancing revision-dependent positions.
+/// Publish the new text and line map together before invoking any listeners.
 pub(super) fn edited<R: Read + Seek>(
     l: &mut Linker<R>,
     class: u32,
     m: &MethodRef,
     tmp: u32,
     insert: bool,
+    locals: &mut Vec<ValType>,
     c: &mut Vec<Op>,
-) -> Result<()> {
+) -> Result<u32> {
+    let root = tmp + 5;
+    let new_bounds = root + 1;
+    let new_children = root + 2;
+    let index = root + 3;
+    let removed = root + 4;
+    let added = root + 5;
+    let change = root + 6;
+    let cursor = root + 7;
+    let snapshot = root + 8;
+    let old_revision = root + 9;
+    locals.extend([
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        PAYLOAD,
+        ValType::I32,
+        PAYLOAD,
+        PAYLOAD,
+    ]);
+    let branch = l.classes.load(BRANCH)?;
+    let bounds = slot(l, class, m, BRANCH, "bounds", "[I")?;
+    let children = slot(l, class, m, BRANCH, "children", CHILDREN)?;
+    let units = slot(l, class, m, BASE_DOC, "units", "[C")?;
+    let ints = l.classes.load("[I")?;
+    let chars = l.classes.load("[C")?;
+    let objects = l.classes.load(CHILDREN)?;
+    let array = l.classes.load(ELEMENT_ARRAY)?;
+    let change_ty = l.allocate(class, LINE_CHANGE)?;
+    let get = l
+        .virtual_call(class, &method(BRANCH, "getElement", GET_LINE), false)?
+        .0;
+    let element = slot(
+        l,
+        class,
+        m,
+        LINE_CHANGE,
+        "element",
+        "Ljavax/swing/text/Element;",
+    )?;
+    let at = slot(l, class, m, LINE_CHANGE, "index", "I")?;
+    let collect = |c: &mut Vec<Op>, count, prop, new_array: Op| {
+        c.extend([
+            LocalGet(count),
+            new_array,
+            LocalSet(snapshot),
+            I32Const(0),
+            LocalSet(cursor),
+            Block(EMPTY),
+            Loop(EMPTY),
+            LocalGet(cursor),
+            LocalGet(count),
+            I32GeU,
+            BrIf(1),
+            LocalGet(snapshot),
+            cast(array),
+            LocalGet(cursor),
+            LocalGet(root),
+            LocalGet(index),
+            LocalGet(cursor),
+            I32Add,
+            Call(get),
+            ArraySet(array),
+            LocalGet(cursor),
+            I32Const(1),
+            I32Add,
+            LocalSet(cursor),
+            Br(0),
+            End,
+            End,
+            LocalGet(change),
+            cast(change_ty),
+            LocalGet(snapshot),
+            store(change_ty, prop),
+        ]);
+    };
+    // Initialize the old line map on the first observed edit, even when the
+    // listener did not query the document before registering.
+    field(class, slot(l, class, m, BASE_DOC, "listeners", OBJ)?, 0, c);
+    field(
+        class,
+        slot(l, class, m, BASE_DOC, "undoListeners", OBJ)?,
+        0,
+        c,
+    );
+    c.extend([
+        RefIsNull,
+        LocalSet(cursor),
+        RefIsNull,
+        LocalGet(cursor),
+        I32And,
+        I32Eqz,
+        If(EMPTY),
+        LocalGet(0),
+        Call(
+            l.virtual_call(
+                class,
+                &method(BASE_DOC, "getDefaultRootElement", GET_ROOT),
+                false,
+            )?
+            .0,
+        ),
+        Drop,
+        End,
+    ]);
+    field(class, slot(l, class, m, BASE_DOC, "root", OBJ)?, 0, c);
+    c.extend([
+        LocalTee(root),
+        RefIsNull,
+        I32Eqz,
+        If(EMPTY),
+        LocalGet(tmp),
+        cast(chars),
+        I32Const(0),
+        l.new_array(ints),
+    ]);
+    field(branch, children, root, c);
+    c.extend([
+        cast(objects),
+        LocalGet(1),
+        if insert {
+            LocalGet(tmp + 1)
+        } else {
+            I32Const(0)
+        },
+        Call(l.import(Import::SwingLines)),
+        LocalSet(added),
+        LocalSet(removed),
+        LocalSet(index),
+        LocalSet(new_children),
+        LocalSet(new_bounds),
+        LocalGet(added),
+        If(EMPTY),
+        l.new_object(change_ty),
+        LocalTee(change),
+        cast(change_ty),
+        LocalGet(root),
+        store(change_ty, element),
+        LocalGet(change),
+        cast(change_ty),
+        LocalGet(index),
+        store(change_ty, at),
+    ]);
+    collect(
+        c,
+        removed,
+        slot(l, class, m, LINE_CHANGE, "removed", ELEMENT_ARRAY)?,
+        l.new_array(array),
+    );
+    c.extend([
+        End,
+        End,
+        LocalGet(0),
+        cast(class),
+        LocalGet(tmp),
+        store(class, units),
+    ]);
     let rev = l.allocate(class, REV)?;
     let current = slot(l, class, m, BASE_DOC, "revision", OBJ)?;
     let offset = slot(l, class, m, REV, "offset", "I")?;
@@ -20,15 +180,15 @@ pub(super) fn edited<R: Read + Seek>(
     let next = slot(l, class, m, REV, "next", OBJ)?;
     field(class, current, 0, c);
     c.extend([
-        LocalTee(tmp),
+        LocalTee(old_revision),
         RefIsNull,
         I32Eqz,
         If(EMPTY),
-        LocalGet(tmp),
+        LocalGet(old_revision),
         cast(rev),
         LocalGet(1),
         store(rev, offset),
-        LocalGet(tmp),
+        LocalGet(old_revision),
         cast(rev),
     ]);
     if insert {
@@ -38,7 +198,7 @@ pub(super) fn edited<R: Read + Seek>(
     }
     c.extend([
         store(rev, delta),
-        LocalGet(tmp),
+        LocalGet(old_revision),
         cast(rev),
         l.new_object(rev),
         LocalTee(tmp + 2),
@@ -49,37 +209,31 @@ pub(super) fn edited<R: Read + Seek>(
         store(class, current),
         End,
     ]);
-    let root = slot(l, class, m, BASE_DOC, "root", OBJ)?;
-    let branch = l.classes.load(BRANCH)?;
-    field(class, root, 0, c);
-    c.extend([LocalTee(tmp), RefIsNull, I32Eqz, If(EMPTY)]);
-    let bounds = slot(l, class, m, BRANCH, "bounds", "[I")?;
-    let children = slot(l, class, m, BRANCH, "children", CHILDREN)?;
-    let ints = l.classes.load("[I")?;
-    let chars = l.classes.load("[C")?;
-    let objects = l.classes.load(CHILDREN)?;
-    c.extend([LocalGet(tmp), cast(branch)]);
-    field(class, slot(l, class, m, BASE_DOC, "units", "[C")?, 0, c);
-    c.extend([cast(chars), I32Const(0), l.new_array(ints)]);
-    field(branch, children, tmp, c);
+
     c.extend([
-        cast(objects),
-        LocalGet(1),
-        if insert {
-            LocalGet(tmp + 1)
-        } else {
-            I32Const(0)
-        },
-        Call(l.import(Import::SwingLines)),
-        LocalSet(tmp + 2),
-        store(branch, bounds),
-        LocalGet(tmp),
+        LocalGet(root),
+        RefIsNull,
+        I32Eqz,
+        If(EMPTY),
+        LocalGet(root),
         cast(branch),
-        LocalGet(tmp + 2),
+        LocalGet(new_bounds),
+        store(branch, bounds),
+        LocalGet(root),
+        cast(branch),
+        LocalGet(new_children),
         store(branch, children),
+        LocalGet(added),
+        If(EMPTY),
     ]);
-    c.push(End);
-    Ok(())
+    collect(
+        c,
+        added,
+        slot(l, class, m, LINE_CHANGE, "added", ELEMENT_ARRAY)?,
+        l.new_array(array),
+    );
+    c.extend([End, End]);
+    Ok(change)
 }
 
 pub(super) fn bind<R: Read + Seek>(
@@ -242,6 +396,9 @@ pub(super) fn bind<R: Read + Seek>(
                 I32Const(0),
                 I32Const(0),
                 Call(l.import(Import::SwingLines)),
+                Drop,
+                Drop,
+                Drop,
                 LocalSet(2),
                 store(branch, bounds),
                 LocalGet(1),

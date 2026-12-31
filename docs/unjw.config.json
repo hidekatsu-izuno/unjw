@@ -1,5 +1,5 @@
 {
-  "compile": ["--release", "17"],
-  "wasm": ["--java-version", "17"],
-  "run": ["--allow-env", "APP_MODE=local", "-Dapp.name=Example App"]
+  "compile": {"args": ["--release", "17"]},
+  "wasm": {"args": ["--java-version", "17"]},
+  "run": {"args": ["--allow-env", "APP_MODE=local", "-Dapp.name=Example App"]}
 }

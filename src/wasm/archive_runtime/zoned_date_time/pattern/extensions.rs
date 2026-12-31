@@ -5,17 +5,34 @@ use super::*;
 pub(super) enum ReducedBase {
     Value(i64),
     EpochDay(i64),
+    Guest(usize),
 }
 
 impl ReducedBase {
-    fn value(self, field: ChronoField, calendar: i32, release: i32) -> Option<i64> {
-        match self {
-            Self::Value(n) => Some(n),
-            Self::EpochDay(day) => builder::chrono_value(
-                DateTime { seconds: day * 86_400, nanos: 0, offset: 0 },
-                DATE | (calendar & CALENDAR), field, release,
-            ),
+    fn value(self, field: ChronoField, calendar: i32, release: i32) -> Result<Option<i64>, String> {
+        use crate::wasm::archive_runtime::local_date::{MAX_DAY, MIN_DAY};
+        let day = match self {
+            Self::Value(n) => return Ok(Some(n)),
+            Self::EpochDay(day) => day,
+            Self::Guest(_) => return Ok(None),
+        };
+        // A guest ChronoLocalDate may return any long from toEpochDay().
+        // Check it when the reduced field is used, before converting to seconds.
+        if !(MIN_DAY..=MAX_DAY).contains(&day) {
+            return Err(format!(
+                "Invalid value for EpochDay (valid values {MIN_DAY} - {MAX_DAY}): {day}"
+            ));
         }
+        Ok(builder::chrono_value(
+            DateTime {
+                seconds: day * DAY_SECONDS,
+                nanos: 0,
+                offset: 0,
+            },
+            DATE | (calendar & CALENDAR),
+            field,
+            release,
+        ))
     }
 }
 
@@ -33,6 +50,11 @@ pub(super) enum Directive {
     Preferred(u8, usize, Vec<String>),
 }
 
+pub enum DirectiveStatus {
+    Appended,
+    ReducedRangeOverflow,
+}
+
 impl Pattern {
     pub fn directive(
         &mut self,
@@ -43,7 +65,7 @@ impl Pattern {
         value: i64,
         first: String,
         second: String,
-    ) -> Result<(), String> {
+    ) -> Result<DirectiveStatus, String> {
         use Directive::*;
         let chrono =
             || ChronoField::at(field).ok_or_else(|| "Unsupported temporal field".to_string());
@@ -56,7 +78,7 @@ impl Pattern {
                 Pad(a as usize, b as u16)
             }
             2 => Default(chrono()?, value),
-            3 | 15 => {
+            3 | 15 | 16 => {
                 if !(1..=10).contains(&a) {
                     return Err(format!(
                         "The minWidth must be from 1 to 10 inclusive but was {a}"
@@ -77,7 +99,17 @@ impl Pattern {
                 if operation == 3 && !(min..=max).contains(&value) {
                     return Err("The base value must be within the range of the field".into());
                 }
-                let base = if operation == 15 {
+                // A numeric base has to fit the complete window into a Java int.
+                // A ChronoLocalDate base has no such builder-time restriction.
+                if operation == 3 && value + 10_i64.pow(b as u32) > i64::from(i32::MAX) {
+                    return Ok(DirectiveStatus::ReducedRangeOverflow);
+                }
+                let base = if operation == 16 {
+                    self.guest_dates = true;
+                    let slot = self.custom_count;
+                    self.custom_count += 1;
+                    ReducedBase::Guest(slot)
+                } else if operation == 15 {
                     ReducedBase::EpochDay(value)
                 } else {
                     ReducedBase::Value(value)
@@ -120,7 +152,7 @@ impl Pattern {
             14 => ZoneOrOffset,
             8 => {
                 self.parts.push(Part::Field(Field::Zone(b'V'), 2));
-                return Ok(());
+                return Ok(DirectiveStatus::Appended);
             }
             9 | 10 | 11 => {
                 let width = match a {
@@ -144,7 +176,7 @@ impl Pattern {
                 } else {
                     self.parts.push(Part::Field(kind, width));
                 }
-                return Ok(());
+                return Ok(DirectiveStatus::Appended);
             }
             12 => {
                 let index = match (a, b) {
@@ -162,7 +194,7 @@ impl Pattern {
             _ => return Err("Unknown date-time builder operation".into()),
         };
         self.parts.push(Part::Extra(directive));
-        Ok(())
+        Ok(DirectiveStatus::Appended)
     }
 
     pub fn bind_styles(&mut self, styles: &[&str], locale: &str) {
@@ -210,6 +242,22 @@ fn chronology<'a>(mask: i32, style: i32, names: &Names<'a>) -> &'a str {
     } else {
         id
     }
+}
+
+pub(super) fn reduced_digits(
+    parser: &mut Parser<'_>,
+    lenient: bool,
+    width: usize,
+    max: usize,
+) -> Result<(bool, usize, i64), ParseError> {
+    let signed = lenient && width != max;
+    let negative = signed && !parser.take(b'+') && parser.take(b'-');
+    let digits = parser.position;
+    let n = parser.number(
+        if lenient { 1 } else { width },
+        if lenient { 9 } else { max },
+    )?;
+    Ok((negative, digits, n))
 }
 
 impl Directive {
@@ -265,14 +313,21 @@ impl Directive {
                     &remaining.chrono,
                 )?;
                 let power = 10_i64.pow(*width as u32);
-                let base = base.value(*f, available, release)
+                let base = base
+                    .value(*f, available, release)
+                    .map_err(|message| (message, false))?
                     .ok_or_else(|| (format!("Unsupported field: {}", f.label()), true))?;
                 let modulus = if n >= base && n < base.saturating_add(power) {
                     power
                 } else {
                     10_i64.pow(*max as u32)
                 };
-                let digits = n.unsigned_abs() % modulus as u64;
+                // Math.abs(Long.MIN_VALUE) stays negative. Apply the sign
+                // check to the remainder, just like NumberPrinterParser.
+                let digits = n.wrapping_abs() % modulus;
+                if digits < 0 {
+                    return Err(builder::negative_value(f.label(), digits));
+                }
                 out.extend(format!("{digits:0width$}").encode_utf16());
             }
             Localized(_, _, pat) => {
@@ -350,13 +405,10 @@ impl Directive {
                 let _ = fields.capture(*f, *v, start);
             }
             Reduced(f, width, max, base) => {
-                let signed = fields.lenient && width != max;
-                let negative = signed && !parser.take(b'+') && parser.take(b'-');
-                let digits = parser.position;
-                let n = parser.number(
-                    if fields.lenient { 1 } else { *width },
-                    if fields.lenient { 9 } else { *max },
-                )?;
+                let (negative, digits, n) = reduced_digits(parser, fields.lenient, *width, *max)?;
+                let pivot = base
+                    .value(*f, fields.calendar, release)
+                    .map_err(ParseError::invalid)?;
                 let unit = 10_i64.pow(*width as u32);
                 let value = if negative && n != 0 {
                     -n
@@ -368,8 +420,7 @@ impl Directive {
                         let index = usize::from(*f == ChronoField::YearOfEra);
                         fields.reduced_years[index] = Some((*day, unit, n));
                     }
-                    let base = base.value(*f, fields.calendar, release)
-                        .ok_or_else(|| ParseError::syntax(start))?;
+                    let base = pivot.ok_or_else(|| ParseError::syntax(start))?;
                     let suffix = if base > 0 { n } else { -n };
                     base.saturating_add((suffix - base).rem_euclid(unit))
                 } else {
@@ -440,9 +491,14 @@ impl Directive {
                 fields.parsed_chronology = Some(mask);
                 // A chronology can be parsed after a reduced year. Recompute
                 // the pivot from the original date for each chronology change.
-                for (index, field) in [ChronoField::Year, ChronoField::YearOfEra].into_iter().enumerate() {
+                for (index, field) in [ChronoField::Year, ChronoField::YearOfEra]
+                    .into_iter()
+                    .enumerate()
+                {
                     if let Some((day, unit, n)) = fields.reduced_years[index] {
-                        let base = ReducedBase::EpochDay(day).value(field, mask, release)
+                        let base = ReducedBase::EpochDay(day)
+                            .value(field, mask, release)
+                            .map_err(ParseError::invalid)?
                             .ok_or_else(|| ParseError::syntax(start))?;
                         let suffix = if base > 0 { n } else { -n };
                         let value = base + (suffix - base).rem_euclid(unit);
@@ -591,6 +647,18 @@ impl Pattern {
         raw: bool,
     ) -> Result<(Resolved, usize), ParseError> {
         let (parsed, end) = self.read_prefix(text, names, false, release, calendar, resolver)?;
+        let resolved = self.position_result(parsed, release, resolver, zone, raw)?;
+        Ok((resolved, end))
+    }
+
+    pub(super) fn position_result(
+        &self,
+        parsed: Parsed,
+        release: i32,
+        resolver: Resolver,
+        zone: Option<&str>,
+        raw: bool,
+    ) -> Result<Resolved, ParseError> {
         let resolved = if raw {
             let offset = parsed.offset;
             let mut result = parsed.application_fields(None);
@@ -603,9 +671,14 @@ impl Pattern {
             self.filter_fields(parsed)?
                 .resolve(zone, release, resolver)?
         };
-        Ok((resolved, end))
+        Ok(resolved)
     }
     pub fn description(&self) -> String {
+        self.describe(&mut Vec::new())
+    }
+
+    // Positions are UTF-8 byte boundaries in the returned host string.
+    pub fn describe(&self, inserts: &mut Vec<(usize, usize)>) -> String {
         use std::fmt::Write;
         let mut text = String::new();
         let mut padding = None;
@@ -675,14 +748,16 @@ impl Pattern {
                     let _ = write!(text, "ParseStrict({v})");
                 }
                 Part::Extra(Directive::Reduced(f, min, max, base)) => {
-                    let base = match base {
-                        ReducedBase::Value(n) => n.to_string(),
+                    let _ = write!(text, "ReducedValue({},{min},{max},", f.label());
+                    match base {
+                        ReducedBase::Guest(slot) => inserts.push((text.len(), *slot)),
+                        ReducedBase::Value(n) => text.push_str(&n.to_string()),
                         ReducedBase::EpochDay(day) => {
                             let (year, month, date) = civil_date(*day);
-                            date_text(year, month, date)
+                            text.push_str(&date_text(year, month, date));
                         }
-                    };
-                    let _ = write!(text, "ReducedValue({},{min},{max},{base})", f.label());
+                    }
+                    text.push(')');
                 }
                 Part::Extra(Directive::Offset(layout, zero, _)) => {
                     let _ = write!(text, "Offset({layout},'{zero}')");
@@ -696,7 +771,8 @@ impl Pattern {
                 Part::Extra(Directive::Region) => text.push_str("ZoneRegionId()"),
                 Part::Extra(Directive::Chronology(_)) => text.push_str("ChronologyId()"),
                 Part::Extra(Directive::Localized(_, _, p)) => text.push_str(&p.description()),
-                Part::Extra(Directive::Default(..) | Directive::Pad(..)) | Part::Boundary => {}
+                Part::Extra(Directive::Default(..) | Directive::Pad(..)) | Part::Boundary(None) => {}
+                Part::Boundary(Some(delimiter)) => text.push(*delimiter),
                 Part::Number(field, n) => {
                     let key = match field {
                         Selector::Standard(f) => f.label(),

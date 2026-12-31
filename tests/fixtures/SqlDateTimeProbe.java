@@ -19,7 +19,8 @@ public final class SqlDateTimeProbe {
 
     public static void main(String[] args) {
         TimeZone.setDefault(TimeZone.getTimeZone(args.length == 0 ? "America/New_York" : args[0]));
-        Date date = Date.valueOf("2024-2-31");
+        // Invalid month-end dates are covered separately by OpenJdkSqlProbe (JDK-8222249).
+        Date date = Date.valueOf("2024-2-29");
         System.out.println("date=" + date + ":" + date.toLocalDate() + ":" + date.getTime());
         Date old = Date.valueOf(LocalDate.of(1582, 10, 10));
         System.out.println("cutover=" + old + ":" + old.toLocalDate());

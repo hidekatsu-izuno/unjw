@@ -866,7 +866,7 @@ fn accept_date<R: Read + Seek>(
     Ok(())
 }
 
-pub(super) fn close_parse_catch<R: Read + Seek>(
+pub(in crate::wasm::bytecode::zoned_date_time) fn close_parse_catch<R: Read + Seek>(
     text: u32,
     temp: u32,
     key: u32,

@@ -32,6 +32,10 @@
 - ✅ [RFC 1123 の時差表示](../tests/fixtures/TemporalAccessorFormatProbe.java) は独自の `TemporalAccessor` と通常の日時で表示処理を共有する。時は下 2 桁、分は 2 桁で、どちらもゼロなら正負 59 秒なども `GMT` とする。独自フィールド名の取得と時差のオーバーフローの内部状態を分離した。32 ビットに収まらない時差では Wasm の null 参照を防ぎ、`ArithmeticException: integer overflow` を捕捉後に正常な日時を表示できる。既存の時差 3 件と独自フィールドの比較も含めて OpenJDK 21・25 で計 10 件が一致した。
 - ✅ [64 ビットの時差](../tests/fixtures/ParsedLongOffsetProbe.java) は `appendValue(OFFSET_SECONDS)` で数値を保持し、`getLong` と数値の再表示では元の値を返す。`ZoneOffset` の取得と日時からの瞬間の計算には下位 32 ビットを使う。`INSTANT_SECONDS` から求めた時差と元の値が異なる場合は解析時に競合を通知する。`X`、`OOOO`、`appendOffsetId()` は 32 ビットの範囲を超えると `ArithmeticException` を返す。OpenJDK 21・25 と比較した。
 - ✅ [月から四半期の表示](../tests/fixtures/ParsedQuarterRangeProbe.java) は未解決の `MONTH_OF_YEAR` に `Long.MAX_VALUE` が入ると Rust の加算で停止していた。Java の `long` と同じ加算結果を使い、`QQ` は 2 桁固定の数値書式と同じ桁数・符号の検査を行う。上下限、負数、範囲外の月、例外後の再利用を OpenJDK 21・25 と比較した。
+- ✅ [縮約年の基準日](../tests/fixtures/ReducedEpochProbe.java) は、独自の `ChronoLocalDate` が `Long.MIN_VALUE` を返すと `appendValueReduced` の書式化で日数から秒への変換がオーバーフローし、Rust が停止していた。[基準日の評価](../src/wasm/archive_runtime/zoned_date_time/pattern/extensions.rs) で換算前にエポック日の範囲を検査する。Java 17・21・25 の `--parsed-weekday-range` で書式化時の `DateTimeException`、2 桁・4 桁の解析時の `DateTimeParseException` とその後の正常な処理が一致した。独自基準日をゲストに保持し、書式の `toString()` ではその時点の基準日を表示する。書式化では対象フィールドの取得後、解析では有効な数字を読んだときだけ基準日を参照する。基準日の変更、書式の結合、位置指定と `ZonedDateTime.parse`、基準日からの例外を `parseUnresolved` だけが直接返すケースも 3 版で照合した。
+- ✅ [縮約数値の境界](../tests/fixtures/ReducedNumberRangeProbe.java) は、`Long.MIN_VALUE` の絶対値と剰余を Java の符号付き演算に合わせ、負の剰余には通常の数値表示と同じ `DateTimeException` を返す。数値基準の `appendValueReduced` は基準値と 10 の最大桁数乗の和が `Integer.MAX_VALUE` を超えるとビルダーを変更せずに拒否する。Java 17・21・25 の `--parsed-weekday-range` で等号境界、例外後の再利用、独自基準日を読まない省略可能部分も一致した。
+- ✅ [暦ごとの月・曜日・午前午後](../tests/fixtures/TemporalTextRangeProbe.java) は ISO の 64 ビットの検索と非 ISO の 32 ビットの検索を分け、表示名がないときに元の数を表示する。Java 17・21・25 の `--day-periods` で照合した。午前午後の追加名称は [索引生成](../tests/generators/index_calendar_periods.py) で同じロケールの既存の短い時間帯名を参照する。3 版の延べ 3,241 ロケール、32,410 件を [Java の参照値](../tests/generators/CalendarPeriodNames.java) と比較し、元の時間帯区分と表示名の不変を確認した。`runtime-tables.zip` は 197,459 から 198,259 バイトに増加した。
+- ✅ [独自の TemporalAccessor の紀元表示](../tests/fixtures/TemporalEraRangeProbe.java) は、未定義の値を AD・BC に置き換えていた。紀元名を要求したときに暦を照会し、ISO では `long`、和暦・タイ仏暦・民国暦・ヒジュラ暦では下位 32 ビットで名称を検索する。和暦の番号は `JapaneseChronology` の場合だけ補正し、表の範囲外なら元の数値を表示する。Java 17・21・25 で `tests/compare-runtime.sh --parsed-weekday-range` が一致し、25 で `--japanese-calendar` も確認した。
 - ✅ [曜日の解析と表示](../tests/fixtures/ParsedWeekdayRangeProbe.java) は、週から日付を解決する場合と地域別の曜日番号を表示する場合に、ISO 曜日が 1～7 の範囲にあることを減算前に検査する。曜日名に該当しない値は元の数値で表示する。修正前は `Long.MIN_VALUE` の減算で Rust が停止した。修正後は米国・英国の両方で OpenJDK 21・25 と一致した。
 - ✅ [時間帯名と時刻の解析](../tests/fixtures/ParsedDayPeriodRangeProbe.java) は、時間帯との照合では Java の `long` と同じ桁あふれを許し、午後の 12 時間加算と各フィールドのナノ秒換算では演算ごとに検査する。後者の桁あふれは `ArithmeticException` を原因とする `DateTimeParseException` にする。修正前は時間帯の照合中に乗算で Rust が停止した。時分秒とナノ秒がそろう場合と分が欠ける場合も含め、OpenJDK 21・25 と各版で一致した。
 - ✅ [小数秒の解析](../tests/fixtures/ParsedFractionRangeProbe.java) はナノ秒を時刻確定まで 64 ビットで保持する。ミリ秒・マイクロ秒だけを指定した場合はナノ秒に変換してから範囲を判定する。`LENIENT` では 30 億ナノ秒を 3 秒に繰り上げる場合と時刻がなく値をそのまま返す場合を分ける。全 3 種の解決スタイルで OpenJDK 21・25 と一致した。
@@ -169,7 +173,7 @@ Java SE とは別に、OpenJDK 25 の `jdk.unsupported` が公開する 3 パッ
 | 機能 | 未設定・無効時 | 明示的に有効にした場合 |
 | --- | --- | --- |
 | RMI | 同一ランタイム内の登録と呼び出し、外部レジストリでの一覧取得とレジストリ参照の検索・登録・変更・解除、複数インターフェースを持つ外部サービスの呼び出しに対応。 | 設定に従って汎用 RMI と外向きの JMX 接続を利用できるようにする。標準ランタイムは外部接続を待ち受けない。 |
-| OpenTelemetry | **OFF** ではランタイムの OpenTelemetry Java API を解決対象から外し、WAR・JAR などに含まれるアプリ側の API を使う。ランタイムは Rust SDK の初期化、定期収集、外部送信を行わない。アプリ独自の計測はアプリの設定に従う。 | **ON** ではランタイム同梱の API を使い、WAR・JAR などに含まれる同名の OpenTelemetry API は参照しない。計測と外部送信は、同梱 API を選択したうえで実行時に OTLP 送信先を明示した場合だけ有効にする。送信先未指定時はコールバックを保持せず、定期収集も開始しない。コマンドと Servlet の自動計測は Rust で行い、OTLP/HTTP JSON で送信する。Java API が受け取った計測データの収集は未実装。 |
+| OpenTelemetry | **OFF** ではランタイムの OpenTelemetry Java API を解決対象から外し、WAR・JAR などに含まれるアプリ側の API を使う。ランタイムは Rust SDK の初期化、定期収集、外部送信を行わない。アプリ独自の計測はアプリの設定に従う。 | **ON** ではランタイム同梱の API を使い、WAR・JAR などに含まれる同名の OpenTelemetry API は参照しない。計測と外部送信は、同梱 API を選択したうえで実行時に OTLP 送信先を明示した場合だけ有効にする。送信先未指定時はコールバックを保持せず、定期収集も開始しない。コマンドと Servlet の自動計測は Rust で行い、OTLP/HTTP JSON で送信する。アプリが明示したログ本文・属性も送信対象とする。自動計測には URL やヘッダーを含めない。 |
 
 JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ、GC、CPU、スレッドの計測元を JMX と OpenTelemetry で共有し、OpenTelemetry の有効時には指定した MBean 属性もメトリクスとして出力できるようにする。ローカルの属性取得・更新、操作呼び出し、通知配送は外部への送信状況に依存させない。
 
@@ -202,6 +206,8 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 **✅ 管理権限**　[ManagementPermission の比較](../tests/fixtures/ManagementPermissionProbe.java) では `monitor` と `control`、権限の包含関係、アクションの検査順、例外メッセージが OpenJDK 8・11・17・21・25 と一致した。共通処理を使う `LinkPermission` は Java 25 で再確認した。権限オブジェクトは `BasicPermission` を継承する。SecurityManager は引き続き全版で null を返す。
 
 **[バッファープール](../tests/fixtures/BufferPoolProbe.java)は追跡せず概算する。**　`BufferPoolMXBean` は Wasm インスタンス内で直接バッファーとマップ領域の新規割り当て件数・容量を累積する。スライスや複製、型付きビューは加算しない。容量 0 の直接バッファーは 1 件で、容量は 0 バイト、使用量は 1 バイトとする。個々の配列への弱参照は持たず、GC 後も減算しない。現在の生存量を上回る差は回収済みの割り当ての累積分であり、長時間稼働時には大きくなり得る。
+
+**JMX の数値アドレス**　`JMXServiceURL` と `InetAddress` は IPv6 に埋め込んだ IPv4 の各桁を 10 進数として読み、先頭ゼロも受け付ける。IPv4 部分の上限は 15 文字。IPv4 射影アドレスのスコープ指定や正の int に収まらないスコープ番号は拒否する。`URI` には固有の幅の検査を残した。[数値アドレス 17 例](../tests/fixtures/JmxNumericHostProbe.java) と標準の JMX URL の比較が OpenJDK 21・25 で一致した。
 
 **リモート JMX の接続先**　[`JMXServiceURL`](../tests/fixtures/JmxServiceURLProbe.java) は RMI の有効化に依存せず、接続先の解析、組み立て、比較をローカルで行う。文字列のコンストラクターは印字可能な ASCII に限定し、個別引数から組み立てる場合はパスの UTF-16 を保持する。プロトコルは小文字にし、ホストの大文字・小文字は表示時に保持する。IPv6 は括弧を外して保持し、表示時に角括弧を付ける。数値のスコープ ID を扱う。OpenJDK 8・11・17・21・25 と 3 種類のコンストラクター、各要素、文字列表現、等価性、ハッシュ値、例外メッセージと原因の型を照合した。IPv6 のスコープ名はゲストの `NetworkInterface` から見える範囲で解決し、数値指定では一覧を取得しない。[直列化の比較](../tests/compare-jmx-url-wire.sh)では `protocol`、`host`、`port`、`urlPath` の 4 項目を読み書きし、復元時に妥当性を検査する。コンストラクターと異なり復元したプロトコルの大文字・小文字は保持する。表示文字列は再構築し、接続は開始しない。OpenJDK 21・25 と双方向の読み書き、欠落・不正なフィールドの例外、IPv6 スコープ名の解決を照合し、ネットワーク制限時の名前解決拒否も確認した。外部接続の対応範囲は[リモート JMX](#todo-jmx)を参照。
 
@@ -384,15 +390,21 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 **ランタイムの自動計測**　[送信処理](../src/runtime_cli/otlp.rs)は `run --otlp-endpoint https://collector.example:4318` または `unjw.config.json` の `run` 配列で指定する。同梱 API の選択と送信先指定の両方が必要。既存の HTTPS と `--allow-outgoing` を通してベースパス配下の `v1/traces` へ送る。コマンドは実行開始から終了まで、Servlet は要求の振り分けから応答ヘッダーの確定までを計測する。リクエストの URL、ヘッダー、引数、例外本文は含めない。Servlet は 2,048 件のキューから最大 128 件ずつまとめて送信し、満杯時には処理を待たせず破棄する。送信の失敗でアプリの終了コードや HTTP 応答を変更しない。[ローカル HTTPS 受信試験](../tests/compare-otlp.sh)で CLI と設定ファイル、未指定時の無送信、通信権限、終了コード 0・7、Servlet 応答と停止時の送信、収集先停止中の正常終了を確認した。
 
+**スレッドへの伝播**　`Thread.start()` に渡した `Context.wrap(Runnable)` を別の Wasm で解決すると、アプリのラムダを呼び出せず `IncompatibleClassChangeError` になった。[呼び出し先の選択](../src/wasm/bytecode/link.rs) で、最終クラスのラッパーとコンテキストを元のアプリで処理する。[スレッドの比較](../tests/fixtures/otel/TelemetryContextProbe.java) では通常のスレッドは null、ラップしたスレッドは指定値を取得し、例外後も元のコンテキストに戻る。Java 25 と OpenTelemetry Java 1.68.0 で [API 比較](../tests/compare-otel.sh) の全 13 件が一致した。
+
 **Executor への伝播**　[実装](../src/wasm/bytecode/language/management/telemetry/executor.rs)と[比較試験](../tests/fixtures/otel/TelemetryExecutorProbe.java)を追加。`Context.wrap` は指定されたコンテキストを使い、`Context.taskWrapping` はタスクの登録時に取得する。後者の `scheduleAtFixedRate` と `scheduleWithFixedDelay` は OpenTelemetry 1.68.0 と同じく実行先へそのまま委譲する。コンテキストの伝播自体は計測や外部送信を開始しない。Java 8・11・17・21・25 設定で固定・登録時の取得、ワーカーの状態復元、定期実行、複数タスク、終了操作、引数エラーを公式 JAR と比較して一致した。
 
 **補助 Wasm の API 選択**　動的な呼び出し先を生成するときも、呼び出し元の同梱 API の選択を継承する。変更前は `Scope.close()` などを別の Wasm で実行したときに `unjw/internal/TelemetryScope` が見つからなかった。選択情報のない旧 Wasm でこの問題が起きる場合は、元の JAR・WAR から再生成する。Java 25 設定の WAR では同梱版とアプリ版の両方で初回実行と AOT キャッシュの再利用を確認した。
 
-**計測無効時の API**　[Metrics](../tests/fixtures/otel/TelemetryMetricsProbe.java) は同期・非同期の計器を生成し、コールバックを保持・実行せずに登録解除を受け付ける。[Logs](../tests/fixtures/otel/TelemetryLogsProbe.java) は重大度とログレコードの組み立てに対応する。Java API の計測有効時の収集、コールバックの実行と解除、アプリの計測データの OTLP 出力は未実装。
+**計測無効時の API**　[Metrics](../tests/fixtures/otel/TelemetryMetricsProbe.java) は同期・非同期の計器を生成し、コールバックを保持・実行せずに登録解除を受け付ける。[Logs](../tests/fixtures/otel/TelemetryLogsProbe.java) は重大度とログレコードの組み立てに対応する。送信先の省略時と明示的な `noop()` ではログを保持しない。
+
+**アプリのログ**　[ログの生成処理](../src/wasm/bytecode/language/management/telemetry/signals/logs.rs) はスコープごとにロガーを作成し、`emit()` 時に [Rust 側](../src/runtime_cli/archive/telemetry.rs) で文字列・構造化本文、重大度、イベント名、時刻、スコープ情報、文字列・真偽値・整数・浮動小数点の属性とその配列を取り出す。コマンドと Servlet で送信キューを配備ごとに保持し、`/v1/logs` に送る。アプリが明示した本文や属性は自動でマスクしない。比較は参照用 JAR を `UNJW_OTEL_CLASSPATH` に指定して [compare-otlp.sh --logs](../tests/compare-otlp.sh) で行う。Java 25 とローカル HTTPS 収集先を使用。初回にコマンド終了時の受信不足が発生し、診断の追加後は 5 回連続でコマンド・Servlet・収集先エラーの比較に成功した。初回の原因は未特定。
 
 **共通属性**　[Attributes の比較](../tests/fixtures/otel/TelemetryAttributesProbe.java) では、同名の別型キーによる上書き、型付き検索、列挙順、ビルダーの再利用、削除、配列との変更の共有を確認する。Span、メトリクス、ログに同じ属性を渡せる。
 
-**構造化ログと属性**　[Value と KeyValue の比較](../tests/fixtures/otel/TelemetryValueProbe.java) では、ログ本文、Span とログの属性に構造化データを渡す。文字列、真偽値、整数、浮動小数点数、バイト列、配列、キーと値の組、空値に対応した。可変長引数とバイト列はコピーし、`of(List)` は元の変更を反映する読み取り専用ビューを返す。入れ子の JSON 表現では重複キーと入力順を維持する。
+**構造化ログと属性**　[Value と KeyValue の比較](../tests/fixtures/otel/TelemetryValueProbe.java) では、ログ本文、Span とログの属性に構造化データを渡す。文字列、真偽値、整数、浮動小数点数、バイト列、配列、キーと値の組、空値に対応した。可変長引数とバイト列はコピーし、`of(List)` は元の変更を反映する読み取り専用ビューを返す。入れ子の JSON 表現では重複キーと入力順を維持する。`emit()` 時に本文・属性の `Value` を OTLP の型付きデータに変換する。共有部分は出現ごとに展開し、深さの固定上限を設けない。送信有効時は Rust が反復処理で循環を検出し、キューに入れる前に Wasm 側の `emit()` が Java の `StackOverflowError` を送出する。送信先の省略時や `noop()` は値を走査しない。[Java 版の直接比較](../tests/fixtures/otel/LogValueReference.java) は API の参照 JAR に同じ 1.68.0 の `opentelemetry-exporter-common`、`opentelemetry-exporter-otlp-common`、`opentelemetry-sdk-common` を加えて実行する。
+
+**ログとトレースの関連付け（未実装）**　OpenTelemetry Java 1.68.0 の [SdkLogRecordBuilder](https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/sdk/logs/src/main/java/io/opentelemetry/sdk/logs/SdkLogRecordBuilder.java) は `setContext()` の指定を優先し、指定がなければ `emit()` 時の `Context.current()` からスパンを取得する。[LogMarshaler](https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/exporters/otlp/common/src/main/java/io/opentelemetry/exporter/internal/otlp/logs/LogMarshaler.java) は無効な ID を省き、スパンのトレースフラグを使う。
 
 **コンテキストの伝播**　[関数ラッパーの比較](../tests/fixtures/otel/TelemetryFunctionProbe.java) では既存の `Runnable` に加え、`Callable`、`Supplier`、`Function`、`BiFunction`、`Consumer`、`BiConsumer` に対応する。呼び出し元のコンテキストの復元、別スレッドへの伝播、戻り値と例外の引き渡しを確認する。
 
@@ -425,7 +437,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 | 課題 | 残作業 | 対象と確認内容 |
 | --- | --- | --- |
-| <a id="todo-jmx"></a>[JMX、RMI と OpenTelemetry](#scope-jmx) | 実装・検証 | ローカル JMX・JMX クライアントと OpenTelemetry Java API を移植する。変換時の提供元選択と再生成は検証済み。RMI の起動有無と OpenTelemetry 提供元の 4 構成は検証済み。OpenJDK 25 への平文・相互 TLS 接続、スタブ検査、権限チェック、通知は検証済み。直接指定された外部 RMIServer への再接続とリスナー再登録も平文・相互 TLS で検証済み。OpenTelemetry Java API の計測有効時のコールバック、アプリ由来のスパン・計測値・ログの収集と送信が残る。 |
+| <a id="todo-jmx"></a>[JMX、RMI と OpenTelemetry](#scope-jmx) | 実装・検証 | ローカル JMX・JMX クライアントと OpenTelemetry Java API を移植する。変換時の提供元選択と再生成は検証済み。RMI の起動有無と OpenTelemetry 提供元の 4 構成は検証済み。OpenJDK 25 への平文・相互 TLS 接続、スタブ検査、権限チェック、通知は検証済み。直接指定された外部 RMIServer への再接続とリスナー再登録も平文・相互 TLS で検証済み。OpenTelemetry Java API の計測有効時のコールバック、アプリ由来のスパン・計測値の収集と送信、ログの例外情報とトレースの関連付けが残る。 |
 | <a id="todo-foreign"></a>[外部メモリと関数呼び出し](#scope-foreign) | 実装・検証 | 仮想アドレスとホストポインターの扱い、外部関数呼び出し。 |
 | <a id="todo-proxy"></a>[動的プロキシと組み込み型](#scope-proxy) | 実装 | クラスファイル未登録のレシーバーの一般呼び出し、変更可能な静的状態の共有、例外メッセージの差異。 |
 
@@ -480,7 +492,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 Linux で Java 8・11・17・21・25 の 5 版を検査した。ログ 15、プロキシ 15、JAXP 60 の計 90 ケースで、ゲストの設定ファイルと利用者別ファイルの両経路を OpenJDK と照合した。別途、各版で利用者別設定と既定の保存先を検査した。起動後の `java.home` 変更、`unjw.config.json`、相対指定の `XDG_CONFIG_HOME`、ファイル削除後の復帰、リンク、FIFO、Preferences を含む。
 
-**設定の取得元**　`unjw run --trace-config-sources` または設定ファイルの `"run": ["--trace-config-sources"]` で有効にする。ログ、ネットワーク、JAXP、セキュリティ、EL、Kerberos の設定を読み込んだ時点で、標準エラーに `unjw config logging.properties user` のように固定の設定名と取得元だけを出す。利用者のパス、プロパティ名、値は出さない。既定は無効。設定を先読みせず、空ファイルも読込成功として扱う。複数の設定を重ねた場合は読み込んだ順に出力する。個々の設定値が有効になったかどうかは示さない。[取得元の検査](../tests/check-configuration-sources.sh)で Java 8・11・17・21・25 設定の標準エラー全体を照合した。無指定時と API 未使用時の無出力、利用者設定、マウント、明示指定、追加・置換、Java 25 の include を確認した。
+**設定の取得元**　`unjw run --trace-config-sources` または設定ファイルの `"run": {"args": ["--trace-config-sources"]}` で有効にする。ログ、ネットワーク、JAXP、セキュリティ、EL、Kerberos の設定を読み込んだ時点で、標準エラーに `unjw config logging.properties user` のように固定の設定名と取得元だけを出す。利用者のパス、プロパティ名、値は出さない。既定は無効。設定を先読みせず、空ファイルも読込成功として扱う。複数の設定を重ねた場合は読み込んだ順に出力する。個々の設定値が有効になったかどうかは示さない。[取得元の検査](../tests/check-configuration-sources.sh)で Java 8・11・17・21・25 設定の標準エラー全体を照合した。無指定時と API 未使用時の無出力、利用者設定、マウント、明示指定、追加・置換、Java 25 の include を確認した。
 
 **設定ファイルの初回アクセス**　[Linux でのアクセス計測](../tests/check-configuration-access.sh) では、3 種の API をリンクした同じアプリを各版で 8 回、計 40 回起動した。ゲストのディレクトリーと通信の許可を空にし、CLI には空の `PATH` と読み取り専用ホームを渡した。`JAVA_HOME` は渡さない。利用者設定がある場合は `inotify` で対象ディレクトリーを監視した。API を使わないプロセスは設定ファイルを開かなかった。いずれか 1 種を 65 回呼んだ場合、対応するファイルだけを 1 回開いた。ホームに設定ディレクトリーは作られなかった。監視したのは利用者設定配下であり、ホスト全体のファイルアクセスではない。
 
@@ -6355,7 +6367,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 ### Applet と Swing および AWT の対象範囲
 
-**任意の Swing 実装**　Cargo の `swing` feature で [unjw-swing](../crates/unjw-swing/) を選択する。既定ビルドはこのクレートに依存しない。移植元は `java/swing/src/main/java` に限定し、JDK 本体の Swing は取り込まない。各機能を Rust で手書きし、Java の命令列の変換や埋め込みは行わない。範囲、リスト、選択、コンボボックス、表、ツリー、イベント、レイアウト計算、プレーンテキスト、取り消し履歴の一部を Rust API として実装した。Java アプリからは範囲、単一・複数選択、リスト、コンボボックス、表、ツリーの各モデルの一部を呼び出せる。レイアウトのサイズ計算、矩形演算、色やフォントなどの UI リソース、空の境界線にも対応する。[比較試験](../tests/compare-swing.sh) ではアプリだけを unjw に渡し、リストと表の変更通知、行の移動、ツリーの経路と変更通知、レイアウトと矩形演算などを確認する。ボタンとラベルの基本操作、ボタンのモデル交換と通知、Metal・Nimbus の選択、補助 UI の登録と解除、4 言語の文字列取得にも対応した。`PlainDocument` の UTF-16 編集と変更通知、編集に追従する `Position`、既定のルートと各行の `Element`、`Segment` の走査、テキスト欄の選択と置換、`JTextArea` の行位置取得、`JPasswordField` の文字配列取得を実装した。`UndoManager` で文書の変更を取り消し・再実行できる。編集通知、履歴の上限、履歴の破棄、`CompoundEdit` による編集のグループ化にも対応する。取り消し時の位置と行要素の完全な復元、イベントディスパッチスレッド上でのキャレットの追従、コンポーネントの多く、描画、ウィンドウ、Synth の XML 読み込み、アクセシビリティなどの移植は未完了。移植後は比較試験に限って Java を使う。
+**任意の Swing 実装**　Cargo の `swing` feature で [unjw-swing](../crates/unjw-swing/) を選択する。既定ビルドはこのクレートに依存しない。移植元は `java/swing/src/main/java` に限定し、JDK 本体の Swing は取り込まない。各機能を Rust で手書きし、Java の命令列の変換や埋め込みは行わない。範囲、リスト、選択、コンボボックス、表、ツリー、イベント、レイアウト計算、プレーンテキスト、取り消し履歴の一部を Rust API として実装した。Java アプリからは範囲、単一・複数選択、リスト、コンボボックス、表、ツリーの各モデルの一部を呼び出せる。レイアウトのサイズ計算、矩形演算、色やフォントなどの UI リソース、空の境界線にも対応する。[比較試験](../tests/compare-swing.sh) ではアプリだけを unjw に渡し、リストと表の変更通知、行の移動、ツリーの経路と変更通知、レイアウトと矩形演算などを確認する。ボタンとラベルの基本操作、ボタンのモデル交換と通知、Metal・Nimbus の選択、補助 UI の登録と解除、4 言語の文字列取得にも対応した。`PlainDocument` の UTF-16 編集と変更通知、編集に追従する `Position`、既定のルートと各行の `Element`、`Segment` の走査、テキスト欄の選択と置換、`JTextArea` の行位置取得、`JPasswordField` の文字配列取得を実装した。`UndoManager` で文書の変更を取り消し・再実行できる。編集通知、履歴の上限、履歴の破棄、`CompoundEdit` による編集のグループ化にも対応する。`StateEdit` での状態復元、列の移動と選択、メニューの選択経路、イベントリスナーの型別取得にも対応した。`DocumentEvent` から行要素の差分を取得できる。`RowFilter` は正規表現、数値、日付、複数条件の組み合わせに対応する。`TableRowSorter` は複数列を使った安定ソートと表示行・モデル行の相互変換に対応した。内部フレームのアイコン化と終了イベントは画面表示なしで検証する。CLI では `swing` 有効時に `main` が戻った後で `invokeLater` の処理を登録順に実行する。[宣言の検査](../src/java/classfile/swing/inventory.rs)でローカル版の公開・保護メンバーと照合し、動作は別途 Java アプリで比較する。独立したイベント処理スレッド、取り消し時の位置と行要素の完全な復元、イベントディスパッチスレッド上でのキャレットの追従、コンポーネントの多く、描画、ウィンドウ、Synth の XML 読み込み、アクセシビリティなどの移植は未完了。移植後は比較試験に限って Java を使う。
 
 **比較用 Java ライブラリ**　`java/swing/src/main/java` のリスト、コンボボックス、範囲、選択、テーブル、ツリーのモデルとイベントを独立 JAR にまとめ、アプリの依存として明示されたときにリンクする。[Java 25 の比較試験](../tests/compare-optional-java.sh)でリスト・コンボボックス・範囲変更通知・表の更新通知・ツリー操作を確認した。モデル限定版は `swing-models`、L&F を含む版は `swing` でビルドし、片方だけをリンクする。
 
@@ -7664,6 +7676,8 @@ Latin-1 と UTF-16 の 132・260・4,100 単位で、範囲限定の後読みの
 | 262,144 | `id=(?<num>[0-9]+)` | 31.969 | 0.127 | 0.127 |
 
 262,144 単位の `id=42` で、新ランタイム上の末尾追加は Wasm 再生成により 0.218 ミリ秒から 0.011 ミリ秒に短縮した。測定用 Wasm 全体は 260,292 バイトから 265,121 バイトに増えた。キャッシュ範囲内では改善を確認できなかったが、上限を超えた連続置換の効果から採用した。
+
+**第2段階の前提**　[単独リテラル](../src/wasm/bytecode/standard.rs) と[一括生成](../src/wasm/bytecode/link/batches/literals.rs) はともに UTF-16 から `ArrayNewData` で char 配列を作る。調査時点で `src/wasm/bytecode` 内の `standard::text` と `standard::backing` の呼び出しは計 395 行、199 ファイルにある。直接の配列キャストは別途確認する必要がある。正規表現の手前で i8 に詰め替えても元配列と初回の読み取り量は減らない。上記の i8 直接参照の実測はテスト用配列の値であり、通常のアプリでの改善量には算入しない。
 
 #### 入力と照合の境界
 
@@ -9260,7 +9274,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ## 58. unjw init・build・test と Maven 依存解決
 
-**実装済み。ビルド時の JSR 269 は本節の比較項目で検証済み**　`init` から依存解決、Java コンパイル、JAR・Wasm の生成、AOT・native 変換、テスト実行までを `unjw` で行える。依存の追加・削除は `install`・`uninstall`、依存経路の確認は `tree`、更新候補の確認と適用は `outdated`・`update` で行う。
+**実装済み。ビルド時の JSR 269 は本節の比較項目で検証済み**　`init` から依存解決、Java コンパイル、JAR・Wasm の生成、AOT・native 変換、テスト実行までを `unjw` で行える。依存の追加・削除は `add`・`remove`、宣言済みの依存取得は `install`、依存経路の確認は `tree`、更新候補の確認と適用は `outdated`・`update` で行う。
 
 ### 外部 JDK を使わないソースビルド
 
@@ -9290,13 +9304,13 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
     "org.slf4j:slf4j-api": "2.0.17",
     "org.slf4j:slf4j-simple": { "version": "2.0.17", "scope": "runtime" }
   },
-  "compile": ["--release", "17", "-encoding", "UTF-8"],
-  "wasm": [],
+  "compile": {"args": ["--release", "17", "-encoding", "UTF-8"]},
+  "wasm": {"args": []},
   "build": { "outputDir": "build", "targets": ["aot"] }
 }
 ```
 
-- [既存の設定読込](../src/cli_config.rs) に `project`、`dependencies`、`build` を追加する。`wasm`、`native`、`run` の引数配列と CLI 優先規則を維持する。プロジェクトの工程と `test` は設定を自動で読み、`--config FILE` で変更できる。プロジェクト用の相対パスは設定ファイルの親を基準にする。既存の引数配列のパス解釈は変えない。
+- [既存の設定読込](../src/cli_config.rs) に `project`、`dependencies`、`build` を追加する。各サブコマンドの `args` 配列は引数なし、またはサブコマンド直後に `--` を置いた場合だけ展開する。プロジェクトの工程と `test` は設定を自動で読み、`--config FILE` で変更できる。プロジェクト用の相対パスは設定ファイルの親を基準にする。既存の引数配列のパス解釈は変えない。
 - キーは `groupId:artifactId`、値はバージョン文字列または詳細指定とする。短縮形は `compile` スコープの JAR とする。詳細指定では `version`、`scope`、`type`、`classifier`、`exclusions` を扱う。同一座標で複数の classifier が必要な場合は詳細指定の配列を許す。宣言順を保持し、重複キーや不明な項目は位置を示してエラーにする。
 
 ### 工程の選択
@@ -9348,7 +9362,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 }
 ```
 
-`unjw install --build example:codegen:1.0` でビルド用の依存を追加できる。`uninstall`、`outdated`、`update` でも `--build` を指定できる。処理対象のクラスは `processors` で明示したものに限り、`devDependencies` はプロセッサーパスに加えない。プロセッサーと推移依存を `unjw.lock` の `processors` に固定し、コンパイル時だけ専用のプロセッサーパスに渡す。アノテーション定義も同じ JAR にある場合は `scope: "provided"` でコンパイル用クラスパスにも加える。生成ソースの出力先はクラス出力先から分け、生成されたクラスとリソースを配備する。プロセッサー自体は本番・テストの Wasm に含めない。[分離の比較試験](../tests/compare-project-processors.sh) で生成物とツール専用リソースを区別する。
+`unjw add --build example:codegen:1.0` でビルド用の依存を追加できる。`remove`、`outdated`、`update` でも `--build` を指定できる。処理対象のクラスは `processors` で明示したものに限り、`devDependencies` はプロセッサーパスに加えない。プロセッサーと推移依存を `unjw.lock` の `processors` に固定し、コンパイル時だけ専用のプロセッサーパスに渡す。アノテーション定義も同じ JAR にある場合は `scope: "provided"` でコンパイル用クラスパスにも加える。生成ソースの出力先はクラス出力先から分け、生成されたクラスとリソースを配備する。プロセッサー自体は本番・テストの Wasm に含めない。[分離の比較試験](../tests/compare-project-processors.sh) で生成物とツール専用リソースを区別する。
 
 [ビルド専用の実行処理](../src/cli_config/project/builder/processing.rs) は[Rust で起動クラスと処理ラウンドを生成](../src/java/compiler/emit/processing/driver.rs)し、プロセッサーを独立した unjw プロセスの Wasm で実行する。書き込み先は生成ソースとクラスの出力ディレクトリ、および `-h` で明示したヘッダー出力ディレクトリに限る。`Filer.getResource(CLASS_PATH, ...)` はコンパイル用 JAR の作業用コピーから読み出し、依存キャッシュに書き込まない。プロセッサー用の依存はアプリの JAR に含めない。
 
@@ -9451,7 +9465,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 1. `src/main/java` と `src/test/java` から本番用とテスト用の JAR を作る。テスト用の依存は `unjw.lock` の `tests` に記録し、本番のクラスパスにない追加の実行用 JAR を `build/test-lib/` に置く。`build` はテスト専用の依存を取得せず、既存の `tests` を保持する。
 2. テスト用 JAR から単一の `build/<name>-test.wasm` を生成する。入力が変わらなければコンパイル済みクラス、テスト用 Wasm、AOT キャッシュを再利用する。
-3. 既定の起動クラスは JUnit の `org.junit.platform.console.ConsoleLauncher`。ライブラリは利用者が宣言する。起動クラスは設定の `test` 配列または CLI の `--launcher` で変更でき、CLI を優先する。`--` 以降を起動クラスに渡し、終了コードを返す。[比較試験](../tests/compare-project-test.sh) では既定・独自の起動クラス、引数、テスト失敗時の終了コード、キャッシュの再利用を確認する。
+3. 既定の起動クラスは JUnit の `org.junit.platform.console.ConsoleLauncher`。ライブラリは利用者が宣言する。起動クラスは設定の `test.args` 配列または CLI の `--launcher` で変更でき、CLI を優先する。`--` 以降を起動クラスに渡し、終了コードを返す。[比較試験](../tests/compare-project-test.sh) では既定・独自の起動クラス、引数、テスト失敗時の終了コード、キャッシュの再利用を確認する。
 
 <a id="wasm-optimization"></a>
 ## 59. Java バイトコードから生成する Wasm と Wasmtime の最適化

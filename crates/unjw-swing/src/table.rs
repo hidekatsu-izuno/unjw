@@ -36,19 +36,11 @@ impl<T> DefaultTableModel<T> {
     pub fn column_count(&self) -> usize {
         self.columns.len()
     }
-    pub fn column_name(&self, mut index: usize) -> String {
+    pub fn column_name(&self, index: usize) -> String {
         if let Some(Some(name)) = self.columns.get(index) {
             return name.clone();
         }
-        let mut letters = Vec::new();
-        loop {
-            letters.push((b'A' + (index % 26) as u8) as char);
-            if index < 26 {
-                break;
-            }
-            index = index / 26 - 1;
-        }
-        letters.into_iter().rev().collect()
+        default_column_name(index)
     }
     pub fn set_columns(&mut self, columns: Vec<Option<String>>) {
         self.columns = columns;
@@ -109,6 +101,7 @@ pub enum TableEdit {
     Insert,
     Remove,
     Move,
+    AddColumn,
 }
 #[derive(Clone, Copy)]
 pub struct TableChange {
@@ -124,7 +117,7 @@ impl TableChange {
     pub fn new(op: i32, rows: i32, cols: i32, a: i32, b: i32, c: i32) -> Option<Self> {
         use TableEdit::*;
         use TableModelEvent as E;
-        let edit = [Init, Rows, Columns, Insert, Remove, Move]
+        let edit = [Init, Rows, Columns, Insert, Remove, Move, AddColumn]
             .get(op as usize)
             .copied()?;
         if rows < 0 || cols < 0 || a < 0 {
@@ -134,6 +127,7 @@ impl TableChange {
         let (height, width, event) = match edit {
             Init if b >= 0 => (a, b, None),
             Rows => (a, cols, row_count_event(rows as usize, a as usize)),
+            AddColumn => (rows.max(a), cols.checked_add(1)?, Some(E::Structure)),
             Columns => (rows, a, Some(E::Structure)),
             Insert if a <= rows => (
                 rows.checked_add(1)?,
@@ -200,40 +194,70 @@ fn move_bounds(start: usize, end: usize, to: usize) -> (usize, usize) {
 }
 
 /// Width and preferred width are independent and share the same bounds.
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColumnWidths {
-    pub width:i32,
-    pub preferred:i32,
-    pub min:i32,
-    pub max:i32,
+    pub width: i32,
+    pub preferred: i32,
+    pub min: i32,
+    pub max: i32,
 }
 impl ColumnWidths {
-    pub fn new(width:i32)->Self {
-        let width=width.max(0);
-        Self {width,preferred:width,min:15.min(width),max:i32::MAX}
+    pub fn new(width: i32) -> Self {
+        let width = width.max(0);
+        Self {
+            width,
+            preferred: width,
+            min: 15.min(width),
+            max: i32::MAX,
+        }
     }
-    pub fn set_min(&mut self,min:i32) {
-        self.min=min.clamp(0,self.max);
-        self.width=self.width.max(self.min);
-        self.preferred=self.preferred.max(self.min);
+    pub fn set_min(&mut self, min: i32) {
+        self.min = min.clamp(0, self.max);
+        self.width = self.width.max(self.min);
+        self.preferred = self.preferred.max(self.min);
     }
-    pub fn set_max(&mut self,max:i32) {
-        self.max=max.max(self.min);
-        self.width=self.width.min(self.max);
-        self.preferred=self.preferred.min(self.max);
+    pub fn set_max(&mut self, max: i32) {
+        self.max = max.max(self.min);
+        self.width = self.width.min(self.max);
+        self.preferred = self.preferred.min(self.max);
     }
 }
-pub fn update_column(op:i32,value:i32,width:i32,preferred:i32,min:i32,max:i32)->(i32,i32,i32,i32){
-    let min=min.max(0);
-    let max=max.max(min);
-    let mut col=ColumnWidths{width,preferred,min,max};
+pub fn update_column(
+    op: i32,
+    value: i32,
+    width: i32,
+    preferred: i32,
+    min: i32,
+    max: i32,
+) -> (i32, i32, i32, i32) {
+    let min = min.max(0);
+    let max = max.max(min);
+    let mut col = ColumnWidths {
+        width,
+        preferred,
+        min,
+        max,
+    };
     match op {
-        0=>col=ColumnWidths::new(value),
-        1=>col.width=value.clamp(min,max),
-        2=>col.preferred=value.clamp(min,max),
-        3=>col.set_min(value),
-        4=>col.set_max(value),
-        _=>{}
+        0 => col = ColumnWidths::new(value),
+        1 => col.width = value.clamp(min, max),
+        2 => col.preferred = value.clamp(min, max),
+        3 => col.set_min(value),
+        4 => col.set_max(value),
+        _ => {}
     }
-    (col.width,col.preferred,col.min,col.max)
+    (col.width, col.preferred, col.min, col.max)
+}
+
+/// Spreadsheet labels used by AbstractTableModel.
+pub fn default_column_name(mut index: usize) -> String {
+    let mut letters = Vec::new();
+    loop {
+        letters.push((b'A' + (index % 26) as u8) as char);
+        if index < 26 {
+            break;
+        }
+        index = index / 26 - 1;
+    }
+    letters.into_iter().rev().collect()
 }

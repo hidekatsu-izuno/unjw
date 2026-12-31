@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/JavaHomeProbe.java
 jar cfe "$work/app.jar" JavaHomeProbe -C "$work/classes" .
-echo '{"run":["-Djava.home=/from-config"]}' > "$work/unjw.config.json"
+echo '{"run": {"args": ["-Djava.home=/from-config"]}}' > "$work/unjw.config.json"
 export HOME="$work/home"
 unset XDG_CONFIG_HOME
 guest="$HOME/.config/unjw"
@@ -22,8 +22,8 @@ for version in 8 11 17 21 25; do
         XDG_CONFIG_HOME="$work/custom" "$cli" run --allow-dir "" "$wasm" -- "$work/custom/unjw"
         XDG_CONFIG_HOME=relative "$cli" run --allow-dir "" "$wasm" -- "$guest"
     fi
-    "$cli" --config "$work/unjw.config.json" run "$wasm" -- /from-config
-    "$cli" --config "$work/unjw.config.json" run -Djava.home=/explicit "$wasm" -- /explicit
+    "$cli" --config "$work/unjw.config.json" run -- "$wasm" -- /from-config
+    "$cli" --config "$work/unjw.config.json" run -- -Djava.home=/explicit "$wasm" -- /explicit
     root="$work/root-$version"
     mkdir -p "$root$guest"
     "$cli" run --allow-dir "$root::/" "$wasm" -- "$guest" original

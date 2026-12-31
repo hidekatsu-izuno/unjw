@@ -3505,6 +3505,7 @@ fi
 if [[ ${1:-} == --day-periods ]]; then
     release=8
     compare_probe DayPeriodProbe
+    compare_probe TemporalTextRangeProbe
     exit 0
 fi
 
@@ -4022,6 +4023,7 @@ if [[ ${1:-} == --jmx || ${1:-} == --jmx-model || ${1:-} == --jmx-monitor || ${1
     compare_probe JmxLoadingProbe
     compare_probe JmxTimerProbe
     compare_probe JmxServiceURLProbe
+    compare_probe JmxNumericHostProbe
     compare_probe JmxRemoteProbe
     compare_probe JmxConnectorProbe
     compare_probe JmxConnectorFactoryProbe
@@ -4194,6 +4196,9 @@ if [[ ${1:-} == --parsed-weekday-range ]]; then
     release=8
     compare_probe ParsedWeekdayRangeProbe
     compare_probe ParsedQuarterRangeProbe
+    compare_probe ReducedEpochProbe
+    compare_probe ReducedNumberRangeProbe
+    compare_probe TemporalEraRangeProbe
     exit 0
 fi
 

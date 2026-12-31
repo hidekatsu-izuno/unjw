@@ -110,7 +110,7 @@ jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 javac -Xlint:-options --release "$release" -cp "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release"]},
  "processors":["probe.Check"],"buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
 JSON

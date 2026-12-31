@@ -1,5 +1,6 @@
 //! TableModel bindings. Rust owns dimension validation, cell remapping and
 //! event bounds. Keep Java callbacks virtual so listeners see the new state.
+mod data;
 use super::*;
 use unjw_swing::TableEdit;
 const EMPTY: BlockType = BlockType::Empty;
@@ -11,6 +12,9 @@ pub(super) fn bind<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<Op>,
 ) -> Result<Body> {
+    if m.class == TABLE {
+        return data::bind(l, class, m);
+    }
     let key = m.name.as_str();
     let next = l.signature(&m.descriptor)?.params.len() as u32 + 1;
     let mut locals = vec![];
@@ -58,9 +62,78 @@ pub(super) fn bind<R: Read + Seek>(
                 field(class, index, 0, &mut c);
             }
         }
-    } else if m.class == TABLE_BASE {
+    } else {
         match key {
             "<init>" | "setValueAt" => {}
+            "getColumnName" => {
+                let chars = l.classes.load("[C")?;
+                c.extend([
+                    I32Const(0),
+                    l.new_array(chars),
+                    LocalGet(1),
+                    Call(l.import(Import::SwingColumnName)),
+                    cast(chars),
+                    Call(l.call(
+                        class,
+                        &method("java/lang/String", "valueOf", "([C)Ljava/lang/String;"),
+                        false,
+                    )?),
+                ]);
+            }
+            "findColumn" => {
+                locals.push(ValType::I32);
+                let count = l
+                    .virtual_call(
+                        class,
+                        &method("javax/swing/table/TableModel", "getColumnCount", "()I"),
+                        true,
+                    )?
+                    .0;
+                let name = l
+                    .virtual_call(
+                        class,
+                        &method(TABLE_BASE, "getColumnName", "(I)Ljava/lang/String;"),
+                        false,
+                    )?
+                    .0;
+                let equals = l
+                    .virtual_call(
+                        class,
+                        &method("java/lang/String", "equals", "(Ljava/lang/Object;)Z"),
+                        false,
+                    )?
+                    .0;
+                c.extend([
+                    Block(EMPTY),
+                    Loop(EMPTY),
+                    LocalGet(2),
+                    LocalGet(0),
+                    Call(count),
+                    I32GeS,
+                    BrIf(1),
+                ]);
+                nonnull(1, l, &mut c);
+                c.extend([
+                    LocalGet(1),
+                    LocalGet(0),
+                    LocalGet(2),
+                    Call(name),
+                    Call(equals),
+                    If(EMPTY),
+                    LocalGet(2),
+                    Return,
+                    End,
+                    LocalGet(2),
+                    I32Const(1),
+                    I32Add,
+                    LocalSet(2),
+                    Br(0),
+                    End,
+                    End,
+                    I32Const(-1),
+                ]);
+            }
+            "getColumnClass" => c.push(Call(l.class_mirror(OBJECT).1)),
             "isCellEditable" => c.push(I32Const(0)),
             "fireTableChanged" => {
                 let snapshot = l
@@ -132,134 +205,6 @@ pub(super) fn bind<R: Read + Seek>(
                 };
                 locals.push(PAYLOAD);
                 notify(l, class, next, args, &mut c)?;
-            }
-        }
-    } else {
-        let rows = slot(l, class, m, TABLE, "rows", "I")?;
-        let cols = slot(l, class, m, TABLE, "columns", "I")?;
-        let cells = slot(l, class, m, TABLE, "cells", "[Ljava/lang/Object;")?;
-        let array = l.classes.load("[Ljava/lang/Object;")?;
-        match key {
-            "getRowCount" => field(class, rows, 0, &mut c),
-            "getColumnCount" => field(class, cols, 0, &mut c),
-            "isCellEditable" => c.push(I32Const(1)),
-            "getValueAt" | "setValueAt" => {
-                let write = key == "setValueAt";
-                let row = if write { 2 } else { 1 };
-                for (arg, dim) in [(row, rows), (row + 1, cols)] {
-                    c.push(LocalGet(arg));
-                    field(class, dim, 0, &mut c);
-                    c.push(I32GeU);
-                }
-                c.extend([I32Or, If(EMPTY)]);
-                throw(Builtin::ArrayIndexOutOfBoundsException, l, &mut c);
-                c.push(End);
-                field(class, cells, 0, &mut c);
-                c.extend([cast(array), LocalGet(row)]);
-                field(class, cols, 0, &mut c);
-                c.extend([I32Mul, LocalGet(row + 1), I32Add]);
-                if write {
-                    let fire = l
-                        .virtual_call(
-                            class,
-                            &method(TABLE_BASE, "fireTableCellUpdated", "(II)V"),
-                            false,
-                        )?
-                        .0;
-                    c.extend([
-                        LocalGet(1),
-                        ArraySet(array),
-                        LocalGet(0),
-                        LocalGet(2),
-                        LocalGet(3),
-                        Call(fire),
-                    ]);
-                } else {
-                    c.push(ArrayGet(array));
-                }
-            }
-            _ => {
-                let edit = match key {
-                    "<init>" => TableEdit::Init,
-                    "setRowCount" | "setNumRows" => TableEdit::Rows,
-                    "setColumnCount" => TableEdit::Columns,
-                    "insertRow" | "addRow" => TableEdit::Insert,
-                    "removeRow" => TableEdit::Remove,
-                    "moveRow" => TableEdit::Move,
-                    _ => anyhow::bail!("unknown table operation {key}"),
-                };
-                if edit == TableEdit::Init {
-                    c.extend([
-                        I32Const(0),
-                        l.new_array(array),
-                        I32Const(edit as i32),
-                        I32Const(0),
-                        I32Const(0),
-                    ]);
-                } else {
-                    field(class, cells, 0, &mut c);
-                    c.extend([cast(array), I32Const(edit as i32)]);
-                    field(class, rows, 0, &mut c);
-                    field(class, cols, 0, &mut c);
-                }
-                if edit == TableEdit::Insert {
-                    if key == "addRow" {
-                        field(class, rows, 0, &mut c);
-                    } else {
-                        c.push(LocalGet(1));
-                    }
-                    c.extend([
-                        I32Const(0),
-                        I32Const(0),
-                        LocalGet(next - 1),
-                        RefCastNullable(HeapType::Concrete(
-                            l.classes.reference_array().context("table row array")?,
-                        )),
-                    ]);
-                } else {
-                    for arg in 1..=3 {
-                        c.push(if arg < next {
-                            LocalGet(arg)
-                        } else {
-                            I32Const(0)
-                        });
-                    }
-                    c.push(RefNull(HeapType::Concrete(array)));
-                }
-                c.push(Call(l.import(Import::SwingTable)));
-                locals.extend([
-                    PAYLOAD,
-                    ValType::I32,
-                    ValType::I32,
-                    ValType::I32,
-                    ValType::I32,
-                    ValType::I32,
-                ]);
-                for i in (next..next + 6).rev() {
-                    c.push(LocalSet(i));
-                }
-                c.extend([LocalGet(next + 3), I32Const(-3), I32Eq, If(EMPTY)]);
-                throw(Builtin::ArrayIndexOutOfBoundsException, l, &mut c);
-                c.push(End);
-                for (index, arg) in [(cells, next), (rows, next + 1), (cols, next + 2)] {
-                    c.extend([LocalGet(0), cast(class), LocalGet(arg), store(class, index)]);
-                }
-                if edit != TableEdit::Init {
-                    c.extend([LocalGet(next + 3), I32Const(-2), I32Ne, If(EMPTY)]);
-                    notify(
-                        l,
-                        class,
-                        next,
-                        [
-                            LocalGet(next + 4),
-                            LocalGet(next + 5),
-                            I32Const(-1),
-                            LocalGet(next + 3),
-                        ],
-                        &mut c,
-                    )?;
-                    c.push(End);
-                }
             }
         }
     }

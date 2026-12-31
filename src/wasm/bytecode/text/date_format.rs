@@ -450,6 +450,7 @@ fn render<R: Read + Seek>(
     const TEXT: u32 = 7;
     const CALENDAR_REF: u32 = 8;
     const ZONE_REF: u32 = 9;
+    const FAILURE: u32 = 10;
     let position = linker.builtin_instance(FieldPosition.builtin());
     let chars = linker.classes.load("[C")?;
     let string = linker.runtime_string();
@@ -497,6 +498,7 @@ fn render<R: Read + Seek>(
     attributed::collector(linker, code);
     code.extend([
         W::Call(linker.import(Import::DateFields)),
+        W::LocalSet(FAILURE),
         W::LocalSet(END),
         W::LocalSet(BEGIN),
         W::LocalSet(TEXT),
@@ -520,11 +522,28 @@ fn render<R: Read + Seek>(
         cast(chars),
         W::StructNew(string),
         W::Call(append),
+        // Keep any prefix already formatted, including its FieldPosition.
+        W::LocalGet(FAILURE),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(FAILURE),
+        cast(chars),
+        W::StructNew(string),
+        W::LocalSet(FAILURE),
     ]);
+    throw_message(
+        Builtin::ArrayIndexOutOfBoundsException,
+        W::LocalGet(FAILURE),
+        linker,
+        code,
+    );
+    code.push(W::End);
     Ok(vec![
         ValType::I32,
         ValType::I32,
         ValType::I32,
+        PAYLOAD,
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,

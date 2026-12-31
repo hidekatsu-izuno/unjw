@@ -2,17 +2,24 @@
 //! is needed for these declarations. An application library takes precedence.
 use super::*;
 pub(crate) mod button;
+pub(crate) mod column;
 pub(crate) mod component;
 pub(crate) mod events;
+pub(crate) mod filter;
+pub(crate) mod frame;
 pub(crate) mod laf;
 pub(crate) mod list;
+pub(crate) mod menu;
 pub(crate) mod path;
 pub(crate) mod resources;
+pub(crate) mod rows;
 pub(crate) mod selection;
 pub(crate) mod size;
+pub(crate) mod sorter;
 pub(crate) mod table;
 pub(crate) mod text;
 pub(crate) mod tree;
+pub(crate) mod tree_selection;
 pub(crate) mod undo;
 
 pub(crate) const UTILITIES: &str = "javax/swing/SwingUtilities";
@@ -23,6 +30,14 @@ const MODEL: &str = "javax/swing/BoundedRangeModel";
 const LISTENER: &str = "javax/swing/event/ChangeListener";
 const EVENT: &str = "javax/swing/event/ChangeEvent";
 const NODE: &str = "javax/swing/UnjwListener";
+
+fn string_constant(f: &mut ClassFile, access: u16, key: &str, value: &str) {
+    let text = f.pool.entries.len() as u16;
+    f.pool.entries.push(Constant::AsciiText(value.into()));
+    f.pool.entries.push(Constant::String(text));
+    f.declare_field(access | STATIC | FINAL, key, "Ljava/lang/String;");
+    f.fields.last_mut().unwrap().constant = Some(text + 1);
+}
 
 pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
     let mut f = ClassFile::native_declaration(name);
@@ -108,6 +123,8 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         UTILITIES => {
             f.interfaces.push("javax/swing/SwingConstants".into());
             for (key, desc) in [
+                ("isEventDispatchThread", "()Z"),
+                ("invokeLater", "(Ljava/lang/Runnable;)V"),
                 (
                     "isRectangleContainingRectangle",
                     "(Ljava/awt/Rectangle;Ljava/awt/Rectangle;)Z",
@@ -132,6 +149,13 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
             f.access |= INTERFACE | ABSTRACT;
         }
         size::SIZE => size::declare(&mut f),
+        _ if column::declare(&mut f, name) => {}
+        _ if filter::declare(&mut f, name) => {}
+        _ if tree_selection::declare(&mut f, name) => {}
+        _ if frame::declare(&mut f, name) => {}
+        _ if rows::declare(&mut f, name) => {}
+        _ if sorter::declare(&mut f, name) => {}
+        _ if menu::declare(&mut f, name) => {}
         _ if events::declare(&mut f, name) => {}
         _ if undo::declare(&mut f, name) => {}
         _ if text::declare(&mut f, name) => {}
@@ -147,6 +171,28 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         _ => return None,
     }
     let constants: &[(&str, i32)] = match name {
+        tree_selection::CONTRACT => &[
+            ("SINGLE_TREE_SELECTION", 1),
+            ("CONTIGUOUS_TREE_SELECTION", 2),
+            ("DISCONTIGUOUS_TREE_SELECTION", 4),
+        ],
+        frame::CLOSE => &[
+            ("DO_NOTHING_ON_CLOSE", 0),
+            ("HIDE_ON_CLOSE", 1),
+            ("DISPOSE_ON_CLOSE", 2),
+            ("EXIT_ON_CLOSE", 3),
+        ],
+        frame::EVENT_CLASS => &[
+            ("INTERNAL_FRAME_FIRST", 25549),
+            ("INTERNAL_FRAME_LAST", 25555),
+            ("INTERNAL_FRAME_OPENED", 25549),
+            ("INTERNAL_FRAME_CLOSING", 25550),
+            ("INTERNAL_FRAME_CLOSED", 25551),
+            ("INTERNAL_FRAME_ICONIFIED", 25552),
+            ("INTERNAL_FRAME_DEICONIFIED", 25553),
+            ("INTERNAL_FRAME_ACTIVATED", 25554),
+            ("INTERNAL_FRAME_DEACTIVATED", 25555),
+        ],
         events::ANCESTOR => &[
             ("ANCESTOR_ADDED", 1),
             ("ANCESTOR_REMOVED", 2),
@@ -212,40 +258,50 @@ impl ClassFile {
     pub(crate) fn swing_binding(&self) -> bool {
         // A real class file must also have at least its own class and
         // UTF-8 name in the constant pool.
-        self.pool
-            .entries
-            .iter()
-            .skip(1)
-            .all(|entry| matches!(entry, Constant::Number(Number::Int(_))))
-            && (events::binding(&self.name)
-                || undo::binding(&self.name)
-                || text::binding(&self.name)
-                || laf::binding(&self.name)
-                || component::binding(&self.name)
-                || resources::binding(&self.name)
-                || matches!(
-                    self.name.as_str(),
-                    RANGE
-                        | SINGLE
-                        | EVENT
-                        | list::BASE
-                        | list::LIST
-                        | list::COMBO
-                        | list::DATA
-                        | table::TABLE
-                        | table::TABLE_BASE
-                        | table::TABLE_EVENT
-                        | tree::MUTABLE_NODE
-                        | tree::TREE
-                        | selection::SELECTION
-                        | selection::SELECTION_EVENT
-                        | UTILITIES
-                        | size::SIZE
-                        | path::PATH
-                        | path::TREE_EVENT
-                        | button::BUTTON
-                        | button::TOGGLE
-                        | button::GROUP
-                ))
+        self.pool.entries.iter().skip(1).all(|entry| {
+            matches!(
+                entry,
+                Constant::Number(Number::Int(_)) | Constant::AsciiText(_) | Constant::String(_)
+            )
+        }) && (filter::binding(&self.name)
+            || self.name == tree_selection::CHOICE
+            || frame::binding(&self.name)
+            || rows::binding(&self.name)
+            || sorter::binding(&self.name)
+            || menu::binding(&self.name)
+            || column::binding(&self.name)
+            || events::binding(&self.name)
+            || undo::binding(&self.name)
+            || text::binding(&self.name)
+            || laf::binding(&self.name)
+            || component::binding(&self.name)
+            || resources::binding(&self.name)
+            || matches!(
+                self.name.as_str(),
+                RANGE
+                    | SINGLE
+                    | EVENT
+                    | list::BASE
+                    | list::LIST
+                    | list::COMBO
+                    | list::DATA
+                    | table::TABLE
+                    | table::TABLE_BASE
+                    | table::TABLE_EVENT
+                    | tree::MUTABLE_NODE
+                    | tree::TREE
+                    | selection::SELECTION
+                    | selection::SELECTION_EVENT
+                    | UTILITIES
+                    | size::SIZE
+                    | path::PATH
+                    | path::TREE_EVENT
+                    | button::BUTTON
+                    | button::TOGGLE
+                    | button::GROUP
+            ))
     }
 }
+
+#[cfg(test)]
+mod inventory;

@@ -196,7 +196,7 @@ jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 javac -J-Duser.language=en --release "$release" -cp "$base.jar" -processor probe.Check -d reference src/main/java/demo/App.java >expected 2>reference-diagnostics || { cat reference-diagnostics; exit 1; }
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","$release"],
+{"project":{"name":"app"},"compile": {"args": ["--release","$release"]},
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}

@@ -13,13 +13,13 @@ pub(crate) const UNDO_INIT: &str = "(Ljava/lang/Object;Ljavax/swing/undo/Undoabl
 pub(crate) const EDIT_TYPE: &str = "Ljavax/swing/undo/UndoableEdit;";
 pub(crate) const GET_EDIT: &str = "()Ljavax/swing/undo/UndoableEdit;";
 pub(crate) const ADD_EDIT: &str = "(Ljavax/swing/undo/UndoableEdit;)Z";
-pub(crate) const EDIT_ARRAY: &str = "[Ljavax/swing/undo/UndoableEdit;";
+pub(crate) const EDITS: &str = "Ljava/util/Vector;";
 pub(crate) const SUPPORT: &str = "javax/swing/undo/UndoableEditSupport";
 pub(crate) const STATE_EDIT: &str = "javax/swing/undo/StateEdit";
 pub(crate) const STATEFUL: &str = "javax/swing/undo/StateEditable";
 pub(crate) const STATE_INIT: &str = "(Ljavax/swing/undo/StateEditable;Ljava/lang/String;)V";
 pub(crate) const POST_EDIT: &str = "(Ljavax/swing/undo/UndoableEdit;)V";
-pub(crate) const GROUP: &str = "Ljavax/swing/undo/CompoundEdit;";
+pub(crate) const COMPOUND_TYPE: &str = "Ljavax/swing/undo/CompoundEdit;";
 pub(crate) const STATE_TARGET: &str = "Ljavax/swing/undo/StateEditable;";
 pub(crate) const STATE_MAP: &str = "Ljava/util/Hashtable;";
 pub(crate) const STATE_CALL: &str = "(Ljava/util/Hashtable;)V";
@@ -38,13 +38,16 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
     } else {
         PUBLIC | NATIVE
     };
+    if matches!(name, BASE_EDIT | HISTORY | COMPOUND | SUPPORT) {
+        f.declare_method(a, "toString", "()Ljava/lang/String;");
+    }
     match name {
         SUPPORT => {
             for (k, d) in [
                 ("realSource", "Ljava/lang/Object;"),
                 ("listeners", "Ljava/util/Vector;"),
                 ("updateLevel", "I"),
-                ("compoundEdit", GROUP),
+                ("compoundEdit", COMPOUND_TYPE),
             ] {
                 f.declare_field(PROTECTED, k, d);
             }
@@ -71,10 +74,22 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(PROTECTED | NATIVE, "createCompoundEdit", CREATE_GROUP);
         }
         STATEFUL => {
+            string_constant(
+                f,
+                PUBLIC,
+                "RCSID",
+                "$Id: StateEditable.java,v 1.2 1997/09/08 19:39:08 marklin Exp $",
+            );
             f.declare_method(a, "storeState", STATE_CALL);
             f.declare_method(a, "restoreState", STATE_CALL);
         }
         STATE_EDIT => {
+            string_constant(
+                f,
+                PROTECTED,
+                "RCSID",
+                "$Id: StateEdit.java,v 1.6 1997/10/01 20:05:51 sandipc Exp $",
+            );
             f.super_class = Some(BASE_EDIT.into());
             for (k, d) in [
                 ("object", STATE_TARGET),
@@ -128,6 +143,8 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 f.declare_method(a, "<init>", "()V");
             }
             if name == BASE_EDIT {
+                string_constant(f, PROTECTED, "UndoName", "Undo");
+                string_constant(f, PROTECTED, "RedoName", "Redo");
                 f.interfaces
                     .extend([EDIT.into(), "java/io/Serializable".into()]);
                 for k in ["dead", "undone"] {
@@ -139,7 +156,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
             if name == COMPOUND {
                 f.super_class = Some(BASE_EDIT.into());
-                f.declare_field(0, "history", EDIT_ARRAY);
+                f.declare_field(PROTECTED, "edits", EDITS);
                 f.declare_field(0, "cursor", "I");
                 f.declare_field(0, "limit", "I");
                 f.declare_field(0, "closed", "Z");
@@ -159,6 +176,15 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                     ("canUndoOrRedo", "()Z"),
                 ] {
                     f.declare_method(a, k, d);
+                }
+                f.declare_method(a, "end", "()V");
+                for (key, desc) in [
+                    ("undoTo", POST_EDIT),
+                    ("redoTo", POST_EDIT),
+                    ("trimEdits", "(II)V"),
+                    ("trimForLimit", "()V"),
+                ] {
+                    f.declare_method(PROTECTED | NATIVE, key, desc);
                 }
                 for k in ["editToBeUndone", "editToBeRedone"] {
                     f.declare_method(PROTECTED | NATIVE, k, GET_EDIT);

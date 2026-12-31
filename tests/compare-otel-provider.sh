@@ -48,7 +48,7 @@ if markers != ([0] if sys.argv[2] == "runtime" else []):
     raise SystemExit(f"unexpected provider marker in {sys.argv[1]}: {markers}")
 PYTHON
     fi
-    "$cli" run --allow-dir "" --aot-cache-dir "$work/cache" "$@" >"$work/actual"
+    "$cli" run -- --allow-dir "" --aot-cache-dir "$work/cache" "$@" >"$work/actual"
     diff -u "$work/$expected" "$work/actual"
     echo "PASS $expected ($*)"
 }
@@ -66,11 +66,11 @@ case "$provider" in
 esac
 
 cat >"$work/unjw.config.json" <<'JSON'
-{"wasm":["--enable-opentelemetry"],"run":["--enable-opentelemetry"]}
+{"wasm": {"args": ["--enable-opentelemetry"]},"run": {"args": ["--enable-opentelemetry"]}}
 JSON
 config=(--config "$work/unjw.config.json")
 "$cli" wasm --command --java-version 25 "$work/app.war" -o "$work/application.wasm"
-"$cli" wasm --command --java-version 25 "${config[@]}" "$work/app.war" -o "$work/runtime.wasm"
+"$cli" wasm -- --command --java-version 25 "${config[@]}" "$work/app.war" -o "$work/runtime.wasm"
 for mode in application runtime; do
     compare "$mode" "$work/$mode.wasm"
 done
@@ -88,7 +88,7 @@ fi
 compare runtime --command --java-version 25 "${config[@]}" "$work/app.war"
 compare application --command --java-version 25 "${config[@]}" --disable-opentelemetry "$work/app.war"
 compare runtime --command --java-version 25 --enable-opentelemetry "$work/app.war"
-"$cli" wasm --command --java-version 25 "${config[@]}" --disable-opentelemetry "$work/app.war" -o "$work/override.wasm"
+"$cli" wasm -- --command --java-version 25 "${config[@]}" --disable-opentelemetry "$work/app.war" -o "$work/override.wasm"
 compare application "$work/override.wasm"
 for mode in runtime application; do
     flags=()
@@ -102,7 +102,7 @@ jar cfe "$work/app.jar" ProviderProbe -C "$web/classes" . -C "$work/lib" .
 compare application --java-version 25 "$work/app.jar"
 compare runtime --java-version 25 --enable-opentelemetry "$work/app.jar"
 reject_selection() {
-    if "$cli" run --allow-dir "" --aot-cache-dir "$work/cache" "$@" 2>"$work/err"; then
+    if "$cli" run -- --allow-dir "" --aot-cache-dir "$work/cache" "$@" 2>"$work/err"; then
         echo "unexpected provider change after conversion ($*)" >&2
         exit 1
     fi
@@ -111,7 +111,7 @@ reject_selection() {
 reject_selection "${config[@]}" "$work/application.wasm"
 # Even repeating the original choice is invalid for a preconverted module.
 for flag in --enable-opentelemetry --disable-opentelemetry; do
-    printf '{"run":["%s"]}\n' "$flag" >"$work/run-only.json"
+    printf '{"run": {"args": ["%s"]}}\n' "$flag" >"$work/run-only.json"
     for mode in application runtime; do
         reject_selection "$flag" "$work/$mode.wasm"
         reject_selection --config "$work/run-only.json" "$work/$mode.wasm"

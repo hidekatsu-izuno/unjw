@@ -1,3 +1,4 @@
+pub mod components;
 use super::EventListenerList;
 
 pub trait UndoableEdit<T> {
@@ -46,10 +47,7 @@ impl<E> UndoManager<E> {
         if n >= self.edits.len() {
             return;
         }
-        let first = self
-            .cursor
-            .saturating_sub(n.div_ceil(2))
-            .min(self.edits.len() - n);
+        let first = history_start(self.edits.len(), self.cursor, n);
         self.edits.truncate(first + n);
         self.edits.drain(..first);
         self.cursor -= first;
@@ -441,39 +439,17 @@ pub fn replacement_lines(
     first..last.min(count)
 }
 
-/// Map guest array indices through the same cursor and limit rules as the
-/// Rust manager. Index size denotes an incoming edit. Removed edits receive
-/// die() in the guest, where Java callbacks and object identity are available.
-pub fn history_transition(
-    size: usize,
-    cursor: usize,
-    limit: i32,
-    append: bool,
-    discard: bool,
-) -> (Vec<usize>, usize, Vec<usize>) {
-    let mut history = UndoManager {
-        edits: (0..size).collect(),
-        cursor: cursor.min(size),
-        limit: usize::try_from(limit).ok(),
-    };
-    if discard {
-        history.discard_all();
-    } else if append {
-        history.add(size);
-    } else {
-        history.trim();
-    }
-    let mut removed = vec![true; size + usize::from(append)];
-    for &i in &history.edits {
-        removed[i] = false;
-    }
-    let mut dead: Vec<_> = removed
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &old)| old.then_some(i))
-        .collect();
-    if !discard {
-        dead.reverse();
-    }
-    (history.edits, history.cursor, dead)
+fn history_start(size: usize, cursor: usize, limit: usize) -> usize {
+    cursor
+        .saturating_sub(limit.div_ceil(2))
+        .min(size.saturating_sub(limit))
+}
+
+/// Return the retained half-open interval for trimForLimit. Negative limits
+/// retain the entire history, and odd limits favor the next undo operation.
+pub fn history_window(size: i32, cursor: i32, limit: i32) -> (i32, i32) {
+    let size = size.max(0) as usize;
+    let n = usize::try_from(limit).unwrap_or(size).min(size);
+    let first = history_start(size, cursor.max(0) as usize, n);
+    (first as i32, (first + n) as i32)
 }

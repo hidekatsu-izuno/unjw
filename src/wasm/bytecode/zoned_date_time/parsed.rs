@@ -5,6 +5,7 @@ use crate::wasm::archive_runtime::chrono::Field;
 use wasm_encoder::RefType;
 
 mod custom_fields;
+pub(super) use custom_fields::close_parse_catch;
 mod queries;
 mod text;
 mod zoned;
@@ -208,20 +209,40 @@ fn parse<R: Read + Seek>(
         W::Call(linker.import(Import::ZonedTemporalParse)),
     ]);
     code.extend(store_result.clone());
-    // Only the provider parser can suspend at an individual text field.
+    // Reuse the custom-field value local while parsing the input.
+    let day = text + 8;
     code.extend([
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
         W::LocalGet(index),
         W::I32Const(abi::pattern::REQUEST_LABELS),
         W::I32Ne,
+        W::LocalGet(index),
+        W::I32Const(abi::pattern::REQUEST_DATE),
+        W::I32GtS,
+        W::I32And,
         W::BrIf(1),
-        W::I32Const(0),
-        W::LocalSet(index),
         W::Block(BlockType::Empty),
     ]);
     exceptions::open_catch(code);
+    code.extend([
+        W::LocalGet(index),
+        W::I32Const(abi::pattern::REQUEST_LABELS),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(index),
+    ]);
     formatters::provider_labels(class, index, message, true, linker, code)?;
+    code.extend([
+        W::Else,
+        W::I32Const(abi::pattern::REQUEST_DATE),
+        W::LocalGet(index),
+        W::I32Sub,
+        W::LocalSet(index),
+    ]);
+    fields::base_day(class, 0, index, linker, code)?;
+    code.extend([W::LocalSet(day), W::End]);
     code.push(W::Br(2));
     custom_fields::close_parse_catch(text, cause, message, linker, code)?;
     code.push(W::End);
@@ -233,6 +254,7 @@ fn parse<R: Read + Seek>(
         W::LocalGet(handle),
         W::RefAsNonNull,
         W::LocalGet(index),
+        W::LocalGet(day),
         W::Call(linker.import(Import::ZonedResumeParse)),
     ]);
     code.extend(store_result);

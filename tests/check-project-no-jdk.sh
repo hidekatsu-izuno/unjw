@@ -35,7 +35,7 @@ public class Check {
 JAVA
 echo resource >src/main/resources/example.txt
 cat >unjw.config.json <<'JSON'
-{"project":{"name":"sample","mainClass":"demo.App"},"compile":["--release","17"]}
+{"project":{"name":"sample","mainClass":"demo.App"},"compile": {"args": ["--release","17"]}}
 JSON
 embedded compile --release 17 -d direct src/main/java/demo/App.java
 test -s direct/demo/App.class
@@ -63,7 +63,7 @@ echo 'PASS source build, JARs, documentation, Wasm, cache and tests without a JD
 # Build the processor itself with unjw, then resolve it from a local repository.
 mkdir -p tool/src/main/java/demo repo/demo/tool/1
 cat >tool/unjw.config.json <<'JSON'
-{"project":{"name":"tool"},"compile":["--release","17"]}
+{"project":{"name":"tool"},"compile": {"args": ["--release","17"]}}
 JSON
 cat >tool/src/main/java/demo/Generator.java <<'JAVA'
 package demo;
@@ -107,7 +107,7 @@ cp tool/build/tool.jar repo/demo/tool/1/tool-1.jar
 echo '<project><groupId>demo</groupId><artifactId>tool</artifactId><version>1</version></project>' >repo/demo/tool/1/tool-1.pom
 cat >unjw.config.json <<'JSON'
 {"project":{"name":"sample","mainClass":"demo.App"},
- "compile":["--release","17","-Avalue=43"],
+ "compile": {"args": ["--release","17","-Avalue=43"]},
  "processors":["demo.Generator"],
   "buildDependencies":{"demo:tool":{"version":"1"}},
  "build":{"repositories":["repo"]}}

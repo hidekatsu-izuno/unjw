@@ -84,6 +84,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         };
     }
     match m.class.as_str() {
+        SUPPORT if key == "toString" => return undo::bind(l, class, m, c),
         SUPPORT | STATE_EDIT => return state::bind(l, class, m, c),
         BASE_EDIT | COMPOUND | HISTORY | NO_UNDO | NO_REDO | UNDO_EVENT => {
             return undo::bind(l, class, m, c);
@@ -154,6 +155,49 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             } else {
                 field(class, name, 0, &mut c);
             }
+        }
+        LINE_CHANGE => {
+            let (prop, ty) = match key {
+                "getElement" => ("element", "Ljavax/swing/text/Element;"),
+                "getIndex" => ("index", "I"),
+                "getChildrenRemoved" => ("removed", ELEMENT_ARRAY),
+                _ => ("added", ELEMENT_ARRAY),
+            };
+            field(class, slot(l, class, m, LINE_CHANGE, prop, ty)?, 0, &mut c);
+        }
+        EVENT_IMPL if key == "getChange" => {
+            let id = l.classes.load(LINE_CHANGE)?;
+            locals.push(PAYLOAD);
+            field(
+                class,
+                slot(l, class, m, EVENT_IMPL, "lines", OBJ)?,
+                0,
+                &mut c,
+            );
+            c.extend([LocalTee(2), RefIsNull, I32Eqz, If(EMPTY)]);
+            field(
+                id,
+                slot(
+                    l,
+                    class,
+                    m,
+                    LINE_CHANGE,
+                    "element",
+                    "Ljavax/swing/text/Element;",
+                )?,
+                2,
+                &mut c,
+            );
+            c.extend([
+                LocalGet(1),
+                RefEq,
+                If(EMPTY),
+                LocalGet(2),
+                Return,
+                End,
+                End,
+                RefNull(NULL_REF),
+            ]);
         }
         EVENT_IMPL => {
             if key == "<init>" {
@@ -465,13 +509,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                                 End,
                             ]);
                         }
-                        c.extend([
-                            LocalGet(0),
-                            cast(class),
-                            LocalGet(next),
-                            store(class, units),
-                        ]);
-                        elements::edited(l, class, m, next, insert, &mut c)?;
+                        if !record {
+                            locals.push(PAYLOAD);
+                        }
+                        let lines =
+                            elements::edited(l, class, m, next, insert, &mut locals, &mut c)?;
+                        let event_lines = slot(l, class, m, EVENT_IMPL, "lines", OBJ)?;
                         c.extend([
                             Call(l.initialize(kind)),
                             l.new_object(event),
@@ -481,6 +524,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                             LocalGet(next + 1),
                             GlobalGet(index),
                             Call(ctor),
+                            LocalGet(next + 2),
+                            cast(event),
+                            LocalGet(lines),
+                            store(event, event_lines),
                             LocalGet(0),
                             LocalGet(next + 2),
                             invoke!(BASE_DOC, fire, CALLBACK),

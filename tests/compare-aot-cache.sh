@@ -18,7 +18,9 @@ java -jar "$work/app.jar" >"$work/reference"
 "$cli" wasm "$work/app.jar" -o "$work/app.wasm"
 
 compare() {
-    "$cli" run --allow-dir "" "$@" -- >"$work/actual"
+    local defaults=()
+    if [[ $1 == --config ]]; then defaults=(--); fi
+    "$cli" run "${defaults[@]}" --allow-dir "" "$@" -- >"$work/actual"
     diff -u "$work/reference" "$work/actual"
 }
 
@@ -38,7 +40,7 @@ test -z "$(ls -A "$XDG_CACHE_HOME/unjw/aot")"
 "$cli" aot "$work/app.wasm" >"$work/fallback"
 grep -Fxq "AOT cache ${files[0]}" "$work/fallback"
 
-printf '{"run":["--aot-cache-dir","%s"]}\n' "$work/off" >"$work/unjw.config.json"
+printf '{"run": {"args": ["--aot-cache-dir","%s"]}}\n' "$work/off" >"$work/unjw.config.json"
 compare --config "$work/unjw.config.json" "$work/app.wasm"
 test -f "$work/off/${files[0]##*/}"
 # An entry with write permission must stay untouched. Ordinary execution
