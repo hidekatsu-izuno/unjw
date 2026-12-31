@@ -7510,6 +7510,8 @@ Java 8・11・17・21・25 の埋め込みデータ全627,000件で、登録キ�
 
 **✅ 順序なしの skip・limit の分割を比較済み** [StreamUnorderedSliceProbe](../tests/fixtures/StreamUnorderedSliceProbe.java) で参照型・int・long・double を Java 8・11・17・21・25 の OpenJDK と比較した。分割後のサイズが未確定な場合は、各操作の残り件数を WasmGC の 64 ビットカウンターで分割先と共有する。後半からの走査、3 区間の交互走査、空の区間、ゼロ件の上限、一括取得での件数と重複、`unordered()` の再呼び出しと `SORTED` のバージョン差を確認した。同一スレッド上での分割走査を対象とする。
 
+**✅ 並列指定した flatMap・mapMulti の分割を比較済み**　[flatMap の 7 形式](../tests/fixtures/StreamFlatMapSplitProbe.java) を OpenJDK 8・11・17・21・25、[mapMulti の 7 形式](../tests/fixtures/MapMultiSplitProbe.java) を 17・21・25 と照合した。[分割処理](../src/wasm/bytecode/streams/spliterator/fork.rs) はマッパーを呼ぶ前に入力を分け、子ストリームの反復子と出力バッファーを分割先ごとに保持する。分割後に異なる順序で走査してから入力順に結合し、空・null の子ストリーム、終了処理、走査開始後の再分割の世代差を確認した。再検証は `bash tests/compare-runtime.sh --map-multi`。終端操作による自動分割と複数 CPU 上の実行は[並列ストリームの残課題](#todo-streams)。
+
 **✅ 順序付きストリームの絞り込み後の分割を比較済み** [StreamFilteredSliceProbe](../tests/fixtures/StreamFilteredSliceProbe.java) で `filter` 後の `skip`・`limit` を Java 8・11・17・21・25 で、[StreamWhileSplitProbe](../tests/fixtures/StreamWhileSplitProbe.java) で `takeWhile`・`dropWhile` を Java 11・17・21・25 で比較した。有限の入力から対象の値を型別の配列に保持し、分割前後の件数と要素順を確認した。OpenJDK では分割位置と `SUBSIZED` が実行時のタスク分割により変わるため、その一致は検査していない。[残課題「並列ストリーム」](#todo-streams)。
 
 **✅ 並列指定した skip・limit の分割を比較済み** [StreamSliceSplitProbe](../tests/fixtures/StreamSliceSplitProbe.java) で分割後のサイズが確定する配列と範囲を Java 8・11・17・21・25 で比較した。参照型とプリミティブ型の要素順・分割境界・残りサイズ、走査開始後の再分割、2 の 40 乗の要素を持つ範囲の末尾、読み飛ばした区間でのコールバックを検査した。int の範囲では要素数・読み飛ばし数・上限・操作順を変えた 2,020 通りを含む。

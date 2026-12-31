@@ -214,7 +214,7 @@ impl GroupLayout {
         combined.dedup();
         links.push(combined)
     }
-    fn visible(&self, id: usize) -> bool {
+    pub fn visible(&self, id: usize) -> bool {
         !self
             .component_visibility
             .get(&id)

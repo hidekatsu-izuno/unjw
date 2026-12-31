@@ -15,6 +15,7 @@ use crate::java::classfile::swing::{
     root::MENU as BAR,
     scroll,
     size::{BOX, FILLER},
+    split::PANE as SPLIT,
     viewport,
 };
 const EMPTY: BlockType = BlockType::Empty;
@@ -746,7 +747,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
             }
         }
-        "getAccessibleStateSet" if owner == SCROLL => {
+        "getAccessibleStateSet" if matches!(owner, SCROLL | SPLIT) => {
             locals.push(PAYLOAD);
             c.extend([
                 LocalGet(0),
@@ -758,13 +759,18 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ("getOrientation", "VERTICAL"),
                 ("getOrientation", "HORIZONTAL"),
             ] {
+                if state == "BUSY" && owner == SPLIT {
+                    continue;
+                }
                 component!();
                 c.push(invoke!(
-                    SCROLL,
+                    owner,
                     k,
                     if state == "BUSY" { "()Z" } else { "()I" }
                 ));
-                if state == "HORIZONTAL" {
+                if (state == "HORIZONTAL" && owner == SCROLL)
+                    || (state == "VERTICAL" && owner == SPLIT)
+                {
                     c.push(I32Eqz);
                 }
                 c.extend([If(EMPTY), LocalGet(1)]);
@@ -781,32 +787,59 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             c.push(LocalGet(1));
         }
-        "setCurrentAccessibleValue" if owner == SCROLL => {
+        "setCurrentAccessibleValue" if matches!(owner, SCROLL | SPLIT) => {
             c.extend([LocalGet(1), RefIsNull, If(EMPTY), I32Const(0), Return, End]);
             component!();
             c.extend([
                 LocalGet(1),
                 invoke!("java/lang/Number", "intValue", "()I"),
-                invoke!(SCROLL, "setValue", "(I)V"),
+                invoke!(
+                    owner,
+                    if owner == SPLIT {
+                        "setDividerLocation"
+                    } else {
+                        "setValue"
+                    },
+                    "(I)V"
+                ),
                 I32Const(1),
             ]);
         }
         "getMinimumAccessibleValue" | "getMaximumAccessibleValue" | "getCurrentAccessibleValue"
-            if owner == SCROLL =>
+            if matches!(owner, SCROLL | SPLIT) =>
         {
             component!();
-            c.push(invoke!(
-                SCROLL,
-                match name {
-                    "getMinimumAccessibleValue" => "getMinimum",
-                    "getMaximumAccessibleValue" => "getMaximum",
-                    _ => "getValue",
-                },
-                "()I"
-            ));
-            if name == "getMaximumAccessibleValue" {
+            if owner == SPLIT && name != "getCurrentAccessibleValue" {
+                c.push(invoke!(
+                    SPLIT,
+                    "getUI",
+                    crate::java::classfile::swing::split::READ_UI
+                ));
                 component!();
-                c.extend([invoke!(SCROLL, "getVisibleAmount", "()I"), I32Sub]);
+                c.push(invoke!(
+                    crate::java::classfile::swing::split::UI,
+                    if name == "getMinimumAccessibleValue" {
+                        "getMinimumDividerLocation"
+                    } else {
+                        "getMaximumDividerLocation"
+                    },
+                    "(Ljavax/swing/JSplitPane;)I"
+                ));
+            } else {
+                c.push(invoke!(
+                    owner,
+                    match name {
+                        _ if owner == SPLIT => "getDividerLocation",
+                        "getMinimumAccessibleValue" => "getMinimum",
+                        "getMaximumAccessibleValue" => "getMaximum",
+                        _ => "getValue",
+                    },
+                    "()I"
+                ));
+                if name == "getMaximumAccessibleValue" {
+                    component!();
+                    c.extend([invoke!(SCROLL, "getVisibleAmount", "()I"), I32Sub]);
+                }
             }
             c.push(Call(l.call(
                 class,

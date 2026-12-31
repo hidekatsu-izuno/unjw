@@ -52,7 +52,7 @@ fn numbers<const N: usize, T: 'static>(c: &mut Caller<'_, T>, a: Array) -> Resul
 }
 // Manager slots: parent, horizontal, vertical, component records, links, style, flags.
 // Group slots: manager, options, first entry, last entry.
-// Component slots: component, next, visibility override.
+// Component slots: component, next, visibility override, previous effective visibility.
 struct Editor<'a, T: 'static> {
     c: Caller<'a, T>,
     parent: Object,
@@ -88,8 +88,11 @@ impl<T: 'static> Editor<'_, T> {
             return Ok(a);
         }
         let next = value(element(&mut self.c, self.manager, 3)?);
-        let info =
-            ArrayRef::new_fixed(&mut self.c, &self.pre, &[value(Some(o)), next, value(None)])?;
+        let info = ArrayRef::new_fixed(
+            &mut self.c,
+            &self.pre,
+            &[value(Some(o)), next, value(None), value(None)],
+        )?;
         self.manager.set(&mut self.c, 3, value(reference(info)))?;
         self.attach(o)?;
         Ok(info)
@@ -427,6 +430,7 @@ pub(super) fn layout<T: 'static>(
         invalid: false,
         specs: vec![],
     };
+    let mut sizes_valid = valid != 0;
     let mut infos = child(&mut host.c, manager, 3)?;
     while let Some(info) = infos {
         infos = child(&mut host.c, info, 1)?;
@@ -452,13 +456,19 @@ pub(super) fn layout<T: 'static>(
                 .component_visibility
                 .insert(id, flags.get(&mut host.c, 5)?.unwrap_i32() != 0);
         }
+        // Hiding a child invalidates its springs even on a detached host.
+        let shown = model.visible(id);
+        if element(&mut host.c, info, 3)?.is_some() != shown {
+            sizes_valid = false;
+            info.set(&mut host.c, 3, value(shown.then_some(o)))?;
+        }
     }
     let mut links = child(&mut host.c, manager, 4)?;
     while let Some(link) = links {
         links = child(&mut host.c, link, 1)?;
         let data = record(&mut host.c, link, 0)?;
         // Link groups take effect when the existing spring sizes are invalidated.
-        if valid != 0 && data.get(&mut host.c, 6)?.unwrap_i32() == 0 {
+        if sizes_valid && data.get(&mut host.c, 6)?.unwrap_i32() == 0 {
             continue;
         }
         data.set(&mut host.c, 6, Val::I32(1))?;

@@ -10,7 +10,12 @@ pub(crate) const ACCESS_BUTTON: &str = "javax/swing/AbstractButton$AccessibleAbs
 pub(crate) const ACCESS_TOGGLE: &str = "javax/swing/JToggleButton$AccessibleJToggleButton";
 pub(crate) const AWT_COMPONENT_CONTEXT: &str = "java/awt/Component$AccessibleAWTComponent";
 pub(crate) const ACCESS_ITEM: &str = "javax/swing/JMenuItem$AccessibleJMenuItem";
-pub(crate) const BINDINGS: [(&str, &str, &str); 25] = [
+pub(crate) const BINDINGS: [(&str, &str, &str); 26] = [
+    (
+        split::PANE,
+        "javax/swing/JSplitPane$AccessibleJSplitPane",
+        "SPLIT_PANE",
+    ),
     (jlist::WIDGET, jlist::ACCESS, "LIST"),
     (scroll::PANE, scroll::ACCESS, "SCROLL_PANE"),
     (
@@ -187,7 +192,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             "(Ljavax/swing/JScrollBar;)V",
         );
     }
-    if owner == range_controls::SCROLL {
+    if matches!(owner, range_controls::SCROLL | split::PANE) {
         f.interfaces
             .push("javax/accessibility/AccessibleValue".into());
         for (k, d) in [

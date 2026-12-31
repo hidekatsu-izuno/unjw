@@ -32,6 +32,7 @@ mod repaint;
 mod root;
 mod scroll;
 mod spinner;
+mod split;
 mod spring;
 mod spring_layout;
 mod style;
@@ -719,6 +720,24 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::SwingGroupLayout.name(),
         group_layout::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSplitBorder.name(),
+        split::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSplitLayout.name(),
+        split::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingSplitFraction.name(),
+        |length: i32, divider: i32, ratio: f64| {
+            let n = unjw_swing::panes::split::fraction(length, divider, ratio);
+            (n.unwrap_or(0), i32::from(n.is_none()))
+        },
     )?;
     linker.func_wrap(abi::MODULE, Import::SwingTabQuery.name(), tabs::query::<T>)?;
     linker.func_wrap(

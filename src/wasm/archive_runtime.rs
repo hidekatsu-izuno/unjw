@@ -3856,6 +3856,9 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingFieldOffset => "swing-field-offset" : [I32, I32, I32, I32, I32] -> [I32, I32],
         #[cfg(feature = "swing")]
+        SwingSplitBorder => "swing-split-border" : [EQ, ARRAY_REF, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        SwingSplitLayout => "swing-split-layout" : [I32, ARRAY_REF, F64, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32],
+        SwingSplitFraction => "swing-split-fraction" : [I32, I32, F64] -> [I32, I32],
         SwingTabQuery => "swing-tab-query" : [I32, EQ, EQ, I32, F32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         SwingTabHash => "swing-tab-hash" : [F32, I32, I32] -> [I32],
         SwingFieldWidth => "swing-field-width" : [I32, I32, I32, I32, I32] -> [I32],
@@ -5001,7 +5004,7 @@ mod tests {
     fn import_table_names_are_unique_and_signatures_valid() {
         let optional = 7 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
-            + 164 * usize::from(cfg!(feature = "swing"));
+            + 167 * usize::from(cfg!(feature = "swing"));
         assert_eq!(Import::ALL.len(), 1723 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {

@@ -1,5 +1,6 @@
 //! Viewport geometry, scroll panes, split panes, and layered containers.
 pub mod scroll;
+pub mod split;
 use crate::{
     EventListenerList, Rectangle as Rect,
     controls::{JScrollBar, Orientation},
@@ -391,7 +392,7 @@ impl<C> Default for JSplitPane<C> {
 }
 impl<C> JSplitPane<C> {
     pub fn set_resize_weight(&mut self, value: f64) -> bool {
-        if !(0.0..=1.0).contains(&value) {
+        if value < 0.0 || value > 1.0 {
             return false;
         }
         self.resize_weight = value;
@@ -414,15 +415,15 @@ impl<C> JSplitPane<C> {
         self.last_divider = old;
     }
     pub fn set_divider_fraction(&mut self, value: f64) -> bool {
-        if !(0.0..=1.0).contains(&value) {
-            return false;
-        }
         let length = if self.orientation == Orientation::Vertical {
             self.size.height
         } else {
             self.size.width
         };
-        self.set_divider_location((f64::from(length - self.divider_size) * value) as i32);
+        let Some(location) = split::fraction(length, self.divider_size, value) else {
+            return false;
+        };
+        self.set_divider_location(location);
         true
     }
 }

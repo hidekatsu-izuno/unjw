@@ -738,7 +738,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         &method(reflect, "getLength", "(Ljava/lang/Object;)I"),
                         false,
                     )?),
-                    RefFunc(l.call(class, &method(reflect, "get", AT), false)?),
+                    RefFunc(l.call(
+                        class,
+                        &method(reflect, "get", "(Ljava/lang/Object;I)Ljava/lang/Object;"),
+                        false,
+                    )?),
                     RefFunc(vf!(
                         "java/awt/event/ActionListener",
                         "actionPerformed",

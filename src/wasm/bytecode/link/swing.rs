@@ -57,6 +57,7 @@ mod scroll;
 mod scroll_ui;
 mod sorter;
 mod spinner;
+mod split;
 mod spring;
 mod spring_layout;
 mod style;
@@ -427,6 +428,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return text::bind(l, class, m);
     }
     {
+        use crate::java::classfile::swing::split as sp;
+        if sp::binding(&m.class)
+            || (matches!(m.class.as_str(), sp::BASIC | sp::METAL | sp::SYNTH)
+                && !matches!(m.name.as_str(), "<init>" | "createUI"))
+        {
+            return split::bind(l, class, m);
+        }
         use crate::java::classfile::swing::scroll::{BASIC, HANDLER};
         if m.class == HANDLER
             || (m.class == BASIC && !matches!(m.name.as_str(), "<init>" | "createUI"))

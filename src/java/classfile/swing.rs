@@ -7,6 +7,7 @@ pub(crate) mod bounds;
 pub(crate) mod button;
 pub(crate) mod colorchooser;
 pub(crate) mod column;
+pub(crate) mod combo;
 pub(crate) mod component;
 pub(crate) mod component_events;
 mod container_annotation;
@@ -20,7 +21,6 @@ pub(crate) mod group_layout;
 pub(crate) mod hierarchy;
 pub(crate) mod icon;
 mod interfaces;
-pub(crate) mod combo;
 pub(crate) mod jlist;
 pub(crate) mod keyboard;
 pub(crate) mod label_layout;
@@ -41,6 +41,7 @@ pub(crate) mod selection;
 pub(crate) mod size;
 pub(crate) mod sorter;
 pub(crate) mod spinner;
+pub(crate) mod split;
 pub(crate) mod spring;
 pub(crate) mod style;
 pub(crate) mod table;
@@ -218,6 +219,7 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         _ if group_layout::binding(name) => group_layout::declare(&mut f, name),
         _ if spring::binding(name) => spring::declare(&mut f, name),
         scroll::HANDLER => scroll::handler(&mut f),
+        _ if split::binding(name) => split::declare(&mut f, name),
         _ if scroll::binding(name) => scroll::declare(&mut f, name),
         _ if style::binding(name) => style::declare(&mut f, name),
         _ if viewport::binding(name) => viewport::declare(&mut f, name),
@@ -487,6 +489,7 @@ impl ClassFile {
             || group_layout::binding(&self.name)
             || spring::binding(&self.name)
             || self.name == scroll::HANDLER
+            || split::binding(&self.name)
             || scroll::binding(&self.name)
             || style::binding(&self.name)
             || viewport::binding(&self.name)
