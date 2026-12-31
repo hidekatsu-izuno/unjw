@@ -520,6 +520,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 super::split::declare_ui(f, name);
             }
             if name == super::combo::BASIC {
+                f.declare_field(PRIVATE, "popupVisible", "Z");
                 for &(k, d) in delegate_methods(super::combo::UI).unwrap() {
                     f.declare_method(a, k, d);
                 }

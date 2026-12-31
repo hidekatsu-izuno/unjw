@@ -3861,6 +3861,7 @@ mod import_table {
         SwingSplitFraction => "swing-split-fraction" : [I32, I32, F64] -> [I32, I32],
         SwingTabQuery => "swing-tab-query" : [I32, EQ, EQ, I32, F32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         SwingTabHash => "swing-tab-hash" : [F32, I32, I32] -> [I32],
+        SwingAccessibleTextRange => "swing-accessible-text-range" : [ARRAY_REF, I32, I32, I32, I32, I32] -> [I32, I32, I32],
         SwingFieldWidth => "swing-field-width" : [I32, I32, I32, I32, I32] -> [I32],
         #[cfg(feature = "swing")]
         SwingListQuery => "swing-list-query" : [I32, EQ, EQ, EQ, ARRAY_REF, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
@@ -5004,7 +5005,7 @@ mod tests {
     fn import_table_names_are_unique_and_signatures_valid() {
         let optional = 7 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
-            + 167 * usize::from(cfg!(feature = "swing"));
+            + 168 * usize::from(cfg!(feature = "swing"));
         assert_eq!(Import::ALL.len(), 1723 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {

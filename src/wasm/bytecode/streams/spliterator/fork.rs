@@ -17,7 +17,23 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
     const ADAPTER: u32 = 8;
     let mut code = field(stream, 0, KIND).to_vec();
     code.push(W::LocalSet(STAGE));
-    any_stage(STAGE, pipeline::ARRAY_STAGES, &mut code);
+    let legacy = linker.classes.target_release() == 8;
+    if legacy {
+        any_stage(STAGE, pipeline::ARRAY_STAGES, &mut code);
+    } else {
+        any_stage(
+            STAGE,
+            &[
+                Stage::Array,
+                Stage::IntArray,
+                Stage::LongArray,
+                Stage::DoubleArray,
+                Stage::StringChars,
+                Stage::StringCodePoints,
+            ],
+            &mut code,
+        );
+    }
     code.extend(field(stream, 0, POSITION));
     code.push(W::LocalSet(START));
     code.extend(field(stream, 0, FENCE));
@@ -41,6 +57,49 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
     distinct::batch_end(stream, START, END, MIDDLE, LONG, HALF, &mut code);
     code.extend(field(stream, 0, ARGUMENT));
     code.push(W::LocalSet(PREFIX));
+    if !legacy {
+        any_stage(STAGE, &[Stage::StringCodePoints], &mut code);
+        // Both pieces must retain the original String's size characteristics.
+        code.extend([
+            W::LocalGet(0),
+            W::Call(linker.stream_helper(Helper::ExactSize)),
+            W::I64Const(0),
+            W::I64LtS,
+            W::If(BlockType::Empty),
+        ]);
+        let chars = linker.classes.load("[C")?;
+        // The midpoint lies strictly inside the remaining UTF-16 range.
+        for (offset, first) in [(0, 0xdc00), (1, 0xd800)] {
+            code.extend([W::LocalGet(PREFIX), cast(chars), W::LocalGet(MIDDLE)]);
+            if offset != 0 {
+                code.extend([W::I32Const(offset), W::I32Sub]);
+            }
+            code.extend([
+                W::ArrayGetU(chars),
+                W::I32Const(first),
+                W::I32Sub,
+                W::I32Const(0x400),
+                W::I32LtU,
+            ]);
+        }
+        code.extend([
+            W::I32And,
+            W::If(BlockType::Empty),
+            W::LocalGet(MIDDLE),
+            W::I32Const(1),
+            W::I32Sub,
+            W::LocalTee(MIDDLE),
+            W::LocalGet(START),
+            W::I32Eq,
+            W::If(BlockType::Empty),
+            W::RefNull(NULL_REF),
+            W::Return,
+            W::End,
+            W::End,
+            W::End,
+            W::End,
+        ]);
+    }
     code.extend(field(stream, 0, LONG_FENCE));
     code.push(W::LocalSet(LONG));
     pipeline::source_with_kind(
@@ -53,6 +112,46 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
     );
     code.extend(write(stream, 0, POSITION, W::LocalGet(MIDDLE)));
     code.extend([W::Return, W::End]);
+
+    if legacy {
+        // Wrapping pipelines split the Java 8 iterator into growing batches.
+        any_stage(
+            STAGE,
+            &[Stage::StringChars, Stage::StringCodePoints],
+            &mut code,
+        );
+        int::string_iterator_split(stream, linker, &mut code);
+        let adapter = linker.builtin_instance(Builtin::Collections(
+            collections::Class::IntIteratorSpliterator,
+        ));
+        code.extend([
+            W::LocalTee(ADAPTER),
+            W::Call(call(SPLITERATOR, "trySplit", SPLIT, linker)?),
+            W::LocalTee(PREFIX),
+            W::RefIsNull,
+            W::If(BlockType::Empty),
+            W::RefNull(NULL_REF),
+            W::Return,
+            W::End,
+        ]);
+        code.extend(field(adapter, ADAPTER, collections::spliterators::BATCH));
+        code.extend([W::I64ExtendI32U, W::LocalSet(LONG)]);
+        code.extend(write(stream, 0, LONG_FENCE, W::LocalGet(LONG)));
+        code.extend([
+            W::LocalGet(0),
+            W::Call(linker.stream_helper(Helper::LongSplitFlags)),
+            W::LocalSet(END),
+        ]);
+        pipeline::source(
+            Stage::IntSpliterator,
+            W::LocalGet(PREFIX),
+            W::I32Const(0),
+            W::LocalGet(END),
+            linker,
+            &mut code,
+        );
+        code.extend([W::Return, W::End]);
+    }
 
     // The generic trySplit bridge dispatches to the covariant primitive
     // overload. Only reference sources need a cursor around the new split.
@@ -107,6 +206,19 @@ pub(in crate::wasm::bytecode::streams) fn split_pipeline<R: Read + Seek>(
             W::Call(call(SPLITERATOR, "characteristics", "()I", linker)?),
             W::LocalSet(END),
         ]);
+        if legacy && stage == Stage::IntSpliterator {
+            // A sized batch does not make an unsized wrapping pipeline sized.
+            any_stage(STAGE, &[stage], &mut code);
+            code.extend(field(stream, 0, FENCE));
+            code.extend([
+                W::I32Const(!long_split::SIZE_FLAGS),
+                W::I32Or,
+                W::LocalGet(END),
+                W::I32And,
+                W::LocalSet(END),
+                W::End,
+            ]);
+        }
         any_stage(STAGE, &[iterate], &mut code);
         code.extend(field(adapter, ADAPTER, collections::spliterators::BATCH));
         code.push(W::LocalSet(START));

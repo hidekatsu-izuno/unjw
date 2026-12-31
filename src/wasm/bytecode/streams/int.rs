@@ -462,6 +462,91 @@ pub(in crate::wasm::bytecode) fn string_stream<R: Read + Seek>(
     [PAYLOAD, ValType::I32]
 }
 
+// The guest stores UTF-16 even for compact strings. Check the original
+// string once when size information is needed, never when creating a
+// stream. LONG_FENCE is unused by character cursors and copied on split.
+pub(super) fn code_point_size<R: Read + Seek>(
+    stream: u32,
+    cursor: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use pipeline::LONG_FENCE;
+    let chars = linker.classes.load("[C")?;
+    code.extend(field(stream, 0, LONG_FENCE));
+    code.extend([
+        W::I64Eqz,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(cursor),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(cursor),
+    ]);
+    code.extend(field(stream, 0, FENCE));
+    code.extend([W::I32GeU, W::BrIf(1)]);
+    code.extend(field(stream, 0, ARGUMENT));
+    code.extend([
+        cast(chars),
+        W::LocalGet(cursor),
+        W::ArrayGetU(chars),
+        W::I32Const(255),
+        W::I32GtU,
+        W::If(BlockType::Empty),
+    ]);
+    code.extend(write(stream, 0, LONG_FENCE, W::I64Const(-1)));
+    code.extend([
+        W::I64Const(-1),
+        W::Return,
+        W::End,
+        W::LocalGet(cursor),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(cursor),
+        W::Br(0),
+        W::End,
+        W::End,
+    ]);
+    code.extend(write(stream, 0, LONG_FENCE, W::I64Const(1)));
+    code.push(W::End);
+    code.extend(field(stream, 0, LONG_FENCE));
+    code.extend([
+        W::I64Const(0),
+        W::I64LtS,
+        W::If(BlockType::Empty),
+        W::I64Const(-1),
+        W::Return,
+        W::End,
+    ]);
+    code.extend(field(stream, 0, FENCE));
+    code.extend(field(stream, 0, POSITION));
+    code.extend([W::I32Sub, W::I64ExtendI32U, W::Return]);
+    Ok(())
+}
+
+// Java 8 uses the CharSequence iterator adapter. Construct it only when
+// requesting a spliterator, keeping ordinary sequential traversal unboxed.
+pub(super) fn string_iterator_split<R: Read + Seek>(
+    stream: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    let adapter = linker.builtin_instance(Builtin::Collections(
+        collections::Class::IntIteratorSpliterator,
+    ));
+    code.extend([
+        W::RefNull(NULL_REF),
+        W::LocalGet(0),
+        W::StructNew(instance(IntCursor, linker)),
+        W::LocalGet(0),
+        W::Call(linker.stream_helper(Helper::LongSplitEstimate)),
+        W::LocalGet(0),
+        W::Call(linker.stream_helper(Helper::LongSplitFlags)),
+    ]);
+    code.extend(field(stream, 0, pipeline::LONG_FENCE));
+    code.extend([W::I32WrapI64, W::StructNew(adapter)]);
+}
+
 const CHAR_SEQUENCE: Builtin = Builtin::Language(super::super::language::Class::CharSequence);
 
 pub(in crate::wasm::bytecode) fn sequence_stream<R: Read + Seek>(

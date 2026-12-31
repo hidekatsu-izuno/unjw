@@ -176,7 +176,6 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) {
     for name in ["leftComponent", "rightComponent"] {
         f.declare_field(PROTECTED, name, COMPONENT_TYPE);
     }
-    f.declare_field(PRIVATE, "dividerSizeSet", "Z");
     for prop in ["Left", "Right", "Top", "Bottom"] {
         f.declare_method(a, &format!("get{prop}Component"), GET);
         f.declare_method(a, &format!("set{prop}Component"), PUT);
@@ -235,7 +234,7 @@ pub(super) fn declare_ui(f: &mut ClassFile, name: &str) {
     }
     f.declare_field(PROTECTED, "splitPane", PANE_TYPE);
     f.declare_field(PROTECTED, "divider", DIV_TYPE);
-    f.declare_field(PRIVATE, "reset", "Z");
+    f.declare_field(0, "reset", "Z");
     for &(k, d) in laf::delegate_methods(UI).unwrap() {
         f.declare_method(a, k, d);
     }

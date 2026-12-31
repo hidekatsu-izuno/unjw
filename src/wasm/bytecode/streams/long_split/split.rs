@@ -26,6 +26,28 @@ pub(in crate::wasm::bytecode::streams) fn flags<R: Read + Seek>(
         any_stage(STAGE, stages, &mut code);
         code.extend([W::I32Const(flags), W::Return, W::End]);
     }
+    let legacy = linker.classes.target_release() == 8;
+    any_stage(STAGE, &[Stage::StringChars], &mut code);
+    code.extend([
+        W::I32Const(if legacy { ORDERED_SIZED } else { ARRAY_FLAGS }),
+        W::Return,
+        W::End,
+    ]);
+    any_stage(STAGE, &[Stage::StringCodePoints], &mut code);
+    if legacy {
+        code.push(W::I32Const(ORDERED));
+    } else {
+        code.extend([
+            W::I32Const(ARRAY_FLAGS),
+            W::I32Const(ORDERED | IMMUTABLE),
+            W::LocalGet(0),
+            W::Call(linker.stream_helper(Helper::ExactSize)),
+            W::I64Const(0),
+            W::I64GeS,
+            W::Select,
+        ]);
+    }
+    code.extend([W::Return, W::End]);
     any_stage(STAGE, &[Stage::ReferenceSpliterator], &mut code);
     code.extend(field(stream, 0, FENCE));
     code.extend([W::Return, W::End]);
@@ -265,6 +287,17 @@ pub(in crate::wasm::bytecode::streams) fn estimate<R: Read + Seek>(
         W::Return,
         W::End,
     ];
+    if linker.classes.target_release() >= 11 {
+        code.extend(field(stream, 0, KIND));
+        code.extend([
+            W::I32Const(Stage::StringCodePoints as i32),
+            W::I32Eq,
+            W::If(BlockType::Empty),
+        ]);
+        code.extend(field(stream, 0, FENCE));
+        code.extend(field(stream, 0, pipeline::POSITION));
+        code.extend([W::I32Sub, W::I64ExtendI32U, W::Return, W::End]);
+    }
     code.extend(field(stream, 0, KIND));
     code.extend([
         W::I32Const(Stage::ReferenceSpliterator as i32),

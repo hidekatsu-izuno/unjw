@@ -248,23 +248,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             "installUI" => {
                 locals.extend([PAYLOAD, PAYLOAD]);
                 put!("splitPane", PANE_TYPE, LocalGet(1));
-                let pane = l.classes.load(PANE)?;
-                let size = slot(l, class, m, PANE, "dividerSize", "I")?;
-                field(
-                    pane,
-                    slot(l, class, m, PANE, "dividerSizeSet", "Z")?,
-                    1,
-                    &mut c,
-                );
-                c.extend([
-                    I32Eqz,
-                    If(EMPTY),
-                    LocalGet(1),
-                    cast(pane),
-                    I32Const(10),
-                    store(pane, size),
-                    End,
-                ]);
                 let layout = l.allocate(class, LAYOUT)?;
                 c.extend([
                     l.new_object(layout),
@@ -540,7 +523,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
                 "DividerSize" => {
                     c.extend([LocalGet(1), I32Const(0), I32LtS, If(EMPTY), Return, End]);
-                    put!("dividerSizeSet", "Z", I32Const(1));
                 }
                 _ => {}
             }
@@ -606,6 +588,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             "<init>" => {
                 parent!(COMPONENT, "()V");
                 put!("dividerLocation", "I", I32Const(-1));
+                // Metal and Nimbus both start with a ten-pixel divider.
+                put!("dividerSize", "I", I32Const(10));
                 c.extend([
                     LocalGet(0),
                     RefNull(NULL_REF),

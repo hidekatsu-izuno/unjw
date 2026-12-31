@@ -63,6 +63,7 @@ mod spring_layout;
 mod style;
 mod submenu;
 mod text;
+mod text_access;
 mod tree_selection;
 mod viewport;
 use crate::java::classfile::swing::undo::*;

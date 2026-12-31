@@ -10,7 +10,15 @@ pub(crate) const ACCESS_BUTTON: &str = "javax/swing/AbstractButton$AccessibleAbs
 pub(crate) const ACCESS_TOGGLE: &str = "javax/swing/JToggleButton$AccessibleJToggleButton";
 pub(crate) const AWT_COMPONENT_CONTEXT: &str = "java/awt/Component$AccessibleAWTComponent";
 pub(crate) const ACCESS_ITEM: &str = "javax/swing/JMenuItem$AccessibleJMenuItem";
-pub(crate) const BINDINGS: [(&str, &str, &str); 26] = [
+pub(crate) const ACCESS_TEXT: &str = "javax/swing/text/JTextComponent$AccessibleJTextComponent";
+pub(crate) const ACCESS_FIELD: &str = "javax/swing/JTextField$AccessibleJTextField";
+pub(crate) const ACCESS_AREA: &str = "javax/swing/JTextArea$AccessibleJTextArea";
+pub(crate) const ACCESS_PASSWORD: &str = "javax/swing/JPasswordField$AccessibleJPasswordField";
+pub(crate) const BINDINGS: [(&str, &str, &str); 30] = [
+    (text::TEXT_COMPONENT, ACCESS_TEXT, "TEXT"),
+    (text::INPUT, ACCESS_FIELD, "TEXT"),
+    (text::AREA, ACCESS_AREA, "TEXT"),
+    (text::PASSWORD, ACCESS_PASSWORD, "PASSWORD_TEXT"),
     (
         split::PANE,
         "javax/swing/JSplitPane$AccessibleJSplitPane",
@@ -121,7 +129,11 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         return false;
     };
     f.super_class = Some(
-        if owner == size::FILLER {
+        if matches!(owner, text::AREA | text::INPUT) {
+            ACCESS_TEXT
+        } else if owner == text::PASSWORD {
+            ACCESS_FIELD
+        } else if owner == size::FILLER {
             AWT_COMPONENT_CONTEXT
         } else if matches!(owner, COMPONENT | PANE | size::BOX) {
             AWT_CONTEXT
@@ -212,7 +224,10 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(PUBLIC | NATIVE, k, d);
         }
     }
-    let access = if matches!(owner, SWITCH | scroll::PANE | jlist::WIDGET) {
+    let access = if matches!(
+        owner,
+        SWITCH | scroll::PANE | jlist::WIDGET | text::TEXT_COMPONENT
+    ) {
         PUBLIC
     } else {
         PROTECTED
@@ -302,6 +317,65 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         return true;
     }
     f.declare_method(PUBLIC | NATIVE, "getAccessibleRole", ROLE_GET);
+    if matches!(owner, text::TEXT_COMPONENT | text::INPUT | text::AREA) {
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "getAccessibleStateSet",
+            "()Ljavax/accessibility/AccessibleStateSet;",
+        );
+    }
+    if matches!(owner, text::TEXT_COMPONENT | text::PASSWORD) {
+        let a = PUBLIC | NATIVE;
+        f.declare_method(
+            a,
+            "getAccessibleText",
+            "()Ljavax/accessibility/AccessibleText;",
+        );
+        for key in [
+            "getAtIndex",
+            "getAfterIndex",
+            "getBeforeIndex",
+            "getTextRange",
+        ] {
+            f.declare_method(a, key, "(II)Ljava/lang/String;");
+        }
+        for key in [
+            "getTextSequenceAt",
+            "getTextSequenceBefore",
+            "getTextSequenceAfter",
+        ] {
+            f.declare_method(a, key, "(II)Ljavax/accessibility/AccessibleTextSequence;");
+        }
+        if owner == text::TEXT_COMPONENT {
+            f.interfaces.extend([
+                "javax/accessibility/AccessibleEditableText".into(),
+                "javax/accessibility/AccessibleExtendedText".into(),
+            ]);
+            f.declare_method(
+                a,
+                "getAccessibleEditableText",
+                "()Ljavax/accessibility/AccessibleEditableText;",
+            );
+            for key in [
+                "getCharCount",
+                "getCaretPosition",
+                "getSelectionStart",
+                "getSelectionEnd",
+            ] {
+                f.declare_method(a, key, "()I");
+            }
+            for (key, desc) in [
+                ("getSelectedText", "()Ljava/lang/String;"),
+                ("setTextContents", "(Ljava/lang/String;)V"),
+                ("selectText", "(II)V"),
+                ("replaceText", "(IILjava/lang/String;)V"),
+                ("insertTextAtIndex", "(ILjava/lang/String;)V"),
+                ("delete", "(II)V"),
+            ] {
+                f.declare_method(a, key, desc);
+            }
+        }
+    }
     if owner == LABEL {
         label_context(f);
         f.declare_method(NATIVE, "clearLabelForRelation", "()V");

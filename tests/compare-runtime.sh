@@ -4078,6 +4078,7 @@ if [[ ${1:-} == --map-multi ]]; then
     release=8 compare_probe CollectorOrderProbe
     release=8 compare_probe StreamSortProbe
     release=8 compare_probe StreamPrimitiveSplitProbe
+    release=8 compare_probe StringStreamSplitProbe
     release=8 compare_probe StreamGenerateSplitProbe
     release=8 compare_probe StreamIterateProbe
     if (( version >= 11 )); then

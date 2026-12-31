@@ -390,7 +390,7 @@ impl Accessible for JPasswordField {
 mod text;
 pub use text::{
     AccessibleEditableText, AccessibleHyperlink, AccessibleHypertext, AccessibleTextSequence,
-    TextPart,
+    TextPart, indexed_text,
 };
 pub trait AccessibleText {
     fn attribute_run(&self, _index: usize) -> std::ops::Range<usize> {

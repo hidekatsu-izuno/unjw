@@ -340,3 +340,65 @@ impl AccessibleText for HTMLDocument {
         start..end.min(text.len())
     }
 }
+/// Map the UTF-16 indices used by AccessibleText to the application's text
+/// snapshot. For a password field the caller supplies the echo character.
+pub fn indexed_text(
+    units: &[u16],
+    part: i32,
+    index: i32,
+    direction: i32,
+    echo: Option<u16>,
+) -> Option<AccessibleTextSequence> {
+    let index = usize::try_from(index).ok()?;
+    if let Some(echo) = echo
+        && part != 1
+    {
+        return (direction == 0 && index < units.len()).then(|| AccessibleTextSequence {
+            start_index: 0,
+            end_index: units.len() - 1,
+            text: vec![echo; units.len()],
+        });
+    }
+    struct Snapshot<'a>(&'a [u16]);
+    impl AccessibleText for Snapshot<'_> {
+        fn character_count(&self) -> usize {
+            self.0.len()
+        }
+        fn selection(&self) -> std::ops::Range<usize> {
+            0..0
+        }
+        fn text_range(&self, r: std::ops::Range<usize>) -> Option<Vec<u16>> {
+            Some(self.0.get(r)?.to_vec())
+        }
+    }
+    let part = match part {
+        1 => TextPart::Character,
+        2 => TextPart::Word,
+        3 => TextPart::Sentence,
+        4 => TextPart::Line,
+        5 => TextPart::AttributeRun,
+        _ => return None,
+    };
+    let mut result = sequence(&Snapshot(units), part, index, direction)?;
+    if let Some(ch) = echo {
+        result.text.fill(ch);
+    }
+    Some(result)
+}
+#[cfg(test)]
+mod indexed_tests {
+    use super::*;
+    #[test]
+    fn masks_every_password_query() {
+        let text: Vec<_> = "a b".encode_utf16().collect();
+        let echo = Some(42);
+        assert_eq!(indexed_text(&text, 1, 3, -1, echo).unwrap().text, [42]);
+        let word = indexed_text(&text, 2, 2, 0, echo).unwrap();
+        assert_eq!(
+            (word.start_index, word.end_index, word.text),
+            (0, 2, vec![42; 3])
+        );
+        assert!(indexed_text(&text, 2, 1, 1, echo).is_none());
+        assert!(indexed_text(&text, 2, -1, 0, echo).is_none());
+    }
+}

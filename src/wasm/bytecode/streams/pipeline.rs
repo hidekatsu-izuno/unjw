@@ -1350,6 +1350,11 @@ fn exact_size<R: Read + Seek>(stream: u32, linker: &mut Linker<R>) -> Result<Vec
         W::End,
         W::End,
     ]);
+    if linker.classes.target_release() >= 11 {
+        any_stage(STAGE, &[Stage::StringCodePoints], &mut code);
+        super::int::code_point_size(stream, STAGE, linker, &mut code)?;
+        code.push(W::End);
+    }
     any_stage(STAGE, &[Stage::SequenceChars], &mut code);
     super::int::bind_sequence(stream, linker, &mut code)?;
     code.push(W::End);

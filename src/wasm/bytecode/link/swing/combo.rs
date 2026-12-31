@@ -121,18 +121,17 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.extend([LocalGet(1), call!(BOX, "isEditable", "()Z"), I32Eqz])
             }
             "isPopupVisible" | "setPopupVisible" => {
-                let id = l.classes.load(BOX)?;
-                let visible = slot(l, class, m, BOX, "popupVisible", "Z")?;
-                field(id, visible, 1, &mut c);
+                let visible = slot(l, class, m, BASIC, "popupVisible", "Z")?;
+                field(class, visible, 0, &mut c);
                 if key == "setPopupVisible" {
                     c.extend([
                         LocalGet(2),
                         I32Ne,
                         If(EMPTY),
-                        LocalGet(1),
-                        cast(id),
+                        LocalGet(0),
+                        cast(class),
                         LocalGet(2),
-                        store(id, visible),
+                        store(class, visible),
                         LocalGet(2),
                         If(EMPTY),
                         LocalGet(1),

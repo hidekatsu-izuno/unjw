@@ -1477,6 +1477,8 @@ REST の互換性は [Jakarta REST 4.0 仕様](https://jakarta.ee/specifications
 
 **✅ 機器不要のサンプリング音声処理を比較済み** `tests/compare-headless-sound.sh` の音声ファイルと PCM のテストで、Java 8・11・17・21・25 向けに作成した各 JAR を OpenJDK 25 と unjw で比較した。ミキサー 0 件、ライン取得時の例外、WAV・AU・AIFF の読み書き、符号とバイト順の変換、フレーム途中の読み取りと `mark/reset` が一致。Java 25 では制御値の変更と範囲検査も確認。
 
+- [ ] OpenJDK 内部のソフトウェアミキサーと同等の機能を持つ `javax.sound.sampled.spi.MixerProvider` を実装する。物理オーディオ機器のない環境で `SourceDataLine` と `Clip` の音声をミキシングし、出力 PCM とラインの状態遷移を OpenJDK と比較する。
+
 **✅ G.711 と変換候補の列挙を比較済み** Java 8・11・17・21・25 向けの `SampledLawProbe` で A-law と μ-law の符号化は 16 ビット全値、復号は全 256 コードを両バイト順で処理し、OpenJDK 25 とファイルの全バイトが一致した。`SampledTargetsProbe` では組み込みプロバイダーの順序、重複、未指定値、独自の符号化名を確認。独自の変換プロバイダーの探索は未対応。
 
 **✅ PCM のサンプル形式とチャンネル変換を比較済み** Java 8・11・17・21・25 向けの `SampledFloatProbe` で符号付き・符号なし整数の 8・16・24・32・64 ビットと浮動小数点の 32・64 ビットを両バイト順で相互変換し、24 形式の全 576 通りで OpenJDK 25 と出力バイト列が一致した。`SampledChannelsProbe` では入出力チャンネル数の 9 通りの組み合わせ、残量、フレーム単位のスキップ、マーク位置への復帰も確認した。

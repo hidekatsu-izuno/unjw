@@ -182,6 +182,18 @@ impl Method {
                 let stream = instance(Pipeline, linker);
                 code.extend(field(instance(wrapper, linker), 0, 0));
                 code.extend([W::LocalTee(0), W::Call(linker.stream_helper(Helper::Claim))]);
+                if view == IntSplit && linker.classes.target_release() == 8 {
+                    code.extend(field(stream, 0, KIND));
+                    code.push(W::LocalSet(1));
+                    locals.push(ValType::I32);
+                    pipeline::any_stage(
+                        1,
+                        &[Stage::StringChars, Stage::StringCodePoints],
+                        &mut code,
+                    );
+                    int::string_iterator_split(stream, linker, &mut code);
+                    code.extend([W::Return, W::End]);
+                }
                 code.extend(field(stream, 0, KIND));
                 code.extend([
                     W::I32Const(source as i32),

@@ -45,8 +45,20 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     {
         return super::menu_access::bind(l, class, m, owner);
     }
+    use crate::java::classfile::swing::text;
+    if matches!(
+        owner,
+        text::TEXT_COMPONENT | text::INPUT | text::AREA | text::PASSWORD
+    ) && !matches!(
+        name,
+        "<init>" | "getAccessibleContext" | "getAccessibleRole"
+    ) {
+        return super::text_access::bind(l, class, m, c);
+    }
     let awt = matches!(owner, COMPONENT | PANE | BOX);
     let base = match owner {
+        text::AREA | text::INPUT => ACCESS_TEXT,
+        text::PASSWORD => ACCESS_FIELD,
         PUSH | SWITCH | MENU_ITEM => ACCESS_BUTTON,
         CHECK_ITEM | RADIO_ITEM | SUBMENU => ACCESS_ITEM,
         CHECK | RADIO => ACCESS_TOGGLE,
@@ -146,7 +158,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         "<init>" => {
             let parent = l.classes.load(base)?;
-            let desc = if base == ACCESS_BUTTON {
+            let desc = if base == ACCESS_TEXT {
+                "(Ljavax/swing/text/JTextComponent;)V"
+            } else if base == ACCESS_FIELD {
+                "(Ljavax/swing/JTextField;)V"
+            } else if base == ACCESS_BUTTON {
                 "(Ljavax/swing/AbstractButton;)V"
             } else if base == ACCESS_ITEM {
                 "(Ljavax/swing/JMenuItem;)V"

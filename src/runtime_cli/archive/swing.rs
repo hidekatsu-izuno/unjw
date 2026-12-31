@@ -754,6 +754,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     )?;
     linker.func_wrap(
         abi::MODULE,
+        Import::SwingAccessibleTextRange.name(),
+        accessible_text::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::SwingFieldWidth.name(),
         |count: i32, unit: i32, before: i32, after: i32, minimum: i32| {
             unjw_swing::text::scrolling::field_width(count, unit, before, after).max(minimum)
@@ -1148,4 +1153,58 @@ fn sequence<T: 'static>(
         out.set(&mut caller, i as u32, Val::I32(value))?
     }
     Ok((out, 0, 0))
+}
+fn accessible_text<T: 'static>(
+    mut caller: Caller<'_, T>,
+    chars: Rooted<ArrayRef>,
+    range: i32,
+    part: i32,
+    index: i32,
+    direction: i32,
+    echo: i32,
+) -> Result<(i32, i32, i32)> {
+    let text = super::http::units(&mut caller, &chars)?;
+    let mask = u16::try_from(echo).ok();
+    let result = if range != 0 {
+        // AccessibleEditableText.getTextRange accepts endpoints in either order.
+        let start = index.min(direction);
+        let end = index.max(direction);
+        if start == end {
+            return Ok((-1, 0, 0));
+        }
+        if start < 0 || end as usize > text.len() {
+            return Ok((-2, 0, 0));
+        }
+        let len = (end - start) as usize;
+        unjw_swing::accessible::AccessibleTextSequence {
+            start_index: start as usize,
+            end_index: end as usize,
+            text: if let Some(ch) = mask {
+                vec![ch; len]
+            } else {
+                text[start as usize..end as usize].to_vec()
+            },
+        }
+    } else {
+        let Some(out) = unjw_swing::accessible::indexed_text(&text, part, index, direction, mask)
+        else {
+            return Ok((-1, 0, 0));
+        };
+        out
+    };
+    // chars is a fresh toCharArray copy. Never modify the document's storage.
+    if mask.is_some() {
+        for (i, &u) in result.text.iter().enumerate() {
+            chars.set(
+                &mut caller,
+                (result.start_index + i) as u32,
+                Val::I32(i32::from(u)),
+            )?;
+        }
+    }
+    Ok((
+        result.start_index as i32,
+        result.end_index as i32,
+        result.text.len() as i32,
+    ))
 }

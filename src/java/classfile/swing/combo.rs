@@ -127,7 +127,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) {
         f.declare_method(a, &format!("set{prop}"), &format!("({desc})V"));
     }
     f.declare_field(PROTECTED, "selectedItemReminder", OBJ);
-    for key in ["selectingItem", "firingActionEvent", "popupVisible"] {
+    for key in ["selectingItem", "firingActionEvent"] {
         f.declare_field(PRIVATE, key, "Z");
     }
     for d in [
@@ -192,7 +192,11 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) {
     ] {
         f.declare_method(a, key, d);
     }
-    f.declare_method(a | 0x1040, "getUI", "()Ljavax/swing/plaf/ComponentUI;");
+    f.declare_method(
+        a | BRIDGE | SYNTHETIC,
+        "getUI",
+        "()Ljavax/swing/plaf/ComponentUI;",
+    );
     for (key, d) in [
         (
             "createDefaultKeySelectionManager",
