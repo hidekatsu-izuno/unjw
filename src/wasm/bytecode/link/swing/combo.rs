@@ -3,8 +3,9 @@ use super::*;
 use crate::java::classfile::swing::{
     combo::*,
     component::{COMPONENT, POPUP_MENU},
-    laf,
+    jlist, laf,
     list::COMBO,
+    scroll,
     text::INPUT,
 };
 const EMPTY: BlockType = BlockType::Empty;
@@ -28,7 +29,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 &method($t, $k, $d),
                 matches!(
                     $t,
-                    EDITOR | MODEL | MUTABLE | MANAGER | "java/awt/event/ActionListener"
+                    EDITOR
+                        | MODEL
+                        | MUTABLE
+                        | MANAGER
+                        | POPUP_API
+                        | "java/awt/event/ActionListener"
                 ),
             )?
             .0
@@ -46,7 +52,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     }
     macro_rules! get {
         ($k:expr,$d:expr) => {
-            field(class, slot(l, class, m, owner, $k, $d)?, 0, &mut c)
+            field(class, read_slot(l, class, m, owner, $k, $d)?, 0, &mut c)
         };
     }
     macro_rules! put {
@@ -73,8 +79,537 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.extend([LocalGet(0), Call(ctor)]);
         }};
     }
-    if matches!(owner, BASIC | METAL) {
+    if owner == HANDLER {
+        if key == "<init>" {
+            put!("popup", POPUP_OWNER, LocalGet(1));
+        } else {
+            locals.extend([PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD]);
+            get!("popup", POPUP_OWNER);
+            c.push(LocalSet(2));
+            let popup = l.classes.load(POPUP)?;
+            for (name, ty, n) in [("comboBox", BOX_TYPE, 3), ("list", jlist::LTYPE, 4)] {
+                field(popup, slot(l, class, m, POPUP, name, ty)?, 2, &mut c);
+                c.push(LocalSet(n));
+            }
+            let mouse = "java/awt/event/MouseEvent";
+            match key {
+                "itemStateChanged" => {
+                    c.extend([
+                        LocalGet(1),
+                        call!("java/awt/event/ItemEvent", "getStateChange", "()I"),
+                        I32Const(1),
+                        I32Eq,
+                        If(EMPTY),
+                        LocalGet(4),
+                        LocalGet(3),
+                        call!(BOX, "getSelectedIndex", "()I"),
+                        call!(jlist::WIDGET, "setSelectedIndex", "(I)V"),
+                        Else,
+                        LocalGet(4),
+                        call!(jlist::WIDGET, "clearSelection", "()V"),
+                        End,
+                    ]);
+                }
+                "propertyChange" => {
+                    let event = "java/beans/PropertyChangeEvent";
+                    c.extend([
+                        LocalGet(1),
+                        call!(event, "getPropertyName", READ_TEXT),
+                        LocalSet(5),
+                    ]);
+                    for name in [
+                        "model",
+                        "renderer",
+                        "lightWeightPopupEnabled",
+                        "componentOrientation",
+                    ] {
+                        c.extend([
+                            lit!(name),
+                            LocalGet(5),
+                            call!(STR, "equals", "(Ljava/lang/Object;)Z"),
+                            If(EMPTY),
+                        ]);
+                        match name {
+                            "model" => c.extend([
+                                LocalGet(4),
+                                LocalGet(3),
+                                call!(BOX, "getModel", "()Ljavax/swing/ComboBoxModel;"),
+                                call!(jlist::WIDGET, "setModel", "(Ljavax/swing/ListModel;)V"),
+                            ]),
+                            "renderer" => c.extend([
+                                LocalGet(4),
+                                LocalGet(3),
+                                call!(BOX, "getRenderer", "()Ljavax/swing/ListCellRenderer;"),
+                                call!(
+                                    jlist::WIDGET,
+                                    "setCellRenderer",
+                                    "(Ljavax/swing/ListCellRenderer;)V"
+                                ),
+                            ]),
+                            "componentOrientation" => {
+                                for n in [4, 2, 0] {
+                                    if n == 0 {
+                                        field(
+                                            popup,
+                                            slot(
+                                                l,
+                                                class,
+                                                m,
+                                                POPUP,
+                                                "scroller",
+                                                scroll::PANE_TYPE,
+                                            )?,
+                                            2,
+                                            &mut c,
+                                        );
+                                    } else {
+                                        c.push(LocalGet(n));
+                                    }
+                                    c.extend([
+                                        LocalGet(1),
+                                        call!(event, "getNewValue", GET),
+                                        call!(
+                                            COMPONENT,
+                                            "setComponentOrientation",
+                                            "(Ljava/awt/ComponentOrientation;)V"
+                                        ),
+                                    ]);
+                                }
+                            }
+                            _ => c.extend([
+                                LocalGet(2),
+                                LocalGet(3),
+                                call!(BOX, "isLightWeightPopupEnabled", "()Z"),
+                                call!(POPUP_MENU, "setLightWeightPopupEnabled", "(Z)V"),
+                            ]),
+                        }
+                        if matches!(name, "model" | "renderer") {
+                            c.extend([
+                                LocalGet(2),
+                                call!(POPUP_MENU, "isVisible", "()Z"),
+                                If(EMPTY),
+                                LocalGet(2),
+                                call!(POPUP, "hide", "()V"),
+                                End,
+                            ]);
+                        }
+                        c.extend([Return, End]);
+                    }
+                }
+                "mousePressed" => {
+                    c.extend([
+                        LocalGet(1),
+                        call!(mouse, "getSource", GET),
+                        LocalGet(4),
+                        RefEq,
+                        If(EMPTY),
+                        Return,
+                        End,
+                        LocalGet(1),
+                        Call(l.call(
+                            class,
+                            &method(
+                                "javax/swing/SwingUtilities",
+                                "isLeftMouseButton",
+                                "(Ljava/awt/event/MouseEvent;)Z",
+                            ),
+                            false,
+                        )?),
+                        LocalGet(3),
+                        call!(BOX, "isEnabled", "()Z"),
+                        I32And,
+                        LocalGet(3),
+                        call!(BOX, "isShowing", "()Z"),
+                        I32And,
+                        If(EMPTY),
+                        LocalGet(3),
+                        LocalGet(3),
+                        call!(BOX, "isPopupVisible", "()Z"),
+                        I32Eqz,
+                        call!(BOX, "setPopupVisible", "(Z)V"),
+                        End,
+                    ]);
+                }
+                "mouseReleased" => {
+                    c.extend([
+                        LocalGet(1),
+                        call!(mouse, "getSource", GET),
+                        LocalGet(4),
+                        RefEq,
+                        If(EMPTY),
+                        LocalGet(3),
+                        LocalGet(4),
+                        LocalGet(4),
+                        call!(jlist::WIDGET, "getModel", jlist::READ_MODEL),
+                        Call(
+                            l.virtual_call(
+                                class,
+                                &method(jlist::MODEL_API, "getSize", "()I"),
+                                true,
+                            )?
+                            .0,
+                        ),
+                        I32Const(0),
+                        I32GtS,
+                        RefFunc(vf!(jlist::WIDGET, "getSelectedIndex", "()I")),
+                        RefFunc(vf!(jlist::WIDGET, "getSelectedValue", GET)),
+                        RefFunc(vf!(BOX, "setPopupVisible", "(Z)V")),
+                        RefFunc(vf!(BOX, "getItemCount", "()I")),
+                        RefFunc(vf!(BOX, "getItemAt", AT)),
+                        RefFunc(l.call(
+                            class,
+                            &method(
+                                "java/util/Objects",
+                                "equals",
+                                "(Ljava/lang/Object;Ljava/lang/Object;)Z",
+                            ),
+                            false,
+                        )?),
+                        RefFunc(vf!(BOX, "getSelectedIndex", "()I")),
+                        RefFunc(vf!(BOX, "getEditor", "()Ljavax/swing/ComboBoxEditor;")),
+                        RefFunc(vf!(EDITOR, "setItem", PUT)),
+                        RefFunc(vf!(BOX, "setSelectedIndex", "(I)V")),
+                        Call(l.import(Import::SwingComboFinish)),
+                        LocalGet(3),
+                        call!(BOX, "isEditable", "()Z"),
+                        If(EMPTY),
+                        LocalGet(3),
+                        call!(BOX, "getEditor", "()Ljavax/swing/ComboBoxEditor;"),
+                        LocalTee(5),
+                        RefIsNull,
+                        I32Eqz,
+                        If(EMPTY),
+                        LocalGet(3),
+                        LocalGet(5),
+                        LocalGet(3),
+                        call!(BOX, "getSelectedItem", GET),
+                        call!(
+                            BOX,
+                            "configureEditor",
+                            "(Ljavax/swing/ComboBoxEditor;Ljava/lang/Object;)V"
+                        ),
+                        End,
+                        End,
+                        End,
+                    ]);
+                }
+                "mouseMoved" | "mouseDragged" => {
+                    c.extend([
+                        LocalGet(1),
+                        call!(mouse, "getSource", GET),
+                        LocalGet(4),
+                        RefEq,
+                        If(EMPTY),
+                        LocalGet(4),
+                        LocalGet(4),
+                        LocalGet(1),
+                        call!(mouse, "getPoint", "()Ljava/awt/Point;"),
+                        call!(jlist::WIDGET, "locationToIndex", "(Ljava/awt/Point;)I"),
+                        call!(jlist::WIDGET, "setSelectedIndex", "(I)V"),
+                        End,
+                    ]);
+                }
+                "mouseClicked" | "mouseEntered" | "mouseExited" => {}
+                _ => bail!("unsupported popup listener {m:?}"),
+            }
+        }
+    } else if owner == POPUP {
+        macro_rules! combo {
+            () => {
+                get!("comboBox", BOX_TYPE)
+            };
+        }
+        macro_rules! list {
+            () => {
+                get!("list", jlist::LTYPE)
+            };
+        }
+        macro_rules! scroll {
+            () => {
+                get!("scroller", scroll::PANE_TYPE)
+            };
+        }
         match key {
+            "<init>" => {
+                parent!(POPUP_MENU);
+                locals.push(PAYLOAD);
+                init!(HANDLER, HANDLER_CTOR, 2, LocalGet(0));
+                put!("handler", HANDLER_TYPE, LocalGet(2));
+                put!("comboBox", BOX_TYPE, LocalGet(1));
+                c.extend([
+                    LocalGet(0),
+                    lit!("ComboPopup.popup"),
+                    call!(COMPONENT, "setName", WRITE_TEXT),
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(BOX, "isLightWeightPopupEnabled", "()Z"),
+                    call!(POPUP_MENU, "setLightWeightPopupEnabled", "(Z)V"),
+                ]);
+                for (k, field, ty, name) in [
+                    ("List", "list", jlist::LTYPE, "ComboBox.list"),
+                    (
+                        "Scroller",
+                        "scroller",
+                        scroll::PANE_TYPE,
+                        "ComboBox.scrollPane",
+                    ),
+                ] {
+                    c.extend([
+                        LocalGet(0),
+                        cast(class),
+                        LocalGet(0),
+                        call!(POPUP, &format!("create{k}"), &format!("(){ty}")),
+                        store(class, slot(l, class, m, owner, field, ty)?),
+                    ]);
+                    get!(field, ty);
+                    c.extend([
+                        lit!(name),
+                        call!(COMPONENT, "setName", WRITE_TEXT),
+                        LocalGet(0),
+                        call!(POPUP, &format!("configure{k}"), "()V"),
+                    ]);
+                }
+                c.extend([LocalGet(0), call!(POPUP, "configurePopup", "()V")]);
+                for (kind, desc) in POPUP_LISTENERS {
+                    c.extend([
+                        LocalGet(1),
+                        LocalGet(2),
+                        call!(BOX, &format!("add{kind}Listener"), desc),
+                    ]);
+                }
+                for kind in ["Mouse", "MouseMotion"] {
+                    list!();
+                    c.extend([
+                        LocalGet(2),
+                        call!(
+                            jlist::WIDGET,
+                            &format!("add{kind}Listener"),
+                            &format!("(Ljava/awt/event/{kind}Listener;)V")
+                        ),
+                    ]);
+                }
+            }
+            "createList" => {
+                locals.extend([PAYLOAD, PAYLOAD]);
+                combo!();
+                c.extend([
+                    call!(BOX, "getModel", "()Ljavax/swing/ComboBoxModel;"),
+                    LocalSet(1),
+                ]);
+                init!(jlist::WIDGET, "(Ljavax/swing/ListModel;)V", 2, LocalGet(1));
+                c.push(LocalGet(2));
+            }
+            "createScroller" => {
+                locals.extend([PAYLOAD, PAYLOAD]);
+                list!();
+                c.push(LocalSet(1));
+                init!(
+                    scroll::PANE,
+                    "(Ljava/awt/Component;II)V",
+                    2,
+                    LocalGet(1),
+                    I32Const(20),
+                    I32Const(31)
+                );
+                c.push(LocalGet(2));
+            }
+            "getList" => list!(),
+            "configureList" => {
+                list!();
+                combo!();
+                c.extend([
+                    call!(BOX, "getRenderer", "()Ljavax/swing/ListCellRenderer;"),
+                    call!(
+                        jlist::WIDGET,
+                        "setCellRenderer",
+                        "(Ljavax/swing/ListCellRenderer;)V"
+                    ),
+                ]);
+                list!();
+                c.extend([
+                    I32Const(0),
+                    call!(jlist::WIDGET, "setSelectionMode", "(I)V"),
+                ]);
+                list!();
+                c.extend([I32Const(0), call!(COMPONENT, "setFocusable", "(Z)V")]);
+                list!();
+                combo!();
+                c.extend([
+                    call!(BOX, "getSelectedIndex", "()I"),
+                    call!(jlist::WIDGET, "setSelectedIndex", "(I)V"),
+                ]);
+            }
+            "configureScroller" => {
+                scroll!();
+                c.extend([I32Const(0), call!(COMPONENT, "setFocusable", "(Z)V")]);
+                scroll!();
+                c.extend([
+                    RefNull(NULL_REF),
+                    call!(COMPONENT, "setBorder", "(Ljavax/swing/border/Border;)V"),
+                ]);
+            }
+            "configurePopup" => {
+                for (k, v) in [
+                    ("setBorderPainted", 1),
+                    ("setOpaque", 0),
+                    ("setDoubleBuffered", 1),
+                    ("setFocusable", 0),
+                ] {
+                    c.extend([LocalGet(0), I32Const(v), call!(POPUP_MENU, k, "(Z)V")]);
+                }
+                c.push(LocalGet(0));
+                scroll!();
+                c.extend([
+                    call!(
+                        "java/awt/Container",
+                        "add",
+                        "(Ljava/awt/Component;)Ljava/awt/Component;"
+                    ),
+                    Drop,
+                ]);
+            }
+            "show" => {
+                combo!();
+                c.push(call!(BOX, "firePopupMenuWillBecomeVisible", "()V"));
+                list!();
+                combo!();
+                c.extend([
+                    call!(BOX, "getSelectedIndex", "()I"),
+                    call!(jlist::WIDGET, "setSelectedIndex", "(I)V"),
+                    LocalGet(0),
+                ]);
+                combo!();
+                c.push(I32Const(0));
+                combo!();
+                c.extend([
+                    call!(BOX, "getHeight", "()I"),
+                    call!(POPUP_MENU, "show", "(Ljava/awt/Component;II)V"),
+                ]);
+            }
+            "hide" => {
+                c.extend([
+                    LocalGet(0),
+                    call!(POPUP_MENU, "isVisible", "()Z"),
+                    If(EMPTY),
+                    LocalGet(0),
+                    I32Const(0),
+                    call!(POPUP_MENU, "setVisible", "(Z)V"),
+                ]);
+                combo!();
+                c.extend([call!(BOX, "firePopupMenuWillBecomeInvisible", "()V"), End]);
+            }
+            "isFocusTraversable" => c.push(I32Const(0)),
+            "uninstallingUI" => {
+                for (kind, desc) in POPUP_LISTENERS {
+                    combo!();
+                    get!("handler", HANDLER_TYPE);
+                    c.push(call!(BOX, &format!("remove{kind}Listener"), desc));
+                }
+                for kind in ["Mouse", "MouseMotion"] {
+                    list!();
+                    get!("handler", HANDLER_TYPE);
+                    c.push(call!(
+                        jlist::WIDGET,
+                        &format!("remove{kind}Listener"),
+                        &format!("(Ljava/awt/event/{kind}Listener;)V")
+                    ));
+                }
+                locals.push(PAYLOAD);
+                init!("javax/swing/DefaultListModel", "()V", 1);
+                list!();
+                c.extend([
+                    LocalGet(1),
+                    call!(jlist::WIDGET, "setModel", "(Ljavax/swing/ListModel;)V"),
+                ]);
+            }
+            "createMouseListener" | "createMouseMotionListener" => get!("handler", HANDLER_TYPE),
+            "createKeyListener" => c.push(RefNull(NULL_REF)),
+            "getMouseListener" | "getMouseMotionListener" | "getKeyListener" => {
+                let field_name = format!("{}{}", key[3..4].to_lowercase(), &key[4..]);
+                let ty = &d[2..];
+                get!(&field_name, ty);
+                c.extend([
+                    RefIsNull,
+                    If(EMPTY),
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(0),
+                    call!(POPUP, &key.replace("get", "create"), d),
+                    store(class, slot(l, class, m, owner, &field_name, ty)?),
+                    End,
+                ]);
+                get!(&field_name, ty);
+            }
+            _ => bail!("unsupported combo popup method {m:?}"),
+        }
+    } else if matches!(owner, BASIC | METAL) {
+        match key {
+            "createPopup" => {
+                locals.extend([PAYLOAD, PAYLOAD]);
+                get!("comboBox", BOX_TYPE);
+                c.push(LocalSet(1));
+                init!(POPUP, POPUP_INIT, 2, LocalGet(1));
+                c.push(LocalGet(2));
+            }
+            "getAccessibleChildrenCount" => c.extend([
+                LocalGet(1),
+                call!(BOX, "isEditable", "()Z"),
+                I32Const(1),
+                I32Add,
+            ]),
+            "getAccessibleChild" => {
+                locals.push(PAYLOAD);
+                c.extend([LocalGet(2), I32Eqz, If(EMPTY)]);
+                get!("popup", POPUP_TYPE);
+                c.extend([
+                    LocalSet(3),
+                    Else,
+                    LocalGet(2),
+                    I32Const(1),
+                    I32Eq,
+                    LocalGet(1),
+                    call!(BOX, "isEditable", "()Z"),
+                    I32And,
+                    If(EMPTY),
+                    LocalGet(1),
+                    call!(BOX, "getEditor", "()Ljavax/swing/ComboBoxEditor;"),
+                    call!(EDITOR, "getEditorComponent", "()Ljava/awt/Component;"),
+                    LocalSet(3),
+                    End,
+                    End,
+                ]);
+                let ac = "javax/accessibility/Accessible";
+                let accessible = l.classes.load(ac)?;
+                c.push(LocalGet(3));
+                l.type_test(accessible, &mut c);
+                c.extend([
+                    I32Eqz,
+                    If(EMPTY),
+                    RefNull(NULL_REF),
+                    Return,
+                    End,
+                    LocalGet(3),
+                    Call(
+                        l.virtual_call(
+                            class,
+                            &method(
+                                ac,
+                                "getAccessibleContext",
+                                "()Ljavax/accessibility/AccessibleContext;",
+                            ),
+                            true,
+                        )?
+                        .0,
+                    ),
+                    LocalGet(1),
+                    call!(
+                        "javax/accessibility/AccessibleContext",
+                        "setAccessibleParent",
+                        "(Ljavax/accessibility/Accessible;)V"
+                    ),
+                    LocalGet(3),
+                ]);
+            }
             "createEditor" | "createRenderer" => {
                 let ty = if key == "createRenderer" {
                     RENDER_RESOURCE
@@ -116,32 +651,50 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     }
                     c.extend([call!(BOX, &format!("set{prop}"), &format!("({ty})V")), End]);
                 }
+                if key == "installUI" {
+                    put!("comboBox", BOX_TYPE, LocalGet(1));
+                    c.extend([
+                        LocalGet(0),
+                        cast(class),
+                        LocalGet(0),
+                        call!(BASIC, "createPopup", READ_POPUP),
+                        store(class, slot(l, class, m, BASIC, "popup", POPUP_TYPE)?),
+                        LocalGet(0),
+                        cast(class),
+                    ]);
+                    get!("popup", POPUP_TYPE);
+                    c.extend([
+                        call!(POPUP_API, "getList", "()Ljavax/swing/JList;"),
+                        store(class, slot(l, class, m, BASIC, "listBox", jlist::LTYPE)?),
+                    ]);
+                } else {
+                    get!("popup", POPUP_TYPE);
+                    c.extend([
+                        LocalTee(2),
+                        RefIsNull,
+                        I32Eqz,
+                        If(EMPTY),
+                        LocalGet(2),
+                        call!(POPUP_API, "uninstallingUI", "()V"),
+                        End,
+                    ]);
+                    put!("popup", POPUP_TYPE, RefNull(NULL_REF));
+                    put!("listBox", jlist::LTYPE, RefNull(NULL_REF));
+                    put!("comboBox", BOX_TYPE, RefNull(NULL_REF));
+                }
             }
             "isFocusTraversable" => {
                 c.extend([LocalGet(1), call!(BOX, "isEditable", "()Z"), I32Eqz])
             }
             "isPopupVisible" | "setPopupVisible" => {
-                let visible = slot(l, class, m, BASIC, "popupVisible", "Z")?;
-                field(class, visible, 0, &mut c);
+                get!("popup", POPUP_TYPE);
+                c.push(call!(POPUP_API, "isVisible", "()Z"));
                 if key == "setPopupVisible" {
-                    c.extend([
-                        LocalGet(2),
-                        I32Ne,
-                        If(EMPTY),
-                        LocalGet(0),
-                        cast(class),
-                        LocalGet(2),
-                        store(class, visible),
-                        LocalGet(2),
-                        If(EMPTY),
-                        LocalGet(1),
-                        call!(BOX, "firePopupMenuWillBecomeVisible", "()V"),
-                        Else,
-                        LocalGet(1),
-                        call!(BOX, "firePopupMenuWillBecomeInvisible", "()V"),
-                        End,
-                        End,
-                    ]);
+                    c.extend([LocalGet(2), I32Ne, If(EMPTY), LocalGet(2), If(EMPTY)]);
+                    get!("popup", POPUP_TYPE);
+                    c.extend([call!(POPUP_API, "show", "()V"), Else]);
+                    get!("popup", POPUP_TYPE);
+                    c.extend([call!(POPUP_API, "hide", "()V"), End, End]);
                 }
             }
             _ => unreachable!(),

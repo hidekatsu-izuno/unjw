@@ -46,6 +46,7 @@ pub(crate) mod spinner;
 pub(crate) mod split;
 pub(crate) mod spring;
 pub(crate) mod style;
+pub(crate) mod tabbed;
 pub(crate) mod table;
 pub(crate) mod text;
 pub(crate) mod tree;
@@ -216,6 +217,7 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         layers::LAYERS => layers::declare(&mut f),
         size::BOX | size::FILLER => size::box_component(&mut f, name == size::FILLER),
         size::BOX_LAYOUT | size::OVERLAY => size::layout(&mut f, name == size::BOX_LAYOUT),
+        tabbed::PANE | tabbed::RELAY => tabbed::declare(&mut f, name),
         _ if combo::binding(name) => combo::declare(&mut f, name),
         _ if jlist::binding(name) => jlist::declare(&mut f, name),
         _ if group_layout::binding(name) => group_layout::declare(&mut f, name),
@@ -341,6 +343,7 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
             ("WHEN_IN_FOCUSED_WINDOW", 2),
             ("UNDEFINED_CONDITION", -1),
         ],
+        tabbed::PANE => &[("WRAP_TAB_LAYOUT", 0), ("SCROLL_TAB_LAYOUT", 1)],
         "javax/swing/ScrollPaneConstants" => &[
             ("VERTICAL_SCROLLBAR_AS_NEEDED", 20),
             ("VERTICAL_SCROLLBAR_NEVER", 21),
@@ -487,6 +490,7 @@ impl ClassFile {
             || spinner::binding(&self.name)
             || sorter::binding(&self.name)
             || menu::binding(&self.name)
+            || matches!(self.name.as_str(), tabbed::PANE | tabbed::RELAY)
             || combo::binding(&self.name)
             || jlist::binding(&self.name)
             || group_layout::binding(&self.name)

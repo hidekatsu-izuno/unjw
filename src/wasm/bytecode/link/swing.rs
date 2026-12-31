@@ -64,6 +64,7 @@ mod spring;
 mod spring_layout;
 mod style;
 mod submenu;
+mod tabbed;
 mod text;
 mod text_access;
 mod tree_selection;
@@ -97,6 +98,27 @@ fn store(class: u32, index: u32) -> W<'static> {
         struct_type_index: class,
         field_index: index,
     }
+}
+fn read_slot<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    m: &MethodRef,
+    owner: &str,
+    key: &str,
+    ty: &str,
+) -> Result<u32> {
+    Ok(l.field(
+        class,
+        m,
+        &FieldRef {
+            class: owner.into(),
+            name: key.into(),
+            descriptor: ty.into(),
+        },
+        false,
+        false,
+    )?
+    .index)
 }
 fn slot<R: Read + Seek>(
     l: &mut Linker<R>,
@@ -431,6 +453,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return text::bind(l, class, m);
     }
     {
+        use crate::java::classfile::swing::tabbed as tabs;
+        if matches!(m.class.as_str(), tabs::PANE | tabs::RELAY) {
+            return tabbed::bind(l, class, m);
+        }
         use crate::java::classfile::swing::split as sp;
         if sp::binding(&m.class)
             || (matches!(m.class.as_str(), sp::BASIC | sp::METAL | sp::SYNTH)

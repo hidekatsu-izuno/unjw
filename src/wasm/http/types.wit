@@ -1,4 +1,4 @@
-// The subset of wasi:http@0.2.0 used by the Java HTTP status adapter.
+// The subset of wasi:http@0.2.0 used by the Servlet adapters.
 // The variants retain the ordering and payload types of the published ABI.
 package wasi:http@0.2.0;
 

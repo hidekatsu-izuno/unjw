@@ -648,7 +648,6 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--tls-client-ca PEM_CA` | Request client certificates for a CLIENT-CERT deployment |
 | `--realm FILE` | Load Servlet users, certificate fingerprints and roles from a JSON file |
 | `--max-locales COUNT` | Limit request locales (default 10; `-1` for unlimited) |
-| `--handler EXPORT` | Select a WASI HTTP component export |
 
 On Linux, the compute pool also watches visible cgroup v2 CPU throttling and local memory pressure events. It reduces parallelism after throttling, falls back to one lane under memory pressure and restores capacity gradually. No additional configuration is required.
 

@@ -14,7 +14,12 @@ pub(crate) const ACCESS_TEXT: &str = "javax/swing/text/JTextComponent$Accessible
 pub(crate) const ACCESS_FIELD: &str = "javax/swing/JTextField$AccessibleJTextField";
 pub(crate) const ACCESS_AREA: &str = "javax/swing/JTextArea$AccessibleJTextArea";
 pub(crate) const ACCESS_PASSWORD: &str = "javax/swing/JPasswordField$AccessibleJPasswordField";
-pub(crate) const BINDINGS: [(&str, &str, &str); 30] = [
+pub(crate) const BINDINGS: [(&str, &str, &str); 31] = [
+    (
+        combo::BOX,
+        "javax/swing/JComboBox$AccessibleJComboBox",
+        "COMBO_BOX",
+    ),
     (text::TEXT_COMPONENT, ACCESS_TEXT, "TEXT"),
     (text::INPUT, ACCESS_FIELD, "TEXT"),
     (text::AREA, ACCESS_AREA, "TEXT"),
@@ -148,7 +153,10 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         }
         .into(),
     );
-    if matches!(owner, root::MENU | menu::SUBMENU | jlist::WIDGET) {
+    if matches!(
+        owner,
+        root::MENU | menu::SUBMENU | jlist::WIDGET | combo::BOX
+    ) {
         f.interfaces
             .push("javax/accessibility/AccessibleSelection".into());
         for (key, d) in [
@@ -169,13 +177,32 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         ] {
             f.declare_method(PUBLIC | NATIVE, key, d);
         }
-        if matches!(owner, menu::SUBMENU | jlist::WIDGET) {
+        if matches!(owner, menu::SUBMENU | jlist::WIDGET | combo::BOX) {
             f.declare_method(PUBLIC | NATIVE, "getAccessibleChildrenCount", "()I");
             f.declare_method(
                 PUBLIC | NATIVE,
                 "getAccessibleChild",
                 "(I)Ljavax/accessibility/Accessible;",
             );
+        }
+    }
+    if owner == combo::BOX {
+        f.interfaces
+            .push("javax/accessibility/AccessibleAction".into());
+        for (key, desc) in [
+            (
+                "getAccessibleStateSet",
+                "()Ljavax/accessibility/AccessibleStateSet;",
+            ),
+            (
+                "getAccessibleAction",
+                "()Ljavax/accessibility/AccessibleAction;",
+            ),
+            ("getAccessibleActionCount", "()I"),
+            ("getAccessibleActionDescription", "(I)Ljava/lang/String;"),
+            ("doAccessibleAction", "(I)Z"),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, desc);
         }
     }
     if owner == jlist::WIDGET {

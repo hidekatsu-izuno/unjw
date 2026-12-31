@@ -1,5 +1,32 @@
 //! JComboBox and the editor/renderer installed by the local delegates.
 use super::*;
+pub(crate) const HANDLER: &str = "javax/swing/plaf/basic/BasicComboPopup$Handler";
+pub(crate) const HANDLER_TYPE: &str = "Ljavax/swing/plaf/basic/BasicComboPopup$Handler;";
+pub(crate) const POPUP_OWNER: &str = "Ljavax/swing/plaf/basic/BasicComboPopup;";
+pub(crate) const HANDLER_CTOR: &str = "(Ljavax/swing/plaf/basic/BasicComboPopup;)V";
+pub(crate) const POPUP_LISTENERS: [(&str, &str); 2] = [
+    ("PropertyChange", "(Ljava/beans/PropertyChangeListener;)V"),
+    ("Item", "(Ljava/awt/event/ItemListener;)V"),
+];
+pub(crate) const POPUP: &str = "javax/swing/plaf/basic/BasicComboPopup";
+pub(crate) const POPUP_API: &str = "javax/swing/plaf/basic/ComboPopup";
+pub(crate) const POPUP_TYPE: &str = "Ljavax/swing/plaf/basic/ComboPopup;";
+pub(crate) const READ_POPUP: &str = "()Ljavax/swing/plaf/basic/ComboPopup;";
+pub(crate) const BOX_TYPE: &str = "Ljavax/swing/JComboBox;";
+pub(crate) const POPUP_INIT: &str = "(Ljavax/swing/JComboBox;)V";
+pub(crate) const POPUP_METHODS: &[(&str, &str)] = &[
+    ("show", "()V"),
+    ("hide", "()V"),
+    ("isVisible", "()Z"),
+    ("getList", "()Ljavax/swing/JList;"),
+    ("getMouseListener", "()Ljava/awt/event/MouseListener;"),
+    (
+        "getMouseMotionListener",
+        "()Ljava/awt/event/MouseMotionListener;",
+    ),
+    ("getKeyListener", "()Ljava/awt/event/KeyListener;"),
+    ("uninstallingUI", "()V"),
+];
 pub(crate) const BOX: &str = "javax/swing/JComboBox";
 pub(crate) const RELAY: &str = "javax/swing/JComboBox$ComboBoxActionPropertyChangeListener";
 pub(crate) const MODEL: &str = "javax/swing/ComboBoxModel";
@@ -42,7 +69,9 @@ pub(crate) const PROPS: [(&str, &str, &str); 9] = [
 pub(crate) fn binding(name: &str) -> bool {
     matches!(
         name,
-        BOX | RELAY
+        BOX | POPUP
+            | HANDLER
+            | RELAY
             | DEFAULT_MANAGER
             | RENDERER
             | RENDER_RESOURCE
@@ -55,6 +84,67 @@ pub(crate) fn binding(name: &str) -> bool {
 pub(super) fn declare(f: &mut ClassFile, name: &str) {
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
+    if name == HANDLER {
+        f.interfaces.extend(
+            [
+                "java/beans/PropertyChangeListener",
+                "java/awt/event/ItemListener",
+                "java/awt/event/MouseListener",
+                "java/awt/event/MouseMotionListener",
+                "java/io/Serializable",
+            ]
+            .map(String::from),
+        );
+        f.declare_field(FINAL, "popup", POPUP_OWNER);
+        f.declare_method(NATIVE, "<init>", HANDLER_CTOR);
+        f.declare_method(a, "propertyChange", "(Ljava/beans/PropertyChangeEvent;)V");
+        f.declare_method(a, "itemStateChanged", "(Ljava/awt/event/ItemEvent;)V");
+        for key in [
+            "mouseEntered",
+            "mouseExited",
+            "mouseClicked",
+            "mousePressed",
+            "mouseReleased",
+            "mouseDragged",
+            "mouseMoved",
+        ] {
+            f.declare_method(a, key, "(Ljava/awt/event/MouseEvent;)V");
+        }
+        return;
+    }
+    if name == POPUP {
+        f.declare_field(PRIVATE, "handler", HANDLER_TYPE);
+        for &(k, d) in &POPUP_METHODS[4..7] {
+            f.declare_field(
+                PROTECTED,
+                &format!("{}{}", k[3..4].to_lowercase(), &k[4..]),
+                &d[2..],
+            );
+            f.declare_method(p, &k.replace("get", "create"), d);
+        }
+        f.super_class = Some(component::POPUP_MENU.into());
+        f.interfaces.push(POPUP_API.into());
+        f.declare_field(PROTECTED, "comboBox", BOX_TYPE);
+        f.declare_field(PROTECTED, "list", jlist::LTYPE);
+        f.declare_field(PROTECTED, "scroller", scroll::PANE_TYPE);
+        f.declare_method(a, "<init>", POPUP_INIT);
+        for &(k, d) in POPUP_METHODS {
+            if k != "isVisible" {
+                f.declare_method(a, k, d);
+            }
+        }
+        for (k, d) in [
+            ("createList", "()Ljavax/swing/JList;"),
+            ("configureList", "()V"),
+            ("createScroller", "()Ljavax/swing/JScrollPane;"),
+            ("configureScroller", "()V"),
+            ("configurePopup", "()V"),
+        ] {
+            f.declare_method(p, k, d);
+        }
+        f.declare_method(a, "isFocusTraversable", "()Z");
+        return;
+    }
     if name == RELAY {
         f.interfaces
             .push("java/beans/PropertyChangeListener".into());

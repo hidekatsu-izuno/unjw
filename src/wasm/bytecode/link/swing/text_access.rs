@@ -24,7 +24,7 @@ pub(super) fn bind<R: Read + Seek>(
     let mut locals = vec![PAYLOAD];
     field(
         class,
-        slot(
+        read_slot(
             l,
             class,
             m,

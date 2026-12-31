@@ -12,12 +12,12 @@ printf '{"run": {"args": ["--allow-env","","--allow-dir","","--allow-outgoing","
 for resource in env dir incoming outgoing; do
     grep -Fq -- "--allow-$resource" grants-help.txt
 done
-for resource in env dir net; do
-    if "$cli" run "--$resource" "" --help >stdout 2>stderr; then
-        echo "accepted obsolete option --$resource" >&2
+for option in --env --dir --net --handler; do
+    if "$cli" run "$option" "" --help >stdout 2>stderr; then
+        echo "accepted obsolete option $option" >&2
         exit 1
     fi
-    grep -Fq -- "--$resource" stderr
+    grep -Fq -- "$option" stderr
 done
 
 cat > Probe.java <<'JAVA'
@@ -41,6 +41,7 @@ if [[ $(uname -s) == Linux ]]; then
 fi
 "$cli" run -- --config unjw.config.json --listen 127.0.0.1:9090 --help > web-help.txt
 grep -q -- '--listen' web-help.txt
+if grep -Fq -- '--handler' web-help.txt; then exit 1; fi
 # A plain Wasm export must run through the embedded engine even if a
 # different Wasmtime executable is installed.
 mkdir tools
@@ -156,6 +157,9 @@ for invalid in '{"run":[]}' '{"build":[]}' '[]'  '{"inspect":[]}' '{"sandbox":{}
     echo "$invalid" > unjw.config.json
     reject run -- --config unjw.config.json --help
 done
+echo '{"run":{"args":["--handler","status"]}}' > unjw.config.json
+reject run -- --config unjw.config.json --help
+grep -Fq -- '--handler' stderr
 "$cli" run --help | grep -q -- '--config'
 echo '{"serve":[]}' > unjw.config.json
 reject run -- --config unjw.config.json --help

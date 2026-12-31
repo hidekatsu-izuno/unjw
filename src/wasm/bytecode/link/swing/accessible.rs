@@ -3,6 +3,7 @@ use super::*;
 use crate::java::classfile::swing::{
     accessible::*,
     button::BUTTON_API,
+    combo,
     component::{
         ABSTRACT_BUTTON, CHECK, CHECK_ITEM, COMPONENT, LABEL, MENU_ITEM, POPUP_MENU, PUSH, RADIO,
         RADIO_ITEM, SWITCH, TIP,
@@ -75,7 +76,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         () => {
             field(
                 class,
-                slot(
+                read_slot(
                     l,
                     class,
                     m,
@@ -578,6 +579,158 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
             }
         }
+        "getAccessibleSelection" if owner == combo::BOX && desc.starts_with("()") => {
+            c.push(LocalGet(0))
+        }
+        "getAccessibleSelection" if owner == combo::BOX => {
+            locals.push(PAYLOAD);
+            let popup = l.classes.load(combo::POPUP_API)?;
+            c.extend([
+                LocalGet(0),
+                I32Const(0),
+                invoke!(
+                    context,
+                    "getAccessibleChild",
+                    "(I)Ljavax/accessibility/Accessible;"
+                ),
+                LocalTee(2),
+            ]);
+            l.type_test(popup, &mut c);
+            c.extend([
+                I32Eqz,
+                If(EMPTY),
+                RefNull(NULL_REF),
+                Return,
+                End,
+                LocalGet(2),
+                Call(
+                    l.virtual_call(
+                        class,
+                        &method(combo::POPUP_API, "getList", "()Ljavax/swing/JList;"),
+                        true,
+                    )?
+                    .0,
+                ),
+                invoke!("javax/swing/JList", "getAccessibleContext", CONTEXT_GET),
+                invoke!(
+                    CTX,
+                    "getAccessibleSelection",
+                    "()Ljavax/accessibility/AccessibleSelection;"
+                ),
+                LocalTee(2),
+                RefIsNull,
+                If(EMPTY),
+                RefNull(NULL_REF),
+                Return,
+                End,
+                LocalGet(2),
+                LocalGet(1),
+                Call(
+                    l.virtual_call(
+                        class,
+                        &method("javax/accessibility/AccessibleSelection", name, desc),
+                        true,
+                    )?
+                    .0,
+                ),
+            ]);
+        }
+        "getAccessibleChildrenCount" | "getAccessibleChild" if owner == combo::BOX => {
+            let count = name == "getAccessibleChildrenCount";
+            let temp = if count { 1 } else { 2 };
+            locals.push(PAYLOAD);
+            component!();
+            c.extend([
+                invoke!(owner, "getUI", combo::UI_GET),
+                LocalTee(temp),
+                RefIsNull,
+                If(EMPTY),
+                LocalGet(0),
+            ]);
+            if !count {
+                c.push(LocalGet(1));
+            }
+            c.extend([
+                Call(l.special_call(class, &method(base, name, desc), false)?.0),
+                Return,
+                End,
+                LocalGet(temp),
+            ]);
+            component!();
+            if !count {
+                c.push(LocalGet(1));
+            }
+            c.push(invoke!(
+                combo::UI,
+                name,
+                if count {
+                    "(Ljavax/swing/JComponent;)I"
+                } else {
+                    "(Ljavax/swing/JComponent;I)Ljavax/accessibility/Accessible;"
+                }
+            ));
+        }
+        "getAccessibleStateSet" if owner == combo::BOX => {
+            locals.push(PAYLOAD);
+            c.extend([
+                LocalGet(0),
+                Call(l.special_call(class, &method(base, name, desc), false)?.0),
+                LocalTee(1),
+            ]);
+            component!();
+            c.extend([
+                invoke!(owner, "isPopupVisible", "()Z"),
+                If(BlockType::Result(PAYLOAD)),
+            ]);
+            constant!("javax/accessibility/AccessibleState", "EXPANDED");
+            c.push(Else);
+            constant!("javax/accessibility/AccessibleState", "COLLAPSED");
+            c.extend([
+                End,
+                invoke!(
+                    "javax/accessibility/AccessibleStateSet",
+                    "add",
+                    "(Ljavax/accessibility/AccessibleState;)Z"
+                ),
+                Drop,
+                LocalGet(1),
+            ]);
+        }
+        _ if owner == combo::BOX
+            && unjw_swing::choice::combo::AccessibleRequest::METHODS
+                .iter()
+                .any(|(k, _)| *k == name) =>
+        {
+            let op = unjw_swing::choice::combo::AccessibleRequest::METHODS
+                .iter()
+                .find(|(k, _)| *k == name)
+                .unwrap()
+                .1;
+            component!();
+            c.extend([
+                I32Const(op as i32),
+                if desc.starts_with("(I") {
+                    LocalGet(1)
+                } else {
+                    I32Const(0)
+                },
+            ]);
+            for (k, d) in [
+                ("getSelectedItem", combo::GET),
+                ("getSelectedIndex", "()I"),
+                ("setSelectedIndex", "(I)V"),
+                ("isPopupVisible", "()Z"),
+                ("setPopupVisible", "(Z)V"),
+            ] {
+                c.push(RefFunc(
+                    l.virtual_call(class, &method(owner, k, d), false)?.0,
+                ));
+            }
+            c.push(Call(l.import(Import::SwingComboAccessible)));
+            if desc.ends_with('V') {
+                c.push(Drop);
+            }
+        }
         "getAccessibleAction" | "getAccessibleValue" => c.push(LocalGet(0)),
         "getAccessibleActionCount" => c.push(I32Const(1)),
         "getAccessibleActionDescription" => {
@@ -588,9 +741,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 Else,
                 Call(
                     l.string_literal(
-                        &"AbstractButton.clickText"
-                            .encode_utf16()
-                            .collect::<Vec<_>>(),
+                        &(if owner == combo::BOX {
+                            "ComboBox.togglePopupText"
+                        } else {
+                            "AbstractButton.clickText"
+                        })
+                        .encode_utf16()
+                        .collect::<Vec<_>>(),
                     )
                     .1,
                 ),
@@ -1304,7 +1461,7 @@ fn handler<R: Read + Seek>(
         let component = l.classes.load(COMPONENT)?;
         field(
             context,
-            slot(
+            read_slot(
                 l,
                 class,
                 m,

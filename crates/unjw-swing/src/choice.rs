@@ -2,6 +2,7 @@
 pub mod combo;
 pub mod runtime;
 mod scrolling;
+pub mod tabs;
 use crate::{
     DefaultComboBoxModel, DefaultListModel, DefaultListSelectionModel, DefaultSingleSelectionModel,
     EventListenerList,
@@ -468,10 +469,10 @@ impl<C> JTabbedPane<C> {
         }
         let current = self.model.selected_index();
         self.pages.insert(i, page);
-        if self.pages.len() == 1 {
-            self.model.set_selected_index(0);
-        } else if current >= i as i32 {
-            self.model.set_selected_index(current + 1);
+        if let tabs::Selection::Move(next) =
+            tabs::after_insert(i as i32, self.pages.len() as i32, current)
+        {
+            self.model.set_selected_index(next);
         }
     }
     pub fn add_tab(&mut self, page: Page<C>) {
@@ -480,10 +481,14 @@ impl<C> JTabbedPane<C> {
     pub fn remove_tab_at(&mut self, i: usize) -> Page<C> {
         let current = self.model.selected_index();
         let old = self.pages.remove(i);
-        if current > i as i32 || current >= self.pages.len() as i32 {
-            self.model.set_selected_index(current - 1);
-        } else if current == i as i32 {
-            self.model.changes.fire(current);
+        match tabs::after_remove(i as i32, self.pages.len() as i32, current) {
+            tabs::Selection::Move(next) => {
+                self.model.set_selected_index(next);
+            }
+            tabs::Selection::Notify => {
+                self.model.changes.fire(current);
+            }
+            tabs::Selection::Unchanged => {}
         }
         old
     }

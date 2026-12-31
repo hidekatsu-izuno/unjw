@@ -373,11 +373,6 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Flag,
     },
     OptionSpec {
-        name: "--handler",
-        actions: RUN,
-        kind: Kind::Single("handler"),
-    },
-    OptionSpec {
         name: "--max-cpus",
         actions: EXECUTION,
         kind: Kind::Single("max-cpus"),
@@ -421,7 +416,7 @@ const OPTIONS: &[OptionSpec] = &[
 
 const RUN_WASM_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--allow-process NAME=ABSOLUTE_PATH] [--invoke EXPORT] [--module NAME=PATH] <file.wasm> [-- args...]";
 const RUN_ARCHIVE_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command] [--session-store nosql:NAMESPACE[:BEAN]] [--module-path PATHS] <app.jar|app.war> [-- args...]";
-const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--listen ADDRESS] [--handler EXPORT] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
+const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--listen ADDRESS] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
 
 const NATIVE_HELP: &str = if cfg!(feature = "native-access") {
     "\nNative access build for trusted code. Java 25 accepts --illegal-native-access=allow|warn|deny (default warn)."

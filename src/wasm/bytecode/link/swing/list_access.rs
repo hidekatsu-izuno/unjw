@@ -121,7 +121,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         field(
             class,
-            slot(
+            read_slot(
                 l,
                 class,
                 m,

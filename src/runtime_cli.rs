@@ -133,7 +133,6 @@ pub fn run_with_launch_path(
     let mut otlp_endpoint = None;
     let mut remap_javax = true;
     let mut addr = None;
-    let mut handler = None;
     let mut realm = None;
     let mut context_path = None;
     let mut https_redirect = None;
@@ -308,13 +307,6 @@ pub fn run_with_launch_path(
                 assertion_arguments.push(option.to_owned());
                 vm_arguments.push(option.to_owned());
             }
-            Some("--handler") if handler.is_none() => {
-                handler = Some(
-                    args.next()
-                        .and_then(|value| value.into_string().ok())
-                        .ok_or("--handler requires a component export name")?,
-                );
-            }
             Some(option) if is_listen_option(option) => {
                 parse_listen(option, &mut args, &mut addr)?;
             }
@@ -444,9 +436,6 @@ pub fn run_with_launch_path(
     if command && !archive {
         return Err("--command requires a JAR or WAR input".into());
     }
-    if command && handler.is_some() {
-        return Err("--command cannot be combined with --handler".into());
-    }
     let compiled = if archive {
         if invoke.is_some() {
             return Err("--invoke requires a Wasm artifact compiled with --entry".into());
@@ -559,12 +548,6 @@ pub fn run_with_launch_path(
     }
     let tls_paths = tls_cert.as_deref().zip(tls_key.as_deref())
         .map(|(cert, key)| (cert, key, tls_client_ca.as_deref()));
-    if handler.is_some() && max_locales.is_some() {
-        return Err("--max-locales requires a binary Servlet deployment".into());
-    }
-    if handler.is_some() && context_path.is_some() {
-        return Err("--context-path requires a binary Servlet deployment".into());
-    }
     let mut app = match compiled {
         Some(bytes) => bytes,
         None => read(&module)?,
@@ -577,60 +560,15 @@ pub fn run_with_launch_path(
     }
     let display = browser::entry(&app).map_err(|e| e.to_string())?;
     let otlp = otlp_endpoint.as_deref().map(|s| otlp::Endpoint::parse(s, &app)).transpose()?;
-    if otlp.is_some() && (display.is_some() || handler.is_some()) {
+    if otlp.is_some() && display.is_some() {
         return Err("--otlp-endpoint requires a Java command or Servlet deployment".into());
     }
-    let web = display.is_some() || handler.is_some() || is_web_deployment(&app);
-    if web {
+    if display.is_some() || is_web_deployment(&app) {
         if !trailing.is_empty() || invoke.is_some() || !processes.programs.is_empty() {
             return Err(
                 "Web deployments do not accept guest arguments, --invoke or --allow-process".into(),
             );
         }
-    } else if addr.is_some()
-        || context_path.is_some()
-        || max_locales.is_some()
-        || realm.is_some()
-        || https_redirect.is_some()
-        || tls_paths.is_some()
-    {
-        return Err("server options require a Web deployment".into());
-    }
-    if let Some(handler) = handler {
-        if !preloads.is_empty() {
-            return Err("--module for web execution requires a split Servlet deployment".into());
-        }
-        if tls_paths.is_some() {
-            return Err("--tls-cert and --tls-key require a binary Servlet deployment".into());
-        }
-        if https_redirect.is_some() {
-            return Err("--https-redirect-origin requires a binary Servlet deployment".into());
-        }
-        if realm.is_some() {
-            return Err("--realm requires a Servlet deployment".into());
-        }
-        let bytes =
-            unjw::wasm::http_component(&app, &handler).map_err(|error| error.to_string())?;
-        launch_properties(
-            unjw::wasm::uses_vm_launch_properties(&bytes),
-            &mut environment,
-        );
-        return serve_embedded(
-            &bytes,
-            Default::default(),
-            addr.as_deref(),
-            "",
-            None,
-            &directories,
-            &environment,
-            None,
-            None,
-            None,
-            None,
-            open_cache().as_ref(),
-        )
-        .map(|()| ExitCode::SUCCESS);
-    } else if web {
         let bytes = app;
         if let Some(entry) = display {
             if !preloads.is_empty()
@@ -704,6 +642,15 @@ pub fn run_with_launch_path(
         .map(|()| ExitCode::SUCCESS);
     }
 
+    if addr.is_some()
+        || context_path.is_some()
+        || max_locales.is_some()
+        || realm.is_some()
+        || https_redirect.is_some()
+        || tls_paths.is_some()
+    {
+        return Err("server options require a Web deployment".into());
+    }
     if wasmparser::Parser::is_component(&app) {
         if !processes.programs.is_empty() {
             return Err("--allow-process requires an embedded Java archive command".into());

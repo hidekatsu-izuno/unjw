@@ -15,10 +15,14 @@ pub(crate) const LABEL_UI: &str = "javax/swing/plaf/LabelUI";
 pub(crate) const DELEGATES: &str = "Ljava/util/Vector;";
 pub(crate) const CREATE_UIS: &str = "(Ljavax/swing/plaf/ComponentUI;Ljava/util/Vector;Ljavax/swing/JComponent;)Ljavax/swing/plaf/ComponentUI;";
 pub(crate) const UIS_TO_ARRAY: &str = "(Ljava/util/Vector;)[Ljavax/swing/plaf/ComponentUI;";
-pub(crate) const MULTI_COMPONENTS: [(&str, &str); 16] = [
+pub(crate) const MULTI_COMPONENTS: [(&str, &str); 17] = [
     (
         super::split::PANE,
         "javax/swing/plaf/multi/MultiSplitPaneUI",
+    ),
+    (
+        super::tabbed::PANE,
+        "javax/swing/plaf/multi/MultiTabbedPaneUI",
     ),
     (super::combo::BOX, "javax/swing/plaf/multi/MultiComboBoxUI"),
     (super::jlist::WIDGET, "javax/swing/plaf/multi/MultiListUI"),
@@ -112,7 +116,7 @@ pub(crate) const GET_DEFAULTS: &str = "()Ljavax/swing/UIDefaults;";
 pub(crate) const GET_LAF: &str = "()Ljavax/swing/LookAndFeel;";
 pub(crate) const SET_LAF: &str = "(Ljavax/swing/LookAndFeel;)V";
 pub(crate) const GET_TEXT: &str = "()Ljava/lang/String;";
-pub(crate) const UI_CLASSES: [(&str, &str, &str); 26] = [
+pub(crate) const UI_CLASSES: [(&str, &str, &str); 27] = [
     (
         "ButtonUI",
         "javax/swing/plaf/metal/MetalButtonUI",
@@ -229,6 +233,7 @@ pub(crate) const UI_CLASSES: [(&str, &str, &str); 26] = [
         "javax/swing/plaf/synth/SynthSeparatorUI",
     ),
     ("ListUI", super::jlist::BASIC, super::jlist::SYNTH),
+    ("TabbedPaneUI", super::tabbed::METAL, super::tabbed::SYNTH),
     ("ComboBoxUI", super::combo::METAL, super::combo::SYNTH),
     ("SplitPaneUI", super::split::METAL, super::split::SYNTH),
 ];
@@ -244,6 +249,8 @@ pub(crate) fn ui_parent(name: &str) -> Option<&'static str> {
         }
         super::split::BASIC => super::split::UI,
         super::split::METAL | super::split::SYNTH => super::split::BASIC,
+        super::tabbed::BASIC => super::tabbed::UI,
+        super::tabbed::METAL | super::tabbed::SYNTH => super::tabbed::BASIC,
         super::combo::BASIC => super::combo::UI,
         super::combo::METAL | super::combo::SYNTH => super::combo::BASIC,
         super::jlist::BASIC => super::jlist::TYPE_UI,
@@ -515,7 +522,15 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 super::split::declare_ui(f, name);
             }
             if name == super::combo::BASIC {
-                f.declare_field(PRIVATE, "popupVisible", "Z");
+                f.declare_field(PROTECTED, "comboBox", super::combo::BOX_TYPE);
+                f.declare_field(PROTECTED, "popup", super::combo::POPUP_TYPE);
+                f.declare_field(PROTECTED, "listBox", super::jlist::LTYPE);
+                f.declare_method(PROTECTED | NATIVE, "createPopup", super::combo::READ_POPUP);
+                for &(k, d) in COMPONENT_METHODS {
+                    if k.starts_with("getAccessibleChild") {
+                        f.declare_method(a, k, d);
+                    }
+                }
                 for &(k, d) in delegate_methods(super::combo::UI).unwrap() {
                     f.declare_method(a, k, d);
                 }

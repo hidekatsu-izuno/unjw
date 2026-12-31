@@ -208,3 +208,194 @@ mod tests {
         assert_eq!(m.log, [2, -2, 1, 0, -1, 0]);
     }
 }
+
+/// The accessible selection represents one item, even when the editor
+/// contains a value which does not occur in the model.
+#[derive(Clone, Copy)]
+#[repr(i32)]
+pub enum AccessibleRequest {
+    Count,
+    IsSelected,
+    Add,
+    Remove,
+    Clear,
+    SelectAll,
+    Toggle,
+}
+
+impl AccessibleRequest {
+    pub const METHODS: [(&str, Self); 7] = [
+        ("getAccessibleSelectionCount", Self::Count),
+        ("isAccessibleChildSelected", Self::IsSelected),
+        ("addAccessibleSelection", Self::Add),
+        ("removeAccessibleSelection", Self::Remove),
+        ("clearAccessibleSelection", Self::Clear),
+        ("selectAllAccessibleSelection", Self::SelectAll),
+        ("doAccessibleAction", Self::Toggle),
+    ];
+}
+
+pub trait AccessibleCombo {
+    type Error;
+    fn has_value(&mut self) -> Result<bool, Self::Error>;
+    fn index(&mut self) -> Result<i32, Self::Error>;
+    fn set_index(&mut self, index: i32) -> Result<(), Self::Error>;
+    fn popup_visible(&mut self) -> Result<bool, Self::Error>;
+    fn set_visible(&mut self, visible: bool) -> Result<(), Self::Error>;
+
+    fn request(&mut self, request: AccessibleRequest, i: i32) -> Result<bool, Self::Error> {
+        use AccessibleRequest::*;
+        match request {
+            Count => return self.has_value(),
+            IsSelected => return Ok(self.index()? == i),
+            Add => {
+                // Both changes fire callbacks, even for a repeated selection.
+                self.set_index(-1)?;
+                self.set_index(i)?;
+            }
+            Remove if self.index()? == i => self.set_index(-1)?,
+            Clear => self.set_index(-1)?,
+            Toggle if i == 0 => {
+                let show = !self.popup_visible()?;
+                self.set_visible(show)?;
+                return Ok(true);
+            }
+            Remove | SelectAll | Toggle => {}
+        }
+        Ok(false)
+    }
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::{AccessibleCombo, AccessibleRequest::*};
+
+    #[derive(Default)]
+    struct BoxState {
+        changes: Vec<i32>,
+        visible: bool,
+    }
+    impl AccessibleCombo for BoxState {
+        type Error = ();
+        fn has_value(&mut self) -> Result<bool, ()> {
+            Ok(self.index()? != -1)
+        }
+        fn index(&mut self) -> Result<i32, ()> {
+            Ok(self.changes.last().copied().unwrap_or(0))
+        }
+        fn set_index(&mut self, index: i32) -> Result<(), ()> {
+            self.changes.push(index);
+            Ok(())
+        }
+        fn popup_visible(&mut self) -> Result<bool, ()> {
+            Ok(self.visible)
+        }
+        fn set_visible(&mut self, visible: bool) -> Result<(), ()> {
+            self.visible = visible;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn accessible_combo_clears_before_selection_and_toggles_only_action_zero() {
+        let mut b = BoxState::default();
+        b.request(Add, 0).unwrap();
+        b.request(Remove, 1).unwrap();
+        assert_eq!(b.changes, [-1, 0]);
+        assert!(b.request(Count, 0).unwrap());
+        b.request(Remove, 0).unwrap();
+        b.request(SelectAll, 0).unwrap();
+        assert!(!b.request(Count, 0).unwrap());
+        assert!(!b.request(Toggle, -1).unwrap());
+        assert!(b.request(Toggle, 0).unwrap());
+        assert!(b.visible);
+    }
+}
+
+/// Closing the popup can notify application listeners synchronously. Commit
+/// the highlighted row only if it still represents the item seen on release.
+pub trait PopupSelection {
+    type Item: Copy;
+    type Error;
+    fn highlighted(&mut self) -> Result<i32, Self::Error>;
+    fn highlighted_value(&mut self) -> Result<Self::Item, Self::Error>;
+    fn hide(&mut self) -> Result<(), Self::Error>;
+    fn count(&mut self) -> Result<i32, Self::Error>;
+    fn matches(&mut self, index: i32, value: Self::Item) -> Result<bool, Self::Error>;
+    fn current(&mut self) -> Result<i32, Self::Error>;
+    fn configure_editor(&mut self, value: Self::Item) -> Result<(), Self::Error>;
+    fn select(&mut self, index: i32) -> Result<(), Self::Error>;
+
+    fn finish(&mut self, commit: bool) -> Result<(), Self::Error> {
+        let index = self.highlighted()?;
+        let value = self.highlighted_value()?;
+        self.hide()?;
+        if !commit || index >= self.count()? || (index >= 0 && !self.matches(index, value)?) {
+            return Ok(());
+        }
+        if self.current()? == index {
+            self.configure_editor(value)?;
+        }
+        self.select(index)
+    }
+}
+
+#[cfg(test)]
+mod popup_tests {
+    use super::PopupSelection;
+
+    struct Popup {
+        value: i32,
+        replacement: Option<i32>,
+        events: Vec<&'static str>,
+    }
+
+    impl PopupSelection for Popup {
+        type Item = i32;
+        type Error = ();
+        fn highlighted(&mut self) -> Result<i32, ()> {
+            Ok(0)
+        }
+        fn highlighted_value(&mut self) -> Result<i32, ()> {
+            Ok(self.value)
+        }
+        fn hide(&mut self) -> Result<(), ()> {
+            self.events.push("hide");
+            if let Some(item) = self.replacement {
+                self.value = item;
+            }
+            Ok(())
+        }
+        fn count(&mut self) -> Result<i32, ()> {
+            Ok(1)
+        }
+        fn matches(&mut self, _: i32, value: i32) -> Result<bool, ()> {
+            Ok(self.value == value)
+        }
+        fn current(&mut self) -> Result<i32, ()> {
+            Ok(0)
+        }
+        fn configure_editor(&mut self, _: i32) -> Result<(), ()> {
+            self.events.push("edit");
+            Ok(())
+        }
+        fn select(&mut self, _: i32) -> Result<(), ()> {
+            self.events.push("select");
+            Ok(())
+        }
+    }
+    #[test]
+    fn popup_checks_row_again_after_hiding() {
+        let mut popup = Popup {
+            value: 1,
+            replacement: Some(2),
+            events: vec![],
+        };
+        popup.finish(true).unwrap();
+        assert_eq!(popup.events, ["hide"]);
+        popup.finish(true).unwrap();
+        assert_eq!(popup.events, ["hide", "hide", "edit", "select"]);
+        popup.finish(false).unwrap();
+        assert_eq!(popup.events.last(), Some(&"hide"));
+    }
+}

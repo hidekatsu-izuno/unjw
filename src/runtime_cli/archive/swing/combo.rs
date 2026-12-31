@@ -201,3 +201,150 @@ pub(super) fn key<T: 'static>(
     )?;
     Ok(found.map_or(-1, |i| i as i32))
 }
+
+use unjw_swing::choice::combo::{AccessibleCombo, AccessibleRequest};
+struct Access<'a, T: 'static> {
+    c: Caller<'a, T>,
+    target: Object,
+    item: TypedFunc<Object, Object>,
+    index: TypedFunc<Object, i32>,
+    select: TypedFunc<(Object, i32), ()>,
+    visible: TypedFunc<Object, i32>,
+    show: TypedFunc<(Object, i32), ()>,
+}
+impl<T: 'static> AccessibleCombo for Access<'_, T> {
+    type Error = wasmtime::Error;
+    fn has_value(&mut self) -> Result<bool> {
+        Ok(self.item.call(&mut self.c, self.target)?.is_some())
+    }
+    fn index(&mut self) -> Result<i32> {
+        self.index.call(&mut self.c, self.target)
+    }
+    fn set_index(&mut self, index: i32) -> Result<()> {
+        self.select.call(&mut self.c, (self.target, index))
+    }
+    fn popup_visible(&mut self) -> Result<bool> {
+        Ok(self.visible.call(&mut self.c, self.target)? != 0)
+    }
+    fn set_visible(&mut self, visible: bool) -> Result<()> {
+        self.show
+            .call(&mut self.c, (self.target, i32::from(visible)))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn access<T: 'static>(
+    c: Caller<'_, T>,
+    target: Object,
+    op: i32,
+    index: i32,
+    item: Option<Func>,
+    current: Option<Func>,
+    select: Option<Func>,
+    visible: Option<Func>,
+    show: Option<Func>,
+) -> Result<i32> {
+    let callback = |f: Option<Func>| {
+        f.ok_or_else(|| wasmtime::Error::msg("missing combo accessibility callback"))
+    };
+    let request = AccessibleRequest::METHODS
+        .iter()
+        .find(|(_, r)| *r as i32 == op)
+        .ok_or_else(|| wasmtime::Error::msg("unknown combo accessibility operation"))?
+        .1;
+    let mut host = Access {
+        target,
+        item: callback(item)?.typed(&c)?,
+        index: callback(current)?.typed(&c)?,
+        select: callback(select)?.typed(&c)?,
+        visible: callback(visible)?.typed(&c)?,
+        show: callback(show)?.typed(&c)?,
+        c,
+    };
+    Ok(i32::from(host.request(request, index)?))
+}
+
+use unjw_swing::choice::combo::PopupSelection;
+struct Popup<'a, T: 'static> {
+    c: Caller<'a, T>,
+    target: Object,
+    list: Object,
+    index: TypedFunc<Object, i32>,
+    value: TypedFunc<Object, Object>,
+    show: TypedFunc<(Object, i32), ()>,
+    count: TypedFunc<Object, i32>,
+    at: TypedFunc<(Object, i32), Object>,
+    equal: TypedFunc<(Object, Object), i32>,
+    current: TypedFunc<Object, i32>,
+    editor: TypedFunc<Object, Object>,
+    edit: TypedFunc<(Object, Object), ()>,
+    select: TypedFunc<(Object, i32), ()>,
+}
+impl<T: 'static> PopupSelection for Popup<'_, T> {
+    type Item = Object;
+    type Error = wasmtime::Error;
+    fn highlighted(&mut self) -> Result<i32> {
+        self.index.call(&mut self.c, self.list)
+    }
+    fn highlighted_value(&mut self) -> Result<Object> {
+        self.value.call(&mut self.c, self.list)
+    }
+    fn hide(&mut self) -> Result<()> {
+        self.show.call(&mut self.c, (self.target, 0))
+    }
+    fn count(&mut self) -> Result<i32> {
+        self.count.call(&mut self.c, self.target)
+    }
+    fn matches(&mut self, i: i32, value: Object) -> Result<bool> {
+        let item = self.at.call(&mut self.c, (self.target, i))?;
+        Ok(self.equal.call(&mut self.c, (item, value))? != 0)
+    }
+    fn current(&mut self) -> Result<i32> {
+        self.current.call(&mut self.c, self.target)
+    }
+    fn configure_editor(&mut self, value: Object) -> Result<()> {
+        let editor = self.editor.call(&mut self.c, self.target)?;
+        if editor.is_some() {
+            self.edit.call(&mut self.c, (editor, value))?;
+        }
+        Ok(())
+    }
+    fn select(&mut self, i: i32) -> Result<()> {
+        self.select.call(&mut self.c, (self.target, i))
+    }
+}
+#[allow(clippy::too_many_arguments)]
+pub(super) fn finish<T: 'static>(
+    c: Caller<'_, T>,
+    target: Object,
+    list: Object,
+    commit: i32,
+    index: Option<Func>,
+    value: Option<Func>,
+    show: Option<Func>,
+    count: Option<Func>,
+    at: Option<Func>,
+    equal: Option<Func>,
+    current: Option<Func>,
+    editor: Option<Func>,
+    edit: Option<Func>,
+    select: Option<Func>,
+) -> Result<()> {
+    let cb = |f: Option<Func>| f.ok_or_else(|| wasmtime::Error::msg("missing popup callback"));
+    let mut popup = Popup {
+        target,
+        list,
+        index: cb(index)?.typed(&c)?,
+        value: cb(value)?.typed(&c)?,
+        show: cb(show)?.typed(&c)?,
+        count: cb(count)?.typed(&c)?,
+        at: cb(at)?.typed(&c)?,
+        equal: cb(equal)?.typed(&c)?,
+        current: cb(current)?.typed(&c)?,
+        editor: cb(editor)?.typed(&c)?,
+        edit: cb(edit)?.typed(&c)?,
+        select: cb(select)?.typed(&c)?,
+        c,
+    };
+    popup.finish(commit != 0)
+}

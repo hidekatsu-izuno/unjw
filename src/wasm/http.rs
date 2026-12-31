@@ -1,4 +1,4 @@
-//! The WASI HTTP 0.2 ingress adapter for Java HTTP status handlers.
+//! WASI HTTP 0.2 adapters for Servlet deployments.
 
 mod binary;
 mod fields;
@@ -116,14 +116,6 @@ pub fn link_servlet_runtime(bytes: &[u8]) -> Result<Cow<'_, [u8]>> {
     Ok(Cow::Owned(linked))
 }
 
-/// Adapts a Java component's `s32 -> s32` status function to WASI HTTP 0.2.
-///
-/// The input is the request method discriminator. The output is the final
-/// HTTP status code. This adapter sends an empty response body.
-pub fn http_component(app: &[u8], export: &str) -> Result<Vec<u8>> {
-    compose_http(app, [(STATUS, export)], Handler::Status)
-}
-
 fn compose_servlet(app: &[u8], entry: &str, host_runtime: bool) -> Result<Vec<u8>> {
     let functions = [
         (STATUS, "handle"),
@@ -135,48 +127,18 @@ fn compose_servlet(app: &[u8], entry: &str, host_runtime: bool) -> Result<Vec<u8
         (SERVLET_START, "start"),
         (SERVLET_STOP, "stop"),
         (SERVLET_EXPIRE, "expiresessions"),
-    ]
-    .map(|(import, method)| (import, format!("{entry}-{method}")));
-    compose_http(
-        app,
-        functions
-            .iter()
-            .map(|(import, export)| (*import, export.as_str())),
-        Handler::Servlet { host_runtime },
-    )
-}
-
-#[derive(Clone, Copy)]
-enum Handler {
-    Status,
-    Servlet { host_runtime: bool },
-}
-
-fn compose_http<'a>(
-    app: &[u8],
-    functions: impl IntoIterator<Item = (&'a str, &'a str)>,
-    handler: Handler,
-) -> Result<Vec<u8>> {
-    let with_servlet = matches!(handler, Handler::Servlet { .. });
+    ];
     let mut validator = super::component_validator();
     let app = Component::from_bytes(&mut validator, "java-application", app).map_err(http_error)?;
-    let adapter = if with_servlet {
-        static SERVLET_HANDLER: OnceLock<Result<Vec<u8>>> = OnceLock::new();
-        Cow::Borrowed(
-            SERVLET_HANDLER
-                .get_or_init(|| adapter(true))
-                .as_ref()
-                .map_err(Clone::clone)?
-                .as_slice(),
-        )
-    } else {
-        Cow::Owned(adapter(false)?)
-    };
+    static SERVLET_HANDLER: OnceLock<Result<Vec<u8>>> = OnceLock::new();
+    let adapter = SERVLET_HANDLER.get_or_init(servlet_adapter);
+    let adapter = adapter.as_ref().map_err(Clone::clone)?.as_slice();
     let adapter =
         Component::from_bytes(&mut validator, "wasi-http-adapter", adapter).map_err(http_error)?;
     let mut pairs = Vec::new();
-    for (name, export) in functions {
-        let (function, kind, _) = app.export_by_name(export).ok_or_else(|| {
+    for (name, method) in functions {
+        let export = format!("{entry}-{method}");
+        let (function, kind, _) = app.export_by_name(&export).ok_or_else(|| {
             CompileError::Input(format!("the Java component has no export named {export}"))
         })?;
         if kind != ComponentExternalKind::Func {
@@ -194,30 +156,26 @@ fn compose_http<'a>(
     let bridge = graph.add_component(adapter).map_err(http_error)?;
     let java = graph.instantiate(java).map_err(http_error)?;
     let bridge = graph.instantiate(bridge).map_err(http_error)?;
-    if let Handler::Servlet { host_runtime } = handler {
-        if !host_runtime {
-            let runtime = Component::from_bytes(
-                &mut validator,
-                "unjw-servlet-runtime",
-                servlet::runtime::component()?,
-            )
-            .map_err(http_error)?;
-            let runtime = graph.add_component(runtime).map_err(http_error)?;
-            let runtime = graph.instantiate(runtime).map_err(http_error)?;
-            connect_exports(&mut graph, runtime, java, servlet::runtime::EXPORTS)?;
-        }
-        let transport = ServletTransport::add(&mut graph, &mut validator)?;
-        transport.connect(&mut graph, java, bridge)?;
+    if !host_runtime {
+        let runtime = Component::from_bytes(
+            &mut validator,
+            "unjw-servlet-runtime",
+            servlet::runtime::component()?,
+        )
+        .map_err(http_error)?;
+        let runtime = graph.add_component(runtime).map_err(http_error)?;
+        let runtime = graph.instantiate(runtime).map_err(http_error)?;
+        connect_exports(&mut graph, runtime, java, servlet::runtime::EXPORTS)?;
     }
+    let transport = ServletTransport::add(&mut graph, &mut validator)?;
+    transport.connect(&mut graph, java, bridge)?;
     for (function, import) in pairs {
         graph
             .connect(java, Some(function), bridge, import)
             .map_err(http_error)?;
     }
     let mut bytes = super::component::encode_graph(&graph, bridge).map_err(http_error)?;
-    if with_servlet {
-        mark_servlet_deployment(&mut bytes, &[]);
-    }
+    mark_servlet_deployment(&mut bytes, &[]);
     Ok(bytes)
 }
 
@@ -297,7 +255,7 @@ fn mark_servlet_deployment(bytes: &mut Vec<u8>, deployment: &[u8]) {
     .append_to_component(bytes);
 }
 
-fn adapter(with_servlet: bool) -> Result<Vec<u8>> {
+fn servlet_adapter() -> Result<Vec<u8>> {
     let mut resolve = Resolve::default();
     resolve
         .push_str("wasi-io.wit", include_str!("http/io.wit"))
@@ -309,14 +267,7 @@ fn adapter(with_servlet: bool) -> Result<Vec<u8>> {
         .push_str("bridge.wit", include_str!("http/bridge.wit"))
         .map_err(http_error)?;
     let world = resolve
-        .select_world(
-            &[bridge],
-            Some(if with_servlet {
-                "servlet-handler"
-            } else {
-                "status-handler"
-            }),
-        )
+        .select_world(&[bridge], Some("servlet-handler"))
         .map_err(http_error)?;
     let metadata = wit_component::metadata::encode(
         &resolve,
@@ -353,12 +304,6 @@ fn adapter(with_servlet: bool) -> Result<Vec<u8>> {
     };
 
     let java_status = add("$root", STATUS, vec![WasmType::I32], vec![WasmType::I32])?;
-    let drop_request = add(
-        HTTP_TYPES,
-        "[resource-drop]incoming-request",
-        vec![WasmType::I32],
-        vec![],
-    )?;
     let mut wit_import = |name| {
         let function = &resolve.interfaces[types_interface].functions[name];
         let sig = resolve.wasm_signature(world, AbiVariant::GuestImport, function);
@@ -371,80 +316,49 @@ fn adapter(with_servlet: bool) -> Result<Vec<u8>> {
             "unexpected WASI HTTP 0.2 canonical ABI signature".into(),
         ));
     }
-    let status_response = if with_servlet {
-        None
-    } else {
-        let (fields, _) = wit_import("[constructor]fields")?;
-        let (response, _) = wit_import("[constructor]outgoing-response")?;
-        let (set_status, _) = wit_import("[method]outgoing-response.set-status-code")?;
-        let (send, send_sig) = wit_import("[static]response-outparam.set")?;
-        if send_sig.indirect_params
-            || !send_sig.results.is_empty()
-            || !send_sig.params.starts_with(&[WasmType::I32; 3])
-        {
-            return Err(http_error("unexpected response-outparam.set signature"));
-        }
-        Some((fields, response, set_status, send, send_sig))
+    let (path, _) = wit_import("[method]incoming-request.path-with-query")?;
+    let (authority, _) = wit_import("[method]incoming-request.authority")?;
+    let (scheme, _) = wit_import("[method]incoming-request.scheme")?;
+    let (incoming_headers, _) = wit_import("[method]incoming-request.headers")?;
+    let (entries, _) = wit_import("[method]fields.entries")?;
+    let request_imports = RequestImports {
+        path,
+        authority,
+        scheme,
+        size: add("$root", REQUEST_SIZE, vec![WasmType::I32; 2], vec![])?,
+        byte: add("$root", REQUEST_BYTE, vec![WasmType::I32; 3], vec![])?,
+        scheme_kind: add("$root", REQUEST_SCHEME, vec![WasmType::I32], vec![])?,
     };
+    let headers = HeaderImports {
+        incoming_headers,
+        entries,
+        drop_fields: add(
+            HTTP_TYPES,
+            "[resource-drop]fields",
+            vec![WasmType::I32],
+            vec![],
+        )?,
+        begin: add("$root", REQUEST_HEADER, vec![WasmType::I32; 2], vec![])?,
+        byte: add("$root", REQUEST_HEADER_BYTE, vec![WasmType::I32; 3], vec![])?,
+    };
+    let [arm_request, cleanup_request] = servlet::request::BRIDGE_EXPORTS;
+    let arm_request = add(
+        "$root",
+        arm_request,
+        vec![WasmType::I32],
+        vec![WasmType::I32],
+    )?;
+    let cleanup_request = add("$root", cleanup_request, vec![], vec![])?;
+    let [arm_response, complete_response] = servlet::response::BRIDGE_EXPORTS;
+    let arm_response = add("$root", arm_response, vec![WasmType::I32], vec![])?;
+    let complete_response = add("$root", complete_response, vec![WasmType::I32], vec![])?;
 
-    let servlet = if with_servlet {
-        let (path, _) = wit_import("[method]incoming-request.path-with-query")?;
-        let (authority, _) = wit_import("[method]incoming-request.authority")?;
-        let (scheme, _) = wit_import("[method]incoming-request.scheme")?;
-        let (incoming_headers, _) = wit_import("[method]incoming-request.headers")?;
-        let (entries, _) = wit_import("[method]fields.entries")?;
-        let request = RequestImports {
-            path,
-            authority,
-            scheme,
-            size: add("$root", REQUEST_SIZE, vec![WasmType::I32; 2], vec![])?,
-            byte: add("$root", REQUEST_BYTE, vec![WasmType::I32; 3], vec![])?,
-            scheme_kind: add("$root", REQUEST_SCHEME, vec![WasmType::I32], vec![])?,
-        };
-        let headers = HeaderImports {
-            incoming_headers,
-            entries,
-            drop_fields: add(
-                HTTP_TYPES,
-                "[resource-drop]fields",
-                vec![WasmType::I32],
-                vec![],
-            )?,
-            begin: add("$root", REQUEST_HEADER, vec![WasmType::I32; 2], vec![])?,
-            byte: add("$root", REQUEST_HEADER_BYTE, vec![WasmType::I32; 3], vec![])?,
-        };
-        let [arm_request, cleanup_request] = servlet::request::BRIDGE_EXPORTS;
-        let arm_request = add(
-            "$root",
-            arm_request,
-            vec![WasmType::I32],
-            vec![WasmType::I32],
-        )?;
-        let cleanup_request = add("$root", cleanup_request, vec![], vec![])?;
-        let [arm_response, complete_response] = servlet::response::BRIDGE_EXPORTS;
-        let arm_response = add("$root", arm_response, vec![WasmType::I32], vec![])?;
-        let complete_response = add("$root", complete_response, vec![WasmType::I32], vec![])?;
-        Some((
-            request,
-            headers,
-            arm_request,
-            cleanup_request,
-            arm_response,
-            complete_response,
-        ))
-    } else {
-        None
-    };
-    let lifecycle = if with_servlet {
-        LIFECYCLE
-            .into_iter()
-            .map(|(import, export)| {
-                add("$root", import, vec![], vec![]).map(|function| (function, export))
-            })
-            .collect::<Result<Vec<_>>>()?
-    } else {
-        Vec::new()
-    };
+    let lifecycle = LIFECYCLE
+        .into_iter()
+        .map(|(import, export)| {
+            add("$root", import, vec![], vec![]).map(|function| (function, export))
+        })
+        .collect::<Result<Vec<_>>>()?;
 
     let handle_index = types.len();
     types.ty().function([ValType::I32; 2], []);
@@ -457,13 +371,11 @@ fn adapter(with_servlet: bool) -> Result<Vec<u8>> {
     exports.export(HANDLER, ExportKind::Func, handle_index);
     exports.export("cabi_realloc", ExportKind::Func, realloc_index);
     exports.export("memory", ExportKind::Memory, 0);
-    if !lifecycle.is_empty() {
-        let lifecycle_type = types.len();
-        types.ty().function([], []);
-        for (index, &(_, name)) in lifecycle.iter().enumerate() {
-            functions.function(lifecycle_type);
-            exports.export(name, ExportKind::Func, lifecycle_type + index as u32);
-        }
+    let lifecycle_type = types.len();
+    types.ty().function([], []);
+    for (index, &(_, name)) in lifecycle.iter().enumerate() {
+        functions.function(lifecycle_type);
+        exports.export(name, ExportKind::Func, lifecycle_type + index as u32);
     }
     let mut memories = MemorySection::new();
     memories.memory(MemoryType {
@@ -483,114 +395,57 @@ fn adapter(with_servlet: bool) -> Result<Vec<u8>> {
         &ConstExpr::i32_const(memory::START),
     );
 
-    let mut handle = Function::new_with_locals_types([ValType::I32; 12]);
-    let request = 0;
-    let out = 1;
-    let status = 2;
-    let outgoing = 3;
-    let method_id = 4;
-    if let Some((imports, headers, _, _, _, _)) = &servlet {
-        for (part, getter) in [(0, imports.path), (1, imports.authority)] {
-            memory::reset(&mut handle, ARENA);
-            receive_optional_request_string(&mut handle, imports, getter, part);
-        }
+    // The request and outparam are arguments. Six scratch locals follow the method ID.
+    let mut handle = Function::new_with_locals_types([ValType::I32; 7]);
+    let [request, out, method_id] = [0, 1, 2];
+    for (part, getter) in [(0, request_imports.path), (1, request_imports.authority)] {
         memory::reset(&mut handle, ARENA);
-        receive_scheme(&mut handle, imports);
-        memory::reset(&mut handle, ARENA);
-        memory::emit(
-            &mut handle,
-            &[W::LocalGet(request), W::Call(headers.incoming_headers)],
-        );
-        receive_fields(&mut handle, headers);
+        receive_optional_request_string(&mut handle, &request_imports, getter, part);
     }
     memory::reset(&mut handle, ARENA);
-    for instruction in [
-        W::LocalGet(request),
-        W::I32Const(REQUEST_TEXT_RESULT),
-        W::Call(method),
-        W::I32Const(REQUEST_TEXT_RESULT),
-        W::I32Load8U(MemArg {
-            offset: 0,
-            align: 0,
-            target: wasm_encoder::MemArgTarget::Memory(0),
-            ordering: None,
-        }),
-        W::LocalSet(method_id),
-    ] {
-        handle.instruction(&instruction);
-    }
-    if let Some((imports, _, _, _, _, _)) = &servlet {
-        // The `other(string)` case has a string after the discriminant.
-        memory::emit(
-            &mut handle,
-            &[
-                W::LocalGet(method_id),
-                W::I32Const(9),
-                W::I32Eq,
-                W::If(BlockType::Empty),
-            ],
-        );
-        receive_request_string(&mut handle, imports, 3, 4);
-        handle.instruction(&W::End);
-    }
-    if let Some((_, _, arm_request, cleanup_request, arm_response, complete_response)) = &servlet {
-        memory::emit(
-            &mut handle,
-            &[
-                W::LocalGet(out),
-                W::Call(*arm_response),
-                W::LocalGet(request),
-                W::Call(*arm_request),
-                W::If(BlockType::Result(ValType::I32)),
-                W::I32Const(400),
-                W::Else,
-                W::LocalGet(method_id),
-                W::Call(java_status),
-                W::End,
-                W::Call(*complete_response),
-                W::Call(*cleanup_request),
-            ],
-        );
-    } else if let Some((fields, response, set_status, send, send_sig)) = status_response {
-        memory::emit(
-            &mut handle,
-            &[
-                W::LocalGet(request),
-                W::Call(drop_request),
-                W::LocalGet(method_id),
-                W::Call(java_status),
-                W::LocalTee(status),
-                W::I32Const(200),
-                W::I32LtU,
-                W::LocalGet(status),
-                W::I32Const(599),
-                W::I32GtU,
-                W::I32Or,
-                W::If(BlockType::Empty),
-                W::I32Const(500),
-                W::LocalSet(status),
-                W::End,
-                W::Call(fields),
-                W::Call(response),
-                W::LocalTee(outgoing),
-                W::LocalGet(status),
-                W::Call(set_status),
-                W::Drop,
-                W::LocalGet(out),
-                W::I32Const(0),
-                W::LocalGet(outgoing),
-            ],
-        );
-        for ty in &send_sig.params[3..] {
-            handle.instruction(&match ty {
-                WasmType::I64 | WasmType::PointerOrI64 => W::I64Const(0),
-                WasmType::I32 | WasmType::Pointer | WasmType::Length => W::I32Const(0),
-                _ => return Err(http_error("unexpected WASI HTTP error payload type")),
-            });
-        }
-        handle.instruction(&W::Call(send));
-    }
-    handle.instruction(&W::End);
+    receive_scheme(&mut handle, &request_imports);
+    memory::reset(&mut handle, ARENA);
+    memory::emit(
+        &mut handle,
+        &[W::LocalGet(request), W::Call(headers.incoming_headers)],
+    );
+    receive_fields(&mut handle, &headers);
+    memory::reset(&mut handle, ARENA);
+    memory::emit(
+        &mut handle,
+        &[
+            W::LocalGet(request),
+            W::I32Const(REQUEST_TEXT_RESULT),
+            W::Call(method),
+            W::I32Const(REQUEST_TEXT_RESULT),
+            W::I32Load8U(mem(0, 0)),
+            W::LocalTee(method_id),
+            // The `other(string)` case has a string after the discriminant.
+            W::I32Const(9),
+            W::I32Eq,
+            W::If(BlockType::Empty),
+        ],
+    );
+    receive_request_string(&mut handle, &request_imports, 3, 4);
+    memory::emit(
+        &mut handle,
+        &[
+            W::End,
+            W::LocalGet(out),
+            W::Call(arm_response),
+            W::LocalGet(request),
+            W::Call(arm_request),
+            W::If(BlockType::Result(ValType::I32)),
+            W::I32Const(400),
+            W::Else,
+            W::LocalGet(method_id),
+            W::Call(java_status),
+            W::End,
+            W::Call(complete_response),
+            W::Call(cleanup_request),
+            W::End,
+        ],
+    );
 
     let mut code = CodeSection::new();
     code.function(&handle).function(&memory::realloc(ARENA));
@@ -674,7 +529,7 @@ fn receive_scheme(function: &mut Function, imports: &RequestImports) {
     // The payload of option<scheme> starts with the scheme discriminant. Only
     // the `other` variant carries string data.
     let result = REQUEST_TEXT_RESULT;
-    let kind = 11;
+    let kind = 6;
     memory::emit(
         function,
         &[
@@ -705,9 +560,7 @@ fn receive_request_string(
     offset: u64,
 ) {
     let result = REQUEST_TEXT_RESULT;
-    let pointer = 8;
-    let length = 9;
-    let index = 10;
+    let [pointer, length, index] = [3, 4, 5];
     for instruction in [
         W::I32Const(result),
         W::I32Load(mem(offset, 2)),
@@ -746,7 +599,7 @@ fn receive_request_string(
 
 // Read the owned fields handle from the stack, copy its entries, and release it.
 fn receive_fields(function: &mut Function, imports: &HeaderImports) {
-    let [fields, entry, count, pointer, length, index] = [8, 9, 10, 11, 12, 13];
+    let [fields, entry, count, pointer, length, index] = [3, 4, 5, 6, 7, 8];
     let result = 32;
     memory::emit(
         function,
@@ -839,4 +692,19 @@ fn mem(offset: u64, align: u32) -> MemArg {
 
 fn http_error(error: impl std::fmt::Display) -> CompileError {
     CompileError::Input(format!("WASI HTTP adapter: {error}"))
+}
+
+#[test]
+fn servlet_adapter_exports_http_and_lifecycle() {
+    let bytes = servlet_adapter().unwrap();
+    let mut validator = super::component_validator();
+    let bridge = Component::from_bytes(&mut validator, "servlet", bytes).unwrap();
+    assert!(
+        bridge
+            .export_by_name("wasi:http/incoming-handler@0.2.0")
+            .is_some()
+    );
+    for (_, export) in LIFECYCLE {
+        assert!(bridge.export_by_name(export).is_some(), "missing {export}");
+    }
 }

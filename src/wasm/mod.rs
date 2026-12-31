@@ -52,7 +52,7 @@ pub use bytecode::{
 pub use component::link_components;
 pub use http::{
     BINARY_SERVLET_RUNTIME, binary_servlet_component, binary_servlet_component_core,
-    http_component, is_servlet_component, link_servlet_runtime,
+    is_servlet_component, link_servlet_runtime,
 };
 pub use shared::{is_shared_component, link_shared_components};
 

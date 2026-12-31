@@ -40,7 +40,7 @@ pub(super) fn bind<R: Read + Seek>(
     } else {
         field(
             class,
-            slot(
+            read_slot(
                 l,
                 class,
                 m,

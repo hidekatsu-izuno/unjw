@@ -155,19 +155,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 ("setBoundsForFrame", "(Ljavax/swing/JComponent;IIII)V"),
             ]
         }
-        "plaf/basic/ComboPopup" => &[
-            ("show", "()V"),
-            ("hide", "()V"),
-            ("isVisible", "()Z"),
-            ("getList", "()Ljavax/swing/JList;"),
-            ("getMouseListener", "()Ljava/awt/event/MouseListener;"),
-            (
-                "getMouseMotionListener",
-                "()Ljava/awt/event/MouseMotionListener;",
-            ),
-            ("getKeyListener", "()Ljava/awt/event/KeyListener;"),
-            ("uninstallingUI", "()V"),
-        ],
+        "plaf/basic/ComboPopup" => combo::POPUP_METHODS,
         "ScrollPaneConstants" => {
             for field in [
                 "VIEWPORT",

@@ -3795,6 +3795,14 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingAccessibleButton => "swing-accessible-button" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
+        SwingTabbedEdit => "swing-tabbed-edit" : [EQ, ARRAY_REF, I32, I32, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingTabbedMnemonic => "swing-tabbed-mnemonic" : [ARRAY_REF, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingComboFinish => "swing-combo-finish" : [EQ, EQ, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        #[cfg(feature = "swing")]
+        SwingComboAccessible => "swing-combo-accessible" : [EQ, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
         SwingComboKey => "swing-combo-key" : [EQ, I32, EQ, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
         SwingComboSelection => "swing-combo-selection" : [I32, EQ, EQ, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
@@ -5014,7 +5022,7 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
-        let swing = 169 * usize::from(cfg!(feature = "swing"));
+        let swing = 173 * usize::from(cfg!(feature = "swing"));
         assert_eq!(
             Import::ALL.iter().filter(|i| i.name().starts_with("swing-")).count(),
             swing,

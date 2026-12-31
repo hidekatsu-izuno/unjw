@@ -37,6 +37,7 @@ mod split;
 mod spring;
 mod spring_layout;
 mod style;
+mod tabbed;
 mod tabs;
 mod tree_selection;
 mod viewport;
@@ -164,6 +165,26 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::SwingAccessibleButton.name(),
         component::accessible_button::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComboAccessible.name(),
+        combo::access::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingComboFinish.name(),
+        combo::finish::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTabbedEdit.name(),
+        tabbed::edit::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTabbedMnemonic.name(),
+        tabbed::mnemonic::<T>,
     )?;
     linker.func_wrap(abi::MODULE, Import::SwingComboKey.name(), combo::key::<T>)?;
     linker.func_wrap(

@@ -1,13 +1,8 @@
 package unjw:http-bridge;
 
-world status-handler {
+world servlet-handler {
     import java-status: func(arg0: s32) -> s32;
     import wasi:http/types@0.2.0;
-    export wasi:http/incoming-handler@0.2.0;
-}
-
-world servlet-handler {
-    include status-handler;
     use wasi:http/types@0.2.0.{incoming-request, response-outparam};
     import java-request-size: func(arg0: s32, arg1: s32);
     import java-request-byte: func(arg0: s32, arg1: s32, arg2: s32);
@@ -21,6 +16,7 @@ world servlet-handler {
     import java-servlet-start: func();
     import java-servlet-stop: func();
     import java-servlet-expire: func();
+    export wasi:http/incoming-handler@0.2.0;
     export unjw-servlet-start: func();
     export unjw-servlet-stop: func();
     export unjw-servlet-expire: func();
