@@ -137,8 +137,11 @@ Java applications can use the following operations without a Swing JAR.
   wrap rows or columns, track selection across model changes and expose
   accessible children. Painting the entire list and drag support remain open.
 * `JComboBox` supports model replacement, selection and editing events,
-  key selection and switching between Metal and Nimbus. Popup listeners
-  are tested separately from displaying the popup, which remains open.
+  key selection and switching between Metal and Nimbus. The popup list tracks
+  model and renderer replacement. Tests cover mouse release and uninstall.
+  Screen placement, dragging and autoscroll remain unverified.
+* `JTabbedPane` supports insertion, removal, selection and per-tab properties.
+  Header painting, scroll buttons and accessibility remain open.
 * `JSplitPane` lays out both panes and the divider, applies resize weights
   and paints the Metal border. Divider dragging and one-touch controls
   remain open.
@@ -259,7 +262,11 @@ Java applications can use the following operations without a Swing JAR.
 * Applications can subclass abstract UI delegates including `ComboBoxUI`, `MenuItemUI` and `SpinnerUI`.
 * `UIManager` lists Metal and Nimbus. The [local resource tables](resources/)
   contain English, German, Japanese and simplified Chinese strings from the
-  Basic, Metal and Synth bundles.
+  Basic, Metal and Synth bundles. Tests cover typed defaults, change listeners,
+  lazy and active values, and input maps created from key and action pairs.
+  Application settings take precedence over look and feel defaults. Removing
+  an override exposes the underlying value. Combined key enumeration and
+  application resource bundles remain open.
 * `MultiLookAndFeel` maps 43 UI IDs to 30 delegate classes. Applications
   can register auxiliary delegates for buttons, labels, panels, separators,
   spinners, progress bars, sliders, scroll bars, popup menus and tooltips. The protected delegate vector is live and `getUIs` returns

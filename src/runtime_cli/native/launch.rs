@@ -279,7 +279,8 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
     let mut network = runtime_cli::network::Access::default();
     let mut addr = None;
     let mut context = String::new();
-    let mut max_locales = None;
+    let mut max_accept_languages = None;
+    let mut https_redirect = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some(option) if runtime_cli::is_listen_option(option) => {
@@ -291,8 +292,11 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
             }
             Some("--trace-config-sources") => archive::filesystem::trace_config_sources(true),
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
-            Some("--max-locales") if max_locales.is_none() => {
-                max_locales = Some(runtime_cli::parse_max_locales(args.next())?);
+            Some("--https-redirect-origin") if https_redirect.is_none() => {
+                https_redirect = Some(runtime_cli::parse_https_redirect(args.next())?);
+            }
+            Some("--max-accept-languages") if max_accept_languages.is_none() => {
+                max_accept_languages = Some(runtime_cli::parse_max_accept_languages(args.next())?);
             }
             Some("--context-path") => {
                 context = args
@@ -308,7 +312,7 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
             }
             Some("--help" | "-h") => {
                 println!(
-                    "Usage: <server> [--trace-config-sources] [--ipp-uri URI] [--listen ADDRESS] [--context-path PATH] [--max-locales COUNT]"
+                    "Usage: <server> [--trace-config-sources] [--ipp-uri URI] [--listen ADDRESS] [--context-path PATH] [--max-accept-languages COUNT] [--https-redirect-origin ORIGIN]"
                 );
                 return Ok(ExitCode::SUCCESS);
             }
@@ -321,11 +325,11 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
         Default::default(),
         addr.as_deref(),
         &context,
-        max_locales,
+        max_accept_languages,
         &[],
         &[],
         None,
-        None,
+        https_redirect,
         None,
         None,
         Some(&Cache(app)),

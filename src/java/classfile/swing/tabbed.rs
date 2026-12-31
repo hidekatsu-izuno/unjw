@@ -1,6 +1,9 @@
 //! Tabbed pane entry points. Per-page data belongs to the pane, not its UI.
 use super::*;
 use unjw_swing::choice::tabs::Field;
+pub(crate) const LAYOUT: &str = "javax/swing/plaf/basic/BasicTabbedPaneUI$TabbedPaneLayout";
+pub(crate) const LAYOUT_INIT: &str = "(Ljavax/swing/plaf/basic/BasicTabbedPaneUI;)V";
+pub(crate) const BASIC_TYPE: &str = "Ljavax/swing/plaf/basic/BasicTabbedPaneUI;";
 pub(crate) const PANE: &str = "javax/swing/JTabbedPane";
 pub(crate) const RELAY: &str = "javax/swing/JTabbedPane$ModelListener";
 pub(crate) const UI: &str = "javax/swing/plaf/TabbedPaneUI";
@@ -38,6 +41,30 @@ pub(crate) fn descriptor(field: Field) -> &'static str {
 pub(super) fn declare(f: &mut ClassFile, name: &str) {
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
+    if name == LAYOUT {
+        f.interfaces.push("java/awt/LayoutManager".into());
+        f.declare_field(FINAL, "delegate", BASIC_TYPE);
+        for (k, d) in [
+            ("<init>", LAYOUT_INIT),
+            (
+                "addLayoutComponent",
+                "(Ljava/lang/String;Ljava/awt/Component;)V",
+            ),
+            ("removeLayoutComponent", CHILD),
+            ("layoutContainer", "(Ljava/awt/Container;)V"),
+            (
+                "preferredLayoutSize",
+                "(Ljava/awt/Container;)Ljava/awt/Dimension;",
+            ),
+            (
+                "minimumLayoutSize",
+                "(Ljava/awt/Container;)Ljava/awt/Dimension;",
+            ),
+        ] {
+            f.declare_method(a, k, d);
+        }
+        return;
+    }
     if name == RELAY {
         f.interfaces.extend([
             "javax/swing/event/ChangeListener".into(),

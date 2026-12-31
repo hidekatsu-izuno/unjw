@@ -1,4 +1,7 @@
 use super::*;
+pub(crate) const LAYERS: &str = "javax/swing/MultiUIDefaults";
+pub(crate) const TABLES: &str = "[Ljavax/swing/UIDefaults;";
+pub(crate) const LAYER_CTOR: &str = "([Ljavax/swing/UIDefaults;)V";
 pub(crate) const LAZY: &str = "javax/swing/UIDefaults$LazyValue";
 pub(crate) const ACTIVE: &str = "javax/swing/UIDefaults$ActiveValue";
 pub(crate) const CREATE: &str = "(Ljavax/swing/UIDefaults;)Ljava/lang/Object;";

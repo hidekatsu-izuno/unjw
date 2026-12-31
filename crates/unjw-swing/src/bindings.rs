@@ -436,18 +436,39 @@ impl JComponent {
     }
 }
 
+/// Track pressed key codes per application context. Typed events have no
+/// corresponding release. Auto-repeat presses only register a code once.
+pub fn process_key_state(pressed: &mut Vec<i32>, event_id: i32, code: i32) -> bool {
+    match event_id {
+        400 => true,
+        401 => {
+            if !pressed.contains(&code) {
+                pressed.push(code);
+            }
+            true
+        }
+        402 => {
+            if let Some(i) = pressed.iter().position(|&v| v == code) {
+                pressed.swap_remove(i);
+                true
+            } else {
+                // Windows can deliver Print Screen without a preceding press.
+                code == 154
+            }
+        }
+        _ => false,
+    }
+}
 impl crate::internal::SwingContext {
-    /// Releases without a corresponding press are ignored except Print Screen.
-    /// Auto-repeated presses do not require multiple releases.
     pub fn should_process_key(&self, key: &KeyStroke) -> bool {
-        if key.key_char.is_some() {
-            return true;
-        }
-        if key.on_key_release {
-            return self.pressed_keys.borrow_mut().remove(&key.key_code) || key.key_code == 154;
-        }
-        self.pressed_keys.borrow_mut().insert(key.key_code);
-        true
+        let id = if key.key_char.is_some() {
+            400
+        } else if key.on_key_release {
+            402
+        } else {
+            401
+        };
+        process_key_state(&mut self.pressed_keys.borrow_mut(), id, key.key_code)
     }
 }
 impl crate::dispatch::EventQueue {

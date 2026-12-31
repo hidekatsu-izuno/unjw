@@ -42,7 +42,8 @@ pub(super) fn navigate<T>(
         return done(abi::DONE, current);
     }
     let thai =
-        matches!(kind, abi::WORD | abi::LINE) && locale::language(&mut caller, &locale)? == "th";
+        matches!(kind, abi::WORD | abi::LINE) && locale::language(&mut caller, &locale)? == "th"
+            && super::dictionary::available();
     let text = units(&mut caller, &chars)?;
     let width = i32::try_from(text.len())?;
     let grow = || {

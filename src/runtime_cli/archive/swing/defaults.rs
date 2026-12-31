@@ -77,3 +77,45 @@ pub(super) fn get<T: 'static>(
         host.get.call(&mut host.c, (table, None))
     }
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn lookup<T: 'static>(
+    mut c: Caller<'_, T>,
+    owner: Object,
+    tables: Rooted<ArrayRef>,
+    key: Object,
+    locale: Object,
+    op: i32,
+    base: Option<Func>,
+    lookup: Option<Func>,
+) -> Result<Object> {
+    use super::super::object::RootedGcExt;
+    let callback =
+        |f: Option<Func>| f.ok_or_else(|| wasmtime::Error::msg("missing defaults layer callback"));
+    let callbacks = [callback(base)?, callback(lookup)?];
+    let count = tables.len(&c)? as usize;
+    unjw_swing::defaults::runtime::layered(count, op == 2, |i| {
+        let target = if i == 0 {
+            owner
+        } else {
+            let value = tables.get(&mut c, (i - 1) as u32)?;
+            let Some(v) = value.anyref().flatten() else {
+                return Ok(None);
+            };
+            v.rooted_eqref(&mut c)?
+        };
+        let f = callbacks[usize::from(i != 0)];
+        match op {
+            1 => f
+                .typed::<(Object, Object, Object), Object>(&c)?
+                .call(&mut c, (target, key, locale)),
+            3 => {
+                f.typed::<Object, ()>(&c)?.call(&mut c, target)?;
+                Ok(None)
+            }
+            _ => f
+                .typed::<(Object, Object), Object>(&c)?
+                .call(&mut c, (target, key)),
+        }
+    })
+}

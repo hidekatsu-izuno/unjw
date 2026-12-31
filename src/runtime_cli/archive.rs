@@ -74,7 +74,7 @@ mod jndiname;
 mod socket_permission;
 mod references;
 mod regex;
-mod release_data;
+pub(super) mod release_data;
 
 pub(in crate::runtime_cli::archive) type Handle = wasmtime::Rooted<wasmtime::ExternRef>;
 pub(in crate::runtime_cli::archive) type Object = wasmtime::Rooted<wasmtime::StructRef>;

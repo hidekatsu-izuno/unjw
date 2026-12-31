@@ -4,6 +4,7 @@ mod boot;
 mod boot_members;
 mod class_index;
 mod class_path;
+mod locales;
 mod modules;
 mod signatures;
 pub(crate) mod session_store;
@@ -14,6 +15,8 @@ pub use boot::{BOOT_PROPERTIES, boot_arguments, boot_launch};
 #[doc(hidden)]
 pub use boot_members::BootMemberOrder;
 pub use class_index::ClassIndex;
+pub use locales::LocaleSelection;
+pub(crate) use locales::BundleFilter;
 pub use modules::{ModuleOptions, ModulePathJar};
 pub use version::UnsupportedVersion;
 
@@ -84,7 +87,7 @@ pub enum Scope {
     WebRoot,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Entry {
     /// The effective path relative to this classpath entry.
     pub name: String,
@@ -113,9 +116,9 @@ pub struct Unit {
 
 /// Immutable class-path view for one Java release. Distinct loader URLs
 /// may point to the same JAR without sharing loader identity or position.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct UnitIndex {
-    boot_members: boot_members::Overrides,
+    boot_members: Arc<boot_members::Overrides>,
     pub entries: Vec<Entry>,
     // Physical version paths are addressable resources, never extra class definitions.
     version_resources: Vec<Entry>,
@@ -275,6 +278,7 @@ pub struct BinaryArchive<R> {
     // Edges between embedded roots, separate from the flattened system path.
     pub(crate) manifest_links: BTreeMap<String, Vec<String>>,
     automatic_module_name: Option<String>,
+    pub(crate) bundles: BundleFilter,
     outer_resources: Vec<Entry>,
     // Key by physical index. Duplicate member names and launcher aliases
     // must never substitute a different dependency's contents.
@@ -366,6 +370,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
             session_store: None,
             rest_providers: None,
             cdi_xml_alternatives: false,
+            bundles: BundleFilter::default(),
             module_options: ModuleOptions::default(),
         })
     }
@@ -644,6 +649,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
             session_store: None,
             rest_providers: None,
             cdi_xml_alternatives: false,
+            bundles: BundleFilter::default(),
             module_options: ModuleOptions::default(),
         };
         archive.apply_class_path_options(ModuleOptions::default());
@@ -740,6 +746,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
             .as_ref()
             .expect("root archive")
             .file_names()
+            .filter(|name| !name.as_ref().is_ok_and(|path| self.bundles.excludes(path)))
             .map(|name| name.context("reading an archive member name"))
     }
 
@@ -962,7 +969,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
         &mut self,
         entry: ResourceEntry,
     ) -> Result<Option<(Bytes, bool, String)>> {
-        if entry.library.is_some() || entry.directory_alias {
+        if entry.library.is_some() || entry.directory_alias || self.bundles.active() {
             return Ok(None);
         }
         let Some(bytes) = self.root_libraries.get(&entry.index).cloned() else {
@@ -1003,7 +1010,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
                 .context("resource outside Boot directory")?
                 .to_owned();
         }
-        let bytes = resource_bytes(&member, bytes)?;
+        let bytes = resource_bytes(&member, bytes, &self.bundles)?;
         if crate::wasm::split::enabled()
             && let Some(library) = entry.library
         {
@@ -1098,7 +1105,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
                 && jar.has_duplicate_names()
             {
                 let mut selected = selected_classes(jar)?;
-                for (&slot, member) in &self.units[index + 1].boot_members {
+                for (&slot, member) in self.units[index + 1].boot_members.iter() {
                     if selected.remove(&jar.by_index_data(slot)?.central_header_start()) {
                         selected.insert(member.central_header_start());
                     }
@@ -1230,7 +1237,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
         // Pack each view immediately so the root and all generated directory
         // ZIPs never have to coexist in memory.
         let key = pack
-            .root_jar(&mut self.root)
+            .root_jar(&mut self.root, &self.bundles)
             .context("building the root JAR resource view")?;
         let mut archives = vec![(None, key)];
         for unit in &self.units {
@@ -1275,7 +1282,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
                     // Class and nested ZIP spans must remain addressable by
                     // the resource packer. Each entry is virtualized once.
                     classes.start_file(name, options)?;
-                    classes.write_all(&resource_bytes(name, data)?)?;
+                    classes.write_all(&resource_bytes(name, data, &self.bundles)?)?;
                 }
             }
             archives.push((
@@ -1287,7 +1294,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
             if let Dependency::Jar(jar) = dependency {
                 let name = self.units[index + 1].path.clone();
                 let bytes = jar.clone().into_inner().into_inner();
-                archives.push((Some(name), pack.dependency_jar(&bytes)?));
+                archives.push((Some(name), pack.dependency_jar(&bytes, &self.bundles)?));
             }
         }
         Ok(archives)
@@ -1763,12 +1770,12 @@ fn read_raw_resource<R: Read + Seek>(
     Ok((bytes, stored, name))
 }
 
-pub(crate) fn resource_bytes(name: &str, bytes: Vec<u8>) -> Result<Vec<u8>> {
+pub(crate) fn resource_bytes(name: &str, bytes: Vec<u8>, bundles: &BundleFilter) -> Result<Vec<u8>> {
     if name.ends_with(".class") {
         super::classfile::bound_declaration_stub(&bytes)
             .with_context(|| format!("building a virtual class for {name}"))
     } else if crate::wasm::archive_runtime::resources::is_archive(name, &bytes) {
-        crate::wasm::archive_runtime::resources::virtualize(name, bytes)
+        crate::wasm::archive_runtime::resources::virtualize(name, bytes, bundles)
     } else {
         Ok(bytes)
     }

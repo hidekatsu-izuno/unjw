@@ -11,7 +11,7 @@ use super::{
     read_locale, region_override, unicode_value, units,
 };
 
-const ARCHIVE: &[u8] = include_bytes!("../../../runtime_data/currency.zip");
+const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/currency.zip"));
 static TEXT: [OnceLock<String>; 5] = [const { OnceLock::new() }; 5];
 static TABLES: [OnceLock<Table>; 5] = [const { OnceLock::new() }; 5];
 

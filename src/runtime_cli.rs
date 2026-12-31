@@ -7,6 +7,9 @@ pub(crate) mod project;
 #[cfg(not(feature = "compiler"))]
 use native::launch as aot_cache;
 mod archive;
+mod locale_data;
+#[cfg(feature = "compiler")]
+pub(crate) use locale_data::embed_locales;
 mod binary_servlet;
 #[cfg(feature = "compiler")]
 pub(super) mod browser;
@@ -136,7 +139,7 @@ pub fn run_with_launch_path(
     let mut realm = None;
     let mut context_path = None;
     let mut https_redirect = None;
-    let mut max_locales = None;
+    let mut max_accept_languages = None;
     let mut max_cpus = None;
     let mut tls_cert = None;
     let mut tls_key = None;
@@ -328,21 +331,14 @@ pub fn run_with_launch_path(
                         .ok_or("--max-cpus requires a positive integer")?,
                 );
             }
-            Some("--max-locales") if max_locales.is_none() => {
-                max_locales = Some(parse_max_locales(args.next())?);
+            Some("--max-accept-languages") if max_accept_languages.is_none() => {
+                max_accept_languages = Some(parse_max_accept_languages(args.next())?);
             }
             Some("--realm") if realm.is_none() => {
                 realm = Some(PathBuf::from(args.next().ok_or("--realm requires a path")?));
             }
             Some("--https-redirect-origin") if https_redirect.is_none() => {
-                let origin = args
-                    .next()
-                    .and_then(|origin| origin.into_string().ok())
-                    .ok_or("--https-redirect-origin requires an HTTPS origin")?;
-                https_redirect = Some(
-                    servlet_transport::HttpsRedirect::parse(&origin)
-                        .map_err(|error| format!("{error:#}"))?,
-                );
+                https_redirect = Some(parse_https_redirect(args.next())?);
             }
             Some("--tls-cert") if tls_cert.is_none() => {
                 tls_cert = Some(PathBuf::from(
@@ -552,6 +548,7 @@ pub fn run_with_launch_path(
         Some(bytes) => bytes,
         None => read(&module)?,
     };
+    locale_data::install(&app).map_err(|e| format!("{}: {e:#}", module.display()))?;
     let desktop = unjw::wasm::archive_runtime::DESKTOP_SECTION;
     if memchr::memmem::find(&app, desktop.as_bytes()).is_some()
         && binary_servlet::section(&app, desktop).is_some()
@@ -572,7 +569,7 @@ pub fn run_with_launch_path(
         let bytes = app;
         if let Some(entry) = display {
             if !preloads.is_empty()
-                || max_locales.is_some()
+                || max_accept_languages.is_some()
                 || context_path.is_some()
                 || tls_paths.is_some()
                 || https_redirect.is_some()
@@ -610,8 +607,8 @@ pub fn run_with_launch_path(
             &mut environment,
         );
         let binary = core.is_some() || binary_servlet::routes(&bytes).is_some();
-        if !binary && max_locales.is_some() {
-            return Err("--max-locales requires a binary Servlet deployment".into());
+        if !binary && max_accept_languages.is_some() {
+            return Err("--max-accept-languages requires a binary Servlet deployment".into());
         }
         if !binary && context_path.is_some() {
             return Err("--context-path requires a binary Servlet deployment".into());
@@ -630,7 +627,7 @@ pub fn run_with_launch_path(
             libraries,
             addr.as_deref(),
             context_path.as_deref().unwrap_or_default(),
-            max_locales,
+            max_accept_languages,
             &directories,
             &environment,
             realm.as_deref(),
@@ -644,7 +641,7 @@ pub fn run_with_launch_path(
 
     if addr.is_some()
         || context_path.is_some()
-        || max_locales.is_some()
+        || max_accept_languages.is_some()
         || realm.is_some()
         || https_redirect.is_some()
         || tls_paths.is_some()
@@ -825,11 +822,21 @@ fn parse_listen(
     Ok(())
 }
 
-fn parse_max_locales(value: Option<std::ffi::OsString>) -> Result<i32, String> {
+fn parse_https_redirect(
+    value: Option<std::ffi::OsString>,
+) -> Result<servlet_transport::HttpsRedirect, String> {
+    let origin = value
+        .as_deref()
+        .and_then(OsStr::to_str)
+        .ok_or("--https-redirect-origin requires an HTTPS origin or an empty string")?;
+    servlet_transport::HttpsRedirect::parse(origin).map_err(|error| format!("{error:#}"))
+}
+
+fn parse_max_accept_languages(value: Option<std::ffi::OsString>) -> Result<i32, String> {
     value
         .and_then(|count| count.into_string().ok()?.parse::<i32>().ok())
         .filter(|&count| count >= -1)
-        .ok_or_else(|| "--max-locales requires a non-negative integer or -1".into())
+        .ok_or_else(|| "--max-accept-languages requires a non-negative integer or -1".into())
 }
 
 fn serve_embedded(
@@ -837,7 +844,7 @@ fn serve_embedded(
     libraries: split::Libraries,
     addr: Option<&OsStr>,
     context_path: &str,
-    max_locales: Option<i32>,
+    max_accept_languages: Option<i32>,
     directories: &[(PathBuf, String)],
     environment: &[(String, String)],
     realm: Option<&Path>,
@@ -862,7 +869,7 @@ fn serve_embedded(
         libraries,
         addr,
         context_path,
-        max_locales,
+        max_accept_languages,
         directories,
         environment,
         realm,

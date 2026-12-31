@@ -186,6 +186,55 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::SwingTabbedMnemonic.name(),
         tabbed::mnemonic::<T>,
     )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTabbedLayout.name(),
+        tabbed::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingDefaultsLookup.name(),
+        defaults::lookup::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingInstallProperty.name(),
+        |mut caller: Caller<'_, T>,
+         name: Rooted<ArrayRef>,
+         explicit: i32,
+         available: i32|
+         -> Result<i32> {
+            let text = super::http::units(&mut caller, &name)?;
+            Ok(unjw_swing::defaults::properties::install(
+                &text, explicit, available,
+            ))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingKeyState.name(),
+        |mut c: Caller<'_, T>,
+         array: Rooted<ArrayRef>,
+         id: i32,
+         code: i32|
+         -> Result<(Rooted<ArrayRef>, i32)> {
+            let n = array.len(&c)?;
+            let mut codes = (0..n)
+                .map(|i| Ok(array.get(&mut c, i)?.unwrap_i32()))
+                .collect::<Result<Vec<_>>>()?;
+            let allowed = unjw_swing::bindings::process_key_state(&mut codes, id, code);
+            if codes.len() == n as usize {
+                return Ok((array, i32::from(allowed)));
+            }
+            let ty = array.ty(&c)?;
+            let pre = ArrayRefPre::new(&mut c, ty);
+            let values = codes.into_iter().map(Val::I32).collect::<Vec<_>>();
+            Ok((
+                ArrayRef::new_fixed(&mut c, &pre, &values)?,
+                i32::from(allowed),
+            ))
+        },
+    )?;
     linker.func_wrap(abi::MODULE, Import::SwingComboKey.name(), combo::key::<T>)?;
     linker.func_wrap(
         abi::MODULE,

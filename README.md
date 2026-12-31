@@ -210,6 +210,7 @@ unjw native web.wasm -o web
 ```
 
 - Use repeatable `--keep-class PATTERN` options on `wasm` to retain classes loaded dynamically by name (e.g., via `Class.forName`). `*` matches within one segment; `**` spans subpackages.
+- All locales are included by default. Use `unjw wasm --keep-locale ja --keep-locale en-US app.jar -o app.wasm` or `unjw build --keep-locale ja,en-US` to select locales at the Wasm build stage. A language such as `ja` includes regional variants. A region such as `en-US` retains its parent `en` and the root fallback. Selection covers localized `.properties` and `ResourceBundle` classes from the application and dependencies, plus the built-in Java locale data. The shared `unjw` installation and input JARs stay intact. Native builds package the selected tables into the executable.
 - On Windows, `unjw wasm --desktop` followed by `unjw native` produces a Windows GUI-subsystem `.exe` (native window rendering is pending).
 
 ### Split Dependencies & Export Static Methods
@@ -623,6 +624,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--wasi-http-component` | `wasm` | Package a Servlet WAR as a WASI HTTP component |
 | `--web`, `--desktop` | `wasm` | Build for browser AWT/Applet display or Windows GUI subsystem (`--main-class=CLASS` / `--applet-class=CLASS`) |
 | `--entry 'Class.method(I)I'` | `wasm` | Export a public static Java method by JVM descriptor |
+| `--keep-locale TAG` | `wasm`, `build` | Keep matching bundles and Java locale data (repeatable, default all) |
 | `--keep-class PATTERN` | `wasm` | Retain classes matched by binary name pattern (`*`, `**`) |
 | `--with-aot`, `--aot-cache-dir PATH` | `wasm` | Precompile into the private Linux AOT cache |
 | `--split-jar [NAME=]PATTERN`, `--split-report FILE` | `wasm` | Split selected JAR dependencies into separate Wasm modules |
@@ -644,10 +646,12 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--listen HOST:PORT` | HTTP server bind address (default `0.0.0.0:8080` for WARs, `127.0.0.1:8080` for `--web`) |
 | `--context-path PATH` | Mount a Servlet app at a context path such as `/demo` (default `/`) |
 | `--tls-cert PEM_CHAIN --tls-key PEM_KEY` | Enable HTTPS on the Servlet server |
-| `--https-redirect-origin https://HOST[:PORT]` | Set the HTTPS origin for Servlet transport redirects |
+| `--https-redirect-origin ORIGIN` | For Servlet transport constraints, use `https://HOST[:PORT]` or `""` for a path and query only. Omit to return 403. |
 | `--tls-client-ca PEM_CA` | Request client certificates for a CLIENT-CERT deployment |
 | `--realm FILE` | Load Servlet users, certificate fingerprints and roles from a JSON file |
-| `--max-locales COUNT` | Limit request locales (default 10; `-1` for unlimited) |
+| `--max-accept-languages COUNT` | Limit the number of Accept-Language entries per request (default 10; `-1` for unlimited) |
+
+For a protected request to `/app/report?id=1`, `--https-redirect-origin ""` returns a 302 with `Location: /app/report?id=1`. The browser keeps the current scheme. Use this mode only when a proxy handles the switch to HTTPS, since following the redirect directly over HTTP can cause a loop.
 
 On Linux, the compute pool also watches visible cgroup v2 CPU throttling and local memory pressure events. It reduces parallelism after throttling, falls back to one lane under memory pressure and restores capacity gradually. No additional configuration is required.
 

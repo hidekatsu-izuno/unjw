@@ -176,7 +176,7 @@ impl<E> Action<E> for UIAction<E> {
 /// One instance per event queue, owned by its host.
 #[derive(Default)]
 pub struct SwingContext {
-    pub(crate) pressed_keys: RefCell<std::collections::HashSet<i32>>,
+    pub(crate) pressed_keys: RefCell<Vec<i32>>,
     verifying: std::cell::Cell<Option<*const crate::controls::JComponent>>,
     values: RefCell<HashMap<usize, Rc<dyn Any>>>,
 }

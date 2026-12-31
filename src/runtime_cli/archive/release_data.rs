@@ -15,6 +15,10 @@ pub(in crate::runtime_cli::archive) fn read_release_entry(
     release: i32,
     release_index: usize,
 ) -> String {
+    let select = |text: String| match crate::runtime_cli::locale_data::selection() {
+        Some(set) => crate::runtime_cli::locale_data::table(prefix, &text, set),
+        None => text,
+    };
     let mut zip =
         ZipArchive::new(Cursor::new(archive_bytes)).expect("embedded release data archive");
     let bundled = format!("{prefix}releases.tsv");
@@ -22,14 +26,14 @@ pub(in crate::runtime_cli::archive) fn read_release_entry(
         let mut raw = String::with_capacity(file.size() as usize);
         file.read_to_string(&mut raw)
             .expect("reading embedded release table");
-        return filter_release_mask(&raw, release_index);
+        return select(filter_release_mask(&raw, release_index));
     }
     let name = format!("{prefix}{release}.tsv");
     if let Ok(mut file) = zip.by_name(&name) {
         let mut text = String::with_capacity(file.size() as usize);
         file.read_to_string(&mut text)
             .expect("reading embedded release profile");
-        return text;
+        return select(text);
     }
     let mut file = zip
         .by_name(&format!("{prefix}{release}"))
@@ -37,21 +41,24 @@ pub(in crate::runtime_cli::archive) fn read_release_entry(
     let mut text = String::with_capacity(file.size() as usize);
     file.read_to_string(&mut text)
         .expect("reading embedded release profile");
-    text
+    select(text)
 }
 
 /// Read a named text table from `runtime-tables.zip`.
 pub(in crate::runtime_cli::archive) fn read_runtime_table(name: &str) -> String {
-    const ARCHIVE: &[u8] = include_bytes!("../../runtime_data/runtime-tables.zip");
+    const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/runtime-tables.zip"));
     let mut zip = ZipArchive::new(Cursor::new(ARCHIVE)).expect("embedded runtime tables archive");
     let mut file = zip.by_name(name).expect("embedded runtime table entry");
     let mut text = String::with_capacity(file.size() as usize);
     file.read_to_string(&mut text)
         .expect("reading embedded runtime table");
-    text
+    match crate::runtime_cli::locale_data::selection() {
+        Some(set) => crate::runtime_cli::locale_data::table(name, &text, set),
+        None => text,
+    }
 }
 
-fn filter_release_mask(raw: &str, release_index: usize) -> String {
+pub(in crate::runtime_cli) fn filter_release_mask(raw: &str, release_index: usize) -> String {
     let bit = 1u8 << release_index;
     let mut out = String::new();
     for line in raw.lines() {

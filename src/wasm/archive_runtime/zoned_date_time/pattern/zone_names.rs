@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
-const DATA: &[u8] = include_bytes!("../../../../runtime_data/zone-names.bin");
+const DATA: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/zone-names.bin"));
 
 fn inflate(bytes: &[u8]) -> Vec<u8> {
     let mut output = Vec::new();
@@ -205,4 +205,95 @@ pub(super) fn parse(release: i32, tag: &str, short: bool, input: &[u16], insensi
         }
     }
     None
+}
+
+#[cfg(feature = "compiler")]
+pub fn select_profiles(
+    set: &crate::java::binary_archive::LocaleSelection,
+) -> std::io::Result<Vec<u8>> {
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write;
+
+    fn compress(input: &[u8]) -> std::io::Result<Vec<u8>> {
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(input)?;
+        encoder.finish()
+    }
+    fn varint(out: &mut Vec<u8>, mut value: u32) {
+        while value >= 128 {
+            out.push(value as u8 | 128);
+            value >>= 7;
+        }
+        out.push(value as u8);
+    }
+
+    // The first six F columns contain label IDs. The last six contain
+    // parse targets, which refer to the global time zone list.
+    let profiles: BTreeMap<_, _> = index()
+        .profiles
+        .iter()
+        .filter(|(tag, _)| set.retains_tag(&tag[1..]))
+        .collect();
+    let mut labels = BTreeMap::new();
+    let mut offsets = BTreeMap::new();
+    for list in profiles.values() {
+        for profile in list.iter() {
+            for (slot, &offset) in profile.offsets.iter().enumerate() {
+                offsets.insert((offset, slot < 6), 0);
+            }
+        }
+    }
+    for &(offset, names) in offsets.keys() {
+        if names {
+            for &id in column(offset).iter().filter(|&&id| id != 0) {
+                labels.insert(id, 0u32);
+            }
+        }
+    }
+    let mut data = Vec::new();
+    let mut pages = Vec::new();
+    let mut page = Vec::new();
+    for (n, (&old, new)) in labels.iter_mut().enumerate() {
+        *new = n as u32 + 1;
+        if page.len() == 512 {
+            pages.push(data.len().to_string());
+            data.extend(compress(page.join("\n").as_bytes())?);
+            page.clear();
+        }
+        page.push(label(old));
+    }
+    pages.push(data.len().to_string());
+    data.extend(compress(page.join("\n").as_bytes())?);
+    // Re-encode selected columns without references to discarded parents.
+    for (&(old, names), new) in &mut offsets {
+        *new = data.len();
+        let mut encoded = Vec::new();
+        let (mut pos, mut last) = (0, 0i32);
+        for (i, &value) in column(old).iter().enumerate().filter(|(_, v)| **v != 0) {
+            let id = if names { labels[&value] } else { value } as i32;
+            varint(&mut encoded, (i + 1 - pos) as u32);
+            let diff = id - last;
+            varint(&mut encoded, ((diff << 1) ^ (diff >> 31)) as u32);
+            (pos, last) = (i + 1, id);
+        }
+        data.extend((-1i32).to_le_bytes());
+        data.extend(compress(&encoded)?);
+    }
+    let mut header = format!("{}\n{}\n", index().zones.join("\t"), pages.join(","));
+    for (tag, list) in profiles {
+        for profile in list {
+            let cols = profile
+                .offsets
+                .iter()
+                .enumerate()
+                .map(|(i, &off)| offsets[&(off, i < 6)].to_string())
+                .collect::<Vec<_>>();
+            header.push_str(&format!("{:x}\t{tag}\t{}\n", profile.mask, cols.join(",")));
+        }
+    }
+    let header = compress(header.as_bytes())?;
+    let mut result = (header.len() as u32).to_le_bytes().to_vec();
+    result.extend(header);
+    result.extend(data);
+    Ok(result)
 }

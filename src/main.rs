@@ -107,6 +107,7 @@ fn compile_archive(
     project: Option<(&Path, &str)>,
 ) -> Result<ExitCode, String> {
     let mut keep_classes = Vec::new();
+    let mut locales = unjw::java::binary_archive::LocaleSelection::default();
     let mut version = JavaVersion::default();
     let mut preview = false;
     let mut keep_assertions = false;
@@ -145,6 +146,10 @@ fn compile_archive(
                     .ok_or("--java-version requires a release number")?
                     .parse()?;
             }
+            (true, Some("--keep-locale")) => locales.add(
+                args.next().as_deref().and_then(OsStr::to_str)
+                    .ok_or("--keep-locale requires a language tag")?,
+            )?,
             (true, Some("--keep-class")) => keep_classes.push(
                 args.next()
                     .and_then(|s| s.into_string().ok())
@@ -353,6 +358,7 @@ fn compile_archive(
     if wasi_http_component && !binary_servlet {
         return Err("--wasi-http-component requires a binary Servlet deployment".into());
     }
+    archive.keep_locales(locales.clone()).map_err(context)?;
     if !keep_classes.is_empty() {
         unjw::wasm::select_native_classes(&mut archive, &keep_classes, version, remap_javax)
             .map_err(context)?;
@@ -461,6 +467,9 @@ fn compile_archive(
     } else {
         compile().map_err(context)?
     };
+    if !locales.is_empty() {
+        runtime_cli::embed_locales(&mut wasm, version, &locales).map_err(context)?;
+    }
     if wasi_http_component {
         wasm = binary_servlet_component(&wasm).map_err(|error| context(error.into()))?;
     }

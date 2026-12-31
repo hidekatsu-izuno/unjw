@@ -225,7 +225,7 @@ pub(super) struct Host {
     send_redirect_body: bool,
     relative_redirects: bool,
     standard_accept_language: bool,
-    max_locales: i32,
+    max_accept_languages: i32,
     starting: bool,
     realm: super::servlet_realm::Realm,
 }
@@ -299,7 +299,7 @@ impl Host {
         bytes: &[u8],
         metadata: &[u8],
         context_path: &str,
-        max_locales: Option<i32>,
+        max_accept_languages: Option<i32>,
         environment: &[(String, String)],
         realm: super::servlet_realm::Realm,
         https_redirect: Option<super::servlet_transport::HttpsRedirect>,
@@ -368,7 +368,7 @@ impl Host {
             send_redirect_body: tomcat.send_redirect_body.unwrap_or(false),
             relative_redirects: tomcat.use_relative_redirects.unwrap_or(true),
             standard_accept_language: request_locales::standard_parser(environment),
-            max_locales: max_locales.unwrap_or(abi::SERVLET_MAX_LOCALES),
+            max_accept_languages: max_accept_languages.unwrap_or(abi::SERVLET_MAX_ACCEPT_LANGUAGES),
             starting: false,
             realm,
         };
@@ -382,7 +382,7 @@ impl Deployment {
         libraries: super::split::Libraries,
         metadata: &[u8],
         context_path: &str,
-        max_locales: Option<i32>,
+        max_accept_languages: Option<i32>,
         environment: &[(String, String)],
         directories: &[(PathBuf, String)],
         realm: super::servlet_realm::Realm,
@@ -402,7 +402,7 @@ impl Deployment {
             && module.get_export(abi::SERVLET_ISOLATED).is_some();
         #[allow(unused_mut)]
         let mut owner = Self::from_module(module.clone(), compilation, bytes, libraries,
-            metadata, context_path, max_locales, environment, directories, realm, https_redirect, telemetry.clone(), cache, false)?;
+            metadata, context_path, max_accept_languages, environment, directories, realm, https_redirect, telemetry.clone(), cache, false)?;
         #[cfg(feature = "compiler")]
         if eligible && owner.thread_tick.is_none() && owner.future_tick.is_none()
             && owner.expire_session.is_none()
@@ -414,7 +414,7 @@ impl Deployment {
             let cache = cache.cloned();
             owner.isolated.create = Some(Box::new(move |local| {
                 Self::from_module(module.clone(), std::time::Duration::ZERO, &bytes,
-                    Default::default(), &metadata, &context, max_locales, &environment,
+                    Default::default(), &metadata, &context, max_accept_languages, &environment,
                     &[], Default::default(), None, telemetry.clone(), cache.as_ref(), local)
             }));
         }
@@ -428,7 +428,7 @@ impl Deployment {
         libraries: super::split::Libraries,
         metadata: &[u8],
         context_path: &str,
-        max_locales: Option<i32>,
+        max_accept_languages: Option<i32>,
         environment: &[(String, String)],
         directories: &[(PathBuf, String)],
         realm: super::servlet_realm::Realm,
@@ -464,7 +464,7 @@ impl Deployment {
             bytes,
             metadata,
             context_path,
-            max_locales,
+            max_accept_languages,
             environment,
             realm,
             https_redirect,
@@ -988,7 +988,7 @@ struct Exchange {
 
 enum RedirectBody {
     Keep,
-    Empty,
+    Transport,
     ContextDefault,
 }
 
@@ -1019,7 +1019,7 @@ impl Exchange {
                 && self.redirect(
                     Some(location),
                     i32::from(StatusCode::FOUND.as_u16()),
-                    RedirectBody::Empty,
+                    RedirectBody::Transport,
                 ) == 1
             {
                 return;
@@ -1389,9 +1389,16 @@ impl Exchange {
         if self.is_committed() {
             return 0;
         }
-        let Some(location) =
-            location.and_then(|location| redirect_location::resolve(self, location))
-        else {
+        let Some(location) = location.and_then(|location| {
+            // Transport policy already chose the origin. Servlet sendRedirect
+            // settings must not convert an explicit path back to an HTTP URL.
+            if matches!(body, RedirectBody::Transport) {
+                session_urls::valid_reference(location)
+                    .then(|| redirect_location::Resolution::Location(location.into()))
+            } else {
+                redirect_location::resolve(self, location)
+            }
+        }) else {
             return abi::SERVLET_REDIRECT_BAD_INPUT;
         };
         let target = match location {

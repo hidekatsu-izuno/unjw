@@ -11,6 +11,8 @@ use wasmtime::{Linker, Module};
 #[cfg(feature = "compiler")]
 mod build;
 #[cfg(feature = "compiler")]
+mod locales;
+#[cfg(feature = "compiler")]
 pub(crate) use build::build;
 #[cfg(not(feature = "compiler"))]
 pub(super) mod launch;

@@ -269,7 +269,7 @@ impl CachedLibrary {
                 if boot_nested && self.archive.has_duplicate_names() {
                     Arc::get_mut(&mut index)
                         .expect("new unit index")
-                        .boot_members = super::boot_members::overrides(&self.archive)?;
+                        .boot_members = super::boot_members::overrides(&self.archive)?.into();
                 }
                 let _ = cache.set((target.release(), Arc::clone(&index)));
                 index
@@ -698,7 +698,7 @@ impl Directory {
 
 pub(super) struct Listing {
     pub path: String,
-    children: Vec<String>,
+    pub(super) children: Vec<String>,
 }
 
 impl Listing {

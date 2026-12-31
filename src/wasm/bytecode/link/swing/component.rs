@@ -11,6 +11,7 @@ pub(super) fn bind<R: Read + Seek>(
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
     let owner = m.class.as_str();
+    super::properties::mark(l, class, m, &mut c)?;
     if owner == MENU_ITEM
         && !matches!(
             m.name.as_str(),
@@ -53,7 +54,10 @@ pub(super) fn bind<R: Read + Seek>(
         || (owner == COMPONENT
             && matches!(
                 key,
-                "acceptsFocus"
+                "getNextFocusableComponent"
+                    | "setNextFocusableComponent"
+                    | "requestDefaultFocus"
+                    | "acceptsFocus"
                     | "getInputVerifier"
                     | "setInputVerifier"
                     | "isRequestFocusEnabled"
@@ -402,6 +406,9 @@ pub(super) fn bind<R: Read + Seek>(
                     invoke!(COMPONENT, "setOpaque", "(Z)V"),
                 ]),
             }
+            if matches!(owner, PANEL | TIP) {
+                super::properties::release(l, class, m, &mut c, COMPONENT, "setOpaque", "(Z)V")?;
+            }
             c.extend([LocalGet(0), invoke!(owner, "updateUI", "()V"), End]);
             return Ok(Body::new(locals, c));
         }
@@ -428,6 +435,17 @@ pub(super) fn bind<R: Read + Seek>(
                 I32Const(1),
                 invoke!(ABSTRACT_BUTTON, "setRolloverEnabled", "(Z)V"),
             ]);
+        }
+        if matches!(owner, PUSH | CHECK | RADIO) {
+            super::properties::release(
+                l,
+                class,
+                m,
+                &mut c,
+                ABSTRACT_BUTTON,
+                "setRolloverEnabled",
+                "(Z)V",
+            )?;
         }
         let has_text = m.descriptor.contains(TEXT);
         let has_icon = m.descriptor.contains(ICON_TYPE);
@@ -2828,6 +2846,70 @@ fn focus<R: Read + Seek>(
                 c.push(I32Eqz);
             }
         }
+        "getNextFocusableComponent" => c.extend([
+            LocalGet(0),
+            text!("nextFocus"),
+            invoke!(
+                COMPONENT,
+                "getClientProperty",
+                "(Ljava/lang/Object;)Ljava/lang/Object;"
+            ),
+            RefCastNullable(HeapType::Concrete(l.classes.load("java/awt/Component")?)),
+        ]),
+        "setNextFocusableComponent" => c.extend([
+            LocalGet(0),
+            text!("nextFocus"),
+            LocalGet(1),
+            invoke!(
+                COMPONENT,
+                "putClientProperty",
+                "(Ljava/lang/Object;Ljava/lang/Object;)V"
+            ),
+        ]),
+        "requestDefaultFocus" => {
+            locals.push(PAYLOAD);
+            c.extend([
+                LocalGet(0),
+                invoke!("java/awt/Container", "isFocusCycleRoot", "()Z"),
+                If(BlockType::Result(PAYLOAD)),
+                LocalGet(0),
+                Else,
+                LocalGet(0),
+                invoke!(
+                    "java/awt/Component",
+                    "getFocusCycleRootAncestor",
+                    "()Ljava/awt/Container;"
+                ),
+                End,
+                LocalTee(1),
+                RefIsNull,
+                If(EMPTY),
+                I32Const(0),
+                Return,
+                End,
+                LocalGet(1),
+                invoke!(
+                    "java/awt/Container",
+                    "getFocusTraversalPolicy",
+                    "()Ljava/awt/FocusTraversalPolicy;"
+                ),
+                LocalGet(1),
+                invoke!(
+                    "java/awt/FocusTraversalPolicy",
+                    "getDefaultComponent",
+                    "(Ljava/awt/Container;)Ljava/awt/Component;"
+                ),
+                LocalTee(1),
+                RefIsNull,
+                If(EMPTY),
+                I32Const(0),
+                Return,
+                End,
+                LocalGet(1),
+                invoke!("java/awt/Component", "requestFocus", "()V"),
+                I32Const(1),
+            ]);
+        }
         "grabFocus" => c.extend([LocalGet(0), invoke!(COMPONENT, "requestFocus", "()V")]),
         "requestFocus" | "requestFocusInWindow" => {
             c.extend([
@@ -2839,7 +2921,8 @@ fn focus<R: Read + Seek>(
                 I32Eqz,
                 If(EMPTY),
             ]);
-            if key == "requestFocusInWindow" {
+            let result = m.descriptor.ends_with('Z');
+            if result {
                 c.push(I32Const(0));
             }
             c.extend([
@@ -2849,7 +2932,11 @@ fn focus<R: Read + Seek>(
                 Call(
                     l.special_call(
                         class,
-                        &method("java/awt/Component", key, &m.descriptor),
+                        &if result {
+                            method("java/awt/Component", "requestFocusInWindow", "()Z")
+                        } else {
+                            method("java/awt/Component", "requestFocus", "()V")
+                        },
                         false,
                     )?
                     .0,

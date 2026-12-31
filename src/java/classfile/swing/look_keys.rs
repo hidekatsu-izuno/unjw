@@ -10,6 +10,11 @@ pub(super) fn declare(f: &mut ClassFile) {
     f.declare_method(PUBLIC | NATIVE, "<init>", CTOR);
 }
 pub(super) fn methods(f: &mut ClassFile) {
+    f.declare_method(
+        PUBLIC | NATIVE,
+        "provideErrorFeedback",
+        "(Ljava/awt/Component;)V",
+    );
     for (k, d) in [
         (
             "makeKeyBindings",

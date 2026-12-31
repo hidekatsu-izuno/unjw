@@ -345,6 +345,7 @@ pub(crate) fn binding(name: &str) -> bool {
             | SYNTH
             | NIMBUS
             | MULTI
+            | super::defaults::LAYERS
             | DEFAULTS
             | UI
     ) || ui_parent(name).is_some()
@@ -386,6 +387,8 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             f.declare_method(PROTECTED | NATIVE, "getPopup", GET_HEAVY);
         }
         MANAGER => {
+            f.declare_field(PRIVATE | STATIC, "combined", "Ljavax/swing/UIDefaults;");
+            f.declare_field(PRIVATE | STATIC, "tables", super::defaults::TABLES);
             super::defaults::declare(f, true);
             f.declare_field(PRIVATE | STATIC, "look", "Ljavax/swing/LookAndFeel;");
             f.declare_field(PRIVATE | STATIC, "aux", "Ljava/util/Vector;");
@@ -439,6 +442,11 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 f.declare_method(a, "getSupportsWindowDecorations", "()Z");
             }
             if name == LAF {
+                f.declare_method(
+                    PUBLIC | NATIVE | STATIC,
+                    "installProperty",
+                    "(Ljavax/swing/JComponent;Ljava/lang/String;Ljava/lang/Object;)V",
+                );
                 super::look_keys::methods(f);
             }
             if name == MULTI {
@@ -490,6 +498,21 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 }
             }
         }
+        super::defaults::LAYERS => {
+            use super::defaults::{GET, LAYER_CTOR, LOCALIZED, TABLES};
+            f.super_class = Some(DEFAULTS.into());
+            f.declare_field(PRIVATE, "tables", TABLES);
+            for (k, d) in [
+                ("<init>", "()V"),
+                ("<init>", LAYER_CTOR),
+                ("get", GET),
+                ("get", LOCALIZED),
+                ("remove", GET),
+                ("clear", "()V"),
+            ] {
+                f.declare_method(a, k, d);
+            }
+        }
         DEFAULTS => {
             super::defaults::declare(f, false);
             f.super_class = Some("java/util/Hashtable".into());
@@ -520,6 +543,20 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
                 super::split::BASIC | super::split::METAL | super::split::SYNTH
             ) {
                 super::split::declare_ui(f, name);
+            }
+            if name == super::tabbed::BASIC {
+                f.declare_field(PROTECTED, "tabPane", super::tabbed::OWNER);
+                for &(key, d) in delegate_methods(super::tabbed::UI).unwrap() {
+                    f.declare_method(a, key, d);
+                }
+                for key in ["installUI", "uninstallUI"] {
+                    f.declare_method(a, key, "(Ljavax/swing/JComponent;)V");
+                }
+                f.declare_method(
+                    PROTECTED | NATIVE,
+                    "createLayoutManager",
+                    "()Ljava/awt/LayoutManager;",
+                );
             }
             if name == super::combo::BASIC {
                 f.declare_field(PROTECTED, "comboBox", super::combo::BOX_TYPE);

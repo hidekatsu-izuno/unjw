@@ -72,6 +72,58 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
  let ctor=l.construct(class,&method($t,"<init>",$d),ty,ty)?.context("UI defaults dependency")?;
  c.extend([l.new_object(ty),LocalTee($n),$($v,)*Call(ctor)]);
  }};}
+    if m.class == LAYERS {
+        let id = slot(l, class, m, LAYERS, "tables", TABLES)?;
+        let array = l.classes.load(TABLES)?;
+        if key == "<init>" {
+            let parent = l.classes.load(DEFAULTS)?;
+            let init = l
+                .construct(class, &method(DEFAULTS, "<init>", "()V"), parent, class)?
+                .context("UIDefaults parent")?;
+            c.extend([LocalGet(0), Call(init), LocalGet(0), cast(class)]);
+            if count == 1 {
+                c.push(LocalGet(1));
+            } else {
+                c.extend([I32Const(0), l.new_array(array)]);
+            }
+            c.push(store(class, id));
+        } else {
+            let op = match key {
+                "get" if count == 2 => 1,
+                "get" => 0,
+                "remove" => 2,
+                "clear" => 3,
+                _ => bail!("unknown defaults layer operation"),
+            };
+            let base = l
+                .special_call(class, &method(DEFAULTS, key, desc), false)?
+                .0;
+            c.push(LocalGet(0));
+            field(class, id, 0, &mut c);
+            c.extend([
+                cast(array),
+                if count >= 1 {
+                    LocalGet(1)
+                } else {
+                    RefNull(NULL_REF)
+                },
+                if count == 2 {
+                    LocalGet(2)
+                } else {
+                    RefNull(NULL_REF)
+                },
+                I32Const(op),
+                RefFunc(base),
+                RefFunc(vf!(DEFAULTS, key, desc)),
+                Call(l.import(Import::SwingDefaultsLookup)),
+            ]);
+            if op == 3 {
+                c.push(Drop);
+            }
+        }
+        c.push(End);
+        return Ok(Body::new(locals, c));
+    }
     if key.contains("PropertyChange") {
         let support = if manager {
             global!("changeSupport", PROP_DESC)

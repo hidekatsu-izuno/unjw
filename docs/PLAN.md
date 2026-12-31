@@ -4457,7 +4457,7 @@ Java 9 以降の `Locale.IsoCountryCode` による集合取得を追加した。
 
 **✅ Servlet のリクエストロケールを実装・比較済み** [Rust のヘッダー解析](../src/runtime_cli/binary_servlet/request_locales.rs) は既定で複数の `Accept-Language` にまたがって重みが正の候補を 11 件まで読み、重みが等しい場合は出現順を保つ。[WasmGC 側の取得処理](../src/wasm/bytecode/servlet/request_headers.rs) は Tomcat 11.0.27 の既定上限 10 件を超えると上位 10 件を保存し、最初の `getLocale()` または `getLocales()` で `IllegalArgumentException` を投げる。例外捕捉後の再取得、重複、空白区切り、不正な重み、ラッパー、既定ロケールを含む [同じ WAR](../tests/fixtures/ServletRequestLocaleProbe.java) を `bash tests/compare-servlet.sh --locales` で比較した。OpenJDK 25 の Tomcat と通常の Wasm、WASI HTTP コンポーネントで各 17 件の応答が一致した。
 
-**✅ Servlet のロケール上限を設定可能に変更**　`run --max-locales COUNT` で Tomcat の `maxLocaleCount` に相当する上限を指定できる。既定値は 10、0 は有効な候補があれば例外、-1 は件数制限なし。`bash tests/compare-servlet.sh --locale-limits` で 2・0・-1 の各 6 件を OpenJDK 25 上の Tomcat 11.0.27 と比較した。コア Wasm と WASI HTTP コンポーネントで各 18 件の応答が一致した。旧形式の Wasm は従来の 10 件を維持し、上限を変更する場合は WAR の再コンパイルを案内する。
+**✅ Servlet のロケール上限を設定可能に変更**　`run --max-accept-languages COUNT` で Tomcat の `maxLocaleCount` に相当する上限を指定できる。既定値は 10、0 は有効な候補があれば例外、-1 は件数制限なし。`bash tests/compare-servlet.sh --locale-limits` で 2・0・-1 の各 6 件を OpenJDK 25 上の Tomcat 11.0.27 と比較した。コア Wasm と WASI HTTP コンポーネントで各 18 件の応答が一致した。旧形式の Wasm は従来の 10 件を維持し、上限を変更する場合は WAR の再コンパイルを案内する。
 
 Servlet 2.2 と 2.3 の DTD 形式の配備記述子を読み込み、実効バージョンに反映する。リクエストから HTTP バージョン、ホスト、ポート、接続元・接続先のソケットアドレス、ディスパッチ先に応じた URL を取得できる。組み込みサーバーは平文 HTTP を扱う。[Tomcat との比較](../tests/fixtures/ServletOriginProbe.java)
 
@@ -6504,7 +6504,11 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **補助 UI**　`plaf.multi` の `MultiLookAndFeel` で 43 個の UI 識別子を 30 種類のクラスに対応付けた。Java 8 と 25 で[補助 UI の登録・解除、配列の複製](../tests/fixtures/SwingMulti.java)と、[パネル、コンボボックスのコールバック順と戻り値](../tests/fixtures/SwingDispatch.java)を比較した。独自 UI への呼び出しと各部品自体の移植状況は別に確認する。
 
-**コンボボックス**　Java 8 と 25 で [選択とモデルの更新](../tests/fixtures/SwingComboWidget.java)、[編集とイベントの順序](../tests/fixtures/SwingComboEvents.java)、[キー入力と Metal・Nimbus の切り替え](../tests/fixtures/SwingComboUI.java)を比較した。ポップアップの通知は確認済み。ポップアップ本体の表示は未実装。
+**外観の既定値**　Java 8 と 25 で [UIDefaults](../tests/fixtures/SwingUIDefaults.java) の型別取得、遅延生成と毎回生成する値、変更通知、[UIManager](../tests/fixtures/SwingManagerDefaults.java) の外観の登録と切り替え、[キー割り当て](../tests/fixtures/SwingLookKeys.java)を比較した。[名前による外観の生成](../tests/fixtures/SwingCreateLook.java)は Java 25 で確認した。[アプリの上書きと外観の既定値](../tests/fixtures/SwingDefaultLayers.java)の優先順位、[明示的に設定した部品の属性](../tests/fixtures/SwingInstallProperty.java)の保持も Java 8 と 25 で比較した。複数の層にまたがるキーの列挙、アプリ独自のリソースバンドルは未完了。
+
+**コンボボックス**　Java 8 と 25 で [選択とモデルの更新](../tests/fixtures/SwingComboWidget.java)、[編集とイベントの順序](../tests/fixtures/SwingComboEvents.java)、[キー入力と Metal・Nimbus の切り替え](../tests/fixtures/SwingComboUI.java)を比較した。[ポップアップのリスト](../tests/fixtures/SwingComboPopup.java)ではモデルと描画部品の交換、マウスボタンを離したときの選択確定、UI 解除後のリストを確認した。画面上での表示位置、ドラッグと自動スクロールは未検証。
+
+**タブ付きペイン**　Java 8 と 25 で [タブの追加・削除と選択](../tests/fixtures/SwingTabbedPane.java)、[タブごとの属性](../tests/fixtures/SwingTabProperties.java)を比較した。タブ見出しの描画、スクロールボタン、アクセシビリティは未完了。
 
 **分割と配置**　Java 8 と 25 で `JSplitPane` の[分割位置とサイズ変更](../tests/fixtures/SwingSplit.java)、[境界線の描画](../tests/fixtures/SwingSplitBorder.java)、`GroupLayout` の[サイズの連動](../tests/fixtures/SwingGroups.java)を比較した。分割バーのドラッグとワンタッチ操作は未実装。
 
@@ -7517,6 +7521,8 @@ Java 8・11・17・21・25 の埋め込みデータ全627,000件で、登録キ�
 **✅ 順序なしの takeWhile・dropWhile の分割を比較済み** [StreamUnorderedWhileProbe](../tests/fixtures/StreamUnorderedWhileProbe.java) で参照型・int・long・double を Java 11・17・21・25 の OpenJDK と比較した。`takeWhile` の停止後の再分割、64 件ごとの停止確認、`dropWhile` が値を捨てた場合の分割間の通知、例外後の再開と無限生成器の呼び出し回数を確認した。同一スレッド上での分割走査を対象とする。
 
 **✅ 順序なしの skip・limit の分割を比較済み** [StreamUnorderedSliceProbe](../tests/fixtures/StreamUnorderedSliceProbe.java) で参照型・int・long・double を Java 8・11・17・21・25 の OpenJDK と比較した。分割後のサイズが未確定な場合は、各操作の残り件数を WasmGC の 64 ビットカウンターで分割先と共有する。後半からの走査、3 区間の交互走査、空の区間、ゼロ件の上限、一括取得での件数と重複、`unordered()` の再呼び出しと `SORTED` のバージョン差を確認した。同一スレッド上での分割走査を対象とする。
+
+**✅ String.chars と codePoints の分割を比較済み**　[文字列の分割試験](../tests/fixtures/StringStreamSplitProbe.java) を OpenJDK 8・11・17・21・25 と照合した。Java 8 はイテレーターの要素を 1,024 件、2,048 件と増やして分割する。11 以降は元の配列を共有し、`codePoints()` の中央がサロゲートペアを分断する場合は境界を 1 単位戻す。ゲストの文字列は UTF-16 配列のため、サイズの確定や分割が必要になった時点で Latin-1 に収まるかを調べ、結果を分割先にも引き継ぐ。Latin-1 の場合だけ `codePoints()` に正確なサイズを返す。空文字列、単独サロゲート、部分走査後の再分割、`parallel().map()` の走査順と `peek().count()` の呼び出し回数も比較した。再検証には `bash tests/compare-runtime.sh --map-multi` を使う。
 
 **✅ 並列指定した flatMap・mapMulti の分割を比較済み**　[flatMap の 7 形式](../tests/fixtures/StreamFlatMapSplitProbe.java) を OpenJDK 8・11・17・21・25、[mapMulti の 7 形式](../tests/fixtures/MapMultiSplitProbe.java) を 17・21・25 と照合した。[分割処理](../src/wasm/bytecode/streams/spliterator/fork.rs) はマッパーを呼ぶ前に入力を分け、子ストリームの反復子と出力バッファーを分割先ごとに保持する。分割後に異なる順序で走査してから入力順に結合し、空・null の子ストリーム、終了処理、走査開始後の再分割の世代差を確認した。再検証は `bash tests/compare-runtime.sh --map-multi`。終端操作による自動分割と複数 CPU 上の実行は[並列ストリームの残課題](#todo-streams)。
 

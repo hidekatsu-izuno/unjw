@@ -10,6 +10,17 @@ fn main() {
     }
     encoding_rs::java::iso2022::verify();
     character_data::generate();
+    let mut locale_data = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
+        .join("src/runtime_data");
+    if std::env::var_os("CARGO_FEATURE_NATIVE_RUNTIME").is_some()
+        && std::env::var_os("CARGO_FEATURE_COMPILER").is_none()
+    {
+        println!("cargo:rerun-if-env-changed=UNJW_NATIVE_LOCALE_DATA");
+        if let Some(path) = std::env::var_os("UNJW_NATIVE_LOCALE_DATA") {
+            locale_data = path.into();
+        }
+    }
+    println!("cargo:rustc-env=UNJW_LOCALE_DIR={}", locale_data.display());
     println!("cargo:rustc-check-cfg=cfg(unjw_openssl3)");
     println!("cargo:rustc-check-cfg=cfg(unjw_image)");
     println!("cargo:rustc-check-cfg=cfg(unjw_desktop)");

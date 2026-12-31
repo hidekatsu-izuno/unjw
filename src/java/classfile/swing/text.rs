@@ -401,6 +401,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             }
         }
         TEXT_COMPONENT => {
+            f.interfaces.push("javax/accessibility/Accessible".into());
             f.interfaces.push("javax/swing/Scrollable".into());
             for (key, desc) in [
                 (

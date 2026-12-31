@@ -37,6 +37,7 @@ pub(super) fn dynamic_layout<R: Read + Seek>(l: &mut Linker<R>, c: &mut Vec<W<'s
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {
     Default,
+    Beep,
     Init,
     InitializeProperties,
     GetProperty,
@@ -73,6 +74,7 @@ pub(in crate::wasm::bytecode) enum Method {
 impl Method {
     runtime_methods! {
         [pub(super) fn] class,name,descriptor=>Self;
+        (Toolkit,"beep","()V")=>Self::Beep,
         (Toolkit,"<init>","()V")=>Self::Init,
         (Toolkit,"initializeDesktopProperties","()V")=>Self::InitializeProperties,
         (Toolkit,"lazilyLoadDesktopProperty","(Ljava/lang/String;)Ljava/lang/Object;")=>Self::LazyProperty,
@@ -281,6 +283,16 @@ impl Method {
                     }
                     _ => unreachable!(),
                 }
+            }
+            Self::Beep => {
+                // Headless feedback follows the application's current System.out.
+                let (init, out) = l.standard_output();
+                c.extend([
+                    Call(init), GlobalGet(out), I32Const(7),
+                    Call(virtual_call(Builtin::PrintStream, "print", "(C)V", l)?),
+                    GlobalGet(out),
+                    Call(virtual_call(Builtin::PrintStream, "flush", "()V", l)?),
+                ]);
             }
             Self::Default => {
                 let ty = l.builtin_instance(Builtin::Desktop(HeadlessToolkit));

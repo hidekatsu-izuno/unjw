@@ -1073,24 +1073,30 @@ mod extension_tests {
     }
 }
 
-fn available_locales_data(release: i32) -> Result<&'static str> {
+pub(in crate::runtime_cli) fn available_locales_data(release: i32) -> Result<&'static str> {
+    if let Some(rows) = super::super::locale_data::inventory(release, false) {
+        return Ok(rows);
+    }
     const DATA: [&str; 5] = [
-        include_str!("../../runtime_data/available-locales-8.txt"),
-        include_str!("../../runtime_data/available-locales-11.txt"),
-        include_str!("../../runtime_data/available-locales-17.txt"),
-        include_str!("../../runtime_data/available-locales-21.txt"),
-        include_str!("../../runtime_data/available-locales-25.txt"),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-8.txt")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-11.txt")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-17.txt")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-21.txt")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-25.txt")),
     ];
     Ok(DATA[super::string_case::release_index(release)?])
 }
 
-fn break_locales_data(release: i32) -> Result<&'static str> {
+pub(in crate::runtime_cli) fn break_locales_data(release: i32) -> Result<&'static str> {
+    if let Some(rows) = super::super::locale_data::inventory(release, true) {
+        return Ok(rows);
+    }
     const DATA: [&str; 5] = [
-        include_str!("../../runtime_data/break-iterator/locales-8.tsv"),
-        include_str!("../../runtime_data/break-iterator/locales-11.tsv"),
-        include_str!("../../runtime_data/break-iterator/locales-17.tsv"),
-        include_str!("../../runtime_data/break-iterator/locales-21.tsv"),
-        include_str!("../../runtime_data/break-iterator/locales-25.tsv"),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-8.tsv")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-11.tsv")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-17.tsv")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-21.tsv")),
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-25.tsv")),
     ];
     Ok(DATA[super::string_case::release_index(release)?])
 }

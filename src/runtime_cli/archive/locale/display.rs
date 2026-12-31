@@ -9,8 +9,8 @@ use super::{
     names::{Kind, Names, canonical_language},
 };
 
-const ARCHIVE: &[u8] = include_bytes!("../../../runtime_data/locale-display.zip");
-const QUALIFIERS: &[u8] = include_bytes!("../../../runtime_data/locale-qualifiers.zip");
+const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/locale-display.zip"));
+const QUALIFIERS: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/locale-qualifiers.zip"));
 
 #[derive(Default)]
 struct Profile {
@@ -37,12 +37,12 @@ impl Table {
         let (profiles, data, prefix) = match self {
             Self::Diagnostics => (
                 &DIAGNOSTICS,
-                include_bytes!("../../../runtime_data/util-descriptions.zip").as_slice(),
+                include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/util-descriptions.zip")).as_slice(),
                 "",
             ),
             Self::Calendar => (
                 &CALENDAR,
-                include_bytes!("../../../runtime_data/calendar-names.zip").as_slice(),
+                include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/calendar-names.zip")).as_slice(),
                 "",
             ),
             Self::Base => (&BASE, ARCHIVE, ""),

@@ -61,7 +61,7 @@ pub(super) fn collect<R: Read + Seek>(
     for path in files {
         if available(&mut web, &path) {
             let (bytes, modified) = archive.read_member_with_modified(0, &path[1..])?;
-            let bytes = resource_bytes(&path, bytes)?;
+            let bytes = resource_bytes(&path, bytes, &archive.bundles)?;
             let static_file = statically_served(&path) && !is_jsp(&path);
             add_file(&mut web, path, bytes, static_file, modified, None);
         }
@@ -88,7 +88,7 @@ pub(super) fn collect<R: Read + Seek>(
                     add_file(
                         &mut web,
                         path,
-                        resource_bytes(&resource.path, resource.bytes.clone())?,
+                        resource_bytes(&resource.path, resource.bytes.clone(), &archive.bundles)?,
                         static_file,
                         resource.modified,
                         Some(&origin),

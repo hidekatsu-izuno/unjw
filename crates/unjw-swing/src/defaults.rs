@@ -1,4 +1,5 @@
 //! UIDefaults, application overrides and look and feel selection.
+pub mod properties;
 pub mod runtime;
 use crate::{
     EventListenerList, INSTALLED, Theme, action::PropertyChange, border::Insets, panes::Dimension,

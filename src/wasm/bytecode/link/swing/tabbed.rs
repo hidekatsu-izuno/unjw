@@ -829,3 +829,229 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     c.push(End);
     Ok(Body::new(locals, c))
 }
+
+pub(super) fn layout<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    let mut c = vec![];
+    let mut locals = vec![];
+    let owner = m.class.as_str();
+    let key = m.name.as_str();
+    let next = l.signature(&m.descriptor)?.params.len() as u32 + 1;
+    nonnull(0, l, &mut c);
+    macro_rules! call {
+        ($t:expr,$k:expr,$d:expr) => {
+            Call(l.virtual_call(class, &method($t, $k, $d), false)?.0)
+        };
+    }
+    macro_rules! init{($t:expr,$d:expr,$n:expr $(,$v:expr)*)=>{{
+        let ty=l.allocate(class,$t)?;
+        let ctor=l.construct(class,&method($t,"<init>",$d),ty,ty)?.context("tab layout dependency")?;
+        c.extend([l.new_object(ty),LocalTee($n),$($v,)*Call(ctor),LocalGet($n)]);
+    }};}
+    let manager = "()Ljava/awt/LayoutManager;";
+    match key {
+        "<init>" => c.extend([
+            LocalGet(0),
+            cast(class),
+            LocalGet(1),
+            store(class, slot(l, class, m, owner, "delegate", BASIC_TYPE)?),
+        ]),
+        "addLayoutComponent" | "removeLayoutComponent" => {}
+        "installUI" | "uninstallUI" => {
+            let installing = key == "installUI";
+            c.extend([
+                LocalGet(0),
+                cast(class),
+                if installing {
+                    LocalGet(1)
+                } else {
+                    RefNull(NULL_REF)
+                },
+                store(class, slot(l, class, m, BASIC, "tabPane", OWNER)?),
+                LocalGet(1),
+            ]);
+            if installing {
+                c.extend([LocalGet(0), call!(BASIC, "createLayoutManager", manager)]);
+            } else {
+                c.push(RefNull(NULL_REF));
+            }
+            c.push(call!(CONT, "setLayout", "(Ljava/awt/LayoutManager;)V"));
+            if installing {
+                locals.push(PAYLOAD);
+                c.extend([
+                    LocalGet(1),
+                    call!(AWT, "getFont", "()Ljava/awt/Font;"),
+                    RefIsNull,
+                    If(EMPTY),
+                    LocalGet(1),
+                ]);
+                let dialog = Call(
+                    l.string_literal(&"Dialog".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                );
+                init!(
+                    "javax/swing/plaf/FontUIResource",
+                    "(Ljava/lang/String;II)V",
+                    2,
+                    dialog,
+                    I32Const(1),
+                    I32Const(12)
+                );
+                c.extend([call!(AWT, "setFont", "(Ljava/awt/Font;)V"), End]);
+            }
+        }
+        "createLayoutManager" => {
+            locals.push(PAYLOAD);
+            init!(LAYOUT, LAYOUT_INIT, 1, LocalGet(0));
+        }
+        _ => {
+            let op = match key {
+                "getTabRunCount" => 0,
+                "tabForCoordinate" => 1,
+                "getTabBounds" => 2,
+                "layoutContainer" => 3,
+                "preferredLayoutSize" => 4,
+                "minimumLayoutSize" => 5,
+                _ => bail!("unsupported tab layout {m:?}"),
+            };
+            let (data, insets, metrics, ui, out, start) =
+                (next, next + 1, next + 2, next + 3, next + 4, next + 5);
+            locals.extend([
+                PAYLOAD,
+                PAYLOAD,
+                PAYLOAD,
+                PAYLOAD,
+                PAYLOAD,
+                ValType::I32,
+                ValType::I32,
+                ValType::I32,
+                ValType::I32,
+            ]);
+            let ints = l.classes.load("[I")?;
+            let dim = "java/awt/Dimension";
+            let ins = "java/awt/Insets";
+            let fm = "java/awt/FontMetrics";
+            if owner == LAYOUT {
+                field(
+                    class,
+                    read_slot(l, class, m, owner, "delegate", BASIC_TYPE)?,
+                    0,
+                    &mut c,
+                );
+            } else {
+                c.push(LocalGet(0));
+            }
+            c.extend([
+                LocalSet(ui),
+                I32Const(18),
+                l.new_array(ints),
+                LocalSet(data),
+                LocalGet(1),
+                call!(CONT, "getInsets", "()Ljava/awt/Insets;"),
+                LocalSet(insets),
+                LocalGet(1),
+                LocalGet(1),
+                call!(AWT, "getFont", "()Ljava/awt/Font;"),
+                call!(
+                    COMPONENT,
+                    "getFontMetrics",
+                    "(Ljava/awt/Font;)Ljava/awt/FontMetrics;"
+                ),
+                LocalSet(metrics),
+            ]);
+            macro_rules! num{($n:expr,$($v:expr),+)=>{c.extend([LocalGet(data),cast(ints),I32Const($n),$($v,)+ArraySet(ints)])};}
+            num!(0, I32Const(op));
+            if op == 1 || op == 2 {
+                num!(1, LocalGet(2));
+            }
+            if op == 1 {
+                num!(2, LocalGet(3));
+            }
+            num!(
+                3,
+                LocalGet(ui),
+                RefTestNonNull(HeapType::Concrete(l.classes.load(METAL)?)),
+                LocalGet(ui),
+                RefTestNonNull(HeapType::Concrete(l.classes.load(SYNTH)?)),
+                I32Const(1),
+                I32Shl,
+                I32Or
+            );
+            for (i, k) in [
+                (4, "getTabPlacement"),
+                (5, "getTabLayoutPolicy"),
+                (7, "getSelectedIndex"),
+                (8, "getWidth"),
+                (9, "getHeight"),
+                (15, "getTabCount"),
+            ] {
+                num!(i, LocalGet(1), call!(PANE, k, "()I"));
+            }
+            num!(
+                6,
+                LocalGet(1),
+                call!(
+                    AWT,
+                    "getComponentOrientation",
+                    "()Ljava/awt/ComponentOrientation;"
+                ),
+                call!("java/awt/ComponentOrientation", "isLeftToRight", "()Z"),
+                I32Eqz
+            );
+            for (i, k) in ["top", "left", "bottom", "right"].into_iter().enumerate() {
+                c.extend([LocalGet(data), cast(ints), I32Const(i as i32 + 10)]);
+                field(
+                    l.classes.load(ins)?,
+                    read_slot(l, class, m, ins, k, "I")?,
+                    insets,
+                    &mut c,
+                );
+                c.push(ArraySet(ints));
+            }
+            num!(14, LocalGet(metrics), call!(fm, "getHeight", "()I"));
+            for (i, k) in [(16, "width"), (17, "height")] {
+                num!(i, I32Const(read_slot(l, class, m, dim, k, "I")? as i32));
+            }
+            c.extend([LocalGet(1), LocalGet(metrics), LocalGet(data), cast(ints)]);
+            let icon = "javax/swing/Icon";
+            for (t, k, d) in [
+                (PANE, "getTitleAt", "(I)Ljava/lang/String;"),
+                (PANE, "getIconAt", "(I)Ljavax/swing/Icon;"),
+                (PANE, "getTabComponentAt", "(I)Ljava/awt/Component;"),
+                (PANE, "getComponentAt", "(I)Ljava/awt/Component;"),
+                (fm, "stringWidth", "(Ljava/lang/String;)I"),
+                (icon, "getIconWidth", "()I"),
+                (icon, "getIconHeight", "()I"),
+                (AWT, "getPreferredSize", "()Ljava/awt/Dimension;"),
+                (AWT, "getMinimumSize", "()Ljava/awt/Dimension;"),
+                (AWT, "setBounds", "(IIII)V"),
+            ] {
+                c.push(RefFunc(
+                    l.virtual_call(class, &method(t, k, d), t == icon)?.0,
+                ));
+            }
+            c.extend([
+                Call(l.import(Import::SwingTabbedLayout)),
+                LocalSet(start + 3),
+                LocalSet(start + 2),
+                LocalSet(start + 1),
+                LocalSet(start),
+            ]);
+            match op {
+                0 | 1 => c.push(LocalGet(start)),
+                2 => init!(
+                    "java/awt/Rectangle",
+                    "(IIII)V",
+                    out,
+                    LocalGet(start),
+                    LocalGet(start + 1),
+                    LocalGet(start + 2),
+                    LocalGet(start + 3)
+                ),
+                3 => {}
+                _ => init!(dim, "(II)V", out, LocalGet(start), LocalGet(start + 1)),
+            }
+        }
+    }
+    c.push(End);
+    Ok(Body::new(locals, c))
+}

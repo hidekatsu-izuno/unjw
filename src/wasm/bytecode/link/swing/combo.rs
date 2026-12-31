@@ -79,7 +79,22 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.extend([LocalGet(0), Call(ctor)]);
         }};
     }
-    if owner == HANDLER {
+    if owner == ANCESTOR_HANDLER {
+        if key == "<init>" {
+            put!("comboBox", BOX_TYPE, LocalGet(1));
+        } else {
+            if key == "ancestorMoved" {
+                c.extend([
+                    LocalGet(1),
+                    call!("javax/swing/event/AncestorEvent", "getSource", GET),
+                ]);
+                get!("comboBox", BOX_TYPE);
+                c.extend([RefEq, If(EMPTY), Return, End]);
+            }
+            get!("comboBox", BOX_TYPE);
+            c.push(call!(BOX, "hidePopup", "()V"));
+        }
+    } else if owner == HANDLER {
         if key == "<init>" {
             put!("popup", POPUP_OWNER, LocalGet(1));
         } else {
@@ -932,7 +947,22 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.extend([
                     call!(BOX, "setModel", "(Ljavax/swing/ComboBoxModel;)V"),
                     LocalGet(0),
+                    call!(BOX, "installAncestorListener", "()V"),
+                    LocalGet(0),
                     call!(BOX, "updateUI", "()V"),
+                ]);
+            }
+            "installAncestorListener" => {
+                locals.push(PAYLOAD);
+                init!(ANCESTOR_HANDLER, ANCESTOR_CTOR, 1, LocalGet(0));
+                c.extend([
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(
+                        COMPONENT,
+                        "addAncestorListener",
+                        "(Ljavax/swing/event/AncestorListener;)V"
+                    ),
                 ]);
             }
             "getUIClassID" => c.push(lit!("ComboBoxUI")),

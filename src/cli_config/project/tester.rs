@@ -487,7 +487,7 @@ fn filter_test_wasm_options(options: &[OsString]) -> Vec<OsString> {
         match flag {
             // Skip output, split, AOT, display, servlet, entry and native-trimming options.
             "-o" | "--output" | "--split-jar" | "--split-report" | "--lifetime-report"
-            | "--aot-cache-dir" | "--servlet" | "--entry" | "--keep-class" => {
+            | "--aot-cache-dir" | "--servlet" | "--entry" | "--keep-class" | "--keep-locale" => {
                 iter.next();
             }
             "--with-aot"

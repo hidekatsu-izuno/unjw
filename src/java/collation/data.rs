@@ -185,7 +185,7 @@ impl Data {
 }
 
 pub fn for_release(release: JavaVersion) -> &'static Data {
-    const ARCHIVE: &[u8] = include_bytes!("../../runtime_data/collator.zip");
+    const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/collator.zip"));
     static DATA: OnceLock<[Data; 5]> = OnceLock::new();
     let index = release.index();
     &DATA.get_or_init(|| {
@@ -328,6 +328,69 @@ fn read_bundle(reader: &mut Reader<'_>) -> Result<[Data; 5]> {
         slots[slot] = Some(Data { tables, profiles });
     }
     Ok(slots.map(|slot| slot.expect("missing collator release data")))
+}
+
+/// Keep the table IDs used by the Java ABI stable, but store only the weights
+/// reachable from a retained profile. Unused slots alias the root table.
+#[cfg(feature = "compiler")]
+pub fn select_profiles(
+    bytes: &[u8],
+    set: &crate::java::binary_archive::LocaleSelection,
+) -> Result<Vec<u8>> {
+    let mut input = bytes;
+    anyhow::ensure!(
+        Reader(&mut input).bytes::<5>()? == *b"JCOL\x01",
+        "invalid collator bundle"
+    );
+    let mut tables = Vec::new();
+    for _ in 0..Reader(&mut input).int()? {
+        let start = input;
+        read_table(&mut Reader(&mut input))?;
+        tables.push(&start[..start.len() - input.len()]);
+    }
+    let mut reader = Reader(&mut input);
+    let mut kept = BTreeMap::new();
+    let mut releases = Vec::new();
+    for _ in 0..reader.int()? {
+        let release = reader.int()?;
+        let ids = reader.list(Reader::int)?;
+        let mut profiles = read_profiles(&mut reader)?;
+        profiles.retain(|key, _| {
+            let mut fields = key.splitn(4, '_');
+            set.retains(std::array::from_fn(|_| fields.next().unwrap_or("")))
+        });
+        for p in profiles.values() {
+            kept.insert(ids[p.table as usize], 0u32);
+        }
+        releases.push((release, ids, profiles));
+    }
+    let mut out = b"JCOL\x01".to_vec();
+    out.extend((kept.len() as u32).to_be_bytes());
+    for (new, (&old, mapped)) in kept.iter_mut().enumerate() {
+        *mapped = new as u32;
+        out.extend(tables[old as usize]);
+    }
+    out.extend((releases.len() as u32).to_be_bytes());
+    for (release, ids, profiles) in releases {
+        let root = kept[&ids[profiles["___"].table as usize]];
+        out.extend(release.to_be_bytes());
+        out.extend((ids.len() as u32).to_be_bytes());
+        for id in ids {
+            out.extend(kept.get(&id).unwrap_or(&root).to_be_bytes());
+        }
+        out.extend((profiles.len() as u32).to_be_bytes());
+        for (key, profile) in profiles {
+            out.extend((key.encode_utf16().count() as u32).to_be_bytes());
+            out.extend(key.encode_utf16().flat_map(u16::to_be_bytes));
+            out.extend(profile.table.to_be_bytes());
+            out.extend([
+                profile.strength as u8,
+                profile.decomposition as u8,
+                profile.available as u8,
+            ]);
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

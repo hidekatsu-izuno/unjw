@@ -30,10 +30,25 @@ fn allocate<R: Read + Seek>(
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let owner = m.class.as_str();
     let key = m.name.as_str();
-    if (owner==DEFAULTS && key!="getUI") || (owner==MANAGER && (
-        matches!(key,"<init>"|"get"|"put"|"getInstalledLookAndFeels"|"setInstalledLookAndFeels"|"installLookAndFeel"|"createLookAndFeel")
-        || key.contains("PropertyChange") || (key!="getString" && unjw_swing::defaults::runtime::TYPES.iter().any(|(k,_,_)|*k==key)))){
-        return super::defaults::bind(l,class,m);
+    if owner == crate::java::classfile::swing::defaults::LAYERS
+        || (owner == DEFAULTS && key != "getUI")
+        || (owner == MANAGER
+            && (matches!(
+                key,
+                "<init>"
+                    | "get"
+                    | "put"
+                    | "getInstalledLookAndFeels"
+                    | "setInstalledLookAndFeels"
+                    | "installLookAndFeel"
+                    | "createLookAndFeel"
+            ) || key.contains("PropertyChange")
+                || (key != "getString"
+                    && unjw_swing::defaults::runtime::TYPES
+                        .iter()
+                        .any(|(k, _, _)| *k == key))))
+    {
+        return super::defaults::bind(l, class, m);
     }
     let mut c = vec![];
     let mut locals = vec![];
@@ -796,10 +811,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             "setLookAndFeel" if m.descriptor == SET_LAF => {
                 let look = global(l, "look", "Ljavax/swing/LookAndFeel;")?;
-                let support=global(l,"changeSupport",crate::java::classfile::swing::tree_selection::PROP_DESC)?;
+                let support = global(
+                    l,
+                    "changeSupport",
+                    crate::java::classfile::swing::tree_selection::PROP_DESC,
+                )?;
                 locals.push(PAYLOAD);
                 c.extend([
-                    GlobalGet(look), LocalSet(1),
+                    GlobalGet(look),
+                    LocalSet(1),
                     GlobalGet(look),
                     RefIsNull,
                     I32Eqz,
@@ -816,8 +836,44 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(0),
                     invoke!(LAF, "initialize", "()V"),
                     End,
-                    GlobalGet(support),RefIsNull,I32Eqz,If(EMPTY),GlobalGet(support),literal(l,"lookAndFeel"),LocalGet(1),LocalGet(0),
-                    invoke!("java/beans/PropertyChangeSupport","firePropertyChange","(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"),End,
+                ]);
+                use crate::java::classfile::swing::defaults::TABLES;
+                let tables = global(l, "tables", TABLES)?;
+                let array = l.classes.load(TABLES)?;
+                c.extend([
+                    GlobalGet(tables),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    GlobalGet(tables),
+                    cast(array),
+                    I32Const(0),
+                    LocalGet(0),
+                    RefIsNull,
+                    If(BlockType::Result(PAYLOAD)),
+                    RefNull(NULL_REF),
+                    Else,
+                    LocalGet(0),
+                    invoke!(LAF, "getDefaults", GET_DEFAULTS),
+                    End,
+                    ArraySet(array),
+                    End,
+                ]);
+                c.extend([
+                    GlobalGet(support),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    GlobalGet(support),
+                    literal(l, "lookAndFeel"),
+                    LocalGet(1),
+                    LocalGet(0),
+                    invoke!(
+                        "java/beans/PropertyChangeSupport",
+                        "firePropertyChange",
+                        "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"
+                    ),
+                    End,
                 ]);
             }
             "setLookAndFeel" => {
@@ -835,18 +891,61 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
                 throw(Builtin::ClassNotFoundException, l, &mut c);
             }
-            "getDefaults" | "getLookAndFeelDefaults" => c.extend([
-                manager!("getLookAndFeel", GET_LAF),
-                invoke!(LAF, "getDefaults", GET_DEFAULTS),
-            ]),
+            "getDefaults" | "getLookAndFeelDefaults" => {
+                use crate::java::classfile::swing::defaults::{LAYER_CTOR, LAYERS, TABLES};
+                let tables = global(l, "tables", TABLES)?;
+                let combined = global(l, "combined", "Ljavax/swing/UIDefaults;")?;
+                let array = l.classes.load(TABLES)?;
+                let ty = l.allocate(class, LAYERS)?;
+                let init = l
+                    .construct(class, &method(LAYERS, "<init>", LAYER_CTOR), ty, ty)?
+                    .context("application UI defaults")?;
+                locals.push(PAYLOAD);
+                c.extend([
+                    GlobalGet(tables),
+                    RefIsNull,
+                    If(EMPTY),
+                    I32Const(1),
+                    l.new_array(array),
+                    GlobalSet(tables),
+                    l.new_object(ty),
+                    LocalTee(0),
+                    GlobalGet(tables),
+                    Call(init),
+                    LocalGet(0),
+                    GlobalSet(combined),
+                    GlobalGet(tables),
+                    cast(array),
+                    I32Const(0),
+                    manager!("getLookAndFeel", GET_LAF),
+                    invoke!(LAF, "getDefaults", GET_DEFAULTS),
+                    ArraySet(array),
+                    End,
+                ]);
+                if key == "getDefaults" {
+                    c.push(GlobalGet(combined));
+                } else {
+                    c.extend([GlobalGet(tables), cast(array), I32Const(0), ArrayGet(array)]);
+                }
+            }
             "getString" => {
                 let chars = l.classes.load("[C")?;
                 let string = l.classes.load(STRING)?;
                 let synth = l.classes.load(SYNTH)?;
                 locals.push(PAYLOAD);
+                c.extend([LocalGet(0)]);
+                if args == 2 {
+                    c.extend([
+                        LocalGet(1),
+                        manager!("get", crate::java::classfile::swing::defaults::LOCALIZED),
+                    ]);
+                } else {
+                    c.push(manager!(
+                        "get",
+                        crate::java::classfile::swing::defaults::GET
+                    ));
+                }
                 c.extend([
-                    LocalGet(0),
-                    manager!("get", "(Ljava/lang/Object;)Ljava/lang/Object;"),
                     LocalTee(args),
                     RefIsNull,
                     I32Eqz,

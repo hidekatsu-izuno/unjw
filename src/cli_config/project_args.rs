@@ -11,6 +11,7 @@ fn option(action: &str, flag: &str) -> Option<(&'static str, bool)> {
             ("section", false)
         }
         ("update" | "outdated", "--latest") => ("latest", false),
+        ("build", "--keep-locale") => ("keep-locale", true),
         ("build", "--target") => ("target", true),
         ("build" | "publish", "--with-sources") => ("sources", false),
         ("build" | "publish", "--with-javadoc") => ("javadoc", false),

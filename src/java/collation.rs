@@ -22,6 +22,8 @@ mod data;
 use std::{borrow::Cow, cmp::Ordering};
 
 use data::{CONTRACTION, EXPANSION, UNMAPPED};
+#[cfg(feature = "compiler")]
+pub use data::select_profiles;
 pub use data::{Data, Profile, Table, for_release};
 use icu_normalizer::DecomposingNormalizerBorrowed as Normalizer;
 

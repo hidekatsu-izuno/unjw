@@ -97,7 +97,8 @@ fn scan<T>(
         .get(from as usize..end as usize)
         .context("invalid break iterator UTF-16 range")?;
     let thai =
-        matches!(kind, abi::WORD | abi::LINE) && locale::language(&mut caller, &locale)? == "th";
+        matches!(kind, abi::WORD | abi::LINE) && locale::language(&mut caller, &locale)? == "th"
+            && dictionary::available();
     let data = Boundaries::new(selected, kind, release, offset, thai)?;
     ExternRef::new(&mut caller, data)
 }

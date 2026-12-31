@@ -27,6 +27,8 @@ pub(crate) const POPUP_METHODS: &[(&str, &str)] = &[
     ("getKeyListener", "()Ljava/awt/event/KeyListener;"),
     ("uninstallingUI", "()V"),
 ];
+pub(crate) const ANCESTOR_HANDLER: &str = "javax/swing/JComboBox$1";
+pub(crate) const ANCESTOR_CTOR: &str = "(Ljavax/swing/JComboBox;)V";
 pub(crate) const BOX: &str = "javax/swing/JComboBox";
 pub(crate) const RELAY: &str = "javax/swing/JComboBox$ComboBoxActionPropertyChangeListener";
 pub(crate) const MODEL: &str = "javax/swing/ComboBoxModel";
@@ -69,7 +71,8 @@ pub(crate) const PROPS: [(&str, &str, &str); 9] = [
 pub(crate) fn binding(name: &str) -> bool {
     matches!(
         name,
-        BOX | POPUP
+        BOX | ANCESTOR_HANDLER
+            | POPUP
             | HANDLER
             | RELAY
             | DEFAULT_MANAGER
@@ -84,6 +87,15 @@ pub(crate) fn binding(name: &str) -> bool {
 pub(super) fn declare(f: &mut ClassFile, name: &str) {
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
+    if name == ANCESTOR_HANDLER {
+        f.interfaces.push(component_events::ANCESTOR.into());
+        f.declare_field(FINAL, "comboBox", BOX_TYPE);
+        f.declare_method(NATIVE, "<init>", ANCESTOR_CTOR);
+        for k in ["ancestorAdded", "ancestorMoved", "ancestorRemoved"] {
+            f.declare_method(a, k, "(Ljavax/swing/event/AncestorEvent;)V");
+        }
+        return;
+    }
     if name == HANDLER {
         f.interfaces.extend(
             [
@@ -202,6 +214,9 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) {
         "javax/accessibility/Accessible".into(),
     ]);
     component::declare_action(f);
+    f.declare_method(p, "installAncestorListener", "()V");
+    f.declare_method(PUBLIC | NATIVE, "processKeyEvent", keyboard::KEY_EVENT);
+    f.declare_method(PROTECTED | NATIVE, "processKeyBinding", keyboard::BINDING);
     for (prop, field, desc) in PROPS {
         f.declare_field(
             if prop == "PrototypeDisplayValue" {

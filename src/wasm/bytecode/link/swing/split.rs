@@ -19,6 +19,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let args = l.signature(d)?.params.len() as u32;
     let next = args + 1;
     nonnull(0, l, &mut c);
+    super::properties::mark(l, class, m, &mut c)?;
     macro_rules! vf {
         ($t:expr,$k:expr,$s:expr) => {
             l.virtual_call(class, &method($t, $k, $s), false)?.0
@@ -598,6 +599,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     I32Const(1),
                     call!(COMPONENT, "setOpaque", "(Z)V"),
                 ]);
+                super::properties::release(l, class, m, &mut c, COMPONENT, "setOpaque", "(Z)V")?;
                 if args != 0 {
                     c.extend([LocalGet(1), I32Const(1), I32GtU]);
                     reject!(

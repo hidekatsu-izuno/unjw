@@ -7,8 +7,13 @@ use tempfile::{SpooledData, SpooledTempFile, spooled_tempfile};
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{Builder, Payload};
-use crate::java::bound_declaration_stub;
+use crate::java::{binary_archive::BundleFilter, bound_declaration_stub};
 use zip::unstable::read::ZipIterable;
+
+struct Rewrite<'a> {
+    remaining: u64,
+    bundles: &'a BundleFilter,
+}
 
 const SPOOL_LIMIT: usize = 4 * 1024 * 1024;
 const MAX_DEPTH: usize = 16;
@@ -49,9 +54,9 @@ fn signature(path: &str) -> bool {
 
 // Callers that need contiguous bytes can reuse the input allocation after
 // the last read, even when the rewritten ZIP is larger than the spool limit.
-pub(crate) fn virtualize(name: &str, mut bytes: Vec<u8>) -> Result<Vec<u8>> {
+pub(crate) fn virtualize(name: &str, mut bytes: Vec<u8>, bundles: &BundleFilter) -> Result<Vec<u8>> {
     let zip = ZipArchive::new(Cursor::new(&bytes))?;
-    let mut budget = MAX_EXPANDED;
+    let mut budget = Rewrite { remaining: MAX_EXPANDED, bundles };
     let Some(result) = rewrite(zip, false, jar_path(name), 0, &mut budget)? else {
         return Ok(bytes);
     };
@@ -74,13 +79,13 @@ fn rewrite<R: Read + Seek>(
     internal: bool,
     jar: bool,
     depth: usize,
-    budget: &mut u64,
+    budget: &mut Rewrite<'_>,
 ) -> Result<Option<SpooledTempFile>> {
     ensure!(depth <= MAX_DEPTH, "nested resource archive too deep");
     if (!jar || zip.has_duplicate_names()) && !zip
         .file_names()
         .flatten()
-        .any(|p| p.ends_with(".class") || nested(&p))
+        .any(|p| p.ends_with(".class") || nested(&p) || budget.bundles.excludes(&p))
     {
         return Ok(None);
     }
@@ -97,8 +102,8 @@ fn rewrite<R: Read + Seek>(
 
 // The root view is consumed immediately. Large deployments need seekable
 // scratch space for ZIP header updates, but no contiguous output buffer.
-fn virtualize_root<R: Read + Seek>(root: &mut Option<ZipArchive<R>>) -> Result<SpooledTempFile> {
-    let mut budget = MAX_EXPANDED;
+fn virtualize_root<R: Read + Seek>(root: &mut Option<ZipArchive<R>>, bundles: &BundleFilter) -> Result<SpooledTempFile> {
+    let mut budget = Rewrite { remaining: MAX_EXPANDED, bundles };
     let out = spooled_tempfile(SPOOL_LIMIT);
     let zip = root.as_mut().expect("root archive");
     if zip.has_duplicate_names() {
@@ -115,15 +120,19 @@ fn rewrite_zip<R: Read + Seek>(
     zip: &mut ZipArchive<R>,
     internal: bool,
     depth: usize,
-    budget: &mut u64,
+    budget: &mut Rewrite<'_>,
     out: SpooledTempFile,
 ) -> Result<SpooledTempFile> {
     let signed_internal = internal && signed(zip);
     let mut output = ZipWriter::new(out);
     output.set_raw_comment(zip.comment().into())?;
     for index in 0..zip.len() {
+        let file = zip.by_index(index)?;
+        if budget.bundles.active() && budget.bundles.excludes(&file.name()?) {
+            continue;
+        }
         rewrite_entry(
-            zip.by_index(index)?,
+            file,
             &mut output,
             signed_internal,
             depth,
@@ -138,7 +147,7 @@ fn rewrite_entry<R: Read>(
     output: &mut ZipWriter<SpooledTempFile>,
     signed_internal: bool,
     depth: usize,
-    budget: &mut u64,
+    budget: &mut Rewrite<'_>,
 ) -> Result<()> {
     let name = item.name()?.into_owned();
     // The seekable ZIP here only defines the API view. Give each member
@@ -156,16 +165,16 @@ fn rewrite_entry<R: Read>(
     if let Some(mode) = item.unix_mode() {
         options = options.unix_permissions(mode);
     }
-    ensure!(item.size() <= *budget, "oversized nested entry {name}");
+    ensure!(item.size() <= budget.remaining, "oversized nested entry {name}");
     output.start_file(&name, options)?;
-    let mut reader = (&mut item).take(*budget + 1);
+    let mut reader = (&mut item).take(budget.remaining + 1);
     if ordinary {
         let size = std::io::copy(&mut reader, output)?;
-        *budget = budget.checked_sub(size).context("nested resource size limit")?;
+        budget.remaining = budget.remaining.checked_sub(size).context("nested resource size limit")?;
     } else if name.ends_with(".class") {
         let mut body = Vec::new();
         reader.read_to_end(&mut body)?;
-        *budget = budget
+        budget.remaining = budget.remaining
             .checked_sub(body.len() as u64)
             .context("nested resource size limit")?;
         if !signed_internal {
@@ -177,7 +186,7 @@ fn rewrite_entry<R: Read>(
         // Bound both sides independently, including recursively nested ZIPs.
         let mut source = spooled_tempfile(SPOOL_LIMIT);
         let size = std::io::copy(&mut reader, &mut source)?;
-        *budget = budget
+        budget.remaining = budget.remaining
             .checked_sub(size)
             .context("nested resource size limit")?;
         let rewritten = match ZipArchive::new(&mut source) {
@@ -205,20 +214,24 @@ fn rewrite_physical<R: Read + Seek>(
     comment: &[u8],
     signed_internal: bool,
     depth: usize,
-    budget: &mut u64,
+    budget: &mut Rewrite<'_>,
     out: SpooledTempFile,
 ) -> Result<SpooledTempFile> {
     use zip::unstable::format::blocks::{
         Zip32CentralDirectoryEnd, Zip64CentralDirectoryEndLocator,
     };
     let mut zip = ZipIterable::try_new(input, Default::default())?;
-    let count = zip.len() as u64;
+    let mut count = zip.len() as u64;
     let files = zip.files()?;
     let mut out = out;
     let mut directory = Vec::new();
     while let Some(entry) = files.next() {
         // ZipIterable seeks to the next central record after each body read.
         let file = entry?.with_reader(files.reader_mut(), zip::ZipReadOptions::new())?;
+        if budget.bundles.active() && budget.bundles.excludes(&file.name()?) {
+            count -= 1;
+            continue;
+        }
         let mut writer = ZipWriter::new(out);
         rewrite_entry(file, &mut writer, signed_internal, depth, budget)?;
         let archive = writer.finish_into_readable()?;
@@ -274,8 +287,9 @@ impl Builder {
     pub(crate) fn root_jar<R: Read + Seek>(
         &mut self,
         root: &mut Option<ZipArchive<R>>,
+        bundles: &BundleFilter,
     ) -> Result<i64> {
-        self.spooled_jar(virtualize_root(root)?)
+        self.spooled_jar(virtualize_root(root, bundles)?)
     }
 
     fn spooled_jar(&mut self, archive: SpooledTempFile) -> Result<i64> {
@@ -302,14 +316,14 @@ impl Builder {
 
     // Only immutable dependency inputs share this cache. The root archive
     // and directory views have already been virtualized by their readers.
-    pub(crate) fn dependency_jar(&mut self, bytes: &[u8]) -> Result<i64> {
+    pub(crate) fn dependency_jar(&mut self, bytes: &[u8], bundles: &BundleFilter) -> Result<i64> {
         let digest = openssl::sha::sha256(bytes);
         if let Some(&key) = self.jar_keys.get(&digest) {
             return Ok(key);
         }
         let start = self.hashes.len();
         let zip = ZipArchive::new(Cursor::new(bytes))?;
-        let mut budget = MAX_EXPANDED;
+        let mut budget = Rewrite { remaining: MAX_EXPANDED, bundles };
         let key = match rewrite(zip, true, true, 0, &mut budget)? {
             Some(archive) => self.spooled_jar(archive)?,
             None => self.virtual_jar(bytes)?,
@@ -403,7 +417,7 @@ impl Payload {
         address: &str,
         bytes: &[u8],
     ) -> Result<()> {
-        let mut budget = MAX_EXPANDED;
+        let mut budget = Rewrite { remaining: MAX_EXPANDED, bundles: &BundleFilter::default() };
         let zip = ZipArchive::new(Cursor::new(bytes))?;
         let Some(archive) = rewrite(zip, false, true, 0, &mut budget)? else {
             return self.resource(pack, address, bytes);

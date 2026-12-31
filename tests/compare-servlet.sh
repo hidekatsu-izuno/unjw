@@ -788,7 +788,7 @@ compare_war() {
     "$cli" wasm "${flags[@]}" --wasi-http-component "$war" -o "$work/app.component.wasm"
     if [[ ${1:-} == --locale-limits ]]; then
         for count in 2 0 -1; do
-            python3 tests/fixtures/compare_servlet.py "$work" "$work/server:$tomcat:$annotations" "$cli" --max-locales "$count"
+            python3 tests/fixtures/compare_servlet.py "$work" "$work/server:$tomcat:$annotations" "$cli" --max-accept-languages "$count"
         done
     else
         python3 tests/fixtures/compare_servlet.py "$work" "$work/server:$tomcat:$annotations" "$cli" "$@"

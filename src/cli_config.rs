@@ -198,6 +198,11 @@ struct OptionSpec {
 
 const OPTIONS: &[OptionSpec] = &[
     OptionSpec {
+        name: "--keep-locale",
+        actions: COMPILE,
+        kind: Kind::Append,
+    },
+    OptionSpec {
         name: "--keep-class",
         actions: COMPILE,
         kind: Kind::Append,
@@ -378,9 +383,9 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Single("max-cpus"),
     },
     OptionSpec {
-        name: "--max-locales",
+        name: "--max-accept-languages",
         actions: RUN,
-        kind: Kind::Single("max-locales"),
+        kind: Kind::Single("max-accept-languages"),
     },
     OptionSpec {
         name: "--context-path",
@@ -416,7 +421,7 @@ const OPTIONS: &[OptionSpec] = &[
 
 const RUN_WASM_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--allow-process NAME=ABSOLUTE_PATH] [--invoke EXPORT] [--module NAME=PATH] <file.wasm> [-- args...]";
 const RUN_ARCHIVE_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command] [--session-store nosql:NAMESPACE[:BEAN]] [--module-path PATHS] <app.jar|app.war> [-- args...]";
-const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--listen ADDRESS] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
+const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--listen ADDRESS] [--context-path PATH] [--max-accept-languages COUNT] [--realm PATH] [--https-redirect-origin ORIGIN] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
 
 const NATIVE_HELP: &str = if cfg!(feature = "native-access") {
     "\nNative access build for trusted code. Java 25 accepts --illegal-native-access=allow|warn|deny (default warn)."
@@ -430,7 +435,7 @@ pub(crate) fn usage() -> String {
 Usage: unjw compile [javac options] [sources.java ...]
        unjw jar [--config FILE] [--with-javadoc] [--with-sources]
        unjw aot [--aot-cache-dir PATH] [app.wasm]
-       unjw wasm [--keep-class PATTERN]... [--with-aot [--aot-cache-dir PATH]] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command [--module-path PATHS] | --module-path PATHS | --entry 'Class.method(I)I' | --servlet CLASS | (--web | --desktop) [--main-class=CLASS | --applet-class=CLASS]] [--session-store nosql:NAMESPACE[:BEAN]] [--cdi-xml-alternatives] [--wasi-http-component] [--split-jar [NAME=]PATTERN]... [--split-report FILE] [--lifetime-report FILE] <app.jar|app.war> [-o | --output <file.wasm>]
+       unjw wasm [--keep-class PATTERN]... [--keep-locale TAG]... [--with-aot [--aot-cache-dir PATH]] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command [--module-path PATHS] | --module-path PATHS | --entry 'Class.method(I)I' | --servlet CLASS | (--web | --desktop) [--main-class=CLASS | --applet-class=CLASS]] [--session-store nosql:NAMESPACE[:BEAN]] [--cdi-xml-alternatives] [--wasi-http-component] [--split-jar [NAME=]PATTERN]... [--split-report FILE] [--lifetime-report FILE] <app.jar|app.war> [-o | --output <file.wasm>]
        unjw init [--config FILE] [--package-name NAME] [--type jar|war]
        unjw --version | -V
        unjw clean [--config FILE] [--dry-run]
@@ -443,7 +448,7 @@ Usage: unjw compile [javac options] [sources.java ...]
        unjw remove [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId
        unjw update [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
        unjw outdated [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
-       unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--offline] [--locked]
+       unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--keep-locale TAG]... [--offline] [--locked]
        unjw native <app.wasm> [-o | --output <executable>]
        {RUN_WASM_USAGE}
        {RUN_ARCHIVE_USAGE}
@@ -461,6 +466,7 @@ Use --trace-config-sources to report Java configuration sources on stderr.
 Use --ipp-uri URI and --aot-cache-dir PATH with run.
 Use --otlp-endpoint HTTPS_BASE_URL with run to export runtime spans for the bundled OpenTelemetry API.
 Use --keep-assertions to preserve Java assertions during archive conversion.
+For Wasm builds, --keep-locale retains locale data and resource bundles for the selected tags (default all).
 For wasm, --keep-class matches Java binary names. Use * within a segment or ** across packages.
 Runtime assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
 Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.{NATIVE_HELP}
@@ -480,6 +486,8 @@ Use --config FILE to select unjw.config.json. With no arguments or a leading --,
 load the subcommand's args defaults. Other arguments skip defaults. Example: unjw run -- app.jar -- input
 run selects command, Servlet or Web AWT execution from the compiled artifact.
 Use --command with an executable WAR to run its main method directly.
+Use --https-redirect-origin https://HOST[:PORT] for protected Servlet requests.
+An empty origin (\"\") returns just the path and query. This can loop on plain HTTP.
 
 Use --keep-assertions to retain Java assertions when running a JAR or WAR.
 Assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
@@ -697,6 +705,8 @@ fn expand_selected(
     let mut project_stage = matches!(command, "compile" | "wasm" | "aot" | "native");
     while project_stage && let Some(arg) = stage_args.next() {
         if arg == "--config" {
+            stage_args.next();
+        } else if command == "wasm" && arg == "--keep-locale" {
             stage_args.next();
         } else if command == "wasm" && arg == "--with-aot" {
             with_aot = true;

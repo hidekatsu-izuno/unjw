@@ -7,6 +7,7 @@ pub(super) fn bind<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<Op>,
 ) -> Result<Body> {
+    super::super::properties::mark(l, class, m, &mut c)?;
     let name = m.class.as_str();
     let key = m.name.as_str();
     let next = l.signature(&m.descriptor)?.params.len() as u32 + 1;

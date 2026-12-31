@@ -227,3 +227,143 @@ pub(super) fn mnemonic<T: 'static>(mut c: Caller<'_, T>, text: Array, key: i32) 
             .map_or(-1, |i| i as i32),
     )
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn layout<T: 'static>(
+    mut c: Caller<'_, T>,
+    pane: Object,
+    metrics: Object,
+    data: Array,
+    read_title: Option<Func>,
+    read_icon: Option<Func>,
+    read_header: Option<Func>,
+    read_child: Option<Func>,
+    text_width: Option<Func>,
+    icon_width: Option<Func>,
+    icon_height: Option<Func>,
+    preferred: Option<Func>,
+    minimum: Option<Func>,
+    place: Option<Func>,
+) -> Result<(i32, i32, i32, i32)> {
+    use super::super::object::Payload;
+    use unjw_swing::{
+        border::Insets,
+        choice::{
+            Placement,
+            tabs::layout::{TabLayout, TabMeasure},
+        },
+        panes::Dimension,
+    };
+    let callback =
+        |f: Option<Func>| f.ok_or_else(|| wasmtime::Error::msg("missing tab layout callback"));
+    let at = |f| callback(f)?.typed::<(Object, i32), Object>(&c);
+    let title = at(read_title)?;
+    let icon = at(read_icon)?;
+    let header = at(read_header)?;
+    let child = at(read_child)?;
+    let width = callback(text_width)?.typed::<(Object, Object), i32>(&c)?;
+    let iw = callback(icon_width)?.typed::<Object, i32>(&c)?;
+    let ih = callback(icon_height)?.typed::<Object, i32>(&c)?;
+    let pref = callback(preferred)?.typed::<Object, Object>(&c)?;
+    let min = callback(minimum)?.typed::<Object, Object>(&c)?;
+    let place = callback(place)?.typed::<(Object, i32, i32, i32, i32), ()>(&c)?;
+    let mut info = [0; 18];
+    for (i, x) in info.iter_mut().enumerate() {
+        *x = data.get(&mut c, i as u32)?.unwrap_i32();
+    }
+    let [
+        op,
+        x,
+        y,
+        theme,
+        placement,
+        scroll,
+        rtl,
+        selected,
+        w,
+        h,
+        top,
+        left,
+        bottom,
+        right,
+        font_height,
+        count,
+        dw,
+        dh,
+    ] = info;
+    let layout = TabLayout {
+        metal: theme == 1,
+        nimbus: theme == 2,
+        placement: match placement {
+            2 => Placement::Left,
+            3 => Placement::Bottom,
+            4 => Placement::Right,
+            _ => Placement::Top,
+        },
+        scroll: scroll != 0,
+        rtl: rtl != 0,
+        selected,
+        font_height,
+        size: Dimension::new(w, h),
+        border: Insets {
+            top,
+            left,
+            bottom,
+            right,
+        },
+    };
+    let measure = |c: &mut Caller<'_, T>, d: Object| -> Result<Dimension> {
+        let Some(n) = d else {
+            return Ok(Dimension::default());
+        };
+        let obj = n.unwrap_rooted_struct(&mut *c)?;
+        Ok(Dimension::new(
+            obj.payload_field(&mut *c, dw as usize)?.unwrap_i32(),
+            obj.payload_field(c, dh as usize)?.unwrap_i32(),
+        ))
+    };
+    let mut tabs = Vec::new();
+    for i in 0..count {
+        let mut tab = TabMeasure::default();
+        if let Some(v) = header.call(&mut c, (pane, i))? {
+            let size = pref.call(&mut c, Some(v))?;
+            tab.header = Some(measure(&mut c, size)?);
+        } else {
+            if let Some(s) = title.call(&mut c, (pane, i))? {
+                tab.title_width = width.call(&mut c, (metrics, Some(s)))?;
+            }
+            if let Some(v) = icon.call(&mut c, (pane, i))? {
+                tab.icon = Some(Dimension::new(
+                    iw.call(&mut c, Some(v))?,
+                    ih.call(&mut c, Some(v))?,
+                ));
+            }
+        }
+        if matches!(op, 4 | 5)
+            && let Some(v) = child.call(&mut c, (pane, i))?
+        {
+            let size = (if op == 4 { &pref } else { &min }).call(&mut c, Some(v))?;
+            tab.content = measure(&mut c, size)?;
+        }
+        tabs.push(tab);
+    }
+    let bounds = layout.calculate(&tabs, op == 5);
+    match op {
+        0 => Ok((bounds.runs as i32, 0, 0, 0)),
+        1 => Ok((bounds.index_at(x, y), 0, 0, 0)),
+        2 => {
+            let r = bounds.tabs.get(x as usize).copied().unwrap_or_default();
+            Ok((r.x, r.y, r.width, r.height))
+        }
+        3 => {
+            let r = bounds.content;
+            for i in 0..count {
+                if let Some(v) = child.call(&mut c, (pane, i))? {
+                    place.call(&mut c, (Some(v), r.x, r.y, r.width, r.height))?;
+                }
+            }
+            Ok((0, 0, 0, 0))
+        }
+        _ => Ok((bounds.preferred.width, bounds.preferred.height, 0, 0)),
+    }
+}

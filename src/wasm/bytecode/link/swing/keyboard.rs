@@ -416,7 +416,6 @@ pub(super) fn notification<R: Read + Seek>(
 }
 
 pub(super) fn route<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
-    use crate::java::classfile::swing::action::STROKE;
     if m.name == "isSwingComponent" {
         return Ok(Body::new(
             vec![],
@@ -432,7 +431,7 @@ pub(super) fn route<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef
             Call(l.virtual_call(class, &method(EVENT, $key, $desc), false)?.0)
         };
     }
-    let c = vec![
+    let mut c = vec![
         LocalGet(0),
         RefIsNull,
         If(EMPTY),
@@ -447,17 +446,37 @@ pub(super) fn route<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef
         End,
         LocalGet(0),
         event!("getComponent", "()Ljava/awt/Component;"),
-        LocalGet(0),
-        LocalGet(0),
+    ];
+    route_from_component(l, class, 0, 1, &mut c)?;
+    c.push(End);
+    Ok(Body::new(vec![ValType::I32], c))
+}
+
+fn route_from_component<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    event: u32,
+    id: u32,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use crate::java::classfile::swing::action::STROKE;
+    macro_rules! event {
+        ($key:expr,$desc:expr) => {
+            Call(l.virtual_call(class, &method(EVENT, $key, $desc), false)?.0)
+        };
+    }
+    c.extend([
+        LocalGet(event),
+        LocalGet(event),
         event!("getID", "()I"),
-        LocalTee(1),
+        LocalTee(id),
         I32Const(401),
         I32Eq,
-        LocalGet(1),
+        LocalGet(id),
         I32Const(400),
         I32Eq,
         If(BlockType::Result(PAYLOAD)),
-        LocalGet(0),
+        LocalGet(event),
         event!("getKeyChar", "()C"),
         Call(l.call(
             class,
@@ -465,7 +484,7 @@ pub(super) fn route<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef
             false,
         )?),
         Else,
-        LocalGet(0),
+        LocalGet(event),
         Call(l.call(
             class,
             &method(
@@ -498,7 +517,200 @@ pub(super) fn route<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef
             .0,
         ),
         Call(l.import(Import::SwingRouteKey)),
-        End,
-    ];
-    Ok(Body::new(vec![ValType::I32], c))
+    ]);
+    Ok(())
+}
+pub(super) fn dispatch<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    m: &MethodRef,
+) -> Result<Body> {
+    use crate::java::classfile::swing::combo::{BOX, EDITOR};
+    let mut c = vec![];
+    let mut locals = vec![];
+    nonnull(0, l, &mut c);
+    macro_rules! invoke {
+        ($owner:expr,$key:expr,$desc:expr) => {
+            Call(
+                l.virtual_call(class, &method($owner, $key, $desc), $owner == EDITOR)?
+                    .0,
+            )
+        };
+    }
+    match (m.class.as_str(), m.name.as_str()) {
+        (COMPONENT, "processComponentKeyEvent") => {}
+        (COMPONENT, "processKeyEvent") => {
+            let pressed = l
+                .field(
+                    class,
+                    m,
+                    &FieldRef {
+                        class: COMPONENT.into(),
+                        name: "pressedKeys".into(),
+                        descriptor: "[I".into(),
+                    },
+                    true,
+                    true,
+                )?
+                .index;
+            let ints = l.classes.load("[I")?;
+            locals.push(ValType::I32);
+            c.extend([
+                LocalGet(0),
+                LocalGet(1),
+                Call(
+                    l.special_call(
+                        class,
+                        &method("java/awt/Container", "processKeyEvent", KEY_EVENT),
+                        false,
+                    )?
+                    .0,
+                ),
+                LocalGet(1),
+                invoke!(EVENT, "isConsumed", "()Z"),
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(0),
+                LocalGet(1),
+                invoke!(COMPONENT, "processComponentKeyEvent", KEY_EVENT),
+                End,
+                // A consumed press still pairs with its eventual release.
+                GlobalGet(pressed),
+                RefIsNull,
+                If(EMPTY),
+                I32Const(0),
+                l.new_array(ints),
+                GlobalSet(pressed),
+                End,
+                GlobalGet(pressed),
+                cast(ints),
+                LocalGet(1),
+                invoke!(EVENT, "getID", "()I"),
+                LocalGet(1),
+                invoke!(EVENT, "getKeyCode", "()I"),
+                Call(l.import(Import::SwingKeyState)),
+                LocalSet(2),
+                GlobalSet(pressed),
+                LocalGet(2),
+                LocalGet(1),
+                invoke!(EVENT, "isConsumed", "()Z"),
+                I32Eqz,
+                I32And,
+                If(EMPTY),
+                LocalGet(0),
+            ]);
+            route_from_component(l, class, 1, 2, &mut c)?;
+            c.extend([
+                If(EMPTY),
+                LocalGet(1),
+                invoke!(EVENT, "consume", "()V"),
+                End,
+                End,
+            ]);
+        }
+        (BOX, "processKeyEvent") => {
+            c.extend([
+                LocalGet(1),
+                invoke!(EVENT, "getKeyCode", "()I"),
+                I32Const(9),
+                I32Eq,
+                If(EMPTY),
+                LocalGet(0),
+                invoke!(BOX, "hidePopup", "()V"),
+                End,
+                LocalGet(0),
+                LocalGet(1),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(COMPONENT, "processKeyEvent", KEY_EVENT),
+                        false,
+                    )?
+                    .0,
+                ),
+            ]);
+        }
+        (BOX, "processKeyBinding") => {
+            locals.push(PAYLOAD);
+            let property = l
+                .string_literal(
+                    &"JComboBox.isTableCellEditor"
+                        .encode_utf16()
+                        .collect::<Vec<_>>(),
+                )
+                .1;
+            c.extend([
+                LocalGet(0),
+                LocalGet(1),
+                LocalGet(2),
+                LocalGet(3),
+                LocalGet(4),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(COMPONENT, "processKeyBinding", BINDING),
+                        false,
+                    )?
+                    .0,
+                ),
+                If(EMPTY),
+                I32Const(1),
+                Return,
+                End,
+                LocalGet(0),
+                invoke!(BOX, "isEditable", "()Z"),
+                I32Eqz,
+                LocalGet(3),
+                I32Or,
+                If(EMPTY),
+                I32Const(0),
+                Return,
+                End,
+                LocalGet(0),
+                invoke!(BOX, "getEditor", "()Ljavax/swing/ComboBoxEditor;"),
+                RefIsNull,
+                If(EMPTY),
+                I32Const(0),
+                Return,
+                End,
+                I32Const(1),
+                Call(l.call(
+                    class,
+                    &method("java/lang/Boolean", "valueOf", "(Z)Ljava/lang/Boolean;"),
+                    false,
+                )?),
+                LocalGet(0),
+                Call(property),
+                invoke!(
+                    COMPONENT,
+                    "getClientProperty",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;"
+                ),
+                invoke!("java/lang/Boolean", "equals", "(Ljava/lang/Object;)Z"),
+                I32Eqz,
+                If(EMPTY),
+                I32Const(0),
+                Return,
+                End,
+                LocalGet(0),
+                invoke!(BOX, "getEditor", "()Ljavax/swing/ComboBoxEditor;"),
+                invoke!(EDITOR, "getEditorComponent", "()Ljava/awt/Component;"),
+                LocalTee(5),
+                RefTestNonNull(HeapType::Concrete(l.classes.load(COMPONENT)?)),
+                If(BlockType::Result(ValType::I32)),
+                LocalGet(5),
+                LocalGet(1),
+                LocalGet(2),
+                I32Const(0),
+                LocalGet(4),
+                invoke!(COMPONENT, "processKeyBinding", BINDING),
+                Else,
+                I32Const(0),
+                End,
+            ]);
+        }
+        _ => unreachable!(),
+    }
+    c.push(End);
+    Ok(Body::new(locals, c))
 }

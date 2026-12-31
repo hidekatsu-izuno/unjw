@@ -473,7 +473,7 @@ def resumed_tls_sessions(port, certificate):
 
 work, classpath, cli, *options = sys.argv[1:]
 standard_locales = options == ["--standard-locales"]
-locale_limit = int(options[1]) if options[:1] == ["--max-locales"] else None
+locale_limit = int(options[1]) if options[:1] == ["--max-accept-languages"] else None
 if standard_locales or locale_limit is not None:
     options = ["--locales"]
 async_access_probe = options in (["--async-access"], ["--legacy-async-access"])
@@ -1031,7 +1031,7 @@ reference_options = ["--listeners"] if dynamic_availability else []
 runtime_options = ["--allow-dir", root / "external"] if upload_probe else []
 locale_properties = []
 if locale_limit is not None:
-    reference_options = ["--max-locales", str(locale_limit)]
+    reference_options = ["--max-accept-languages", str(locale_limit)]
     runtime_options.extend(reference_options)
 if standard_locales:
     locale_properties = ["-Dorg.apache.tomcat.util.http.parser.StandardAcceptLanguageParser=true"]
@@ -1629,6 +1629,13 @@ for artifact in ("app.wasm", "app.component.wasm"):
     # Keep request deadlines and the reference server timeout independent.
     path = root / artifact
     startup = 900 if (pages_probe or options == ["--reflection-adapters"]) and path.stat().st_size >= 32 * 1024**2 else 90
+    if security_probe:
+        target = "/rules?value=a%2Fb+%26"
+        for flags, response in [([], (403, None)), (["--https-redirect-origin", ""], (302, target))]:
+            with server([cli, "run", "--listen", "127.0.0.1:0", "--realm", realm, *flags, path]) as port:
+                actual = request(port, "PUT", (target, None))
+                if actual != response:
+                    raise RuntimeError(f"{artifact} transport redirect {flags}: {actual} != {response}")
     with server([cli, "run", "--listen", "127.0.0.1:0", *runtime_options, path],
                 env=env, startup_timeout=startup) as port:
         if mounted:

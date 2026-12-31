@@ -3,6 +3,7 @@
 use super::*;
 use crate::java::classfile::swing::{
     accessible::{ACCESS_AREA, ACCESS_TEXT, BASE_CONTEXT},
+    laf,
     text::{DOC, GET_DOC, INSERT_TEXT, PASSWORD, TEXT_COMPONENT},
 };
 const EMPTY: BlockType = BlockType::Empty;
@@ -195,6 +196,14 @@ pub(super) fn bind<R: Read + Seek>(
                 I32Sub,
                 call!(DOC, "remove", "(II)V"),
                 End,
+                Else,
+                Call(l.call(
+                    class,
+                    &method(laf::MANAGER, "getLookAndFeel", laf::GET_LAF),
+                    false,
+                )?),
+                LocalGet(next),
+                call!(laf::LAF, "provideErrorFeedback", "(Ljava/awt/Component;)V"),
                 End,
             ]);
         }

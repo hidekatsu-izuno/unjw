@@ -320,7 +320,7 @@ static SYMBOLS: LazyLock<HashMap<i32, Locales>> = LazyLock::new(|| {
     // Older formatting data stores the complete minus affix, which differs from
     // the public char field when the locale adds directionality marks.
     let extra: HashMap<(i32, &str), [u16; 3]> =
-        include_str!("../../../runtime_data/decimal-symbols-extra.tsv")
+        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/decimal-symbols-extra.tsv"))
             .lines()
             .map(|row| {
                 let mut fields = row.split('\t');

@@ -920,7 +920,7 @@ fn grouped_labels<T: Clone>(
     result
 }
 
-const ARCHIVE: &[u8] = include_bytes!("../../runtime_data/date-format.zip");
+const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/date-format.zip"));
 
 fn locales(release: i32) -> &'static Locales {
     static TEXT: [OnceLock<[String; 6]>; 5] = [const { OnceLock::new() }; 5];
@@ -1016,6 +1016,7 @@ fn locales(release: i32) -> &'static Locales {
             .collect::<HashMap<_, _>>();
         data.lines()
             .enumerate()
+            .filter(|(_, line)| *line != "-")
             .map(|(row, line)| {
                 let mut fields = line.split('\t');
                 let mut next = || fields.next().expect("OpenJDK date symbols field");

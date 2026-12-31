@@ -22,6 +22,13 @@ pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>) ->
             if path.replace(file).is_some() {
                 return Err("specify --config only once".into());
             }
+        } else if arg == "--keep-locale" || arg.to_string_lossy().starts_with("--keep-locale=") {
+            let tag = if arg == "--keep-locale" {
+                args.next().and_then(|v| v.into_string().ok()).ok_or("--keep-locale requires a tag")?
+            } else {
+                arg.to_string_lossy()["--keep-locale=".len()..].to_owned()
+            };
+            extras.keep_locales.push(tag);
         } else if arg == "--target" || arg.to_string_lossy().starts_with("--target=") {
             let name = if arg == "--target" {
                 args.next().ok_or("--target needs a stage")?
@@ -46,7 +53,7 @@ pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>) ->
             locked = true
         } else if arg == "--help" || arg == "-h" {
             return crate::show_help(
-                "Usage: unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--with-sources] [--with-javadoc] [--offline] [--locked]",
+                "Usage: unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--keep-locale TAG]... [--with-sources] [--with-javadoc] [--offline] [--locked]",
             );
         } else {
             return Err(format!(
@@ -356,6 +363,9 @@ pub(super) fn execute(
     });
     let project = cfg.project.context("missing project")?;
     ensure!(component(&project.name), "invalid project name");
+    for tag in extras.keep_locales {
+        cfg.wasm.extend(["--keep-locale".into(), tag]);
+    }
     let options = defaults("compile", cfg.wasm, &Default::default()).map_err(anyhow::Error::msg)?;
     let (release, preview) = resolve_release(&options)?;
     let release = release.as_str();
@@ -630,6 +640,7 @@ pub(crate) fn aot(args: impl Iterator<Item = OsString>, use_defaults: bool) -> R
 
 #[derive(Default)]
 pub(super) struct Extras {
+    keep_locales: Vec<String>,
     pub sources: bool,
     pub javadoc: bool,
     pub publish: Option<super::publish::Publication>,

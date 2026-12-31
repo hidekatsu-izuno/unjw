@@ -275,9 +275,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 LocalGet(0),
                 I32Const(1),
                 call!(COMPONENT, "setOpaque", "(Z)V"),
-                LocalGet(0),
-                call!(PANE, "updateUI", "()V"),
             ]);
+            super::properties::release(l, class, m, &mut c, COMPONENT, "setOpaque", "(Z)V")?;
+            c.extend([LocalGet(0), call!(PANE, "updateUI", "()V")]);
         }
     } else if let Some((field, short, _, base)) = POLICIES.into_iter().find(|p| key.ends_with(p.2))
     {

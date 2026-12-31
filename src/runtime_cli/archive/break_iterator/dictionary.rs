@@ -19,10 +19,14 @@ struct Trie {
     states: &'static [[u8; 2]],
 }
 
+const DATA: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/thai-dictionary.bin"));
+
+pub(super) fn available() -> bool {
+    !DATA.is_empty() && crate::runtime_cli::locale_data::selection().is_none_or(|s| s.retains_tag("th"))
+}
+
 impl Trie {
     fn load() -> Self {
-        const DATA: &[u8] =
-            include_bytes!("../../../runtime_data/break-iterator/thai-dictionary.bin");
         let (version, data) = DATA.split_first_chunk::<4>().unwrap();
         assert_eq!(u32::from_be_bytes(*version), 1, "Thai dictionary version");
         let (length, mut data) = data.split_first_chunk::<4>().unwrap();

@@ -12,7 +12,7 @@ printf '{"run": {"args": ["--allow-env","","--allow-dir","","--allow-outgoing","
 for resource in env dir incoming outgoing; do
     grep -Fq -- "--allow-$resource" grants-help.txt
 done
-for option in --env --dir --net --handler; do
+for option in --env --dir --net --handler --max-locales --keep-locale; do
     if "$cli" run "$option" "" --help >stdout 2>stderr; then
         echo "accepted obsolete option $option" >&2
         exit 1
@@ -41,7 +41,7 @@ if [[ $(uname -s) == Linux ]]; then
 fi
 "$cli" run -- --config unjw.config.json --listen 127.0.0.1:9090 --help > web-help.txt
 grep -q -- '--listen' web-help.txt
-if grep -Fq -- '--handler' web-help.txt; then exit 1; fi
+if grep -Eq -- '--handler|--max-locales' web-help.txt; then exit 1; fi
 # A plain Wasm export must run through the embedded engine even if a
 # different Wasmtime executable is installed.
 mkdir tools
@@ -121,19 +121,25 @@ diff -u expected actual
 cat > unjw.config.json <<'JSON'
 {
   "wasm": {"args": ["--output", "default.wasm"]},
-  "run": {"args": ["--allow-env", "APP_MODE=file", "-Dapp.name=file", "-Djava.security.manager=default", "-Djava.security.policy=missing.policy", "--listen=127.0.0.1:8080", "--max-locales", "2", "--ipp-uri", "ipp://printer.local/print"]}
+  "run": {"args": ["--allow-env", "APP_MODE=file", "-Dapp.name=file", "-Djava.security.manager=default", "-Djava.security.policy=missing.policy", "--listen=127.0.0.1:8080", "--max-accept-languages", "2", "--ipp-uri", "ipp://printer.local/print"]}
 }
 JSON
-"$cli" run -- --config unjw.config.json --max-locales -1 --help > web-help.txt
-grep -q -- '--max-locales' web-help.txt
+"$cli" run -- --config unjw.config.json --max-accept-languages -1 --help > web-help.txt
+grep -q -- '--max-accept-languages' web-help.txt
+"$cli" run --https-redirect-origin "" --help > web-help.txt
+grep -q -- '--https-redirect-origin' web-help.txt
+if "$cli" run --https-redirect-origin http://example.org --help >stdout 2>stderr; then
+    echo "accepted an HTTP redirect origin" >&2
+    exit 1
+fi
 "$cli" run -- --config unjw.config.json --ipp-uri ipps://printer.example/print --help > web-help.txt
 grep -q -- '--ipp-uri' web-help.txt
 for count in -2 2147483648 invalid; do
-    if "$cli" run --max-locales "$count" --help >stdout 2>stderr; then
+    if "$cli" run --max-accept-languages "$count" --help >stdout 2>stderr; then
         echo "accepted invalid locale limit $count" >&2
         exit 1
     fi
-    grep -q -- '--max-locales requires' stderr
+    grep -q -- '--max-accept-languages requires' stderr
 done
 # A CLI application cannot use server options.
 sed -i 's/, "--listen=127.0.0.1:8080".*]/]/' unjw.config.json

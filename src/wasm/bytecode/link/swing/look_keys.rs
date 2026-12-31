@@ -63,6 +63,28 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 cat,
             ]);
         }
+        "provideErrorFeedback" => {
+            nonnull(0, l, &mut c);
+            c.extend([
+                LocalGet(1),
+                RefIsNull,
+                If(BlockType::Result(PAYLOAD)),
+                Call(l.call(
+                    class,
+                    &method(
+                        "java/awt/Toolkit",
+                        "getDefaultToolkit",
+                        "()Ljava/awt/Toolkit;",
+                    ),
+                    false,
+                )?),
+                Else,
+                LocalGet(1),
+                call!("java/awt/Component", "getToolkit", "()Ljava/awt/Toolkit;"),
+                End,
+                call!("java/awt/Toolkit", "beep", "()V"),
+            ]);
+        }
         "getDesktopPropertyValue" => {
             let toolkit = "java/awt/Toolkit";
             locals.extend([PAYLOAD, PAYLOAD]);

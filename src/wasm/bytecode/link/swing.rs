@@ -50,6 +50,7 @@ mod menu_access;
 mod menu_item;
 mod path;
 mod popup_menu;
+mod properties;
 mod range_controls;
 mod renderer;
 mod repaint;
@@ -143,6 +144,18 @@ fn slot<R: Read + Seek>(
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     {
+        use crate::java::classfile::swing::{
+            combo::BOX as KEY_COMBO, component::COMPONENT as KEY_COMPONENT,
+        };
+        if matches!(
+            (m.class.as_str(), m.name.as_str()),
+            (
+                KEY_COMPONENT,
+                "processComponentKeyEvent" | "processKeyEvent"
+            ) | (KEY_COMBO, "processKeyEvent" | "processKeyBinding")
+        ) {
+            return keyboard::dispatch(l, class, m);
+        }
         use crate::java::classfile::swing::editor::{EDITOR_BASE, UNSUPPORTED};
         if matches!(m.class.as_str(), EDITOR_BASE | UNSUPPORTED) {
             return editor::bind(l, class, m);
@@ -454,6 +467,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     }
     {
         use crate::java::classfile::swing::tabbed as tabs;
+        if m.class == tabs::LAYOUT
+            || (m.class == tabs::BASIC && !matches!(m.name.as_str(), "<init>" | "createUI"))
+        {
+            return tabbed::layout(l, class, m);
+        }
         if matches!(m.class.as_str(), tabs::PANE | tabs::RELAY) {
             return tabbed::bind(l, class, m);
         }
@@ -499,6 +517,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     }
     {
         use crate::java::classfile::swing::{laf, look_keys::BINDING};
+        if (m.class == laf::LAF && m.name == "installProperty")
+            || (m.class == crate::java::classfile::swing::component::COMPONENT
+                && m.name == "setFocusTraversalKeys")
+        {
+            return properties::bind(l, class, m);
+        }
         if m.class == BINDING
             || (matches!(m.class.as_str(), laf::LAF | laf::METAL)
                 && matches!(
@@ -508,6 +532,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         | "loadKeyBindings"
                         | "makeComponentInputMap"
                         | "getDesktopPropertyValue"
+                        | "provideErrorFeedback"
                         | "toString"
                         | "getSupportsWindowDecorations"
                 ))

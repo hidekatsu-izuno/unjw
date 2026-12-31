@@ -1,6 +1,7 @@
 //! Model and container operations for the tabbed pane. The application can
 //! replace pages, change selection or run listeners during any callback.
 //! Keep the authoritative page list on the pane across those calls.
+pub mod layout;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Selection {
     Unchanged,

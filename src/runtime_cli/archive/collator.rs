@@ -227,5 +227,18 @@ fn table(id: i32, release: i32) -> Result<&'static Table> {
 pub(super) fn data(release: i32) -> Result<&'static Data> {
     let version = JavaVersion::from_release_i32(release)
         .ok_or_else(|| wasmtime::format_err!("collation for unsupported Java release {release}"))?;
-    Ok(collation::for_release(version))
+    let data = collation::for_release(version);
+    let Some(set) = crate::runtime_cli::locale_data::selection() else {
+        return Ok(data);
+    };
+    static FILTERED: [std::sync::OnceLock<Data>; 5] = [const { std::sync::OnceLock::new() }; 5];
+    Ok(FILTERED[version.index()].get_or_init(|| Data {
+        tables: data.tables.clone(),
+        profiles: data
+            .profiles
+            .iter()
+            .filter(|(row, _)| crate::runtime_cli::locale_data::matches(row, '_', set))
+            .map(|(row, &profile)| (row.clone(), profile))
+            .collect(),
+    }))
 }

@@ -293,6 +293,13 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
     } else {
         Command::new("cargo")
     };
+    if let Some(image) = crate::runtime_cli::locale_data::read_image(wasm)? {
+        let output = temp.path().canonicalize()?.join("locale-data");
+        super::locales::generate(root, &output, &image.selection)?;
+        cargo.env("UNJW_NATIVE_LOCALE_DATA", output);
+    } else {
+        cargo.env_remove("UNJW_NATIVE_LOCALE_DATA");
+    }
     let mut features = vec!["native-runtime"];
     if cfg!(feature = "native-access") {
         features.push("native-access");

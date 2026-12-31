@@ -122,3 +122,48 @@ mod tests {
         assert_eq!(table.entry, Some(3));
     }
 }
+
+/// Slot zero is the developer table. Lookup stops at the first non-null
+/// result. Removal visits every table from lowest to highest precedence.
+pub fn layered<V, E>(
+    fallback_count: usize,
+    remove: bool,
+    mut access: impl FnMut(usize) -> Result<Option<V>, E>,
+) -> Result<Option<V>, E> {
+    if remove {
+        let mut old = None;
+        for i in (0..=fallback_count).rev() {
+            old = access(i)?.or(old);
+        }
+        return Ok(old);
+    }
+    for i in 0..=fallback_count {
+        if let Some(v) = access(i)? {
+            return Ok(Some(v));
+        }
+    }
+    Ok(None)
+}
+
+#[cfg(test)]
+mod layer_tests {
+    use super::layered;
+    #[test]
+    fn never_resolve_a_shadowed_factory_and_remove_all_copies() {
+        let mut tables = [None, Some(10), Some(20)];
+        let mut seen = Vec::new();
+        assert_eq!(
+            layered(2, false, |i| {
+                seen.push(i);
+                Ok::<_, ()>(tables[i])
+            }),
+            Ok(Some(10))
+        );
+        assert_eq!(seen, [0, 1]);
+        assert_eq!(
+            layered(2, true, |i| Ok::<_, ()>(tables[i].take())),
+            Ok(Some(10))
+        );
+        assert_eq!(tables, [None; 3]);
+    }
+}

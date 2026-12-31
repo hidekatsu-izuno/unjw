@@ -24,7 +24,12 @@ pub(super) fn standin(f: &mut ClassFile) {
         f.declare_method(PUBLIC | NATIVE, key, desc);
     }
 }
+pub(crate) const KEY_EVENT: &str = "(Ljava/awt/event/KeyEvent;)V";
 pub(super) fn component_methods(f: &mut ClassFile) {
+    f.declare_field(PRIVATE | STATIC, "pressedKeys", "[I");
+    for key in ["processComponentKeyEvent", "processKeyEvent"] {
+        f.declare_method(PROTECTED | NATIVE, key, KEY_EVENT);
+    }
     f.declare_method(PUBLIC | NATIVE, "registerKeyboardAction", REGISTER);
     f.declare_method(
         PUBLIC | NATIVE,

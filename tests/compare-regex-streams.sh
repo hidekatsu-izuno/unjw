@@ -14,7 +14,7 @@ compare() {
     javac --release "$version" -Xlint:-options -d "$work/classes" "tests/fixtures/$probe.java"
     jar cfe "$work/probe.jar" "$probe" -C "$work/classes" .
     "$java" -jar "$work/probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     mv "$work/probe.jar" "$work/original.jar"
     "$cli" run "$work/probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
@@ -23,6 +23,7 @@ compare() {
 compare RegexSplitStreamProbe 8
 if (( release >= 9 )); then
     compare RegexResultsProbe 9
+    compare RegexResultSplitProbe 9
     compare RegexFunctionProbe 9
 fi
 if (( release >= 20 )); then

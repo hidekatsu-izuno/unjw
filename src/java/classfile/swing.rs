@@ -217,7 +217,7 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
         layers::LAYERS => layers::declare(&mut f),
         size::BOX | size::FILLER => size::box_component(&mut f, name == size::FILLER),
         size::BOX_LAYOUT | size::OVERLAY => size::layout(&mut f, name == size::BOX_LAYOUT),
-        tabbed::PANE | tabbed::RELAY => tabbed::declare(&mut f, name),
+        tabbed::PANE | tabbed::RELAY | tabbed::LAYOUT => tabbed::declare(&mut f, name),
         _ if combo::binding(name) => combo::declare(&mut f, name),
         _ if jlist::binding(name) => jlist::declare(&mut f, name),
         _ if group_layout::binding(name) => group_layout::declare(&mut f, name),
@@ -490,7 +490,10 @@ impl ClassFile {
             || spinner::binding(&self.name)
             || sorter::binding(&self.name)
             || menu::binding(&self.name)
-            || matches!(self.name.as_str(), tabbed::PANE | tabbed::RELAY)
+            || matches!(
+                self.name.as_str(),
+                tabbed::PANE | tabbed::RELAY | tabbed::LAYOUT
+            )
             || combo::binding(&self.name)
             || jlist::binding(&self.name)
             || group_layout::binding(&self.name)

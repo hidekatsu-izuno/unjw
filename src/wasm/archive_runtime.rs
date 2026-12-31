@@ -3757,6 +3757,8 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingRenderCell => "swing-render-cell" : [EQ, EQ, EQ, I32, I32, I32, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
+        SwingKeyState => "swing-key-state" : [ARRAY_REF, I32, I32] -> [ARRAY_REF, I32],
+        #[cfg(feature = "swing")]
         SwingRouteKey => "swing-route-key" : [EQ, EQ, I32, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
         SwingUIParent => "swing-ui-parent" : [EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ, EQ],
@@ -3794,6 +3796,8 @@ mod import_table {
         SwingAccessibleClick => "swing-accessible-click" : [I32] -> [I32],
         #[cfg(feature = "swing")]
         SwingAccessibleButton => "swing-accessible-button" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingTabbedLayout => "swing-tabbed-layout" : [EQ, EQ, ARRAY_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32, I32, I32],
         #[cfg(feature = "swing")]
         SwingTabbedEdit => "swing-tabbed-edit" : [EQ, ARRAY_REF, I32, I32, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
@@ -3878,6 +3882,10 @@ mod import_table {
         SwingTabHash => "swing-tab-hash" : [F32, I32, I32] -> [I32],
         #[cfg(feature = "swing")]
         SwingAccessibleTextRange => "swing-accessible-text-range" : [ARRAY_REF, I32, I32, I32, I32, I32] -> [I32, I32, I32],
+        #[cfg(feature = "swing")]
+        SwingInstallProperty => "swing-install-property" : [ARRAY_REF, I32, I32] -> [I32],
+        #[cfg(feature = "swing")]
+        SwingDefaultsLookup => "swing-defaults-lookup" : [EQ, ARRAY_REF, EQ, EQ, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
         #[cfg(feature = "swing")]
         SwingDefaultValue => "swing-default-value" : [EQ, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
         #[cfg(feature = "swing")]
@@ -4673,7 +4681,7 @@ pub const SERVLET_PATH_INFO: i32 = 4;
 pub const SERVLET_HEADER_VALUE: i32 = 5;
 pub const SERVLET_INVALID_HEADER_DATE: i64 = i64::MIN;
 /// Default Tomcat connector maxLocaleCount for a request.
-pub const SERVLET_MAX_LOCALES: i32 = 10;
+pub const SERVLET_MAX_ACCEPT_LANGUAGES: i32 = 10;
 pub const SERVLET_PARAMETER: i32 = 6;
 pub const REST_COOKIE: i32 = 101;
 pub const REST_FORM: i32 = 102;
@@ -5022,7 +5030,7 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
-        let swing = 173 * usize::from(cfg!(feature = "swing"));
+        let swing = 177 * usize::from(cfg!(feature = "swing"));
         assert_eq!(
             Import::ALL.iter().filter(|i| i.name().starts_with("swing-")).count(),
             swing,

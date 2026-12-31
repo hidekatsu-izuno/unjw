@@ -29,7 +29,7 @@ pub(super) fn limited_locales(
     chars: GuestArray,
     array: GuestArray,
 ) -> Result<(GuestArray, Option<GuestArray>)> {
-    let limit = caller.data().max_locales;
+    let limit = caller.data().max_accept_languages;
     let mut values = collect(&mut caller, token, release, limit);
     let error = if limit >= 0 && values.len() > limit as usize {
         values.truncate(limit as usize);

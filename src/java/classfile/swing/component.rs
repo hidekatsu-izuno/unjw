@@ -352,6 +352,8 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         }
     }
     if name == COMPONENT {
+        f.declare_field(PROTECTED | SYNTHETIC, "explicitUIProperties", "I");
+        f.declare_method(access, "setFocusTraversalKeys", "(ILjava/util/Set;)V");
         f.declare_method(access, "getRootPane", root::GET_ROOT);
         super::bounds::declare(f);
         super::repaint::component(f);
@@ -421,6 +423,7 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
         f.declare_field(PRIVATE, "requestFocusDisabled", "Z");
         f.declare_field(PRIVATE | STATIC, "verifying", "Ljavax/swing/JComponent;");
         f.declare_method(PRIVATE | NATIVE, "acceptsFocus", "()Z");
+        f.declare_method(PROTECTED | NATIVE, "requestFocusInWindow", "(Z)Z");
         for (name, desc) in [
             ("getInputVerifier", "()Ljavax/swing/InputVerifier;"),
             ("setInputVerifier", "(Ljavax/swing/InputVerifier;)V"),
@@ -428,6 +431,10 @@ pub(super) fn declare(f: &mut ClassFile, name: &str) -> bool {
             ("setRequestFocusEnabled", "(Z)V"),
             ("getVerifyInputWhenFocusTarget", "()Z"),
             ("setVerifyInputWhenFocusTarget", "(Z)V"),
+            ("getNextFocusableComponent", "()Ljava/awt/Component;"),
+            ("setNextFocusableComponent", "(Ljava/awt/Component;)V"),
+            ("requestDefaultFocus", "()Z"),
+            ("requestFocus", "(Z)Z"),
             ("grabFocus", "()V"),
             ("requestFocus", "()V"),
             ("requestFocusInWindow", "()Z"),
