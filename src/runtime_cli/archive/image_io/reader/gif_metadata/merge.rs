@@ -2,10 +2,8 @@
 //! stops the merge, retaining completed fields, never a partial color table.
 use super::*;
 mod stream;
-use crate::runtime_cli::{
-    archive::{integer_parse, locale, object},
-    http_io::GuestBytes,
-};
+use crate::runtime_cli::archive::{integer_parse, locale, object};
+use unjw_host_wasmtime::GuestBytes;
 
 const NEXT: i32 = 0;
 const CHILDREN: i32 = 1;

@@ -18,8 +18,7 @@ mod reader;
 mod tiff;
 mod transfer;
 use transfer::Transfer;
-use super::http::{GuestArray, string};
-use crate::runtime_cli::http_io::bytes_array;
+use unjw_host_wasmtime::{GuestArray, bytes_array, string};
 use unjw::wasm::archive_runtime::{Import, MODULE};
 use skia_rs::core::{AlphaType, ColorType};
 use skia_rs_codec::{

@@ -594,12 +594,9 @@ pub mod compiler_modules {
     pub const IO_ERROR: i32 = 2;
 }
 
-pub use unjw_host_abi::{Import, MODULE};
+pub use unjw_host_abi::{Import, MODULE, STRING_BYTES, STRING_CHARS};
 pub const HOST_CALL_COUNTER: &str = "unjw-host-calls/";
 
-/// Typed nulls let host-created strings use the guest's nominal array types.
-pub const STRING_BYTES: &str = "unjw-string-bytes";
-pub const STRING_CHARS: &str = "unjw-string-chars";
 pub const STRIPPED_ASSERTIONS_SECTION: &str = "unjw-stripped-assertions";
 pub const ASSERTION_OPTIONS_ENV: &str = "UNJW_ASSERTION_OPTIONS";
 pub const DESKTOP_SECTION: &str = "unjw-desktop-v1";
@@ -2206,6 +2203,12 @@ pub mod sax {
     pub const START_DTD: i32 = 20;
     pub const END_DTD: i32 = 21;
     pub const SKIPPED_ENTITY: i32 = 22;
+    pub const ELEMENT_DECL: i32 = 23;
+    pub const ATTRIBUTE_DECL: i32 = 24;
+    pub const INTERNAL_ENTITY_DECL: i32 = 25;
+    pub const EXTERNAL_ENTITY_DECL: i32 = 26;
+    pub const NOTATION_DECL: i32 = 27;
+    pub const UNPARSED_ENTITY_DECL: i32 = 28;
     pub const LEXICAL_EVENTS: i32 = 256;
     pub const SKIP_EXTERNAL_GENERAL: i32 = 512;
     pub const LEGACY_BYTE_ERRORS: i32 = 64;

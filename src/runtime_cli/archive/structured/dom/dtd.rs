@@ -163,7 +163,16 @@ impl Declaration {
         }
         Some(())
     }
-    fn read_subset(&mut self, mut input: &str) -> io::Result<()> {
+    fn read_subset(&mut self, input: &str) -> io::Result<()> {
+        self.visit_subset(input, |_, _| Ok(()))
+    }
+
+    fn visit_subset(
+        &mut self,
+        mut input: &str,
+        mut send: impl FnMut(i32, &[String]) -> io::Result<()>,
+    ) -> io::Result<()> {
+        use unjw::wasm::archive_runtime::sax as abi;
         let mut entities = Entities::default();
         while !input.is_empty() {
             input = input.trim_start();
@@ -181,11 +190,12 @@ impl Declaration {
             input = &input[end + 1..];
             let kind = match word(&mut declaration) {
                 Some("<!ELEMENT") => {
-                    if let Some(name) = word(&mut declaration)
-                        && declaration.starts_with('(')
-                        && !declaration.contains("#PCDATA")
-                    {
-                        self.element_only.insert(name.to_owned());
+                    if let Some(name) = word(&mut declaration) {
+                        if declaration.starts_with('(') && !declaration.contains("#PCDATA") {
+                            self.element_only.insert(name.to_owned());
+                        }
+                        let model = declaration.split_ascii_whitespace().collect();
+                        send(abi::ELEMENT_DECL, &[name.into(), model])?;
                     }
                     continue;
                 }
@@ -197,8 +207,20 @@ impl Declaration {
                         .entry(element.to_owned())
                         .or_default();
                     while !declaration.is_empty() {
-                        let (rule, _, _) = AttributeRule::parse(&mut declaration, &mut entities)?;
+                        let (rule, mode, choices) = AttributeRule::parse(&mut declaration, &mut entities)?;
                         if !rules.iter().any(|old| old.name == rule.name) {
+                            let kind = match choices {
+                                Some(values) => {
+                                    let prefix = if rule.kind == "NOTATION" { "NOTATION " } else { "" };
+                                    format!("{prefix}({})", values.split_ascii_whitespace().collect::<String>())
+                                }
+                                None => rule.kind.to_owned(),
+                            };
+                            let mode = if mode.starts_with('#') { mode } else { "" };
+                            send(abi::ATTRIBUTE_DECL, &[
+                                element.into(), rule.name.to_string(), kind, mode.into(),
+                                rule.default.as_deref().unwrap_or_default().into(),
+                            ])?;
                             rules.push(rule);
                         }
                     }
@@ -219,6 +241,21 @@ impl Declaration {
             }
             let mut item = Declaration::new(kind, name.into());
             let _ = item.identifiers(declaration);
+            if kind == doc::XML_ENTITY && let Some(value) = entities.replacement(name) {
+                send(abi::INTERNAL_ENTITY_DECL, &[name.into(), value.into()])?;
+            } else {
+                let mut values = vec![name.into(), item.public.clone().unwrap_or_default(),
+                                      item.system.clone().unwrap_or_default()];
+                let event = if kind == doc::XML_NOTATION {
+                    abi::NOTATION_DECL
+                } else if let Some(notation) = &item.notation {
+                    values.push(notation.clone());
+                    abi::UNPARSED_ENTITY_DECL
+                } else {
+                    abi::EXTERNAL_ENTITY_DECL
+                };
+                send(event, &values)?;
+            }
             self.declarations.push(item);
         }
         self.declarations
@@ -374,6 +411,15 @@ pub(super) fn prepare<'a>(
         dt.subset = Some(subset);
     }
     Ok((input, Some((dt, before))))
+}
+
+pub(in super::super) fn sax_declarations(
+    subset: &str,
+    send: impl FnMut(i32, &[String]) -> io::Result<()>,
+) -> io::Result<(Defaults, std::collections::HashSet<String>)> {
+    let mut dt = Declaration::default();
+    dt.visit_subset(subset, send)?;
+    Ok((Some(dt.attributes), dt.element_only))
 }
 
 pub(in super::super) fn identifiers(bytes: &[u8]) -> Option<[String; 3]> {

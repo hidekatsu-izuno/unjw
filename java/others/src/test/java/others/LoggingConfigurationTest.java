@@ -79,11 +79,9 @@ public class LoggingConfigurationTest {
     }
 
     @Test void defaultHandlersUseConfiguredTargetsAndConsoleLeavesStderrOpen(@TempDir Path dir) throws Exception {
-        var java = Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '/' ? "java" : "java.exe");
-        var classes = Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
         var out = dir.resolve("out");
         var err = dir.resolve("err");
-        var process = new ProcessBuilder(java.toString(), "-cp", classes.toString(), getClass().getName())
+        var process = IsolatedProbe.mainClass(getClass(), dir, true)
                 .directory(dir.toFile()).redirectOutput(out.toFile()).redirectError(err.toFile()).start();
         try {
             assertTrue(process.waitFor(15, TimeUnit.SECONDS));

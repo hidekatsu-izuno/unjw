@@ -449,6 +449,29 @@ pub(super) fn event<R: Read + Seek>(
         code.push(W::End);
     }
 
+    // DTD and declaration listeners are independent of the content handler.
+    for (kind, slot, owner, name, descriptor, count) in [
+        (abi::ELEMENT_DECL, DECLARATIONS, SaxDeclHandler, "elementDecl", TWO_STRINGS, 2),
+        (abi::ATTRIBUTE_DECL, DECLARATIONS, SaxDeclHandler, "attributeDecl",
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", 5),
+        (abi::INTERNAL_ENTITY_DECL, DECLARATIONS, SaxDeclHandler, "internalEntityDecl", TWO_STRINGS, 2),
+        (abi::EXTERNAL_ENTITY_DECL, DECLARATIONS, SaxDeclHandler, "externalEntityDecl", ELEMENT, 3),
+        (abi::NOTATION_DECL, DTD, SaxDtdHandler, "notationDecl", ELEMENT, 3),
+        (abi::UNPARSED_ENTITY_DECL, DTD, SaxDtdHandler, "unparsedEntityDecl",
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", 4),
+    ] {
+        code.extend(case(kind));
+        field(context, READER_SLOT, 0, code);
+        code.extend([
+            cast(reader), get(reader, slot), W::LocalTee(HANDLER), W::RefIsNull,
+            W::I32Eqz, W::If(BlockType::Empty), W::LocalGet(HANDLER),
+        ]);
+        for index in 0..count {
+            code.extend(item(index));
+        }
+        code.extend([W::Call(call(owner, name, descriptor, linker)?), W::End, NO_REF, W::Return, W::End]);
+    }
+
     // The SAX1 and SAX2 views share a parser, but subscriptions are
     // independent. SAX1 receives raw qualified names before SAX2 events.
     field(context, READER_SLOT, 0, code);

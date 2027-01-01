@@ -55,6 +55,7 @@ const LEXICAL: u32 = 6;
 const INITIAL_OPTIONS: u32 = 7;
 const DOCUMENT: u32 = 8;
 const LOCALE_SLOT: u32 = 9;
+const DECLARATIONS: u32 = 10;
 const LOCALE_TYPE: Builtin =
     Builtin::Collections(crate::wasm::bytecode::collections::Class::Locale);
 
@@ -292,6 +293,7 @@ impl Method {
                         "()Ljava/util/Locale;",
                         linker,
                     )?),
+                    NO_REF,
                     W::StructNew(instance(SaxReaderImpl, linker)),
                 ]);
                 field(instance(SaxFactory, linker), 1, 0, code);
@@ -303,7 +305,7 @@ impl Method {
                 field(class, 0, 0, code);
                 code.push(W::LocalSet(1));
                 let reader = instance(SaxReaderImpl, linker);
-                for slot in [CONTENT, ERRORS, DTD, RESOLVER, LEXICAL, DOCUMENT] {
+                for slot in [CONTENT, ERRORS, DTD, RESOLVER, LEXICAL, DOCUMENT, DECLARATIONS] {
                     write(reader, 1, slot, NO_REF, code);
                 }
                 code.extend([W::LocalGet(1), cast(reader)]);
@@ -359,7 +361,7 @@ impl Method {
                     field(class, LOCALE_SLOT, 0, code);
                 }
                 code.extend([W::Return, W::End]);
-                lexical_property(class, set, linker, code);
+                handler_property(class, set, linker, code);
             }
             Self::Feature(set) => {
                 return Ok(features::emit(
@@ -410,56 +412,56 @@ impl Method {
     }
 }
 
-fn lexical_property<R: Read + Seek>(
+fn handler_property<R: Read + Seek>(
     reader: u32,
     set: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) {
     nonnull_with(1, Builtin::NullPointerException, linker, code);
+    for (name, slot, interface) in [
+        (LEXICAL_PROPERTY, LEXICAL, SaxLexicalHandler),
+        ("http://xml.org/sax/properties/declaration-handler", DECLARATIONS, SaxDeclHandler),
+    ] {
+        code.extend([
+            W::Call(concat::word(name, linker)),
+            W::LocalGet(1),
+            W::Call(linker.string_equals()),
+            W::If(BlockType::Empty),
+        ]);
+        if set {
+            let ty = linker.classes.load_builtin(Builtin::Document(interface));
+            code.extend([
+                W::LocalGet(2), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty), W::LocalGet(2),
+            ]);
+            linker.type_test(ty, code);
+            code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+            let class = interface.name().replace('/', ".");
+            let message = format!("The value specified for property '{name}' cannot be casted to {class}.");
+            parse_error::throw_message(
+                linker.exception(Builtin::Document(SaxNotSupported)),
+                W::Call(concat::word(&message, linker)),
+                code,
+            );
+            code.extend([W::End, W::End]);
+            write(reader, 0, slot, W::LocalGet(2), code);
+        } else {
+            field(reader, slot, 0, code);
+        }
+        code.extend([W::Return, W::End]);
+    }
     code.extend([
-        W::Call(concat::word(LEXICAL_PROPERTY, linker)),
-        W::LocalGet(1),
-        W::Call(linker.string_equals()),
-        W::I32Eqz,
-        W::If(BlockType::Empty),
         W::Call(concat::word("Property '", linker)),
         W::LocalGet(1),
         W::Call(concat::word("' is not recognized.", linker)),
+        W::Call(linker.concatenate_strings(3)),
+        W::LocalSet(1),
     ]);
-    code.extend([W::Call(linker.concatenate_strings(3)), W::LocalSet(1)]);
     parse_error::throw_message(
         linker.exception(Builtin::Document(SaxNotRecognized)),
         W::LocalGet(1),
         code,
     );
-    code.push(W::End);
-    if set {
-        let lexical = linker
-            .classes
-            .load_builtin(Builtin::Document(SaxLexicalHandler));
-        code.extend([
-            W::LocalGet(2),
-            W::RefIsNull,
-            W::I32Eqz,
-            W::If(BlockType::Empty),
-            W::LocalGet(2),
-        ]);
-        linker.type_test(lexical, code);
-        code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
-        parse_error::throw_message(
-            linker.exception(Builtin::Document(SaxNotSupported)),
-            W::Call(concat::word(
-                "The value specified for property 'http://xml.org/sax/properties/lexical-handler' cannot be casted to org.xml.sax.ext.LexicalHandler.",
-                linker,
-            )),
-            code,
-        );
-        code.extend([W::End, W::End]);
-        write(reader, 0, LEXICAL, W::LocalGet(2), code);
-    } else {
-        field(reader, LEXICAL, 0, code);
-    }
 }
 
 fn parse_with_handler<R: Read + Seek>(

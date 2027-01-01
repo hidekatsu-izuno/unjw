@@ -1,6 +1,6 @@
 //! Preserve PNG ancillary data independently of the reader and its pixels.
 //! Store compressed profiles and text as supplied until a tree is requested.
-use super::super::http::char_array;
+use unjw_host_wasmtime::char_array;
 use super::*;
 use crate::runtime_cli::MutexExt;
 use std::io::Write;

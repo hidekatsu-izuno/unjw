@@ -146,6 +146,13 @@ fn parse_input<T: 'static>(
         }
         let mut replayed = 0;
         let resolved = has_dtd && resolver.is_some();
+        let mut element_only = Default::default();
+        let declarations = |subset: &str| {
+            (defaults, element_only) = super::dom::dtd::sax_declarations(subset, |kind, args| {
+                bridge.borrow_mut().send(kind, args, 0, 0)
+            })?;
+            Ok(())
+        };
         if let Some(start) = doctype {
             if lexical.is_some() {
                 if start > 0 {
@@ -193,19 +200,17 @@ fn parse_input<T: 'static>(
                     read,
                     chars,
                     &mut prefix,
-                    &mut defaults,
+                    declarations,
                     None,
                     lexical.map(|_| notify),
                 );
                 entities = external::extract(&mut bridge.borrow_mut(), result)?;
-            } else if lexical.is_some() || prefix.windows(8).any(|s| s == b"<!ENTITY") {
+            } else {
                 entities = Some(super::dom::dtd::SaxEntities::local(
                     &mut prefix,
-                    &mut defaults,
+                    declarations,
                     notify,
                 )?);
-            } else if prefix.windows(9).any(|s| s == b"<!ATTLIST") {
-                defaults = super::dom::dtd::defaults(&prefix);
             }
             if lexical.is_some() {
                 bridge.borrow_mut().send(abi::END_DTD, &[], 0, 0)?;
@@ -222,12 +227,13 @@ fn parse_input<T: 'static>(
                 read,
                 chars,
                 &mut prefix,
-                &mut defaults,
+                declarations,
                 Some(root),
                 None::<fn(bool, &str) -> Option<()>>,
             );
             entities = external::extract(&mut bridge.borrow_mut(), result)?;
         }
+        cursor.element_only = element_only;
         let expand = entities.is_some() || lexical.is_some();
         let mut replace = |raw: Option<&str>| {
             let Some(entities) = entities.as_mut() else {
@@ -437,9 +443,15 @@ impl<T: 'static> Bridge<'_, T> {
         let ty = self.text.ty(&scope)?;
         let allocator = PayloadAllocator::new(&mut scope, ty);
         let mut entries = Vec::with_capacity(values.len());
-        for value in values {
-            // An omitted declaration field is null in ContentHandler.declaration.
-            if matches!(kind, abi::XML_DECLARATION | abi::START_DTD) && value.is_empty() {
+        for (index, value) in values.iter().enumerate() {
+            // Keep a literal empty default distinct from a missing default.
+            let optional = match kind {
+                abi::XML_DECLARATION | abi::START_DTD | abi::NOTATION_DECL
+                | abi::EXTERNAL_ENTITY_DECL | abi::UNPARSED_ENTITY_DECL => true,
+                abi::ATTRIBUTE_DECL => index == 3 || (index == 4 && matches!(values[3].as_str(), "#REQUIRED" | "#IMPLIED")),
+                _ => false,
+            };
+            if optional && value.is_empty() {
                 entries.push(Val::AnyRef(None));
                 continue;
             }

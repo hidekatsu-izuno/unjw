@@ -2,6 +2,10 @@
 
 pub const MODULE: &str = "unjw:archive-runtime";
 
+/// Typed nulls let host-created strings use the guest's nominal array types.
+pub const STRING_BYTES: &str = "unjw-string-bytes";
+pub const STRING_CHARS: &str = "unjw-string-chars";
+
 mod import_table {
     use wasm_encoder::ValType::{F32, F64, I32, I64, Ref};
     use wasm_encoder::{AbstractHeapType, HeapType, RefType, ValType};

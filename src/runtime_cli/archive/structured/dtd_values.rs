@@ -36,6 +36,10 @@ pub(super) struct Entities {
 }
 
 impl Entities {
+    pub(super) fn replacement(&self, name: &str) -> Option<&str> {
+        self.values.get(name)?.as_deref()
+    }
+
     pub(super) fn declare(&mut self, name: &str, value: &str) -> io::Result<()> {
         if self.values.contains_key(name) {
             return Ok(());

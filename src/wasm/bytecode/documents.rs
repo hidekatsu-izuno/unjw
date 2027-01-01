@@ -1712,6 +1712,7 @@ impl Class {
                 ValType::I32,
                 PAYLOAD,
                 PAYLOAD,
+                PAYLOAD,
             ],
             SaxLegacyAttributes => &[PAYLOAD],
             SaxXmlReaderAdapter => &[PAYLOAD, PAYLOAD],

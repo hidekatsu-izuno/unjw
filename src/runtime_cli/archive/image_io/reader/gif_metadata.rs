@@ -13,7 +13,7 @@ const DISPOSAL: [&str; 8] = [
     "undefinedDisposalMethod7",
 ];
 
-use crate::runtime_cli::archive::http::char_array;
+use unjw_host_wasmtime::char_array;
 pub(in crate::runtime_cli::archive::image_io) use output::Output;
 use std::borrow::Cow;
 

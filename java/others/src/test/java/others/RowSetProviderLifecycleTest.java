@@ -96,12 +96,9 @@ public class RowSetProviderLifecycleTest {
     }
 
     @Test void providerDiscoveryLoggerReplacementAndXmlRoundTrip(@TempDir Path directory) throws Exception {
-        var classes = Path.of(Probe.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         var log = directory.resolve("output");
-        var java = Path.of(System.getProperty("java.home"), "bin", File.separatorChar == '/' ? "java" : "java.exe");
-        var process = new ProcessBuilder(java.toString(),
-                "--add-exports=java.sql.rowset/com.sun.rowset.internal=ALL-UNNAMED",
-                "-cp", classes.toString(), Probe.class.getName())
+        var process = IsolatedProbe.mainClass(Probe.class, directory, false,
+                "--add-exports=java.sql.rowset/com.sun.rowset.internal=ALL-UNNAMED")
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             assertTrue(process.waitFor(15, TimeUnit.SECONDS));

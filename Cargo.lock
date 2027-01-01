@@ -2644,6 +2644,7 @@ dependencies = [
  "unicode-bidi",
  "unicode-general-category",
  "unjw-host-abi",
+ "unjw-host-wasmtime",
  "unjw-kernels",
  "unjw-native-access",
  "unjw-remote-rmi",
@@ -2671,6 +2672,15 @@ name = "unjw-host-abi"
 version = "0.1.0"
 dependencies = [
  "wasm-encoder",
+]
+
+[[package]]
+name = "unjw-host-wasmtime"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "unjw-host-abi",
+ "wasmtime",
 ]
 
 [[package]]

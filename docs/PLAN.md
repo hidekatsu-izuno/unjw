@@ -7490,7 +7490,7 @@ Java 8・11・17・21・25 の埋め込みデータ全627,000件で、登録キ�
 
 ### 1. Wasmtime で UTF-16 をまとめて読み書きする
 
-**✅ 実装・比較済み** [同梱の Wasmtime](../third_party/wasmtime/src/runtime/gc/enabled/arrayref.rs) に `i16` 配列の範囲読み書きと初期化を追加した。[共通の units と char_array](../src/runtime_cli/archive/http.rs) は文字ごとの `Val` 変換を省く。読み出しでは Rust の `Vec<u16>` にコピーし、書き込みでは既存のスライスを直接渡せる。HTTP のヘッダー、Servlet、起動引数、標準出力、照合規則、正規表現の分割結果などで使用する。
+**✅ 実装・比較済み** [同梱の Wasmtime](../third_party/wasmtime/src/runtime/gc/enabled/arrayref.rs) に `i16` 配列の範囲読み書きと初期化を追加した。[共通の units と char_array](../crates/unjw-host-wasmtime/src/lib.rs) は文字ごとの `Val` 変換を省く。読み出しでは Rust の `Vec<u16>` にコピーし、書き込みでは既存のスライスを直接渡せる。HTTP のヘッダー、Servlet、起動引数、標準出力、照合規則、正規表現の分割結果などで使用する。
 
 型、可変性、要素の範囲、バイト数を検査し、GC を抑止した区間だけ内部のバイト列を参照する。単独サロゲート、空配列、範囲外、読み取り専用配列、GC 後の値を単体テストで確認した。`bash tests/compare-servlet.sh --parameters` で通常の Wasm と WASI HTTP コンポーネントの各 12 リクエストが Tomcat と一致した。
 
@@ -9472,7 +9472,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 **検証方法**
 
 - [新規配列の計測](../tests/measure-resource-transfer.sh)は Linux で `bash tests/measure-resource-transfer.sh` を実行する。引数に旧 CLI のパスを指定すれば同じ Wasm で比較できる。毎回、長さ・CRC32・終端の戻り値を OpenJDK と照合する。
-- `cargo test --offline --bin unjw -- guest_byte_array_fill_preserves_packed_values_across_gc` で空配列、初期値の下位8ビット、変更可能・変更不可の配列、型不一致、GC 後の内容を確認する。
+- `tools/low-load cargo test --offline --locked -p unjw-host-wasmtime -- guest_byte_array_fill_preserves_packed_values_across_gc` で空配列、初期値の下位8ビット、変更可能・変更不可の配列、型不一致、GC 後の内容を確認する。
 - `bash tests/compare-packed-resources.sh 8 11 17 21 25` で元の JAR を移動し、[単発・連続・一括読みの混在、独自実装、明示的なバッファリング](../tests/fixtures/PackedResourceProbe.java)を OpenJDK と比較する。11 以降では [5 MiB を超える配列への転送](../tests/fixtures/LargeResourceProbe.java)も比較する。
 - `cargo test --offline --lib -- archive_runtime::resources::` で未参照表、複数ブロックの差分復元、不正な行数、圧縮しても縮まない場合の選択、破損ブロックの直前で止まる読み出し、既存配列の書き込み前の検証を確認する。
 
@@ -9530,9 +9530,13 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 今後は機能の移行ごとに、型で表せない配列や文字列、参照の寿命、メモリの所有権、失敗時の動作を記録する。互換性を壊す変更が必要になった時点で新しいモジュール名と旧版用アダプターを導入する。
 
+### 57-4 Wasmtime 共通層
+
+[unjw-host-wasmtime](../crates/unjw-host-wasmtime/src/lib.rs) に WasmGC の[配列操作](../crates/unjw-host-wasmtime/src/array.rs)と[文字列変換](../crates/unjw-host-wasmtime/src/string.rs)を移した。[画像 I/O](../src/runtime_cli/archive/image_io.rs) は PNG、GIF、ICC を含め、この crate を直接使う。既存の呼び出し元向けに `archive::http` と `http_io` からも再公開する。HTTP のフレーム管理と Servlet のストアごとのアロケーターキャッシュは各ホストに残す。
+
 ### 依存関係を整理して native に必要な実装だけを残す（設計案）
 
-1. **画像 I/O で一巡する。** 例えば `image-icc-cmyk` について、既存 Wasm の入出力と失敗時の挙動を記録する。[画像 I/O](../src/runtime_cli/archive/image_io.rs) が HTTP 経由で使う配列・文字列の変換を Wasmtime 用の共通層へ移す。色変換処理と専用ライブラリを機能別 crate にまとめ、ゲスト参照の読み書きと登録は薄いアダプターに残す。色変換だけを使う場合に、無関係な画像形式の処理や HTTP の登録を参照していないか確認する。
+1. **画像 I/O で一巡する。** 例えば `image-icc-cmyk` について、既存 Wasm の入出力と失敗時の挙動を記録する。色変換処理と専用ライブラリを機能別 crate にまとめ、ゲスト参照の読み書きと登録は薄いアダプターに残す。色変換だけを使う場合に、無関係な画像形式の処理や HTTP の登録を参照していないか確認する。
 2. **登録表から必要な組を決める。** 実際の import と別名に一致する組を起点に、登録表に記した前提の組を再帰的に加え、既存の順序で登録する。標準入力・継承ソケットなど実行環境の選択も含め、変換時の型検証と起動時の登録に同じ選択結果を使う。登録順に依存する上書きは一組に保つ。
 3. **最終リンクまで追う。** 現行のホストライブラリを再利用し、アプリごとのランチャーで選択した関数だけを参照する。未使用の実装が残る場合は、全機能の登録表、共有状態の初期化、動的ロードへの参照を順に調べる。独立して除去できることを確認してから、同じ手順を他の機能に広げる。
 

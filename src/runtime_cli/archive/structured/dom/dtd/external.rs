@@ -272,7 +272,7 @@ pub(in crate::runtime_cli::archive::structured) enum Expansion<T> {
 impl Entities {
     pub(in crate::runtime_cli::archive::structured) fn local(
         xml: &mut Vec<u8>,
-        defaults: &mut Defaults,
+        declarations: impl FnOnce(&str) -> io::Result<()>,
         mut notify: impl FnMut(bool, &str) -> Option<()>,
     ) -> std::io::Result<Self> {
         let invalid = || std::io::Error::new(std::io::ErrorKind::InvalidData, "Invalid SAX DTD");
@@ -282,8 +282,7 @@ impl Entities {
         let (expanded, table) = parameters::load(&dt, None, &mut |_| None, Some(&mut notify), None)
             .ok_or_else(invalid)?
             .detach();
-        dt.read_subset(&expanded)?;
-        *defaults = Some(dt.attributes);
+        declarations(&expanded)?;
         xml.splice(
             offset..end,
             std::iter::once(b'[')
@@ -339,7 +338,7 @@ impl SaxResolver {
         read: xml_input::ReadGuest,
         chars: GuestArray,
         xml: &mut Vec<u8>,
-        defaults: &mut Defaults,
+        declarations: impl FnOnce(&str) -> io::Result<()>,
         root: Option<String>,
         mut notify: Option<impl FnMut(bool, &str) -> Option<()>>,
     ) -> Result<Expansion<Option<Entities>>> {
@@ -369,7 +368,7 @@ impl SaxResolver {
         };
         drop(context);
         let implicit = root.is_some();
-        let (mut dt, offset) = if let Some(name) = root {
+        let (dt, offset) = if let Some(name) = root {
             (Declaration::new(doc::XML_DOCTYPE, name), 0)
         } else if let Some((dt, _, offset)) = header(xml, false) {
             (dt, offset)
@@ -424,10 +423,9 @@ impl SaxResolver {
         let Some((expanded, table)) = result else {
             return Ok(Expansion::Invalid);
         };
-        if dt.read_subset(&expanded).is_err() {
+        if declarations(&expanded).is_err() {
             return Ok(Expansion::Invalid);
         }
-        *defaults = Some(dt.attributes);
         if !implicit {
             xml.splice(
                 offset..end,

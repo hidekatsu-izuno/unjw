@@ -9,6 +9,8 @@ use native::launch as aot_cache;
 mod archive;
 #[cfg(all(test, feature = "compiler"))]
 mod host_abi_tests;
+#[cfg(test)]
+mod guest_array_tests;
 mod locale_data;
 #[cfg(feature = "compiler")]
 pub(crate) use locale_data::embed_locales;

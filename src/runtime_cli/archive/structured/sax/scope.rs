@@ -14,6 +14,7 @@ const XML: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS: &str = "http://www.w3.org/2000/xmlns/";
 
 pub(super) struct Events {
+    pub(super) element_only: HashSet<String>,
     scanner_namespaces: bool,
     bindings: HashMap<String, String>,
     elements: Vec<Element>,
@@ -27,6 +28,7 @@ struct Element {
 impl Events {
     pub(super) fn new(flags: i32) -> Self {
         Self {
+            element_only: HashSet::new(),
             scanner_namespaces: flags & abi::NAMESPACES != 0,
             bindings: HashMap::from([("xml".into(), XML.into())]),
             elements: Vec::new(),
@@ -203,6 +205,9 @@ impl Events {
             XmlEvent::Text(text) if !self.elements.is_empty() && !text.is_empty() => {
                 let kind = match validity {
                     validation::Event::Whitespace => abi::IGNORABLE_WHITESPACE,
+                    _ if self.element_only.contains(&self.elements.last().unwrap().names[2])
+                        && text.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n')) =>
+                        abi::IGNORABLE_WHITESPACE,
                     _ => abi::TEXT,
                 };
                 send(kind, std::slice::from_ref(text), 0, 0)?;

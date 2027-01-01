@@ -1554,6 +1554,7 @@ pub(super) fn sax_output<R: Read + Seek>(
         W::I32Const(namespaces),
         NONE,
         NONE,
+        NONE,
         W::StructNew(instance(SaxReaderImpl, linker)),
         NONE,
         W::LocalGet(object),

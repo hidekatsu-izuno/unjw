@@ -15,6 +15,14 @@ core image-icc-cmyk (array,i32,i32,array) -> (array?)
 - `= 名前` は同じ型を持つ別名の対応先を表す。別名ごとの Java の動作も維持する。Java 8 専用のデコーダー名を優先し、該当しなければ Java 11 以下で旧 UTF-16 名を使う。該当する別名がなければ通常名を使う。
 - `array-list-step` と `character-loop` は基底名を記載した。実際には `array-list-step/17` のように対象 Java リリースを十進数で付ける。ホストは対象の Wasm を読み込むときに補助関数を準備する。
 
+## WasmGC の配列と文字列
+
+[Wasmtime 共通層](../crates/unjw-host-wasmtime/src/lib.rs) はルートの Cargo.toml で指定する同梱版 Wasmtime を使う。新しいホスト実装はこの crate を直接参照する。
+
+- `GuestArray` は呼び出し元のルートスコープに属する。`GuestBytes` は配列への参照と検査済みの範囲を保持し、アクセスのたびにストアからデータを借りる。オフセットは指定範囲の先頭から数える。終端の長さ 0 は許可し、範囲外や変更不可の配列への書き込みはエラーにする。借りたスライスはコールバック内で使い切る。
+- `bytes_array`、`char_array`、`array` はテンプレートと同じ具体的な配列型で新しい配列を作る。Java の `char[]` は常に UTF-16 のコード単位を保持する。
+- 文字列の格納形式は Latin-1 の i8 配列または UTF-16 の i16 配列。`units` は孤立したサロゲートも保存し、Rust の `String` に変換する `string` は孤立したサロゲートを U+FFFD に置き換える。`string_storage` は幅を変更するとき、ゲストが公開する `unjw-string-bytes` または `unjw-string-chars` の型を使う。必要な幅を確保できなければエラーにする。
+
 ## 変更時の手順
 
 1. 既存の名前、型、意味を維持する。互換な追加は [共通定義](../crates/unjw-host-abi/src/lib.rs) に新しい名前で追加し、初版の一覧には対応する行だけを追記する。Rust の列挙値や native 登録表の位置は ABI に含めない。
@@ -30,7 +38,8 @@ core image-icc-cmyk (array,i32,i32,array) -> (array?)
 tools/low-load cargo test --offline --locked -p unjw-host-abi
 tools/low-load cargo test --offline --locked --manifest-path crates/unjw-host-abi/Cargo.toml --target-dir target --all-features
 tools/low-load cargo test --offline --locked --lib discovery_host_abi
-tools/low-load cargo test --offline --locked --bin unjw host_abi_tests
+tools/low-load cargo test --offline --locked -p unjw-host-wasmtime
+tools/low-load cargo test --offline --locked --bin unjw -- host_abi_tests guest_array_tests http_io::tests
 tools/low-load cargo test --offline --locked --features swing,native-access,remote-rmi --bin unjw host_abi_tests
 tools/low-load cargo build --offline --locked --bin unjw
 tools/low-load --test cli bash tests/check-host-abi.sh
