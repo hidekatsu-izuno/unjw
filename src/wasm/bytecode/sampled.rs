@@ -240,6 +240,7 @@ impl Method {
             }
             AudioInputStream => locals = stream::emit(n, d, class, l, c)?,
             AudioSystem
+            | PcmCodec
             | MixerProvider
             | AudioFileReader
             | AudioFileWriter

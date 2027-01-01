@@ -1,4 +1,4 @@
-use super::{B, Builtin, Entry};
+use super::{ABSTRACT, B, Builtin, Entry};
 use Class::*;
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(in crate::wasm::bytecode) enum Class {
@@ -39,6 +39,7 @@ pub(in crate::wasm::bytecode) enum Class {
     AudioFileReader,
     AudioFileWriter,
     FormatConversionProvider,
+    PcmCodec,
     MixerProvider,
 }
 impl Class {
@@ -80,6 +81,7 @@ impl Class {
         AudioFileReader,
         AudioFileWriter,
         FormatConversionProvider,
+        PcmCodec,
         MixerProvider,
     ];
     pub(in crate::wasm::bytecode) fn name(self) -> &'static str {
@@ -120,6 +122,7 @@ impl Class {
             UnsupportedAudioFileException => "javax/sound/sampled/UnsupportedAudioFileException",
             AudioFileReader => "javax/sound/sampled/spi/AudioFileReader",
             AudioFileWriter => "javax/sound/sampled/spi/AudioFileWriter",
+            PcmCodec => "com/sun/media/sound/PCMtoPCMCodec",
             FormatConversionProvider => "javax/sound/sampled/spi/FormatConversionProvider",
             MixerProvider => "javax/sound/sampled/spi/MixerProvider",
         }
@@ -162,6 +165,7 @@ impl Class {
             UnsupportedAudioFileException => 1,
             AudioFileReader => 1025,
             AudioFileWriter => 1025,
+            PcmCodec => 17,
             FormatConversionProvider => 1025,
             MixerProvider => 1025,
         }
@@ -201,6 +205,7 @@ impl Class {
                 Builtin::by_name("java/lang/Exception").expect("audio parent")
             }
             PortInfo => B(LineInfo),
+            PcmCodec => B(FormatConversionProvider),
             UnsupportedAudioFileException => {
                 Builtin::by_name("java/lang/Exception").expect("audio parent")
             }
@@ -982,6 +987,16 @@ impl Class {
                     &["java/io/IOException"],
                 ),
             ],
+            PcmCodec => {
+                // Implement the abstract SPI methods, inheriting its support checks.
+                static API: std::sync::LazyLock<Vec<Entry>> = std::sync::LazyLock::new(|| {
+                    FormatConversionProvider.api().iter().copied()
+                        .filter(|&(name, _, flags, _)| name == "<init>" || flags & ABSTRACT != 0)
+                        .map(|(name, desc, _, errors)| (name, desc, 1, errors))
+                        .collect()
+                });
+                &API
+            }
             FormatConversionProvider => &[
                 ("<init>", "()V", 4, &[]),
                 (

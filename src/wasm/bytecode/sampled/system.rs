@@ -17,10 +17,13 @@ pub(super) fn emit<T: Read + Seek>(
     k: Class,
     n: &str,
     d: &str,
-    _class: u32,
+    class: u32,
     l: &mut Linker<T>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
+    if k == PcmCodec {
+        return pcm_codec(class, n, d, l, c);
+    }
     if k != AudioSystem {
         return spi(k, n, d, l, c);
     }
@@ -345,6 +348,67 @@ fn read<T: Read + Seek>(n: &str, d: &str, l: &mut Linker<T>, c: &mut Code) -> Re
     }
     Ok(vec![R, X, I, I, I, I, I, I, I, I, I, R, R, I])
 }
+fn pcm_codec<T: Read + Seek>(
+    class: u32,
+    n: &str,
+    d: &str,
+    l: &mut Linker<T>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    match n {
+        "<init>" => {}
+        "getSourceEncodings" | "getTargetEncodings" if d.starts_with("()") => {
+            for encoding in &ENCODINGS[..2] {
+                constant(ENC, encoding, l, c);
+            }
+            c.push(W::ArrayNewFixed {
+                array_type_index: l.classes.load("[Ljavax/sound/sampled/AudioFormat$Encoding;")?,
+                array_size: 2,
+            });
+        }
+        "getTargetEncodings" | "getTargetFormats" => return targets::pcm(n, d, l, c),
+        "getAudioInputStream" => {
+            // AudioSystem also handles other providers. Check the PCM codec's
+            // formats before passing a request to the common stream adapter.
+            nonnull(1, l, c);
+            nonnull(2, l, c);
+            let format = d.starts_with("(Ljavax/sound/sampled/AudioFormat;");
+            c.extend([
+                W::LocalGet(2),
+                call(B(AudioInputStream), "getFormat", "()Ljavax/sound/sampled/AudioFormat;", l)?,
+                W::LocalTee(3),
+            ]);
+            if format {
+                c.extend([W::LocalGet(1), call(B(AudioFormat), "matches", MATCH, l)?]);
+            } else {
+                c.extend([
+                    call(B(AudioFormat), "getEncoding", "()Ljavax/sound/sampled/AudioFormat$Encoding;", l)?,
+                    W::LocalGet(1), call(B(ENC), "equals", EQ, l)?,
+                ]);
+            }
+            let support = if format {
+                "(Ljavax/sound/sampled/AudioFormat;Ljavax/sound/sampled/AudioFormat;)Z"
+            } else {
+                "(Ljavax/sound/sampled/AudioFormat$Encoding;Ljavax/sound/sampled/AudioFormat;)Z"
+            };
+            c.extend([
+                W::If(E), W::LocalGet(2), W::Return, W::End,
+                W::LocalGet(0), W::LocalGet(1), W::LocalGet(3),
+                call(B(FormatConversionProvider), "isConversionSupported", support, l)?,
+                W::I32Eqz, W::If(E),
+            ]);
+            throw(Builtin::IllegalArgumentException, l, c);
+            c.extend([
+                W::End, W::LocalGet(1), W::LocalGet(2),
+                W::Call(static_call(class, B(AudioSystem), n, d, l)?),
+            ]);
+            return Ok(vec![R]);
+        }
+        _ => unreachable!(),
+    }
+    Ok(vec![])
+}
+
 fn spi<T: Read + Seek>(
     k: Class,
     n: &str,

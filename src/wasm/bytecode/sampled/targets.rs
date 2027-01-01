@@ -105,27 +105,7 @@ pub(super) fn emit<T: Read + Seek>(
             array,
         };
         output.law(ULAW, l, c)?;
-        for (source, other) in [(SIGNED, UNSIGNED), (UNSIGNED, SIGNED)] {
-            eq(KIND, source, c);
-            c.push(W::If(E));
-            eq(BITS, 8, c);
-            c.push(W::If(E));
-            output.offer(other, &[(8, Order::Little)], Layout::Preserve, l, c)?;
-            c.push(W::End);
-            eq(BITS, 16, c);
-            c.push(W::If(E));
-            for target in [UNSIGNED, SIGNED] {
-                let orders = &[(16, Order::Source), (16, Order::Opposite)];
-                output.offer(
-                    target,
-                    &orders[usize::from(source == target)..],
-                    Layout::Preserve,
-                    l,
-                    c,
-                )?;
-            }
-            c.extend([W::End, W::End]);
-        }
+        output.pcm(l, c)?;
         // The floating-point converter needs a packed frame and valid sample width.
         eq(KIND, SIGNED, c);
         eq(KIND, UNSIGNED, c);
@@ -199,8 +179,13 @@ pub(super) fn emit<T: Read + Seek>(
     begin(array, c);
     c.push(W::LocalGet(if formats { 1 } else { SOURCE }));
     append(array, c);
+    c.push(W::End);
+    finish(array, c);
+    let locals = [R, R, I, I, R, I, I, R, I];
+    Ok(locals[usize::from(formats)..].to_vec())
+}
+fn finish(array: u32, c: &mut Code) {
     c.extend([
-        W::End,
         W::LocalGet(COUNT),
         W::ArrayNewDefault(array),
         W::LocalTee(RESULT),
@@ -216,9 +201,41 @@ pub(super) fn emit<T: Read + Seek>(
         },
         W::LocalGet(RESULT),
     ]);
-    let locals = [R, R, I, I, R, I, I, R, I];
+}
+
+// The provider receives the source format last. Use the same local slots
+// and lossless conversion rules as the aggregate AudioSystem queries.
+pub(super) fn pcm<T: Read + Seek>(
+    n: &str,
+    d: &str,
+    l: &mut Linker<T>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    let formats = n == "getTargetFormats";
+    let array = l.classes.load(d.split_once(')').unwrap().1)?;
+    nonnull(1, l, c);
+    if formats {
+        nonnull(2, l, c);
+        super::choose(ENC, &ENCODINGS, 1, l, c)?;
+        c.extend([W::LocalSet(DEST), W::LocalGet(2), W::LocalSet(1)]);
+    }
+    c.extend([
+        W::LocalGet(1),
+        call(B(AudioFormat), "getSampleSizeInBits", "()I", l)?,
+        W::LocalSet(BITS),
+        W::LocalGet(1),
+        call(B(AudioFormat), "getEncoding", "()Ljavax/sound/sampled/AudioFormat$Encoding;", l)?,
+        W::LocalSet(SOURCE),
+    ]);
+    super::choose(ENC, &ENCODINGS[..2], SOURCE, l, c)?;
+    c.extend([W::LocalSet(KIND), W::I32Const(3), W::ArrayNewDefault(array), W::LocalSet(BUFFER)]);
+    let output = Output { formats, fmt: l.builtin_instance(B(AudioFormat)), array };
+    output.pcm(l, c)?;
+    finish(array, c);
+    let locals = [R, I, I, R, I, I, R, I];
     Ok(locals[usize::from(formats)..].to_vec())
 }
+
 enum Layout {
     Preserve,
     Wildcard,
@@ -236,6 +253,31 @@ struct Output {
     array: u32,
 }
 impl Output {
+    fn pcm<T: Read + Seek>(&self, l: &mut Linker<T>, c: &mut Code) -> Result<()> {
+        for (source, other) in [(SIGNED, UNSIGNED), (UNSIGNED, SIGNED)] {
+            eq(KIND, source, c);
+            c.push(W::If(E));
+            eq(BITS, 8, c);
+            c.push(W::If(E));
+            self.offer(other, &[(8, Order::Little)], Layout::Preserve, l, c)?;
+            c.push(W::End);
+            eq(BITS, 16, c);
+            c.push(W::If(E));
+            for target in [UNSIGNED, SIGNED] {
+                let orders = &[(16, Order::Source), (16, Order::Opposite)];
+                self.offer(
+                    target,
+                    &orders[usize::from(source == target)..],
+                    Layout::Preserve,
+                    l,
+                    c,
+                )?;
+            }
+            c.extend([W::End, W::End]);
+        }
+        Ok(())
+    }
+
     fn law<T: Read + Seek>(&self, law: i32, l: &mut Linker<T>, c: &mut Code) -> Result<()> {
         eq(KIND, law, c);
         eq(BITS, 8, c);
