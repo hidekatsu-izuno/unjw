@@ -7,7 +7,6 @@ mod doclint;
 mod implicit;
 mod print;
 mod trace;
-#[cfg(feature = "compiler")]
 mod processing;
 mod modules;
 
@@ -149,6 +148,38 @@ pub(super) fn link<T: 'static>(
             },
         )?;
     }
+    linker.func_wrap(
+        MODULE,
+        Import::AnalyzeJavaTask.name(),
+        move |mut caller: Caller<'_, T>, args: GuestArray, texts: GuestArray, version: i32,
+              chars: GuestArray, classes: Option<GuestArray>, modules: Option<GuestArray>,
+              patches: Option<GuestArray>| {
+            let mut strings = |array: Option<GuestArray>| -> Result<Vec<String>> {
+                let values = array.map(|a| guest_strings(&mut caller, &a)).transpose()?.unwrap_or_default();
+                Ok(values.iter().map(|s| String::from_utf16_lossy(s)).collect())
+            };
+            let options = strings(Some(args))?;
+            let paths = strings(classes)?;
+            let modules = strings(modules)?;
+            let patches = strings(patches)?;
+            let texts = guest_strings(&mut caller, &texts)?;
+            let names: Vec<_> = texts.iter().step_by(3).map(|s| String::from_utf16_lossy(s)).collect();
+            let files: Vec<_> = names.iter().zip(texts.chunks_exact(3))
+                .map(|(name, row)| SourceFile { file_name: file_name(name), text: &row[1] }).collect();
+            let mut analyze = || -> anyhow::Result<String> {
+                let opts = Arguments::parse(java_version(version)?, &options, false)
+                    .map_err(|e| anyhow::anyhow!(e.message))?;
+                let cp = load_class_path(runtime(caller.data_mut()), version, &opts,
+                    &paths, &modules, &patches, Some(&mut ProcessorModel::default()))?;
+                processing::task_model(&files, &opts, &cp)
+            };
+            let (failed, text) = match analyze() {
+                Ok(model) => (0, model),
+                Err(e) => (1, format!("{e:#}")),
+            };
+            Ok((failed, char_array(&mut caller, &chars, text.encode_utf16())?))
+        },
+    )?;
     linker.func_wrap(
         MODULE,
         Import::CompileJavaTaskWithEncoding.name(),
@@ -555,6 +586,7 @@ struct Arguments<'a> {
     target: JavaVersion,
     options: emit::Options,
     destination: Option<&'a str>,
+    headers: Option<&'a str>,
     class_path: Option<&'a str>,
     source_path: Option<&'a str>,
     implicit_classes: Option<bool>,
@@ -651,6 +683,7 @@ impl<'a> Arguments<'a> {
                 source_file: true,
             },
             destination: None,
+            headers: None,
             class_path: None,
             source_path: None,
             implicit_classes: None,
@@ -694,6 +727,7 @@ impl<'a> Arguments<'a> {
                         .map_err(|error| Failure::usage(error.to_string()))?;
                 }
                 "-d" => arguments.destination = Some(value()?),
+                "-h" => arguments.headers = Some(value()?),
                 "-classpath" | "-cp" => arguments.class_path = Some(value()?),
                 "--class-path" if release >= JavaVersion::Java11 => {
                     arguments.class_path = Some(value()?)
@@ -942,6 +976,8 @@ fn run(
     }
     let batch = implicit::compile(runtime, &arguments, &mut class_path, &files, &source_modules,
         &roots, arguments.destination).map_err(|error| Failure::compilation(format!("{error:#}")))?;
+    write_headers(runtime, release, &arguments, &batch)
+        .map_err(|error| Failure::compilation(format!("{error:#}")))?;
     // Only files actually requested during attribution count. Merely
     // indexing a source path or entering a generated root does not count.
     let warn_implicit = processed && !arguments.quiet
@@ -1013,6 +1049,7 @@ fn compile_task(
     }
     let batch = implicit::compile(runtime, &arguments, &mut class_path, files,
         locations.source_modules, locations.roots, destination)?;
+    write_headers(runtime, release, &arguments, &batch)?;
     if custom_output {
         return Ok(Some(batch));
     }
@@ -1238,6 +1275,22 @@ fn validate_modules(modules: &[String], target: JavaVersion, output: Option<&str
     // Names provided by a guest file manager become output path components.
     for name in modules {
         anyhow::ensure!(modules::valid_name(name, i32::from(target.release())), "source is not in a valid module on the module source path");
+    }
+    Ok(())
+}
+
+fn write_headers(
+    runtime: &Runtime,
+    release: i32,
+    arguments: &Arguments<'_>,
+    batch: &implicit::Batch,
+) -> anyhow::Result<()> {
+    let Some(root) = arguments.headers else { return Ok(()) };
+    for class in &batch.classes {
+        let Some((name, bytes)) = class.native_header(arguments.target)? else { continue };
+        let path = format!("{root}/{name}.h");
+        write_compiler_output(runtime, &path, release, bytes)
+            .map_err(|error| anyhow::anyhow!("cannot write {path}: {error:?}"))?;
     }
     Ok(())
 }

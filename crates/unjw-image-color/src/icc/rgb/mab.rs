@@ -14,7 +14,7 @@ struct Grid<B> {
     data: B,
 }
 
-pub(in crate::runtime_cli::archive::image_io) struct Pipeline<B = Vec<u8>, const N: usize = 3> {
+pub(crate) struct Pipeline<B = Vec<u8>, const N: usize = 3> {
     lab: bool,
     a_curves: Curves<N>,
     grid: Option<Grid<B>>,
@@ -25,7 +25,7 @@ pub(in crate::runtime_cli::archive::image_io) struct Pipeline<B = Vec<u8>, const
 
 // Both directions serialize in A, CLUT, M, matrix, B order. Bound
 // copies of aliased data before expanding the tag.
-pub(in crate::runtime_cli::archive::image_io::icc) fn normalize_curves(data: &[u8]) -> Option<Vec<u8>> {
+pub(in crate::icc) fn normalize_curves(data: &[u8]) -> Option<Vec<u8>> {
     if !matches!(data.get(..4)?, b"mAB " | b"mBA ") || data.get(8..10)? != [3, 3] {
         return None;
     }
@@ -42,9 +42,15 @@ pub(in crate::runtime_cli::archive::image_io::icc) fn normalize_curves(data: &[u
             let size = match field {
                 16 => 48,
                 24 => {
-                    let count = stage.first_chunk::<3>()?.map(usize::from).iter().product::<usize>();
+                    let count = stage
+                        .first_chunk::<3>()?
+                        .map(usize::from)
+                        .iter()
+                        .product::<usize>();
                     let width = usize::from(*stage.get(16)?);
-                    if !matches!(width, 1 | 2) { return None; }
+                    if !matches!(width, 1 | 2) {
+                        return None;
+                    }
                     20 + count * 3 * width
                 }
                 _ => curve_size(stage)?,
@@ -109,10 +115,7 @@ fn evaluate<const N: usize>(curves: &Curves<N>, v: [f64; N]) -> [f64; N] {
 }
 
 impl<'a> Pipeline<&'a [u8]> {
-    pub(in crate::runtime_cli::archive::image_io) fn read(
-        data: &'a [u8],
-        lab: bool,
-    ) -> Option<Self> {
+    pub(crate) fn read(data: &'a [u8], lab: bool) -> Option<Self> {
         Self::read_channels(data, lab, false)
     }
 }
@@ -141,7 +144,11 @@ impl<'a, const N: usize> Pipeline<&'a [u8], N> {
             None
         } else {
             let g = data.get(grid..)?;
-            let planes = if src == 4 { usize::from(*g.first()?) } else { 1 };
+            let planes = if src == 4 {
+                usize::from(*g.first()?)
+            } else {
+                1
+            };
             let side = g.get(src - 3..)?.first_chunk::<3>()?.map(usize::from);
             if (src == 4 && planes < 2) || side.iter().any(|&s| s < 2) {
                 return None;
@@ -180,7 +187,7 @@ impl<'a, const N: usize> Pipeline<&'a [u8], N> {
         })
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Pipeline<Vec<u8>, N> {
+    pub(crate) fn owned(self) -> Pipeline<Vec<u8>, N> {
         Pipeline {
             lab: self.lab,
             a_curves: self.a_curves,
@@ -204,14 +211,14 @@ impl<B: AsRef<[u8]>> Pipeline<B> {
 
     // ICC.1 sections 10.12 and 10.13 order the same stages in opposite
     // directions. Each tag supplies its own curves, matrix and CLUT.
-    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, mut v: Triple) -> Triple {
+    pub(crate) fn to_xyz(&self, mut v: Triple) -> Triple {
         if let Some(grid) = &self.grid {
             v = self.grid(grid, evaluate(&self.a_curves, v));
         }
         self.finish(v)
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: Triple) -> Triple {
+    pub(crate) fn encode_xyz(&self, xyz: Triple) -> Triple {
         let mut v = self.to_grid(xyz);
         if let Some(grid) = &self.grid {
             v = evaluate(&self.a_curves, self.grid(grid, v));
@@ -254,7 +261,11 @@ impl<B: AsRef<[u8]>> Pipeline<B, 4> {
         let grid = self.grid.as_ref().expect("CMYK requires a CLUT");
         let v = evaluate(&self.a_curves, ink);
         self.finish(super::lut::interpolate_cmyk(
-            grid.planes, grid.side, v, grid.data.as_ref(), grid.wide,
+            grid.planes,
+            grid.side,
+            v,
+            grid.data.as_ref(),
+            grid.wide,
         ))
     }
 

@@ -509,6 +509,8 @@ pub(super) fn open_with_missing<R: Read + Seek>(
     code.push(W::LocalGet(follow));
     if kind == UnixDos {
         code.extend([W::I32Const(abi::READ_DOS), W::I32Or]);
+    } else if kind == UnixPosix {
+        code.extend([W::I32Const(abi::READ_POSIX), W::I32Or]);
     }
     code.extend([
         W::I32Const(i32::from(linker.classes.target_release())),

@@ -2,7 +2,8 @@ use crate::GuestArray;
 use std::borrow::Cow;
 use unjw_host_abi as abi;
 use wasmtime::{
-    ArrayRef, ArrayRefPre, AsContextMut, Caller, Result, StorageType, ensure, error::Context,
+    ArrayRef, ArrayRefPre, ArrayType, AsContextMut, Caller, Result, StorageType, ensure,
+    error::Context,
 };
 
 /// Widen Latin-1 or copy UTF-16 verbatim, including unpaired surrogates.
@@ -48,6 +49,34 @@ pub fn utf16_text<'a>(text: &str, scratch: &'a mut [u16]) -> Cow<'a, [u16]> {
     Cow::Borrowed(&scratch[..len])
 }
 
+fn exported_type<T>(caller: &mut Caller<'_, T>, name: &str) -> Result<Option<ArrayType>> {
+    let Some(global) = caller.get_export(name).and_then(|e| e.into_global()) else {
+        return Ok(None);
+    };
+    let ty = global.ty(&*caller);
+    let array = ty
+        .content()
+        .as_ref()
+        .and_then(|r| r.heap_type().as_concrete_array())
+        .context("expected guest string array type")?;
+    Ok(Some(array.clone()))
+}
+
+/// Use a string payload as a UTF-16 template. Reuse wide storage and widen
+/// Latin-1 with the guest's char[] type. The returned array is read-only to callers.
+pub fn utf16_storage<T>(caller: &mut Caller<'_, T>, text: GuestArray) -> Result<GuestArray> {
+    match text.ty(&*caller)?.element_type() {
+        StorageType::I16 => return Ok(text),
+        StorageType::I8 => {}
+        _ => wasmtime::bail!("expected guest string storage"),
+    }
+    let ty =
+        exported_type(caller, abi::STRING_CHARS)?.context("missing guest UTF-16 array type")?;
+    let data = units(caller, &text)?;
+    let allocator = ArrayRefPre::new(&mut *caller, ty);
+    ArrayRef::new_from_i16_slice(caller, &allocator, &data)
+}
+
 /// A String witness can have a different width from the result. Only use
 /// these types for immutable String payloads, never for Java char[] results.
 pub fn string_storage<T>(
@@ -64,14 +93,8 @@ pub fn string_storage<T>(
         } else {
             abi::STRING_CHARS
         };
-        if let Some(global) = caller.get_export(name).and_then(|e| e.into_global()) {
-            ty = global
-                .ty(&*caller)
-                .content()
-                .as_ref()
-                .and_then(|r| r.heap_type().as_concrete_array())
-                .context("expected guest string array type")?
-                .clone();
+        if let Some(array) = exported_type(caller, name)? {
+            ty = array;
         }
     }
     let bytes = matches!(ty.element_type(), StorageType::I8);

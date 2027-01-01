@@ -16,7 +16,7 @@ pub(super) const DOCUMENTATION_TASK: &str = "(Ljava/io/Writer;Ljavax/tools/JavaF
 pub(super) const GET_TASK: &str = "(Ljava/io/Writer;Ljavax/tools/JavaFileManager;Ljavax/tools/DiagnosticListener;Ljava/lang/Iterable;Ljava/lang/Iterable;Ljava/lang/Iterable;)Ljavax/tools/JavaCompiler$CompilationTask;";
 pub(super) const FILE_FOR_OUTPUT: &str = "(Ljavax/tools/JavaFileManager$Location;Ljava/lang/String;Ljavax/tools/JavaFileObject$Kind;Ljavax/tools/FileObject;)Ljavax/tools/JavaFileObject;";
 
-pub(super) const FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD];
+pub(super) const FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD];
 const WRITER: u32 = 0;
 const MANAGER: u32 = 1;
 const LISTENER: u32 = 2;
@@ -24,6 +24,8 @@ const OPTIONS: u32 = 3;
 const UNITS: u32 = 4;
 const USED: u32 = 5;
 const MODULE_NAMES: u32 = 6;
+const MODEL: u32 = 7;
+const SNAPSHOT: u32 = 8;
 const SOURCE_FILE: Builtin = Builtin::Compiler(JavaFileObject);
 const FILE: Builtin = Builtin::Compiler(FileObject);
 const FILE_MANAGER: Builtin = Builtin::Compiler(JavaFileManager);
@@ -63,6 +65,9 @@ pub(in crate::wasm::bytecode) enum Method {
     Bridge,
     Locale,
     Configure(bool),
+    Analyze,
+    Model,
+    Generate,
     LocationFor,
     LocationName,
     LocationKind(bool),
@@ -77,7 +82,7 @@ impl Method {
                 (Self::LocationKind(false), FileManagerLocation) => 0,
                 (
                     _,
-                    DocumentationTool | DocumentationTask | JavaCompiler | CompilationTask
+                    DocumentationTool | DocumentationTask | JavaCompiler | CompilationTask | JavacTask
                     | FileManagerLocation,
                 ) => ABSTRACT,
                 _ => 0,
@@ -104,7 +109,8 @@ impl Method {
         match self {
             Self::Get => get_task(class == JavadocTool, linker, code),
             Self::Call if class == JavadocTask => document(linker, code),
-            Self::Call => call_task(linker, code),
+            Self::Call | Self::Generate => call_task(matches!(self, Self::Generate), linker, code),
+            Self::Analyze | Self::Model => analyze(matches!(self, Self::Analyze), linker, code),
             Self::Bridge => {
                 code.extend([
                     W::LocalGet(0),
@@ -472,6 +478,31 @@ fn get_task<R: Read + Seek>(
     }
     list.append(LIST, ITEM, code);
     iterator.finish(code);
+    if !docs {
+        // StandardJavaFileManager handles -h and also allows setting the
+        // location directly. Send the resulting path to the compiler.
+        code.extend([W::LocalGet(2), W::LocalSet(ERROR)]);
+        forwarding::unwrap_manager(ERROR, linker, code);
+        let standard = linker.classes.load_builtin(Builtin::Compiler(JavacFileManager));
+        let location = Builtin::Compiler(StandardLocation);
+        let ty = linker.classes.load_builtin(location);
+        let key = linker.object_constant(location, "NATIVE_HEADER_OUTPUT").index;
+        code.extend([
+            W::LocalGet(ERROR), W::RefTestNonNull(HeapType::Concrete(standard)),
+            W::If(BlockType::Empty), W::Call(linker.initialize(ty)),
+        ]);
+        manager::get_paths(ERROR, W::GlobalGet(key), linker, code)?;
+        code.extend([
+            W::LocalTee(ERROR), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty),
+            W::Call(concat::word("-h", linker)), W::LocalSet(ITEM),
+        ]);
+        list.append(LIST, ITEM, code);
+        code.extend([
+            W::LocalGet(ERROR), W::I32Const(0), W::Call(manager::list_get(linker)?), W::LocalSet(ITEM),
+        ]);
+        list.append(LIST, ITEM, code);
+        code.extend([W::End, W::End]);
+    }
     list.store_array(LIST, OPTION_ARRAY, code);
     if docs {
         code.extend([
@@ -555,6 +586,8 @@ fn get_task<R: Read + Seek>(
         W::LocalGet(UNIT_ARRAY),
         W::I32Const(0),
         W::LocalGet(SELECTED),
+        W::RefNull(NULL_REF),
+        W::RefNull(NULL_REF),
         W::StructNew(task),
     ]);
     Ok(vec![PAYLOAD; 7])
@@ -622,6 +655,7 @@ impl Call {
     const SOURCE_MODULES: u32 = 20;
     const SOURCE_TABLE: u32 = 21;
     const ENCODING: u32 = 22;
+    const GENERATED: u32 = 23;
 
     fn locals() -> Vec<ValType> {
         vec![
@@ -646,6 +680,7 @@ impl Call {
             PAYLOAD,
             PAYLOAD,
             ValType::Ref(RefType::EXTERNREF),
+            PAYLOAD,
             PAYLOAD,
         ]
     }
@@ -978,6 +1013,9 @@ impl Call {
             W::LocalSet(Self::STREAM),
         ]);
         self.write_and_close(write, close, delete, code);
+        code.extend([W::LocalGet(Self::GENERATED), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+        ListBuilder::new(linker)?.append(Self::GENERATED, Self::UNIT, code);
+        code.push(W::End);
         code.extend([
             W::LocalGet(Self::INDEX),
             W::I32Const(1),
@@ -1080,7 +1118,69 @@ fn wrap_callback<R: Read + Seek>(
     Ok(())
 }
 
+// Preserve element identity for the lifetime of a task. The source snapshots
+// use the same file-manager callbacks as CompilationTask.call().
+fn analyze<R: Read + Seek>(
+    roots: bool,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    use crate::java::compiler::emit::processing;
+    let task = linker.classes.load_builtin(Builtin::Compiler(TaskImpl));
+    let model = linker.classes.load_compiler_model()?;
+    let raw = linker.classes.load("[Ljava/lang/Object;")?;
+    let compiler = Call {
+        task, array: raw, chars: linker.classes.load("[C")?, string: linker.runtime_string(),
+    };
+    check_unused(TaskImpl, false, linker, code);
+    field(task, MODEL, 0, code);
+    code.extend([W::RefIsNull, W::If(BlockType::Empty)]);
+    compiler.sources(linker, code)?;
+    field(task, MANAGER, 0, code);
+    code.push(W::LocalSet(Call::UNIT));
+    forwarding::unwrap_manager(Call::UNIT, linker, code);
+    let standard = linker.classes.load_builtin(Builtin::Compiler(JavacFileManager));
+    code.extend([W::LocalGet(Call::UNIT), W::RefTestNonNull(HeapType::Concrete(standard)), W::If(BlockType::Empty)]);
+    manager::task_locations(Call::UNIT, Call::MESSAGE, compiler.array, compiler.string, compiler.chars, linker, code)?;
+    code.extend([W::Drop, W::LocalSet(Call::PATCH_PATHS), W::LocalSet(Call::MODULE_PATHS), W::LocalSet(Call::LOCATION_PATHS), W::End]);
+    field(task, OPTIONS, 0, code);
+    code.extend([
+        cast(compiler.array), W::LocalGet(Call::TEXTS), cast(compiler.array),
+        W::I32Const(i32::from(linker.classes.target_release())),
+        W::I32Const(0), W::ArrayNewDefault(compiler.chars),
+    ]);
+    for slot in [Call::LOCATION_PATHS, Call::MODULE_PATHS, Call::PATCH_PATHS] {
+        code.extend([W::LocalGet(slot), W::RefCastNullable(HeapType::Concrete(compiler.array))]);
+    }
+    code.extend([
+        W::Call(linker.import(Import::AnalyzeJavaTask)),
+        W::StructNew(compiler.string), W::LocalSet(Call::MESSAGE),
+        W::If(BlockType::Empty),
+    ]);
+    exceptions::throw_new_with_message(linker.exception(Builtin::IllegalStateException), W::LocalGet(Call::MESSAGE), code);
+    let factory = linker.call(model, &crate::java::classfile::MethodRef {
+        class: processing::MODEL.into(), name: "forTask".into(),
+        descriptor: "(Ljava/lang/String;Z)LUnjwProcessorModel;".into(),
+    }, false)?;
+    code.extend([
+        W::End, W::LocalGet(0), cast(task), W::Call(linker.initialize(model)),
+        W::LocalGet(Call::MESSAGE), W::I32Const(i32::from(linker.classes.target_release() >= 9)),
+        W::Call(factory), W::StructSet { struct_type_index: task, field_index: MODEL },
+        W::LocalGet(0), cast(task), W::LocalGet(Call::TEXTS),
+        W::StructSet { struct_type_index: task, field_index: SNAPSHOT }, W::End,
+    ]);
+    field(task, MODEL, 0, code);
+    if roots {
+        code.push(W::Call(linker.virtual_call(model, &crate::java::classfile::MethodRef {
+            class: processing::MODEL.into(), name: "roots".into(),
+            descriptor: "()Ljava/util/Set;".into(),
+        }, false)?.0));
+    }
+    Ok(Call::locals())
+}
+
 fn call_task<R: Read + Seek>(
+    generate: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
@@ -1096,6 +1196,9 @@ fn call_task<R: Read + Seek>(
         string: linker.runtime_string(),
     };
     check_unused(TaskImpl, true, linker, code);
+    if generate {
+        ListBuilder::new(linker)?.allocate(Call::GENERATED, code);
+    }
     field(task, OPTIONS, 0, code);
     code.extend([
         cast(compiler.array),
@@ -1155,7 +1258,18 @@ fn call_task<R: Read + Seek>(
         code.extend([cast(compiler.array), W::ArrayLen, W::ArrayNewDefault(compiler.array),
             W::LocalSet(Call::SOURCE_MODULES), W::End]);
     }
+    // Reuse the text seen by analyze(), including for one-shot file objects.
+    // Module selection can expand the input set, requiring a fresh read.
+    field(task, SNAPSHOT, 0, code);
+    code.extend([
+        W::LocalTee(Call::TEXTS), W::RefIsNull,
+        W::LocalGet(Call::SOURCE_MODULES), W::RefIsNull, W::I32Eqz, W::I32Or,
+        W::If(BlockType::Empty),
+    ]);
     compiler.sources(linker, code)?;
+    code.push(W::Else);
+    field(task, UNITS, 0, code);
+    code.extend([W::LocalSet(Call::SOURCE_UNITS), W::End]);
     let standard_manager = linker
         .classes
         .load_builtin(Builtin::Compiler(JavacFileManager));
@@ -1215,6 +1329,8 @@ fn call_task<R: Read + Seek>(
         W::RefTestNonNull(HeapType::Concrete(standard_manager)),
         W::I32Eqz,
         W::I32And,
+        W::I32Const(i32::from(generate)),
+        W::I32Or,
         W::I32Const(0),
         W::ArrayNewDefault(compiler.chars),
         W::LocalGet(Call::LOCATION_PATHS),
@@ -1265,7 +1381,11 @@ fn call_task<R: Read + Seek>(
     compiler.report(linker, code)?;
     code.extend([W::I32Const(0), W::End]);
     compiler.flush(linker, code)?;
-    code.push(W::Call(linker.wrapper_factory(Primitive::Boolean)));
+    if generate {
+        code.extend([W::Drop, W::LocalGet(Call::GENERATED)]);
+    } else {
+        code.push(W::Call(linker.wrapper_factory(Primitive::Boolean)));
+    }
     Ok(Call::locals())
 }
 

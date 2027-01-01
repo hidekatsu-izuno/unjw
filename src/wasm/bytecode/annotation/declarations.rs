@@ -140,9 +140,9 @@ impl Declarations {
                 }
                 let annotations = if let Some(file) = linker.classes.file(owner) {
                     file.runtime_annotations(|_| true)
-                } else if let Some(Builtin::Annotation(class)) = linker.classes.builtin(owner) {
+                } else if let Some(class) = linker.classes.builtin(owner) {
                     Ok(
-                        presence::platform_annotations(class, linker.classes.target_release())
+                        presence::builtin_annotations(class, linker.classes.target_release())
                             .unwrap_or_default(),
                     )
                 } else {

@@ -7,6 +7,7 @@ mod body;
 mod binding;
 pub mod processing;
 mod bridges;
+mod headers;
 mod classfile;
 mod lint;
 mod enum_class;
@@ -67,6 +68,7 @@ pub struct SourceFile<'a> {
 
 #[derive(Debug)]
 pub struct ClassOutput {
+    header: bool,
     /// JVM internal name, with slashes between package components.
     pub internal_name: String,
     /// Index of the source file that declares this class.
@@ -514,6 +516,7 @@ fn emit_sources(
                     options.source_file,
                 )?;
                 output.push(ClassOutput {
+                    header: false,
                     internal_name,
                     source_index: source_id,
                     bytes,
@@ -755,6 +758,7 @@ struct ClassEmitter<'a, 'tree> {
 }
 
 struct CompiledClass {
+    header: bool,
     preview: bool,
     name: String,
     source: usize,
@@ -814,6 +818,7 @@ impl CompiledClass {
             bytes[4..6].copy_from_slice(&u16::MAX.to_be_bytes());
         }
         Ok(ClassOutput {
+            header: self.header,
             internal_name: self.name,
             source_index: self.source,
             bytes,
@@ -1531,6 +1536,7 @@ impl ClassEmitter<'_, '_> {
             self.class_type_annotations(annotated_superclass, interface_types, type_parameters)?;
         let enclosing = self.enclosing_method()?;
         Ok(CompiledClass {
+            header: headers::requested(&self, members),
             preview: self.preview.get() == Some(true),
             name: self.name,
             source: self.source,

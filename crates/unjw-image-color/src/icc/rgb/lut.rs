@@ -3,7 +3,7 @@
 use super::super::super::convert;
 use super::{Entry, tag};
 
-pub(in crate::runtime_cli::archive::image_io) struct Lut<B = Vec<u8>> {
+pub(crate) struct Lut<B = Vec<u8>> {
     matrix: Option<[[f64; 3]; 3]>,
     wide: bool,
     lab: bool,
@@ -36,11 +36,7 @@ impl Lut {
 }
 
 impl<'a> Lut<&'a [u8]> {
-    pub(in crate::runtime_cli::archive::image_io) fn parse(
-        bytes: &'a [u8],
-        lab: bool,
-        reverse: bool,
-    ) -> Option<Self> {
+    pub(crate) fn parse(bytes: &'a [u8], lab: bool, reverse: bool) -> Option<Self> {
         Self::parse_channels(bytes, lab, reverse, 3, 3)
     }
 
@@ -62,8 +58,11 @@ impl<'a> Lut<&'a [u8]> {
         };
         // Validate the complete multidimensional grid before indexing it.
         let cells = side.checked_pow(u32::from(src))?;
-        let len = cells.checked_add(outputs)?.checked_mul(usize::from(dst))?
-            .checked_add(inputs * usize::from(src))?.checked_mul(1 + usize::from(wide))?;
+        let len = cells
+            .checked_add(outputs)?
+            .checked_mul(usize::from(dst))?
+            .checked_add(inputs * usize::from(src))?
+            .checked_mul(1 + usize::from(wide))?;
         let data = bytes.get(start..)?.get(..len)?;
         // The matrix precedes the input curves only for XYZ input.
         let matrix = if reverse && !lab {
@@ -86,7 +85,7 @@ impl<'a> Lut<&'a [u8]> {
         })
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Lut {
+    pub(crate) fn owned(self) -> Lut {
         Lut {
             matrix: self.matrix,
             wide: self.wide,
@@ -113,11 +112,11 @@ impl<B: AsRef<[u8]>> Lut<B> {
         std::array::from_fn(|i| curve(output, self.wide, self.outputs, i, v[i]))
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, rgb: [f64; 3]) -> [f64; 3] {
+    pub(crate) fn to_xyz(&self, rgb: [f64; 3]) -> [f64; 3] {
         pcs_xyz(self.evaluate(rgb), self.lab, self.wide)
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 3] {
+    pub(crate) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 3] {
         let v = xyz_pcs(xyz, self.lab, self.wide);
         let pcs = self.matrix.map_or(v, |m| {
             m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
@@ -144,13 +143,20 @@ impl<B: AsRef<[u8]>> Lut<B> {
 
 // Interpolate the two neighboring M/Y/K tetrahedra along cyan.
 pub(super) fn interpolate_cmyk(
-    planes: usize, side: [usize; 3], values: [f64; 4], grid: &[u8], wide: bool,
+    planes: usize,
+    side: [usize; 3],
+    values: [f64; 4],
+    grid: &[u8],
+    wide: bool,
 ) -> [f64; 3] {
     interpolate_planes(planes, side, values, |i| sample(grid, wide, i))
 }
 
 pub(super) fn interpolate_planes(
-    planes: usize, side: [usize; 3], [c, m, y, k]: [f64; 4], sample_at: impl Fn(usize) -> f64,
+    planes: usize,
+    side: [usize; 3],
+    [c, m, y, k]: [f64; 4],
+    sample_at: impl Fn(usize) -> f64,
 ) -> [f64; 3] {
     let pos = c.clamp(0., 1.) * (planes - 1) as f64;
     let lo = (pos as usize).min(planes - 2);
@@ -163,7 +169,7 @@ pub(super) fn interpolate_planes(
 }
 
 // The two directions may use different tag types and grid sizes.
-pub(in crate::runtime_cli::archive::image_io) enum DeviceTable<B> {
+pub(crate) enum DeviceTable<B> {
     Classic(Lut<B>),
     Float(Box<super::mpet::Pipeline>),
     Multi(Box<super::mab::Pipeline<B, 4>>),
@@ -179,11 +185,19 @@ impl<'a> DeviceTable<&'a [u8]> {
     }
 
     fn parse(data: &'a [u8], lab: bool, reverse: bool) -> Option<Self> {
-        let (src, dst, signature) = if reverse { (3, 4, b"mBA ") } else { (4, 3, b"mAB ") };
+        let (src, dst, signature) = if reverse {
+            (3, 4, b"mBA ")
+        } else {
+            (4, 3, b"mAB ")
+        };
         if data.starts_with(signature) {
-            return Some(Self::Multi(Box::new(super::mab::Pipeline::read_channels(data, lab, reverse)?)));
+            return Some(Self::Multi(Box::new(super::mab::Pipeline::read_channels(
+                data, lab, reverse,
+            )?)));
         }
-        Some(Self::Classic(Lut::parse_channels(data, lab, reverse, src, dst)?))
+        Some(Self::Classic(Lut::parse_channels(
+            data, lab, reverse, src, dst,
+        )?))
     }
 
     fn owned(self) -> DeviceTable<Vec<u8>> {
@@ -195,14 +209,14 @@ impl<'a> DeviceTable<&'a [u8]> {
     }
 }
 
-pub(in crate::runtime_cli::archive::image_io) struct Cmyk<B> {
-    pub(in crate::runtime_cli::archive::image_io) perceptual: bool,
+pub(crate) struct Cmyk<B> {
+    pub(crate) perceptual: bool,
     forward: DeviceTable<B>,
     reverse: DeviceTable<B>,
 }
 
 impl<'a> Cmyk<&'a [u8]> {
-    pub(in crate::runtime_cli::archive::image_io) fn parse(data: &'a [u8]) -> Option<Self> {
+    pub(crate) fn parse(data: &'a [u8]) -> Option<Self> {
         let (lab, tags) = Self::directory(data)?;
         let table = |reverse| {
             let (bytes, floating) = super::super::device_table(&tags, reverse, false)?;
@@ -216,8 +230,10 @@ impl<'a> Cmyk<&'a [u8]> {
     }
 
     fn directory(data: &'a [u8]) -> Option<(bool, Vec<super::super::Entry<'a>>)> {
-        if data.get(16..20)? != b"CMYK" || data.len() % 4 != 0
-            || super::super::word(data, 0)? != data.len() {
+        if data.get(16..20)? != b"CMYK"
+            || data.len() % 4 != 0
+            || super::super::word(data, 0)? != data.len()
+        {
             return None;
         }
         let lab = match data.get(20..24)? {
@@ -230,17 +246,21 @@ impl<'a> Cmyk<&'a [u8]> {
 
     // ICC_ColorSpace creates each transform separately. A missing transform
     // is distinct from a malformed tag and does not disable the other direction.
-    pub(in crate::runtime_cli::archive::image_io) fn direction(
-        data: &'a [u8], relative: bool, reverse: bool,
+    pub(crate) fn direction(
+        data: &'a [u8],
+        relative: bool,
+        reverse: bool,
     ) -> Result<Option<DeviceTable<&'a [u8]>>, ()> {
         let (lab, tags) = Self::directory(data).ok_or(())?;
         let Some((bytes, floating)) = super::super::device_table(&tags, reverse, relative) else {
             return Ok(None);
         };
-        DeviceTable::read(bytes, floating, lab, reverse).map(Some).ok_or(())
+        DeviceTable::read(bytes, floating, lab, reverse)
+            .map(Some)
+            .ok_or(())
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Cmyk<Vec<u8>> {
+    pub(crate) fn owned(self) -> Cmyk<Vec<u8>> {
         Cmyk {
             perceptual: self.perceptual,
             forward: self.forward.owned(),
@@ -250,17 +270,17 @@ impl<'a> Cmyk<&'a [u8]> {
 }
 
 impl<B: AsRef<[u8]>> Cmyk<B> {
-    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
+    pub(crate) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
         self.forward.to_xyz(values)
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
+    pub(crate) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
         self.reverse.encode_xyz(xyz)
     }
 }
 
 impl<B: AsRef<[u8]>> DeviceTable<B> {
-    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
+    pub(crate) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
         let t = match self {
             DeviceTable::Classic(t) => t,
             DeviceTable::Float(p) => return p.cmyk_to_xyz(values),
@@ -275,7 +295,7 @@ impl<B: AsRef<[u8]>> DeviceTable<B> {
         pcs_xyz(pcs, t.lab, t.wide)
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
+    pub(crate) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
         let t = match self {
             DeviceTable::Classic(t) => t,
             DeviceTable::Float(p) => return p.cmyk_from_xyz(xyz),

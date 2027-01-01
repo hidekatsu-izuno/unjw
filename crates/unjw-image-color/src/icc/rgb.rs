@@ -1,18 +1,18 @@
 //! ICC.1:2022 RGB matrix/TRC and AToB input profiles. LUT profiles
 //! may use Lab or XYZ. Matrix profiles use XYZ connection space.
 mod lut;
-pub(in crate::runtime_cli::archive::image_io) use lut::{Cmyk, Lut};
+pub(crate) use lut::{Cmyk, Lut};
 mod mab;
+pub(crate) use mab::Pipeline as Mab;
 pub(super) use mab::normalize_curves;
-pub(in crate::runtime_cli::archive::image_io) use mab::Pipeline as Mab;
 mod mpet;
-pub(in crate::runtime_cli::archive::image_io) use mpet::Pipeline as Mpet;
 use super::{Entry, PROFILES, directory, word};
+pub(crate) use mpet::Pipeline as Mpet;
 
 type Matrix = [[f32; 3]; 3];
 type Curves = [[f32; 256]; 3];
 
-pub(in crate::runtime_cli::archive::image_io) enum Transform {
+pub(crate) enum Transform {
     Linear,
     Lut(Box<lut::Lut>),
     Mab(Box<mab::Pipeline>),
@@ -29,28 +29,34 @@ const PARAMETERS: [usize; 5] = [1, 3, 4, 5, 7];
 
 // ICC parametricCurveType. Decode fixed-point coefficients once per
 // profile. JPEG samples only the forward direction; BMP also needs setRGB.
-pub(in crate::runtime_cli::archive::image_io) struct Parametric {
+pub(crate) struct Parametric {
     kind: usize,
     params: [f32; 7],
 }
 
 impl Parametric {
-    pub(in crate::runtime_cli::archive::image_io) fn parse(data: &[u8]) -> Option<Self> {
-        if !data.starts_with(b"para") { return None; }
+    pub(crate) fn parse(data: &[u8]) -> Option<Self> {
+        if !data.starts_with(b"para") {
+            return None;
+        }
         let kind = u16::from_be_bytes(data.get(8..10)?.try_into().ok()?) as usize;
         let count = *PARAMETERS.get(kind)?;
         let mut params = [0., 1., 0., 0., 0., 0., 0.];
         for (i, slot) in params[..count].iter_mut().enumerate() {
             *slot = fixed(data, 12 + 4 * i)?;
         }
-        if params[0] <= 0. || (kind < 3 && params[1] == 0.) { return None; }
+        if params[0] <= 0. || (kind < 3 && params[1] == 0.) {
+            return None;
+        }
         Some(Self { kind, params })
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn apply(&self, x: f32, reverse: bool) -> Option<f32> {
+    pub(crate) fn apply(&self, x: f32, reverse: bool) -> Option<f32> {
         let [g, a, b, c, d, e, f] = self.params;
         let y = if reverse {
-            if a <= 0. { return None; }
+            if a <= 0. {
+                return None;
+            }
             if self.kind < 3 {
                 ((x - c).max(0.).powf(1. / g) - b) / a
             } else if x < c * d + f {
@@ -133,13 +139,18 @@ fn inverse_rows([r, g, b]: Matrix) -> Option<Matrix> {
 }
 
 fn encode(x: f32) -> u8 {
-    (skia_rs::core::linear_to_srgb(x.clamp(0., 1.)) * 255.).round() as u8
+    // Keep the embedded profile path in f32 through byte quantization.
+    let x = x.clamp(0., 1.);
+    let encoded = if x <= 0.003_130_8 {
+        x * 12.92
+    } else {
+        1.055 * x.powf(1. / 2.4) - 0.055
+    };
+    (encoded * 255.).round() as u8
 }
 
 impl Transform {
-    pub(in crate::runtime_cli::archive::image_io) fn from_profile(
-        data: &[u8],
-    ) -> Result<Option<Self>, ()> {
+    pub(crate) fn from_profile(data: &[u8]) -> Result<Option<Self>, ()> {
         // Common profiles need neither curve resampling nor a heap table.
         if data == PROFILES[0] {
             return Ok(None);
@@ -227,7 +238,7 @@ impl Transform {
         }
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn apply(&self, bytes: &mut [u8]) {
+    pub(crate) fn apply(&self, bytes: &mut [u8]) {
         match self {
             Self::Lut(table) => table.apply(bytes),
             Self::Mab(table) => table.apply(bytes),

@@ -38,8 +38,7 @@ pub(super) fn decode(bytes: &[u8], width: i32, height: i32, profile: bool) -> Op
         decoder.icc_profile().and_then(|mut data| {
             let len = u32::from_be_bytes(*data.first_chunk()?) as usize;
             data.truncate(len);
-            icc::Cmyk::parse(&data)?;
-            Some(data)
+            icc::supports_cmyk(&data).then_some(data)
         })
     } else {
         None

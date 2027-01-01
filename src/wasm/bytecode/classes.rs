@@ -155,6 +155,7 @@ pub(super) struct Classes<R> {
     pub(super) validation_getters: Option<Rc<super::bean_validation::GetterIndex>>,
     pub(super) stripped_assertions: bool,
     class_sources: Option<ClassIndex>,
+    compiler_bindings: HashMap<&'static str, Vec<u8>>,
     module_names: Vec<String>,
     origins: HashMap<String, (usize, usize)>,
     split_packages: HashSet<String>,
@@ -246,6 +247,7 @@ impl<R: Read + Seek> Classes<R> {
             validation_getters: None,
             stripped_assertions: false,
             class_sources: None,
+            compiler_bindings: HashMap::new(),
             module_names,
             origins: HashMap::new(),
             split_packages,
@@ -764,13 +766,8 @@ impl<R: Read + Seek> Classes<R> {
 
     pub fn classpath_annotations(&mut self, class: &str) -> Result<Vec<RuntimeAnnotation>> {
         if let Some(builtin) = self.runtime_class(class) {
-            return Ok(match builtin {
-                Builtin::Annotation(kind) => {
-                    super::annotation::presence::platform_annotations(kind, self.target.release())
-                        .unwrap_or_default()
-                }
-                _ => Vec::new(),
-            });
+            return Ok(super::annotation::presence::builtin_annotations(builtin, self.target.release())
+                .unwrap_or_default());
         }
         for unit in self.archive.class_unit_order() {
             let scope = self.archive.units()[unit].scope;
@@ -2597,7 +2594,22 @@ impl<R: Read + Seek> Classes<R> {
         Ok(id)
     }
 
+    pub(super) fn load_compiler_model(&mut self) -> Result<u32> {
+        use crate::java::compiler::emit::processing;
+        if self.compiler_bindings.is_empty() {
+            let bindings = processing::bindings(&[], &[], false)?;
+            for (name, bytes) in bindings.classes {
+                ensure!(self.loaded(name).is_none(), "compiler binding name conflict: {name}");
+                self.compiler_bindings.insert(name, bytes);
+            }
+        }
+        self.load(processing::MODEL)
+    }
+
     fn read(&mut self, class: &str) -> Result<ClassFile> {
+        if let Some(bytes) = self.compiler_bindings.get(class) {
+            return ClassFile::read(bytes, crate::java::JavaVersion::Java25, false);
+        }
         // Metadata scans (CDI, bundles and provider discovery) can read a
         // classfile directly, before load() has selected its runtime definition.
         ensure!(

@@ -1,36 +1,8 @@
 //! ColorConvertOp snapshot. Resolve profile identity and parse edited
 //! matrix/TRC data once per filter call, outside the scanline loop.
-use crate::runtime_cli::archive::object::RootedGcExt as _;
 use super::*;
-use profile::Profile;
+use crate::runtime_cli::archive::object::RootedGcExt as _;
 use std::sync::Arc;
-
-struct Space {
-    id: i32,
-    profile: Option<Profile<Vec<u8>>>,
-}
-struct Plan {
-    source: Layout,
-    target: Layout,
-    path: Vec<Space>,
-}
-impl Plan {
-    fn convert(&self, mut v: Triple) -> Option<Triple> {
-        for pair in self.path.windows(2) {
-            let (src, dst) = (&pair[0], &pair[1]);
-            let xyz = match &src.profile {
-                Some(p) => p.to_xyz(v)?,
-                None => to_xyz(src.id, v),
-            };
-            let xyz = connect(src.id, dst.id, xyz);
-            v = match &dst.profile {
-                Some(p) => p.encode_xyz(xyz)?,
-                None => encode_xyz(dst.id, xyz),
-            };
-        }
-        Some(v)
-    }
-}
 
 pub(in crate::runtime_cli::archive::image_io) fn link<T: 'static>(
     linker: &mut Linker<T>,
@@ -51,18 +23,17 @@ fn prepare<T>(
     dst: i32,
     flags: i32,
 ) -> Result<Option<Rooted<ExternRef>>> {
-    let Some(source) = Layout::read(&mut c, src_sizes, src, flags)? else {
+    let Some(source) = read_layout(&mut c, src_sizes, src, flags)? else {
         return Ok(None);
     };
-    let Some(target) = Layout::read(&mut c, dst_sizes, dst, flags >> 2)? else {
+    let Some(target) = read_layout(&mut c, dst_sizes, dst, flags >> 2)? else {
         return Ok(None);
     };
     let count = ids.len(&c)?;
     if profiles.len(&c)? != count + 2 {
         return Ok(None);
     }
-    let mut path: Vec<Space> = Vec::new();
-    let mut relative = false;
+    let mut path = ColorPlan::new(source, target);
     let mut previous: Option<GuestArray> = None;
     for i in 0..count + 2 {
         let id = if i == 0 {
@@ -75,7 +46,7 @@ fn prepare<T>(
             };
             id
         };
-        if !matches!(id, SRGB | GRAY | LINEAR | XYZ | PHOTO_YCC) {
+        if !ColorPlan::accepts(id) {
             return Ok(None);
         }
         let value = profiles.get(&mut c, i)?;
@@ -88,7 +59,7 @@ fn prepare<T>(
         };
         // An auto-created image and the last explicit profile normally
         // reference the same object. Do not run that transform twice.
-        if path.last().is_some_and(|last| last.id == id)
+        if path.last_id() == Some(id)
             && match (&previous, &data) {
                 (None, None) => true,
                 (Some(a), Some(b)) => Rooted::ref_eq(&c, a, b)?,
@@ -97,35 +68,21 @@ fn prepare<T>(
         {
             continue;
         }
-        let profile = if let Some(bytes) = &data
-            && !matches!(id, XYZ | PHOTO_YCC)
+
+        let added = if let Some(bytes) = &data
+            && ColorPlan::uses_profile_data(id)
         {
             let len = bytes.len(&c)? as usize;
-            let Some(p) = bytes.with_i8_range(&mut c, 0, len, |raw| {
-                // ColorConvertOp chooses the intent for the chain from its first profile.
-                if i == 0 {
-                    relative = raw.get(12..16) == Some(b"prtr");
-                }
-                Profile::parse(raw, id, relative).map(Profile::owned)
-            })?
-            else {
-                return Ok(None);
-            };
-            Some(p)
+            bytes.with_i8_range(&mut c, 0, len, |raw| path.push(id, Some(raw)))?
         } else {
-            None
+            path.push(id, None)
         };
+        if added.is_none() {
+            return Ok(None);
+        }
         previous = data;
-        path.push(Space { id, profile });
     }
-    Ok(Some(ExternRef::new(
-        &mut c,
-        Arc::new(Plan {
-            source,
-            target,
-            path,
-        }),
-    )?))
+    Ok(Some(ExternRef::new(&mut c, Arc::new(path))?))
 }
 
 fn row<T>(
@@ -136,23 +93,10 @@ fn row<T>(
 ) -> Result<i32> {
     let Some(plan) = handle
         .data(&c)?
-        .and_then(|d| d.downcast_ref::<Arc<Plan>>())
+        .and_then(|d| d.downcast_ref::<Arc<ColorPlan>>())
         .cloned()
     else {
         return Ok(0);
     };
-    let rgba8 = |layout: Layout| layout.colors == 3 && layout.n == 4 && layout.max == [255.; 4];
-    let packed_curve = plan.path.len() == 2
-        && rgba8(plan.source)
-        && rgba8(plan.target)
-        && plan.path.iter().all(|s| matches!(s.id, SRGB | LINEAR));
-    apply(
-        c,
-        input,
-        output,
-        plan.source,
-        plan.target,
-        packed_curve,
-        |v| plan.convert(v),
-    )
+    apply(c, input, output, &plan)
 }

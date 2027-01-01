@@ -180,6 +180,7 @@ pub(super) enum Class {
     JavaCompiler,
     JavacTool,
     CompilationTask,
+    JavacTask,
     TaskImpl,
     JavaFileManager,
     FileManagerLocation,
@@ -280,7 +281,7 @@ const TYPE_KINDS: &[&str] = &[
 const DIAGNOSTIC_KINDS: &[&str] = &["ERROR", "WARNING", "MANDATORY_WARNING", "NOTE", "OTHER"];
 
 impl Class {
-    pub const ALL: [Self; 154] = [
+    pub const ALL: [Self; 155] = [
         SourceVersion,
         ElementFilter,
         ElementKindVisitor14,
@@ -420,6 +421,7 @@ impl Class {
         JavaCompiler,
         JavacTool,
         CompilationTask,
+        JavacTask,
         TaskImpl,
         JavaFileManager,
         FileManagerLocation,
@@ -597,6 +599,7 @@ impl Class {
             // Preserve the provider identity exposed by ToolProvider and ServiceLoader.
             JavacTool => "com/sun/tools/javac/api/JavacTool",
             CompilationTask => "javax/tools/JavaCompiler$CompilationTask",
+            JavacTask => "com/sun/source/util/JavacTask",
             TaskImpl => "com/sun/tools/javac/api/JavacTaskImpl",
             JavaFileManager => "javax/tools/JavaFileManager",
             FileManagerLocation => "javax/tools/JavaFileManager$Location",
@@ -620,6 +623,7 @@ impl Class {
             Builtin::Enum
         } else {
             match self {
+                TaskImpl => Builtin::Compiler(JavacTask),
                 FilerException => Builtin::IOException,
                 ForwardingJavaFileObject => Builtin::Compiler(ForwardingFileObject),
                 SourceFileObject | PathFileObject | ArchiveFileObject => {
@@ -876,6 +880,7 @@ impl Class {
             ForwardingFileObject | ForwardingJavaFileObject | ForwardingJavaFileManager => PUBLIC,
             Completions | SimpleJavaFileObject | ToolProvider | JavacFileManager => PUBLIC,
             JavacTool | DiagnosticCollector => PUBLIC | FINAL,
+            JavacTask => PUBLIC | ABSTRACT,
             JavadocTask | JavadocTool | TaskImpl => PUBLIC,
             SimpleCompletion | SourceFileObject | CompilerDiagnostic | PathFileObject
             | NamedLocation
@@ -929,7 +934,7 @@ impl Class {
             DocumentationTool | JavaCompiler => &[Builtin::Compiler(Tool), Builtin::Compiler(OptionChecker)],
             JavacTool => &[Builtin::Compiler(JavaCompiler)],
             DocumentationTask | CompilationTask => &[Builtin::Sam(super::sam::CALLABLE)],
-            TaskImpl => &[Builtin::Compiler(CompilationTask)],
+            JavacTask => &[Builtin::Compiler(CompilationTask)],
             JavaFileManager => &[
                 Builtin::Closeable,
                 Builtin::Flushable,
@@ -1188,6 +1193,10 @@ impl Method {
         (PathFileObject | ArchiveFileObject, "getCharContent", "(Z)Ljava/lang/CharSequence;") => Self::Manager(manager::Method::Contents),
         (PathFileObject | ArchiveFileObject, "openInputStream", "()Ljava/io/InputStream;") => Self::Manager(manager::Method::OpenInput),
         (PathFileObject, "openOutputStream", "()Ljava/io/OutputStream;") => Self::Manager(manager::Method::OpenOutput),
+        (JavacTask | TaskImpl, "analyze", "()Ljava/lang/Iterable;") => Self::Task(task::Method::Analyze),
+        (JavacTask | TaskImpl, "generate", "()Ljava/lang/Iterable;") => Self::Task(task::Method::Generate),
+        (JavacTask | TaskImpl, "getElements", "()Ljavax/lang/model/util/Elements;") => Self::Task(task::Method::Model),
+        (JavacTask | TaskImpl, "getTypes", "()Ljavax/lang/model/util/Types;") => Self::Task(task::Method::Model),
         (DocumentationTask | JavadocTask | CompilationTask | TaskImpl, "call", "()Ljava/lang/Boolean;") =>
             Self::Task(task::Method::Call),
         (DocumentationTask | JavadocTask | CompilationTask | TaskImpl, "call", "()Ljava/lang/Object;") =>

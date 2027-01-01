@@ -6,7 +6,7 @@ mod array;
 mod string;
 
 pub use array::{GuestArray, GuestBytes, array, bytes_array, char_array, char_array_from_slice};
-pub use string::{string, string_storage, units, utf16_text};
+pub use string::{string, string_storage, units, utf16_storage, utf16_text};
 
 #[cfg(test)]
 mod tests;

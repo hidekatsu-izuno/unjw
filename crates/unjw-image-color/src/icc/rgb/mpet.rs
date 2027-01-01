@@ -4,7 +4,7 @@ use super::super::super::convert;
 use super::{lut, word};
 mod curve;
 
-pub(in crate::runtime_cli::archive::image_io) struct Pipeline {
+pub(crate) struct Pipeline {
     lab: bool,
     input: Option<Box<[[f64; 256]; 3]>>,
     stages: Vec<Stage>,
@@ -31,10 +31,7 @@ impl Pipeline {
         Self::parse(data, lab, true, 3, 3)
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn profile(
-        data: &[u8],
-        lab: bool,
-    ) -> Option<Self> {
+    pub(crate) fn profile(data: &[u8], lab: bool) -> Option<Self> {
         Self::parse(data, lab, false, 3, 3).ok().flatten()
     }
 
@@ -198,12 +195,12 @@ impl Pipeline {
         self.evaluate([a, b, c, 0.]).map(|v| v.clamp(0., 1.))
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, rgb: [f64; 3]) -> [f64; 3] {
+    pub(crate) fn to_xyz(&self, rgb: [f64; 3]) -> [f64; 3] {
         let [a, b, c] = rgb;
         self.cmyk_to_xyz([a, b, c, 0.])
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 3] {
+    pub(crate) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 3] {
         let [x, y, z] = if self.lab { lut::xyz_lab(xyz) } else { xyz };
         let [a, b, c, _] = self.evaluate([x, y, z, 0.]);
         [a, b, c]

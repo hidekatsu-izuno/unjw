@@ -130,6 +130,7 @@ tokio-util = "0.7"
 unicode-bidi = "0.3.18"
 unicode-general-category = "1"
 unjw-host-abi = { path = "crates/unjw-host-abi" }
+unjw-image-color = { path = "crates/unjw-image-color" }
 unjw-host-wasmtime = { path = "crates/unjw-host-wasmtime" }
 unjw-kernels = { path = "crates/unjw-kernels" }
 unjw-native-access = { path = "crates/unjw-native-access", optional = true }

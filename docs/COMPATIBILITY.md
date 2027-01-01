@@ -1865,6 +1865,8 @@ memory or the combined size of all instances.
 
 ## Java compiler APIs
 
+- `JavacTask`: `analyze()`, `getElements()` and `getTypes()` expose the declaration model. Method bodies are compiled during generation. Tree APIs and task listeners are outside this subset.
+- `JavacTask.generate()`, `CompilationTask.call()` and `JavaCompiler.run` can write JNI headers for native methods and `java.lang.annotation.Native` fields. Use a writable preopened directory for `-h` or `StandardLocation.NATIVE_HEADER_OUTPUT`. Headers use constants declared in the class. Inherited constants and custom file manager header streams are not covered.
 - Annotation processing: archive conversion never starts annotation processors; automatic compiler rounds and all diagnostic warnings are not covered, and integration of language model objects into annotation processing remains in progress.
 - `JavaCompiler.run` and `JavaCompiler.getTask`: dependency JARs (`run`) and classfile output require WASI preopened directories (unless `getTask` uses a supplied file manager's class output streams); input lookup through custom file managers, annotation processing, and full language and platform API coverage are in progress.
 - `StandardJavaFileManager`: limited to supported `Path` objects and WASI preopened directories; `SYSTEM_MODULES` (`jrt:` URIs on Java 11+) serves module descriptors and virtual classfiles only for registered runtime classes.

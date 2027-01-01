@@ -151,7 +151,7 @@ fn packed_units_preserve_code_units_and_check_ranges() -> Result<()> {
 #[cfg(feature = "compiler")]
 #[test]
 fn string_storage_uses_guest_types_when_width_changes() -> anyhow::Result<()> {
-    use unjw_host_wasmtime::{GuestArray, string_storage};
+    use unjw_host_wasmtime::{GuestArray, string_storage, utf16_storage};
     use wasmtime::{Caller, Linker, Module};
 
     let engine = super::engine(false)?;
@@ -161,9 +161,14 @@ fn string_storage_uses_guest_types_when_width_changes() -> anyhow::Result<()> {
           (type $bytes (array i8))
           (type $chars (array i16))
           (import "test" "convert" (func $convert (param (ref array) i32) (result (ref array))))
+          (import "test" "widen" (func $widen (param (ref array)) (result (ref array))))
           (global (export "unjw-string-bytes") (ref null $bytes) (ref.null $bytes))
           (global (export "unjw-string-chars") (ref null $chars) (ref.null $chars))
-          (func (export "roundtrip") (result i32 i32)
+          (func (export "roundtrip") (result i32 i32 i32)
+            (array.get_u $chars
+              (ref.cast (ref $chars)
+                (call $widen (array.new_fixed $bytes 1 (i32.const 233))))
+              (i32.const 0))
             (array.get_u $chars
               (ref.cast (ref $chars)
                 (call $convert (array.new_fixed $bytes 0) (i32.const 26085)))
@@ -184,8 +189,16 @@ fn string_storage_uses_guest_types_when_width_changes() -> anyhow::Result<()> {
         },
     )?;
     let mut store = Store::new(&engine, ());
+    linker.func_wrap(
+        "test",
+        "widen",
+        |mut caller: Caller<'_, ()>, text: GuestArray| utf16_storage(&mut caller, text),
+    )?;
     let instance = linker.instantiate(&mut store, &module)?;
-    let convert = instance.get_typed_func::<(), (i32, i32)>(&mut store, "roundtrip")?;
-    assert_eq!(convert.call(&mut store, ())?, ('日' as i32, 255));
+    let convert = instance.get_typed_func::<(), (i32, i32, i32)>(&mut store, "roundtrip")?;
+    assert_eq!(
+        convert.call(&mut store, ())?,
+        ('é' as i32, '日' as i32, 255)
+    );
     Ok(())
 }

@@ -14,6 +14,7 @@ use unjw::java::compiler::{
     tokenize,
 };
 
+#[cfg(feature = "compiler")]
 pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
     let mut inputs = Vec::new();
     let mut classes = std::collections::BTreeMap::<String, Vec<_>>::new();
@@ -57,6 +58,7 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("writing processor round: {e:?}"))
 }
 
+#[cfg(feature = "compiler")]
 pub(super) fn model(
     runtime: &Runtime,
     args: &[String],
@@ -150,17 +152,41 @@ pub(super) fn model(
             trees.push((&candidate.path, tree, text));
         }
     }
+    declarations(&trees, explicit, &source_modules, &opts, &cp, initial)
+}
+
+pub(super) fn task_model(
+    files: &[SourceFile<'_>],
+    options: &Arguments<'_>,
+    class_path: &ClassPath,
+) -> anyhow::Result<String> {
+    let trees = files.iter().map(|file| {
+        let tree = parse_compilation_unit(&tokenize(file.text, options.source))
+            .map_err(|e| anyhow::anyhow!("parsing {}: {e:?}", file.file_name))?;
+        Ok((file.file_name.to_owned(), tree, file.text.to_vec()))
+    }).collect::<anyhow::Result<Vec<_>>>()?;
+    declarations(&trees, files.len(), &[], options, class_path, true)
+}
+
+fn declarations(
+    trees: &[(impl AsRef<str>, CompilationUnit, Vec<u16>)],
+    explicit: usize,
+    source_modules: &[String],
+    opts: &Arguments<'_>,
+    cp: &ClassPath,
+    initial: bool,
+) -> anyhow::Result<String> {
     let sources = trees
         .iter()
         .enumerate()
         .map(|(i, (name, tree, _))| Source {
-            file_name: file_name(name),
+            file_name: file_name(name.as_ref()),
             module: source_modules.get(i).map(String::as_str),
             tree,
         })
         .collect::<Vec<_>>();
     let declarations = enter::enter(&sources, opts.source);
-    let resolver = Resolver::new(&sources, &declarations, &cp);
+    let resolver = Resolver::new(&sources, &declarations, cp);
     let mut out = String::new();
     if initial {
         let mut roots = Vec::new();
@@ -181,6 +207,7 @@ pub(super) fn model(
         }
     }
     for (source, (path, tree, text)) in trees.iter().enumerate() {
+        let path = path.as_ref();
         if let Some(module) = declarations.sources()[source].module.as_deref() {
             writeln!(out, "M\t{module}").unwrap();
         }

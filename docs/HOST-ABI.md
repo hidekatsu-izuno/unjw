@@ -22,6 +22,13 @@ core image-icc-cmyk (array,i32,i32,array) -> (array?)
 - `GuestArray` は呼び出し元のルートスコープに属する。`GuestBytes` は配列への参照と検査済みの範囲を保持し、アクセスのたびにストアからデータを借りる。オフセットは指定範囲の先頭から数える。終端の長さ 0 は許可し、範囲外や変更不可の配列への書き込みはエラーにする。借りたスライスはコールバック内で使い切る。
 - `bytes_array`、`char_array`、`array` はテンプレートと同じ具体的な配列型で新しい配列を作る。Java の `char[]` は常に UTF-16 のコード単位を保持する。
 - 文字列の格納形式は Latin-1 の i8 配列または UTF-16 の i16 配列。`units` は孤立したサロゲートも保存し、Rust の `String` に変換する `string` は孤立したサロゲートを U+FFFD に置き換える。`string_storage` は幅を変更するとき、ゲストが公開する `unjw-string-bytes` または `unjw-string-chars` の型を使う。必要な幅を確保できなければエラーにする。
+- 文字列を `char[]` のひな型にも使う場合、`utf16_storage` は i16 配列をそのまま返し、Latin-1 だけをゲストの i16 配列に変換する。例えば HTTP は URI の格納形式にかかわらず、応答ヘッダーに UTF-16 の値を格納できる。
+
+## ICC 色変換
+
+[配列アダプター](../src/runtime_cli/archive/image_io/convert/profile.rs) は `image-icc-cmyk` の入力を先に読み、[色変換](../crates/unjw-image-color/src/convert/profile.rs) の実行中だけプロファイルのバイト列を借用する。入力が短い場合はプロファイルが不正でも trap になる。結果の配列は入力と同じ具体型で新規に確保する。
+
+[変換経路の準備](../src/runtime_cli/archive/image_io/convert/plan.rs) では、隣接する色空間 ID が等しく、プロファイルが同じゲスト参照または両方とも null の場合に重複を省く。`image-icc-plan` が返す externref は [ColorPlan](../crates/unjw-image-color/src/convert/plan.rs) を所有し、以後の `image-icc-row` は準備時点の変換表を使う。ゲスト配列への参照は保持しない。
 
 ## 変更時の手順
 
@@ -39,7 +46,8 @@ tools/low-load cargo test --offline --locked -p unjw-host-abi
 tools/low-load cargo test --offline --locked --manifest-path crates/unjw-host-abi/Cargo.toml --target-dir target --all-features
 tools/low-load cargo test --offline --locked --lib discovery_host_abi
 tools/low-load cargo test --offline --locked -p unjw-host-wasmtime
-tools/low-load cargo test --offline --locked --bin unjw -- host_abi_tests guest_array_tests http_io::tests
+tools/low-load cargo test --offline --locked -p unjw-image-color
+tools/low-load cargo test --offline --locked --bin unjw -- host_abi_tests guest_array_tests http_io::tests cmyk_guest_results
 tools/low-load cargo test --offline --locked --features swing,native-access,remote-rmi --bin unjw host_abi_tests
 tools/low-load cargo build --offline --locked --bin unjw
 tools/low-load --test cli bash tests/check-host-abi.sh

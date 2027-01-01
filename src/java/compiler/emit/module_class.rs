@@ -60,6 +60,7 @@ pub(super) fn emit(
     }
     let body = attribute.encode(module_index, if module.open { OPEN } else { 0 }, 0)?;
     Ok(ClassOutput {
+        header: false,
         internal_name: "module-info".into(),
         source_index: source,
         bytes: classfile::write_module(

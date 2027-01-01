@@ -123,7 +123,7 @@ impl<'a> Raster<'a> {
             let skip = (word(126) as i32).saturating_sub(124).max(0) as usize;
             let data = bytes.get(start.checked_add(skip)?..)?.get(..word(130) as usize)?;
             if !icc::linear_rgb(data) {
-                if matches!(convert::profile::bmp_transform(data)?, convert::profile::Profile::Tables(_)) {
+                if unjw_image_color::bmp_uses_tables(data)? {
                     profile_flags |= BMP_LUT;
                 }
                 profile = Some(data);

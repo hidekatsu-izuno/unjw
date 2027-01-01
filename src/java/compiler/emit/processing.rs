@@ -47,7 +47,7 @@ const MIRROR: &str = "UnjwMirror";
 const REF: &str = "UnjwDeclaredType";
 const USE: &str = "UnjwAnnotationMirror";
 const VALUE: &str = "UnjwAnnotationValue";
-const MODEL: &str = "UnjwProcessorModel";
+pub(crate) const MODEL: &str = "UnjwProcessorModel";
 const OBJ: &str = "java/lang/Object";
 const STR: &str = "java/lang/String";
 const PROCESSOR: &str = "javax/annotation/processing/Processor";
@@ -450,7 +450,7 @@ fn language_model() -> Result<Vec<u8>> {
             m.ret(result)
         })?;
     }
-    b.finish(25)
+    b.finish_public(25)
 }
 
 const SYMBOL: &str = "UnjwNoType";

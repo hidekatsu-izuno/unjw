@@ -102,6 +102,11 @@ jobs:
         run: |
           $RUNNER_PREFIX cargo test --locked --bin unjw -- filesystem::watch::polling::tests:: --nocapture | tee native-tests.log
           grep -Eq 'test result: ok\. [1-9][0-9]* passed' native-tests.log
+      - name: File timestamp updates and read-only permissions
+        if: "!cancelled() && steps.tests.outcome == 'success'"
+        run: |
+          $RUNNER_PREFIX cargo test --locked --bin unjw -- filesystem::basic::tests:: --nocapture | tee native-tests.log
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' native-tests.log
       - name: TLS peer and hostname checks
         if: "!cancelled() && steps.tests.outcome == 'success'"
         run: |

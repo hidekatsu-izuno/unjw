@@ -12055,6 +12055,18 @@ impl<R: Read + Seek> Linker<R> {
                                     // and notification on the waiting scheduler for an exact
                                     // FutureTask, preserving application overrides.
                                     | Builtin::Concurrent(concurrent::Class::FutureTask)
+                                    // SyncFactory publishes its logger. Keep level changes
+                                    // on an exact Logger in the local logging registry.
+                                    | super::logging::jul::logger::LOGGER
+                                    // Reflectively created XML providers pass a WebRowSet
+                                    // and its metadata through the same reader/writer calls.
+                                    // Reuse their linked implementations for exact matches.
+                                    | Builtin::RowBase(
+                                        super::rowbase::Class::XmlReader
+                                            | super::rowbase::Class::XmlWriter
+                                    )
+                                    | Builtin::RowSet(super::rowset::Class::Web)
+                                    | Builtin::RowMeta(super::rowmeta::Class::Metadata)
                                     // RuntimeDelegate and the builders it returns are
                                     // published through shared state. Keep their methods
                                     // in the image that linked the nested factory calls.
@@ -12282,6 +12294,17 @@ impl<R: Read + Seek> Linker<R> {
             // its application methods and proxies in that image. The class ID
             // check still routes drivers from other loaders to their owner.
             || matches!(self.classes.name(receiver), "java/sql/Driver" | "java/sql/DriverAction")
+            // Shared JAAS and RowSet configuration can return application
+            // modules and providers. Invoke local overrides in their defining
+            // archive only when the registered class ID matches.
+            || matches!(
+                self.classes.name(receiver),
+                "javax/security/auth/login/Configuration"
+                    | "javax/security/auth/login/ConfigurationSpi"
+                    | "javax/naming/Context"
+                    | "javax/sql/rowset/spi/SyncProvider"
+                    | "java/util/logging/Logger"
+            )
             // A published NIO provider can return channels defined in its own
             // archive. Keep callbacks local when the defining class ID agrees.
             || matches!(

@@ -173,6 +173,51 @@ events directly to avoid timing dependencies. BindingAnnotations records
 the annotation objects returned to the GlassFish JAXB model builder.
 The binding tests verify the corresponding XML, attachments and Java values.
 
+## Isolated tests on unjw
+
+By default, isolated tests start the Java launcher from `java.home`.
+For a Wasm test runner, compile each child as an executable JAR with the
+entry point below and its test dependencies. Convert it with
+`tools/low-load target/debug/unjw wasm --java-version 25 --with-aot`
+and specify the same private cache directory for compilation and execution.
+
+| Test | Child main class |
+| --- | --- |
+| TimeProviderTest | `others.TimeProviderTest$Rules` |
+| LocalResolverTest | `others.LocalResolverTest` |
+| LoggingConfigurationTest | `others.LoggingConfigurationTest` |
+| RowSetProviderLifecycleTest | `others.RowSetProviderLifecycleTest$Probe` |
+| JaasLifecycleTest | `others.JaasLifecycleTest` |
+
+For LocalResolverTest, include `META-INF/services/java.net.spi.InetAddressResolverProvider`
+containing `others.LocalResolverTest$Provider` in the child JAR. The child
+class path is fixed when the image is built.
+For RowSetProviderLifecycleTest, pass
+`--add-exports java.sql.rowset/com.sun.rowset.internal=ALL-UNNAMED` to
+`unjw wasm` to match the Java launcher's access to the XML reader and writer.
+
+Grant the parent `--allow-process "unjw=$PWD/target/debug/unjw"`, mount its
+temporary directory at the same absolute path on the host and guest, and set
+`java.io.tmpdir` to that path. Set `-Dothers.unjw.image.<child-main-class>`
+to the absolute path of each child Wasm file and `-Dothers.unjw.cache` to
+the private cache directory. Quote class names containing a dollar sign.
+The child sees its own temporary directory as the working directory.
+Only the logging test requests loopback sockets.
+
+The live agent test requires JVM retransformation, which is outside the
+[unjw instrumentation scope](../../docs/COMPATIBILITY.md). To check agent
+packaging with an unjw parent and an OpenJDK child, launch the test JAR
+by absolute path with `unjw run --java-version 25`. The child inherits the
+launcher's class path, so it needs the original JAR. Map the guest's
+`java.home/bin/java` to the host JDK 25 launcher with `--allow-process`.
+Report this mixed run separately.
+
+The source annotation test uses `JavacTask.analyze()` to inspect source-only
+annotations before `generate()` writes the class and JNI header. Give the
+guest a writable temporary directory for both `CLASS_OUTPUT` and
+`NATIVE_HEADER_OUTPUT`. The test then loads the emitted class, checks its
+behavior and verifies that source-only annotations are absent at runtime.
+
 ## Test design references
 
 These cases use original fixtures and assertions informed by Apache-2.0 tests.

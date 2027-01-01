@@ -8,7 +8,32 @@ const METHOD: &str = "UnjwExecutable";
 const TYPE_ELEMENT: &str = "javax/lang/model/element/TypeElement";
 
 pub(super) fn emit(b: &mut Binding) -> Result<()> {
-    b.method(0, "readRound", &[], "V", read)?;
+    b.method(0, "readRound", &[], "V", |m| {
+        m.load(0)?;
+        m.path("/generated/.unjw-round")?;
+        m.static_call(files::FILES, "readAllLines", &[files::PATH], LIST)?;
+        m.call(MODEL, "enterRound", &[LIST], "V")?;
+        m.ret("V")
+    })?;
+    b.method(0, "enterRound", &[LIST], "V", read)?;
+    // A compiler task owns its model. Unlike a processor launched by the
+    // build tool it has no private /generated directory.
+    b.method(PUBLIC | STATIC, "forTask", &[STR, "Z"], MODEL, |m| {
+        m.create(MODEL)?;
+        m.store(2, MODEL)?;
+        m.load_all(&[2, 1])?;
+        m.put_on(MODEL, "moduleAware", "Z")?;
+        m.load_all(&[2, 0])?;
+        split(m, "\n")?;
+        m.call(MODEL, "enterRound", &[LIST], "V")?;
+        m.load(2)?;
+        m.ret(MODEL)
+    })?;
+    b.method(PUBLIC, "roots", &[], SET, |m| {
+        m.get("round", ROUND_ENV)?;
+        m.call(ROUND_ENV, "getRootElements", &[], SET)?;
+        m.ret(SET)
+    })?;
     b.method(0, "binaryHeader", &[STR, MAP], "V", binary)?;
     b.method(0, "moduleHeader", &[STRINGS], "V", module)?;
     b.method(0, "enterAnnotations", &[NODE, STR], "V", annotations)?;
@@ -46,9 +71,6 @@ fn read(m: &mut Method) -> Result<()> {
     m.integer(0)?;
     m.integer(0)?;
     m.call(MODEL, "beginRound", &["Z", "Z"], "V")?;
-    m.path("/generated/.unjw-round")?;
-    m.static_call(files::FILES, "readAllLines", &[files::PATH], LIST)?;
-    m.store(1, LIST)?;
     m.create(LINKED)?;
     m.store(2, MAP)?;
     m.int_local(3, 0)?;

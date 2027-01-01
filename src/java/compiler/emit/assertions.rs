@@ -147,6 +147,7 @@ pub(super) fn write_holder(
         &[initializer],
     )?;
     Ok(ClassOutput {
+        header: false,
         internal_name: name,
         source_index,
         bytes,

@@ -338,28 +338,187 @@ mod platform {
 }
 
 #[cfg(not(target_os = "linux"))]
-mod platform {
-    use super::{Location, Snapshot, path_io};
+use portable as platform;
 
+#[cfg(any(not(target_os = "linux"), test))]
+mod portable {
+    use super::super::{
+        DescriptorType, ErrorCode, Filesystem, HostDescriptor, NewTimestamp, PathFlags, copy,
+        in_tokio, types,
+    };
+    use super::{FileTime, Location, Snapshot, abi, path_io};
+
+    fn status(error: wasmtime_wasi::p2::FsError) -> i32 {
+        match error.downcast_ref() {
+            Some(ErrorCode::NoEntry) => path_io::MISSING,
+            Some(ErrorCode::Access | ErrorCode::NotPermitted) => path_io::DENIED,
+            Some(ErrorCode::NotDirectory) => path_io::NOT_DIRECTORY_COMPONENT,
+            Some(ErrorCode::Loop) => path_io::UNSAFE_LINK,
+            Some(ErrorCode::ReadOnly) => path_io::READ_ONLY,
+            Some(ErrorCode::NameTooLong) => path_io::NAME_TOO_LONG,
+            Some(ErrorCode::Unsupported) => path_io::UNSUPPORTED_OPERATION,
+            Some(ErrorCode::Invalid) => path_io::INVALID_ARGUMENT,
+            _ => path_io::FAILED,
+        }
+    }
+
+    fn path_flags(follow: bool) -> PathFlags {
+        if follow {
+            PathFlags::SYMLINK_FOLLOW
+        } else {
+            PathFlags::empty()
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
     pub(super) fn owner(_: Location, _: bool) -> Result<u32, i32> {
         Err(path_io::UNSUPPORTED_OPERATION)
     }
 
+    #[cfg(not(target_os = "linux"))]
     pub(super) fn set_principal(_: Location, _: bool, _: i32, _: bool) -> Result<(), i32> {
         Err(path_io::UNSUPPORTED_OPERATION)
     }
 
-    pub(super) fn read(_: Location, _: i32, _: i32) -> Result<Snapshot, i32> {
-        Err(path_io::UNSUPPORTED_OPERATION)
+    pub(super) fn read(location: Location, flags: i32, release: i32) -> Result<Snapshot, i32> {
+        // WASI exposes basic attributes, but no POSIX principals or DOS flags.
+        if flags & (abi::READ_DOS | abi::READ_POSIX) != 0 {
+            return Err(path_io::UNSUPPORTED_OPERATION);
+        }
+        in_tokio(async {
+            let mut fs = Filesystem::default();
+            let (dir, path) = fs.location(location).map_err(|_| path_io::FAILED)?;
+            let mut view = fs.view();
+            let follow = path_flags(flags & abi::FOLLOW != 0);
+            let stat = view
+                .stat_at(copy(&dir), follow, path.clone())
+                .await
+                .map_err(status)?;
+            let id = view
+                .metadata_hash_at(dir, follow, path)
+                .await
+                .map_err(status)?;
+            let time = |t: types::Datetime| {
+                let nanos = i64::from(t.nanoseconds);
+                FileTime::from_unix(
+                    t.seconds as i64,
+                    if release <= 11 {
+                        nanos / 1000 * 1000
+                    } else {
+                        nanos
+                    },
+                )
+            };
+            let modified = stat
+                .data_modification_timestamp
+                .map_or(FileTime::from_unix(0, 0), time);
+            let accessed = stat.data_access_timestamp.map_or(modified, time);
+            let created = stat.status_change_timestamp.map_or(modified, time);
+            Ok(Snapshot {
+                size: stat.size as i64,
+                device: id.upper,
+                inode: id.lower,
+                nlink: stat.link_count,
+                kind: match stat.type_ {
+                    DescriptorType::RegularFile => abi::REGULAR,
+                    DescriptorType::Directory => abi::DIRECTORY,
+                    DescriptorType::SymbolicLink => abi::SYMLINK,
+                    _ => abi::OTHER,
+                },
+                times: [modified, accessed, created, modified],
+                uid: 0,
+                gid: 0,
+                mode: 0,
+                dos: 0,
+                rdev: 0,
+            })
+        })
     }
 
     pub(super) fn set_times(
-        _: Location,
-        _: bool,
-        _: i32,
-        _: Option<i64>,
-        _: Option<i64>,
+        location: Location,
+        follow: bool,
+        release: i32,
+        modified: Option<i64>,
+        accessed: Option<i64>,
     ) -> Result<(), i32> {
-        Err(path_io::UNSUPPORTED_OPERATION)
+        if location.dir.perms.write_not_permitted() {
+            return Err(path_io::DENIED);
+        }
+        let time = |value: Option<i64>| -> Result<NewTimestamp, i32> {
+            let Some(value) = value else {
+                return Ok(NewTimestamp::NoChange);
+            };
+            // WASI datetimes are unsigned. Never wrap pre-epoch dates.
+            let value = u64::try_from(value).map_err(|_| path_io::INVALID_ARGUMENT)?;
+            let nanos = (value % 1_000_000_000) as u32;
+            Ok(NewTimestamp::Timestamp(types::Datetime {
+                seconds: value / 1_000_000_000,
+                nanoseconds: if release <= 11 {
+                    nanos / 1000 * 1000
+                } else {
+                    nanos
+                },
+            }))
+        };
+        in_tokio(async {
+            let mut fs = Filesystem::default();
+            let (dir, path) = fs.location(location).map_err(|_| path_io::FAILED)?;
+            fs.view()
+                .set_times_at(
+                    dir,
+                    path_flags(follow),
+                    path,
+                    time(accessed)?,
+                    time(modified)?,
+                )
+                .await
+                .map_err(status)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use unjw::wasm::archive_runtime::filesystem::file_time::NANOS;
+    use wasmtime_wasi::{FsPerms, OpenMode, filesystem::Dir};
+
+    #[test]
+    fn portable_timestamp_requires_write_and_preserves_the_other_time() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("item"), b"data").unwrap();
+        let mut options = fs::File::options();
+        options.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+            options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+        }
+        let path = |perms| Location {
+            dir: Dir::new(
+                options.open(root.path()).unwrap(),
+                perms,
+                OpenMode::READ,
+                true,
+            ),
+            path: "item".into(),
+        };
+        let read = || portable::read(path(FsPerms::ReadOnly), abi::FOLLOW, 25).unwrap();
+        let stamp = 1_700_000_000_123_000_000;
+        assert_eq!(
+            portable::set_times(path(FsPerms::ReadOnly), true, 25, Some(stamp), None),
+            Err(path_io::DENIED)
+        );
+        let before = read();
+        portable::set_times(path(FsPerms::ReadWrite), true, 25, Some(stamp), None).unwrap();
+        let after = read();
+        assert_eq!(after.times[0].to(NANOS), stamp);
+        assert_eq!(after.times[1].to(NANOS), before.times[1].to(NANOS));
+        assert_eq!(after.kind, abi::REGULAR);
+        assert_eq!(after.size, 4);
+        assert_eq!((after.device, after.inode), (before.device, before.inode));
     }
 }

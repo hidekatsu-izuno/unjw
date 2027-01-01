@@ -542,6 +542,7 @@ mod import_table {
         JavadocTask => "javadoc-task" : [ARRAY_REF, ARRAY_REF, I32] -> [I32],
         JavaCompilerOption => "java-compiler-option" : [ARRAY_REF, I32] -> [I32],
         RunJavaCompiler => "run-java-compiler" : [ARRAY_REF, I32, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
+        AnalyzeJavaTask => "analyze-java-task" : [ARRAY_REF, ARRAY_REF, I32, ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [I32, ARRAY_REF],
         JavaCompilationLevelError => "java-compilation-level-error" : [ARRAY_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         ValidateJavaCompilationTask => "validate-java-compilation-task" : [ARRAY_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         CompileJavaTaskWithEncoding => "compile-java-task-with-encoding" : [ARRAY_REF, ARRAY_REF, I32, I32, ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, EXTERN, NULLABLE_ARRAY] -> [I32, I64, I64, I64, I64, NULLABLE_ARRAY, EXTERN],

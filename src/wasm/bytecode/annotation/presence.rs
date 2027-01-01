@@ -163,8 +163,8 @@ pub(in crate::wasm::bytecode) fn metadata<R: Read + Seek>(
                     continue;
                 }
             }
-        } else if let Some(Builtin::Annotation(annotation)) = classes.builtin(class) {
-            platform_metadata(annotation, classes.target_release())
+        } else if let Some(builtin) = classes.builtin(class) {
+            builtin_annotations(builtin, classes.target_release()).map(AnnotationMetadata::read)
         } else {
             None
         };
@@ -260,6 +260,26 @@ fn dispatch(rows: &[Row], actual: u32, target: u32, code: &mut Vec<W<'static>>) 
             code.push(W::End);
         }
     }
+}
+
+pub(in crate::wasm::bytecode) fn builtin_annotations(
+    builtin: Builtin,
+    release: u16,
+) -> Option<Vec<RuntimeAnnotation>> {
+    if let Builtin::Annotation(kind) = builtin {
+        return platform_annotations(kind, release);
+    }
+    // A single abstract method alone does not imply @FunctionalInterface.
+    let name = builtin.name();
+    if (name.starts_with("java/util/function/") && builtin.is_interface())
+        || matches!(name, "java/lang/Runnable" | "java/util/concurrent/Callable" | "java/util/Comparator")
+    {
+        return Some(vec![RuntimeAnnotation {
+            descriptor: "Ljava/lang/FunctionalInterface;".into(),
+            elements: Default::default(),
+        }]);
+    }
+    None
 }
 
 pub(super) fn platform_metadata(class: Class, release: u16) -> Option<AnnotationMetadata> {

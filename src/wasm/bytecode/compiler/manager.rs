@@ -636,7 +636,7 @@ fn initialize_locations<R: Read + Seek>(
     }
 }
 
-fn get_paths<R: Read + Seek>(
+pub(super) fn get_paths<R: Read + Seek>(
     manager: u32,
     location: W<'static>,
     linker: &mut Linker<R>,
@@ -855,7 +855,7 @@ fn put_location<R: Read + Seek>(
     Ok(())
 }
 
-fn list_get<R: Read + Seek>(linker: &mut Linker<R>) -> Result<u32> {
+pub(super) fn list_get<R: Read + Seek>(linker: &mut Linker<R>) -> Result<u32> {
     virtual_call(
         Builtin::Collections(collections::Class::List),
         "get",

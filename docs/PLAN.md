@@ -6728,13 +6728,13 @@ OpenJDK 25 で生成した 2,048 × 2,048 の RGB 画像（各成分は x、y、
 
 **JPEG の CMYK・YCCK と ICC 変換表**　分割された APP2 から `A2B0` と `B2A0` の両方向の表（`mft1`・`mft2`・`mAB `・`mBA `）を復元し、元の 4 成分を保持する。画像と部分画像で変換表を共有する。読み取りは隣接する 2 つの M・Y・K 格子で四面体補間し、その結果を C 軸で線形補間する。書き戻しは 3 軸の表から 4 成分を求める。多段変換は RGB 用の曲線・行列処理を共有し、各軸の格子点数が異なる表にも対応する。[比較試験](../tests/compare-image-jpeg-cmyk-icc.sh)で OpenJDK 21・25 の Lab・XYZ プロファイルを確認した。`--profile` で Ghostscript の `default_cmyk.icc` も検査した。ファイルは同梱しない。`ps_cmyk.icc` のように [OpenJDK が再保存に失敗するプロファイル](ISSUES_OpenJDK.md#jpeg-cmyk-lut-resave)も、変換表を検証できた場合は直接読み込む。`ImageIO.read`、間引き読込、`ColorModel` の転送要素、`ICC_Profile` の再構築、RGB・XYZ 双方向変換を照合し、元の画素とプロファイル種別は一致、変換値は 8 ビット換算で ±1 以内だった。
 
-**CMYK の浮動小数点変換**　[RGB と共有する変換処理](../src/runtime_cli/archive/image_io/icc/rgb/mpet.rs)で `mpet` の格子（`clut`）、行列（`matf`）、成分別の曲線（`cvst`）を順に適用する。各段の入出力成分数、格子点数、データ長と浮動小数点値を検査する。JPEG の表示と RGB 変換では `D2B0`・`B2D0`、XYZ との直接変換では `D2B1`・`B2D1` を優先する。[合成プロファイル](../tests/fixtures/ImageJpegCmykIccWriter.java)で格子と行列の割り当てを入れ替えた場合と、CMYK の各成分に別々の曲線を適用した場合を OpenJDK 21・25 と比較した。OpenJDK 21・25 では、相対測色用の片方向または両方向の表を省き、代替の整数表もない場合、該当する方向の XYZ 変換だけが `CMMException` になる。直接変換では使用する方向だけを解析し、反対方向の変換と RGB 表示を維持する。[7 種類の表の組み合わせ](../tests/compare-image-jpeg-cmyk-icc.sh)を OpenJDK 21・25 と照合した。片方向だけに整数の A2B0・B2A0・A2B1・B2A1 を持つ混在プロファイルでも利用可能な方向だけ変換できた。ICC の変換は Pure Rust で行い、色変換だけ ±1 の丸め差を許容する。
+**CMYK の浮動小数点変換**　[RGB と共有する変換処理](../crates/unjw-image-color/src/icc/rgb/mpet.rs)で `mpet` の格子（`clut`）、行列（`matf`）、成分別の曲線（`cvst`）を順に適用する。各段の入出力成分数、格子点数、データ長と浮動小数点値を検査する。JPEG の表示と RGB 変換では `D2B0`・`B2D0`、XYZ との直接変換では `D2B1`・`B2D1` を優先する。[合成プロファイル](../tests/fixtures/ImageJpegCmykIccWriter.java)で格子と行列の割り当てを入れ替えた場合と、CMYK の各成分に別々の曲線を適用した場合を OpenJDK 21・25 と比較した。OpenJDK 21・25 では、相対測色用の片方向または両方向の表を省き、代替の整数表もない場合、該当する方向の XYZ 変換だけが `CMMException` になる。直接変換では使用する方向だけを解析し、反対方向の変換と RGB 表示を維持する。[7 種類の表の組み合わせ](../tests/compare-image-jpeg-cmyk-icc.sh)を OpenJDK 21・25 と照合した。片方向だけに整数の A2B0・B2A0・A2B1・B2A1 を持つ混在プロファイルでも利用可能な方向だけ変換できた。ICC の変換は Pure Rust で行い、色変換だけ ±1 の丸め差を許容する。
 
 **独自の DirectColorModel**　半透明画素の変換時にモデルで指定した乗算済みフラグを使う。[ICC 変換試験](../tests/fixtures/IccTransformProbe.java)では OpenJDK 21・25 と変換後の画素値が一致した。
 
 **ICC の変換表の選択**　[OpenJDK 21・25 との比較](../tests/fixtures/IccIntentProbe.java)では、ヘッダーの指定を 0～3 に変えても `ICC_ColorSpace` の RGB 変換は知覚的変換、XYZ 変換は相対測色を使う。`ColorConvertOp` の Raster 変換は先頭プロファイルが出力機器（`prtr`）なら相対測色、表示機器（`mntr`）なら知覚的変換を使う。RGB と CMYK で表選択を共有し、`ICC_Profile.getInstance(byte[])` で行列・階調曲線を持たない RGB の双方向変換表を `ICC_Profile` として読み込めるようにした。[比較手順](../tests/compare-image-jpeg-cmyk-icc.sh)ではプロファイル種別と変換結果に加え、CMYK への黒の書き戻しがヘッダーの指定に依存しないことも確認する。
 
-**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../src/runtime_cli/archive/image_io/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../src/runtime_cli/archive/image_io/icc/rgb/lut.rs) と [lutAToB](../src/runtime_cli/archive/image_io/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。レンダリングインテントの選択は上記の比較結果に従う。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
+**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../crates/unjw-image-color/src/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../crates/unjw-image-color/src/icc/rgb/lut.rs) と [lutAToB](../crates/unjw-image-color/src/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。レンダリングインテントの選択は上記の比較結果に従う。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
 
 [`tests/compare-image-jpeg.sh --icc`](../tests/compare-image-jpeg.sh) で OpenJDK 8・11・17・21・25 と比較した。[同じ圧縮画素](../tests/fixtures/ImageJpegIccWriter.java)に sRGB を付けた 16・64・128・192 はそのまま、標準リニア RGB は 71・137・188・225 になり、2 個の APP2 に分けた場合も一致した。グレーのプロファイルと 3 成分画像の不一致は `ImageReader.read` では全版で `IllegalArgumentException`、`ImageIO.read` では 8・11 で `IllegalArgumentException`、17・21・25 で `IIOException` となった。[間引き・既存画像・入出力バンド](../tests/fixtures/ImageJpegIccProbe.java) も比較した。
 
@@ -9534,11 +9534,18 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 [unjw-host-wasmtime](../crates/unjw-host-wasmtime/src/lib.rs) に WasmGC の[配列操作](../crates/unjw-host-wasmtime/src/array.rs)と[文字列変換](../crates/unjw-host-wasmtime/src/string.rs)を移した。[画像 I/O](../src/runtime_cli/archive/image_io.rs) は PNG、GIF、ICC を含め、この crate を直接使う。既存の呼び出し元向けに `archive::http` と `http_io` からも再公開する。HTTP のフレーム管理と Servlet のストアごとのアロケーターキャッシュは各ホストに残す。
 
+HTTP では URI の文字列を応答ヘッダーなどの `char[]` のひな型にも使う。Latin-1 で保持された URI は `utf16_storage` でゲストの UTF-16 配列に変換する。Java 25 で [HTTP 本文の比較](../tests/compare-http-body-ownership.sh)、PNG テキスト、GIF、JPEG の CMYK・ICC と旧 Wasm の CLI 実行を確認した。PNG メタデータの単純比較には [JDK-6788456 と JDK-8229398](ISSUES_OpenJDK.md) の差が残るため、[専用テスト](../tests/fixtures/PngAlphaMetadataProbe.java) でパレットのビット深度とアルファ値の表記を確認した。
+
+### 57-5 ICC 色変換の crate 分割
+
+[unjw-image-color](../crates/unjw-image-color/src/lib.rs) に標準 5 種の ICC データ、タグの検査と編集、RGB・CMYK の変換表、PhotoYCC、BMP と JPEG の画素変換、ColorConvertOp の変換経路を移した。外部依存はなく、[単体試験](../crates/unjw-image-color/tests/color.rs) は `tools/low-load cargo test --offline --locked -p unjw-image-color` で実行できる。
+
+[画像 I/O](../src/runtime_cli/archive/image_io.rs) に登録順、画像形式のデコード、ゲスト配列の読み書きと参照の同一性判定を残した。単発の変換はプロファイルのバイト列を借用し、複数回の呼び出しに使う変換表は Rust 側で所有する。既存の [Wasm ABI](HOST-ABI.md) と登録グループの構成を維持した。
+
 ### 依存関係を整理して native に必要な実装だけを残す（設計案）
 
-1. **画像 I/O で一巡する。** 例えば `image-icc-cmyk` について、既存 Wasm の入出力と失敗時の挙動を記録する。色変換処理と専用ライブラリを機能別 crate にまとめ、ゲスト参照の読み書きと登録は薄いアダプターに残す。色変換だけを使う場合に、無関係な画像形式の処理や HTTP の登録を参照していないか確認する。
-2. **登録表から必要な組を決める。** 実際の import と別名に一致する組を起点に、登録表に記した前提の組を再帰的に加え、既存の順序で登録する。標準入力・継承ソケットなど実行環境の選択も含め、変換時の型検証と起動時の登録に同じ選択結果を使う。登録順に依存する上書きは一組に保つ。
-3. **最終リンクまで追う。** 現行のホストライブラリを再利用し、アプリごとのランチャーで選択した関数だけを参照する。未使用の実装が残る場合は、全機能の登録表、共有状態の初期化、動的ロードへの参照を順に調べる。独立して除去できることを確認してから、同じ手順を他の機能に広げる。
+1. **登録表から必要な組を決める。** 実際の import と別名に一致する組を起点に、登録表に記した前提の組を再帰的に加え、既存の順序で登録する。標準入力・継承ソケットなど実行環境の選択も含め、変換時の型検証と起動時の登録に同じ選択結果を使う。登録順に依存する上書きは一組に保つ。
+2. **最終リンクまで追う。** 現行のホストライブラリを再利用し、アプリごとのランチャーで選択した関数だけを参照する。未使用の実装が残る場合は、全機能の登録表、共有状態の初期化、動的ロードへの参照を順に調べる。独立して除去できることを確認してから、同じ手順を他の機能に広げる。
 
 ### 機能ごとの完了条件
 
@@ -9839,7 +9846,7 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 
 対象は unjw が解釈する固定データ。[抽出手順](../third_party/openjdk/README.md)にある TSV の多くは、OpenJDK から取り出した結果を unjw 用に記録する中間形式。例えば定数なら、クラスファイルに現れる型、値のビット列、アクセスフラグが合えば、実行時に十六進文字列を読む必要はない。
 
-一方、[ICC プロファイル](../src/runtime_cli/archive/image_io/icc.rs)や [JRT・クラスパスのリソース](../src/wasm/bytecode/resource.rs)のようにバイト列を取得できるものは、その内容や検索順・列挙順も互換性の対象になる。圧縮しても読み出し結果を維持する。アプリの JAR、利用者が差し替えた設定、動的なプロバイダーの内容は固定表の外で扱い、配備ごとの上書きと再読み込みを保つ。
+一方、[ICC プロファイル](../crates/unjw-image-color/src/icc.rs)や [JRT・クラスパスのリソース](../src/wasm/bytecode/resource.rs)のようにバイト列を取得できるものは、その内容や検索順・列挙順も互換性の対象になる。圧縮しても読み出し結果を維持する。アプリの JAR、利用者が差し替えた設定、動的なプロバイダーの内容は固定表の外で扱い、配備ごとの上書きと再読み込みを保つ。
 
 ### 既存の仕組みと改善の余地
 

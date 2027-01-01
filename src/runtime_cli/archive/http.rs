@@ -342,7 +342,10 @@ impl RequestLayout {
     fn read<T>(caller: &mut Caller<'_, T>, original: Rooted<StructRef>) -> Result<Self> {
         let uri_object = struct_field(caller, &original, layout::REQUEST_URI)?;
         let uri_text = struct_field(caller, &uri_object, 0)?;
-        let address_chars = array_field(&mut *caller, &uri_text, 0)?;
+        // Redirects, response headers and cookies reuse the URI as a char[]
+        // template, even when the original Java String fits in Latin-1.
+        let storage = array_field(&mut *caller, &uri_text, 0)?;
+        let address_chars = unjw_host_wasmtime::utf16_storage(caller, storage)?;
         let metadata = reference_field(&mut *caller, &uri_object, 1)?
             .map(|reference| reference.rooted_array(&mut *caller))
             .transpose()?

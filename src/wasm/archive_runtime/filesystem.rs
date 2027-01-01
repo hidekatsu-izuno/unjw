@@ -216,6 +216,7 @@ pub mod basic {
     // FileBasicOpen flags. The original follow boolean occupies bit zero.
     pub const FOLLOW: i32 = 1;
     pub const READ_DOS: i32 = 2;
+    pub const READ_POSIX: i32 = 4;
     pub const CTIME: i32 = 3;
 
     pub const REGULAR: i32 = 0;
