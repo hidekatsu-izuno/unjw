@@ -67,7 +67,7 @@ fn platform_id(now: Timestamp) -> Option<String> {
     if unsafe { GetDynamicTimeZoneInformation(&mut info) } == TIME_ZONE_ID_INVALID {
         return None;
     }
-    if info.TimeZoneKeyName[0] != 0 && info.DynamicDaylightTimeDisabled {
+    if info.TimeZoneKeyName[0] != 0 && info.DynamicDaylightTimeDisabled != 0 {
         return Some(gmt_id(-60 * info.Bias));
     }
     Some(
