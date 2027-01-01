@@ -191,6 +191,19 @@ mod tests {
         for client in [true, false] {
             assert!(os::evaluate(std::slice::from_ref(&cert), client).is_none());
         }
+        // The same untrusted leaf must also fail at a specified signing time.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        assert!(os::evaluate_at(&[cert], false, Some(now)).is_none());
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn native_platform_roots_are_readable() {
+        // A clean hosted runner has system anchors. Never install a test CA.
+        assert!(!issuers().is_empty(), "no readable system trust anchors");
     }
 }
 

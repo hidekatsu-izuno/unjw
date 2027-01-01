@@ -1,0 +1,113 @@
+name: Native platform tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-platform-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Native / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      PYTHONUTF8: "1"
+      # The Linux checkout also enforces the local resource budget.
+      RUNNER_PREFIX: ${{ matrix.os == 'ubuntu-latest' && 'tools/low-load' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Preserve source and fixture line endings
+        run: |
+          git config --global core.autocrlf false
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            git config --global core.longpaths true
+          fi
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Select stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc -vV
+      - name: Linux OpenSSL
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y libssl-dev pkg-config
+      - name: macOS OpenSSL
+        if: runner.os == 'macOS'
+        run: |
+          brew list openssl@3 >/dev/null || brew install openssl@3
+          echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - name: Windows OpenSSL
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install openssl:x64-windows-static-md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
+          "VCPKGRS_TRIPLET=x64-windows-static-md" >> $env:GITHUB_ENV
+      - name: Generate missing locale test data from bundled archives
+        run: |
+          for name in display qualifiers qualifiers-tz; do
+            if [[ ! -f src/runtime_data/locale-$name.bin ]]; then
+              $RUNNER_PREFIX python tools/locale_names.py
+              break
+            fi
+          done
+      - name: Build native CLI
+        id: cli
+        run: $RUNNER_PREFIX cargo build --locked --bin unjw
+      - name: User configuration and java.home (Java 8, 11, 17, 21, 25)
+        if: "!cancelled() && steps.cli.outcome == 'success'"
+        run: $RUNNER_PREFIX python tests/check-native-configuration.py
+      - name: WatchService modifiers, latency and transient changes (native JDK 25)
+        if: "!cancelled() && steps.cli.outcome == 'success'"
+        run: $RUNNER_PREFIX python tests/compare-native-watch.py
+      - name: Build native Rust tests
+        id: tests
+        if: "!cancelled() && steps.cli.outcome == 'success'"
+        run: $RUNNER_PREFIX cargo test --locked --bin unjw --no-run
+      - name: Polling, directory identity, re-registration and overflow
+        if: "!cancelled() && steps.tests.outcome == 'success'"
+        run: |
+          $RUNNER_PREFIX cargo test --locked --bin unjw -- filesystem::watch::polling::tests:: --nocapture | tee native-tests.log
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' native-tests.log
+      - name: TLS peer and hostname checks
+        if: "!cancelled() && steps.tests.outcome == 'success'"
+        run: |
+          $RUNNER_PREFIX cargo test --locked --bin unjw -- tls::platform::tests:: --nocapture | tee native-tests.log
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' native-tests.log
+      - name: Native randomness and error handling
+        if: "!cancelled() && steps.tests.outcome == 'success'"
+        run: |
+          $RUNNER_PREFIX cargo test --locked --bin unjw -- entropy::tests:: --nocapture | tee native-tests.log
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' native-tests.log
+      - name: Unix signal registration and restoration
+        if: "!cancelled() && runner.os != 'Windows' && steps.tests.outcome == 'success'"
+        run: |
+          $RUNNER_PREFIX cargo test --locked --bin unjw -- signals::unix::tests:: --nocapture | tee native-tests.log
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' native-tests.log
+      - name: Check unsafe annotations across all targets
+        if: "!cancelled() && runner.os == 'Linux'"
+        run: tools/low-load python tools/audit-unsafe.py --check
