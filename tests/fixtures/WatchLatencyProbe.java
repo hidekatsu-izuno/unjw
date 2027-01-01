@@ -21,12 +21,21 @@ public class WatchLatencyProbe {
         for (String name : new String[]{"modified", "restored"}) {
             Files.setLastModifiedTime(Files.write(dir.resolve(name), new byte[]{1}), BASE);
         }
+        // An exclusive create must leave the existing file intact.
+        Path existing = dir.resolve("modified");
+        try {
+            Files.createFile(existing);
+            throw new AssertionError("duplicate create succeeded");
+        } catch (FileAlreadyExistsException expected) {
+            if (Files.size(existing) != 1) throw new AssertionError("file was truncated");
+        }
         WatchEvent.Kind<?>[] kinds = {ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE};
         key = modifier == null ? dir.register(service, kinds) : dir.register(service, kinds, modifier);
     }
 
     private void change() throws Exception {
-        Files.delete(Files.createFile(dir.resolve("brief")));
+        Path brief = Files.createFile(dir.resolve("brief"));
+        Files.delete(brief);
         Path restored = Files.write(dir.resolve("restored"), new byte[]{2});
         Files.setLastModifiedTime(restored, BASE);
         if (!Files.getLastModifiedTime(restored).equals(BASE)) throw new AssertionError("mtime");

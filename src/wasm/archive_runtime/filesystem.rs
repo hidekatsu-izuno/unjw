@@ -188,6 +188,9 @@ pub mod path_attributes {
 }
 
 pub mod temporary {
+    // The high bit distinguishes ordinary creation from explicit POSIX 0666.
+    // Linux masks it off before passing the low nine bits to openat.
+    pub const DEFAULT_FILE_MODE: i32 = 0x10000 | 0o666;
     pub const PROPERTY: &str = "java.io.tmpdir";
     pub const DEFAULT: &str = "/tmp";
     pub const STARTUP: i32 = 0;

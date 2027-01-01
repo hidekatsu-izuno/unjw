@@ -184,7 +184,7 @@ pub(in crate::wasm::bytecode::filesystem::path) fn native<R: Read + Seek>(
         (true, true) => 0o700,
         (true, false) => 0o600,
         (false, true) => 0o777,
-        (false, false) => 0o666,
+        (false, false) => crate::wasm::archive_runtime::filesystem::temporary::DEFAULT_FILE_MODE,
     };
 
     nonnull(attributes, linker, code);

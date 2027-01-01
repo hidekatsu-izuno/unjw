@@ -137,6 +137,26 @@ fn create(location: Location, directory: bool, mode: i32) -> i32 {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn create(_: Location, _: bool, _: i32) -> i32 {
-    path_io::UNSUPPORTED_OPERATION
+fn create(location: Location, directory: bool, mode: i32) -> i32 {
+    use super::{ErrorCode, in_tokio, output::OpenedFile};
+    use unjw::wasm::archive_runtime::filesystem::output;
+
+    // Never silently weaken a requested permission mask or a private temp file.
+    if directory || mode != abi::DEFAULT_FILE_MODE {
+        return path_io::UNSUPPORTED_OPERATION;
+    }
+    if location.dir.perms.write_not_permitted() {
+        return path_io::READ_ONLY;
+    }
+    match in_tokio(OpenedFile::open(location, output::EXCLUSIVE)) {
+        Ok(_) => path_io::OK,
+        Err(ErrorCode::Exist) => path_io::ALREADY_EXISTS,
+        Err(ErrorCode::NoEntry) => path_io::MISSING,
+        Err(ErrorCode::Access | ErrorCode::NotPermitted) => path_io::DENIED,
+        Err(ErrorCode::NotDirectory) => path_io::NOT_DIRECTORY_COMPONENT,
+        Err(ErrorCode::ReadOnly) => path_io::READ_ONLY,
+        Err(ErrorCode::Loop) => path_io::UNSAFE_LINK,
+        Err(ErrorCode::NameTooLong) => path_io::NAME_TOO_LONG,
+        Err(_) => path_io::FAILED,
+    }
 }
