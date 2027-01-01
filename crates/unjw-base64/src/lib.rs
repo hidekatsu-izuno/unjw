@@ -15,29 +15,24 @@ const fn digits(alphabet: &[u8; 64]) -> [u8; 256] {
     table
 }
 
-pub(super) fn alphabet(url: bool) -> &'static [u8; 64] {
+pub fn alphabet(url: bool) -> &'static [u8; 64] {
     if url { URL } else { BASIC }
 }
 
-pub(super) fn digit(byte: u8, url: bool) -> Option<u8> {
+pub fn digit(byte: u8, url: bool) -> Option<u8> {
     let table = if url { &URL_DIGITS } else { &BASIC_DIGITS };
     let value = table[byte as usize];
     (value != u8::MAX).then_some(value)
 }
 
-pub(super) fn invalid_separator(bytes: &[u8]) -> Option<u8> {
+pub fn invalid_separator(bytes: &[u8]) -> Option<u8> {
     bytes
         .iter()
         .copied()
         .find(|&byte| byte == b'=' || digit(byte, false).is_some())
 }
 
-pub(super) fn encoded_length(
-    size: usize,
-    padding: bool,
-    width: usize,
-    newline: usize,
-) -> Option<usize> {
+pub fn encoded_length(size: usize, padding: bool, width: usize, newline: usize) -> Option<usize> {
     let tail = size % 3;
     let tail = if tail == 0 {
         0
@@ -53,7 +48,7 @@ pub(super) fn encoded_length(
     length.checked_add(((length - 1) / width).checked_mul(newline)?)
 }
 
-pub(super) fn encode(
+pub fn encode(
     bytes: &[u8],
     url: bool,
     padding: bool,
@@ -95,7 +90,7 @@ fn encode_line(bytes: &[u8], alphabet: &[u8; 64], padding: bool, output: &mut Ve
     }
 }
 
-pub(super) fn quantum(group: &[u8], alphabet: &[u8; 64], padding: bool) -> ([u8; 4], usize) {
+pub fn quantum(group: &[u8], alphabet: &[u8; 64], padding: bool) -> ([u8; 4], usize) {
     let a = group[0];
     let b = group.get(1).copied().unwrap_or(0);
     let c = group.get(2).copied().unwrap_or(0);
@@ -114,7 +109,8 @@ pub(super) fn quantum(group: &[u8], alphabet: &[u8; 64], padding: bool) -> ([u8;
     (encoded, if padding { 4 } else { group.len() + 1 })
 }
 
-pub(super) enum DecodeError {
+#[derive(Debug)]
+pub enum DecodeError {
     TooShort,
     Byte(u8),
     Padding,
@@ -141,7 +137,7 @@ impl std::fmt::Display for DecodeError {
     }
 }
 
-pub(super) fn decoded_length(length: usize, padding: usize) -> usize {
+pub fn decoded_length(length: usize, padding: usize) -> usize {
     let padding = if padding == 0 {
         (4 - length % 4) % 4
     } else {
@@ -151,7 +147,7 @@ pub(super) fn decoded_length(length: usize, padding: usize) -> usize {
 }
 
 #[derive(Default)]
-pub(super) struct Decoder {
+pub struct Decoder {
     bits: u32,
     digits: u8,
     padding: Padding,
@@ -168,7 +164,7 @@ enum Padding {
 impl Decoder {
     // Only complete quanta may reach the destination before padding has been
     // checked. A second '=' can be the first byte in the next guest range.
-    pub(super) fn push(
+    pub fn push(
         &mut self,
         bytes: &[u8],
         url: bool,
@@ -235,7 +231,7 @@ impl Decoder {
         Ok(())
     }
 
-    pub(super) fn end(&mut self, output: &mut Vec<u8>) -> Result<(), DecodeError> {
+    pub fn end(&mut self, output: &mut Vec<u8>) -> Result<(), DecodeError> {
         match self.padding {
             Padding::SecondRequired => Err(DecodeError::Padding),
             Padding::Finished => Ok(()),
@@ -272,4 +268,42 @@ fn decode_prefix(bytes: &[u8], url: bool, output: &mut Vec<u8>) -> usize {
         consumed += 4;
     }
     consumed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn streaming_decode_at_every_split() {
+        let expected = [0xfb, 0xff, 0xfd, 0x55, 0x00];
+        for (url, padded, line, encoded) in [
+            (false, true, 4, &b"+//9\r\nVQA="[..]),
+            (true, false, 0, &b"-__9VQA"[..]),
+        ] {
+            let mut actual = Vec::new();
+            encode(&expected, url, padded, line, b"\r\n", &mut actual);
+            assert_eq!(actual, encoded);
+            assert_eq!(
+                encoded_length(expected.len(), padded, line, 2),
+                Some(actual.len())
+            );
+            for split in 0..=encoded.len() {
+                let mut dec = Decoder::default();
+                let mut out = Vec::new();
+                dec.push(&encoded[..split], url, !url, 0, &mut out).unwrap();
+                dec.push(&encoded[split..], url, !url, split, &mut out)
+                    .unwrap();
+                dec.end(&mut out).unwrap();
+                assert_eq!(out, expected);
+            }
+        }
+    }
+    #[test]
+    fn truncated_quantum_and_illegal_separator() {
+        assert_eq!(invalid_separator(b"\n+"), Some(b'+'));
+        let mut decoder = Decoder::default();
+        let mut out = Vec::new();
+        decoder.push(b"A", false, false, 0, &mut out).unwrap();
+        assert!(decoder.end(&mut out).is_err());
+    }
 }

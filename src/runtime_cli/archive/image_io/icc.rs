@@ -2,7 +2,7 @@ use super::*;
 use unjw_image_color::icc::{MAX_SIZE, bundled, edit, identify, tag};
 pub(super) use unjw_image_color::icc::{Transform, linear_rgb, supports_cmyk};
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) fn link_data<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ImageIccData.name(),
@@ -36,6 +36,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 .transpose()
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_identify<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ImageIccIdentify.name(),
@@ -44,6 +48,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             input.with_i8_range(&mut caller, 0, len, |data| identify(data).unwrap_or(0))
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_edit<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ImageIccEdit.name(),

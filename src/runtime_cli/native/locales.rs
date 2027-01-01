@@ -118,7 +118,7 @@ mod tests {
         let dir = temp.path();
         let mut set = LocaleSelection::default();
         set.add("ja").unwrap();
-        generate(Path::new(env!("CARGO_MANIFEST_DIR")), dir, &set)?;
+        generate(Path::new(env!("UNJW_SOURCE_ROOT")), dir, &set)?;
         let read = |file: &str, member: &str| -> Result<String> {
             let mut zip = ZipArchive::new(fs::File::open(dir.join(file))?)?;
             let mut text = String::new();

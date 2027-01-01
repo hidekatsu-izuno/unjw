@@ -50,11 +50,23 @@ fn metadata(wasm: &[u8]) -> Result<(Vec<u8>, core_host::ModuleFlags, Entries)> {
     Ok((records.finish(), flags, entries))
 }
 
-fn needs_command_host(system: bool, imports: &HashSet<(&str, &str)>) -> bool {
-    system
-        || [Import::SystemInputRead, Import::NioSocketInherited]
-            .iter()
-            .any(|import| imports.contains(&(MODULE, import.name())))
+fn select_systems(
+    store: &mut Store<core_host::Host>,
+    imports: &HashSet<(&str, &str)>,
+    plan: &mut [u8],
+) -> Result<()> {
+    let exit = plan[PROCESS_EXIT] != 0;
+    for (slot, register) in plan[SYSTEM_START..SERVICES]
+        .iter_mut()
+        .zip(core_host::SYSTEM_GROUPS)
+    {
+        let mut group = Linker::new(store.engine());
+        register(&mut group, exit)?;
+        *slot = group
+            .iter(&mut *store)
+            .any(|(m, n, _)| imports.contains(&(m, n))) as u8;
+    }
+    Ok(())
 }
 
 fn select(module: &Module, servlet: bool, wasm: &[u8], process_exit: bool) -> Result<Vec<u8>> {
@@ -69,48 +81,10 @@ fn select(module: &Module, servlet: bool, wasm: &[u8], process_exit: bool) -> Re
         .iter()
         .any(|(m, _)| !matches!(*m, MODULE | foreign_upcalls::MODULE) && !m.starts_with("unjw."))
         as u8;
-    plan[COMMAND_HOST] = (!servlet && needs_command_host(plan[SYSTEM] != 0, &imports)) as u8;
+    let command = archive::plan_services(&imports, &mut plan[SERVICES..]);
+    plan[COMMAND_HOST] = (!servlet && (plan[SYSTEM] != 0 || command)) as u8;
     plan[PROCESS_EXIT] = process_exit as u8;
 
-    // No guest code is executed. Use the actual registrations, including ABI
-    // aliases, to discover which groups implement the application's imports.
-    // Reuse the CLI's Host specialization for both command plans. The
-    // selected services expose the same Wasm ABI for either store type.
-    let probe = core_host::host(
-        Path::new(""),
-        &[],
-        &[],
-        &[],
-        &Default::default(),
-        wasm,
-        None,
-    )?;
-    let mut store = Store::new(engine, probe);
-    for (slot, register) in plan[SERVICES..].iter_mut().zip(archive::services()) {
-        let mut group = Linker::new(engine);
-        register(
-            &mut group,
-            core_host::runtime,
-            Some(core_host::wasi),
-            |_| None,
-        )?;
-        *slot = group
-            .iter(&mut store)
-            .any(|(m, n, _)| imports.contains(&(m, n))) as u8;
-    }
-    if !servlet && plan[SYSTEM] != 0 {
-        let exit = plan[PROCESS_EXIT] != 0;
-        for (slot, register) in plan[SYSTEM_START..SERVICES]
-            .iter_mut()
-            .zip(core_host::SYSTEM_GROUPS)
-        {
-            let mut group = Linker::new(engine);
-            register(&mut group, exit)?;
-            *slot = group
-                .iter(&mut store)
-                .any(|(m, n, _)| imports.contains(&(m, n))) as u8;
-        }
-    }
     // Check the selected imports before invoking the native linker.
     if servlet {
         let mut linker = Linker::new(engine);
@@ -137,6 +111,21 @@ fn select(module: &Module, servlet: bool, wasm: &[u8], process_exit: bool) -> Re
             None,
         )?;
     } else {
+        // WASI owns its import names. Probe its ordered override groups only
+        // when there are system imports. Archive groups use ABI identifiers.
+        let probe = core_host::host(
+            Path::new(""),
+            &[],
+            &[],
+            &[],
+            &Default::default(),
+            wasm,
+            None,
+        )?;
+        let mut store = Store::new(engine, probe);
+        if plan[SYSTEM] != 0 {
+            select_systems(&mut store, &imports, &mut plan)?;
+        }
         let mut linker = Linker::new(engine);
         link_command(
             &mut linker,
@@ -221,7 +210,7 @@ fn write_helpers(file: &mut fs::File, module: &Module, engine: &Engine) -> Resul
     Ok(())
 }
 
-pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
+pub fn build(wasm: &[u8], output: &Path) -> Result<()> {
     ensure!(
         wasmparser::Parser::is_core_wasm(wasm),
         "native requires a core Wasm module"
@@ -240,7 +229,7 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
         !(desktop && servlet),
         "conflicting desktop and Servlet entries"
     );
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = Path::new(env!("UNJW_SOURCE_ROOT"));
     ensure!(
         root.join("src/native_main.rs").is_file(),
         "native builds require the matching unjw source tree at {}",
@@ -260,6 +249,16 @@ pub(crate) fn build(wasm: &[u8], output: &Path) -> Result<()> {
     drop(file);
     fs::write(&records, records_data)?;
     fs::write(&selection, &plan)?;
+    if std::env::var_os("UNJW_NATIVE_SIZE_CASE").is_some() {
+        fs::write(
+            temp.path().join("groups"),
+            format!(
+                "{SYSTEM_START} {SERVICES}\n{}\n{}",
+                core_host::SYSTEM_NAMES.join(" "),
+                archive::group_layout()
+            ),
+        )?;
+    }
     drop(module);
     drop(engine);
 
@@ -377,9 +376,11 @@ mod tests {
         assert!(entries.command);
         let engine = super::super::super::archive_engine(flags.scheduler, flags.traces)?;
         let module = Module::from_binary(&engine, bytes)?;
-        assert!(module.imports().any(|i| {
-            i.module() == MODULE && i.name() == "text-decode-known-legacy-utf16"
-        }));
+        assert!(
+            module
+                .imports()
+                .any(|i| { i.module() == MODULE && i.name() == "text-decode-known-legacy-utf16" })
+        );
         select(&module, false, bytes, flags.process_exit)?;
         Ok(())
     }
@@ -425,8 +426,81 @@ mod tests {
         assert!(!empty.scheduler && !empty.traces && !empty.process_exit);
     }
 
+    // Exercise the actual native linker validation with one group per
+    // module. Registering the whole CLI would conceal missing prerequisites.
+    #[test]
+    fn host_abi_tests_native_group_modules() -> Result<()> {
+        use wasm_encoder::{EntityType, ImportSection, TypeSection};
+        let engine = crate::runtime_cli::engine(false)?;
+        for (slot, group) in archive::group_imports().enumerate() {
+            let mut types = TypeSection::new();
+            let mut imports = ImportSection::new();
+            for &id in group {
+                let (params, results) = id.signature();
+                let index = EntityType::Function(types.len());
+                types
+                    .ty()
+                    .function(params.iter().copied(), results.iter().copied());
+                for name in id.names() {
+                    imports.import(MODULE, name, index);
+                }
+            }
+            let mut wasm = wasm_encoder::Module::new();
+            wasm.section(&types).section(&imports);
+            let bytes = wasm.finish();
+            let module = Module::new(&engine, &bytes)?;
+            let plan = select(&module, false, &bytes, false).with_context(|| group[0].name())?;
+            assert_eq!(plan[SERVICES + slot], 1, "{}", group[0].name());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn host_abi_tests_system_groups() -> Result<()> {
+        let engine = crate::runtime_cli::engine(false)?;
+        let host = core_host::host(
+            Path::new(""),
+            &[],
+            &[],
+            &[],
+            &Default::default(),
+            &wasm_encoder::Module::new().finish(),
+            None,
+        )?;
+        let mut store = Store::new(&engine, host);
+        for exit in [false, true] {
+            let mut seen = HashSet::new();
+            for (index, register) in core_host::SYSTEM_GROUPS.iter().enumerate() {
+                let mut group = Linker::new(&engine);
+                register(&mut group, exit)?;
+                let names = group
+                    .iter(&mut store)
+                    .map(|(m, n, _)| (m.to_owned(), n.to_owned()))
+                    .collect::<Vec<_>>();
+                assert!(!names.is_empty(), "{}", core_host::SYSTEM_NAMES[index]);
+                for (module, name) in names {
+                    let mut plan = [0; SERVICES];
+                    plan[PROCESS_EXIT] = exit as u8;
+                    select_systems(
+                        &mut store,
+                        &HashSet::from([(module.as_str(), name.as_str())]),
+                        &mut plan,
+                    )?;
+                    let selected = systems(&plan);
+                    assert!(selected[index].is_some(), "{module} {name}");
+                    assert_eq!(selected.iter().flatten().count(), 1, "{module} {name}");
+                    assert!(seen.insert((module, name)));
+                }
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn command_host_dependencies() {
+        let needs_command_host = |system: bool, imports: &HashSet<(&str, &str)>| {
+            system || archive::plan_services(imports, &mut [0; archive::SERVICE_COUNT])
+        };
         let mut imports = HashSet::from([
             (MODULE, Import::PrintText.name()),
             (MODULE, Import::ReadArgument.name()),

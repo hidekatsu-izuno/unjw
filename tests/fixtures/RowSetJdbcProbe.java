@@ -22,6 +22,9 @@ public class RowSetJdbcProbe {
     }
 
     RowSetMetaDataImpl columns;
+    private Savepoint active;
+    private boolean rolledBack;
+    private int released;
 
     Object dispatch(Object receiver, String name, Object[] a) throws SQLException {
         switch (name) {
@@ -55,14 +58,32 @@ public class RowSetJdbcProbe {
                 exchange(name);
                 break;
             case "setSavepoint":
+                check(active == null);
+                rolledBack = false;
                 exchange(name);
-                return new Savepoint() {
+                return active = new Savepoint() {
                     public int getSavepointId() { return 1; }
                     public String getSavepointName() { return "resolution"; }
                 };
-            case "releaseSavepoint": case "commit": exchange(name); break;
+            case "releaseSavepoint":
+                check(active != null && a[0] == active && rolledBack);
+                active = null;
+                released++;
+                exchange(name);
+                break;
+            case "commit":
+                check(active == null);
+                exchange(name);
+                break;
             case "rollback":
-                exchange(a.length == 0 ? name : "rollbackTo");
+                if (a.length == 0) {
+                    check(active == null);
+                    exchange(name);
+                } else {
+                    check(active != null && a[0] == active && !rolledBack);
+                    exchange("rollbackTo");
+                    rolledBack = true;
+                }
                 break;
             default: throw new AssertionError(name);
         }
@@ -177,6 +198,10 @@ public class RowSetJdbcProbe {
             catch (SQLException expected) {}
             check("peer".equals(r.getConflictValue(3)));
         }
+        // Only the ambiguous update ran inside a borrowed transaction.
+        // Release must be attempted even on drivers that invalidate the
+        // savepoint when rolling back to it.
+        check(adapter.active == null && adapter.released == 1);
         adapter.exchange("unique");
         r.setResolvedValue(3, "resolved");
         check(r.getConflictValue(3) == null);

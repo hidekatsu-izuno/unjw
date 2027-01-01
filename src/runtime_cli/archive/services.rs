@@ -25,11 +25,11 @@ pub(in crate::runtime_cli) const SERVICE_COUNT: usize = {
     n
 };
 
-pub(in crate::runtime_cli) fn all<T: 'static>() -> impl Iterator<Item = Service<T>> {
-    groups().into_iter().flatten().copied()
+pub(in crate::runtime_cli) fn all<T: 'static>() -> impl Iterator<Item = Register<T>> {
+    groups().into_iter().flatten().map(|g| g.register)
 }
 
-pub(in crate::runtime_cli) type Selected<T> = [Option<Service<T>>; SERVICE_COUNT];
+pub(in crate::runtime_cli) type Selected<T> = [Option<Register<T>>; SERVICE_COUNT];
 
 pub(in crate::runtime_cli) const fn select<T: 'static>(plan: &[u8], offset: usize) -> Selected<T> {
     let groups = groups::<T>();
@@ -39,7 +39,7 @@ pub(in crate::runtime_cli) const fn select<T: 'static>(plan: &[u8], offset: usiz
         let mut i = 0;
         while i < groups[g].len() {
             if plan[offset + slot] != 0 {
-                selected[slot] = Some(groups[g][i]);
+                selected[slot] = Some(groups[g][i].register);
             }
             i += 1;
             slot += 1;
@@ -51,84 +51,1689 @@ pub(in crate::runtime_cli) const fn select<T: 'static>(plan: &[u8], offset: usiz
 
 const fn shared<T: 'static>() -> &'static [Service<T>] {
     &[
-        |l, r, _, e| request_context::link(l, r, e),
-        |l, r, _, _| array_order::link(l, r),
-        |l, _, _, _| array_wire::link(l),
-        |l, r, _, _| http::link(l, r),
-        |l, _, _, _| servlet_cookie::link(l),
-        |l, r, _, _| language::link(l, r),
-        |l, _, _, _| credential_permission::link(l),
-        |l, _, _, _| property_permission::link(l),
-        |l, _, _, _| printdoc::link(l),
-        |l, _, _, _| jndildap::link(l),
-        |l, _, _, _| ipp::link(l),
-        |l, _, _, _| midi_file::link(l),
-        |l, _, _, _| sampled::link(l),
-        |l, _, _, _| jndiname::link(l),
-        |l, _, _, _| socket_permission::link(l),
-        |l, r, _, _| crate::runtime_cli::finalization::link_archive(l, r),
-        |l, r, _, _| zip_input::link(l, r),
-        |l, _, _, _| jar_manifest::link(l),
-        |l, _, _, _| module_descriptor::link(l),
-        |l, _, _, _| class_name::link(l),
-        |l, r, _, _| array_classes::link(l, r),
-        |l, r, w, _| stdin::link(l, r, w),
-        |l, r, _, _| assertions::link(l, r),
-        |l, _, _, _| uri::link(l),
-        |l, r, _, _| rmi::link(l, r),
-        |l, r, _, _| url::link(l, r),
-        |l, r, _, _| locale::link(l, r),
-        |l, _, _, _| string_case::link(l),
-        |l, _, _, _| string_text::link(l),
-        |l, r, _, _| string_intern::link(l, r),
-        |l, _, _, _| string_replace::link(l),
-        |l, _, _, _| string_tokenizer::link(l),
-        |l, _, _, _| uuid::link(l),
-        |l, _, _, _| break_iterator::link(l),
-        |l, _, _, _| collator::link(l),
-        |l, r, _, _| message_format::link(l, r),
-        |l, r, _, _| formatter::link(l, r),
-        |l, r, _, _| date_format::link(l, r),
-        |l, r, _, _| sql_date_time::link(l, r),
-        |l, r, _, _| calendar::link(l, r),
-        |l, _, _, _| class_file::link(l),
-        |l, r, _, _| legacy_time_zone::link(l, r),
-        |l, _, _, _| chrono::link(l),
-        |l, r, _, _| local_date::link(l, r),
-        |l, r, _, _| properties::link(l, r),
-        |l, _, _, _| serial_filter::link(l),
-        |l, r, _, _| process::link(l, r),
-        |l, r, _, _| references::link(l, r),
-        |l, r, _, _| command_line::link(l, r),
-        |l, r, _, _| compiler::link(l, r),
-        |l, r, _, _| decoder::link(l, r),
-        |l, r, _, _| form_url::link(l, r),
-        |l, _, _, _| stream_tokenizer::link(l),
-        |l, r, w, _| filesystem::link(l, r, w),
-        |l, r, _, _| {
-            crate::runtime_cli::datagrams::archive::link(l, move |value| r(value).nio_sockets())
-        },
-        |l, r, _, _| {
+        service!(
+            [
+                ServletContextualRequestBean,
+                ServletRequestActive,
+                ServletRequestControl
+            ],
+            |l, r, _, e| request_context::link(l, r, e)
+        ),
+        service!(
+            [
+                ComparePrimitiveArrays,
+                ComputeFinish,
+                FillByteStride,
+                FilterBytes,
+                HashPrimitiveArray,
+                TimedIntRange,
+                IntSetScan,
+                MaxIntFrequency,
+                ParallelIntArray,
+                TimedParallelIntArray,
+                ParallelIntDot,
+                TimedParallelIntDot,
+                ParallelIntMap,
+                TimedParallelIntMap,
+                ParallelIntSum,
+                TimedParallelIntSum,
+                ParallelMatrix,
+                TimedParallelMatrix,
+                ParallelSortPrimitiveArray,
+                SearchChars,
+                SortLongArray,
+                SortPrimitiveArray,
+                StageArrayFromMemory,
+                StageArrayToMemory,
+                ThreadComputeJoin,
+                ThreadRangeSubmit,
+                ThreadReduce
+            ],
+            |l, r, _, _| array_order::link(l, r)
+        ),
+        service!(
+            [DecodeObjectArrayBlock, EncodeObjectArrayBlock],
+            |l, _, _, _| array_wire::link(l)
+        ),
+        service!(
+            [
+                AbortHttpResponse,
+                AbortWebSocket,
+                AcceptHttpPush,
+                ActivateHttp,
+                ActivateWebSocketFrames,
+                AddHttpHeaderValues,
+                BuildHttpRequestHeaders,
+                CancelHttpResponse,
+                CheckHttpDownloadDirectory,
+                ConfigureHttpUrlOutput,
+                ConfigureHttpUrlTls,
+                CopyHttpRequestViews,
+                EncodeUtf8,
+                FinishHttpHeaders,
+                FirstHttpHeader,
+                HttpBodyControl,
+                HttpBodyFailure,
+                HttpBufferSize,
+                HttpClientTasks,
+                HttpCookieOperation,
+                HttpCookieStoreOperation,
+                HttpDefaultProxy,
+                HttpDownloadFilename,
+                HttpFlowBuffer,
+                HttpFlowSignal,
+                HttpHeaderEntries,
+                HttpHeaderFirstValue,
+                HttpHeaderSnapshot,
+                HttpHeadersEqual,
+                HttpHeadersHash,
+                HttpHeadersText,
+                HttpMethodError,
+                HttpReceiving,
+                HttpResponseCharsetForRelease,
+                HttpResponseCharsetLabel,
+                HttpTaskAborted,
+                HttpUrlAuthRetry,
+                HttpUrlAuthWithCookieStreaming,
+                HttpUrlAuthenticatedProxy,
+                HttpUrlConnectionBody,
+                HttpUrlConnectionIndexedHeader,
+                HttpUrlConnectionNumber,
+                HttpUrlConnectionText,
+                HttpUrlIfModifiedSince,
+                HttpUrlOutputControl,
+                HttpUrlRedirectLimit,
+                HttpUrlSocksProxy,
+                HttpUrlTunnelChallenge,
+                IncludeHttpExceptionDetails,
+                InetAddressCreate,
+                InetAddressLocalHostName,
+                InetAddressLookupAll,
+                InetAddressLookupEntry,
+                InetAddressReachable,
+                InetAddressReverseName,
+                InetAddressText,
+                InetResolverLookup,
+                InetResolverPolicy,
+                InetResolverReverse,
+                InitializeHttpHeaders,
+                InterruptHttp,
+                NetworkInterfaceProperty,
+                NetworkInterfaceSnapshot,
+                NewHttpCookieStore,
+                NewHttpHeaders,
+                NewHttpUrlAuthCache,
+                NewHttpUrlConnection,
+                OpenHttpUrlCookieOutput,
+                PollHttp,
+                PollWebSocketWithClient,
+                PollWebSocketWrite,
+                PrepareHttp,
+                PrepareHttpPush,
+                PrepareHttpUrlAuth,
+                ReadHttpBody,
+                ReadHttpBodyArray,
+                ReleaseHttp,
+                ReplyWebSocketClose,
+                RequestHttpResponse,
+                RequestWebSocketFrames,
+                RestCacheParse,
+                RestCacheText,
+                RestCookieParse,
+                RestCookieText,
+                RestEvents,
+                RestMultipart,
+                RestRequestValues,
+                RestRetry,
+                SendHttpWithClient,
+                SetHttpRequestHeader,
+                SetWebSocketIdle,
+                SkipHttpBody,
+                StartWebSocketWithCookies,
+                StartWebSocketWrite,
+                StopWebSocketOpening,
+                SubscribeHttpResponse,
+                SubscribeManagedHttpResponse,
+                WebSocketFrameState,
+                WriteHttpRequestHeader,
+                WriteHttpUrlOutput
+            ],
+            |l, r, _, _| http::link(l, r)
+        ),
+        service!(
+            [
+                ServletCookieAttribute,
+                ServletCookieAttributeKeysEqual,
+                ServletCookieEquals,
+                ServletCookieHash,
+                ServletCookieName,
+                ServletCookieSetAttribute
+            ],
+            |l, _, _, _| servlet_cookie::link(l)
+        ),
+        service!(
+            [
+                AccessFlagQuery,
+                ArchiveSignerFilter,
+                AvailableProcessors,
+                CharacterCodePoint,
+                CharacterName,
+                CharacterProperty,
+                CompareRuntimeVersions,
+                HeapFreeMemory,
+                HeapMaxMemory,
+                HeapTotalMemory,
+                IdentifierFlags,
+                JaxpAccessDefaults,
+                JaxpSchemaDefaults,
+                MathAtan2,
+                MathCos,
+                MathFmaDouble,
+                MathFmaFloat,
+                MathHypot,
+                MathPow,
+                MathRemainder,
+                MathScaleDouble,
+                MathScaleFloat,
+                MathSin,
+                MathUnary,
+                #[cfg(feature = "native-access")]
+                NativeClose,
+                #[cfg(feature = "native-access")]
+                NativeDowncall,
+                #[cfg(feature = "native-access")]
+                NativeFind,
+                #[cfg(feature = "native-access")]
+                NativeInvoke,
+                NativeLibrary,
+                #[cfg(feature = "native-access")]
+                NativeLoader,
+                #[cfg(feature = "native-access")]
+                NativeOpen,
+                #[cfg(feature = "native-access")]
+                NativeWarning,
+                ParseRuntimeVersion,
+                RandomGaussianScale,
+                RandomGrid,
+                RandomInitialSeed,
+                RandomSample,
+                SecurityProperty,
+                SecurityPropertyChanged,
+                SecurityProviderOrder,
+                ServiceProviderNameError,
+                SetSystemProperty,
+                SourceNameCheck,
+                StartupProperty,
+                StrictAtan2,
+                StrictCos,
+                StrictHypot,
+                StrictPow,
+                StrictSin,
+                StrictUnary,
+                SystemEnvironment,
+                SystemEnvironmentPresent,
+                SystemEnvironmentSnapshot,
+                SystemLineSeparator,
+                SystemPropertiesMap,
+                SystemPropertiesSnapshot,
+                SystemProperty,
+                UnicodeBlockName,
+                UnicodeScriptName
+            ],
+            |l, r, _, _| language::link(l, r)
+        ),
+        service!(
+            [
+                CredentialPermissionImplies,
+                CredentialPermissionOpen,
+                CredentialPermissionPart
+            ],
+            |l, _, _, _| credential_permission::link(l)
+        ),
+        service!([PropertyPermissionActions], |l, _, _, _| {
+            property_permission::link(l)
+        }),
+        service!([DocFlavorText], |l, _, _, _| printdoc::link(l)),
+        service!([JndiLdap], |l, _, _, _| jndildap::link(l)),
+        service!([IppPrinter, IppSubmit], |l, _, _, _| ipp::link(l)),
+        service!([MidiHeader], |l, _, _, _| midi_file::link_header(l)),
+        service!([MidiTrack], |l, _, _, _| midi_file::link_track(l)),
+        service!([MidiPacket], |l, _, _, _| midi_file::link_packet(l)),
+        service!([SampledInspect], |l, _, _, _| sampled::link_inspect(l)),
+        service!([SampledEncode], |l, _, _, _| sampled::link_encode(l)),
+        service!([SampledConvert], |l, _, _, _| sampled::link_convert(l)),
+        service!([SampledResample], |l, _, _, _| sampled::link_resample(l)),
+        service!([JndiName], |l, _, _, _| jndiname::link(l)),
+        service!(
+            [
+                SocketPermissionImplies,
+                SocketPermissionOpen,
+                UrlPermissionImplies,
+                UrlPermissionOpen
+            ],
+            |l, _, _, _| socket_permission::link(l)
+        ),
+        service!(
+            [FinalizerOwner, FinalizerPoll, FinalizerRegister],
+            |l, r, _, _| crate::runtime_cli::finalization::link_archive(l, r)
+        ),
+        service!(
+            [
+                ZipAdler32,
+                ZipCodecControl,
+                ZipCodecDictionary,
+                ZipCodecError,
+                ZipCodecOpen,
+                ZipCodecStep,
+                ZipCrc32c,
+                ZipDataDescriptor,
+                ZipDecodeText,
+                ZipEncodeText,
+                ZipEntryCrc,
+                ZipExtraTimes,
+                ZipInflateClose,
+                ZipInflateOpen,
+                ZipInflateStep,
+                ZipLocalHeader,
+                ZipLocalSizes
+            ],
+            |l, r, _, _| zip_input::link(l, r)
+        ),
+        service!(
+            [
+                JarManifestFold,
+                JarManifestNext,
+                JarManifestPush,
+                JarManifestRead
+            ],
+            |l, _, _, _| jar_manifest::link(l)
+        ),
+        service!(
+            [
+                CompareModuleVersions,
+                HashModuleVersion,
+                IsModuleVersion,
+                ModuleDescriptorDirectives,
+                ModuleDescriptorNames,
+                ModuleDescriptorText,
+                ReadModuleDescriptor
+            ],
+            |l, _, _, _| module_descriptor::link(l)
+        ),
+        service!(
+            [
+                ClassLookupParts,
+                ClassNameParts,
+                JakartaAlias,
+                PlatformClassExists
+            ],
+            |l, _, _, _| class_name::link(l)
+        ),
+        service!(
+            [
+                AbstractMapView,
+                AccessLinkedBuiltinField,
+                ArrayIdentityHash,
+                CallProxyMethod,
+                InternBuiltinClass,
+                InternLambdaProxyClass,
+                InternPrimitiveClass,
+                InternProxyClass,
+                PublishSharedObject,
+                PublishStandardStream,
+                ReadArrayClass,
+                ReadDefinedObjectClass,
+                ReadLinkedMethodMetadata,
+                ReadLoaderPackageNames,
+                ReadLocalProxyIndex,
+                ReadOriginModuleDescriptor,
+                ReadProxyExecutables,
+                ReadProxyInterfaces,
+                ReadTransferredObjectClass,
+                RegisterArrayClass,
+                RegisterClassHierarchy,
+                RegisterDefinedObjectClass,
+                RegisterHandleProxy,
+                RegisterLinkedField,
+                RegisterLoaderPackageName,
+                RegisterOriginModuleDescriptor,
+                RegisterProxyExecutable,
+                RegisterProxyExecutables,
+                RegisterProxyFields,
+                RegisterProxyMethod,
+                RegisterReflectionMetadata,
+                RegisterReflectionObject,
+                RegisterSyntheticMethod,
+                RegisteredClassAssignable,
+                ResolveConstructorInvocation,
+                ResolveFieldStorage,
+                ResolveMethodInvocation,
+                TransferredObjectAssignable
+            ],
+            |l, r, _, _| array_classes::link(l, r)
+        ),
+        service!([SystemInputClose, SystemInputRead] command [SystemInputRead], |l, r, w, _| stdin::link(l, r, w)),
+        service!(
+            [DesiredAssertionStatus, UpdateAssertionStatus],
+            |l, r, _, _| assertions::link(l, r)
+        ),
+        service!(
+            [
+                FileUriPath,
+                RestUriTransform,
+                RmiEndpoint,
+                UriAuthorityParts,
+                UriCheckServer,
+                UriCheckVersioned,
+                UriCompare,
+                UriComponent,
+                UriDerivedComponent,
+                UriDerivedPort,
+                UriDerivedValue,
+                UriPort,
+                UriRelativize,
+                UriServerParts,
+                UriSpecificParts,
+                UriTransform
+            ],
+            |l, _, _, _| uri::link(l)
+        ),
+        service!(
+            [
+                RmiDgcAck,
+                RmiDgcActive,
+                RmiDgcRegister,
+                RmiDgcStream,
+                RmiDgcTls,
+                RmiInvokeTracked,
+                RmiListenWritable,
+                RmiLookup,
+                RmiRefParts,
+                RmiRefToken,
+                RmiRegistryAck,
+                RmiRegistryBind,
+                RmiRegistryCall,
+                RmiRegistryList,
+                RmiStop
+            ],
+            |l, r, _, _| rmi::link(l, r)
+        ),
+        service!(
+            [
+                BootUrlParse,
+                DirectoryLookupName,
+                FileUrlMetadata,
+                JarLoaderResource,
+                JarUrlParts,
+                JarUrlResolve,
+                MountedDirectoryResource,
+                MountedJarResource,
+                UrlConstructPartsWithHandler,
+                UrlHandlerParse,
+                UrlHandlerStart,
+                UrlMimeInit,
+                UrlModifiedDate,
+                UrlParse,
+                UrlPort,
+                UrlText
+            ],
+            |l, r, _, _| url::link(l, r)
+        ),
+        service!(
+            [
+                AlternateBundleName,
+                AvailableLocales,
+                BundleAccessError,
+                BundleCandidates,
+                BundleCandidates8,
+                BundleName,
+                CurrencyCodeInfo,
+                CurrencyCodes,
+                CurrencyRegion,
+                CurrencyText,
+                JstlFormattingLocale,
+                LocaleBuilderBuild,
+                LocaleBuilderNew,
+                LocaleBuilderUpdate,
+                LocaleCaseFold,
+                LocaleDisplayNamePart,
+                LocaleExtensionKeyMask,
+                LocaleExtensionKeys,
+                LocaleExtensionValue,
+                LocaleHash,
+                LocaleInitialize,
+                LocaleIsoCodes,
+                LocaleIsoThree,
+                LocaleLanguageTag,
+                LocaleMatch,
+                LocaleParseLanguageTag,
+                LocaleRangeKeys,
+                LocaleRangeNew,
+                LocaleRangeParse,
+                LocaleText,
+                LocaleTimeZone,
+                LocaleUnicodeNames,
+                LocaleWeek,
+                TextFormatLocales,
+                TextSpiCandidates,
+                TextSpiEnabled,
+                TextSpiMerge
+            ],
+            |l, r, _, _| locale::link(l, r)
+        ),
+        service!(
+            [ChangeStringCase, CharacterCase, CompareStringCase],
+            |l, _, _, _| string_case::link(l)
+        ),
+        service!(
+            [
+                BidiCreate,
+                BidiLine,
+                BidiQuery,
+                BidiReorder,
+                BidiRequires,
+                BidiText,
+                Idn,
+                NormalizeString,
+                StringIndent,
+                StringJavaLiteral,
+                StringOffset,
+                StringTranslateEscapes
+            ],
+            |l, _, _, _| string_text::link(l)
+        ),
+        service!([StringIntern], |l, r, _, _| string_intern::link(l, r)),
+        service!([ReplaceSequence], |l, _, _, _| string_replace::link(l)),
+        service!(
+            [
+                StringTokenizerDelimiters,
+                StringTokenizerNew,
+                StringTokenizerScan
+            ],
+            |l, _, _, _| string_tokenizer::link(l)
+        ),
+        service!([UuidGenerate, UuidParse, UuidRender], |l, _, _, _| {
+            uuid::link(l)
+        }),
+        service!(
+            [
+                BreakChecksum,
+                BreakDescription,
+                BreakEqual,
+                BreakLocales,
+                BreakMove,
+                BreakScan,
+                BreakWindow
+            ],
+            |l, _, _, _| break_iterator::link(l)
+        ),
+        service!(
+            [
+                CollationCursorWithRules,
+                CollationKey,
+                CollationKeyBytes,
+                CollationKeyWithRules,
+                CollationMove,
+                CollatorCompareWithRules,
+                CollatorCompile,
+                CollatorHash,
+                CollatorLocales,
+                CollatorProfile,
+                CollatorRules,
+                DirectoryListing
+            ],
+            |l, _, _, _| collator::link(l)
+        ),
+        service!(
+            [
+                ChoiceCompileChecked,
+                ChoiceCount,
+                ChoiceEqual,
+                ChoiceFromArrays,
+                ChoiceHash,
+                ChoiceLabel,
+                ChoiceLimit,
+                ChoiceParse,
+                ChoicePattern,
+                ChoiceRender,
+                CompactFormatCompile,
+                DecimalFields,
+                DecimalFormatCompile,
+                DecimalFormatEqual,
+                DecimalFormatParse,
+                DecimalFormatSetting,
+                DecimalFormatText,
+                DecimalPattern,
+                DecimalSymbolsChar,
+                DecimalSymbolsClone,
+                DecimalSymbolsCompare,
+                DecimalSymbolsMeta,
+                DecimalSymbolsNew,
+                DecimalSymbolsText,
+                FormatArgument,
+                FormatMerge,
+                FormatRange,
+                FormatRuns,
+                ListCreate,
+                ListCustom,
+                ListPattern,
+                MessageCompile,
+                MessageCompile8,
+                MessageCounts,
+                MessageDateState,
+                MessageDefault,
+                MessageList,
+                MessageLiteralHash,
+                MessageParse,
+                MessageParseRange,
+                MessagePatternSlots,
+                MessageRender,
+                MessageRenderAttributed,
+                MessageShapeEqual,
+                MessageSlot,
+                MessageStep,
+                MessageTemporal
+            ],
+            |l, r, _, _| message_format::link(l, r)
+        ),
+        service!(
+            [
+                FormatterCallback,
+                FormatterCaseLocale,
+                FormatterField,
+                FormatterFinish,
+                FormatterNext,
+                FormatterStart,
+                FormatterWrite,
+                TemplateFormatCheck
+            ],
+            |l, r, _, _| formatter::link(l, r)
+        ),
+        service!(
+            [
+                DateCentury,
+                DateDescribe,
+                DateFields,
+                DatePattern,
+                DateStyle,
+                DateSymbolsApply,
+                DateSymbolsLoad,
+                DateTranslate,
+                DateZones,
+                LegacyDateParse,
+                LegacyZoneDisplayName,
+                TimeDisplayName,
+                ZoneDisplayName
+            ],
+            |l, r, _, _| date_format::link(l, r)
+        ),
+        service!(
+            [
+                SqlDateTimeCompose,
+                SqlDateTimeParse,
+                SqlDateTimeParts,
+                SqlDateTimeText
+            ],
+            |l, r, _, _| sql_date_time::link(l, r)
+        ),
+        service!(
+            [
+                CalendarBuilderApply,
+                CalendarBuilderNew,
+                CalendarBuilderSet,
+                CalendarCompare,
+                CalendarCopy,
+                CalendarCopyZone,
+                CalendarNameEntry,
+                CalendarNames,
+                CalendarNewZone,
+                CalendarOp,
+                CalendarSetZone,
+                CalendarSync,
+                CalendarText,
+                DateComponent,
+                DateCompose,
+                DateGmt,
+                DateParse,
+                DateUpdate
+            ],
+            |l, r, _, _| calendar::link(l, r)
+        ),
+        service!(
+            [
+                ClassFileFindEntry,
+                ClassFileFrameLocals,
+                ClassFileLoadLocal,
+                ClassFileNumber,
+                ClassFileParseOptions,
+                ClassFileStoreLocal,
+                ClassFileText,
+                ComposeDescriptor,
+                DeclarationPart,
+                ParseDeclaration,
+                SymbolicDescriptor
+            ],
+            |l, _, _, _| class_file::link(l)
+        ),
+        service!(
+            [
+                LegacyZoneCompare,
+                LegacyZoneCopy,
+                LegacyZoneId,
+                LegacyZoneIds,
+                LegacyZoneLocalOffset,
+                LegacyZoneNew,
+                LegacyZoneOffsetName,
+                LegacyZoneOp,
+                LegacyZoneSetDefault,
+                SimpleZoneNew,
+                SimpleZoneRule,
+                SimpleZoneText,
+                ZoneInfoText
+            ],
+            |l, r, _, _| legacy_time_zone::link(l, r)
+        ),
+        service!([ChronoOp, ShiftedDateFormat], |l, _, _, _| chrono::link(l)),
+        service!(
+            [
+                DatesUntil,
+                LocalDateFormat,
+                LocalDateMessage,
+                LocalDateOp,
+                LocalDateParse,
+                MonthDayFormat,
+                MonthDayParse,
+                PeriodBetween,
+                StrictYearParse,
+                WeekFieldOp,
+                WeekProviderOp,
+                WeekYearDays,
+                YearFormat,
+                YearMonthFormat,
+                YearMonthParse,
+                YearParse
+            ],
+            |l, r, _, _| local_date::link(l, r)
+        ),
+        service!(
+            [
+                InitializePropertyBundle,
+                PackedBundleEntries,
+                PropertyBundleEntries,
+                PropertyLoadChunk,
+                PropertyLookup,
+                PropertyStoreComment,
+                PropertyStoreText
+            ],
+            |l, r, _, _| properties::link(l, r)
+        ),
+        service!([CheckSerialFilter, ParseSerialFilter], |l, _, _, _| {
+            serial_filter::link(l)
+        }),
+        service!(
+            [
+                ProcessAction,
+                ProcessArgument,
+                ProcessAvailable,
+                ProcessEnvironment,
+                ProcessFind,
+                ProcessIdentity,
+                ProcessRead,
+                ProcessStartRedirected,
+                ProcessStartStage,
+                ProcessStatus,
+                ProcessWrite
+            ],
+            |l, r, _, _| process::link(l, r)
+        ),
+        service!(
+            [
+                CollectGarbage,
+                PhantomReference,
+                ReachabilityFence,
+                SoftReference,
+                WeakClear,
+                WeakGet,
+                WeakQueue,
+                WeakReference,
+                WeakTake
+            ],
+            |l, r, _, _| references::link(l, r)
+        ),
+        service!(
+            [
+                CommandLineTokenStep,
+                CommandLineTokens,
+                ReadCommandArguments
+            ],
+            |l, r, _, _| command_line::link(l, r)
+        ),
+        service!(
+            [
+                AnalyzeJavaTask,
+                CompileJavaTaskWithEncoding,
+                ConfigureJavaModuleSources,
+                ExpandJavaCompilerClassPath,
+                InferJavaCompilerBinaryName,
+                JavaCompilationLevelError,
+                JavaCompilationOutput,
+                JavaCompilationOutputModule,
+                JavaCompilationSourcePath,
+                JavaCompilationTaskTarget,
+                JavaCompilerFileAt,
+                JavaCompilerOption,
+                JavaCompilerResolveServices,
+                JavadocOption,
+                JavadocTask,
+                NewJavaCompilerArchiveCache,
+                NewJavaCompilerModuleTable,
+                PathModuleEntry,
+                PathModuleNames,
+                PathModuleResource,
+                ReadJavaCompilerArchiveMember,
+                ReadJavaCompilerFile,
+                ResetJavaCompilerModules,
+                ResolveJavaCompilerModules,
+                RunJavaCompiler,
+                RunJavadoc,
+                ScanModulePath,
+                SearchJavaCompilerFiles,
+                SearchJavaCompilerFilesInModule,
+                ValidateJavaCompilationTask
+            ],
+            |l, r, _, _| compiler::link(l, r)
+        ),
+        service!(
+            [
+                CharsetDecoderDecode,
+                CharsetDecoderStep,
+                CharsetEncoderCanEncode,
+                CharsetEncoderLegalReplacement,
+                CharsetEncoderStep,
+                CharsetKindFor,
+                InputReaderBuffered,
+                InputReaderFeed,
+                InputReaderOpen,
+                InputReaderPrepare,
+                InputReaderRead,
+                TextDecoderDiscardLine,
+                TextDecoderLine,
+                TextDecoderNew,
+                Utf8DecoderNew,
+                Utf8DecoderPush,
+                Utf8DecoderRead
+            ],
+            |l, r, _, _| decoder::link(l, r)
+        ),
+        service!([FormUrlDecode, FormUrlEncode, JstlUrl], |l, r, _, _| {
+            form_url::link(l, r)
+        }),
+        service!(
+            [
+                StreamTokenizerInfo,
+                StreamTokenizerNew,
+                StreamTokenizerNext,
+                StreamTokenizerSet
+            ],
+            |l, _, _, _| stream_tokenizer::link(l)
+        ),
+        service!(
+            [
+                BootJarCacheClear,
+                CloseHttpFile,
+                CompareFilePaths,
+                DeleteFilesOnExit,
+                DirectoryClose,
+                DirectoryCreate,
+                DirectoryNext,
+                DirectoryOpen,
+                ElConfiguration,
+                FileAttribute,
+                FileAttributeValue,
+                FileBasicNumber,
+                FileBasicOpen,
+                FileBasicPrincipal,
+                FileBasicSetTimes,
+                FileBasicTime,
+                FileList,
+                FileMutation,
+                FileOwnerGet,
+                FilePathText,
+                FilePermissionActions,
+                FilePermissionContains,
+                FilePermissionPath,
+                FilePrincipalLookup,
+                FilePrincipalSet,
+                FileStoreNext,
+                FileStoreOpen,
+                FileStoreSpace,
+                FileStoreText,
+                FileStoreValue,
+                FileTemporaryCreate,
+                FileTimeCompare,
+                FileTimeConvert,
+                FileTimeInstant,
+                FileTimeString,
+                FileUserNext,
+                FileUserOpen,
+                FileUserValue,
+                FileUserWrite,
+                HttpFileLength,
+                JarFileInfo,
+                JarFileInfoModern,
+                JarFileLookup,
+                JarFileSignerChains,
+                JarFileVerifiedStream,
+                JarInputSignerChains,
+                JarInputSigningEntry,
+                JarInputSigningStart,
+                JarInputSigningUpdate,
+                JarNames,
+                JarNextName,
+                JarUrlCacheGet,
+                JarUrlCachePut,
+                JarUrlLength,
+                JarUrlLookup,
+                JarUrlModified,
+                LoggingConfiguration,
+                NioAsyncFileCancel,
+                NioAsyncFilePollBuffer,
+                NioAsyncFileSubmitBuffer,
+                NioAsyncLockSubmit,
+                NioChannelEmpty,
+                NioChannelLock,
+                NioChannelLockState,
+                NioChannelMap,
+                NioChannelState,
+                NioChannelTransferBuffer,
+                NioChannelTransferRange,
+                NioCheckAccess,
+                NioCreateEntry,
+                NioFileTest,
+                NioMappedBits,
+                NioMappedControl,
+                NioMappedCopy,
+                NioMatcherCreate,
+                NioMatcherMatches,
+                NioOutputClose,
+                NioOutputOpen,
+                NioOutputWrite,
+                NioPathNew,
+                NioPathNumber,
+                NioPathText,
+                NioSchemeLowercase,
+                NioStandardChannel,
+                NioTemporaryDirectory,
+                NioTemporaryName,
+                OpenHttpFile,
+                PathCopy,
+                PathDelete,
+                PathLink,
+                PathMove,
+                PathReal,
+                PreferencesChange,
+                PreferencesEpoch,
+                PreferencesRead,
+                ReadHttpFileInto,
+                ReadSymbolicLink,
+                RegisterFileDeletion,
+                RequestHttpFile,
+                ResourceBytes,
+                ResourceCopy,
+                ResourceIndex,
+                ResourceWindow,
+                ResourceZipOpen,
+                ResourceZipOpenNested,
+                RestConfiguration,
+                WatchAction,
+                WatchCreate,
+                WatchNext,
+                WatchRegister,
+                ZipFileArchiveSize,
+                ZipFileClose,
+                ZipFileComment,
+                ZipFileEntryTimed,
+                ZipFileLookup,
+                ZipFileOpen,
+                ZipFileOpenCharset,
+                ZipFileRead,
+                ZipFileStream,
+                ZipFileStreamState,
+                ZipFsAliases,
+                ZipFsChange,
+                ZipFsCommit,
+                ZipFsConfigure,
+                ZipFsCopy,
+                ZipFsFinish,
+                ZipFsOutput,
+                ZipFsPermissions,
+                ZipFsPosition,
+                ZipFsRelease,
+                ZipFsSet,
+                ZipFsTransfer,
+                ZipFsUriPath,
+                ZipOutputEndEntry,
+                ZipOutputEntryTimed,
+                ZipOutputFinishEntry,
+                ZipOutputOpen,
+                ZipPackTime,
+                ZipUnpackTime
+            ],
+            |l, r, w, _| filesystem::link(l, r, w)
+        ),
+        service!(
+            [
+                DatagramControl,
+                DatagramEndpoint,
+                DatagramLocal,
+                DatagramOpen,
+                DatagramTransfer
+            ],
+            |l, r, _, _| {
+                crate::runtime_cli::datagrams::archive::link(l, move |value| r(value).nio_sockets())
+            }
+        ),
+        service!([NioSelectorReady, NioSocketAddress, NioSocketControl, NioSocketEndpoint, NioSocketInherited, NioSocketOpenFamily, NioSocketOpenForOptions, NioSocketOption, NioSocketPeer, NioSocketTransfer] command [NioSocketInherited], |l, r, _, _| {
             crate::runtime_cli::datagrams::tcp::archive::link(l, move |value| {
                 r(value).nio_sockets()
             })
-        },
-        |l, _, _, _| floating_parse::link(l),
-        |l, _, _, _| instant::link(l),
-        |l, r, _, _| zoned_date_time::link(l, r),
-        |l, _, _, _| integer_parse::link(l),
-        |l, r, _, _| stages::link(l, r),
-        |l, _, _, _| base64::link(l),
-        |l, r, _, _| kerberos::link(l, r),
-        |l, _, _, _| catalog::link(l),
-        |l, _, _, _| sasl::link(l),
-        |l, r, _, _| fonts::link_hints(l, r),
-        |l, _, _, _| awt_layout::link(l),
-        |l, _, _, _| fonts::link(l),
-        |l, _, _, _| big_decimal::link(l),
-        |l, _, _, _| big_integer::link(l),
-        |l, r, _, _| crypto::link(l, r),
-        |l, r, _, _| stack_trace::link(l, r),
-        |l, r, _, _| dynamic_classes::link_shared(l, r),
+        }),
+        service!([ParseFloating], |l, _, _, _| floating_parse::link(l)),
+        service!(
+            [
+                DurationArithmetic,
+                DurationFormat,
+                DurationParse,
+                DurationParseDetailed,
+                DurationScale,
+                InstantEpochMilli,
+                InstantFormat,
+                InstantMath,
+                InstantNow,
+                InstantParse,
+                InstantUntil,
+                PeriodParse
+            ],
+            |l, _, _, _| instant::link(l)
+        ),
+        service!(
+            [
+                LocalZoneOffset,
+                ZonedBuilderAppend,
+                ZonedBuilderCase,
+                ZonedBuilderCompose,
+                ZonedBuilderCustomFraction,
+                ZonedBuilderDirective,
+                ZonedBuilderEdit,
+                ZonedBuilderFinish,
+                ZonedBuilderInstant,
+                ZonedBuilderLookup,
+                ZonedBuilderNew,
+                ZonedBuilderNumber,
+                ZonedBuilderOffset,
+                ZonedBuilderOptional,
+                ZonedCustomValue,
+                ZonedDescription,
+                ZonedField,
+                ZonedFormat,
+                ZonedLocalOffsets,
+                ZonedLocalized,
+                ZonedLocalizedPattern,
+                ZonedLookupNew,
+                ZonedLookupPut,
+                ZonedOffsetAt,
+                ZonedParse,
+                ZonedParsePosition,
+                ZonedParsedFields,
+                ZonedParsedInfo,
+                ZonedPatternCompile,
+                ZonedPatternDecimal,
+                ZonedPatternFormatFrom,
+                ZonedPatternLayout,
+                ZonedPatternLocale,
+                ZonedPatternParse,
+                ZonedPatternPreset,
+                ZonedRemainingFields,
+                ZonedResolveChanges,
+                ZonedResolverFields,
+                ZonedResumeParse,
+                ZonedRulesFixed,
+                ZonedSeasonOffsets,
+                ZonedSkeleton,
+                ZonedStartFieldsFrom,
+                ZonedStepFields,
+                ZonedTemporalAttach,
+                ZonedTemporalFieldValue,
+                ZonedTemporalParse,
+                ZonedTemporalParts,
+                ZonedTransition,
+                ZonedZone
+            ],
+            |l, r, _, _| zoned_date_time::link(l, r)
+        ),
+        service!(
+            [
+                FormatIntegerRadix,
+                PackageVersionCompatible,
+                ParseSignedInteger,
+                ParseUnsignedInteger
+            ],
+            |l, _, _, _| integer_parse::link(l)
+        ),
+        service!(
+            [
+                FutureAttach,
+                FutureCancelSource,
+                FutureDrive,
+                FutureEvents,
+                FutureHttpExecutor,
+                FutureNotify,
+                FutureResume,
+                FutureSchedule,
+                FutureWatch
+            ],
+            |l, r, _, _| stages::link(l, r)
+        ),
+        service!([Base64Encode], |l, _, _, _| base64::link_encode(l)),
+        service!([Base64Decode], |l, _, _, _| base64::link_decode(l)),
+        service!([Base64Separator], |l, _, _, _| base64::link_separator(l)),
+        service!([Base64StreamRead, Base64StreamWrite], |l, _, _, _| {
+            base64::link_streams(l)
+        }),
+        service!([KerberosDerive, KerberosTab, KerberosText], |l, r, _, _| {
+            kerberos::link(l, r)
+        }),
+        service!([CatalogOpen, CatalogQuery], |l, _, _, _| catalog::link(l)),
+        service!([SaslExchange], |l, _, _, _| sasl::link(l)),
+        service!([FontRegisterHint], |l, r, _, _| fonts::link_hints(l, r)),
+        service!([AwtLayoutBounds, AwtLayoutSize], |l, _, _, _| {
+            awt_layout::link(l)
+        }),
+        service!(
+            [
+                Affine,
+                AffineInfo,
+                ArcGeometry,
+                ArcSegment,
+                AreaOperation,
+                ColorFromHsb,
+                ColorToHsb,
+                CurveBounds,
+                CurveRegion,
+                CurveRoots,
+                FontBoundsTracked,
+                FontCodesTracked,
+                FontCollection,
+                FontCoverage,
+                FontCoverageCmap,
+                FontDecode,
+                FontDescribe,
+                FontFaceAt,
+                FontGlyph,
+                FontGlyphCmap,
+                FontItalicAngle,
+                FontLineMetrics,
+                FontLoad,
+                FontName,
+                FontOpen,
+                FontShapeTracked,
+                FontStrike,
+                GlyphEdit,
+                GlyphEquals,
+                GlyphGeometry,
+                GlyphInfo,
+                GlyphLogical,
+                GlyphMatrix,
+                GlyphPixels,
+                GlyphPosition,
+                GlyphSetMatrix,
+                GlyphStrikeMetrics,
+                GlyphVisual,
+                GradientRaster,
+                GraphicsAddSegment,
+                GraphicsBeginPath,
+                GraphicsBounds,
+                GraphicsClip,
+                GraphicsClipBounds,
+                GraphicsClipPath,
+                GraphicsClipSpan,
+                GraphicsContains,
+                GraphicsCurve,
+                GraphicsFinishPath,
+                GraphicsGlyphs,
+                GraphicsImage,
+                GraphicsImageRegion,
+                GraphicsImageSpan,
+                GraphicsPath,
+                GraphicsPathIterator,
+                GraphicsPolygon,
+                GraphicsPreciseBounds,
+                GraphicsReadSegment,
+                GraphicsRectanglePath,
+                GraphicsShape,
+                GraphicsSpan,
+                GraphicsTransform,
+                NumericDescription,
+                NumericShape,
+                PathCursor,
+                PathEdit,
+                PathInfo,
+                PathQuery,
+                PathStroke,
+                TextBackground,
+                TextCaret,
+                TextDecoration,
+                TextGeometry,
+                TextHasPath,
+                TextHighlight,
+                TextHitTest,
+                TextJustify,
+                TextLayout,
+                TextLayoutTracked,
+                TextLevel,
+                TextLine,
+                TextMapPoint,
+                TextMeasure,
+                TextPixels,
+                TextRun,
+                TextStyleRun,
+                TextStyled,
+                TextVisualRanges
+            ],
+            |l, _, _, _| fonts::link(l)
+        ),
+        service!(
+            [
+                BigDecimalBinary,
+                BigDecimalCompare,
+                BigDecimalContext,
+                BigDecimalDivide,
+                BigDecimalExactDouble,
+                BigDecimalParse,
+                BigDecimalRead,
+                BigDecimalRender,
+                BigDecimalUnary,
+                MathContextParse
+            ],
+            |l, _, _, _| big_decimal::link(l)
+        ),
+        service!(
+            [
+                BigIntegerBinary,
+                BigIntegerCompare,
+                BigIntegerFromBytes,
+                BigIntegerFromLong,
+                BigIntegerModPow,
+                BigIntegerPair,
+                BigIntegerParse,
+                BigIntegerPrime,
+                BigIntegerRandom,
+                BigIntegerRead,
+                BigIntegerRender,
+                BigIntegerToBytes,
+                BigIntegerUnary
+            ],
+            |l, _, _, _| big_integer::link(l)
+        ),
+        service!(
+            [
+                AgreementAccepts,
+                AgreementDerive,
+                AlpnDecision,
+                AsymmetricDecode,
+                AsymmetricGenerate,
+                AsymmetricOpen,
+                AsymmetricParams,
+                CertificateAlgorithm,
+                CertificateAltName,
+                CertificateAltNames,
+                CertificateAnchorConstraints,
+                CertificateBasicConstraints,
+                CertificateBinary,
+                CertificateBlockDecode,
+                CertificateBlockFeed,
+                CertificateBlockPkcs7,
+                CertificateBlockPkcs7Crls,
+                CertificateBlockStart,
+                CertificateCanVerify,
+                CertificateCompare,
+                CertificateDate,
+                CertificateDescription,
+                CertificateEncode,
+                CertificateExtensionOids,
+                CertificateExtensionValue,
+                CertificateHash,
+                CertificateHexDump,
+                CertificateIdentifierMatch,
+                CertificateInvalidityDate,
+                CertificateKeyUsage,
+                CertificateParameters,
+                CertificatePathCheckCrls,
+                CertificatePathDecode,
+                CertificatePathEncode,
+                CertificatePathNext,
+                CertificatePathSearch,
+                CertificatePathValidateAnchors,
+                CertificatePolicyExpected,
+                CertificatePolicyNode,
+                CertificatePolicyQualifier,
+                CertificatePolicyText,
+                CertificatePolicyTreeOptions,
+                CertificatePrincipal,
+                CertificatePssSpec,
+                CertificatePublicKey,
+                CertificateRead,
+                CertificateSerial,
+                CertificateUniqueId,
+                CertificateVerify,
+                CertificateVersion,
+                CipherInit,
+                CipherIv,
+                CipherOpen,
+                CipherParametersDer,
+                CipherParametersName,
+                CipherParametersText,
+                CipherSize,
+                CipherTransfer,
+                CrlAlgorithm,
+                CrlBinary,
+                CrlDate,
+                CrlEncode,
+                CrlEntryAt,
+                CrlExtension,
+                CrlInteger,
+                CrlIssuer,
+                CrlNumber,
+                CrlRevoked,
+                CrlSerial,
+                CryptoRandomBytes,
+                DesMaterial,
+                DhComponent,
+                DhConfigure,
+                DhGenerate,
+                DhImport,
+                DhLength,
+                DhParameterDer,
+                DhParameterText,
+                DhParameters,
+                DigestClone,
+                DigestFinish,
+                DigestInit,
+                DigestOpen,
+                DigestReset,
+                DigestUpdate,
+                DsaConfigure,
+                DsaGenerate,
+                DsaParameterDer,
+                DsaParameterText,
+                DsaParameters,
+                GssOid,
+                KeyCertificateChain,
+                KeyManagerAliases,
+                KeyManagerOpen,
+                KeyManagerPrivateKey,
+                KeyStoreAliases,
+                KeyStoreCertificate,
+                KeyStoreCreationDate,
+                KeyStoreDomainFinish,
+                KeyStoreDomainMember,
+                KeyStoreDomainOpen,
+                KeyStoreDomainPlan,
+                KeyStoreEntryType,
+                KeyStoreLoad,
+                KeyStoreOpen,
+                KeyStoreOpenCompatible,
+                KeyStorePrivateKey,
+                KeyStoreProbe,
+                KeyStoreReadAttributes,
+                KeyStoreSetCertificate,
+                KeyStoreSetPrivateKey,
+                KeyStoreSetProtectedKey,
+                KeyStoreSize,
+                KeyStoreStore,
+                KeyStoreUnqualifyAlias,
+                PbePassword,
+                PbeRecover,
+                PbkdfDerive,
+                PbkdfOpen,
+                Pkcs12AttributeDecode,
+                Pkcs12AttributeEncode,
+                PrivateKeyAlgorithm,
+                PrivateKeyEncode,
+                PublicKeyAlgorithm,
+                PublicKeyEncode,
+                RestArgument,
+                RestEventControl,
+                RestEventOpen,
+                RestEventWrite,
+                RestHeader,
+                RestMatch,
+                RestPreconditions,
+                RestRebind,
+                RestReceive,
+                RestRegister,
+                RestRegisterMedia,
+                RestReply,
+                RestRequest,
+                RestSelectVariant,
+                RestTlsPoll,
+                RestTlsSubmit,
+                SecretKeyName,
+                SecureRandomBytes,
+                SecureRandomSeed,
+                SecureRandomSha1,
+                SecurityKeyBytes,
+                SecurityKeyComponent,
+                SecurityKeyKind,
+                SelectorAddName,
+                SelectorConstraints,
+                SelectorExtension,
+                SelectorKeyAlgorithm,
+                SelectorMatchNames,
+                SelectorNameCount,
+                SelectorNamesText,
+                SelectorOidValid,
+                SelectorPathNames,
+                SelectorPublicKey,
+                SignatureFinish,
+                SignatureInit,
+                SignatureLegacyJsse,
+                SignatureNeedsDigest,
+                SignatureOpen,
+                SignatureParams,
+                SignatureProvider,
+                SignatureUpdate,
+                SniDecision,
+                SniHostName,
+                SniNameValue,
+                SniRegexCompileVersioned,
+                SniRegexMatches,
+                SocketAccept,
+                SocketAddressInfo,
+                SocketAlpn,
+                SocketAlpnTask,
+                SocketBindAddress,
+                SocketCiphers,
+                SocketConnect,
+                SocketConnectAddress,
+                SocketControl,
+                SocketDefaultTlsName,
+                SocketGenericOption,
+                SocketHandshakeAlpn,
+                SocketHandshakeSession,
+                SocketKeyTask,
+                SocketLayer,
+                SocketOpen,
+                SocketOpenDatagram,
+                SocketOptions,
+                SocketPeerAddress,
+                SocketPeerKey,
+                SocketRead,
+                SocketSessionCertificates,
+                SocketSetProxy,
+                SocketSniTask,
+                SocketTlsParameters,
+                SocketTrustTask,
+                SocketWrite,
+                TlsBindingNames,
+                TlsBindingValue,
+                TlsCacheControl,
+                TlsCacheIds,
+                TlsCacheLookup,
+                TlsCipherSuites,
+                TlsContextFor,
+                TlsEngine,
+                TlsEngineAlpn,
+                TlsEngineAlpnTask,
+                TlsEngineControl,
+                TlsEngineDefaultName,
+                TlsEngineHandshakeSession,
+                TlsEngineKeyTask,
+                TlsEngineOptions,
+                TlsEngineParameters,
+                TlsEnginePeerKey,
+                TlsEngineSessionCertificates,
+                TlsEngineSniTask,
+                TlsEngineTransfer,
+                TlsEngineTrustTask,
+                TlsEngineWithPeer,
+                TlsExportKeyingMaterial,
+                TlsInit,
+                TlsInitJavaKeys,
+                TlsInitJavaPeerTrust,
+                TlsInitManagers,
+                TlsKeyCertificate,
+                TlsKeyDecision,
+                TlsOpen,
+                TlsOpenConfigured,
+                TlsOpenWithCipherOrder,
+                TlsOpenWithPeerTrust,
+                TlsProtocols,
+                TlsSessionChain,
+                TlsSessionContext,
+                TlsSessionEqual,
+                TlsSessionHash,
+                TlsSessionId,
+                TlsSessionPrincipal,
+                TlsSessionServerNames,
+                TlsSessionState,
+                TlsSessionStatuses,
+                TlsSessionView,
+                TlsSignatureSchemes,
+                TlsTrustCheck,
+                TlsTrustDecision,
+                TlsTrustEndpoint,
+                TlsTrustIssuers,
+                TlsTrustManager,
+                TlsTrustPath,
+                TlsTrustPurpose,
+                TlsTrustSetIssuers,
+                TlsUpdateHandshakeView,
+                TrustAlgorithm,
+                X500Aliases,
+                X500Encode,
+                X500Equal,
+                X500Hash,
+                X500Name,
+                X500NameMapped,
+                X500Parse,
+                X500ParseMapped,
+                X500Read
+            ],
+            |l, r, _, _| crypto::link(l, r)
+        ),
+        service!([CaptureStackTrace], |l, r, _, _| stack_trace::link(l, r)),
+        service!(
+            [
+                CheckModulePackageAccess,
+                CheckProxyModulePackage,
+                ClassLoadingMetric,
+                ConfigureProxyModule,
+                GetNestHost,
+                GetNestMembers,
+                ImposeLoadingConstraint,
+                ModuleCanUse,
+                ModuleUsesClass,
+                CheckProxyInterfacesAccess,
+                ReadArchiveClassId,
+                ReadArchiveDefinition,
+                ReadModuleNativeAccess,
+                ReadProxyModule,
+                ReadProxyModuleDescriptor,
+                RecordLoaderInitiation,
+                RegisterArchiveClass,
+                RegisterNest,
+                TransferArchiveStaticReference,
+                UpdateModule
+            ],
+            |l, r, _, _| dynamic_classes::link_shared(l, r)
+        ),
+        service!([DefinedVirtualReceiver], |l, r, _, _| {
+            dynamic_classes::link_virtual_receiver(l, r)
+        }),
+        service!([DefinedClassSimpleName], |l, r, _, _| {
+            dynamic_classes::link_simple_name(l, r)
+        }),
     ]
+}
+
+// The order of a work list never becomes the link order. Mark the slots,
+// then use the same ordered selection for verification and execution.
+#[cfg(feature = "compiler")]
+fn registry() -> impl Iterator<Item = &'static Service<crate::runtime_cli::core_host::Host>> {
+    groups().into_iter().flatten()
+}
+
+#[cfg(all(test, feature = "compiler"))]
+pub(in crate::runtime_cli) fn group_imports()
+-> impl Iterator<Item = &'static [unjw_host_abi::Import]> {
+    registry().map(|entry| entry.contract.provides)
+}
+
+#[cfg(feature = "compiler")]
+pub(in crate::runtime_cli) fn plan_services(
+    imports: &std::collections::HashSet<(&str, &str)>,
+    slots: &mut [u8],
+) -> bool {
+    // Reuse the CLI store specialization. Instantiating services for a
+    // separate metadata-only store would duplicate all the host callbacks.
+    let entries: Vec<_> = registry().map(|g| &g.contract).collect();
+    unjw_host_registry::resolve(&entries, imports, slots)
+}
+
+#[cfg(all(test, feature = "compiler"))]
+mod host_abi_tests {
+    use super::*;
+    use std::collections::HashSet;
+    use unjw_host_abi::{Import, MODULE};
+
+    #[test]
+    fn advertised_imports_match_each_registration() -> anyhow::Result<()> {
+        use crate::runtime_cli::{core_host, engine};
+        use std::{collections::BTreeSet, path::Path};
+        let engine = engine(false)?;
+        let host = core_host::host(
+            Path::new(""),
+            &[],
+            &[],
+            &[],
+            &Default::default(),
+            &wasm_encoder::Module::new().finish(),
+            None,
+        )?;
+        let mut store = wasmtime::Store::new(&engine, host);
+        let mut seen = BTreeSet::new();
+        for group in registry() {
+            let mut linker = wasmtime::Linker::new(&engine);
+            (group.register)(
+                &mut linker,
+                core_host::runtime,
+                Some(core_host::wasi),
+                |_| None,
+            )?;
+            let mut expected = BTreeSet::new();
+            for &id in group.contract.provides {
+                for name in id.names() {
+                    assert!(seen.insert(name), "duplicate provider for {name}");
+                    expected.insert((MODULE, name));
+                }
+            }
+            let actual = linker
+                .iter(&mut store)
+                .map(|(m, n, _)| (m, n))
+                .collect::<BTreeSet<_>>();
+            assert_eq!(actual, expected);
+            assert!(
+                group
+                    .contract
+                    .command
+                    .iter()
+                    .all(|id| group.contract.provides.contains(id))
+            );
+            for id in group.contract.requires {
+                assert!(
+                    registry().any(|g| g.contract.provides.contains(id)),
+                    "missing {}",
+                    id.name()
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn every_import_and_alias_selects_its_provider() {
+        let mut slots = [0; SERVICE_COUNT];
+        for (i, g) in registry().enumerate() {
+            for &id in g.contract.provides {
+                for name in id.names() {
+                    let command = plan_services(&HashSet::from([(MODULE, name)]), &mut slots);
+                    assert_eq!(command, g.contract.command.contains(&id), "{name}");
+                    assert_eq!(slots[i], 1, "{name}");
+                    if g.contract.requires.is_empty() {
+                        assert_eq!(slots.iter().filter(|s| **s != 0).count(), 1, "{name}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn selected_groups_match_imports_and_aliases() {
+        for id in [
+            Import::ImageIccColor,
+            Import::ImageIccCmyk,
+            Import::ImageReaderOpen,
+            Import::ImageIccData,
+            Import::Base64Encode,
+            Import::MidiHeader,
+            Import::SampledInspect,
+        ] {
+            for name in id.names() {
+                let mut slots = [0; SERVICE_COUNT];
+                let command = plan_services(&HashSet::from([(MODULE, name)]), &mut slots);
+                assert!(!command);
+                let selected: Vec<_> = registry()
+                    .zip(slots)
+                    .filter_map(|(g, s)| (s != 0).then_some(g))
+                    .collect();
+                assert_eq!(selected.len(), 1, "{name}");
+                assert!(selected[0].contract.provides.contains(&id));
+                assert!(!selected[0].contract.provides.contains(&Import::ImageDecode));
+                if id != Import::ImageReaderOpen {
+                    assert_eq!(selected[0].contract.provides.len(), 1, "{name}");
+                }
+            }
+        }
+    }
+}
+
+/// Test-only link controls consume the same ordered groups as the launcher.
+/// Include names so a changed group count cannot silently shift the control.
+#[cfg(feature = "compiler")]
+pub(in crate::runtime_cli) fn group_layout() -> String {
+    let mut output = String::new();
+    for (family, entries) in [
+        "shared",
+        "management",
+        "image",
+        "regex",
+        "structured",
+        "base",
+    ]
+    .into_iter()
+    .zip(groups::<crate::runtime_cli::core_host::Host>())
+    {
+        for group in entries {
+            output.push_str(family);
+            output.push(' ');
+            output.push_str(group.symbol);
+            for id in group.contract.provides {
+                output.push(' ');
+                output.push_str(id.name());
+            }
+            output.push('\n');
+        }
+    }
+    output
 }

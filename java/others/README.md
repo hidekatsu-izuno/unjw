@@ -9,6 +9,25 @@ tools/low-load mvn -f java/pom.xml -pl others test
 tools/low-load mvn -f java/pom.xml -pl others test -Dtest=JdbcReadTest,JdbcMutationTest
 ```
 
+## Focused regression checks
+
+Run the transition and failure cases on JDK 25 with these commands. The
+comparison scripts also require a current `target/debug/unjw`.
+
+```sh
+tools/low-load mvn -f java/pom.xml -pl others test -Dtest=CompletionStageTransitionTest,JdbcFailureStateTest,CompilerAnnotationBehaviorTest,CompilerHeaderStateTest
+tools/low-load bash tests/compare-compiler-task-managers.sh
+tools/low-load bash tests/check-rowset-jdbc.sh 25
+tools/low-load bash tests/compare-servlet.sh --async-timeout
+```
+
+The completion tests control when queued callbacks run and allow either
+publisher to win a concurrent completion. The JDBC tests check exception
+chains and update counts. The row set comparison uses H2 and HSQLDB to
+verify that a failed resolution rolls back to the caller's savepoint before
+attempting release. The servlet comparison observes the response and
+listener sequence for both completion and redispatch from `onTimeout`.
+
 ## What runs by default
 
 The behavior tests check results, state transitions, exceptions and callbacks.
@@ -203,6 +222,16 @@ to the absolute path of each child Wasm file and `-Dothers.unjw.cache` to
 the private cache directory. Quote class names containing a dollar sign.
 The child sees its own temporary directory as the working directory.
 Only the logging test requests loopback sockets.
+
+CertificateLifecycleTest uses the host JDK's `keytool` for its fixtures.
+Map only that executable with `--allow-process` using the guest's
+`java.home/bin/keytool` as the command name. Mount the temporary directory
+at the same absolute path for the guest and the host tool. When testing
+isolated Java children with a host JDK, use the same path convention and
+launch the parent from an absolute JAR path. AWT children need access to
+a display (for example, run the parent under `xvfb-run -a` and pass
+`DISPLAY` and `XAUTHORITY` with `--allow-env`). The RMI child needs local
+socket access. Record the child runtime alongside results.
 
 The live agent test requires JVM retransformation, which is outside the
 [unjw instrumentation scope](../../docs/COMPATIBILITY.md). To check agent

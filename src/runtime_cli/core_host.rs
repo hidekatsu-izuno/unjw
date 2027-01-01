@@ -181,6 +181,8 @@ pub(super) fn wasi(host: &mut Host) -> &mut WasiP1Ctx {
 }
 
 mod system;
+#[cfg(feature = "compiler")]
+pub(super) use system::SYSTEM_NAMES;
 pub(super) use system::{System, SYSTEM_GROUPS};
 
 #[cfg(feature = "compiler")]

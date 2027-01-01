@@ -2643,7 +2643,12 @@ dependencies = [
  "tokio-util",
  "unicode-bidi",
  "unicode-general-category",
+ "unjw-audio",
+ "unjw-base64",
+ "unjw-core",
  "unjw-host-abi",
+ "unjw-host-registry",
+ "unjw-host-runtime",
  "unjw-host-wasmtime",
  "unjw-image-color",
  "unjw-kernels",
@@ -2669,10 +2674,155 @@ dependencies = [
 ]
 
 [[package]]
+name = "unjw-audio"
+version = "0.1.0"
+
+[[package]]
+name = "unjw-base64"
+version = "0.1.0"
+
+[[package]]
+name = "unjw-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bitflags",
+ "bytemuck",
+ "bytes",
+ "encoding_rs",
+ "fastxml",
+ "flate2",
+ "foreign-types",
+ "gif",
+ "hashlink 0.12.3",
+ "hyper",
+ "icu_normalizer",
+ "indexmap",
+ "jiff",
+ "jiff-tzdb",
+ "libc",
+ "lz4_flex",
+ "memchr",
+ "nix",
+ "openssl",
+ "openssl-sys",
+ "quick-xml",
+ "regex",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sonic-rs",
+ "tempfile",
+ "unicode-bidi",
+ "unicode-general-category",
+ "unjw-host-abi",
+ "unjw-native-access",
+ "unjw-remote-rmi",
+ "unjw-swing",
+ "url",
+ "wasm-compose",
+ "wasm-encoder",
+ "wasmparser",
+ "wasmtime",
+ "windows-sys 0.101.0",
+ "wit-component",
+ "wit-parser",
+ "zip",
+ "zlib-rs",
+]
+
+[[package]]
 name = "unjw-host-abi"
 version = "0.1.0"
 dependencies = [
  "wasm-encoder",
+]
+
+[[package]]
+name = "unjw-host-registry"
+version = "0.1.0"
+dependencies = [
+ "unjw-host-abi",
+]
+
+[[package]]
+name = "unjw-host-runtime"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bitflags",
+ "bytemuck",
+ "bytes",
+ "encoding_rs",
+ "fastxml",
+ "flate2",
+ "foreign-types",
+ "gif",
+ "h2",
+ "harfrust",
+ "hashlink 0.12.3",
+ "http-body-util",
+ "httparse",
+ "httpdate",
+ "hyper",
+ "hyper-util",
+ "i_overlay",
+ "icu_normalizer",
+ "icu_segmenter",
+ "idna",
+ "indexmap",
+ "jiff",
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "libc",
+ "libm",
+ "lz4_flex",
+ "memchr",
+ "nix",
+ "openssl",
+ "openssl-sys",
+ "png",
+ "rayon-core",
+ "regex",
+ "regex-automata",
+ "rustix",
+ "serde",
+ "serde_json",
+ "skia-rs",
+ "skia-rs-codec",
+ "skrifa",
+ "socket2",
+ "sonic-rs",
+ "tempfile",
+ "tokio",
+ "tokio-openssl",
+ "tokio-util",
+ "unicode-bidi",
+ "unicode-general-category",
+ "unjw-audio",
+ "unjw-base64",
+ "unjw-core",
+ "unjw-host-abi",
+ "unjw-host-registry",
+ "unjw-host-wasmtime",
+ "unjw-image-color",
+ "unjw-kernels",
+ "unjw-native-access",
+ "unjw-remote-rmi",
+ "unjw-swing",
+ "url",
+ "wasm-encoder",
+ "wasmparser",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wasmtime-wasi-http",
+ "wat",
+ "weezl",
+ "wiggle",
+ "windows-sys 0.101.0",
+ "zeroize",
+ "zip",
+ "zlib-rs",
 ]
 
 [[package]]

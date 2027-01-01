@@ -166,7 +166,7 @@ mod tests {
                     continue;
                 }
                 let name = format!("{stem}-{release}.bin");
-                let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                let source = std::path::Path::new(env!("UNJW_SOURCE_ROOT"))
                     .join("src/runtime_data")
                     .join(&name);
                 let data = std::fs::read(source).unwrap();

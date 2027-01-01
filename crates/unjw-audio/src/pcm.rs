@@ -197,7 +197,7 @@ impl Layout {
 
 /// Convert a bounded read of whole interleaved frames. The caller supplies
 /// at most the number of frames that fit its destination buffer.
-pub(super) fn convert(
+pub fn convert(
     input: &[u8],
     source: i32,
     target: i32,
@@ -234,7 +234,7 @@ pub(super) fn convert(
 /// of history, fills the next 512 frames and pads short reads with silence.
 /// The returned index remains relative to this block, even when exhausted.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn resample(
+pub fn resample(
     input: &[u8],
     source: i32,
     target: i32,

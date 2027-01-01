@@ -333,6 +333,62 @@ pub(super) fn link_shared<T: 'static>(
     Ok(())
 }
 
+// Closed images can query receivers and names without a Wasm compiler.
+pub(super) fn link_virtual_receiver<T: 'static>(
+    linker: &mut Linker<T>,
+    state: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    linker.func_wrap(
+        MODULE,
+        Import::DefinedVirtualReceiver.name(),
+        move |mut caller: Caller<'_, T>, object: Object, declaration: i32| {
+            let Some(actual) = linkage::receiver_id(&mut caller, state, object)? else {
+                return Ok(0);
+            };
+            // A runtime-linked image may receive an archive instance of a
+            // subtype that was outside its compilation unit.
+            let open = actual >= dynamic_class::CLASS_ID_BASE
+                || caller.get_export(dynamic_class::INITIALIZER).is_some();
+            let definitions = &state(caller.data_mut()).defined_classes;
+            Ok(
+                if open && linkage::inherits(definitions, actual, declaration) {
+                    actual
+                } else {
+                    0
+                },
+            )
+        },
+    )?;
+    Ok(())
+}
+
+pub(super) fn link_simple_name<T: 'static>(
+    linker: &mut Linker<T>,
+    state: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    linker.func_wrap(
+        MODULE,
+        Import::DefinedClassSimpleName.name(),
+        move |mut caller: Caller<'_, T>, id: i32, chars: GuestArray| {
+            let class = state(caller.data_mut())
+                .defined_classes
+                .classes
+                .get(&id)
+                .context("runtime-defined class metadata is missing")?
+                .class
+                .clone();
+            let name = if class.is_hidden() {
+                let name = class.hidden_name(id);
+                name.rsplit('.').next().unwrap_or(&name).to_owned()
+            } else {
+                class.simple_name().to_owned()
+            };
+            char_array(&mut caller, &chars, name.encode_utf16())
+        },
+    )?;
+    Ok(())
+}
+
 pub(super) fn link<T: 'static>(
     linker: &mut Linker<T>,
     state: fn(&mut T) -> &mut super::Runtime,
@@ -660,27 +716,6 @@ pub(super) fn link<T: 'static>(
     )?;
     linker.func_wrap(
         MODULE,
-        Import::DefinedVirtualReceiver.name(),
-        move |mut caller: Caller<'_, T>, object: Object, declaration: i32| {
-            let Some(actual) = linkage::receiver_id(&mut caller, state, object)? else {
-                return Ok(0);
-            };
-            // A runtime-linked image may receive an archive instance of a
-            // subtype that was outside its compilation unit.
-            let open = actual >= dynamic_class::CLASS_ID_BASE
-                || caller.get_export(dynamic_class::INITIALIZER).is_some();
-            let definitions = &state(caller.data_mut()).defined_classes;
-            Ok(
-                if open && linkage::inherits(definitions, actual, declaration) {
-                    actual
-                } else {
-                    0
-                },
-            )
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
         Import::PublishDefinedClass.name(),
         move |mut caller: Caller<'_, T>, token: Token, mirror: Object| -> Result<()> {
             let prepared = crate::runtime_cli::archive::host_ref::<Prepared, _>(&caller, &token, "invalid class definition")?;
@@ -809,26 +844,6 @@ pub(super) fn link<T: 'static>(
                 )?;
             }
             Ok(data)
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::DefinedClassSimpleName.name(),
-        move |mut caller: Caller<'_, T>, id: i32, chars: GuestArray| {
-            let class = state(caller.data_mut())
-                .defined_classes
-                .classes
-                .get(&id)
-                .context("runtime-defined class metadata is missing")?
-                .class
-                .clone();
-            let name = if class.is_hidden() {
-                let name = class.hidden_name(id);
-                name.rsplit('.').next().unwrap_or(&name).to_owned()
-            } else {
-                class.simple_name().to_owned()
-            };
-            char_array(&mut caller, &chars, name.encode_utf16())
         },
     )?;
     linker.func_wrap(

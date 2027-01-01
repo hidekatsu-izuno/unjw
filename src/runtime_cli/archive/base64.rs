@@ -1,21 +1,28 @@
 //! Base64 conversion of guest byte arrays.
 
-mod codec;
+use unjw_base64 as codec;
 mod streams;
+pub(super) use streams::link as link_streams;
 
 use unjw::wasm::archive_runtime::{Import, MODULE, base64 as abi};
 use wasmtime::{AsContextMut, Caller, Linker, Result};
 
-use super::http::{GuestArray, char_array};
-use crate::runtime_cli::http_io::{GuestBytes, bytes_array};
+use unjw_host_wasmtime::{GuestArray, GuestBytes, bytes_array, char_array};
 
 type DecodeResult = (i32, Option<GuestArray>, Option<GuestArray>);
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) fn link_encode<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(MODULE, Import::Base64Encode.name(), encode::<T>)?;
+    Ok(())
+}
+
+pub(super) fn link_decode<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(MODULE, Import::Base64Decode.name(), decode::<T>)?;
+    Ok(())
+}
+
+pub(super) fn link_separator<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(MODULE, Import::Base64Separator.name(), separator::<T>)?;
-    streams::link(linker)?;
     Ok(())
 }
 

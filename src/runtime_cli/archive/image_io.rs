@@ -48,33 +48,78 @@ fn samples(origin: i32, extent: i32, limit: i32, offset: i32, step: i32) -> Opti
 
 pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
     &[
-        |l, _, _, _| {
-            l.func_wrap(MODULE, Import::ImageIccCmyk.name(), convert::profile::cmyk_color::<T>)?;
+        service!([ImageIccCmyk], |l, _, _, _| {
+            l.func_wrap(
+                MODULE,
+                Import::ImageIccCmyk.name(),
+                convert::profile::cmyk_color::<_>,
+            )
+            .map(|_| ())
+        }),
+        service!([ImageIccColor], |l, _, _, _| {
             l.func_wrap(
                 MODULE,
                 Import::ImageIccColor.name(),
-                convert::profile::color::<T>,
+                convert::profile::color::<_>,
             )
             .map(|_| ())
-        },
-        |l, _, _, _| {
-            l.func_wrap(MODULE, Import::ImageBmpProfile.name(), convert::profile::bmp_profile::<T>)?;
-            l.func_wrap(MODULE, Import::ImageBmpPixel.name(), convert::profile::bmp_pixel::<T>)?;
-            l.func_wrap(MODULE, Import::ImageConvertPixel.name(), convert::pixel)
-                .map(|_| ())
-        },
-        |l, _, _, _| {
+        }),
+        service!(
+            [ImageBmpPixel, ImageBmpProfile, ImageConvertPixel],
+            |l, _, _, _| {
+                l.func_wrap(
+                    MODULE,
+                    Import::ImageBmpProfile.name(),
+                    convert::profile::bmp_profile::<_>,
+                )?;
+                l.func_wrap(
+                    MODULE,
+                    Import::ImageBmpPixel.name(),
+                    convert::profile::bmp_pixel::<_>,
+                )?;
+                l.func_wrap(MODULE, Import::ImageConvertPixel.name(), convert::pixel)
+                    .map(|_| ())
+            }
+        ),
+        service!([ImageCmyk], |l, _, _, _| {
             l.func_wrap(MODULE, Import::ImageCmyk.name(), cmyk::convert)
                 .map(|_| ())
-        },
-        |l, _, _, _| icc::link(l),
-        |l, _, _, _| convert::plan::link(l),
-        |l, _, _, _| reader::link(l),
-        |l, _, _, _| png_text::link(l),
-        |l, _, _, _| jpeg::link(l),
-        |l, _, _, _| gray_png::link(l),
-        |l, _, _, _| link_decoders(l),
-        |l, _, _, _| link_encoders(l),
+        }),
+        service!([ImageIccData], |l, _, _, _| icc::link_data(l)),
+        service!([ImageIccIdentify], |l, _, _, _| icc::link_identify(l)),
+        service!([ImageIccEdit], |l, _, _, _| icc::link_edit(l)),
+        service!([ImageIccPlan, ImageIccRow], |l, _, _, _| {
+            convert::plan::link(l)
+        }),
+        service!(
+            [
+                ImageGifFinish,
+                ImageGifHeader,
+                ImageGifMerge,
+                ImageGifOutput,
+                ImageGifStart,
+                ImageGifTree,
+                ImageMetadataStep,
+                ImagePngColors,
+                ImagePngTextOpen,
+                ImageReaderFrame,
+                ImageReaderOpen,
+                ImageReaderRead,
+                ImageSniff
+            ],
+            |l, _, _, _| reader::link(l)
+        ),
+        service!([ImagePngFields, ImagePngTextValue], |l, _, _, _| {
+            png_text::link(l)
+        }),
+        service!([ImageJpegOptions], |l, _, _, _| jpeg::link(l)),
+        service!([ImagePngSamples, ImagePngSamplesText], |l, _, _, _| {
+            gray_png::link(l)
+        }),
+        service!([ImageDecode], |l, _, _, _| link_decoders(l)),
+        service!([ImageEncode, ImageEncodeText], |l, _, _, _| link_encoders(
+            l
+        )),
     ]
 }
 

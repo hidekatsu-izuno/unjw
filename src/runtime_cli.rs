@@ -3,24 +3,24 @@
 #[cfg(feature = "compiler")]
 mod aot_cache;
 #[cfg(feature = "compiler")]
-pub(crate) mod project;
+pub mod project;
 #[cfg(not(feature = "compiler"))]
 use native::launch as aot_cache;
 mod archive;
-#[cfg(all(test, feature = "compiler"))]
-mod host_abi_tests;
 #[cfg(test)]
 mod guest_array_tests;
+#[cfg(all(test, feature = "compiler"))]
+mod host_abi_tests;
 mod locale_data;
 #[cfg(feature = "compiler")]
-pub(crate) use locale_data::embed_locales;
+pub use locale_data::embed_locales;
 mod binary_servlet;
 #[cfg(feature = "compiler")]
-pub(super) mod browser;
+pub mod browser;
 mod checksum;
 mod component_host;
-mod container_metrics;
 mod compute;
+mod container_metrics;
 mod core_host;
 mod datagrams;
 mod entropy;
@@ -28,14 +28,14 @@ mod file_channel;
 mod file_locks;
 mod finalization;
 mod heap;
-mod host_text;
 mod host_calls;
+mod host_text;
 mod http_fields;
 mod http_host;
 mod http_io;
 mod http_tls;
 mod http_upgrade;
-pub(crate) mod native;
+pub mod native;
 mod native_memory;
 mod network;
 mod otlp;
@@ -109,19 +109,19 @@ fn current_time_millis() -> i64 {
     )
 }
 
-pub(super) fn is_assertion_switch(option: &str) -> bool {
+pub fn is_assertion_switch(option: &str) -> bool {
     archive::assertions::is_switch(option)
 }
 
 #[cfg(feature = "compiler")]
-pub fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
-    run_with_launch_path(args, None)
-}
+pub mod modules;
 
 #[cfg(feature = "compiler")]
 pub fn run_with_launch_path(
     mut args: impl Iterator<Item = OsString>,
     launch_path: Option<&Path>,
+    runtime_help: fn() -> String,
+    show_help: fn(&str) -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     let mut cache_dir = None;
 
@@ -164,7 +164,7 @@ pub fn run_with_launch_path(
     let mut aot_enabled = true;
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("-h" | "--help") => return crate::show_help(&crate::cli_config::runtime_help()),
+            Some("-h" | "--help") => return show_help(&runtime_help()),
             Some("--") => {
                 trailing.extend(args);
                 break;
@@ -175,8 +175,11 @@ pub fn run_with_launch_path(
                 if otlp_endpoint.is_some() {
                     return Err("specify --otlp-endpoint only once".into());
                 }
-                otlp_endpoint = Some(args.next().and_then(|v| v.into_string().ok())
-                    .ok_or("--otlp-endpoint requires an HTTPS base URL")?);
+                otlp_endpoint = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("--otlp-endpoint requires an HTTPS base URL")?,
+                );
             }
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
             Some("--aot-cache-dir") if cache_dir.is_none() => {
@@ -213,9 +216,14 @@ pub fn run_with_launch_path(
                 );
             }
             Some("--session-store") => {
-                if session_store.is_some() { return Err("duplicate --session-store".into()); }
-                session_store = Some(args.next().and_then(|v| v.into_string().ok())
-                    .ok_or("--session-store requires nosql:NAMESPACE[:BEAN]")?);
+                if session_store.is_some() {
+                    return Err("duplicate --session-store".into());
+                }
+                session_store = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("--session-store requires nosql:NAMESPACE[:BEAN]")?,
+                );
             }
             Some("--enable-opentelemetry") => opentelemetry = Some(true),
             Some("--disable-opentelemetry") => opentelemetry = Some(false),
@@ -228,13 +236,19 @@ pub fn run_with_launch_path(
             Some("--module-path") if module_path.is_none() => {
                 module_path = Some(args.next().ok_or("--module-path requires a path list")?);
             }
-            Some(option) if crate::is_module_option(option) => {
-                crate::read_module_option(option, &mut module_options, &mut args)?;
+            Some(option) if modules::is_module_option(option) => {
+                modules::read_module_option(option, &mut module_options, &mut args)?;
             }
             Some("--disable-javax-to-jakarta") => remap_javax = false,
             Some(option @ ("--allow-incoming" | "--allow-outgoing")) => {
-                let spec = args.next().ok_or_else(|| format!("{option} requires HOST[:PORT] or CIDR"))?;
-                network.add(option, spec.to_str().ok_or_else(|| format!("{option} requires UTF-8"))?)?;
+                let spec = args
+                    .next()
+                    .ok_or_else(|| format!("{option} requires HOST[:PORT] or CIDR"))?;
+                network.add(
+                    option,
+                    spec.to_str()
+                        .ok_or_else(|| format!("{option} requires UTF-8"))?,
+                )?;
             }
             Some("--allow-dir") => {
                 let spec = args.next().ok_or("--allow-dir requires HOST[::GUEST]")?;
@@ -352,7 +366,8 @@ pub fn run_with_launch_path(
             }
             Some("--tls-client-ca") if tls_client_ca.is_none() => {
                 tls_client_ca = Some(PathBuf::from(
-                    args.next().ok_or("--tls-client-ca requires a PEM CA path")?,
+                    args.next()
+                        .ok_or("--tls-client-ca requires a PEM CA path")?,
                 ));
             }
             Some("--tls-key") if tls_key.is_none() => {
@@ -383,7 +398,7 @@ pub fn run_with_launch_path(
             })
             .collect()
     }));
-    let module = module.ok_or_else(crate::cli_config::runtime_help)?;
+    let module = module.ok_or_else(runtime_help)?;
     let runtime_arguments = unjw::wasm::archive_runtime::management::RUNTIME_ARGUMENTS_ENV;
     environment.retain(|(name, _)| name != runtime_arguments);
     if !vm_arguments.is_empty() {
@@ -391,10 +406,7 @@ pub fn run_with_launch_path(
         environment.push((runtime_arguments.to_owned(), value));
     }
     let command_path = launch_path.unwrap_or(&module);
-    let class_path = format!(
-        "{}java.class.path",
-        unjw::wasm::SYSTEM_PROPERTY_ENV_PREFIX
-    );
+    let class_path = format!("{}java.class.path", unjw::wasm::SYSTEM_PROPERTY_ENV_PREFIX);
     if !environment.iter().any(|(name, _)| *name == class_path) {
         environment.push((class_path, command_path.to_string_lossy().into_owned()));
     }
@@ -430,8 +442,16 @@ pub fn run_with_launch_path(
     let archive = module
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("jar") || ext.eq_ignore_ascii_case("war"));
-    if session_store.is_some() && (command || !module.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("war"))) {
-        return Err("--session-store requires a WAR input. For Wasm, select the store during conversion".into());
+    if session_store.is_some()
+        && (command
+            || !module
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("war")))
+    {
+        return Err(
+            "--session-store requires a WAR input. For Wasm, select the store during conversion"
+                .into(),
+        );
     }
     if command && !archive {
         return Err("--command requires a JAR or WAR input".into());
@@ -449,7 +469,10 @@ pub fn run_with_launch_path(
             let mut properties = archive::launch_properties(&environment);
             properties.extend(archive::command_properties(&module, &trailing));
             let extensions = properties.get("java.ext.dirs").cloned();
-            let modified = input.metadata().and_then(|metadata| metadata.modified()).ok();
+            let modified = input
+                .metadata()
+                .and_then(|metadata| metadata.modified())
+                .ok();
             let mut archive = BinaryArchive::open_deployment(
                 input,
                 version,
@@ -470,7 +493,7 @@ pub fn run_with_launch_path(
             archive.keep_assertions = keep_assertions;
             archive.session_store = session_store;
             archive.opentelemetry = opentelemetry.unwrap_or(false);
-            crate::configure_modules(
+            modules::configure_modules(
                 &mut archive,
                 &module,
                 module_path.as_deref(),
@@ -546,7 +569,9 @@ pub fn run_with_launch_path(
     if tls_client_ca.is_some() && tls_cert.is_none() {
         return Err("--tls-client-ca requires --tls-cert and --tls-key".into());
     }
-    let tls_paths = tls_cert.as_deref().zip(tls_key.as_deref())
+    let tls_paths = tls_cert
+        .as_deref()
+        .zip(tls_key.as_deref())
         .map(|(cert, key)| (cert, key, tls_client_ca.as_deref()));
     let mut app = match compiled {
         Some(bytes) => bytes,
@@ -560,7 +585,10 @@ pub fn run_with_launch_path(
         return Err("desktop GUI rendering is not implemented yet".into());
     }
     let display = browser::entry(&app).map_err(|e| e.to_string())?;
-    let otlp = otlp_endpoint.as_deref().map(|s| otlp::Endpoint::parse(s, &app)).transpose()?;
+    let otlp = otlp_endpoint
+        .as_deref()
+        .map(|s| otlp::Endpoint::parse(s, &app))
+        .transpose()?;
     if otlp.is_some() && display.is_some() {
         return Err("--otlp-endpoint requires a Java command or Servlet deployment".into());
     }
@@ -678,15 +706,17 @@ pub fn run_with_launch_path(
             unjw::wasm::uses_vm_launch_properties(&app),
             &mut environment,
         );
-        return run_command(otlp, |_| component_host::run(
-            &app,
-            &module,
-            invoke.as_deref(),
-            &trailing,
-            &directories,
-            &environment,
-            open_cache().as_ref(),
-        ));
+        return run_command(otlp, |_| {
+            component_host::run(
+                &app,
+                &module,
+                invoke.as_deref(),
+                &trailing,
+                &directories,
+                &environment,
+                open_cache().as_ref(),
+            )
+        });
     }
     browser::headless(&mut environment, true);
     let mut inputs = core_host::Preloads::new(&preloads);
@@ -718,12 +748,16 @@ fn run_command(
     run: impl FnOnce(Option<otlp::Sender>) -> anyhow::Result<()>,
 ) -> Result<ExitCode, String> {
     let start = endpoint.as_ref().map(|_| otlp::Start::now());
-    let (sender, task) = endpoint.clone().map(|ep| {
-        wasmtime_wasi::runtime::in_tokio(async { ep.start() })
-    }).unzip();
+    let (sender, task) = endpoint
+        .clone()
+        .map(|ep| wasmtime_wasi::runtime::in_tokio(async { ep.start() }))
+        .unzip();
     let status = embedded_status(run(sender));
     if let Some((endpoint, start)) = endpoint.zip(start) {
-        endpoint.command(start, !status.as_ref().is_ok_and(|code| *code == ExitCode::SUCCESS));
+        endpoint.command(
+            start,
+            !status.as_ref().is_ok_and(|code| *code == ExitCode::SUCCESS),
+        );
     }
     if let Some(task) = task {
         wasmtime_wasi::runtime::in_tokio(otlp::flush(task));
@@ -802,7 +836,7 @@ fn is_web_deployment(bytes: &[u8]) -> bool {
     false
 }
 
-pub(super) fn is_listen_option(option: &str) -> bool {
+pub fn is_listen_option(option: &str) -> bool {
     option == "--listen" || option.starts_with("--listen=")
 }
 

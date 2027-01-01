@@ -9,9 +9,19 @@ mod data_index;
 mod index;
 
 fn main() {
+    // The host and compiler packages share the checkout's generated Java data.
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = match env!("CARGO_PKG_NAME") {
+        "unjw" => manifest,
+        "unjw-core" | "unjw-host-runtime" => manifest.parent().unwrap().parent().unwrap(),
+        _ => unreachable!(),
+    };
+    std::env::set_current_dir(root).expect("opening the project root");
+    println!("cargo:rustc-env=UNJW_SOURCE_ROOT={}", root.display());
     // The MSVC default (1 MiB) overflows during Java-to-Wasm conversion.
     // Reserve virtual space only. Keep the default stack commit size.
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+    if env!("CARGO_PKG_NAME") == "unjw"
+        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
         && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
     {
         println!("cargo:rustc-link-arg-bin=unjw=/STACK:8388608");
@@ -25,8 +35,7 @@ fn main() {
     encoding_rs::java::iso2022::verify();
     character_data::generate();
     constants::generate();
-    let mut locale_data = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
-        .join("src/runtime_data");
+    let mut locale_data = root.join("src/runtime_data");
     if std::env::var_os("CARGO_FEATURE_NATIVE_RUNTIME").is_some()
         && std::env::var_os("CARGO_FEATURE_COMPILER").is_none()
     {
@@ -39,12 +48,27 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(unjw_openssl3)");
     println!("cargo:rustc-check-cfg=cfg(unjw_image)");
     println!("cargo:rustc-check-cfg=cfg(unjw_desktop)");
-    println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=build/character_data.rs");
-    println!("cargo:rerun-if-changed=build/constants.rs");
-    println!("cargo:rerun-if-changed=build/index.rs");
-    println!("cargo:rerun-if-changed=src/java/data_index.rs");
-    println!("cargo:rerun-if-changed=build/break_rules.rs");
+    println!("cargo:rerun-if-changed={}", root.join("build.rs").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("build/character_data.rs").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("build/constants.rs").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("build/index.rs").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("src/java/data_index.rs").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("build/break_rules.rs").display()
+    );
     println!("cargo:rerun-if-env-changed=DEP_OPENSSL_VERSION_NUMBER");
     let version = std::env::var("DEP_OPENSSL_VERSION_NUMBER")
         .ok()

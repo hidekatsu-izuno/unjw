@@ -30,7 +30,7 @@ pub fn generate() {
     .unwrap();
     for release in RELEASES {
         let path = format!("src/runtime_data/identifier-{release}.bin");
-        println!("cargo:rerun-if-changed={path}");
+        println!("cargo:rerun-if-changed={}", std::path::absolute(&path).unwrap().display());
         let bytes = fs::read(path).expect("OpenJDK Character data");
         let (entries, []) = bytes.as_chunks::<12>() else {
             panic!("misaligned Character data")
@@ -103,7 +103,7 @@ fn generate_graphemes() {
     .unwrap();
     for release in [11, 17, 21, 25] {
         let path = format!("src/runtime_data/break-iterator/grapheme-{release}.bin");
-        println!("cargo:rerun-if-changed={path}");
+        println!("cargo:rerun-if-changed={}", std::path::absolute(&path).unwrap().display());
         let bytes = fs::read(path).expect("OpenJDK grapheme data");
         let types = if release == 11 { 13 } else { 15 };
         let (rules, data) = bytes.split_at(types * types);

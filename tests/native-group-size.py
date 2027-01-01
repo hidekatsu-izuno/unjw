@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Test-only rustc wrapper for tools/measure-native-size.
-
-Link the same native launcher twice using the same serialized application,
-metadata, host library and rustc flags. The control retains all formerly
-inseparable registrations. It is never installed or executed.
-"""
+"""Relink one native image with a controlled change to its registration plan."""
 import os
 from pathlib import Path
 import subprocess
@@ -14,28 +9,102 @@ cmd = sys.argv[1:]
 if "unjw_image" not in cmd or "unjw_native" not in cmd:
     os.execvp(cmd[0], cmd)
 
-# Layout in native.rs and archive/services.rs. Keep the control strict if
-# the registries grow, since selecting the wrong slots invalidates the result.
-flags, system, shared, base = 5, 28, 73, 18
-subgroups = (13, 11, 9, 14)  # management, image I/O, regex, structured data
 source = Path(os.environ["UNJW_NATIVE_SELECTION"])
 plan = bytearray(source.read_bytes())
-if len(plan) != flags + system + shared + sum(subgroups) + base:
-    sys.exit("native group layout changed: update the control in native-group-size.py")
-plan[4] = 0x7f  # all seven class linkage handlers
-if plan[1] and not plan[0]:
-    plan[flags:flags + system] = bytes([1]) * system
-offset = flags + system + shared
-for count in subgroups:
-    if any(plan[offset:offset + count]):
-        plan[offset:offset + count] = bytes([1]) * count
-    offset += count
-plan[offset:] = bytes([1]) * base
+layout = source.with_name("groups").read_text().splitlines()
+flags, offset = map(int, layout[0].split())
+system = layout[1].split()
+rows = [line.split() for line in layout[2:]]
+symbols = [row[1] for row in rows]
+groups = [[family, *names] for family, _, *names in rows]
+if flags != 5 or flags + len(system) != offset or len(groups) + offset != len(plan):
+    sys.exit("unexpected native group layout")
+case = os.environ["UNJW_NATIVE_SIZE_CASE"]
+# Restore only the formerly inseparable group. All other service slots,
+# system overrides and class linkage masks must stay identical.
+controls = {
+    "icc": ("image-icc-data", "image-icc-edit", "image-icc-identify"),
+    "base64": ("base64-encode", "base64-decode", "base64-separator",
+               "base64-stream-read", "base64-stream-write"),
+    "sampled": ("sampled-inspect", "sampled-encode", "sampled-convert", "sampled-resample"),
+    "midi": ("midi-header", "midi-track", "midi-packet"),
+}
+enabled = [names[0] for slot, (_, *names) in enumerate(groups, offset) if plan[slot]]
+print("SELECTED", *enabled, file=sys.stderr)
+original = bytes(plan)
+if case == "groups":
+    if not plan[3] or plan[0] or sys.platform != "linux":
+        sys.exit("group audit needs a Linux command host")
+    # The input probe already selects a command host. Retain exactly the
+    # same host, class linkage and process exit settings in both images.
+    plan[flags:] = bytes([1]) * (len(plan) - flags)
+elif case in controls:
+    indices = {name: slot for slot, (_, *names) in enumerate(groups, offset) for name in names}
+    slots = {indices[name] for name in controls[case]}
+    if not any(plan[i] for i in slots) or all(plan[i] for i in slots):
+        sys.exit(f"{case} fixture must select a proper subset of its control group")
+    for i in sorted(slots):
+        if not plan[i]:
+            print("CONTROL ADDS", *groups[i-offset][1:], file=sys.stderr)
+            plan[i] = 1
+else:
+    # Original full-registry comparison used by hello, input, reflect etc.
+    plan[4] = 0x7f
+    if plan[1] and not plan[0]:
+        plan[flags:offset] = bytes([1]) * (offset - flags)
+    families = {g[0] for i, g in enumerate(groups, offset) if plan[i]} | {"base"}
+    for i, group in enumerate(groups, offset):
+        if group[0] != "shared" and group[0] in families:
+            plan[i] = 1
 control = source.with_name("control.groups")
 control.write_bytes(plan)
 output = Path(next(a.removeprefix("--emit=link=") for a in cmd if a.startswith("--emit=link=")))
-subprocess.run(cmd, env=dict(os.environ, UNJW_NATIVE_SELECTION=str(control)), check=True)
-before = output.stat().st_size
-subprocess.run(cmd, check=True)
-after = output.stat().st_size
+
+def link(selection):
+    # Inspect retained text sections on Linux without changing symbol stripping.
+    args = cmd.copy()
+    link_map = source.with_name("link.map")
+    trace = (case in controls or case == "groups") and sys.platform == "linux"
+    if trace:
+        args.append(f"-Clink-arg=-Wl,-Map={link_map}")
+    subprocess.run(args, close_fds=False, env=dict(os.environ, UNJW_NATIVE_SELECTION=str(selection)), check=True)
+    symbols = set()
+    if trace:
+        with link_map.open(errors="replace") as lines:
+            for line in lines:
+                if ".text." in line and "unjw" in line:
+                    symbols.add(line.split(".text.", 1)[1].split(")")[0].strip())
+    return output.stat().st_size, symbols
+
+before, baseline = link(control)
+after, selected = link(source)
+if case == "groups":
+    # Each non-inlined registration wrapper has a unique name. Check both
+    # reachability in the control and absence when its plan bit is cleared.
+    def retained(sections):
+        hosts = [s for s in sections if "register_host_group" in s]
+        systems = [s for s in sections if "system_group_" in s]
+        return ([any(name in s for s in systems) for name in system] +
+                [any(f"{len(name)}{name}19register_host_group" in s for s in hosts)
+                 for name in symbols])
+
+    names = system + symbols
+    for label, sections, bitmap in [("control", baseline, plan), ("selected", selected, original)]:
+        observed = retained(sections)
+        mismatches = [name for name, want, found in zip(names, bitmap[flags:], observed)
+                      if bool(want) != found]
+        print(f"AUDIT {label}: {sum(observed)}/{len(names)} callbacks retained", file=sys.stderr)
+        if mismatches:
+            for symbol in sorted(s for s in sections if "register_host_group" in s)[:3]:
+                print(symbol, file=sys.stderr)
+            sys.exit(f"incorrect {label} group linkage: {mismatches}")
+    for name, bit in zip(names, original[flags:]):
+        print(f"GROUP {name} {'retained' if bit else 'removed'}", file=sys.stderr)
+elif baseline:
+    removed = baseline - selected
+    print(f"TEXT removed={len(removed)}", file=sys.stderr)
+    for symbol in sorted(removed):
+        if any(key in symbol for key in ("unjw_image_color", "unjw_audio", "unjw_base64",
+                                          "image_io3icc", "archive6base64", "midi_file", "archive7sampled")):
+            print(f"REMOVED {symbol[:200]}", file=sys.stderr)
 print(f"GROUPS control={before} selected={after} saved={before-after} bytes", file=sys.stderr)

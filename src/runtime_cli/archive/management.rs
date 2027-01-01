@@ -35,22 +35,53 @@ pub(super) struct Synchronizers {
 
 pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
     &[
-        |l, _, _, _| object_name::link(l),
-        |l, _, _, _| permission::link(l),
-        |l, _, _, _| service_url::link(l),
+        service!([JmxNameInt, JmxNameParse, JmxNameText], |l, _, _, _| {
+            object_name::link(l)
+        }),
+        service!([JmxPermission], |l, _, _, _| permission::link(l)),
+        service!([JmxRestoreUrl, JmxServiceUrl], |l, _, _, _| {
+            service_url::link(l)
+        }),
         #[cfg(feature = "remote-rmi")]
-        |l, r, _, _| rmi::remote(l, r),
-        |l, _, _, _| rmi::link(l),
-        |l, r, _, _| super::telemetry::link(l, r),
-        |l, _, _, _| trace::link(l),
-        |l, _, _, _| baggage::link(l),
-        |l, r, _, _| memory::link(l, r),
-        |l, r, _, _| runtime::link(l, r),
-        |l, r, _, _| thread_cpu::link(l, r),
-        |l, r, _, _| operating_system(l, r),
-        |l, _, _, _| garbage_collection(l),
-        |l, _, _, _| deadlocks(l),
-        |l, r, _, _| synchronizers(l, r),
+        service!([RemoteRmi], |l, r, _, _| rmi::remote(l, r)),
+        service!(
+            [RmiIdentity, RmiIdentityText, RmiMethodHash],
+            |l, _, _, _| rmi::link(l)
+        ),
+        service!([TelemetryEnabled, TelemetryLog], |l, r, _, _| {
+            super::telemetry::link(l, r)
+        }),
+        service!([TraceHeader, TraceState], |l, _, _, _| trace::link(l)),
+        service!([BaggageDecode, BaggageEncode], |l, _, _, _| baggage::link(
+            l
+        )),
+        service!(
+            [MemoryManagementControl, MemoryUsageSample],
+            |l, r, _, _| memory::link(l, r)
+        ),
+        service!(
+            [
+                RuntimeInputArguments,
+                RuntimeManagementMetric,
+                RuntimeManagementName
+            ],
+            |l, r, _, _| runtime::link(l, r)
+        ),
+        service!([ThreadCpuMetric, ThreadCpuSchedule], |l, r, _, _| {
+            thread_cpu::link(l, r)
+        }),
+        service!(
+            [OperatingSystemLoad, OperatingSystemMemory],
+            |l, r, _, _| operating_system(l, r)
+        ),
+        service!([GarbageCollectorMetric], |l, _, _, _| garbage_collection(l)),
+        service!(
+            [FindDeadlockedThreads, FindLegacyDeadlockedThreads],
+            |l, _, _, _| deadlocks(l)
+        ),
+        service!([OwnedSynchronizers, TrackSynchronizer], |l, r, _, _| {
+            synchronizers(l, r)
+        }),
     ]
 }
 

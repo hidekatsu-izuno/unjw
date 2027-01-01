@@ -4,22 +4,25 @@ use unjw::java::{
     JavaVersion,
     binary_archive::{
         BOOT_PROPERTIES, BinaryArchive, ENABLE_MULTI_RELEASE, JAR_VERSION, Kind, ModuleOptions,
-        ModulePathJar,
     },
 };
 mod cli_config;
+#[cfg(not(test))]
+use unjw_host_runtime::runtime_cli;
+#[cfg(test)]
 mod runtime_cli;
+use runtime_cli::modules::{archive_kind, configure_modules, is_module_option, read_module_option};
 
-use unjw::wasm::{
-    archive_runtime::DisplayTarget, binary_servlet_component,
-    compile_binary_command_with_namespace, compile_binary_entry, compile_binary_web_archive,
-};
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use unjw::wasm::{
+    archive_runtime::DisplayTarget, binary_servlet_component,
+    compile_binary_command_with_namespace, compile_binary_entry, compile_binary_web_archive,
+};
 
 fn show_help(text: &str) -> Result<ExitCode, String> {
     // A filter such as grep -q can close its end before the last line.
@@ -45,7 +48,7 @@ fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
             Some("test") => return cli_config::project::test(args, skip.is_none()),
             Some(action @ ("install" | "add" | "remove" | "update" | "outdated" | "tree")) => return cli_config::project::install(action, args),
             Some("init") => return cli_config::project::init(args),
-            Some("run") => return runtime_cli::run(args),
+            Some("run") => return run_with_launch_path(args, None),
             Some("native") => return native_command(args),
             Some("compile") => "wasm",
             _ => return Err(
@@ -54,6 +57,13 @@ fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
             ),
         };
     compile_archive(action, args, &[], None)
+}
+
+fn run_with_launch_path(
+    args: impl Iterator<Item = OsString>,
+    path: Option<&Path>,
+) -> Result<ExitCode, String> {
+    runtime_cli::run_with_launch_path(args, path, cli_config::runtime_help, show_help)
 }
 
 fn native_command(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
@@ -83,9 +93,7 @@ fn native_command(mut args: impl Iterator<Item = OsString>) -> Result<ExitCode, 
 
 fn build_native(input: &Path, output: Option<PathBuf>) -> Result<PathBuf, String> {
     if archive_kind(input).is_some() {
-        return Err(
-            "native requires Wasm input. Convert the archive with unjw wasm first".into(),
-        );
+        return Err("native requires Wasm input. Convert the archive with unjw wasm first".into());
     }
     let output = output.unwrap_or_else(|| input.with_extension(env::consts::EXE_EXTENSION));
     if input == output
@@ -147,7 +155,9 @@ fn compile_archive(
                     .parse()?;
             }
             (true, Some("--keep-locale")) => locales.add(
-                args.next().as_deref().and_then(OsStr::to_str)
+                args.next()
+                    .as_deref()
+                    .and_then(OsStr::to_str)
                     .ok_or("--keep-locale requires a language tag")?,
             )?,
             (true, Some("--keep-class")) => keep_classes.push(
@@ -244,9 +254,14 @@ fn compile_archive(
                 read_module_option(option, &mut module_options, &mut args)?;
             }
             (true, Some("--session-store")) => {
-                if session_store.is_some() { return Err("duplicate --session-store".into()); }
-                session_store = Some(args.next().and_then(|v| v.into_string().ok())
-                    .ok_or("--session-store requires nosql:NAMESPACE[:BEAN]")?);
+                if session_store.is_some() {
+                    return Err("duplicate --session-store".into());
+                }
+                session_store = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("--session-store requires nosql:NAMESPACE[:BEAN]")?,
+                );
             }
             (true, Some("--cdi-xml-alternatives")) => cdi_xml_alternatives = true,
             (true, Some("--enable-opentelemetry")) => opentelemetry = Some(true),
@@ -267,7 +282,9 @@ fn compile_archive(
         return Err("--aot-cache-dir requires --with-aot".into());
     }
     if command && (binary_entry.is_some() || servlet.is_some() || display.is_some()) {
-        return Err("--command cannot be combined with --entry, --servlet, --web or --desktop".into());
+        return Err(
+            "--command cannot be combined with --entry, --servlet, --web or --desktop".into(),
+        );
     }
     if binary_entry.is_some() && servlet.is_some() {
         return Err("--entry and --servlet select different entry points".into());
@@ -291,7 +308,10 @@ fn compile_archive(
         )
     })?;
     let input = fs::File::open(&path).map_err(|error| context(error.into()))?;
-    let modified = input.metadata().and_then(|metadata| metadata.modified()).ok();
+    let modified = input
+        .metadata()
+        .and_then(|metadata| metadata.modified())
+        .ok();
     let mut archive = BinaryArchive::open_deployment(
         input,
         version,
@@ -489,125 +509,10 @@ fn compile_archive(
     Ok(ExitCode::SUCCESS)
 }
 
-fn is_module_option(argument: &str) -> bool {
-    ModuleOptions::recognizes(
-        argument
-            .split_once('=')
-            .map_or(argument, |(option, _)| option),
-    )
-}
-
-fn read_module_option(
-    argument: &str,
-    options: &mut ModuleOptions,
-    args: &mut impl Iterator<Item = OsString>,
-) -> Result<(), String> {
-    let owned_value;
-    let (option, value) = if let Some((option, value)) = argument.split_once('=') {
-        (option, value)
-    } else {
-        owned_value = args
-            .next()
-            .and_then(|value| value.into_string().ok())
-            .ok_or_else(|| format!("{argument} requires a UTF-8 argument"))?;
-        (argument, owned_value.as_str())
-    };
-    options
-        .add(option, value)
-        .map_err(|error| error.to_string())
-}
-
-fn configure_modules(
-    archive: &mut BinaryArchive<fs::File>,
-    application: &Path,
-    module_path: Option<&OsStr>,
-    version: JavaVersion,
-    preview: bool,
-    remap: bool,
-    options: ModuleOptions,
-) -> anyhow::Result<()> {
-    use anyhow::Context;
-
-    let Some(paths) = module_path else {
-        for warning in archive.configure_class_path_modules(version, options)? {
-            eprintln!("WARNING: {warning}");
-        }
-        return Ok(());
-    };
-    let mut jars = Vec::new();
-    for (path_entry, path) in env::split_paths(paths)
-        .enumerate()
-        .filter(|(_, path)| !path.as_os_str().is_empty())
-    {
-        let metadata = match fs::metadata(&path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error).with_context(|| format!("reading {}", path.display())),
-        };
-        if metadata.is_dir() {
-            let mut files = fs::read_dir(&path)?
-                .map(|entry| entry.map(|entry| entry.path()))
-                .collect::<io::Result<Vec<_>>>()?;
-            files.retain(|file| archive_kind(file) == Some(false) && file.is_file());
-            files.sort_unstable();
-            jars.extend(files.into_iter().map(|file| (path_entry, file)));
-        } else {
-            anyhow::ensure!(
-                archive_kind(&path) == Some(false),
-                "expected a module JAR at {}",
-                path.display()
-            );
-            jars.push((path_entry, path));
-        }
-    }
-    let application_file = application
-        .file_name()
-        .context("missing application JAR name")?;
-    let application_path = fs::canonicalize(application)?;
-    let jars = jars.into_iter().filter_map(|(path_entry, path)| {
-        let jar = fs::canonicalize(&path).and_then(|resolved| {
-            if resolved == application_path && path.file_name() == Some(application_file) {
-                return Ok(None);
-            }
-            let bytes = fs::read(&path)?;
-            Ok(Some(ModulePathJar {
-                path_entry,
-                path: path.to_string_lossy().into_owned(),
-                bytes,
-            }))
-        });
-        jar.with_context(|| format!("reading {}", path.display()))
-            .transpose()
-    });
-    let warnings = archive.resolve_module_launch(
-        &application_file.to_string_lossy(),
-        jars,
-        version,
-        preview,
-        remap,
-        options,
-    )?;
-    for warning in warnings {
-        eprintln!("WARNING: {warning}");
-    }
-    Ok(())
-}
-
 fn archive_property(option: &str) -> Option<(&str, &str)> {
     let (name, value) = option.strip_prefix("-D")?.split_once('=')?;
     (matches!(name, JAR_VERSION | ENABLE_MULTI_RELEASE) || BOOT_PROPERTIES.contains(&name))
         .then_some((name, value))
-}
-
-fn archive_kind(path: &Path) -> Option<bool> {
-    let extension = path.extension()?;
-    if extension.eq_ignore_ascii_case("war") {
-        Some(true)
-    } else if extension.eq_ignore_ascii_case("jar") {
-        Some(false)
-    } else {
-        None
-    }
 }
 
 fn write_wasm(output: &Path, wasm: &[u8]) -> io::Result<()> {

@@ -290,6 +290,8 @@ elif [[ ${1:-} == --async-access || ${1:-} == --legacy-async-access ]]; then
         source="$work/ServletAsyncAccessProbe.java"
     fi
     javac --release 17 -cp "$tomcat" -d "$work/app/WEB-INF/classes" "$source"
+elif [[ ${1:-} == --async-timeout ]]; then
+    javac --release 17 -cp "$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletAsyncListenerProbe.java
 elif [[ ${1:-} == --async-io-handoff ]]; then
     javac --release 17 -cp "$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletAsyncIoHandoffProbe.java
 elif [[ ${1:-} == --unavailable || ${1:-} == --@(dynamic|legacy)-unavailable ]]; then

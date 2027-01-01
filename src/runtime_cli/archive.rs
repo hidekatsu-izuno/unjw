@@ -6,6 +6,40 @@ use std::{
 };
 use wasmtime_wasi::filesystem::Dir;
 
+// Keep import names and aliases in unjw-host-abi. Each callback advertises
+// the imports it installs together. The native launcher only retains callbacks.
+macro_rules! service {
+    ([$first:ident $(, $(#[$attr:meta])* $id:ident)* $(,)?]
+        $(requires [$($dep:ident),+])? $(command [$($cmd:ident),+])?, $register:expr $(,)?) => {{
+        // Give each callback a stable, distinct name in linker maps. Keep the
+        // callback lazy so an unused registration cannot root a feature.
+        struct $first;
+        impl $first {
+            #[inline(never)]
+            fn register_host_group<S: 'static>(
+                linker: &mut wasmtime::Linker<S>,
+                runtime: fn(&mut S) -> &mut $crate::runtime_cli::archive::Runtime,
+                wasi: $crate::runtime_cli::archive::WasiAccess<S>,
+                exchange: $crate::runtime_cli::archive::request_context::Exchange<S>,
+            ) -> wasmtime::Result<()> {
+                let bind: $crate::runtime_cli::archive::Register<S> = $register;
+                bind(linker, runtime, wasi, exchange)
+            }
+        }
+        $crate::runtime_cli::archive::Service {
+            register: $first::register_host_group,
+            #[cfg(feature = "compiler")]
+            symbol: stringify!($first),
+            #[cfg(feature = "compiler")]
+            contract: unjw_host_registry::Contract {
+                provides: &[unjw_host_abi::Import::$first, $($(#[$attr])* unjw_host_abi::Import::$id),*],
+                requires: &[$($(unjw_host_abi::Import::$dep),+)?],
+                command: &[$($(unjw_host_abi::Import::$cmd),+)?],
+            },
+        }
+    }};
+}
+
 mod array_classes;
 mod array_order;
 mod array_wire;
@@ -17,6 +51,10 @@ mod base;
 mod swing;
 mod base64;
 mod services;
+#[cfg(all(test, feature = "compiler"))]
+pub(super) use services::group_imports;
+#[cfg(feature = "compiler")]
+pub(super) use services::{group_layout, plan_services};
 pub(super) use services::{SERVICE_COUNT, Selected, select, all as services};
 mod big_decimal;
 mod big_integer;
@@ -32,7 +70,7 @@ mod command_line;
 mod compilation;
 mod compiler;
 #[cfg(feature = "compiler")]
-pub(crate) use compiler::{ProcessorModel, compile_sources, document_sources, source_model};
+pub use compiler::{ProcessorModel, compile_sources, document_sources, source_model};
 mod crypto;
 pub(super) use crypto::certificate_array;
 pub(super) use crypto::pss_hashes;
@@ -691,7 +729,15 @@ pub(super) fn link_with_exchange<T: 'static>(
     Ok(())
 }
 
-pub(super) type Service<T> = fn(
+pub(super) struct Service<T> {
+    pub(super) register: Register<T>,
+    #[cfg(feature = "compiler")]
+    symbol: &'static str,
+    #[cfg(feature = "compiler")]
+    contract: unjw_host_registry::Contract,
+}
+
+pub(super) type Register<T> = fn(
     &mut Linker<T>,
     fn(&mut T) -> &mut Runtime,
     WasiAccess<T>,

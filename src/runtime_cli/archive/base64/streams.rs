@@ -20,7 +20,7 @@ enum Outcome {
     Io(String),
 }
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(in crate::runtime_cli::archive) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(MODULE, Import::Base64StreamRead.name(), decoder::read::<T>)?;
     linker.func_wrap(
         MODULE,

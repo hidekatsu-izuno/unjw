@@ -417,15 +417,40 @@ impl Matcher {
 
 pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
     &[
-        |l, r, _, _| dfa::link(l, r),
-        |l, _, _, _| scanner::link(l),
-        |l, _, _, _| compact_match(l),
-        |l, _, _, _| pattern(l),
-        |l, _, _, _| matcher_ops(l),
-        |l, _, _, _| names_and_offsets(l),
-        |l, _, _, _| replace_ops(l),
-        |l, _, _, _| quote_op(l),
-        |l, _, _, _| split_op(l),
+        service!([RegexDfaMatch], |l, r, _, _| dfa::link(l, r)),
+        service!(
+            [
+                ScannerAdvance,
+                ScannerNumber,
+                ScannerNumberMatch,
+                ScannerScan,
+                ScannerSource,
+                ScannerText
+            ],
+            |l, _, _, _| scanner::link(l)
+        ),
+        service!([RegexCompactMatch], |l, _, _, _| compact_match(l)),
+        service!(
+            [RegexCompile, RegexDiagnosticPattern],
+            |l, _, _, _| pattern(l)
+        ),
+        service!(
+            [
+                RegexControl,
+                RegexFastMatch,
+                RegexProperty,
+                RegexSnapshot,
+                RegexState,
+                RegexStep
+            ],
+            |l, _, _, _| matcher_ops(l)
+        ),
+        service!([RegexNames, RegexOffsets], |l, _, _, _| names_and_offsets(
+            l
+        )),
+        service!([RegexReplace], |l, _, _, _| replace_ops(l)),
+        service!([RegexQuote], |l, _, _, _| quote_op(l)),
+        service!([RegexSplit, RegexSplitOffsets], |l, _, _, _| split_op(l)),
     ]
 }
 

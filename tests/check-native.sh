@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+group_fixture=$PWD/tests/fixtures/NativeGroups.java
 work=$(mktemp -d)
 pid=
 cleanup() {
@@ -22,8 +23,8 @@ reject() {
 cd "$work"
 mode=${1:-all}
 case $mode in
-    all|jar|init|hello|input|reflect|war) ;;
-    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war]" >&2; exit 2 ;;
+    all|jar|init|hello|input|reflect|war|icc|base64|midi|sampled) ;;
+    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|icc|base64|midi|sampled]" >&2; exit 2 ;;
 esac
 build_command() {
     local host=$1
@@ -34,6 +35,24 @@ build_command() {
     cat build.log >&2
     grep -Fq ", $host host" build.log
 }
+
+case "$mode" in
+    icc|base64|sampled|midi)
+        probe=Native${mode^}
+        javac --release 17 -d classes "$group_fixture"
+        jar cfe probe.jar "$probe" -C classes "$probe.class"
+        java -Djava.awt.headless=true -jar probe.jar >expected
+        build_command archive probe.jar
+        "$cli" run probe.wasm >actual
+        cmp expected actual
+        mv probe bin/
+        mv probe.jar hidden.jar
+        mv probe.wasm hidden.wasm
+        (cd bin && XDG_CACHE_HOME="$PWD/empty" ./probe) >actual
+        cmp expected actual
+        echo "PASS $probe (CLI and native)"
+        exit 0 ;;
+esac
 
 if [[ $mode == all || $mode == jar || $mode == init || $mode == hello ]]; then
     cat >Hello.java <<'JAVA'

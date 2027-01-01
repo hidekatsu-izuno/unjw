@@ -1,0 +1,105 @@
+[package]
+name = "unjw-host-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+build = "../../build.rs"
+
+[lib]
+path = "../../src/host_runtime.rs"
+
+[features]
+default = ["compiler"]
+compiler = ["unjw/compiler", "wasmtime/cranelift"]
+native-runtime = ["unjw/native-runtime"]
+native-access = ["unjw/native-access", "dep:unjw-native-access", "unjw-host-abi/native-access"]
+remote-rmi = ["unjw/remote-rmi", "dep:unjw-remote-rmi", "unjw-host-abi/remote-rmi"]
+swing = ["unjw/swing", "dep:unjw-swing", "unjw-host-abi/swing"]
+trace-imports = ["unjw/trace-imports", "wasmtime/call-hook"]
+
+[build-dependencies]
+encoding_rs = "0.8"
+
+[dependencies]
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+anyhow = "1"
+bitflags = "2"
+bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }
+bytes = "1"
+encoding_rs = "0.8"
+fastxml = { version = "0.13", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+foreign-types = "0.3"
+gif = { version = "0.14", default-features = false, features = ["std"] }
+h2 = "=0.4.21"
+harfrust = "0.16.2"
+hashlink = "0.12"
+http-body-util = "0.1"
+httpdate = "1"
+httparse = "1"
+hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
+hyper-util = { version = "0.1", features = ["server-auto", "tokio"] }
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+i_overlay = "4.5.2"
+icu_segmenter = "2.4.0"
+idna = "1"
+indexmap = { version = "2", features = ["serde"] }
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
+jpeg-decoder = { version = "0.3.2", default-features = false }
+jpeg-encoder = "0.6"
+png = "0.18"
+libm = "0.2.16"
+lz4_flex = "0.14.2"
+memchr = "2"
+openssl = "0.10"
+openssl-sys = "0.9"
+rayon-core = "1.13"
+regex = "1"
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "dfa-build"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sonic-rs = { version = "0.5", features = ["arbitrary_precision"] }
+skia-rs = { version = "0.6", default-features = false, features = ["std"] }
+skia-rs-codec = "0.6"
+skrifa = { version = "0.50", features = ["type1"] }
+socket2 = { version = "0.6", features = ["all"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-openssl = "0.6"
+tokio-util = "0.7"
+unicode-bidi = "0.3.18"
+unicode-general-category = "1"
+unjw-audio = { path = "../unjw-audio" }
+unjw-base64 = { path = "../unjw-base64" }
+unjw-host-abi = { path = "../unjw-host-abi" }
+unjw-image-color = { path = "../unjw-image-color" }
+unjw-host-registry = { path = "../unjw-host-registry" }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+unjw-kernels = { path = "../unjw-kernels" }
+unjw-native-access = { path = "../unjw-native-access", optional = true }
+unjw-remote-rmi = { path = "../unjw-remote-rmi", optional = true }
+unjw-swing = { path = "../unjw-swing", optional = true }
+url = "2.5"
+wasm-encoder = { version = "0.264", features = ["wasmparser"] }
+wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }
+wat = "1.264"
+wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
+wasmtime-wasi = { version = "52.0.1", default-features = false, features = ["p1", "p2"] }
+wasmtime-wasi-http = { version = "52.0.1", default-features = false, features = ["p2"] }
+wiggle = { version = "52.0.1", default-features = false }
+zeroize = "1"
+weezl = "0.1.12"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zlib-rs = { version = "=0.6.9", default-features = false, features = ["std", "__internal-api"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+nix = { version = "0.32", default-features = false, features = ["feature", "fs", "hostname", "resource", "signal"] }
+rustix = { version = "1.1", features = ["event", "fs", "net", "param", "process", "termios", "thread", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

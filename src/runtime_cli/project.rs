@@ -6,11 +6,11 @@ use hyper::{Request, body::Bytes};
 use std::time::Duration;
 use wasmtime_wasi_http::{Error, RequestOptions};
 
-pub(crate) fn fetch(url: &str) -> Result<Option<Vec<u8>>> {
+pub fn fetch(url: &str) -> Result<Option<Vec<u8>>> {
     transfer(Request::get(url).body(Vec::new())?)
 }
 
-pub(crate) fn transfer(request: Request<Vec<u8>>) -> Result<Option<Vec<u8>>> {
+pub fn transfer(request: Request<Vec<u8>>) -> Result<Option<Vec<u8>>> {
     ensure!(
         request.uri().scheme_str() == Some("https"),
         "expected an HTTPS Maven repository"
@@ -71,6 +71,6 @@ pub(crate) fn transfer(request: Request<Vec<u8>>) -> Result<Option<Vec<u8>>> {
     })
 }
 
-pub(crate) use super::aot_cache::project::{precompile, precompile_to_stderr};
+pub use super::aot_cache::project::{precompile, precompile_to_stderr};
 
-pub(crate) use super::archive::{ProcessorModel, compile_sources, document_sources, source_model};
+pub use super::archive::{ProcessorModel, compile_sources, document_sources, source_model};

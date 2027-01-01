@@ -477,6 +477,7 @@ locale_limit = int(options[1]) if options[:1] == ["--max-accept-languages"] else
 if standard_locales or locale_limit is not None:
     options = ["--locales"]
 async_access_probe = options in (["--async-access"], ["--legacy-async-access"])
+async_timeout_probe = options == ["--async-timeout"]
 async_io_handoff_probe = options == ["--async-io-handoff"]
 header_octets_probe = options in (["--header-octets"], ["--legacy-header-octets"])
 date_headers_probe = options in (["--date-headers"], ["--legacy-date-headers"])
@@ -651,6 +652,8 @@ if options == ["--parameters"]:
         "", "?item=one&item=two&z=last", "?item&z=a=b", "?z=none", "?item=a+b&z=%26",
     )]
 
+if async_timeout_probe:
+    cases = [("GET", "/timeout"), ("GET", "/timeout-dispatch")]
 if async_access_probe:
     cases = [("GET", "/begin/" + mode) for mode in ("valid", "invalid", "complete", "restart")]
 if async_io_handoff_probe:
@@ -661,11 +664,13 @@ if async_io_handoff_probe:
 
 def observe(port, method, path):
     result = request(port, method, path)
-    if not (async_access_probe or async_io_handoff_probe):
+    if not (async_access_probe or async_io_handoff_probe or async_timeout_probe):
         return result
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline:
         trace = request(port, "GET", "/trace")
+        if async_timeout_probe and b"complete:" in trace[6]:
+            return result[0], result[6], trace[0], trace[6].strip()
         if b"done:" in trace[6]:
             return result[0], result[6], trace[0], trace[6]
         if async_io_handoff_probe and trace[6].rstrip().endswith(b"done;"):
@@ -1294,6 +1299,13 @@ with (contextlib.nullcontext() if options == ["--mime-types"] else reference) as
         ]
         if expected != results:
             raise AssertionError((results, expected))
+    if async_timeout_probe:
+        markers = [
+            (200, b"timed out", 200, b"timeout:true;complete:/timeout:true:true;"),
+            (200, b"recovered", 200, b"timeout:true;ASYNC;complete:/timeout-dispatch:true:true;"),
+        ]
+        if expected != markers:
+            raise AssertionError((expected, markers))
     if async_access_probe:
         markers = (
             b"dispatch-return:closed:closed:false;done:closed:closed:true:true;",

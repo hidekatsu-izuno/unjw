@@ -55,7 +55,7 @@ fn value(descriptor: &str, bits: &str) -> Vec<u8> {
 pub fn generate() {
     let inputs = ["platform", "rest"].map(|kind| {
         let path = format!("src/runtime_data/{kind}-constants.tsv");
-        println!("cargo:rerun-if-changed={path}");
+        println!("cargo:rerun-if-changed={}", std::path::absolute(&path).unwrap().display());
         fs::read_to_string(path).expect("constant declarations")
     });
     let mut classes = BTreeMap::<&str, Vec<u8>>::new();

@@ -1,19 +1,16 @@
 #![deny(unsafe_op_in_unsafe_fn, unused_unsafe)]
+//! Public compiler API and the optional native launcher.
 
-//! Java archive input and WebAssembly GC compilation.
+#[cfg(not(test))]
+pub use unjw_core::*;
 
+// Preserve the existing cargo test --lib entry point for private compiler tests.
+#[cfg(test)]
 pub mod java;
+#[cfg(test)]
 pub mod wasm;
-
-#[cfg(feature = "swing")]
+#[cfg(all(test, feature = "swing"))]
 pub use unjw_swing as swing;
 
-// Build the host once as an rlib. Each native application only recompiles
-// the launcher and selects its own subset of the host at link time.
 #[cfg(all(feature = "native-runtime", not(feature = "compiler")))]
-extern crate self as unjw;
-#[cfg(all(feature = "native-runtime", not(feature = "compiler")))]
-#[allow(dead_code, unused_imports)]
-mod runtime_cli;
-#[cfg(all(feature = "native-runtime", not(feature = "compiler")))]
-pub use runtime_cli::native::Application;
+pub use unjw_host_runtime::Application;

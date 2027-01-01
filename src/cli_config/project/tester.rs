@@ -471,7 +471,7 @@ fn execute(
         final_args.extend(effective_launcher_args);
     }
 
-    crate::runtime_cli::run_with_launch_path(final_args.into_iter(), Some(&test_jar_abs))
+    crate::run_with_launch_path(final_args.into_iter(), Some(&test_jar_abs))
         .map_err(anyhow::Error::msg)
 }
 

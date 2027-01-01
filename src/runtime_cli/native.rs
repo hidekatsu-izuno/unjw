@@ -13,7 +13,7 @@ mod build;
 #[cfg(feature = "compiler")]
 mod locales;
 #[cfg(feature = "compiler")]
-pub(crate) use build::build;
+pub use build::build;
 #[cfg(not(feature = "compiler"))]
 pub(super) mod launch;
 #[cfg(not(feature = "compiler"))]

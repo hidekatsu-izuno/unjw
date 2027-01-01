@@ -32,7 +32,7 @@ pub(super) fn inventory(release: i32, breaks: bool) -> Option<&'static str> {
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn embed_locales(
+pub fn embed_locales(
     wasm: &mut Vec<u8>,
     version: unjw::java::JavaVersion,
     selection: &LocaleSelection,

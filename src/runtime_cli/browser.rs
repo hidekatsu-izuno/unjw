@@ -31,7 +31,7 @@ use tokio::{
 };
 use wasmtime::{Caller, Linker};
 
-pub(crate) fn selector(option: &str) -> Option<&'static str> {
+pub fn selector(option: &str) -> Option<&'static str> {
     match option.split('=').next()? {
         "--applet-class" => Some("applet"),
         "--main-class" => Some("main"),
@@ -39,7 +39,7 @@ pub(crate) fn selector(option: &str) -> Option<&'static str> {
     }
 }
 
-pub(crate) fn parse(option: &str) -> Result<String, String> {
+pub fn parse(option: &str) -> Result<String, String> {
     let kind = selector(option).unwrap();
     let Some((flag, class)) = option.split_once('=') else {
         return Err(format!("{option} requires =CLASS"));

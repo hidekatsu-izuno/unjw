@@ -7,63 +7,78 @@ use wasmtime_wasi::{I32Exit, p1};
 
 pub(in crate::runtime_cli) type System = fn(&mut Linker<Host>, bool) -> Result<()>;
 
-pub(in crate::runtime_cli) const SYSTEM_GROUPS: &[System] = &[
-    wasi_and_aliases,
-    unix_query,
-    container,
-    |linker, _| {
+macro_rules! system_groups {
+    ($($name:ident => $register:expr,)+) => {
+        $(
+            #[inline(never)]
+            fn $name(linker: &mut Linker<Host>, exit: bool) -> Result<()> {
+                let bind: System = $register;
+                bind(linker, exit)
+            }
+        )+
+        pub(in crate::runtime_cli) const SYSTEM_GROUPS: &[System] = &[$($name),+];
+        #[cfg(feature = "compiler")]
+        pub(in crate::runtime_cli) const SYSTEM_NAMES: &[&str] = &[$(stringify!($name)),+];
+    };
+}
+
+system_groups! {
+    system_group_wasi => wasi_and_aliases,
+    system_group_unix_query => unix_query,
+    system_group_container => container,
+    system_group_heap => |linker, _| {
         heap::link_core(linker)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_finalization => |linker, _| {
         finalization::link(linker, |host| &mut host.archive.finalizers)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_network => |linker, _| {
         network::link_core(linker, |host| &mut host.network)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_proxies => |linker, _| {
         network::link_core_proxies(linker, |host| (&mut host.network, &mut host.wasi))?;
         Ok(())
     },
-    |linker, _| {
+    system_group_datagrams => |linker, _| {
         crate::runtime_cli::datagrams::link_core(linker, |host| {
             (&mut host.datagrams, &mut host.native_memory)
         })?;
         Ok(())
     },
-    |linker, _| {
+    system_group_selector => |linker, _| {
         crate::runtime_cli::datagrams::selector::link_core(linker, |host| {
             (&mut host.datagrams, &mut host.native_memory)
         })?;
         Ok(())
     },
-    |linker, _| {
+    system_group_pipe => |linker, _| {
         crate::runtime_cli::datagrams::pipe::link_core(linker, |host| &mut host.datagrams)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_inherited => |linker, _| {
         crate::runtime_cli::datagrams::inherited::link_core(linker, |host| &mut host.datagrams)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_tcp => |linker, _| {
         crate::runtime_cli::datagrams::tcp::link_core(linker, |host| &mut host.datagrams)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_options => |linker, _| {
         crate::runtime_cli::datagrams::options::link_core(linker, |host| &mut host.datagrams)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_native_tcp => |linker, _| {
         crate::runtime_cli::datagrams::native_tcp::link_core(linker, |host| &mut host.datagrams)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_multicast => |linker, _| {
         crate::runtime_cli::datagrams::multicast::link_core(linker, |host| &mut host.datagrams)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_unix_domain => |linker, _| {
         crate::runtime_cli::datagrams::unix_domain::link_core(linker, |host| {
             (
                 &mut host.datagrams,
@@ -73,45 +88,45 @@ pub(in crate::runtime_cli) const SYSTEM_GROUPS: &[System] = &[
         })?;
         Ok(())
     },
-    |linker, _| {
+    system_group_poll => |linker, _| {
         crate::runtime_cli::datagrams::selector::link_poll_core(linker, |host| {
             (&mut host.datagrams, &mut host.native_memory)
         })?;
         Ok(())
     },
-    |linker, _| {
+    system_group_timezone => |linker, _| {
         timezone::link_core(linker, |host| (&mut host.timezone, &mut host.wasi))?;
         Ok(())
     },
-    |linker, _| {
+    system_group_memory => |linker, _| {
         native_memory::link_core(linker, |host| &mut host.native_memory)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_channel => |linker, _| {
         crate::runtime_cli::file_channel::link_core(linker, |host| &host.native_memory)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_checksum => |linker, _| {
         checksum::link_core(linker, |host| &host.native_memory)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_zip => |linker, _| {
         zip_stream::link_core(linker, |host| (&host.zip_streams, &host.native_memory))?;
         Ok(())
     },
-    |linker, _| {
+    system_group_terminal => |linker, _| {
         terminal_echo::link_core(linker, |host| &mut host.terminal_echo)?;
         Ok(())
     },
-    |linker, _| {
+    system_group_signals => |linker, _| {
         signals::link_core(linker, |host| &mut host.archive.signals)?;
         Ok(())
     },
-    register_native_memory_files,
-    register_file_locks_files,
-    register_direct_files,
-    register_file_copy_files,
-];
+    system_group_mapped_files => register_native_memory_files,
+    system_group_locks => register_file_locks_files,
+    system_group_direct_files => register_direct_files,
+    system_group_copy_files => register_file_copy_files,
+}
 
 fn wasi_and_aliases(linker: &mut Linker<Host>, process_exit: bool) -> Result<()> {
     p1::add_to_linker_sync(linker, |host: &mut Host| &mut host.wasi)?;

@@ -875,13 +875,13 @@ fn tool_runtime() -> anyhow::Result<Runtime> {
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn compile_sources(args: &[String], processed: bool) -> anyhow::Result<()> {
+pub fn compile_sources(args: &[String], processed: bool) -> anyhow::Result<()> {
     run(&tool_runtime()?, JavaVersion::Java25, args, processed)
         .map_err(|e| anyhow::anyhow!("{}", e.message))
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn source_model(
+pub fn source_model(
     args: &[String],
     processor_path: &std::ffi::OsStr,
 ) -> anyhow::Result<ProcessorModel> {
@@ -893,7 +893,7 @@ pub(crate) fn source_model(
 /// Collect trusted input paths during the compiler's own resolution pass.
 /// Only the numeric indices and logical names are exposed to the guest.
 #[derive(Default)]
-pub(crate) struct ProcessorModel {
+pub struct ProcessorModel {
     pub declarations: String,
     pub files: Vec<String>,
     pub index: String,
@@ -914,7 +914,7 @@ impl ProcessorModel {
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn document_sources(args: &[String]) -> anyhow::Result<()> {
+pub fn document_sources(args: &[String]) -> anyhow::Result<()> {
     documentation::generate(&tool_runtime()?, JavaVersion::Java25, args, Vec::new())
         .map_err(anyhow::Error::msg)
 }

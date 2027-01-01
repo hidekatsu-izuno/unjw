@@ -2,22 +2,22 @@ use anyhow::Result;
 use std::path::Path;
 
 #[cfg(not(target_os = "linux"))]
-pub(crate) fn precompile(_: &Path, _: Option<&Path>) -> Result<()> {
+pub fn precompile(_: &Path, _: Option<&Path>) -> Result<()> {
     anyhow::bail!("persistent AOT cache is available on Linux only")
 }
 
 #[cfg(not(target_os = "linux"))]
-pub(crate) fn precompile_to_stderr(_: &Path, _: Option<&Path>) -> Result<()> {
+pub fn precompile_to_stderr(_: &Path, _: Option<&Path>) -> Result<()> {
     anyhow::bail!("persistent AOT cache is available on Linux only")
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) fn precompile(path: &Path, directory: Option<&Path>) -> Result<()> {
+pub fn precompile(path: &Path, directory: Option<&Path>) -> Result<()> {
     precompile_inner(path, directory, false)
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) fn precompile_to_stderr(path: &Path, directory: Option<&Path>) -> Result<()> {
+pub fn precompile_to_stderr(path: &Path, directory: Option<&Path>) -> Result<()> {
     precompile_inner(path, directory, true)
 }
 

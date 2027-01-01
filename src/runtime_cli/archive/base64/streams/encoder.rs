@@ -8,7 +8,8 @@ use super::{
     GuestArray, GuestObject, Outcome, Reply, array, bounds, number, require_callback, set_number,
     source, valid_range,
 };
-use crate::runtime_cli::{archive::base64::codec, http_io::GuestBytes};
+use unjw_base64 as codec;
+use unjw_host_wasmtime::GuestBytes;
 
 struct Encoder {
     url: bool,

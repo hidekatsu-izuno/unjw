@@ -103,7 +103,7 @@ pub(super) fn generate() {
                 continue;
             }
             let path = format!("src/runtime_data/{stem}-{release}.bin");
-            println!("cargo:rerun-if-changed={path}");
+            println!("cargo:rerun-if-changed={}", std::path::absolute(&path).unwrap().display());
             let (machine, root, checksum) =
                 decode(&fs::read(path).expect("break rules"), &mut index);
             let id = machines
