@@ -5,9 +5,9 @@ pub(super) use attributes::{allocate, invoke};
 pub(in crate::wasm::bytecode) mod contexts;
 mod created;
 mod injection_point;
+mod injection_target;
 mod lookup;
 mod matching;
-mod target;
 use super::*;
 use crate::wasm::bytecode::servlet::deployment::injection;
 
@@ -182,10 +182,10 @@ pub(super) fn emit<R: Read + Seek>(
             return created::emit(name, descriptor, id, l, c);
         }
         (CdiManager, "getProducerFactory") | (MemberFactory | MemberProducer, _) => {
-            return target::producer::emit(name, descriptor, id, l, c);
+            return injection_target::producer::emit(name, descriptor, id, l, c);
         }
         (CdiManager, "getInjectionTargetFactory") | (TargetFactory | TargetView, _) => {
-            return target::emit(name, id, l, c);
+            return injection_target::emit(name, id, l, c);
         }
         (CdiManager, "createBeanAttributes") => {
             return attributes::create(descriptor.contains("AnnotatedMember;"), id, l, c);
