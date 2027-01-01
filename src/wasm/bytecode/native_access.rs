@@ -190,7 +190,8 @@ pub(super) fn jni<R: Read + Seek>(
         return Ok(None);
     };
     let is_static = access & STATIC != 0;
-    let token = types.len() as u32 + u32::from(!is_static);
+    let argument_count = types.len() as u32;
+    let token = argument_count + u32::from(!is_static);
     // Only a successful binding requires native access. A missed lookup must
     // still report UnsatisfiedLinkError even in --illegal-native-access=deny.
     let owner = l.classes.load(class)?;
@@ -220,7 +221,7 @@ pub(super) fn jni<R: Read + Seek>(
     c.extend([
         ArrayNewFixed {
             array_type_index: l.classes.load("[J")?,
-            array_size: params.len() as u32,
+            array_size: argument_count,
         },
         I32Const(l.classes.target_release() as i32),
         I32Const(i32::from(is_static)),

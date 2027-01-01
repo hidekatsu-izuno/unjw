@@ -883,6 +883,48 @@ fn discovery_module(engine: &Engine, bytes: &[u8]) -> anyhow::Result<Module> {
     }
 }
 
+fn discovery_linker(module: &Module) -> wasmtime::Result<Linker<Discovery>> {
+    use unjw_host_abi::Import;
+    let mut linker = Linker::new(module.engine());
+    for import in module.imports() {
+        if matches!(
+            import.name(),
+            "intern-primitive-class" | "intern-builtin-class"
+        ) {
+            // Discovery runs in a single module. Its mirror globals already
+            // provide identity, with no other modules to intern against.
+            linker.func_wrap(
+                import.module(),
+                import.name(),
+                |mirror: Rooted<wasmtime::StructRef>| mirror,
+            )?;
+        } else if import.name() == Import::CdiScannedAdd.name() {
+            linker.func_wrap(import.module(), import.name(), add)?;
+        } else if import.name() == Import::CdiMetaRegister.name() {
+            linker.func_wrap(import.module(), import.name(), register_meta)?;
+        } else if import.name() == Import::CdiMetaAdd.name() {
+            linker.func_wrap(import.module(), import.name(), add_meta)?;
+        } else if import.name() == Import::CdiEnhanceNext.name() {
+            linker.func_wrap(import.module(), import.name(), enhance_next)?;
+        } else if import.name() == Import::CdiSynthetic.name() {
+            linker.func_wrap(import.module(), import.name(), synthetic)?;
+        } else if import.name() == Import::CdiSyntheticWide.name() {
+            linker.func_wrap(import.module(), import.name(), synthetic_wide)?;
+        } else if import.name() == Import::CdiRegisterNext.name() {
+            linker.func_wrap(import.module(), import.name(), register_next)?;
+        } else if import.name() == Import::CdiTargetInfo.name() {
+            linker.func_wrap(import.module(), import.name(), target_info)?;
+        } else if import.name() == Import::CdiParameter.name() {
+            linker.func_wrap(import.module(), import.name(), parameter)?;
+        } else if import.name() == Import::CdiTargetName.name() {
+            linker.func_wrap(import.module(), import.name(), target_name)?;
+        } else if import.name() == Import::CdiMessage.name() {
+            linker.func_wrap(import.module(), import.name(), message)?;
+        }
+    }
+    Ok(linker)
+}
+
 pub(super) fn prepare(
     bytes: &[u8],
     targets: Vec<Vec<(Target, bool)>>,
@@ -935,43 +977,7 @@ pub(super) fn prepare(
     );
     store.limiter(|state| &mut state.limits);
     store.set_fuel(FUEL)?;
-    let mut linker = Linker::new(&engine);
-    for import in module.imports() {
-        if matches!(
-            import.name(),
-            "intern-primitive-class" | "intern-builtin-class"
-        ) {
-            // Discovery runs in a single module. Its mirror globals already
-            // provide identity, with no other modules to intern against.
-            linker.func_wrap(
-                import.module(),
-                import.name(),
-                |mirror: Rooted<wasmtime::StructRef>| mirror,
-            )?;
-        } else if import.name() == "cdi-scanned-add" {
-            linker.func_wrap(import.module(), import.name(), add)?;
-        } else if import.name() == "cdi-meta-register" {
-            linker.func_wrap(import.module(), import.name(), register_meta)?;
-        } else if import.name() == "cdi-meta-add" {
-            linker.func_wrap(import.module(), import.name(), add_meta)?;
-        } else if import.name() == "cdi-enhance-next" {
-            linker.func_wrap(import.module(), import.name(), enhance_next)?;
-        } else if import.name() == "cdi-synthetic" {
-            linker.func_wrap(import.module(), import.name(), synthetic)?;
-        } else if import.name() == "cdi-synthetic-wide" {
-            linker.func_wrap(import.module(), import.name(), synthetic_wide)?;
-        } else if import.name() == "cdi-register-next" {
-            linker.func_wrap(import.module(), import.name(), register_next)?;
-        } else if import.name() == "cdi-target-info" {
-            linker.func_wrap(import.module(), import.name(), target_info)?;
-        } else if import.name() == "cdi-parameter" {
-            linker.func_wrap(import.module(), import.name(), parameter)?;
-        } else if import.name() == "cdi-target-name" {
-            linker.func_wrap(import.module(), import.name(), target_name)?;
-        } else if import.name() == "cdi-message" {
-            linker.func_wrap(import.module(), import.name(), message)?;
-        }
-    }
+    let mut linker = discovery_linker(&module)?;
     linker.define_unknown_imports_as_traps(&module)?;
     let instance = linker.instantiate(&mut store, &module)?;
     let discover = instance.get_typed_func::<(), ()>(&mut store, "discover")?;
@@ -1080,6 +1086,29 @@ mod tests {
         BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection,
         ImportSection, Instruction as W, Module, RefType, StorageType, TypeSection, ValType,
     };
+
+    #[test]
+    fn discovery_host_abi() -> anyhow::Result<()> {
+        use unjw_host_abi::{Import, MODULE};
+        let mut types = TypeSection::new();
+        let mut imports = ImportSection::new();
+        for &import in Import::ALL {
+            if import.name().starts_with("cdi-") {
+                let (params, results) = import.signature();
+                imports.import(MODULE, import.name(), EntityType::Function(types.len()));
+                types.ty().function(params.iter().copied(), results.iter().copied());
+            }
+        }
+        let mut wasm = Module::new();
+        wasm.section(&types).section(&imports);
+        let mut config = wasmtime::Config::new();
+        config.wasm_gc(true);
+        let engine = wasmtime::Engine::new(&config)?;
+        let module = super::discovery_module(&engine, &wasm.finish())?;
+        // Check before the discovery VM installs trap stubs for unrelated imports.
+        super::discovery_linker(&module)?.instantiate_pre(&module)?;
+        Ok(())
+    }
 
     fn guest(body: &[W<'_>]) -> Vec<u8> {
         phased_guest(body, None)

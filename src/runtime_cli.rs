@@ -7,6 +7,8 @@ pub(crate) mod project;
 #[cfg(not(feature = "compiler"))]
 use native::launch as aot_cache;
 mod archive;
+#[cfg(all(test, feature = "compiler"))]
+mod host_abi_tests;
 mod locale_data;
 #[cfg(feature = "compiler")]
 pub(crate) use locale_data::embed_locales;

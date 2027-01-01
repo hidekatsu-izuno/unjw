@@ -27,9 +27,9 @@ test = false
 default = ["compiler"]
 compiler = ["wasmtime/cranelift"]
 native-runtime = []
-native-access = ["dep:unjw-native-access"]
-remote-rmi = ["dep:unjw-remote-rmi"]
-swing = ["dep:unjw-swing"]
+native-access = ["dep:unjw-native-access", "unjw-host-abi/native-access"]
+remote-rmi = ["dep:unjw-remote-rmi", "unjw-host-abi/remote-rmi"]
+swing = ["dep:unjw-swing", "unjw-host-abi/swing"]
 trace-imports = ["wasmtime/call-hook"]
 
 # A development CLI also compiles application Wasm at startup.
@@ -129,6 +129,7 @@ tokio-openssl = "0.6"
 tokio-util = "0.7"
 unicode-bidi = "0.3.18"
 unicode-general-category = "1"
+unjw-host-abi = { path = "crates/unjw-host-abi" }
 unjw-kernels = { path = "crates/unjw-kernels" }
 unjw-native-access = { path = "crates/unjw-native-access", optional = true }
 unjw-remote-rmi = { path = "crates/unjw-remote-rmi", optional = true }

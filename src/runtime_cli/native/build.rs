@@ -371,6 +371,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn host_abi_tests_archived_command() -> Result<()> {
+        let bytes = include_bytes!("../../../tests/fixtures/host-abi/ArchiveV1.wasm");
+        let (_, flags, entries) = metadata(bytes)?;
+        assert!(entries.command);
+        let engine = super::super::super::archive_engine(flags.scheduler, flags.traces)?;
+        let module = Module::from_binary(&engine, bytes)?;
+        assert!(module.imports().any(|i| {
+            i.module() == MODULE && i.name() == "text-decode-known-legacy-utf16"
+        }));
+        select(&module, false, bytes, flags.process_exit)?;
+        Ok(())
+    }
+
+    #[test]
     fn native_metadata_preserves_engine_requirements() {
         use unjw::wasm::{self, archive_runtime as abi};
         let mut module = wasm_encoder::Module::new();

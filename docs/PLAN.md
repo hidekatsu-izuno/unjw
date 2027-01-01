@@ -9522,11 +9522,13 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 この三つを[共通の登録表](../src/runtime_cli/archive/services.rs)で結び付ける。各グループに、提供する import の識別子、前提となるグループ、実装 crate を呼び出す登録関数を記述する。名前と型は ABI 定義を参照し、別名を含む提供一覧が実際の登録内容と一致することをテストする。
 
-### 長期互換性を保つ Wasm ABI（設計案）
+### 長期互換性を保つ Wasm ABI
 
-1. [既存の Import 定義](../src/wasm/archive_runtime.rs)から、名前・別名・引数型・戻り値型を定める部分を共通の `crates/unjw-host-abi`（仮称）に切り出す。Wasm 生成側とホスト登録側が共に参照できるよう、コンパイラー本体や Wasmtime には依存させない。生成した import と実際に登録した関数の型を照合し、定義と実装のずれを検出する。
-2. 型だけでは表せない規約も記録する。配列の要素型・範囲・書き戻し、文字列の符号化、null の意味、GC 参照の保持期間、リニアメモリの所有者と解放責任、Java 例外・エラー値・trap の使い分けを共通規約と関数別の差分に分ける。対象はまず `unjw:archive-runtime` の core Wasm import とし、WASI や Component の公開 I/F はそれぞれの規約に従う。
-3. 現行の版番号を含まない名前を初版として記録する。互換な追加は新しい関数名で行い、既存名の型や意味を変える場合は新しい版のモジュール名を使う。旧名は変換アダプターで従来の動作を保ち、旧名だけを使う Wasm からも必要な実装を選べるようにする。未対応の版・関数・型は実行前に該当 import と不一致の内容を示す。
+1. **57-1 初版を記録する。** [初版の一覧](../crates/unjw-host-abi/archive-v1.txt)と[変更前の Wasm](../tests/fixtures/host-abi/ArchiveV1.wasm)を保存し、[互換性方針と検証手順](HOST-ABI.md)を定めた。対象は `unjw:archive-runtime` の core Wasm import。WASI や Component は各規約に従う。
+2. **57-2 定義を共有する。** [unjw-host-abi](../crates/unjw-host-abi/src/lib.rs) にモジュール名、関数名、別名、対象 Java リリースによる名前選択、引数型、戻り値型を集約した。依存は wasm-encoder のみ。[従来の参照先](../src/wasm/archive_runtime.rs) からも再公開する。
+3. **57-3 登録と照合する。** [CLI の登録](../src/runtime_cli/host_abi_tests.rs)と[CDI 検出用 VM](../src/wasm/bytecode/link/discovery_vm.rs)をそれぞれ検査し、[native 変換](../src/runtime_cli/native/build.rs)では旧 Wasm が使う別名の選択と型検証を試す。[比較スクリプト](../tests/check-host-abi.sh)では旧 Wasm と新規生成分の出力と終了コードを比較する。
+
+今後は機能の移行ごとに、型で表せない配列や文字列、参照の寿命、メモリの所有権、失敗時の動作を記録する。互換性を壊す変更が必要になった時点で新しいモジュール名と旧版用アダプターを導入する。
 
 ### 依存関係を整理して native に必要な実装だけを残す（設計案）
 
@@ -9542,6 +9544,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ### 実装済みの範囲と測定結果
 
+- **57-1〜57-3**　初版の定義は標準 1,727 件、追加機能 305 件、固定の別名 11 件。標準構成と `swing,native-access,remote-rmi` を有効にした構成で一覧とホスト登録の照合、未知の版・関数と型不一致の診断、旧 Wasm の native 登録選択を確認した。CDI の 11 件は検出用 VM で別途検証した。Java 8 向けの旧 Wasm と新規生成分は標準構成の CLI・native ともに出力と終了コード 0・37 が一致した。
 - [共通の登録表](../src/runtime_cli/archive/services.rs)で既存のサービスに加え、基本機能を 18 組、管理を 13 組、画像 I/O を 11 組、正規表現を 9 組、構造化データを 14 組に分けた。[システム機能](../src/runtime_cli/core_host/system.rs)は 28 組に分け、WASI とファイル記述子の上書き、終了コード処理は登録順を保つため同じ組に置く。
 - [native 変換](../src/runtime_cli/native/build.rs)は各組が実際に登録する名前と import を照合し、別名も拾う。標準入力と継承ソケットは WASI の直接参照がなくてもシステム用の実行環境を使う。選択した関数と型の検証、実行時の登録は同じ処理を使う。
 - 重複していたスレッド CPU 計測と正規表現 DFA の import 走査を統合し、補助関数ごとの型の再検索を省いた。XML 読み込み・スキーマ検証の入力バッファーの取り出しを共通化した。組み込みクラスの静的フィールド、反射、プロキシなどの呼び出しコード生成を [link.rs のサブモジュール](../src/wasm/bytecode/link/builtin_entries.rs)に集約した。

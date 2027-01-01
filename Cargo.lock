@@ -2643,6 +2643,7 @@ dependencies = [
  "tokio-util",
  "unicode-bidi",
  "unicode-general-category",
+ "unjw-host-abi",
  "unjw-kernels",
  "unjw-native-access",
  "unjw-remote-rmi",
@@ -2663,6 +2664,13 @@ dependencies = [
  "zeroize",
  "zip",
  "zlib-rs",
+]
+
+[[package]]
+name = "unjw-host-abi"
+version = "0.1.0"
+dependencies = [
+ "wasm-encoder",
 ]
 
 [[package]]

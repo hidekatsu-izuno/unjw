@@ -18404,22 +18404,9 @@ fn emit_with_archive<R: Read + Seek>(
             Definition::Import(import) => {
                 let (params, result) = import.signature();
                 let type_index = types.intern(params.iter().copied(), result.iter().copied());
-                let step_name;
                 imports.import(
                     archive_runtime::MODULE,
-                    if matches!(import, Import::ArrayListStep | Import::CharacterLoop) {
-                        step_name =
-                            format!("{}/{}", import.name(), linker.classes.target_release());
-                        &step_name
-                    } else if linker.classes.target_release() == 8
-                        && let Some(name) = import.java8_decode_name()
-                    {
-                        name
-                    } else if linker.classes.target_release() <= 11 {
-                        import.legacy_utf16_name().unwrap_or_else(|| import.name())
-                    } else {
-                        import.name()
-                    },
+                    &import.name_for_release(linker.classes.target_release()),
                     EntityType::Function(type_index),
                 );
                 if let Some(dependencies) = &mut dependencies {

@@ -1,0 +1,13 @@
+[package]
+name = "unjw-host-abi"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+
+[features]
+native-access = []
+remote-rmi = []
+swing = []
+
+[dependencies]
+wasm-encoder = { version = "0.264", default-features = false }
