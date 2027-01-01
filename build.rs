@@ -9,6 +9,13 @@ mod data_index;
 mod index;
 
 fn main() {
+    // The MSVC default (1 MiB) overflows during Java-to-Wasm conversion.
+    // Reserve virtual space only. Keep the default stack commit size.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+    {
+        println!("cargo:rustc-link-arg-bin=unjw=/STACK:8388608");
+    }
     for codec in encoding_rs::java::double_byte::CODECS.iter() {
         codec.verify();
     }

@@ -17,6 +17,7 @@ use crate::wasm::archive_runtime::{
 };
 
 use super::contention::Event;
+use crate::wasm::NATIVE_CONTINUATIONS;
 use super::*;
 use crate::wasm::bytecode::{Signature, classes::OBJECT, exceptions, monitor};
 
@@ -177,7 +178,13 @@ impl Operation {
 
 pub(in crate::wasm::bytecode) fn emit_types(types: &mut TypeSection, first: u32) {
     types.ty().function([], []);
-    types.ty().cont(&ContType(first));
+    if NATIVE_CONTINUATIONS {
+        types.ty().cont(&ContType(first));
+    } else {
+        // A queued entry is a typed () -> () function until its first call.
+        // Keep the same three type slots for relocation and shared images.
+        types.ty().function([], []);
+    }
     types.ty().struct_([
         FieldType {
             element_type: StorageType::Val(PAYLOAD),
@@ -231,6 +238,13 @@ pub(in crate::wasm::bytecode) fn relocate(instruction: W<'static>, base: u32) ->
             struct_type_index: ty(struct_type_index, base),
             field_index,
         },
+        // Without a saved stack the entry runs to completion. Blocking calls
+        // recursively service the queue through CallbackWait, as for host calls.
+        W::ContNew(CONT) if !NATIVE_CONTINUATIONS => W::Nop,
+        W::Resume {
+            cont_type_index: CONT,
+            ..
+        } if !NATIVE_CONTINUATIONS => W::CallRef(base + 1),
         W::ContNew(index) => W::ContNew(ty(index, base)),
         W::Resume {
             cont_type_index,
@@ -411,7 +425,10 @@ fn tick<R: Read + Seek>(globals: Globals, linker: &mut Linker<R>) -> Body {
 }
 
 pub(in crate::wasm::bytecode) fn pause<R: Read + Seek>(linker: &mut Linker<R>) -> W<'static> {
-    if linker.classes.shared_builtin_state() || linker.servlet_deployment().is_some() {
+    if !NATIVE_CONTINUATIONS
+        || linker.classes.shared_builtin_state()
+        || linker.servlet_deployment().is_some()
+    {
         W::Call(linker.thread_op(Operation::CallbackWait))
     } else {
         W::Suspend(PAUSE)
@@ -430,6 +447,7 @@ fn drive<R: Read + Seek>(
     // A callback has a live host frame. Keep its place in the queue with
     // a null continuation, and return to Rust when that entry becomes ready.
     let waiter = 9;
+    let previous_flag = 10;
     let callback_flag = callback.then(|| linker.thread_callback_flag());
     // A blocking callback can drive the application queue from a different
     // Wasm image, even if that image never queries ThreadMXBean itself.
@@ -448,13 +466,19 @@ fn drive<R: Read + Seek>(
     };
     let mut code = Vec::new();
     if let Some(flag) = callback_flag {
+        if NATIVE_CONTINUATIONS {
+            code.extend([
+                W::GlobalGet(flag),
+                W::I32Eqz,
+                W::If(BlockType::Empty),
+                W::Suspend(PAUSE),
+                W::Return,
+                W::End,
+            ]);
+        } else {
+            code.extend([W::GlobalGet(flag), W::LocalSet(previous_flag)]);
+        }
         code.extend([
-            W::GlobalGet(flag),
-            W::I32Eqz,
-            W::If(BlockType::Empty),
-            W::Suspend(PAUSE),
-            W::Return,
-            W::End,
             W::I32Const(0),
             W::GlobalSet(flag),
             W::GlobalGet(globals.current),
@@ -747,7 +771,11 @@ fn drive<R: Read + Seek>(
             W::LocalGet(waiter),
             W::RefEq,
             W::If(BlockType::Empty),
-            W::I32Const(1),
+            if NATIVE_CONTINUATIONS {
+                W::I32Const(1)
+            } else {
+                W::LocalGet(previous_flag)
+            },
             W::GlobalSet(flag),
             W::Return,
             W::End,
@@ -898,7 +926,8 @@ fn drive<R: Read + Seek>(
             ValType::I32,
         ]
         .into_iter()
-        .chain(callback.then_some(PAYLOAD)),
+        .chain(callback.then_some(PAYLOAD))
+        .chain((callback && !NATIVE_CONTINUATIONS).then_some(ValType::I32)),
         code,
     )
 }

@@ -362,23 +362,28 @@ pub(in crate::wasm::bytecode) fn exit(
             W::I32Const(REQUESTED),
             W::GlobalSet(globals.phase),
             W::End,
-            W::GlobalGet(current),
-            W::RefIsNull,
-            W::If(BlockType::Empty),
-            W::Call(drive),
         ];
+        // Without continuations, enter shutdown directly even from a worker.
+        if crate::wasm::NATIVE_CONTINUATIONS {
+            code.extend([W::GlobalGet(current), W::RefIsNull, W::If(BlockType::Empty)]);
+        }
+        code.push(W::Call(drive));
         code.extend(delete.map(W::Call));
         code.extend([
             W::GlobalGet(globals.status),
             W::Call(host_exit),
             W::Unreachable,
-            W::End,
-            W::I32Const(1),
-            W::GlobalSet(globals.exit_pause),
-            W::Suspend(scheduler::PAUSE),
-            W::Unreachable,
-            W::End,
         ]);
+        if crate::wasm::NATIVE_CONTINUATIONS {
+            code.extend([
+                W::End,
+                W::I32Const(1),
+                W::GlobalSet(globals.exit_pause),
+                W::Suspend(scheduler::PAUSE),
+                W::Unreachable,
+            ]);
+        }
+        code.push(W::End);
         code
     } else {
         let mut code = Vec::new();

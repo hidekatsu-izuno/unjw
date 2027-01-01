@@ -84,6 +84,15 @@ jobs:
       - name: WatchService modifiers, latency and transient changes (native JDK 25)
         if: "!cancelled() && steps.cli.outcome == 'success'"
         run: $RUNNER_PREFIX python tests/compare-native-watch.py
+      - name: Java worker startup, timed wait and join
+        if: "!cancelled() && steps.cli.outcome == 'success'"
+        timeout-minutes: 3
+        run: |
+          mkdir scheduler-probe
+          $RUNNER_PREFIX javac --release 8 -Xlint:-options -d scheduler-probe tests/fixtures/NativeSchedulerProbe.java
+          $RUNNER_PREFIX jar cfe scheduler-probe.jar NativeSchedulerProbe -C scheduler-probe .
+          $RUNNER_PREFIX target/debug/unjw run --java-version 25 scheduler-probe.jar | tee scheduler.log
+          grep -F 'PASS NativeSchedulerProbe' scheduler.log
       - name: Build native Rust tests
         id: tests
         if: "!cancelled() && steps.cli.outcome == 'success'"

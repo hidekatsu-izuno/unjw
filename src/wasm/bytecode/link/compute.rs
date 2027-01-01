@@ -26,7 +26,11 @@ pub(super) struct State {
 
 impl<R: Read + Seek> Linker<R> {
     pub(in crate::wasm::bytecode) fn compute_guard(&mut self) -> Option<Vec<W<'static>>> {
-        if self.servlet.is_none() || self.discovery_image || crate::wasm::split::enabled() {
+        if !crate::wasm::NATIVE_CONTINUATIONS
+            || self.servlet.is_none()
+            || self.discovery_image
+            || crate::wasm::split::enabled()
+        {
             return None;
         }
         if self.compute.is_none() {

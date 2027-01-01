@@ -61,6 +61,13 @@ pub const LAUNCH_COMMAND_ENV: &str = "UNJW_LAUNCH_COMMAND";
 pub const LAUNCH_VM_ARGUMENTS_ENV: &str = "UNJW_LAUNCH_VM_ARGUMENTS";
 pub const BUNDLED_OTEL_MARKER: &str = "unjw.otel-api-v1";
 const LAUNCH_PROPERTIES_MARKER: &str = "unjw.vm-launch-properties";
+/// Matches the stack-switching backends enabled by the bundled Wasmtime.
+/// Other targets drive the queue from nested calls on the current stack.
+pub const NATIVE_CONTINUATIONS: bool = cfg!(all(
+    target_arch = "x86_64",
+    any(target_os = "linux", target_os = "macos")
+));
+
 pub const THREAD_SCHEDULER_MARKER: &str = "unjw.thread-scheduler";
 
 /// An error while inspecting or composing a WebAssembly artifact.

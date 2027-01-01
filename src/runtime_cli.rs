@@ -754,7 +754,7 @@ fn archive_engine(scheduler: bool, java_traces: bool) -> anyhow::Result<wasmtime
     // short-lived / low-allocation apps unaffected via OS demand paging.
     config.collector(wasmtime::Collector::Copying);
     config.gc_heap_initial_size(32 * 1024 * 1024);
-    if scheduler {
+    if scheduler && unjw::wasm::NATIVE_CONTINUATIONS {
         config.wasm_stack_switching(true);
     }
     if java_traces {
