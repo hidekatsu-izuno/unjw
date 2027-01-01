@@ -421,6 +421,31 @@ impl Writer<'_> {
 
     fn instruction(&mut self, position: usize, instruction: W<'static>) {
         self.mark(position);
+        // All String factories (including constructors that initialize an
+        // existing object) publish a compact payload. Older char[] consumers
+        // get a transient wide view, never a second retained backing store.
+        let mut instruction = instruction;
+        let mut widen = None;
+        if let Some(storage) = self.identity.strings {
+            match &mut instruction {
+                W::StructNew(ty)
+                | W::StructSet {
+                    struct_type_index: ty,
+                    field_index: 0,
+                } if *ty == storage.string => {
+                    self.function.instruction(&W::Call(storage.pack));
+                }
+                W::StructGet {
+                    struct_type_index,
+                    field_index,
+                } if *struct_type_index == storage.string => match *field_index {
+                    super::compact_strings::RAW => *field_index = 0,
+                    0 => widen = Some(storage.widen()),
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
         let local_mirror_index = self
             .emission
             .local_mirror_index
@@ -506,6 +531,9 @@ impl Writer<'_> {
             instruction
         };
         self.function.instruction(&instruction);
+        if let Some(helper) = widen {
+            self.function.instruction(&W::Call(helper));
+        }
         if let Some(lookup) = local_mirror_index {
             self.function
                 .instruction(&W::Call(self.emission.targets[lookup as usize].direct()));

@@ -34,16 +34,29 @@ pub(super) fn generate(root: &Path, output: &Path, set: &LocaleSelection) -> Res
     } else {
         fs::write(output.join(thai), [])?;
     }
+    let collator = fs::read(source.join("collator.zip"))?;
+    fs::write(
+        output.join("collator.zip"),
+        unjw::java::collation::select_profiles(&collator, set)?,
+    )?;
+    for file in [
+        "locale-display.bin",
+        "locale-qualifiers.bin",
+        "locale-qualifiers-tz.bin",
+    ] {
+        let data = fs::read(source.join(file))?;
+        fs::write(
+            output.join(file),
+            super::super::archive::locale::packed::selected(&data, set),
+        )?;
+    }
     let mut calendars = Vec::new();
     for file in [
-        "locale-display.zip",
-        "locale-qualifiers.zip",
         "calendar-names.zip",
         "currency.zip",
         "util-descriptions.zip",
         "date-format.zip",
         "runtime-tables.zip",
-        "collator.zip",
     ] {
         let mut zip = ZipArchive::new(Cursor::new(fs::read(source.join(file))?))?;
         let mut out = ZipWriter::new(fs::File::create(output.join(file))?);
@@ -52,13 +65,6 @@ pub(super) fn generate(root: &Path, output: &Path, set: &LocaleSelection) -> Res
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;
             let name = entry.name()?.into_owned();
-            if name == "collator" {
-                let mut bytes = Vec::new();
-                entry.read_to_end(&mut bytes)?;
-                out.start_file(name, options)?;
-                out.write_all(&unjw::java::collation::select_profiles(&bytes, set)?)?;
-                continue;
-            }
             let mut text = String::new();
             entry.read_to_string(&mut text)?;
             if let Some(prefix) = name.strip_suffix("releases.tsv") {
@@ -117,12 +123,19 @@ mod tests {
             zip.by_name(member)?.read_to_string(&mut text)?;
             Ok(text)
         };
+        for file in [
+            "locale-display.bin",
+            "locale-qualifiers.bin",
+            "locale-qualifiers-tz.bin",
+        ] {
+            let data = fs::read(dir.join(file))?;
+            let tags = crate::runtime_cli::archive::locale::packed::tags(&data);
+            assert!(tags.find("ja|||").is_some());
+            assert!(tags.find("|||").is_some());
+            assert!(tags.find("fr|||").is_none());
+        }
         for release in JavaVersion::ALL {
             let n = release.release();
-            let data = read("locale-display.zip", &format!("{n}.tsv"))?;
-            assert!(data.contains("@\tja|||\t"));
-            assert!(data.contains("@\t|||\t"));
-            assert!(!data.contains("@\tfr|||\t"));
             let dates = read("date-format.zip", &format!("date-format-{n}.tsv"))?;
             assert!(
                 dates

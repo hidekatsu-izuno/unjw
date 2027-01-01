@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use unjw::wasm::archive_runtime::{self as abi, Import, cookie::*};
 use wasmtime::{Caller, Linker, Result, Val, error::Context};
 
-use super::{GuestArray, array, array_field, char_array, string, struct_like, structure};
+use super::{GuestArray, array, array_field, string_storage, string, struct_like, structure};
 use crate::runtime_cli::archive::{
     Runtime,
     big_integer::digit,
@@ -186,7 +186,7 @@ pub(super) fn new_string<T>(
     chars: &GuestArray,
     value: &str,
 ) -> Result<Object> {
-    let chars = char_array(caller, chars, value.encode_utf16())?;
+    let chars = string_storage(caller, chars, value.encode_utf16())?;
     struct_like(caller, witness, &[Val::AnyRef(Some(chars.into()))])
 }
 

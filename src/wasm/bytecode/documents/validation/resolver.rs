@@ -5,7 +5,7 @@ use super::*;
 // Each entry point reuses its input scratch locals after the document
 // has been read. The Validator must retain its Result and source handle.
 const FACTORY: [u32; 6] = [5, 8, 10, 11, 12, 2];
-const VALIDATOR: [u32; 6] = [6, 5, 14, 18, 19, 17];
+const VALIDATOR: [u32; 6] = [6, 5, stax::TREE, 18, 19, 17];
 
 fn request<R: Read + Seek>(
     state: u32,

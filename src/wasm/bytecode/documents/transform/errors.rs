@@ -85,6 +85,27 @@ pub(super) fn forward<R: Read + Seek>(
         3 => ("printStackTrace", "(Ljava/io/PrintWriter;)V"),
         _ => unreachable!(),
     };
+    if method != 0 {
+        field(class, LOCATOR, 0, code);
+        code.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+        if method == 1 {
+            let (init, err) = linker.standard_error();
+            code.extend([W::Call(init), W::GlobalGet(err)]);
+        } else {
+            code.push(W::LocalGet(1));
+        }
+        let sink = if method == 3 {
+            Builtin::by_name("java/io/PrintWriter").unwrap()
+        } else {
+            Builtin::PrintStream
+        };
+        code.extend([
+            W::LocalGet(0),
+            W::Call(virtual_call(TRANSFORM, "getLocationAsString", GET_STRING, linker)?),
+            W::Call(virtual_call(sink, "println", "(Ljava/lang/String;)V", linker)?),
+            W::End,
+        ]);
+    }
     let f = linker
         .special_call(
             class,

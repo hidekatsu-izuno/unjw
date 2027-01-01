@@ -255,6 +255,109 @@ fn packed_matcher_inputs() -> Result<()> {
 }
 
 #[test]
+fn packed_quote_keeps_width() -> Result<()> {
+    let engine = Engine::new(Config::new().wasm_gc(true))?;
+    let mut store = Store::new(&engine, ());
+    let mut linker = Linker::new(&engine);
+    quote_op(&mut linker)?;
+    let quote = linker
+        .get(&mut store, MODULE, Import::RegexQuote.name())
+        .unwrap()
+        .into_func()
+        .unwrap()
+        .typed::<(GuestArray, i32), GuestArray>(&store)?;
+    let ty = ArrayType::new(&engine, FieldType::new(Mutability::Var, StorageType::I8));
+    let narrow = ArrayRefPre::new(&mut store, ty);
+    for (op, text, expected) in [
+        (
+            abi::QUOTE,
+            &b"\xff\\E\x80"[..],
+            &b"\\Q\xff\\E\\\\E\\Q\x80\\E"[..],
+        ),
+        (
+            abi::QUOTE_REPLACEMENT,
+            b"\0\x80$\\\xff",
+            b"\0\x80\\$\\\\\xff",
+        ),
+        (abi::QUOTE_REPLACEMENT, b"\0\x80\xff", b"\0\x80\xff"),
+    ] {
+        let input = ArrayRef::new_from_i8_slice(&mut store, &narrow, text)?;
+        let result = quote.call(&mut store, (input, op))?;
+        let mut bytes = vec![0; result.len(&store)? as usize];
+        result.copy_to_i8_slice(&mut store, &mut bytes)?;
+        assert_eq!(bytes, expected);
+        assert_eq!(quote_units(text, op).is_none(), text == expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn packed_replacement_inputs() -> Result<()> {
+    let engine = Engine::new(Config::new().wasm_gc(true))?;
+    let mut store = Store::new(&engine, ());
+    let mut linker = Linker::new(&engine);
+    matcher_ops(&mut linker)?;
+    replace_ops(&mut linker)?;
+    let step = linker
+        .get(&mut store, MODULE, Import::RegexStep.name())
+        .unwrap()
+        .into_func()
+        .unwrap()
+        .typed::<(Handle, Handle, GuestArray, i32, i32), i32>(&store)?;
+    let replace = linker
+        .get(&mut store, MODULE, Import::RegexReplace.name())
+        .unwrap()
+        .into_func()
+        .unwrap()
+        .typed::<(Handle, Handle, GuestArray, Option<GuestArray>, i32), (Option<GuestArray>, i32)>(
+            &store,
+        )?;
+    let ty = |kind| ArrayType::new(&engine, FieldType::new(Mutability::Var, kind));
+    let narrow = ArrayRefPre::new(&mut store, ty(StorageType::I8));
+    let wide = ArrayRefPre::new(&mut store, ty(StorageType::I16));
+    let source: Vec<_> = "(ÿ)".encode_utf16().collect();
+    let program =
+        Arc::new(Program::compile(&source, 0, 25).unwrap_or_else(|e| panic!("{}", e.message)));
+    let handle = ExternRef::new(&mut store, program)?;
+    let template: Vec<_> = "猫$1".encode_utf16().collect();
+    let replacement = ArrayRef::new_from_i16_slice(&mut store, &wide, &template)?;
+    for n in [0, 32, 1024, 4096, 65537] {
+        let pad = "é".repeat(n);
+        let text = format!("{pad}ÿ\0\u{80}ÿ{pad}");
+        let bytes: Vec<_> = text.chars().map(|ch| ch as u8).collect();
+        let utf16: Vec<_> = text.encode_utf16().collect();
+        let a = ArrayRef::new_from_i8_slice(&mut store, &narrow, &bytes)?;
+        let b = ArrayRef::new_from_i16_slice(&mut store, &wide, &utf16)?;
+        for input in [a, b] {
+            for (op, expected) in [
+                (abi::REPLACE_FIRST, format!("{pad}猫ÿ\0\u{80}ÿ{pad}")),
+                (abi::REPLACE_ALL, format!("{pad}猫ÿ\0\u{80}猫ÿ{pad}")),
+                (abi::APPEND_REPLACEMENT, format!("{pad}猫ÿ")),
+            ] {
+                for cached in [false, true] {
+                    let state = ExternRef::new(&mut store, Matcher::new(utf16.len()))?;
+                    if cached || op == abi::APPEND_REPLACEMENT {
+                        let mode = if cached { abi::STRING_INPUT } else { 0 };
+                        assert_eq!(
+                            step.call(&mut store, (handle, state, input, abi::FIND | mode, 0))?,
+                            1
+                        );
+                    }
+                    let (out, status) =
+                        replace.call(&mut store, (handle, state, input, Some(replacement), op))?;
+                    assert_eq!(status, 0);
+                    assert_eq!(
+                        units(&mut store, &out.unwrap())?,
+                        expected.encode_utf16().collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn packed_split_offsets() -> Result<()> {
     let engine = Engine::new(Config::new().wasm_gc(true))?;
     let mut store = Store::new(&engine, ());
@@ -282,6 +385,8 @@ fn packed_split_offsets() -> Result<()> {
         ),
         ("(?<=é),", "é,ÿ,", 2, 0, Some(&[0, 1, 2, 4][..])),
         ("ÿ", "éÿ,", -1, 0, Some(&[0, 1, 2, 3][..])),
+        ("(é)ÿ+", "aéÿÿb", -1, 1, Some(&[0, 1, 1, 4, 4, 5][..])),
+        ("(ÿ)é", "aÿéb", 2, 0, Some(&[0, 1, 3, 4][..])),
         (",", ",,", 0, 0, Some(&[][..])),
         (",", "é,ÿ", 1, 0, None),
         ("猫", "éÿ", 0, 0, None),

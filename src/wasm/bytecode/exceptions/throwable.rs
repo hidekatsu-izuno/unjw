@@ -52,6 +52,7 @@ const TYPE_NOT_PRESENT: Builtin =
 #[derive(Clone, Copy)]
 enum Message {
     Absent,
+    Literal(&'static str),
     Explicit(u32),
     FromCause,
     AssertionDetail(Argument),
@@ -366,6 +367,9 @@ impl Constructor {
             MESSAGE_IO_CAUSE if class == UncheckedIOException => (Message::Explicit(1), Some(2)),
             _ if class == UncheckedIOException => return None,
             EMPTY if class == ServiceConfigurationError => return None,
+            EMPTY if class == Document(super::super::documents::Class::TransformConfigurationError) => {
+                (Message::Literal("Configuration Error"), None)
+            }
             EMPTY if !http_timeout => (Message::Absent, None),
             MESSAGE if class != InvocationTargetException => (Message::Explicit(1), None),
             CAUSE if cause_message => (Message::FromCause, Some(1)),
@@ -495,6 +499,7 @@ impl Constructor {
             receiver(throwable, code);
             match self.message {
                 Message::Format(kind) => format_error::initialize(kind, linker, code)?,
+                Message::Literal(text) => code.push(W::Call(concat::word(text, linker))),
                 Message::Explicit(local) => code.push(W::LocalGet(local)),
                 Message::FromCause => cause_text(1, W::RefNull(NULL_REF), linker, code)?,
                 Message::AssertionDetail(argument) => {
@@ -948,7 +953,8 @@ impl ThrowableMethod {
                         Value::Ref(array),
                     ))
                 };
-                return Ok(suppressed(throwable, array, empty, code));
+                let backing = linker.classes.reference_array().unwrap();
+                return Ok(suppressed(throwable, array, backing, empty, code));
             }
         }
         code.push(W::End);

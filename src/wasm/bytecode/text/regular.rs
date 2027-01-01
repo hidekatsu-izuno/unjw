@@ -486,32 +486,9 @@ fn split<R: Read + Seek>(
         W::LocalGet(start),
         W::I32Sub,
         W::LocalSet(size),
-        W::LocalGet(source),
-        W::RefTestNonNull(HeapType::Concrete(bytes)),
-        W::If(BlockType::Empty),
     ]);
-    for ty in [bytes, chars] {
-        if ty == chars {
-            code.push(W::Else);
-        }
-        code.extend([
-            W::LocalGet(size),
-            W::ArrayNewDefault(ty),
-            W::LocalTee(part),
-            cast(ty),
-            W::I32Const(0),
-            W::LocalGet(source),
-            cast(ty),
-            W::LocalGet(start),
-            W::LocalGet(size),
-            W::ArrayCopy {
-                array_type_index_dst: ty,
-                array_type_index_src: ty,
-            },
-        ]);
-    }
+    standard::copy_storage_range([bytes, chars], source, start, size, part, code);
     code.extend([
-        W::End,
         W::LocalGet(result),
         cast(array),
         W::LocalGet(i),
@@ -540,18 +517,17 @@ fn quote<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let string = linker.runtime_string();
-    let chars = linker.classes.load("[C")?;
     nonnull(0, linker, code);
-    code.extend(standard::text(0, string, chars));
+    code.extend(standard::string_storage(0, string));
     code.extend([
         W::I32Const(mode),
         W::Call(linker.import(Import::RegexQuote)),
     ]);
     if mode == abi::QUOTE_REPLACEMENT {
-        // The runtime returns the original char array when nothing was escaped.
+        // The runtime returns the original array when nothing was escaped.
         // Preserve the input String identity in that case, as OpenJDK does.
         code.push(W::LocalTee(1));
-        code.extend(standard::text(0, string, chars));
+        code.extend(standard::string_storage(0, string));
         code.extend([
             W::RefEq,
             W::If(BlockType::Empty),
@@ -561,7 +537,7 @@ fn quote<R: Read + Seek>(
             W::LocalGet(1),
         ]);
     }
-    code.extend([cast(chars), W::StructNew(string)]);
+    code.push(W::StructNew(string));
     Ok(if mode == abi::QUOTE_REPLACEMENT {
         vec![PAYLOAD]
     } else {
@@ -1039,7 +1015,8 @@ fn offsets<R: Read + Seek>(
             W::Return,
             W::End,
         ]);
-        // Fast path for String input: slice the backing char[] directly in Wasm.
+        // Reuse the input and end locals as the packed source and count.
+        let bytes = linker.classes.load("[B")?;
         read(class, 0, INPUT, code);
         code.extend([
             W::LocalTee(input_local),
@@ -1048,24 +1025,13 @@ fn offsets<R: Read + Seek>(
             W::LocalGet(end),
             W::LocalGet(start),
             W::I32Sub,
-            W::ArrayNewDefault(chars),
-            W::LocalTee(dst_local),
-            cast(chars),
-            W::I32Const(0),
+            W::LocalSet(end),
         ]);
-        code.extend(standard::text(input_local, string, chars));
+        code.extend(standard::string_storage(input_local, string));
+        code.push(W::LocalSet(input_local));
+        standard::copy_storage_range([bytes, chars], input_local, start, end, dst_local, code);
         code.extend([
-            cast(chars),
-            W::LocalGet(start),
-            W::LocalGet(end),
-            W::LocalGet(start),
-            W::I32Sub,
-            W::ArrayCopy {
-                array_type_index_dst: chars,
-                array_type_index_src: chars,
-            },
             W::LocalGet(dst_local),
-            cast(chars),
             W::StructNew(string),
             W::Else,
             W::LocalGet(input_local),
@@ -1181,6 +1147,22 @@ fn functional_replace<R: Read + Seek>(
     Ok(vec![PAYLOAD, PAYLOAD, ValType::I32])
 }
 
+// The replacement also supplies the host with the result's char[] type.
+fn replacement_chars(local: u32, string: u32, chars: u32, code: &mut Vec<W<'static>>) {
+    code.extend([
+        W::LocalGet(local),
+        W::RefIsNull,
+        W::If(BlockType::Result(ValType::Ref(RefType {
+            nullable: true,
+            heap_type: HeapType::Concrete(chars),
+        }))),
+        W::RefNull(HeapType::Concrete(chars)),
+        W::Else,
+    ]);
+    code.extend(standard::text(local, string, chars));
+    code.push(W::End);
+}
+
 fn replace<R: Read + Seek>(
     class: u32,
     operation: i32,
@@ -1195,8 +1177,8 @@ fn replace<R: Read + Seek>(
     ensure_state(class, linker, code)?;
     handles(class, linker, code);
     input_chars(class, INPUT_LOCAL, 3, linker, code)?;
-    code.push(cast(chars));
-    super::super::resource::optional_chars(1, string, chars, code);
+    code.push(W::RefCastNonNull(super::super::arrays::ARRAY_HEAP));
+    replacement_chars(1, string, chars, code);
     code.extend([
         W::I32Const(operation),
         W::Call(linker.import(Import::RegexReplace)),
@@ -1243,14 +1225,14 @@ fn append<R: Read + Seek>(
     ensure_state(class, linker, code)?;
     handles(class, linker, code);
     input_chars(class, input, input + 1, linker, code)?;
-    code.push(cast(chars));
+    code.push(W::RefCastNonNull(super::super::arrays::ARRAY_HEAP));
     if tail {
         // Only the cursor lives on the host. Reuse the sequence scratch
         // locals and copy the suffix directly into the destination buffer.
         let (length, start, source) = (input + 1, input + 2, input + 3);
         code.extend([
             W::LocalTee(source),
-            cast(chars),
+            W::RefCastNonNull(super::super::arrays::ARRAY_HEAP),
             W::ArrayLen,
             W::LocalSet(length),
             W::I32Const(abi::APPEND_POSITION),
@@ -1271,21 +1253,51 @@ fn append<R: Read + Seek>(
         } else {
             "([CII)Ljava/lang/StringBuffer;"
         };
+        let bytes = linker.classes.load("[B")?;
         code.extend([
+            W::End,
+            W::LocalGet(length),
+            W::LocalGet(start),
+            W::I32Sub,
+            W::LocalSet(length),
+            W::LocalGet(source),
+            W::RefTestNonNull(HeapType::Concrete(bytes)),
+            W::If(BlockType::Empty),
+            // Reuse the now-dead input reference as the widened suffix.
+            W::LocalGet(length),
+            W::ArrayNewDefault(chars),
+            W::LocalSet(input),
+        ]);
+        standard::convert_storage_range(
+            [bytes, chars],
+            source,
+            Some(start),
+            length,
+            input,
+            input + 4,
+            code,
+        );
+        code.extend([
+            W::LocalGet(input),
+            W::LocalSet(source),
+            W::I32Const(0),
+            W::LocalSet(start),
             W::End,
             W::LocalGet(1),
             W::LocalGet(source),
             W::LocalGet(start),
             W::LocalGet(length),
-            W::LocalGet(start),
-            W::I32Sub,
             W::Call(call_virtual(container, "append", descriptor, linker)?),
         ]);
-        return Ok([PAYLOAD].into_iter().chain(sequence_locals()).collect());
+        return Ok([PAYLOAD]
+            .into_iter()
+            .chain(sequence_locals())
+            .chain([ValType::I32])
+            .collect());
     }
     let (result, status) = (input + 4, input + 5);
     let string = linker.runtime_string();
-    super::super::resource::optional_chars(2, string, chars, code);
+    replacement_chars(2, string, chars, code);
     code.extend([
         W::I32Const(abi::APPEND_REPLACEMENT),
         W::Call(linker.import(Import::RegexReplace)),
@@ -1325,10 +1337,9 @@ fn snapshot<R: Read + Seek>(
     ensure_state(class, linker, code)?;
     let snapshot = linker.builtin_instance(ImmutableMatchResult.builtin());
     let string = linker.runtime_string();
-    let chars = linker.classes.load("[C")?;
     read(class, 0, PATTERN, code);
     input_chars(class, 1, 2, linker, code)?;
-    code.extend([cast(chars), W::StructNew(string)]);
+    code.push(W::StructNew(string));
     state(class, code);
     code.extend([
         W::Call(linker.import(Import::RegexSnapshot)),
@@ -1368,14 +1379,7 @@ fn ensure_state<R: Read + Seek>(
     ]);
     state(class, code);
     read(class, 0, INPUT, code);
-    code.extend([
-        cast(string),
-        W::StructGet {
-            struct_type_index: string,
-            field_index: 0,
-        },
-        W::RefCastNonNull(super::super::arrays::ARRAY_HEAP),
-    ]);
+    code.extend(standard::packed_backing(string));
     read(class, 0, FAST_MODE, code);
     code.extend([
         W::I32Const(1),

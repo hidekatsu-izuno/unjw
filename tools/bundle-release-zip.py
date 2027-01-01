@@ -14,6 +14,7 @@ Two formats are supported:
 """
 
 import os
+import locale_names
 import sys
 import zipfile
 
@@ -258,6 +259,7 @@ def main() -> int:
     ]
     for path, specs in targets:
         repack_zip(path, specs)
+    locale_names.generate()
     return 0
 
 

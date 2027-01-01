@@ -35,7 +35,7 @@ public class Hash {
 JAVA
 javac --release 17 -encoding UTF-8 -d "$work" "$work/Hash.java"
 jar cfe "$work/app.jar" Hash -C "$work" Hash.class
-"$cli" compile --java-version 25 --entry 'Hash.run(I)I' "$work/app.jar" -o "$work/hash.wasm"
+"$cli" wasm --java-version 25 --entry 'Hash.run(I)I' "$work/app.jar" -o "$work/hash.wasm"
 for arg in -1 0 1 2; do
     java -jar "$work/app.jar" "$arg" > "$work/ref"
     "$cli" run --invoke Hash.run "$work/hash.wasm" -- "$arg" > "$work/out"

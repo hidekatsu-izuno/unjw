@@ -3064,6 +3064,11 @@ if [[ ${1:-} == --find-special ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --platform-constants ]]; then
+    release=8 compare_probe PlatformConstantsProbe
+    exit 0
+fi
+
 if [[ ${1:-} == --field-handle ]]; then
     release=8 compare_probe FieldHandleProbe
     exit 0
@@ -4252,6 +4257,7 @@ if [[ ${1:-} == --regex-width ]]; then
     compare_probe RegexAppendProbe
     compare_probe RegexSplitWidthProbe
     compare_probe RegexBulkProbe
+    compare_probe RegexCompactStringsProbe
     if (( version >= 21 )); then
         release=21
         compare_probe RegexJava21Probe

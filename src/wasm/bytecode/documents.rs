@@ -170,6 +170,9 @@ pub(super) enum Class {
     Validator,
     ValidatorImpl,
     SchemaEventSink,
+    TransformSink,
+    TemplatesSink,
+    TransformFilter,
     SchemaEntityResolver,
     TransformFactory,
     TransformFactoryImpl,
@@ -507,6 +510,9 @@ impl Class {
         Validator,
         ValidatorImpl,
         SchemaEventSink,
+        TransformSink,
+        TemplatesSink,
+        TransformFilter,
         SchemaEntityResolver,
         TransformFactory,
         TransformFactoryImpl,
@@ -844,6 +850,9 @@ impl Class {
             Validator => "javax/xml/validation/Validator",
             ValidatorImpl => "unjw/internal/XsdValidator",
             SchemaEventSink => "unjw/internal/SchemaEventSink",
+            TransformSink => "unjw/internal/TransformSink",
+            TemplatesSink => "unjw/internal/TemplatesSink",
+            TransformFilter => "unjw/internal/TransformFilter",
             SchemaEntityResolver => "unjw/internal/SchemaEntityResolver",
             TransformFactory => "javax/xml/transform/TransformerFactory",
             TransformFactoryImpl => "unjw/internal/XmlTransformerFactory",
@@ -1311,6 +1320,7 @@ impl Class {
             | SaxDefaultHandler
             | SaxFilterImpl
             | SaxDefaultHandler2 => PUBLIC,
+            SchemaEventSink => 0,
             SaxXmlReaderFactory => PUBLIC | FINAL,
             JsonError | JsonParsingError | JsonGenerationError | Factory | Builder | SaxError
             | SaxParsingError | SaxNotRecognized | SaxNotSupported | DomException
@@ -1343,7 +1353,10 @@ impl Class {
             SaxFactoryImpl => Builtin::Document(SaxFactory),
             SaxParserImpl => Builtin::Document(SaxParser),
             SchemaEntityResolver => Builtin::Document(SaxDefaultHandler2),
-            SaxDefaultHandler2 | SchemaEventSink => Builtin::Document(SaxDefaultHandler),
+            SaxDefaultHandler2 => Builtin::Document(SaxDefaultHandler),
+            SchemaEventSink => Builtin::Document(SaxDefaultHandler2),
+            TransformSink | TemplatesSink => Builtin::Document(SchemaEventSink),
+            TransformFilter => Builtin::Document(SaxFilterImpl),
             XmlDTDImpl | XmlEntityReferenceImpl | XmlStartDocumentImpl
             | XmlEndDocumentImpl
             | XmlStartElementImpl
@@ -1408,6 +1421,8 @@ impl Class {
             SaxFilterImpl => &[Api(SaxFilter), Api(SaxEntityResolver), Api(SaxDtdHandler), Api(SaxContentHandler), Api(SaxErrorHandler)],
             ValidatorHandler => &[Api(SaxContentHandler)],
             XmlEventWriter => &[Api(XmlEventConsumer)],
+            TransformSink => &[Api(TransformerHandler)],
+            TemplatesSink => &[Api(TemplatesHandler)],
             TemplatesHandler => &[Api(SaxContentHandler)],
             TemplatesImpl => &[Api(Templates)],
             TransformerHandler => &[
@@ -1595,6 +1610,8 @@ impl Class {
             ValidatorHandlerImpl => &[PAYLOAD, EXTERN, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, EXTERN],
             TypeInfoProviderImpl | DomTypeImpl => &[EXTERN, ValType::I32],
             SchemaEventSink => &[EXTERN, PAYLOAD, ValType::I32],
+            TransformSink | TemplatesSink => &[PAYLOAD; 3],
+            TransformFilter => &[PAYLOAD],
             ValidatorImpl => &[PAYLOAD, EXTERN, PAYLOAD, ValType::I32, ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD],
             TransformFactory => &[PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD],
             DomSource => &[PAYLOAD; 2],

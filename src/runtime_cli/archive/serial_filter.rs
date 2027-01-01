@@ -4,7 +4,7 @@ use unjw::wasm::archive_runtime::{self as abi, Import};
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, Val, error::Context};
 
 use super::{
-    http::{char_array, units},
+    http::{string_storage, units},
     object::{Payload, PayloadAllocator},
 };
 
@@ -136,7 +136,7 @@ fn text<T>(caller: &mut Caller<'_, T>, object: &Object) -> Result<Vec<u16>> {
 
 fn new_string<T>(caller: &mut Caller<'_, T>, template: Object, text: &[u16]) -> Result<Object> {
     let chars = contents(caller, &template)?;
-    let chars = char_array(caller, &chars, text.iter().copied())?;
+    let chars = string_storage(caller, &chars, text.iter().copied())?;
     let ty = template.ty(&*caller)?;
     let allocator = PayloadAllocator::new(&mut *caller, ty);
     PayloadAllocator::allocate(caller, &allocator, &[Val::AnyRef(Some(chars.to_anyref().into()))])

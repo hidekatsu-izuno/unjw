@@ -155,14 +155,24 @@ impl Machine {
     pub(super) fn literal_prefix(&self) -> Option<Box<Finder<'static>>> {
         let mut bytes = Vec::new();
         let mut pc = self.start;
-        while let Inst::Test(id, out) = self.ops[pc] {
+        // Save only records a capture boundary. Follow its sole successor
+        // for prefix selection, but never speculate across a branch.
+        for _ in 0..128 {
+            let (id, out) = match self.ops[pc] {
+                Inst::Save(_, next) => {
+                    pc = next;
+                    continue;
+                }
+                Inst::Test(id, out) => (id, out),
+                _ => break,
+            };
             let Atom::Rune(set) = &self.atoms[id] else {
                 break;
             };
             let Some((low, high)) = unit_range(set) else {
                 break;
             };
-            if low != high || bytes.len() >= 256 {
+            if low != high {
                 break;
             }
             bytes.extend(low.to_ne_bytes());

@@ -21,9 +21,9 @@ mod data;
 
 use std::{borrow::Cow, cmp::Ordering};
 
-use data::{CONTRACTION, EXPANSION, UNMAPPED};
 #[cfg(feature = "compiler")]
 pub use data::select_profiles;
+use data::{CONTRACTION, EXPANSION, UNMAPPED};
 pub use data::{Data, Profile, Table, for_release};
 use icu_normalizer::DecomposingNormalizerBorrowed as Normalizer;
 
@@ -242,7 +242,20 @@ pub fn compare(table: &Table, left: &[u16], right: &[u16], strength: i32, mode: 
         return sign(order);
     }
     // Both inputs are normalized already.
-    sign(key(table, &left, strength, 0).cmp(&key(table, &right, strength, 0)))
+    let level = strength.min(TERTIARY);
+    let order = key(table, &left, level, 0).cmp(&key(table, &right, level, 0));
+    if order != Ordering::Equal || strength != IDENTICAL {
+        return sign(order);
+    }
+    // RuleBasedCollator breaks identical-weight ties with String.compareTo,
+    // which returns the actual UTF-16 difference, including its magnitude.
+    left.iter()
+        .zip(right.iter())
+        .find(|(a, b)| a != b)
+        .map_or_else(
+            || left.len() as i32 - right.len() as i32,
+            |(&a, &b)| i32::from(a) - i32::from(b),
+        )
 }
 
 pub fn key(table: &Table, text: &[u16], strength: i32, mode: i32) -> Vec<u16> {
@@ -287,4 +300,24 @@ pub fn key(table: &Table, text: &[u16], strength: i32, mode: i32) -> Vec<u16> {
         primaries.extend_from_slice(&text);
     }
     primaries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::java::JavaVersion;
+
+    #[test]
+    fn identical_ties_return_string_compare_to_difference() {
+        for version in JavaVersion::ALL {
+            let data = for_release(version);
+            let root = data.table(data.profiles["___"].table).unwrap();
+            let composed = ['å' as u16];
+            let decomposed = ['a' as u16, 0x030a];
+            assert_eq!(compare(root, &composed, &decomposed, TERTIARY, 0), 0);
+            assert_eq!(compare(root, &composed, &decomposed, IDENTICAL, 0), 132);
+            assert_eq!(compare(root, &decomposed, &composed, IDENTICAL, 0), -132);
+            assert_eq!(compare(root, &composed, &decomposed, IDENTICAL, 1), 0);
+        }
+    }
 }

@@ -66,35 +66,13 @@ def constants():
           "classes", len(owners), "fields", len(fields), "all five", sum(r[4] == 31 for r in fields))
 
 
-def transpose_weights(table, *, reverse):
-    # A length-prefixed UTF-16 rule and six bytes of flags and limits precede
-    # sorted big-endian (code point, weight) pairs. Leave the rest untouched.
-    start = 10 + 2 * unpack_from(">I", table)[0]
-    marker = b"\xff" * 4
-    if reverse:
-        count, = unpack_from(">I", table, start)
-        pos = start + 4
-        columns = [table[pos + i * count:pos + (i + 1) * count] for i in range(8)]
-        pairs = b"".join(map(bytes, zip(*columns)))
-        return table[:start] + pairs + marker + table[pos + 8 * count:]
-    end = start
-    while table[end:end + 4] != marker:
-        if end >= len(table):
-            raise ValueError("missing end of collation weights")
-        end += 8
-    pairs = table[start:end]
-    columns = b"".join(pairs[i::8] for i in range(8))
-    return table[:start] + pack(">I", len(pairs) // 8) + columns + table[end + 4:]
-
-
 def collation():
     path = DATA / "collator.zip"
-    with ZipFile(path) as archive:
-        raw = archive.read("collator")
-    assert raw.startswith(b"JCOL\x01")
-    parse = runpy.run_path("tools/collator-bundle.py")["parse_collator"]
-    tables, profiles = parse(raw[5:])
-    header = raw[:9] + profiles
+    bundle = runpy.run_path("tools/collator-bundle.py")
+    transpose_weights = bundle["transpose_weights"]
+    tables, profiles = bundle["read_bundle"](path)
+    header = b"JCOL\x01" + pack(">I", len(tables)) + profiles
+    raw = header[:9] + b"".join(tables) + profiles
     print("collator", path.stat().st_size, "zlib baseline", len(zlib.compress(raw, 9)),
           "expanded", len(raw), "tables", len(tables),
           "metadata", len(header), "smallest", min(map(len, tables)), "largest", max(map(len, tables)))
@@ -157,95 +135,6 @@ def decimals():
           "uncompressed", len(wire), "keys", len(source), "rows", len(rows))
 
 
-def compress_names(rows):
-    if not rows:
-        return b""
-    keys, masks, values = zip(*sorted(rows))
-    diffs = [a - b for a, b in zip(keys, (0, *keys[:-1]), strict=True)]
-    words = f"<{len(keys)}H"
-    block = (pack("<H", len(keys)) + pack(words, *diffs) + bytes(masks)
-             + pack(words, *map(len, values)) + b"".join(values))
-    return zlib.compress(block, 9)
-
-
-def expand_names(block):
-    if not block:
-        return
-    data = zlib.decompress(block)
-    n, = unpack_from("<H", data)
-    keys = accumulate(unpack_from(f"<{n}H", data, 2))
-    masks = data[2 + 2 * n:2 + 3 * n]
-    lengths = unpack_from(f"<{n}H", data, 2 + 3 * n)
-    pos = 2 + 5 * n
-    for key, mask, length in zip(keys, masks, lengths, strict=True):
-        yield key, mask, data[pos:pos + length]
-        pos += length
-    assert pos == len(data)
-
-
-def names(archive, entry="releases.tsv"):
-    with ZipFile(DATA / archive) as f:
-        raw = f.read(entry)
-        size = f.getinfo(entry).compress_size
-
-    # Compare with the current per-release filter, including empty sections.
-    expected = [{} for _ in RELEASES]
-    current = [None] * len(RELEASES)
-    parents = {}
-    rows = defaultdict(list)
-    for line in raw.rstrip(b"\n").split(b"\n"):
-        bits, kind, key, value = line.split(b"\t", 3)
-        mask = int(bits, 16)
-        assert 0 < mask < 1 << len(RELEASES) and len(kind) == 1
-        if kind == b"@":
-            locale = key
-            parents.setdefault(locale, [None] * len(RELEASES))
-        else:
-            rows[locale].append((kind + key, mask, value))
-        for i, profile in enumerate(expected):
-            if mask & (1 << i):
-                if kind == b"@":
-                    assert key not in profile
-                    parents[locale][i] = value
-                    current[i] = key
-                    profile[key] = (value, {})
-                else:
-                    dest = profile[current[i]][1]
-                    assert kind + key not in dest
-                    dest[kind + key] = value
-
-    # Missing section, existing section with no parent, and a parent whose
-    # section has no entries are three distinct cases.
-    locales = sorted(parents)
-    keys = sorted({k for section in rows.values() for k, _, _ in section})
-    key_ids = {k: i for i, k in enumerate(keys)}
-    locale_ids = {loc: i for i, loc in enumerate(locales)}
-    assert len(locales) <= 65534
-    locale_ids.update({None: 65535, b"": 65534})
-    links = b"".join(pack("<5H", *(locale_ids[p] for p in parents[loc])) for loc in locales)
-    blocks = [compress_names([(key_ids[k], m, v) for k, m, v in rows[loc]]) for loc in locales]
-    wire = directory([directory(locales), directory(keys), links, directory(blocks)])
-
-    tags, codes, links, body = entries(wire)
-    tags, codes = entries(tags), entries(codes)
-    restored = [{} for _ in RELEASES]
-    for loc, pids, block in zip(tags, iter_unpack("<5H", links), entries(body), strict=True):
-        section = list(expand_names(block))
-        for i, pid in enumerate(pids):
-            if pid != 65535:
-                parent = b"" if pid == 65534 else tags[pid]
-                values = {codes[k]: v for k, m, v in section if m & (1 << i)}
-                restored[i][loc] = (parent, values)
-    assert restored == expected
-    lengths = [len(zlib.decompress(b)) if b else 0 for b in blocks]
-    total = sum(len(values) for profile in restored for _, values in profile.values())
-    different = [tag.decode() for tag, ps in parents.items() if len(set(ps) - {None}) > 1]
-    print(archive, entry, size, "->", len(wire), "expanded", len(raw), "locales", len(tags),
-          "keys", len(keys), "rows", sum(map(len, rows.values())), "per-release total", total,
-          "max block", max(lengths), "ja", lengths[locale_ids[b"ja|||"]],
-          "different parents", different)
-
-
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to check each round trip.")
@@ -253,6 +142,7 @@ if __name__ == "__main__":
     constants()
     collation()
     decimals()
+    names = runpy.run_path("tools/locale_names.py")["names"]
     names("locale-display.zip")
     names("locale-qualifiers.zip")
     names("locale-qualifiers.zip", "tz-releases.tsv")

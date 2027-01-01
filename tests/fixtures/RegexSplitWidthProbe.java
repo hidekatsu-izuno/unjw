@@ -10,9 +10,9 @@ public class RegexSplitWidthProbe {
     }
 
     public static void main(String[] args) {
-        for (String expr : new String[]{",", "[,:]+", "(?=^)", "猫"}) {
+        for (String expr : new String[]{",", "[,:]+", "(?=^)", "猫", "(,é)", "(ÿ)é+"}) {
             Pattern p = Pattern.compile(expr);
-            for (String s : new String[]{"", "a\u0000ÿ", "猫\ud800", ",", "a,,b:", "é\ud83d\udcbb,"}) {
+            for (String s : new String[]{"", "a\u0000ÿ", "猫\ud800", ",", "a,,b:", "ÿéé,é猫,é", "é\ud83d\udcbb,"}) {
                 for (int limit : new int[]{-1, 0, 1, 2}) {
                     show(s, p.split(s, limit));
                     show(s, s.split(expr, limit));
@@ -25,7 +25,7 @@ public class RegexSplitWidthProbe {
             }
         }
         if (args.length == 0) return;
-        for (String expr : new String[]{",", "[,:]+"}) {
+        for (String expr : new String[]{",", "[,:]+", "(,é)"}) {
             Pattern p = Pattern.compile(expr);
             for (int n : new int[]{32, 65536}) {
                 for (int step : new int[]{0, 1024}) {

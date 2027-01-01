@@ -851,11 +851,27 @@ fn message<R: Read + Seek>(
                 [W::LocalGet(arg)],
                 code,
             );
-            let get = crate::wasm::bytecode::instant::static_call(
+            // A bundle named by logrb belongs to the application. Resolve it
+            // through the thread context loader, falling back to the system loader.
+            use crate::wasm::bytecode::instant::static_call;
+            let locale = static_call(
+                class,
+                Builtin::by_name("java/util/Locale").unwrap(),
+                "getDefault",
+                "()Ljava/util/Locale;",
+                linker,
+            )?;
+            let context = virtual_call(
+                Builtin::Thread, "getContextClassLoader", "()Ljava/lang/ClassLoader;", linker,
+            )?;
+            let system = static_call(
+                class, Builtin::ClassLoader, "getSystemClassLoader", "()Ljava/lang/ClassLoader;", linker,
+            )?;
+            let get = static_call(
                 class,
                 RESOURCE_BUNDLE,
                 "getBundle",
-                "(Ljava/lang/String;)Ljava/util/ResourceBundle;",
+                "(Ljava/lang/String;Ljava/util/Locale;Ljava/lang/ClassLoader;)Ljava/util/ResourceBundle;",
                 linker,
             )?;
             code.push(W::Block(BlockType::Empty));
@@ -864,7 +880,17 @@ fn message<R: Read + Seek>(
                 record,
                 output,
                 record::BUNDLE_FIELD,
-                [W::LocalGet(arg), W::Call(get)],
+                [
+                    W::LocalGet(arg),
+                    W::Call(locale),
+                    W::Block(BlockType::Result(PAYLOAD)),
+                    W::Call(linker.current_thread()),
+                    W::Call(context),
+                    W::BrOnNonNull(0),
+                    W::Call(system),
+                    W::End,
+                    W::Call(get),
+                ],
                 code,
             );
             code.push(W::Br(2));

@@ -2,6 +2,7 @@
 //! Resolve from right to left. The schedule retains (transform, builder)
 //! pairs in start order and runs them in reverse order at the end.
 use super::*;
+use body::reject;
 use crate::wasm::bytecode::{instruction, opcodes};
 const RESOLVE: &str = "(Ljava/lang/classfile/ClassFileBuilder;Ljava/lang/classfile/ClassFileTransform;Ljava/util/List;)Ljava/lang/classfile/ClassFileBuilder;";
 const STAGES: [(Class, Class, Class); 4] = [
@@ -216,6 +217,14 @@ pub(super) fn proxy<R: Read + Seek>(
     let args = l.signature(desc)?.params.len() as u32;
     let with = call(ClassFileBuilder.builtin(), "with", WITH, l)?;
     let mut locals = vec![];
+    if builder == CodeBuilder
+        && let Some(Method::Emit(body::Op::Reference(op, form @ (body::Form::Symbol | body::Form::Select)))) =
+            Method::operation(builder, name, desc)
+    {
+        nonnull(1, l, c);
+        body::symbolic_reference(op, form, l, c)?;
+        return Ok(locals);
+    }
     if name == "withFlags" {
         let location = match builder {
             ClassBuilder => "CLASS",
@@ -364,6 +373,70 @@ fn emit_instruction<R: Read + Seek>(
             opcodes::from_bytecode(l, c)?;
             c.push(LocalSet(local));
             decoded::opcode_kind(byte as u8)?.name()
+        }
+        Ins::Reference(byte, body::Form::Entry | body::Form::Interface) => {
+            nonnull(1, l, c);
+            operands[0] = Some(1);
+            c.push(I32Const(byte));
+            opcodes::from_bytecode(l, c)?;
+            c.push(LocalSet(local));
+            decoded::opcode_kind(byte as u8)?.name()
+        }
+        Ins::Member(member) => {
+            nonnull(1, l, c);
+            nonnull(2, l, c);
+            let method = matches!(member, body::Member::Invoke | body::Member::InvokeSymbol);
+            if matches!(member, body::Member::FieldSymbol | body::Member::InvokeSymbol) {
+                return Ok(false);
+            }
+            c.extend([
+                LocalGet(1),
+                call(Builtin::Opcodes(opcodes::Class::Opcode), "bytecode", "()I", l)?,
+                I32Const(if method { 182 } else { 178 }),
+                I32Sub, I32Const(3), I32GtU,
+            ]);
+            reject(Builtin::IllegalArgumentException, l, c);
+            operands[0] = Some(2);
+            c.extend([LocalGet(1), LocalSet(local)]);
+            if method { "InvokeInstruction" } else { "FieldInstruction" }
+        }
+        Ins::Typed(body::Typed::Multi(symbol)) => {
+            nonnull(1, l, c);
+            c.extend([LocalGet(2), I32Const(1), I32Sub, I32Const(254), I32GtU]);
+            reject(Builtin::IllegalArgumentException, l, c);
+            if symbol {
+                c.extend([
+                    LocalGet(0),
+                    call(ClassFileBuilder.builtin(), "constantPool",
+                        "()Ljava/lang/classfile/constantpool/ConstantPoolBuilder;", l)?,
+                    LocalGet(1),
+                    call(CPB, "classEntry", CLASS_DESC, l)?,
+                    LocalSet(1),
+                ]);
+            }
+            operands[0] = Some(1);
+            operands[1] = Some(2);
+            c.push(I32Const(197));
+            opcodes::from_bytecode(l, c)?;
+            c.push(LocalSet(local));
+            "NewMultiArrayInstruction"
+        }
+        Ins::Load(body::Load::Entry) => {
+            nonnull(1, l, c);
+            operands[0] = Some(1);
+            c.extend([
+                LocalGet(1),
+                call(LoadableConstantEntry.builtin(), "typeKind", "()Ljava/lang/classfile/TypeKind;", l)?,
+                call(Builtin::Opcodes(opcodes::Class::TypeKind), "slotSize", "()I", l)?,
+                I32Const(2), I32Eq, If(BlockType::Result(INT)),
+                I32Const(20), Else,
+                I32Const(19), I32Const(18), LocalGet(1),
+                call(PoolEntry.builtin(), "index", "()I", l)?,
+                I32Const(255), I32GtU, Select, End,
+            ]);
+            opcodes::from_bytecode(l, c)?;
+            c.push(LocalSet(local));
+            "LoadConstantInstruction"
         }
         Ins::Line => {
             operands[0] = Some(1);

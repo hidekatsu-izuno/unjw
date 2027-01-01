@@ -7,7 +7,7 @@ use super::{
     boxing::Primitive,
     concat,
     documents::{Class as D, cast, field, nonnull, throw, virtual_call},
-    exceptions::{Builtin, PAYLOAD},
+    exceptions::{self, Builtin, PAYLOAD},
     instant::static_call,
     link::Linker,
     standard, xml_constants,
@@ -616,6 +616,48 @@ fn evaluate<R: Read + Seek>(
     let (list, text, number, status) = (mode + 1, mode + 2, mode + 3, mode + 4);
     let chars = l.classes.load("[C")?;
     let node = l.classes.load_builtin(Builtin::Document(D::NodeImpl));
+    if desc.contains("InputSource;") {
+        nonnull(context, l, c);
+        c.push(W::Block(BlockType::Empty));
+        exceptions::open_catch(c);
+        c.extend([
+            W::I32Const(1),
+            // Default entity resolver, schema and error handler.
+            NIL,
+            NIL,
+            NIL,
+            W::StructNew(l.builtin_instance(Builtin::Document(D::Builder))),
+            W::LocalGet(context),
+            W::Call(virtual_call(
+                Builtin::Document(D::Builder),
+                "parse",
+                "(Lorg/xml/sax/InputSource;)Lorg/w3c/dom/Document;",
+                l,
+            )?),
+            W::LocalSet(context),
+            W::Br(2),
+        ]);
+        exceptions::close_catch(c);
+        c.push(W::LocalSet(text));
+        for error in [Builtin::IOException, Builtin::Document(D::SaxError)] {
+            c.push(W::LocalGet(text));
+            let ty = l.classes.load_builtin(error);
+            l.type_test(ty, c);
+            c.push(W::If(BlockType::Empty));
+            let string = virtual_call(Builtin::Throwable, "toString", "()Ljava/lang/String;", l)?;
+            c.extend([W::LocalGet(text), W::Call(string), W::LocalSet(mode + 6)]);
+            c.extend(exceptions::new_throwable(
+                l.exception(Builtin::Xpath(ExpressionError)),
+                W::LocalGet(text),
+                W::LocalGet(mode + 6),
+                true,
+            ));
+            c.extend([W::Throw(exceptions::TAG), W::End]);
+        }
+        c.extend([
+            W::LocalGet(text), W::Throw(exceptions::TAG), W::End,
+        ]);
+    }
     if jstl {
         c.extend([W::LocalGet(3), W::LocalSet(mode)]);
     } else if modern {
@@ -657,25 +699,6 @@ fn evaluate<R: Read + Seek>(
         compile(status + 1, l, c)?
     }
     c.push(W::LocalSet(mode + 9));
-    if desc.contains("InputSource;") {
-        nonnull(context, l, c);
-        c.extend([
-            W::I32Const(1),
-            // Default entity resolver, schema and error handler.
-            NIL,
-            NIL,
-            NIL,
-            W::StructNew(l.builtin_instance(Builtin::Document(D::Builder))),
-            W::LocalGet(context),
-            W::Call(virtual_call(
-                Builtin::Document(D::Builder),
-                "parse",
-                "(Lorg/xml/sax/InputSource;)Lorg/w3c/dom/Document;",
-                l,
-            )?),
-            W::LocalSet(context),
-        ]);
-    }
     c.extend([
         W::LocalGet(context),
         W::RefIsNull,

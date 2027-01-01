@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use unjw::wasm::archive_runtime::{Import, MODULE, network_interface as abi};
 use wasmtime::{Caller, Linker, Result, Rooted, StructRef, Val, error::Context};
 
-use super::{GuestArray, array, char_array, inet_address, payload, string, struct_like, structure};
+use super::{GuestArray, array, string_storage, inet_address, payload, string, struct_like, structure};
 use crate::runtime_cli::{
     archive::{Runtime, object::Payload as _},
     http_io::bytes_array,
@@ -248,7 +248,7 @@ fn java_string<T>(
     templates: &Templates,
     units: impl Iterator<Item = u16>,
 ) -> Result<Val> {
-    let characters = char_array(&mut *caller, &templates.characters, units)?;
+    let characters = string_storage(&mut *caller, &templates.characters, units)?;
     struct_like(
         caller,
         &templates.text,

@@ -3320,6 +3320,7 @@ pub(super) const THROWABLE_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, PAYLOAD, Val
 pub(super) fn suppressed(
     throwable: u32,
     array: u32,
+    backing: u32,
     empty: Option<u32>,
     mut code: Vec<W<'static>>,
 ) -> super::Body {
@@ -3327,6 +3328,8 @@ pub(super) fn suppressed(
     let original = if add { 2 } else { 1 };
     let (length, result) = (original + 1, original + 2);
     let heap = HeapType::Concrete(throwable);
+    // An exception can carry a suppressed list allocated by another image.
+    // Only the fresh copy has this image's concrete Throwable[] type.
     let storage = HeapType::Concrete(array);
     if add {
         code.extend([
@@ -3356,7 +3359,7 @@ pub(super) fn suppressed(
         W::I32Const(0),
         W::Else,
         W::LocalGet(original),
-        W::RefCastNonNull(storage),
+        W::RefCastNonNull(HeapType::Concrete(backing)),
         W::ArrayLen,
         W::End,
         W::LocalTee(length),
@@ -3390,12 +3393,12 @@ pub(super) fn suppressed(
         W::RefCastNonNull(storage),
         W::I32Const(0),
         W::LocalGet(original),
-        W::RefCastNonNull(storage),
+        W::RefCastNonNull(HeapType::Concrete(backing)),
         W::I32Const(0),
         W::LocalGet(length),
         W::ArrayCopy {
             array_type_index_dst: array,
-            array_type_index_src: array,
+            array_type_index_src: backing,
         },
         W::End,
     ]);

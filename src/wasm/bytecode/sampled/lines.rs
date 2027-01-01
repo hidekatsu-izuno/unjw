@@ -1,4 +1,5 @@
 use super::*;
+use crate::wasm::bytecode::arrays::Helper as ArrayHelper;
 pub(super) fn emit<T: Read + Seek>(
     k: Class,
     n: &str,
@@ -24,26 +25,7 @@ pub(super) fn emit<T: Read + Seek>(
                 W::LocalGet(2),
             ]);
             if d.contains(";[") {
-                locals.push(R);
-                c.extend([
-                    cast(a),
-                    W::ArrayLen,
-                    W::ArrayNewDefault(a),
-                    W::LocalTee(5),
-                    cast(a),
-                    W::I32Const(0),
-                    W::LocalGet(2),
-                    cast(a),
-                    W::I32Const(0),
-                    W::LocalGet(5),
-                    cast(a),
-                    W::ArrayLen,
-                    W::ArrayCopy {
-                        array_type_index_dst: a,
-                        array_type_index_src: a,
-                    },
-                    W::LocalGet(5),
-                ]);
+                c.push(W::Call(l.array_helper(ArrayHelper::Clone)));
             } else {
                 c.push(W::ArrayNewFixed {
                     array_type_index: a,
@@ -77,34 +59,14 @@ pub(super) fn emit<T: Read + Seek>(
         (DataLineInfo, "getFormats")
         | (CompoundControl, "getMemberControls")
         | (EnumControl, "getValues") => {
-            let a = l.classes.load(d.strip_prefix("()").unwrap())?;
-            let slot = if k == EnumControl { 2 } else { 1 };
-            locals.push(R);
-            field(class, slot, 0, c);
-            c.extend([
-                cast(a),
-                W::ArrayLen,
-                W::ArrayNewDefault(a),
-                W::LocalTee(1),
-                cast(a),
-                W::I32Const(0),
-            ]);
-            field(class, slot, 0, c);
-            c.extend([
-                cast(a),
-                W::I32Const(0),
-                W::LocalGet(1),
-                cast(a),
-                W::ArrayLen,
-                W::ArrayCopy {
-                    array_type_index_dst: a,
-                    array_type_index_src: a,
-                },
-                W::LocalGet(1),
-            ]);
+            // A caller can supply a subtype array. Keep its component type
+            // in the defensive copy, just as Java array.clone() does.
+            field(class, if k == EnumControl { 2 } else { 1 }, 0, c);
+            c.push(W::Call(l.array_helper(ArrayHelper::Clone)));
         }
         (DataLineInfo, "isFormatSupported") => {
-            let a = l.classes.load("[Ljavax/sound/sampled/AudioFormat;")?;
+            l.classes.load("[Ljavax/sound/sampled/AudioFormat;")?;
+            let a = l.classes.reference_array().unwrap();
             locals.push(I);
             c.extend([W::Block(E), W::Loop(E), W::LocalGet(2)]);
             field(class, 1, 0, c);
@@ -155,7 +117,8 @@ pub(super) fn emit<T: Read + Seek>(
         (MixerInfo, "<init>") => put_args(class, &[1, 2, 3, 4], c),
         (EnumControl, "<init>") => put_args(class, &[1, 3, 2], c),
         (EnumControl, "setValue") => {
-            let array = l.classes.load("[Ljava/lang/Object;")?;
+            l.classes.load("[Ljava/lang/Object;")?;
+            let array = l.classes.reference_array().unwrap();
             locals.push(I);
             c.extend([W::Block(E), W::Loop(E), W::LocalGet(2)]);
             field(class, 2, 0, c);

@@ -16,9 +16,8 @@ use windows_sys::{
             OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, RtlNtStatusToDosError, UNICODE_STRING,
         },
         Storage::FileSystem::{
-            BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
-            FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ,
-            FILE_SHARE_WRITE, GetFileInformationByHandle,
+            FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+            FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
         },
         System::IO::IO_STATUS_BLOCK,
     },
@@ -67,11 +66,7 @@ pub(super) fn open_user_file(base: &Path, dir: &str, name: &str) -> io::Result<F
         }
         File::from_raw_handle(handle)
     };
-    let mut info = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: file is live and info points to a writable structure.
-    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
-        return Err(Error::last_os_error());
-    }
+    let info = crate::runtime_cli::file_channel::copy::file_information(&file)?;
     if info.nNumberOfLinks != 1 || info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
         return Err(Error::from(ErrorKind::PermissionDenied));
     }

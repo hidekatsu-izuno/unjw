@@ -189,7 +189,19 @@ pub(super) fn emit<R: Read + Seek>(
     } else {
         b.push(W::LocalGet(1));
         field(class, 4, 0, b);
-        b.extend([W::I32LtS, W::If(BlockType::Empty)]);
+        b.push(W::I32LtS);
+        // A PNG stream has exactly one image, even before opening the input.
+        field(class, 12, 0, b);
+        b.extend([
+            literal("png", l),
+            W::Call(l.string_equals()),
+            W::LocalGet(1),
+            W::I32Eqz,
+            W::I32Eqz,
+            W::I32And,
+            W::I32Or,
+            W::If(BlockType::Empty),
+        ]);
         throw(
             Builtin::by_name("java/lang/IndexOutOfBoundsException").unwrap(),
             l,

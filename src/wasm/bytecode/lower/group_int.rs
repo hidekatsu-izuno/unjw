@@ -48,6 +48,11 @@ pub(super) fn inline<R: Read + Seek>(
     }
     let ints = link.classes.load("[I").ok()?;
     let chars = link.classes.load("[C").ok()?;
+    let bytes = if length {
+        None
+    } else {
+        Some(link.classes.load("[B").ok()?)
+    };
     let string = link.runtime_string();
     let receiver = locals.index(Location::GroupMatcher, Value::Ref(OBJECT));
     let index = locals.fresh_i32();
@@ -120,7 +125,27 @@ pub(super) fn inline<R: Read + Seek>(
             W::I32Sub,
         ]);
     } else {
-        let text = locals.fresh_typed_ref(chars);
+        let bytes = bytes?;
+        let text = locals.params + locals.extra.len() as u32;
+        locals.extra.push(super::super::exceptions::PAYLOAD);
+        let narrow = locals.fresh_i32();
+        // The width is invariant for all digits in this capture.
+        let read_digit = || {
+            [
+                W::LocalGet(narrow),
+                W::If(BlockType::Result(ValType::I32)),
+                W::LocalGet(text),
+                W::RefCastNonNull(HeapType::Concrete(bytes)),
+                W::LocalGet(pos),
+                W::ArrayGetU(bytes),
+                W::Else,
+                W::LocalGet(text),
+                W::RefCastNonNull(HeapType::Concrete(chars)),
+                W::LocalGet(pos),
+                W::ArrayGetU(chars),
+                W::End,
+            ]
+        };
         let signed = locals.fresh_i32();
         let result = locals.params + locals.extra.len() as u32;
         locals.extra.push(ValType::I64);
@@ -129,11 +154,18 @@ pub(super) fn inline<R: Read + Seek>(
         // empty captures before reading the first character.
         code.extend([W::LocalGet(pos), W::LocalGet(end), W::I32GeU, W::BrIf(0)]);
         code.extend(field(regular::INPUT));
-        code.extend(super::super::standard::backing(string, chars));
         code.extend([
+            W::RefCastNonNull(HeapType::Concrete(string)),
+            W::StructGet {
+                struct_type_index: string,
+                field_index: super::super::compact_strings::RAW,
+            },
             W::LocalTee(text),
-            W::LocalGet(pos),
-            W::ArrayGetU(chars),
+            W::RefTestNonNull(HeapType::Concrete(bytes)),
+            W::LocalSet(narrow),
+        ]);
+        code.extend(read_digit());
+        code.extend([
             W::LocalTee(digit),
             W::I32Const(45),
             W::I32Eq,
@@ -157,9 +189,9 @@ pub(super) fn inline<R: Read + Seek>(
             W::I64Const(0),
             W::LocalSet(result),
             W::Loop(BlockType::Empty),
-            W::LocalGet(text),
-            W::LocalGet(pos),
-            W::ArrayGetU(chars),
+        ]);
+        code.extend(read_digit());
+        code.extend([
             W::I32Const(48),
             W::I32Sub,
             W::LocalTee(digit),

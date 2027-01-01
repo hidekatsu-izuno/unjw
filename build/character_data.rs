@@ -1,9 +1,7 @@
 //! Build shared indexes over the versioned OpenJDK Unicode range tables.
 
 use std::{
-    collections::HashMap,
     env, fs,
-    hash::Hash,
     io::{BufWriter, Write},
     path::PathBuf,
 };
@@ -11,33 +9,10 @@ use std::{
 #[path = "break_rules.rs"]
 mod break_rules;
 
-const RELEASES: [i32; 5] = [8, 11, 17, 21, 25];
+use crate::index::{Pool, RELEASES};
+
 const BLOCK: usize = 16;
 const PAGE: usize = 64 * BLOCK;
-
-// Assign IDs in input order. Never use the randomized hash iteration order
-// when emitting the tables.
-struct Pool<T> {
-    ids: HashMap<T, u16>,
-    values: Vec<T>,
-}
-
-impl<T: Copy + Eq + Hash> Pool<T> {
-    fn new() -> Self {
-        Self {
-            ids: HashMap::new(),
-            values: Vec::new(),
-        }
-    }
-
-    fn intern(&mut self, value: T) -> u16 {
-        *self.ids.entry(value).or_insert_with(|| {
-            let id = u16::try_from(self.values.len()).expect("Character index exceeds 16 bits");
-            self.values.push(value);
-            id
-        })
-    }
-}
 
 pub fn generate() {
     generate_graphemes();

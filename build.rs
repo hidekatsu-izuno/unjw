@@ -1,5 +1,12 @@
 #[path = "build/character_data.rs"]
 mod character_data;
+#[path = "build/constants.rs"]
+mod constants;
+#[allow(dead_code)]
+#[path = "src/java/data_index.rs"]
+mod data_index;
+#[path = "build/index.rs"]
+mod index;
 
 fn main() {
     for codec in encoding_rs::java::double_byte::CODECS.iter() {
@@ -10,6 +17,7 @@ fn main() {
     }
     encoding_rs::java::iso2022::verify();
     character_data::generate();
+    constants::generate();
     let mut locale_data = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
         .join("src/runtime_data");
     if std::env::var_os("CARGO_FEATURE_NATIVE_RUNTIME").is_some()
@@ -26,6 +34,9 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(unjw_desktop)");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build/character_data.rs");
+    println!("cargo:rerun-if-changed=build/constants.rs");
+    println!("cargo:rerun-if-changed=build/index.rs");
+    println!("cargo:rerun-if-changed=src/java/data_index.rs");
     println!("cargo:rerun-if-changed=build/break_rules.rs");
     println!("cargo:rerun-if-env-changed=DEP_OPENSSL_VERSION_NUMBER");
     let version = std::env::var("DEP_OPENSSL_VERSION_NUMBER")

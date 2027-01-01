@@ -17,6 +17,8 @@ pub use classfile::{ClassFormatFailure, append_modified_utf8, append_write_utf, 
 pub mod collation;
 pub mod compiler;
 #[doc(hidden)]
+pub mod data_index;
+#[doc(hidden)]
 pub mod floating;
 pub mod identifier;
 #[doc(hidden)]

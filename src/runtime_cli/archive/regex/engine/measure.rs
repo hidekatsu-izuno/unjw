@@ -189,6 +189,8 @@ fn captures_match_backtracking() {
         "(a|ab)(b|)",
         "(a$|a)",
         "((a)?b){1,3}",
+        "((a)b)(a|b)",
+        "(a)()(b)(a?|ab)",
     ] {
         let p = program(pattern);
         assert!(p.ordered.is_some(), "{pattern}");

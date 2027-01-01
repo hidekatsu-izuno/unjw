@@ -115,13 +115,7 @@ impl Input {
     // 128..=255 therefore preserve both offsets and the original Latin-1
     // text, including for a later usePattern or end-state replay.
     fn latin1(units: &[u16]) -> Option<Self> {
-        if !encoding_rs::mem::is_utf16_latin1(units) {
-            return None;
-        }
-        // The width check proves this packing operation is lossless.
-        let mut bytes = vec![0; units.len()];
-        encoding_rs::mem::convert_utf16_to_latin1_lossy(units, &mut bytes);
-        Some(Self::Latin1(bytes))
+        ascii::latin1(units).map(Self::Latin1)
     }
 
     fn cached(units: &[u16], ascii: bool) -> Self {
@@ -449,7 +443,17 @@ fn with_input_text<T: 'static, R>(
     len: usize,
     read: impl FnOnce(Text<'_>) -> R,
 ) -> Result<R> {
-    input.with_packed_bytes_and_data(store, 0, len, |ty, bytes, _| {
+    with_input_range(store, input, 0, len, read)
+}
+
+fn with_input_range<T: 'static, R>(
+    store: impl wasmtime::AsContextMut<Data = T>,
+    input: &GuestArray,
+    start: u32,
+    len: usize,
+    read: impl FnOnce(Text<'_>) -> R,
+) -> Result<R> {
+    input.with_packed_bytes_and_data(store, start, len, |ty, bytes, _| {
         if matches!(ty, wasmtime::StorageType::I8) {
             return Ok(read(Text::Latin1(bytes)));
         }
@@ -623,12 +627,15 @@ fn matcher_ops<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 Some(text) => text.len(),
                 None => input.len(&caller)? as usize,
             };
-            if immutable && len > MAX_CACHED_UNITS && program.can_borrow_input(operation) {
-                return with_matcher_input(&mut caller, &state, &input, len, |active, text| {
-                    active.search_view(&program, text, operation, index)
-                });
-            }
             if !immutable || len > MAX_CACHED_UNITS {
+                // sequence() has already snapshotted mutable CharSequences.
+                // Borrow only for a bounded search, never across Java calls.
+                if program.can_borrow_input(operation) {
+                    return with_matcher_input(&mut caller, &state, &input, len, |active, text| {
+                        active.input = None;
+                        active.search_view(&program, text, operation, index)
+                    });
+                }
                 let text = copy_input(&mut caller, &input, len, false)?;
                 let state = matcher_mut(&mut caller, &state)?;
                 state.input = None;
@@ -926,6 +933,9 @@ fn replace<T: 'static>(
         let tail = input.with_i16_range(&mut caller, start as u32, count, <[u16]>::to_vec)?;
         return Ok((Some(char_array_from_slice(&mut caller, &input, &tail)?), 0));
     }
+    // Replacement strings cross this ABI as char[]. Their type is also
+    // the result type, independent of the source string's storage width.
+    let output_template = replacement;
     let replacement = replacement
         .map(|array| units(&mut caller, &array))
         .transpose()?;
@@ -950,8 +960,9 @@ fn replace<T: 'static>(
         let text = if let Some(input) = cached.as_deref() {
             input.view()
         } else {
-            fresh = units(&mut caller, &input)?;
-            Text::Utf16(&fresh)
+            let len = input.len(&caller)? as usize;
+            fresh = copy_input(&mut caller, &input, len, false)?;
+            fresh.view()
         };
         let mut current = matcher_mut(&mut caller, &state)?;
         current.reset(text.len());
@@ -961,15 +972,15 @@ fn replace<T: 'static>(
         let Some(replacement) = replacement.as_deref() else {
             return Ok((None, abi::NULL_REPLACEMENT));
         };
-        // The guest still holds UTF-16. For long unchanged runs a slice
-        // copy avoids expanding the Latin-1 cache back to the original.
-        // Each WasmGC slice is released before the next search.
+        // For a compressed cache of a wide source prefer long original
+        // slices. Native i8 sources widen only the requested ranges.
+        let direct = cached.is_some() && matches!(text, Text::Latin1(_));
         const DIRECT_COPY_MIN: usize = 1024;
         loop {
             let gap = current.append_position..current.first as usize;
-            if matches!(text, Text::Latin1(_)) && gap.len() >= DIRECT_COPY_MIN {
-                input.with_i16_range(&mut caller, gap.start as u32, gap.len(), |units| {
-                    result.extend_from_slice(units)
+            if direct && gap.len() >= DIRECT_COPY_MIN {
+                with_input_range(&mut caller, &input, gap.start as u32, gap.len(), |part| {
+                    part.append_range(0..part.len(), &mut result);
                 })?;
                 current = matcher_mut(&mut caller, &state)?;
             } else if !text.append_range(gap, &mut result) {
@@ -986,15 +997,19 @@ fn replace<T: 'static>(
             }
         }
         let tail = current.append_position..text.len();
-        if matches!(text, Text::Latin1(_)) && tail.len() >= DIRECT_COPY_MIN {
-            input.with_i16_range(&mut caller, tail.start as u32, tail.len(), |units| {
-                result.extend_from_slice(units)
+        if direct && tail.len() >= DIRECT_COPY_MIN {
+            with_input_range(&mut caller, &input, tail.start as u32, tail.len(), |part| {
+                part.append_range(0..part.len(), &mut result);
             })?;
         } else {
             text.append_range(tail, &mut result);
         }
     }
-    Ok((Some(char_array(&mut caller, &input, result)?), 0))
+    let template = output_template.context("missing replacement result type")?;
+    Ok((
+        Some(char_array_from_slice(&mut caller, &template, &result)?),
+        0,
+    ))
 }
 
 fn append(
@@ -1083,40 +1098,61 @@ fn substitute(
     Ok(())
 }
 
-fn quote<T>(mut caller: Caller<'_, T>, input: GuestArray, operation: i32) -> Result<GuestArray> {
+fn quote<T: 'static>(
+    mut caller: Caller<'_, T>,
+    input: GuestArray,
+    operation: i32,
+) -> Result<GuestArray> {
     let len = input.len(&caller)? as usize;
-    let result = input.with_i16_range(&mut caller, 0, len, |text| {
-        if operation == abi::QUOTE_REPLACEMENT {
-            // Return the original array if no dollar or backslash needs escaping.
-            let first = text.iter().position(|unit| matches!(unit, 36 | 92))?;
-            let mut output = Vec::with_capacity(len + 1);
-            output.extend_from_slice(&text[..first]);
-            for &unit in &text[first..] {
-                if matches!(unit, 36 | 92) {
-                    output.push(92);
-                }
-                output.push(unit);
-            }
-            return Some(output);
-        }
-        let mut output = Vec::with_capacity(len + 4);
-        output.extend([92, 81]);
-        let mut start = 0;
-        for (index, pair) in text.windows(2).enumerate() {
-            if pair == [92, 69] {
-                output.extend_from_slice(&text[start..index]);
-                output.extend([92, 69, 92, 92, 69, 92, 81]);
-                start = index + 2;
-            }
-        }
-        output.extend_from_slice(&text[start..]);
-        output.extend([92, 69]);
-        Some(output)
+    let result = with_input_text(&mut caller, &input, len, |text| match text {
+        Text::Latin1(bytes) => quote_units(bytes, operation).map(Input::Latin1),
+        Text::Utf16(units) => quote_units(units, operation).map(|v| Input::Utf16(v, None)),
     })?;
     match result {
-        Some(text) => char_array(&mut caller, &input, text),
+        Some(Input::Latin1(bytes)) => {
+            let ty = input.ty(&caller)?;
+            let pre = ArrayRefPre::new(&mut caller, ty);
+            ArrayRef::new_from_i8_slice(&mut caller, &pre, &bytes)
+        }
+        Some(Input::Utf16(units, _)) => char_array_from_slice(&mut caller, &input, &units),
         None => Ok(input),
     }
+}
+
+// All escapes are ASCII. A quoted string always fits the original width.
+fn quote_units<U: Copy + From<u8> + Eq>(text: &[U], operation: i32) -> Option<Vec<U>> {
+    let slash = U::from(b'\\');
+    if operation == abi::QUOTE_REPLACEMENT {
+        let escape = |&u: &U| u == U::from(b'$') || u == slash;
+        let first = text.iter().position(escape)?;
+        let mut output = Vec::with_capacity(text.len() + 1);
+        output.extend_from_slice(&text[..first]);
+        for unit in &text[first..] {
+            if escape(unit) {
+                output.push(slash);
+            }
+            output.push(*unit);
+        }
+        return Some(output);
+    }
+    let begin = [slash, U::from(b'Q')];
+    let end = [slash, U::from(b'E')];
+    let mut output = Vec::with_capacity(text.len() + 4);
+    output.extend(begin);
+    let mut start = 0;
+    for (index, pair) in text.windows(2).enumerate() {
+        if pair == end {
+            output.extend_from_slice(&text[start..index]);
+            output.extend(end);
+            output.push(slash);
+            output.extend(end);
+            output.extend(begin);
+            start = index + 2;
+        }
+    }
+    output.extend_from_slice(&text[start..]);
+    output.extend(end);
+    Some(output)
 }
 
 // Keep the actual capture numbers, including unnamed groups between named ones.
@@ -1149,7 +1185,7 @@ fn names<T>(
 // New guests copy the selected elements directly between WasmGC arrays.
 // A null result preserves the original String for an unsplit input; an
 // empty array denotes a split whose trailing empty results were removed.
-fn split_offsets<T: 'static>(
+pub(super) fn split_offsets<T: 'static>(
     mut caller: Caller<'_, T>,
     pattern: Handle,
     input: GuestArray,
@@ -1206,38 +1242,53 @@ fn split_positions<T: 'static>(
         .as_ref()
         .and_then(|key| key.get(ascii::Mode::Search, length))
     {
-        let bytes = with_input_text(&mut *caller, input, length, |text| match text {
-            Text::Utf16(units) => ascii::project(units),
-            Text::Latin1(bytes) => bytes.to_vec(),
-        })?;
-        split_ranges(
-            length,
-            fast.find_iter(&bytes).map(|m| m.range()),
-            limit,
-            delimiters,
-        )
+        let scan = |bytes: &[u8]| {
+            split_ranges(
+                length,
+                fast.find_iter(bytes).map(|m| m.range()),
+                limit,
+                delimiters,
+            )
+        };
+        // Keep potentially unbounded searches outside the WasmGC borrow.
+        match with_input_text(&mut *caller, input, length, |text| match text {
+            Text::Latin1(bytes) if regex.can_borrow_input(abi::FIND) => Ok(scan(bytes)),
+            Text::Latin1(bytes) => Err(bytes.to_vec()),
+            Text::Utf16(units) => {
+                Err(ascii::latin1(units).unwrap_or_else(|| ascii::project(units)))
+            }
+        })? {
+            Ok(ranges) => ranges,
+            Err(bytes) => scan(&bytes),
+        }
     } else {
-        let snapshot = copy_input(&mut *caller, input, length, false)?;
-        let text = snapshot.view();
-        let mut matcher = Matcher::new(length);
-        let matches = std::iter::from_fn(|| {
-            (matcher.search_view(regex, text, abi::FIND, 0) == 1)
-                .then(|| matcher.first as usize..matcher.last)
-        });
-        // A zero-width separator must not split a supplementary character.
-        let matches = matches.filter(|m| {
-            let Text::Utf16(units) = text else {
-                return true;
-            };
-            !m.is_empty()
-                || m.start == 0
-                || m.start == length
-                || !(0xd800..=0xdbff).contains(&units[m.start - 1])
-                || !(0xdc00..=0xdfff).contains(&units[m.start])
-        });
-        let ranges = split_ranges(length, matches, limit, delimiters);
-        owned = Some(snapshot);
-        ranges
+        let scan = |text: Text<'_>| {
+            let mut matcher = Matcher::new(length);
+            let matches = std::iter::from_fn(|| {
+                (matcher.search_view(regex, text, abi::FIND, 0) == 1)
+                    .then(|| matcher.first as usize..matcher.last)
+            });
+            // A zero-width separator must not split a supplementary character.
+            let matches = matches.filter(|m| {
+                let Text::Utf16(units) = text else {
+                    return true;
+                };
+                !m.is_empty()
+                    || m.start == 0
+                    || m.start == length
+                    || !(0xd800..=0xdbff).contains(&units[m.start - 1])
+                    || !(0xdc00..=0xdfff).contains(&units[m.start])
+            });
+            split_ranges(length, matches, limit, delimiters)
+        };
+        if regex.can_borrow_input(abi::FIND) {
+            with_input_text(&mut *caller, input, length, scan)?
+        } else {
+            let snapshot = copy_input(&mut *caller, input, length, false)?;
+            let ranges = scan(snapshot.view());
+            owned = Some(snapshot);
+            ranges
+        }
     };
     Ok((ranges, owned))
 }

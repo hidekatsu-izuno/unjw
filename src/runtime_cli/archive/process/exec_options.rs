@@ -19,7 +19,7 @@ pub(super) fn directory(
 
 #[cfg(target_os = "linux")]
 fn explicit_directory(command: &mut Command, runtime: &Runtime, path: &str) -> io::Result<()> {
-    use std::os::{fd::AsRawFd, unix::process::CommandExt};
+    use std::os::unix::process::CommandExt;
 
     use rustix::io::Errno;
 
@@ -48,16 +48,10 @@ fn explicit_directory(command: &mut Command, runtime: &Runtime, path: &str) -> i
         };
         io::Error::from_raw_os_error(error.raw_os_error())
     })?;
-    // SAFETY: The descriptor pins the authorized directory through fork and exec.
-    // fchdir is async-signal-safe and runs only in the child.
-    unsafe {
-        command.pre_exec(move || {
-            if libc::fchdir(directory.as_raw_fd()) == -1 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    let enter = move || rustix::process::fchdir(&directory).map_err(io::Error::from);
+    // SAFETY: The closure owns the pinned directory and only performs
+    // async-signal-safe fchdir and non-allocating errno conversion after fork.
+    unsafe { command.pre_exec(enter) };
     Ok(())
 }
 

@@ -33,6 +33,7 @@ pub(super) struct Layout {
     enabled: bool,
     first_constructor: u32,
     constructors: BTreeMap<u32, u32>,
+    pub strings: Option<super::compact_strings::Storage>,
 }
 
 impl Layout {
@@ -41,6 +42,7 @@ impl Layout {
             enabled,
             first_constructor,
             constructors: BTreeMap::new(),
+            strings: None,
         }
     }
 
@@ -93,6 +95,9 @@ impl Layout {
         functions: &mut FunctionSection,
         code: &mut CodeSection,
     ) {
+        if let Some(storage) = self.strings {
+            storage.emit(types, functions, code);
+        }
         let mut constructors: Vec<_> = self.constructors.iter().collect();
         constructors.sort_unstable_by_key(|&(_, index)| index);
         for (&class, _) in constructors {

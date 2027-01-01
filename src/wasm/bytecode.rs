@@ -130,6 +130,7 @@ mod formatter;
 mod http;
 mod function_types;
 mod identity;
+mod compact_strings;
 mod instant;
 mod joiner;
 mod lambda;

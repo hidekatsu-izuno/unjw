@@ -387,7 +387,7 @@ impl Method {
                     abi::FACTORY,
                     linker,
                     &mut code,
-                );
+                )?;
                 // Keep the Java subtype and the native year numbering in sync.
                 code.extend([
                     W::LocalTee(state),
@@ -438,7 +438,7 @@ impl Method {
                     empty,
                     linker,
                     &mut code,
-                );
+                )?;
                 code.push(W::StructSet {
                     struct_type_index: class,
                     field_index: STATE,
@@ -507,7 +507,7 @@ impl Method {
                 ]);
                 field(class, STATE, 0, &mut code);
                 code.push(W::RefAsNonNull);
-                legacy_time_zone::handle(1, linker, &mut code);
+                zone_handle(1, linker, &mut code)?;
                 code.extend([W::Call(linker.import(Import::CalendarSetZone)), W::End]);
                 protected::set_flag(class, abi::FIELDS_SET, false, &mut code);
                 protected::set_flag(class, abi::ALL_FIELDS, false, &mut code);
@@ -697,7 +697,7 @@ impl Method {
                 ]);
                 field(class, STATE, 0, &mut code);
                 code.push(W::RefAsNonNull);
-                legacy_time_zone::handle(2, linker, &mut code);
+                zone_handle(2, linker, &mut code)?;
                 code.extend([
                     W::Call(linker.import(Import::CalendarCopyZone)),
                     W::End,
@@ -852,13 +852,13 @@ fn initialize<R: Read + Seek>(
     empty: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
-) {
+) -> Result<()> {
     let kind = if empty {
         abi::EMPTY_GREGORIAN
     } else {
         abi::GREGORIAN
     };
-    initialize_as(locale, zone, kind, linker, code);
+    initialize_as(locale, zone, kind, linker, code)
 }
 
 fn initialize_as<R: Read + Seek>(
@@ -867,14 +867,14 @@ fn initialize_as<R: Read + Seek>(
     kind: i32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
-) {
+) -> Result<()> {
     if let Some(locale) = locale {
         nonnull(locale, linker, code);
         code.extend([W::LocalGet(locale), W::RefCastNonNull(STRUCT)]);
     } else {
         code.push(W::RefNull(STRUCT));
     }
-    legacy_time_zone::handle(zone, linker, code);
+    zone_handle(zone, linker, code)?;
     code.extend([
         W::I32Const(i32::from(linker.classes.target_release())),
         W::I32Const(kind),
@@ -885,6 +885,31 @@ fn initialize_as<R: Read + Seek>(
         code.extend([W::I32Const(0), W::Call(linker.import(Import::SystemTime))]);
     }
     code.push(W::Call(linker.import(Import::CalendarNewZone)));
+    Ok(())
+}
+
+// A Java TimeZone subclass need not have native rules. Keep the Java
+// object for Calendar callbacks and give the native state its raw offset.
+fn zone_handle<R: Read + Seek>(
+    zone: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let raw = virtual_call(legacy_time_zone::Class::Zone.builtin(), "getRawOffset", "()I", linker)?;
+    legacy_time_zone::state(zone, linker, code);
+    code.extend([
+        W::RefIsNull,
+        W::If(BlockType::Result(ValType::Ref(RefType::EXTERNREF))),
+        W::I32Const(0),
+        W::ArrayNewDefault(linker.classes.load("[C")?),
+        W::LocalGet(zone),
+        W::Call(raw),
+        W::Call(linker.import(Import::SimpleZoneNew)),
+        W::Else,
+    ]);
+    legacy_time_zone::state(zone, linker, code);
+    code.extend([W::End, W::RefAsNonNull]);
+    Ok(())
 }
 
 fn select_zone<R: Read + Seek>(

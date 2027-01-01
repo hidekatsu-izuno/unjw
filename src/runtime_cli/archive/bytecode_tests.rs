@@ -1352,3 +1352,116 @@ fn launch_class() -> Vec<u8> {
     words(&mut bytes, &[0, 0, 0]);
     bytes
 }
+
+#[test]
+fn regex_uses_packed_guest_strings() {
+    use unjw::{
+        java::compiler::{
+            classpath::ClassPath,
+            emit::{SourceFile, compile},
+        },
+        wasm::archive_runtime::{Import, MODULE},
+    };
+    use wasmtime::{ArrayRef, Caller, Rooted, StorageType};
+
+    // Observe the actual arrays passed by generated code. Every input and
+    // every result is created by the regular String and regex implementation.
+    let target = JavaVersion::Java25;
+    let source: Vec<_> = r#"
+        import java.util.regex.Matcher;
+        import java.util.regex.Pattern;
+        public class PackedRegex {
+            public static int run() {
+                String text = Matcher.quoteReplacement("é42ÿ");
+                String expr = Matcher.quoteReplacement("([0-9]+)");
+                Matcher m = Pattern.compile(expr).matcher(text);
+                if (!m.find() || m.start() != 1 || m.end() != 3) return 1;
+                if (m.group(1).length() != 2 || m.group(1).toCharArray()[1] != '2') return 2;
+                if (m.toMatchResult().group().toCharArray()[0] != '4') return 3;
+                if (text.split(expr)[1].toCharArray()[0] != 255) return 4;
+                StringBuffer b = new StringBuffer();
+                m.appendReplacement(b, "猫");
+                m.appendTail(b);
+                if (!"é猫ÿ".equals(b.toString())) return 5;
+                if (!"é猫42ÿ".equals(m.replaceAll("猫$1"))) return 6;
+                if (!m.reset().find() || Integer.parseInt(m.group()) != 42) return 7;
+                if (text.charAt(3) != 255 || text.codePointAt(0) != 233) return 8;
+                if (text.substring(1, 3).hashCode() != "42".hashCode()) return 9;
+                Pattern digit = Pattern.compile(expr);
+                char[] units = text.toCharArray();
+                String copy = new String(units);
+                units[0] = '猫';
+                String wide = new String(units);
+                if (digit.split(copy).length != 2 || digit.split(wide).length != 2) return 10;
+                if (digit.split("猫42ÿ").length != 2) return 11;
+                if (digit.split(new StringBuilder(copy).toString()).length != 2) return 12;
+                if (digit.split(wide.substring(1)).length != 2) return 13;
+                if (digit.split(m.group()).length != 0) return 14;
+                if (digit.split(m.replaceAll("猫$1")).length != 2) return 15;
+                if (copy.equals(wide) || !copy.equals(text) || copy.compareTo(wide) != 'é' - '猫') return 16;
+                if (copy.intern() != text.intern()) return 17;
+                return 0;
+            }
+        }"#
+    .encode_utf16()
+    .collect();
+    let classes = compile(
+        &[SourceFile {
+            file_name: "PackedRegex.java",
+            text: &source,
+        }],
+        target,
+        &ClassPath::with_platform(target),
+    )
+    .unwrap();
+    let wasm = compile_binary_archive(
+        jar("PackedRegex.class", &classes[0].bytes),
+        target,
+        false,
+        "PackedRegex.run()I",
+    )
+    .unwrap();
+    let engine = super::super::engine(unjw::wasm::uses_thread_scheduler(&wasm)).unwrap();
+    let module = Module::new(&engine, &wasm).unwrap();
+    type State = Host<Vec<(usize, usize)>>;
+    let mut linker = host_linker(&engine);
+    linker
+        .func_wrap(
+            MODULE,
+            Import::RegexSplitOffsets.name(),
+            |mut caller: Caller<'_, State>,
+             pattern: super::Handle,
+             input: Rooted<ArrayRef>,
+             limit: i32,
+             delimiters: i32,
+             template: Rooted<ArrayRef>| {
+                let width = match input.ty(&caller)?.element_type() {
+                    StorageType::I8 => 1,
+                    StorageType::I16 => 2,
+                    _ => panic!("unexpected string storage"),
+                };
+                let len = input.len(&caller)? as usize;
+                caller.data_mut().output.push((len, width));
+                super::regex::split_offsets(caller, pattern, input, limit, delimiters, template)
+            },
+        )
+        .unwrap();
+    let (mut store, instance) = start(linker, &module, &wasm, Vec::new());
+    let run = instance
+        .get_typed_func::<(), i32>(&mut store, "PackedRegex.run")
+        .unwrap();
+    assert_eq!(run.call(&mut store, ()).unwrap(), 0);
+    assert_eq!(
+        store.data().output,
+        [
+            (4, 1),
+            (4, 1),
+            (4, 2),
+            (4, 2),
+            (4, 1),
+            (3, 1),
+            (2, 1),
+            (5, 2)
+        ]
+    );
+}

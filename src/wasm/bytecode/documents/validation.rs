@@ -4,7 +4,7 @@ mod handler;
 pub(super) mod reader;
 mod resolver;
 mod settings;
-mod stax;
+pub(super) mod stax;
 use super::*;
 use sax::RESOLVE_ENTITY2;
 use streams::{reject, store};

@@ -829,6 +829,7 @@ pub(super) struct Linker<R> {
     imported_globals: BTreeMap<u32, (&'static str, String)>,
     synthetic_transfers: Option<u32>,
     registered_receivers: Option<u32>,
+    proxy_signature_interfaces: BTreeSet<u32>,
     proxy_origin_mirrors: BTreeMap<u32, u32>,
     proxy_namespace: Option<u32>,
     runtime_proxy: Option<RuntimeProxyState>,
@@ -1089,6 +1090,7 @@ impl<R: Read + Seek> Linker<R> {
             imported_globals: BTreeMap::new(),
             synthetic_transfers: None,
             registered_receivers: None,
+            proxy_signature_interfaces: BTreeSet::new(),
             proxy_origin_mirrors: BTreeMap::new(),
             proxy_namespace: None,
             runtime_proxy: None,
@@ -5969,6 +5971,20 @@ impl<R: Read + Seek> Linker<R> {
             }
         }
         self.expand_named_classes();
+        // A runtime proxy is compiled in a separate image. Its signature
+        // mirrors must also be resolvable through the defining image's
+        // loader, including types only mentioned by built-in interfaces.
+        if self.application_image && self.indices.contains_key(&Task::RuntimeProxyVisible) {
+            let interfaces: Vec<_> = self.class_names.keys().copied()
+                .filter(|&id| self.classes.builtin(id).is_some() && self.classes.is_interface(id))
+                .filter(|id| !self.proxy_signature_interfaces.contains(id))
+                .collect();
+            self.proxy_signature_interfaces.extend(&interfaces);
+            if !interfaces.is_empty() {
+                proxy::load_builtin_signatures(&interfaces, self);
+                self.expand_named_classes();
+            }
+        }
         if self.indices.contains_key(&Task::InitializeMirror) {
             let classes: Vec<_> = self
                 .class_names
@@ -12032,6 +12048,14 @@ impl<R: Read + Seek> Linker<R> {
                                     // in the image that linked the nested factory calls.
                                     | Builtin::Rest(_)
                                     | Builtin::PrintStream
+                                    // A reflected RMI call publishes its connection. The
+                                    // connection still owns the application server and its
+                                    // callbacks (including the protected clientClosed hook).
+                                    | Builtin::Language(super::language::Class::Management(
+                                        super::language::management::Class::Jmx(
+                                            super::language::management::jmx::Class::Wire(_)
+                                        )
+                                    ))
                                     // A shared filter can call a local predicate or
                                     // another filter that still belongs to this image.
                                     | Builtin::Serialization(
@@ -12065,6 +12089,15 @@ impl<R: Read + Seek> Linker<R> {
                                 self.classes.builtin(class),
                                 Some(
                                     Builtin::UrlLoaderResources
+                                        // The shared default file system publishes its provider
+                                        // and paths. Keep exact matches with local visitors,
+                                        // filters and open options during directory traversal.
+                                        | Builtin::File
+                                        | Builtin::NioPath(
+                                            super::filesystem::path::Class::UnixPath
+                                                | super::filesystem::path::Class::WasiFileSystem
+                                                | super::filesystem::path::Class::WasiProvider
+                                        )
                                         // Passing a proxy through reflection publishes its
                                         // handler and reference. Keep the exact local RMI
                                         // types with their export table and method adapters.
@@ -13589,7 +13622,8 @@ fn emit_with_archive<R: Read + Seek>(
     };
     let mut definitions = Vec::new();
     let mut failed_bootstraps = HashSet::new();
-    let mut literal_slots = batches::LiteralSlots::default();
+    // Keep separate dispatch batches even when wide and narrow literals alternate.
+    let mut literal_slots = [batches::LiteralSlots::default(), batches::LiteralSlots::default()];
     let mut pending_image_methods = Vec::new();
     let mut pending_jsp = BTreeMap::new();
     let mut pending_agent_methods = Vec::new();
@@ -15007,10 +15041,12 @@ fn emit_with_archive<R: Read + Seek>(
                 Task::LiteralHash(id) => Definition::LiteralHash(id),
                 Task::LiteralHashSet(set, slow) => linker.literal_hash_set(set, slow, &definitions),
                 Task::Literal(literal) => {
-                    let chars = linker.classes.load("[C")?;
+                    let latin = literal.iter().all(|&unit| unit <= 255);
+                    let chars = linker.classes.load(if latin { "[B" } else { "[C" })?;
                     let string = linker.classes.load_builtin(Builtin::String);
-                    let data = linker.passive_utf16(&literal)?;
-                    let (global, slot) = literal_slots.allocate(&mut linker, string, data.segment);
+                    let data = linker.data.append_text(&literal, latin)?;
+                    let (global, slot) = literal_slots[usize::from(latin)]
+                        .allocate(&mut linker, string, data.segment);
                     Definition::StringLiteral {
                         chars,
                         string,
@@ -18055,6 +18091,11 @@ fn emit_with_archive<R: Read + Seek>(
     } else {
         None
     };
+    let string_layout = if let Some(string) = linker.classes.loaded(Builtin::String.name()) {
+        Some((string, linker.classes.load("[B")?, linker.classes.load("[C")?))
+    } else {
+        None
+    };
     let identity_layout = linker.identity_counter.is_some()
         || linker.runtime_class_definition
         || linker.shared_type_layout
@@ -18285,7 +18326,13 @@ fn emit_with_archive<R: Read + Seek>(
     let mut dependencies = (!deferred.is_empty()).then(Vec::new);
     #[cfg(test)]
     let mut profile_calls = size_profile::call_graph(linker.queue.len());
-    let mut identity = super::identity::Layout::new(identity_layout, batches.function_count());
+    let helpers = batches.function_count();
+    let mut identity = super::identity::Layout::new(
+        identity_layout, helpers + 2 * u32::from(string_layout.is_some()),
+    );
+    identity.strings = string_layout.map(|(string, bytes, chars)| super::compact_strings::Storage {
+        string, bytes, chars, pack: helpers,
+    });
     let array_mirror = |class| linker.indices[&Task::Mirror(class)];
     let array_allocator = |class| {
         linker
@@ -19866,6 +19913,21 @@ fn emit_with_archive<R: Read + Seek>(
         &mut functions,
         &mut code,
     );
+    if let Some((_, bytes, chars)) = string_layout {
+        for (name, index) in [(archive_runtime::STRING_BYTES, bytes), (archive_runtime::STRING_CHARS, chars)] {
+            let heap_type = HeapType::Concrete(index);
+            let global = imported_globals.len() as u32 + globals.len();
+            globals.global(
+                GlobalType {
+                    val_type: ValType::Ref(RefType { nullable: true, heap_type }),
+                    mutable: false,
+                    shared: false,
+                },
+                &ConstExpr::ref_null(heap_type),
+            );
+            exports.export(name, ExportKind::Global, global);
+        }
+    }
     for (export, root) in entry_points {
         exports.export(export, ExportKind::Func, targets[root as usize].direct());
     }

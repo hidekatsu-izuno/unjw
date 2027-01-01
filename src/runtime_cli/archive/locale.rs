@@ -19,6 +19,7 @@ mod iso;
 mod language_tag;
 mod matching;
 mod names;
+pub(in crate::runtime_cli) mod packed;
 mod range;
 mod text_spi;
 mod week;
@@ -502,7 +503,7 @@ pub(super) fn java_string<T>(
     chars: &Array,
     text: Characters,
 ) -> Result<Val> {
-    let chars = char_array(caller, chars, text)?;
+    let chars = super::http::string_storage(caller, chars, text)?;
     let payload = Val::AnyRef(Some(chars.to_anyref().into()));
     let string = PayloadAllocator::allocate(caller, string, &[payload])?;
     Ok(Val::AnyRef(Some(string.to_anyref().into())))

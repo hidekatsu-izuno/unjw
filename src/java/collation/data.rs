@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeMap,
-    io::{BufReader, Cursor, Read},
+    io::{Cursor, Read},
     sync::{Arc, OnceLock},
 };
 
@@ -19,6 +19,8 @@ pub struct Candidate {
     pub text: Vec<u16>,
     pub weight: u32,
 }
+
+const ROMANIAN: &str = "&Ă<â,Â&ş=ș&Ş=Ș&ţ=ț&Ţ=Ț";
 
 pub struct Table {
     pub rules: Vec<u16>,
@@ -136,7 +138,7 @@ impl Table {
                 weight,
             });
         }
-        self.rules.extend("&Ă<â,Â&ş=ș&Ş=Ș&ţ=ț&Ţ=Ț".encode_utf16());
+        self.rules.extend(ROMANIAN.encode_utf16());
     }
 
     pub fn weight(&self, code_point: u32) -> u32 {
@@ -156,12 +158,61 @@ pub struct Profile {
     pub available: bool,
 }
 
+const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/collator.zip"));
+
+fn hash_unit(hash: u32, unit: u16) -> u32 {
+    hash.wrapping_mul(31).wrapping_add(u32::from(unit))
+}
+
+struct SharedTable {
+    archive: ZipArchive<Cursor<&'static [u8]>>,
+    id: usize,
+    hash: u32,
+    romanian: bool,
+    decoded: OnceLock<Arc<Table>>,
+}
+
+impl SharedTable {
+    fn get(&self) -> &Arc<Table> {
+        self.decoded.get_or_init(|| {
+            let mut archive = self.archive.clone();
+            let mut bytes = Vec::new();
+            archive
+                .by_name(&self.id.to_string())
+                .expect("embedded collation table")
+                .read_to_end(&mut bytes)
+                .expect("checking collation table");
+            let mut reader = Reader(&bytes);
+            let mut table = read_table(&mut reader).expect("decoding collation table");
+            assert!(reader.0.is_empty());
+            if self.romanian {
+                table.tailor_romanian();
+            }
+            Arc::new(table)
+        })
+    }
+}
+
+#[derive(Clone)]
 pub struct Data {
-    pub tables: Vec<Arc<Table>>,
+    tables: Vec<Arc<SharedTable>>,
     pub profiles: BTreeMap<String, Profile>,
 }
 
 impl Data {
+    pub fn table(&self, id: i32) -> Option<&Arc<Table>> {
+        self.tables.get(id as usize).map(|entry| entry.get())
+    }
+
+    pub fn by_rules(&self, rules: &[u16]) -> Option<&Arc<Table>> {
+        let hash = rules.iter().copied().fold(0, hash_unit);
+        self.tables
+            .iter()
+            .filter(|entry| entry.hash == hash)
+            .map(|entry| entry.get())
+            .find(|table| table.rules == rules)
+    }
+
     pub fn profile(&self, locale: &[String; 4]) -> Profile {
         let [language, script, country, variant] = locale.each_ref().map(String::as_str);
         for script in [script, ""] {
@@ -185,24 +236,12 @@ impl Data {
 }
 
 pub fn for_release(release: JavaVersion) -> &'static Data {
-    const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/collator.zip"));
-    static DATA: OnceLock<[Data; 5]> = OnceLock::new();
-    let index = release.index();
-    &DATA.get_or_init(|| {
-        let mut zip =
-            ZipArchive::new(Cursor::new(ARCHIVE)).expect("embedded OpenJDK collation archive");
-        let file = zip
-            .by_name("collator")
-            .expect("embedded OpenJDK collation data");
-        let mut input = BufReader::new(file);
-        let data = read_bundle(&mut Reader(&mut input)).expect("decoding OpenJDK collation data");
-        // Read through EOF so the ZIP reader also checks the entry CRC.
-        std::io::copy(&mut input, &mut std::io::sink()).expect("checking OpenJDK collation data");
-        data
-    })[index]
+    static DATA: OnceLock<[Data; JavaVersion::ALL.len()]> = OnceLock::new();
+    &DATA.get_or_init(|| read_bundle(ARCHIVE).expect("embedded OpenJDK collation data"))
+        [release.index()]
 }
 
-struct Reader<'a>(&'a mut dyn Read);
+struct Reader<'a>(&'a [u8]);
 
 impl Reader<'_> {
     fn bytes<const N: usize>(&mut self) -> Result<[u8; N]> {
@@ -235,12 +274,19 @@ fn read_table(reader: &mut Reader<'_>) -> Result<Table> {
     let max_tertiary = reader.short()?;
     let mut latin1 = [UNMAPPED; 256];
     let mut weights = Weights::default();
-    loop {
-        let code_point = reader.int()?;
-        if code_point == u32::MAX {
-            break;
-        }
-        let weight = reader.int()?;
+    // Eight byte columns, most significant byte first for each u32.
+    let count = reader.int()? as usize;
+    anyhow::ensure!(count <= 0x110000, "invalid collation weight count");
+    let columns = reader
+        .0
+        .split_off(..8 * count)
+        .context("truncated collation weights")?;
+    for i in 0..count {
+        let word = |start: usize| {
+            u32::from_be_bytes(std::array::from_fn(|j| columns[(start + j) * count + i]))
+        };
+        let code_point = word(0);
+        let weight = word(4);
         if let Some(slot) = latin1.get_mut(code_point as usize) {
             *slot = weight;
         } else {
@@ -259,7 +305,9 @@ fn read_table(reader: &mut Reader<'_>) -> Result<Table> {
         Ok(candidates
             .into_iter()
             .enumerate()
-            .filter_map(|(index, (candidate, forward))| (index == 0 || forward).then_some(candidate))
+            .filter_map(|(index, (candidate, forward))| {
+                (index == 0 || forward).then_some(candidate)
+            })
             .collect())
     })?;
     Ok(Table {
@@ -293,41 +341,89 @@ fn read_profiles(reader: &mut Reader<'_>) -> Result<BTreeMap<String, Profile>> {
     Ok(profiles.into_iter().collect())
 }
 
-fn read_bundle(reader: &mut Reader<'_>) -> Result<[Data; 5]> {
-    let magic: [u8; 4] = reader.bytes()?;
-    let [version] = reader.bytes()?;
-    anyhow::ensure!(&magic == b"JCOL" && version == 1, "invalid collator bundle header");
-    let mut pool: Vec<Arc<Table>> = reader.list(|reader| read_table(reader).map(Arc::new))?;
-    let release_count = reader.int()?;
-    anyhow::ensure!(release_count == 5, "unexpected collator release count");
-    let mut slots: [Option<Data>; 5] = [const { None }; 5];
-    for _ in 0..release_count {
-        let release = reader.int()?;
-        let slot = u16::try_from(release)
-            .ok()
-            .and_then(JavaVersion::release_index)
-            .with_context(|| format!("unexpected collator release {release}"))?;
+struct Release {
+    ids: Vec<u32>,
+    profiles: BTreeMap<String, Profile>,
+}
+
+struct Metadata {
+    hashes: Vec<u32>,
+    releases: [Release; JavaVersion::ALL.len()],
+}
+
+fn metadata(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Metadata> {
+    let mut bytes = Vec::new();
+    archive.by_name("collator")?.read_to_end(&mut bytes)?;
+    let mut reader = Reader(&bytes);
+    anyhow::ensure!(
+        reader.bytes::<5>()? == *b"JCOL\x02",
+        "invalid collator bundle"
+    );
+    let hashes = reader.list(Reader::int)?;
+    anyhow::ensure!(
+        archive.len() == hashes.len() + 1,
+        "invalid collator table count"
+    );
+    let mut releases = Vec::new();
+    anyhow::ensure!(
+        reader.int()? as usize == JavaVersion::ALL.len(),
+        "unexpected collator release count"
+    );
+    for version in JavaVersion::ALL {
+        anyhow::ensure!(
+            reader.int()? == u32::from(version.release()),
+            "unexpected collator release"
+        );
         let ids = reader.list(Reader::int)?;
-        let profiles = read_profiles(reader)?;
-        // All five releases currently share one Romanian table. Apply the
-        // tailoring once, before sharing that table with the profiles.
-        if let Some(ro) = profiles.get("ro___") {
-            let index = *ids.get(ro.table as usize).context("invalid Romanian table index")?;
-            let entry = pool.get_mut(index as usize).context("missing Romanian table")?;
-            if let Some(table) = Arc::get_mut(entry) {
-                table.tailor_romanian();
-            }
-        }
+        let profiles = read_profiles(&mut reader)?;
+        anyhow::ensure!(
+            profiles.values().all(|p| (p.table as usize) < ids.len()),
+            "invalid profile table"
+        );
+        anyhow::ensure!(profiles.contains_key("___"), "missing root collator");
+        anyhow::ensure!(
+            ids.iter().all(|&id| (id as usize) < hashes.len()),
+            "invalid collator table ID"
+        );
+        releases.push(Release { ids, profiles });
+    }
+    anyhow::ensure!(reader.0.is_empty(), "trailing collator metadata");
+    Ok(Metadata {
+        hashes,
+        releases: releases
+            .try_into()
+            .ok()
+            .expect("one entry per Java release"),
+    })
+}
+
+fn read_bundle(bytes: &'static [u8]) -> Result<[Data; JavaVersion::ALL.len()]> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    let Metadata { hashes, releases } = metadata(&mut archive)?;
+    let mut pool = BTreeMap::new();
+    Ok(releases.map(|Release { ids, profiles }| {
+        let ro = profiles.get("ro___").map(|p| ids[p.table as usize]);
         let mut tables = Vec::with_capacity(ids.len());
         for id in ids {
-            let table = pool
-                .get(id as usize)
-                .with_context(|| format!("invalid collator table index {id}"))?;
-            tables.push(Arc::clone(table));
+            let hash = hashes[id as usize];
+            let romanian = Some(id) == ro;
+            let entry = pool.entry((id, romanian)).or_insert_with(|| {
+                Arc::new(SharedTable {
+                    archive: archive.clone(),
+                    id: id as usize,
+                    hash: if romanian {
+                        ROMANIAN.encode_utf16().fold(hash, hash_unit)
+                    } else {
+                        hash
+                    },
+                    romanian,
+                    decoded: OnceLock::new(),
+                })
+            });
+            tables.push(Arc::clone(entry));
         }
-        slots[slot] = Some(Data { tables, profiles });
-    }
-    Ok(slots.map(|slot| slot.expect("missing collator release data")))
+        Data { tables, profiles }
+    }))
 }
 
 /// Keep the table IDs used by the Java ABI stable, but store only the weights
@@ -337,24 +433,16 @@ pub fn select_profiles(
     bytes: &[u8],
     set: &crate::java::binary_archive::LocaleSelection,
 ) -> Result<Vec<u8>> {
-    let mut input = bytes;
-    anyhow::ensure!(
-        Reader(&mut input).bytes::<5>()? == *b"JCOL\x01",
-        "invalid collator bundle"
-    );
-    let mut tables = Vec::new();
-    for _ in 0..Reader(&mut input).int()? {
-        let start = input;
-        read_table(&mut Reader(&mut input))?;
-        tables.push(&start[..start.len() - input.len()]);
-    }
-    let mut reader = Reader(&mut input);
+    use std::io::Write;
+    use zip::{ZipWriter, write::SimpleFileOptions};
+
+    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    let Metadata {
+        hashes,
+        mut releases,
+    } = metadata(&mut archive)?;
     let mut kept = BTreeMap::new();
-    let mut releases = Vec::new();
-    for _ in 0..reader.int()? {
-        let release = reader.int()?;
-        let ids = reader.list(Reader::int)?;
-        let mut profiles = read_profiles(&mut reader)?;
+    for Release { ids, profiles } in &mut releases {
         profiles.retain(|key, _| {
             let mut fields = key.splitn(4, '_');
             set.retains(std::array::from_fn(|_| fields.next().unwrap_or("")))
@@ -362,18 +450,19 @@ pub fn select_profiles(
         for p in profiles.values() {
             kept.insert(ids[p.table as usize], 0u32);
         }
-        releases.push((release, ids, profiles));
     }
-    let mut out = b"JCOL\x01".to_vec();
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let mut out = b"JCOL\x02".to_vec();
     out.extend((kept.len() as u32).to_be_bytes());
     for (new, (&old, mapped)) in kept.iter_mut().enumerate() {
         *mapped = new as u32;
-        out.extend(tables[old as usize]);
+        out.extend(hashes[old as usize].to_be_bytes());
+        zip.raw_copy_file_rename(archive.by_name(&old.to_string())?, new)?;
     }
     out.extend((releases.len() as u32).to_be_bytes());
-    for (release, ids, profiles) in releases {
+    for (version, Release { ids, profiles }) in JavaVersion::ALL.into_iter().zip(releases) {
         let root = kept[&ids[profiles["___"].table as usize]];
-        out.extend(release.to_be_bytes());
+        out.extend(u32::from(version.release()).to_be_bytes());
         out.extend((ids.len() as u32).to_be_bytes());
         for id in ids {
             out.extend(kept.get(&id).unwrap_or(&root).to_be_bytes());
@@ -390,12 +479,82 @@ pub fn select_profiles(
             ]);
         }
     }
-    Ok(out)
+    zip.start_file(
+        "collator",
+        SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+    )?;
+    zip.write_all(&out)?;
+    Ok(zip.finish()?.into_inner())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lazy_tables_are_shared_and_rules_are_checked() -> Result<()> {
+        let releases = read_bundle(ARCHIVE)?;
+        let data = &releases[0];
+        let root = data.profiles["___"].table;
+        assert!(data.table(-1).is_none());
+        assert!(data.by_rules(&[]).is_none());
+        assert!(data.tables.iter().all(|e| e.decoded.get().is_none()));
+        let table = data.table(root).unwrap();
+        assert!(Arc::ptr_eq(table, data.by_rules(&table.rules).unwrap()));
+        // Preserve String.hashCode while changing two adjacent UTF-16 units.
+        let mut collision = table.rules.clone();
+        let i = collision
+            .windows(2)
+            .position(|p| p[0] < u16::MAX && p[1] >= 31)
+            .unwrap();
+        collision[i] += 1;
+        collision[i + 1] -= 31;
+        assert!(data.by_rules(&collision).is_none());
+        assert_eq!(
+            data.tables
+                .iter()
+                .filter(|e| e.decoded.get().is_some())
+                .count(),
+            1
+        );
+        let mut romanian = None;
+        for data in &releases {
+            let ro = data.table(data.profiles["ro___"].table).unwrap();
+            assert!(
+                ro.rules
+                    .ends_with(&ROMANIAN.encode_utf16().collect::<Vec<_>>())
+            );
+            assert!(Arc::ptr_eq(ro, data.by_rules(&ro.rules).unwrap()));
+            assert!(Arc::ptr_eq(ro, *romanian.get_or_insert(ro)));
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "compiler")]
+    #[test]
+    fn selected_profiles_keep_local_ids_and_only_reachable_tables() -> Result<()> {
+        let mut set = crate::java::binary_archive::LocaleSelection::default();
+        set.add("ro,ja").unwrap();
+        let bytes = select_profiles(ARCHIVE, &set)?;
+        let selected = read_bundle(bytes.leak())?;
+        for version in JavaVersion::ALL {
+            let old = for_release(version);
+            let new = &selected[version.index()];
+            assert_eq!(old.tables.len(), new.tables.len());
+            assert!(!new.profiles.contains_key("fr___"));
+            for key in ["___", "ja___", "ro___"] {
+                let id = old.profiles[key].table;
+                assert_eq!(new.profiles[key].table, id);
+                assert_eq!(new.table(id).unwrap().rules, old.table(id).unwrap().rules);
+            }
+            let unused = old.profiles["fr___"].table;
+            assert!(Arc::ptr_eq(
+                new.table(unused).unwrap(),
+                new.table(new.profiles["___"].table).unwrap()
+            ));
+        }
+        Ok(())
+    }
 
     #[test]
     fn sparse_weights_preserve_gaps_and_block_boundaries() -> Result<()> {
@@ -429,7 +588,10 @@ mod tests {
         for release in [Java8, Java11, Java17, Java21, Java25] {
             let data = for_release(release);
             assert!(!data.tables.is_empty());
-            for table in &data.tables {
+            for entry in &data.tables {
+                let table = entry.get();
+                assert_eq!(table.rules.iter().copied().fold(0, hash_unit), entry.hash);
+                assert_eq!(data.by_rules(&table.rules).unwrap().rules, table.rules);
                 let weights = &table.weights;
                 let count: usize = weights
                     .blocks

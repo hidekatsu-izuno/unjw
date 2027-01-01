@@ -217,8 +217,7 @@ pub(super) fn matches<R: Read + Seek>(
         )?),
     ]);
     let string = linker.runtime_string();
-    let chars = linker.classes.load("[C")?;
-    code.extend(standard::backing(string, chars));
+    code.extend(standard::packed_backing(string));
     code.push(W::Call(linker.import(Import::NioMatcherMatches)));
     Ok(Vec::new())
 }

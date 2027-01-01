@@ -40,7 +40,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CollatorCompile.name(),
         |mut caller: Caller<'_, T>, array: GuestArray, release: i32| -> Result<_> {
             let rules = units(&mut caller, &array)?;
-            let compiled = match data(release)?.tables.iter().find(|v| v.rules == rules) {
+            let compiled = match data(release)?.by_rules(&rules) {
                 Some(table) => Arc::clone(table),
                 None => match Table::from_rules(rules) {
                     Ok(table) => Arc::new(table),
@@ -108,7 +108,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let parts = locale::decimal_locale(&mut caller, &locale)?;
                 let data = data(release)?;
                 let profile = data.profile(&parts);
-                let table = &data.tables[profile.table as usize];
+                let table = data
+                    .table(profile.table)
+                    .context("unknown collation table")?;
                 let mut text = Vec::new();
                 names.sort_by_cached_key(|name| {
                     text.clear();
@@ -209,8 +211,7 @@ fn resolve<T: 'static>(
                 .cloned()
         }
         None => data(release)?
-            .tables
-            .get(id as usize)
+            .table(id)
             .cloned()
             .context("unknown collation table"),
     }
@@ -218,8 +219,7 @@ fn resolve<T: 'static>(
 
 fn table(id: i32, release: i32) -> Result<&'static Table> {
     data(release)?
-        .tables
-        .get(id as usize)
+        .table(id)
         .map(std::sync::Arc::as_ref)
         .context("unknown collation table")
 }
@@ -232,13 +232,11 @@ pub(super) fn data(release: i32) -> Result<&'static Data> {
         return Ok(data);
     };
     static FILTERED: [std::sync::OnceLock<Data>; 5] = [const { std::sync::OnceLock::new() }; 5];
-    Ok(FILTERED[version.index()].get_or_init(|| Data {
-        tables: data.tables.clone(),
-        profiles: data
+    Ok(FILTERED[version.index()].get_or_init(|| {
+        let mut filtered = data.clone();
+        filtered
             .profiles
-            .iter()
-            .filter(|(row, _)| crate::runtime_cli::locale_data::matches(row, '_', set))
-            .map(|(row, &profile)| (row.clone(), profile))
-            .collect(),
+            .retain(|row, _| crate::runtime_cli::locale_data::matches(row, '_', set));
+        filtered
     }))
 }

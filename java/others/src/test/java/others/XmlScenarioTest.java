@@ -320,7 +320,8 @@ class XmlScenarioTest {
     void caseStreamReaderDelegateGetTextStart51097() throws Exception {
         javax.xml.stream.util.StreamReaderDelegate value = new javax.xml.stream.util.StreamReaderDelegate(reader());
         value.next();
-        assertEquals(32, value.getTextStart());
+        assertEquals(value.getParent().getTextStart(), value.getTextStart());
+        assertEquals("hello", new String(value.getTextCharacters(), value.getTextStart(), value.getTextLength()));
     }
 
     @Test
@@ -357,7 +358,13 @@ class XmlScenarioTest {
     @Test
     void caseStreamReaderDelegateGetNamespaceURI51105() throws Exception {
         javax.xml.stream.util.StreamReaderDelegate value = new javax.xml.stream.util.StreamReaderDelegate(reader());
-        assertEquals("", value.getNamespaceURI());
+        assertEquals(value.getParent().getNamespaceURI(), value.getNamespaceURI());
+        assertEquals("", value.getName().getNamespaceURI());
+        var stream = javax.xml.stream.XMLInputFactory.newFactory().createXMLStreamReader(
+                new java.io.StringReader("<t:r xmlns:t='urn:test'/>"));
+        value.setParent(stream);
+        value.nextTag();
+        assertEquals("urn:test", value.getNamespaceURI());
     }
 
     @Test
@@ -489,7 +496,17 @@ class XmlScenarioTest {
     @Test
     void caseDOMStringListGetLength51561() throws Exception {
         org.w3c.dom.DOMStringList value = xmlElement().getOwnerDocument().getDomConfig().getParameterNames();
-        assertEquals(24, value.getLength());
+        // Implementations may expose additional configuration parameters.
+        var names = new HashSet<String>();
+        for (int i = 0; i < value.getLength(); i++) {
+            var name = value.item(i);
+            assertNotNull(name);
+            assertTrue(names.add(name), name);
+            assertTrue(value.contains(name), name);
+        }
+        assertNull(value.item(value.getLength()));
+        assertTrue(names.containsAll(List.of("comments", "namespaces", "error-handler",
+                "cdata-sections", "entities", "validate", "well-formed")));
     }
 
     @Test

@@ -2,11 +2,12 @@
 
 use std::{
     collections::BTreeMap,
-    mem::MaybeUninit,
     ops::Range,
     ptr,
     sync::atomic::{AtomicBool, Ordering},
 };
+
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 
 use super::NAMES;
 
@@ -76,14 +77,8 @@ impl Process {
             return Ok(Some((previous, disposition)));
         }
 
-        let mut original = MaybeUninit::<libc::sigaction>::zeroed();
-        // SAFETY: Only query the disposition into writable original storage.
-        if unsafe { libc::sigaction(host_number, ptr::null(), original.as_mut_ptr()) } != 0 {
-            return Err(());
-        }
-        // SAFETY: sigaction initialized the complete action on success. Only replace
-        // default or ignored dispositions, leaving other host handlers in place.
-        let original = unsafe { original.assume_init() };
+        let original = current_action(host_number)?;
+        // Leave any existing host handler in place.
         let previous = match original.sa_sigaction {
             libc::SIG_DFL => DEFAULT,
             libc::SIG_IGN => IGNORE,
@@ -139,8 +134,18 @@ impl Drop for Process {
     }
 }
 
+fn current_action(number: libc::c_int) -> Result<libc::sigaction, ()> {
+    let mut action: libc::sigaction =
+        SigAction::new(SigHandler::SigDfl, SaFlags::empty(), SigSet::empty()).into();
+    // SAFETY: A null second argument only queries the disposition. The
+    // initialized output is exclusively borrowed for the synchronous call.
+    if unsafe { libc::sigaction(number, ptr::null(), &mut action) } != 0 {
+        return Err(());
+    }
+    Ok(action)
+}
+
 fn set_action(number: libc::c_int, disposition: u8) -> Result<(), ()> {
-    use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
     let signal = Signal::try_from(number).map_err(|_| ())?;
     let handler = match disposition {
         JAVA => SigHandler::Handler(receive),
@@ -167,6 +172,48 @@ fn host_number(name: &str) -> Option<libc::c_int> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn registration_restores_disposition() {
+        use super::*;
+
+        // Never install a process-wide handler in the shared test runner.
+        const CHILD: &str = "UNJW_SIGNAL_RESTORE_TEST_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["registration_restores_disposition", "--test-threads=1"])
+                .env(CHILD, "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        assert!(current_action(-1).is_err());
+        for name in ["USR1", "USR2"] {
+            let guest = NAMES.iter().position(|&n| n == name).unwrap();
+            let host = host_number(name).unwrap();
+            let handler = || current_action(host).unwrap().sa_sigaction;
+            let saved = handler();
+            let previous = match saved {
+                libc::SIG_DFL => DEFAULT,
+                libc::SIG_IGN => IGNORE,
+                _ => panic!("unexpected handler inherited by child"),
+            };
+            let mut process = Process::claim().unwrap();
+            assert_eq!(process.register(guest, JAVA), Ok(Some((previous, JAVA))));
+            assert!(process.listens());
+            assert_eq!(handler(), receive as *const () as usize);
+            receive(host);
+            assert_eq!(process.pending(), guest as i32);
+            assert_eq!(process.pending(), 0);
+            assert_eq!(process.register(guest, IGNORE), Ok(Some((JAVA, IGNORE))));
+            assert!(!process.listens());
+            assert_eq!(handler(), libc::SIG_IGN);
+            assert_eq!(process.register(guest, JAVA), Ok(Some((IGNORE, JAVA))));
+            drop(process);
+            assert_eq!(handler(), saved);
+        }
+    }
+
     #[test]
     fn only_user_signals_reach_the_process() {
         let mapped = super::NAMES

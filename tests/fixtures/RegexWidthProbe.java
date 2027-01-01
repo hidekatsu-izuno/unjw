@@ -39,6 +39,7 @@ public class RegexWidthProbe {
         String value = "\0\u007f\u0080ÿééÉ\r\néid=17";
         for (String expr : new String[]{"(?<=ÿ)é", "(?<!ÿ)é", "(é)\\1", "(?iu)(é)\\1",
                 "é(é|É)+", "[\\x80-\\xff]+", "(?=é)", "\\R", "\\b", "(?U)\\b",
+                "(é)(id)=([0-9]+)", "((é)i)d=(1|17)", "(é)()id", "(é)(?=i)d", "(ÿ)(é)é",
                 "é(id|foo)=([0-9]+)", "éid=([0-9]+)$", "Āid", "^|$"}) {
             System.out.println(expr);
             Pattern p = Pattern.compile(expr);

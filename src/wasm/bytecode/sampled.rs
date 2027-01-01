@@ -124,7 +124,7 @@ pub(super) fn emit_constant<T: Read + Seek>(
             let port = l.classes.load_builtin(B(Port));
             c.extend([
                 W::Call(l.class_mirror(port).1),
-                lit(&n.replace('_', " "), l),
+                lit(n, l),
                 W::I32Const(matches!(n, "MICROPHONE" | "LINE_IN" | "COMPACT_DISC") as i32),
             ]);
         }

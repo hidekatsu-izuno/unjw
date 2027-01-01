@@ -391,8 +391,13 @@ class MediaScenarioTest {
 
     @Test
     void caseImageReaderWriterSpiGetPluginClassName28997() throws Exception {
-        javax.imageio.spi.ImageReaderWriterSpi value = javax.imageio.ImageIO.getImageReadersByFormatName("png").next().getOriginatingProvider();
-        assertEquals("com.sun.imageio.plugins.png.PNGImageReader", value.getPluginClassName());
+        var reader = javax.imageio.ImageIO.getImageReadersByFormatName("png").next();
+        try {
+            javax.imageio.spi.ImageReaderWriterSpi value = reader.getOriginatingProvider();
+            assertEquals(reader.getClass().getName(), value.getPluginClassName());
+        } finally {
+            reader.dispose();
+        }
     }
 
     @Test

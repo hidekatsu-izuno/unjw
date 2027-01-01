@@ -189,7 +189,7 @@ fn java_string<T>(
     allocator: &PayloadAllocator,
     text: &str,
 ) -> Result<Val> {
-    let chars = char_array(&mut *caller, chars, text.encode_utf16())?;
+    let chars = super::http::string_storage(&mut *caller, chars, text.encode_utf16())?;
     let string =
         PayloadAllocator::allocate(caller, allocator, &[Val::AnyRef(Some(chars.to_anyref().into()))])?;
     Ok(Val::AnyRef(Some(string.to_anyref().into())))

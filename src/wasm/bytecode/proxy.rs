@@ -741,6 +741,29 @@ pub(super) fn legacy_initializer_types<R: Read + Seek>(
     Ok(types)
 }
 
+// Preparing a name table must not eagerly resolve optional dependencies of
+// unrelated APIs. Actual proxy construction still checks every signature.
+pub(super) fn load_builtin_signatures<R: Read + Seek>(interfaces: &[u32], linker: &mut Linker<R>) {
+    let release = linker.classes.target_release();
+    let mut types = BTreeSet::new();
+    for &id in interfaces {
+        for (_, method) in interface_methods(id, linker) {
+            for name in crate::wasm::dynamic_class::descriptor_classes(&method.descriptor) {
+                if let Some(ty) = Builtin::by_name(name)
+                    && ty.available(release)
+                    && !name.starts_with("unjw/internal/")
+                {
+                    types.insert(ty.name());
+                }
+            }
+        }
+    }
+    for name in types {
+        // The archive may disable an otherwise available built-in provider.
+        let _ = linker.classes.load(name);
+    }
+}
+
 pub(super) fn signature_types<R: Read + Seek>(
     interfaces: &[u32],
     prelinked: bool,

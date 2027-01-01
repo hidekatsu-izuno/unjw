@@ -87,13 +87,7 @@ impl Names {
         key: &str,
     ) -> Option<&'static str> {
         let sections = self.sections();
-        let mut current = select(
-            sections,
-            canonical_language(language),
-            script,
-            region,
-            variant,
-        )?;
+        let mut current = select([language, script, region, variant], |id| sections.get(id))?;
         loop {
             if let Some(&value) = current.values(kind).get(key) {
                 return Some(value);
@@ -115,18 +109,16 @@ pub(super) fn canonical_language(language: &str) -> &str {
     }
 }
 
-fn select<'a>(
-    sections: &'a HashMap<&str, Section>,
-    language: &str,
-    script: &str,
-    region: &str,
-    variant: &str,
-) -> Option<&'a Section> {
+pub(super) fn select<T>(
+    [language, script, region, variant]: [&str; 4],
+    lookup: impl Fn(&str) -> Option<T>,
+) -> Option<T> {
+    let language = canonical_language(language);
     for script in [script, ""] {
         let mut variant = variant;
         loop {
             let key = format!("{language}|{script}|{region}|{variant}");
-            if let Some(section) = sections.get(key.as_str()) {
+            if let Some(section) = lookup(&key) {
                 return Some(section);
             }
             if variant.is_empty() {
@@ -135,11 +127,11 @@ fn select<'a>(
             variant = variant.rsplit_once('_').map_or("", |(parent, _)| parent);
         }
         let key = format!("{language}|{script}||");
-        if let Some(section) = sections.get(key.as_str()) {
+        if let Some(section) = lookup(&key) {
             return Some(section);
         }
     }
-    sections.get(ROOT)
+    lookup(ROOT)
 }
 
 #[cfg(test)]

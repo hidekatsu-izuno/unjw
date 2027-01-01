@@ -46,6 +46,8 @@ const SERVER_LAYER: &str = "(Ljava/net/Socket;Ljava/io/InputStream;Z)Ljava/net/S
 #[derive(Clone, Copy)]
 pub(super) enum Op {
     Abstract,
+    UnsupportedLayer,
+    AdapterParameters(bool),
     InitAddress,
     Channel,
     Address(address::Source),
@@ -212,7 +214,8 @@ impl Op {
         (SslSocketFactoryImpl, "createSocket", CLIENT_HOST_BIND) => Self::CreateInet { bind:true, resolve:true },
         (SslSocketFactoryImpl, "createSocket", SOCKET) => Self::Create(false, 0),
         (SslSocketFactoryImpl, "createSocket", CLIENT_HOST) => Self::Create(false, 2),
-        (SslSocketFactory, "createSocket", CLIENT_LAYER | SERVER_LAYER) => Self::Abstract,
+        (SslSocketFactory, "createSocket", CLIENT_LAYER) => Self::Abstract,
+        (SslSocketFactory, "createSocket", SERVER_LAYER) => Self::UnsupportedLayer,
         (SslSocketFactoryImpl, "createSocket", CLIENT_LAYER) => Self::Layer(false),
         (SslSocketFactoryImpl, "createSocket", SERVER_LAYER) => Self::Layer(true),
         (ServerSocketFactory, "createServerSocket", "(I)Ljava/net/ServerSocket;" | "(II)Ljava/net/ServerSocket;" | LISTENER_ADDRESS) => Self::Abstract,
@@ -228,12 +231,14 @@ impl Op {
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "setUseClientMode", "(Z)V") => Self::Control(op::SET_CLIENT_MODE, true, false),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getEnabledProtocols", PROTOCOLS) => Self::Protocols(false, false),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getSupportedProtocols", PROTOCOLS) => Self::Protocols(true, false),
-        (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getSSLParameters", PARAMETERS) => Self::Protocols(false, true),
+        (SslSocket | SslServerSocket, "getSSLParameters", PARAMETERS) => Self::AdapterParameters(false),
+        (SslSocketImpl | SslServerSocketImpl, "getSSLParameters", PARAMETERS) => Self::Protocols(false, true),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "setEnabledProtocols", "([Ljava/lang/String;)V") => Self::Configure(0),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getEnabledCipherSuites", PROTOCOLS) => Self::Ciphers(false),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getSupportedCipherSuites", PROTOCOLS) => Self::Ciphers(true),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "setEnabledCipherSuites", "([Ljava/lang/String;)V") => Self::Configure(1),
-        (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "setSSLParameters", "(Ljavax/net/ssl/SSLParameters;)V") => Self::Configure(2),
+        (SslSocket | SslServerSocket, "setSSLParameters", "(Ljavax/net/ssl/SSLParameters;)V") => Self::AdapterParameters(true),
+        (SslSocketImpl | SslServerSocketImpl, "setSSLParameters", "(Ljavax/net/ssl/SSLParameters;)V") => Self::Configure(2),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getNeedClientAuth", "()Z") => Self::ClientAuth(jca::CLIENT_AUTH_NEED, false),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "getWantClientAuth", "()Z") => Self::ClientAuth(jca::CLIENT_AUTH_WANT, false),
         (SslSocket | SslSocketImpl | SslServerSocket | SslServerSocketImpl, "setNeedClientAuth", "(Z)V") => Self::ClientAuth(jca::CLIENT_AUTH_NEED, true),
@@ -311,6 +316,8 @@ impl Op {
                 locals.extend([ValType::I32, EXTERN]);
             }
             Self::Abstract => code.push(W::Unreachable),
+            Self::UnsupportedLayer => throw(Builtin::UnsupportedOperationException, linker, code),
+            Self::AdapterParameters(write) => return adapter_parameters(class, owner, write, linker, code),
             Self::Address(source) => locals = address::construct(source, class, linker, code)?,
             Self::AddressField(index) => field(class, index, 0, code),
             Self::AddressName => locals = address::host(class, linker, code)?,
@@ -1581,6 +1588,63 @@ fn nullable_string(local: u32, class: u32, code: &mut Vec<W<'static>>) {
         W::StructNew(class),
         W::End,
     ]);
+}
+
+// The abstract SSL socket APIs operate through the subclass's accessors.
+// Their inherited TCP handle need not carry any TLS configuration.
+fn adapter_parameters<R: Read + Seek>(
+    class: u32,
+    owner: Class,
+    write: bool,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    let params = Builtin::Crypto(SslParameters);
+    let socket = Builtin::Crypto(owner);
+    let (from, to, source, destination) = if write {
+        (params, socket, 1, 0)
+    } else {
+        let (ty, init) = crate::wasm::bytecode::collections::constructor(class, params, "()V", linker)?;
+        code.extend([W::StructNewDefault(ty), W::LocalTee(1), W::Call(init)]);
+        (socket, params, 0, 1)
+    };
+    for (get, set) in if write {
+        [("getCipherSuites", "setEnabledCipherSuites"), ("getProtocols", "setEnabledProtocols")]
+    } else {
+        [("getEnabledCipherSuites", "setCipherSuites"), ("getEnabledProtocols", "setProtocols")]
+    } {
+        code.extend([
+            W::LocalGet(source),
+            W::Call(virtual_call(from, get, PROTOCOLS, linker)?),
+            W::LocalSet(2),
+        ]);
+        if write {
+            code.extend([W::LocalGet(2), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+        }
+        code.extend([
+            W::LocalGet(destination), W::LocalGet(2),
+            W::Call(virtual_call(to, set, "([Ljava/lang/String;)V", linker)?),
+        ]);
+        if write {
+            code.push(W::End);
+        }
+    }
+    code.extend([
+        W::LocalGet(source),
+        W::Call(virtual_call(from, "getNeedClientAuth", "()Z", linker)?),
+        W::If(BlockType::Empty),
+        W::LocalGet(destination), W::I32Const(1),
+        W::Call(virtual_call(to, "setNeedClientAuth", "(Z)V", linker)?),
+        W::Else,
+        W::LocalGet(destination), W::LocalGet(source),
+        W::Call(virtual_call(from, "getWantClientAuth", "()Z", linker)?),
+        W::Call(virtual_call(to, "setWantClientAuth", "(Z)V", linker)?),
+        W::End,
+    ]);
+    if !write {
+        code.push(W::LocalGet(1));
+    }
+    Ok(vec![PAYLOAD; if write { 1 } else { 2 }])
 }
 
 fn configure<R: Read + Seek>(

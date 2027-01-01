@@ -90,7 +90,7 @@ pub(in crate::wasm::bytecode) enum Op {
     With,
 }
 
-fn reject<R: Read + Seek>(error: Builtin, l: &mut Linker<R>, c: &mut Code) {
+pub(super) fn reject<R: Read + Seek>(error: Builtin, l: &mut Linker<R>, c: &mut Code) {
     c.push(If(E));
     throw(error, l, c);
     c.push(End);
@@ -913,6 +913,99 @@ pub(in crate::wasm::bytecode) enum Form {
     Select,
 }
 
+// Resolve symbols against the receiver's pool, then dispatch the entry
+// overload on that same builder so chained transforms see the instruction.
+pub(super) fn symbolic_reference<R: Read + Seek>(
+    op: i32,
+    form: Form,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    if op < 186 {
+        nonnull(2, l, c);
+        nonnull(3, l, c);
+    }
+    for iface in [true, false] {
+        if matches!(form, Form::Select) {
+            if iface {
+                c.extend([LocalGet(4), If(E)]);
+            } else {
+                c.push(Else);
+            }
+        } else if iface != (op == 185) {
+            continue;
+        }
+        let (name, factory, desc, entry) = match op {
+            178..=181 => (
+                ["getstatic", "putstatic", "getfield", "putfield"][(op - 178) as usize],
+                "fieldRefEntry",
+                "(Ljava/lang/constant/ClassDesc;Ljava/lang/String;Ljava/lang/constant/ClassDesc;)Ljava/lang/classfile/constantpool/FieldRefEntry;",
+                "(Ljava/lang/classfile/constantpool/FieldRefEntry;)Ljava/lang/classfile/CodeBuilder;",
+            ),
+            182..=185 => {
+                let name = [
+                    "invokevirtual",
+                    "invokespecial",
+                    "invokestatic",
+                    "invokeinterface",
+                ][(op - 182) as usize];
+                if iface {
+                    (
+                        name,
+                        "interfaceMethodRefEntry",
+                        "(Ljava/lang/constant/ClassDesc;Ljava/lang/String;Ljava/lang/constant/MethodTypeDesc;)Ljava/lang/classfile/constantpool/InterfaceMethodRefEntry;",
+                        "(Ljava/lang/classfile/constantpool/InterfaceMethodRefEntry;)Ljava/lang/classfile/CodeBuilder;",
+                    )
+                } else {
+                    (
+                        name,
+                        "methodRefEntry",
+                        "(Ljava/lang/constant/ClassDesc;Ljava/lang/String;Ljava/lang/constant/MethodTypeDesc;)Ljava/lang/classfile/constantpool/MethodRefEntry;",
+                        "(Ljava/lang/classfile/constantpool/MethodRefEntry;)Ljava/lang/classfile/CodeBuilder;",
+                    )
+                }
+            }
+            186 => (
+                "invokedynamic",
+                "invokeDynamicEntry",
+                "(Ljava/lang/constant/DynamicCallSiteDesc;)Ljava/lang/classfile/constantpool/InvokeDynamicEntry;",
+                "(Ljava/lang/classfile/constantpool/InvokeDynamicEntry;)Ljava/lang/classfile/CodeBuilder;",
+            ),
+            _ => (
+                match op {
+                    187 => "new_",
+                    189 => "anewarray",
+                    192 => "checkcast",
+                    193 => "instanceOf",
+                    _ => unreachable!(),
+                },
+                "classEntry",
+                CLASS_DESC,
+                "(Ljava/lang/classfile/constantpool/ClassEntry;)Ljava/lang/classfile/CodeBuilder;",
+            ),
+        };
+        c.push(LocalGet(0));
+        c.extend([
+            LocalGet(0),
+            call(ClassFileBuilder.builtin(), "constantPool",
+                "()Ljava/lang/classfile/constantpool/ConstantPoolBuilder;", l)?,
+        ]);
+        c.push(LocalGet(1));
+        if op < 186 {
+            c.extend([LocalGet(2), LocalGet(3)]);
+        }
+        c.extend([
+            call(CPB, factory, desc, l)?,
+            call(CodeBuilder.builtin(), name, entry, l)?,
+            Return,
+        ]);
+    }
+    if matches!(form, Form::Select) {
+        c.extend([End, Unreachable]);
+    }
+    Ok(())
+}
+
 fn reference<R: Read + Seek>(
     id: u32,
     b: u32,
@@ -923,84 +1016,7 @@ fn reference<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     nonnull(1, l, c);
     if matches!(form, Form::Symbol | Form::Select) {
-        if op < 186 {
-            nonnull(2, l, c);
-            nonnull(3, l, c);
-        }
-        for iface in [true, false] {
-            if matches!(form, Form::Select) {
-                if iface {
-                    c.extend([LocalGet(4), If(E)]);
-                } else {
-                    c.push(Else);
-                }
-            } else if iface != (op == 185) {
-                continue;
-            }
-            let (name, factory, desc, entry) = match op {
-                178..=181 => (
-                    ["getstatic", "putstatic", "getfield", "putfield"][(op - 178) as usize],
-                    "fieldRefEntry",
-                    "(Ljava/lang/constant/ClassDesc;Ljava/lang/String;Ljava/lang/constant/ClassDesc;)Ljava/lang/classfile/constantpool/FieldRefEntry;",
-                    "(Ljava/lang/classfile/constantpool/FieldRefEntry;)Ljava/lang/classfile/CodeBuilder;",
-                ),
-                182..=185 => {
-                    let name = [
-                        "invokevirtual",
-                        "invokespecial",
-                        "invokestatic",
-                        "invokeinterface",
-                    ][(op - 182) as usize];
-                    if iface {
-                        (
-                            name,
-                            "interfaceMethodRefEntry",
-                            "(Ljava/lang/constant/ClassDesc;Ljava/lang/String;Ljava/lang/constant/MethodTypeDesc;)Ljava/lang/classfile/constantpool/InterfaceMethodRefEntry;",
-                            "(Ljava/lang/classfile/constantpool/InterfaceMethodRefEntry;)Ljava/lang/classfile/CodeBuilder;",
-                        )
-                    } else {
-                        (
-                            name,
-                            "methodRefEntry",
-                            "(Ljava/lang/constant/ClassDesc;Ljava/lang/String;Ljava/lang/constant/MethodTypeDesc;)Ljava/lang/classfile/constantpool/MethodRefEntry;",
-                            "(Ljava/lang/classfile/constantpool/MethodRefEntry;)Ljava/lang/classfile/CodeBuilder;",
-                        )
-                    }
-                }
-                186 => (
-                    "invokedynamic",
-                    "invokeDynamicEntry",
-                    "(Ljava/lang/constant/DynamicCallSiteDesc;)Ljava/lang/classfile/constantpool/InvokeDynamicEntry;",
-                    "(Ljava/lang/classfile/constantpool/InvokeDynamicEntry;)Ljava/lang/classfile/CodeBuilder;",
-                ),
-                _ => (
-                    match op {
-                        187 => "new_",
-                        189 => "anewarray",
-                        192 => "checkcast",
-                        193 => "instanceOf",
-                        _ => unreachable!(),
-                    },
-                    "classEntry",
-                    CLASS_DESC,
-                    "(Ljava/lang/classfile/constantpool/ClassEntry;)Ljava/lang/classfile/CodeBuilder;",
-                ),
-            };
-            c.push(LocalGet(0));
-            field(b, 0, 0, c);
-            c.push(LocalGet(1));
-            if op < 186 {
-                c.extend([LocalGet(2), LocalGet(3)]);
-            }
-            c.extend([
-                call(CPB, factory, desc, l)?,
-                call(CodeBuilder.builtin(), name, entry, l)?,
-                Return,
-            ]);
-        }
-        if matches!(form, Form::Select) {
-            c.extend([End, Unreachable]);
-        }
+        symbolic_reference(op, form, l, c)?;
         return Ok(vec![]);
     }
     // 2 method descriptor, 3 arity, 4 iterator, 5 consumed, 6 produced.

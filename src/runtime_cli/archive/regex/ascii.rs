@@ -135,9 +135,19 @@ pub(super) fn full_input(text: &[u16]) -> Option<Vec<u8>> {
     if !encoding_rs::mem::is_basic_latin(text) {
         return None;
     }
+    Some(pack(text))
+}
+
+// Search continues after non-ASCII units. Preserve Latin-1 values exactly
+// when possible, including 0x80..=0xff, which no translated atom accepts.
+pub(super) fn latin1(text: &[u16]) -> Option<Vec<u8>> {
+    encoding_rs::mem::is_utf16_latin1(text).then(|| pack(text))
+}
+
+fn pack(text: &[u16]) -> Vec<u8> {
     let mut bytes = vec![0; text.len()];
     encoding_rs::mem::convert_utf16_to_latin1_lossy(text, &mut bytes);
-    Some(bytes)
+    bytes
 }
 
 // No Unicode scalar conversion: even an unpaired surrogate takes one slot.

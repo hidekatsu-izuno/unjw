@@ -201,18 +201,41 @@ pub(super) fn emit<R: Read + Seek>(
         | "readerSupportsThumbnails"
         | "isImageTiled"
         | "canReadRasterData"
-        | "canWriteRaster"
+        | "canWriteRasters"
         | "canWriteSequence"
-        | "canInsertImage"
+        | "getNumThumbnails"
+        | "getTileGridXOffset"
+        | "getTileGridYOffset" => c.push(W::I32Const(0)),
+        "canInsertImage"
         | "canRemoveImage"
         | "canReplacePixels"
         | "canReplaceImageMetadata"
         | "canReplaceStreamMetadata"
         | "canWriteEmpty"
-        | "canInsertEmpty"
-        | "getNumThumbnails"
-        | "getTileGridXOffset"
-        | "getTileGridYOffset" => c.push(W::I32Const(0)),
+        | "canInsertEmpty" => {
+            field(class, 1, 0, c);
+            c.push(W::RefIsNull);
+            reject(Builtin::IllegalStateException, l, c);
+            c.push(W::I32Const(0));
+        }
+        "hasThumbnails" => c.extend([
+            W::LocalGet(0),
+            W::LocalGet(1),
+            call(io(owner), "getNumThumbnails", "(I)I", l)?,
+            W::I32Const(0),
+            W::I32GtS,
+        ]),
+        "getAspectRatio" => {
+            for method in ["getWidth", "getHeight"] {
+                c.extend([
+                    W::LocalGet(0),
+                    W::LocalGet(1),
+                    call(io(owner), method, "(I)I", l)?,
+                    W::F32ConvertI32S,
+                ]);
+            }
+            c.push(W::F32Div);
+        }
         "getTileWidth" | "getTileHeight" => c.extend([
             W::LocalGet(0),
             W::LocalGet(1),

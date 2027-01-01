@@ -6,8 +6,8 @@ pub(super) use crate::wasm::archive_runtime::stax::{
 use crate::wasm::archive_runtime::stax::{END_DOCUMENT, SAX_ATTRIBUTE, START_DOCUMENT};
 
 // Reuse the StAX scratch area. The source can only use one of the two.
-pub(super) const READER: u32 = 15;
-const SINK: u32 = 16;
+pub(super) const READER: u32 = stax::READER;
+const SINK: u32 = stax::CURSOR;
 const ERROR: Builtin = Builtin::Document(SaxError);
 
 pub(super) fn parse<R: Read + Seek>(
@@ -52,7 +52,7 @@ pub(super) fn parse<R: Read + Seek>(
             )?),
         ]);
     }
-    finish(READER, 1, SINK, 14, ERROR, l, c)
+    finish(READER, 1, SINK, stax::TREE, ERROR, l, c)
 }
 
 pub(super) fn start<R: Read + Seek>(local: u32, validating: bool, l: &mut Linker<R>, c: &mut Vec<W<'static>>) {

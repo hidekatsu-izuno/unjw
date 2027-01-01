@@ -2142,14 +2142,16 @@ pub(in crate::runtime_cli) fn units(
     caller: &mut impl AsContextMut,
     text: &GuestArray,
 ) -> Result<Vec<u16>> {
-    ensure!(
-        matches!(
-            text.ty(caller.as_context())?.element_type(),
-            StorageType::I16
-        ),
-        "HTTP text must be a character array"
-    );
-    let mut units = vec![0; text.len(caller.as_context())? as usize];
+    let len = text.len(caller.as_context())? as usize;
+    if matches!(
+        text.ty(caller.as_context())?.element_type(),
+        StorageType::I8
+    ) {
+        return text.with_i8_range(caller, 0, len, |bytes| {
+            bytes.iter().map(|&b| u16::from(b)).collect()
+        });
+    }
+    let mut units = vec![0; len];
     text.copy_i16_range_to_slice(caller, 0, &mut units)?;
     Ok(units)
 }
@@ -2161,6 +2163,14 @@ pub(in crate::runtime_cli) fn string(
     // The checked, no-GC borrow validates the packed element type and
     // keeps the source alive until the owned string has been constructed.
     let len = text.len(caller.as_context())? as usize;
+    if matches!(
+        text.ty(caller.as_context())?.element_type(),
+        StorageType::I8
+    ) {
+        return text.with_i8_range(caller, 0, len, |bytes| {
+            bytes.iter().map(|&b| char::from(b)).collect()
+        });
+    }
     text.with_i16_range(caller, 0, len, String::from_utf16_lossy)
 }
 
@@ -2183,6 +2193,35 @@ pub(in crate::runtime_cli) fn utf16_text<'a>(text: &str, scratch: &'a mut [u16])
     }
     let len = encoding_rs::mem::convert_str_to_utf16(text, scratch);
     Cow::Borrowed(&scratch[..len])
+}
+
+/// A String witness can have a different width from the result. Only use
+/// these types for immutable String payloads, never for Java char[] results.
+pub(super) fn string_storage<T>(
+    caller: &mut Caller<'_, T>,
+    template: &GuestArray,
+    text: impl IntoIterator<Item = u16>,
+) -> Result<GuestArray> {
+    let units: Vec<u16> = text.into_iter().collect();
+    let narrow = units.iter().all(|&unit| unit <= 255);
+    let mut ty = template.ty(&*caller)?;
+    if narrow != matches!(ty.element_type(), StorageType::I8) {
+        let name = if narrow { abi::STRING_BYTES } else { abi::STRING_CHARS };
+        if let Some(global) = caller.get_export(name).and_then(|e| e.into_global()) {
+            ty = global.ty(&*caller).content().as_ref()
+                .and_then(|r| r.heap_type().as_concrete_array())
+                .context("expected guest string array type")?.clone();
+        }
+    }
+    let bytes = matches!(ty.element_type(), StorageType::I8);
+    let allocator = ArrayRefPre::new(&mut *caller, ty);
+    if bytes {
+        ensure!(narrow, "missing guest UTF-16 array type");
+        let data: Vec<_> = units.into_iter().map(|unit| unit as u8).collect();
+        ArrayRef::new_from_i8_slice(caller, &allocator, &data)
+    } else {
+        ArrayRef::new_from_i16_slice(caller, &allocator, &units)
+    }
 }
 
 pub(in crate::runtime_cli) fn char_array(
@@ -2259,6 +2298,9 @@ mod utf16_tests {
             let mutable = allocator(&mut store, Mutability::Var, StorageType::I16);
             let immutable = allocator(&mut store, Mutability::Const, StorageType::I16);
             let bytes = allocator(&mut store, Mutability::Var, StorageType::I8);
+            let latin = ArrayRef::new_from_i8_slice(&mut store, &bytes, &[0, 127, 128, 233, 255])?;
+            assert_eq!(units(&mut store, &latin)?, [0, 127, 128, 233, 255]);
+            assert_eq!(string(&mut store, &latin)?, "\0\u{7f}\u{80}éÿ");
             let input = [0, 0xd800, 0x65e5, 0xdc00, 0xd83d, 0xde00, 0xffff];
             let array = ArrayRef::new_from_i16_slice(&mut store, &mutable, &input)?;
             for (index, &value) in input.iter().enumerate() {

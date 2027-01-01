@@ -361,13 +361,13 @@ fn mapping_text(caller: &mut Caller<'_, Host>, value: &Val) -> Result<Option<Str
         return Ok(None);
     };
     let chars = contents.unwrap_rooted_array(&mut *caller)?;
-    if !matches!(chars.ty(&*caller)?.element_type(), StorageType::I16) {
+    if !matches!(
+        chars.ty(&*caller)?.element_type(),
+        StorageType::I8 | StorageType::I16
+    ) {
         return Ok(None);
     }
-    let units = chars
-        .elems(&mut *caller)?
-        .map(|unit| unit.unwrap_i32() as u16)
-        .collect::<Vec<_>>();
+    let units = crate::runtime_cli::archive::http::units(caller, &chars)?;
     Ok(String::from_utf16(&units).ok())
 }
 

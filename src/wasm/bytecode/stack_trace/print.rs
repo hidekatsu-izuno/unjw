@@ -189,7 +189,8 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
     let output = linker.classes.load_builtin(sink.class());
     let visit = linker.classes.load_builtin(Builtin::TracePrintVisit);
     let array = linker.enable_stack_traces()?.array;
-    let suppressed_array = linker.classes.load("[Ljava/lang/Throwable;")?;
+    linker.classes.load("[Ljava/lang/Throwable;")?;
+    let suppressed_array = linker.classes.reference_array().unwrap();
     let string = linker.runtime_string();
     let chars = linker.classes.load("[C")?;
 

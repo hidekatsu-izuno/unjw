@@ -2,23 +2,24 @@
 use super::*;
 use crate::wasm::{archive_runtime::stax as abi, bytecode::collections};
 
-pub(super) const ACTIVE: u32 = 13;
-const TREE: u32 = 14;
-const READER: u32 = 15;
-const CURSOR: u32 = 16;
-const EVENT: u32 = 17;
-const ITER: u32 = 18;
-const ITEM: u32 = 19;
-const NAME: u32 = 20;
-const TEXT: u32 = 21;
-const KIND: u32 = 22;
-const DEPTH: u32 = 23;
-const DOCUMENT: u32 = 24;
+// Both validation and XSLT reserve the lower slots for their own state.
+pub(super) const ACTIVE: u32 = 21;
+pub(super) const TREE: u32 = 22;
+pub(super) const READER: u32 = 23;
+pub(super) const CURSOR: u32 = 24;
+const EVENT: u32 = 25;
+const ITER: u32 = 26;
+const ITEM: u32 = 27;
+const NAME: u32 = 28;
+const TEXT: u32 = 29;
+const KIND: u32 = 30;
+const DEPTH: u32 = 31;
+const DOCUMENT: u32 = 32;
 const STRING: &str = "()Ljava/lang/String;";
 const NEXT: &str = "()Ljavax/xml/stream/events/XMLEvent;";
 const ERROR: Builtin = Builtin::Document(SaxError);
 
-pub(super) fn locals(params: usize, mut types: Vec<ValType>) -> Vec<ValType> {
+pub(in crate::wasm::bytecode::documents) fn locals(params: usize, mut types: Vec<ValType>) -> Vec<ValType> {
     types.resize(ACTIVE as usize - params, PAYLOAD);
     types.extend([ValType::I32, EXTERN]);
     types.extend([PAYLOAD; 7]);
@@ -90,7 +91,7 @@ fn send<R: Read + Seek>(
     Ok(())
 }
 
-pub(super) fn read<R: Read + Seek>(
+pub(in crate::wasm::bytecode::documents) fn read<R: Read + Seek>(
     source: u32,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,

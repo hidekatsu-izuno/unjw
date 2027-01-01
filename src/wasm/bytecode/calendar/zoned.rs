@@ -49,7 +49,7 @@ pub(super) fn from<R: Read + Seek>(
         W::Call(time_zone),
         W::LocalSet(ZONE),
     ]);
-    initialize(None, ZONE, false, linker, code);
+    initialize(None, ZONE, false, linker, code)?;
     code.push(W::LocalGet(ZONE));
     protected::new_instance(class, code);
     code.extend([

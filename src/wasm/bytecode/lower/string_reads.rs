@@ -24,6 +24,7 @@ pub(super) fn inline<R: Read + Seek>(
         return None;
     }
     let chars = link.classes.load("[C").ok()?;
+    let bytes = link.classes.load("[B").ok()?;
     if let Some(&(array, len)) = locals.string_scans.get(&offset) {
         if point {
             let i = locals.fresh_i32();
@@ -37,12 +38,7 @@ pub(super) fn inline<R: Read + Seek>(
                 W::I32LtU,
                 W::If(BlockType::Result(ValType::I32)),
             ]);
-            code.extend([W::LocalGet(array), W::LocalGet(i), W::ArrayGetU(chars)]);
-            super::super::standard::string_code_points::code_point_at(
-                chars,
-                [i, array, locals.fresh_i32(), locals.fresh_i32()],
-                code,
-            );
+            read_point([chars, bytes], array, i, locals, code);
             code.extend([
                 W::Else,
                 W::LocalGet(receiver),
@@ -61,7 +57,7 @@ pub(super) fn inline<R: Read + Seek>(
     if point {
         code.push(W::LocalSet(index));
     }
-    let [cast, get, array] = super::super::standard::backing(string, chars);
+    let [_, cast, get, array] = super::super::standard::string_storage(receiver, string);
     code.extend([
         W::LocalSet(receiver),
         W::Block(BlockType::Result(ValType::I32)),
@@ -73,22 +69,21 @@ pub(super) fn inline<R: Read + Seek>(
         cast,
         get,
     ]);
-    let data = locals.fresh_typed_ref(chars);
-    code.extend([array, W::LocalTee(data), W::ArrayLen]);
+    code.push(array);
     if point {
+        let data = locals.params + locals.extra.len() as u32;
+        locals.extra.push(exceptions::PAYLOAD);
         code.extend([
+            W::LocalTee(data),
+            W::RefCastNonNull(super::super::arrays::ARRAY_HEAP),
+            W::ArrayLen,
             W::LocalGet(index),
             W::I32LeU,
             W::BrIf(0),
-            W::LocalGet(data),
-            W::LocalGet(index),
-            W::ArrayGetU(chars),
         ]);
-        super::super::standard::string_code_points::code_point_at(
-            chars,
-            [index, data, locals.fresh_i32(), locals.fresh_i32()],
-            code,
-        );
+        read_point([chars, bytes], data, index, locals, code);
+    } else {
+        code.push(W::ArrayLen);
     }
     code.extend([W::Br(1), W::End, W::LocalGet(receiver)]);
     if point {
@@ -96,6 +91,35 @@ pub(super) fn inline<R: Read + Seek>(
     }
     code.extend([W::Call(function), W::End]);
     Some(())
+}
+
+fn read_point(
+    [chars, bytes]: [u32; 2],
+    array: u32,
+    index: u32,
+    locals: &mut Locals,
+    code: &mut Instructions,
+) {
+    code.extend([
+        W::LocalGet(array),
+        W::RefTestNonNull(HeapType::Concrete(bytes)),
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(array),
+        W::RefCastNonNull(HeapType::Concrete(bytes)),
+        W::LocalGet(index),
+        W::ArrayGetU(bytes),
+        W::Else,
+        W::LocalGet(array),
+        W::RefCastNonNull(HeapType::Concrete(chars)),
+        W::LocalGet(index),
+        W::ArrayGetU(chars),
+    ]);
+    super::super::standard::string_code_points::code_point_at(
+        chars,
+        [index, array, locals.fresh_i32(), locals.fresh_i32()],
+        code,
+    );
+    code.push(W::End);
 }
 
 // A scan over a non-null, loop-invariant String can keep the backing
@@ -154,12 +178,17 @@ pub(super) fn hoist<R: Read + Seek>(
     {
         return None;
     }
-    let chars = link.classes.load("[C").ok()?;
-    let array = locals.fresh_typed_ref(chars);
+    let array = locals.params + locals.extra.len() as u32;
+    locals.extra.push(exceptions::PAYLOAD);
     let len = locals.fresh_i32();
     let receiver = locals.index(Location::Java(*slot), Value::Ref(OBJECT));
-    code.extend(super::super::standard::text(receiver, string, chars));
-    code.extend([W::LocalTee(array), W::ArrayLen, W::LocalSet(len)]);
+    code.extend(super::super::standard::string_storage(receiver, string));
+    code.extend([
+        W::LocalTee(array),
+        W::RefCastNonNull(super::super::arrays::ARRAY_HEAP),
+        W::ArrayLen,
+        W::LocalSet(len),
+    ]);
     for offset in [length, read] {
         locals.string_scans.insert(*offset, (array, len));
     }

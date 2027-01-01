@@ -1,13 +1,12 @@
 use std::{
     collections::HashMap,
     hash::{DefaultHasher, Hash, Hasher},
-    mem::size_of,
 };
 
 use anyhow::{Context, Result};
 use wasm_encoder::DataSection;
 
-/// A sequence of UTF-16 code units in a passive data segment.
+/// String units in a passive segment. Offsets count bytes and lengths count Java chars.
 pub(super) struct TextData {
     pub segment: u32,
     pub offset: i32,
@@ -18,6 +17,7 @@ pub(super) struct TextData {
 pub(super) struct PassiveData {
     segments: Vec<Vec<u8>>,
     text: Option<u32>,
+    latin: Option<u32>,
     immutable: HashMap<u64, u32>,
 }
 
@@ -53,10 +53,20 @@ impl PassiveData {
     }
 
     pub fn append_utf16(&mut self, units: &[u16]) -> Result<TextData> {
+        self.append_text(units, false)
+    }
+
+    // Separate segment pools also keep each literal dispatch batch uniform.
+    pub fn append_text(&mut self, units: &[u16], latin: bool) -> Result<TextData> {
         const TEXT_SEGMENT_BYTES: usize = 8 * 1024 * 1024;
         let length = i32::try_from(units.len()).context("oversized UTF-16 data")?;
-        let byte_count = units.len() * size_of::<u16>();
-        let reusable = self.text.filter(|&index| {
+        let byte_count = if latin {
+            units.len()
+        } else {
+            std::mem::size_of_val(units)
+        };
+        let current = if latin { self.latin } else { self.text };
+        let reusable = current.filter(|&index| {
             let segment = &self.segments[index as usize];
             !crate::wasm::split::enabled()
                 && byte_count <= TEXT_SEGMENT_BYTES.saturating_sub(segment.len())
@@ -65,12 +75,21 @@ impl PassiveData {
             // Text grows in place. Never put this segment in the immutable
             // index, even for an initially empty string.
             let index = self.push(Vec::new());
-            self.text = Some(index);
+            if latin {
+                self.latin = Some(index);
+            } else {
+                self.text = Some(index);
+            }
             index
         });
         let bytes = &mut self.segments[segment as usize];
         let offset = i32::try_from(bytes.len()).context("oversized UTF-16 segment offset")?;
-        bytes.extend(units.iter().copied().flat_map(u16::to_le_bytes));
+        if latin {
+            debug_assert!(units.iter().all(|&unit| unit <= 255));
+            bytes.extend(units.iter().map(|&unit| unit as u8));
+        } else {
+            bytes.extend(units.iter().copied().flat_map(u16::to_le_bytes));
+        }
         Ok(TextData {
             segment,
             offset,
@@ -106,6 +125,19 @@ mod tests {
         data.append_utf16(&[0x0201, 0x0403]).unwrap();
         assert_eq!(data.segments[id as usize], [1, 2]);
         assert!(data.segments[empty as usize].is_empty());
+    }
+
+    #[test]
+    fn compact_strings_keep_widths_separate_and_preserve_code_units() {
+        let mut data = PassiveData::default();
+        let narrow = data.append_text(&[0, 0x80, 0xff], true).unwrap();
+        let wide = data.append_utf16(&[0x100, 0xd800]).unwrap();
+        let next = data.append_text(&[0xe9], true).unwrap();
+        assert_ne!(narrow.segment, wide.segment);
+        assert_eq!(next.segment, narrow.segment);
+        assert_eq!((next.offset, next.length), (3, 1));
+        assert_eq!(data.segments[narrow.segment as usize], [0, 128, 255, 233]);
+        assert_eq!(data.segments[wide.segment as usize], [0, 1, 0, 216]);
     }
 
     #[test]

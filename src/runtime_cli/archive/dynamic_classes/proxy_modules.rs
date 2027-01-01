@@ -22,7 +22,7 @@ use wasmtime::{
 
 use super::{
     super::{Runtime, array_classes, object::PayloadAllocator},
-    GuestArray, Import, MODULE, Object, Payload, char_array,
+    GuestArray, Import, MODULE, Object, Payload,
     public_methods::structure,
     string_units,
 };
@@ -711,7 +711,7 @@ pub(super) fn new_string<T>(caller: &mut Caller<'_, T>, template: Object, value:
     let text = text
         .rooted_array(&mut *caller)?
         .context("invalid string contents template")?;
-    let chars = char_array(&mut *caller, &text, value.encode_utf16())?;
+    let chars = super::super::http::string_storage(&mut *caller, &text, value.encode_utf16())?;
     let ty = template.ty(&*caller)?;
     let allocate = PayloadAllocator::new(&mut *caller, ty);
     PayloadAllocator::allocate(caller, &allocate, &[Val::AnyRef(Some(chars.into()))])

@@ -596,6 +596,10 @@ pub mod compiler_modules {
 
 pub const MODULE: &str = "unjw:archive-runtime";
 pub const HOST_CALL_COUNTER: &str = "unjw-host-calls/";
+
+/// Typed nulls let host-created strings use the guest's nominal array types.
+pub const STRING_BYTES: &str = "unjw-string-bytes";
+pub const STRING_CHARS: &str = "unjw-string-chars";
 pub const STRIPPED_ASSERTIONS_SECTION: &str = "unjw-stripped-assertions";
 pub const ASSERTION_OPTIONS_ENV: &str = "UNJW_ASSERTION_OPTIONS";
 pub const DESKTOP_SECTION: &str = "unjw-desktop-v1";
@@ -2891,6 +2895,7 @@ mod import_table {
         StreamWriterEncodeChecked => "stream-writer-encode-checked" : [EXTERN_REF, NULLABLE_ARRAY, I32, I32, I32, ARRAY_REF, ARRAY_REF] -> [ARRAY_REF, I32],
         StreamBufferBytes => "stream-buffer-bytes" : [EXTERN_REF, ARRAY_REF] -> [ARRAY_REF],
         XmlFilterOmit => "xml-filter-omit" : [EXTERN_REF, EXTERN_REF] -> [],
+        XmlAssociatedStylesheet => "xml-associated-stylesheet" : [EXTERN_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, ARRAY_REF] -> [NULLABLE_ARRAY],
         XmlStylesheetInstance => "xml-stylesheet-instance" : [EXTERN_REF] -> [EXTERN_REF],
         XmlStylesheetPrepare => "xml-stylesheet-prepare" : [EXTERN_REF, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [EXTERN, EXTERN],
         XmlStylesheetRequest => "xml-stylesheet-request" : [EXTERN_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],

@@ -12,7 +12,7 @@ use wasmtime_wasi_http::Error;
 use crate::runtime_cli::archive::Runtime;
 
 use super::{
-    GuestArray, array, array_field, char_array, entry, pair_arrays, string, struct_like, structure, units,
+    GuestArray, array, array_field, entry, pair_arrays, string, struct_like, structure, units,
 };
 
 const RESTRICTED_PROPERTY: &str = "jdk.httpclient.allowRestrictedHeaders";
@@ -153,8 +153,8 @@ pub(super) fn forward_header(name: &str) -> bool {
         .any(|excluded| name.eq_ignore_ascii_case(excluded))
 }
 
-fn validate(
-    caller: &mut impl AsContextMut,
+fn validate<T>(
+    caller: &mut Caller<'_, T>,
     name: &GuestArray,
     value: &GuestArray,
     mask: u8,
@@ -169,7 +169,11 @@ fn validate(
         .chain(": \"".encode_utf16())
         .chain(units(caller, argument)?)
         .chain([u16::from(b'"')]);
-    Ok(Err(char_array(caller, argument, message)?))
+    Ok(Err(if matches!(argument.ty(&*caller)?.element_type(), wasmtime::StorageType::I8) {
+        super::string_storage(caller, argument, message)?
+    } else {
+        super::char_array(caller, argument, message)?
+    }))
 }
 
 fn string_pairs(
@@ -199,7 +203,7 @@ fn build_headers<T>(
         let text = units(&mut caller, &chars)?;
         let trimmed = trim(&text);
         let (chars, value) = if trimmed.len() != text.len() {
-            let chars = super::char_array_from_slice(&mut caller, &chars, trimmed)?;
+            let chars = super::string_storage(&mut caller, &chars, trimmed.iter().copied())?;
             (chars, struct_like(&mut caller, &value, &[entry(chars)])?)
         } else {
             (chars, value)

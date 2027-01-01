@@ -27,6 +27,7 @@ const WRITTEN: u32 = 9;
 pub(super) fn at<R: Read + Seek>(
     string: u32,
     chars: u32,
+    bytes: u32,
     points: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
@@ -38,12 +39,12 @@ pub(super) fn at<R: Read + Seek>(
     if compact_check || points {
         locals.push(ValType::I32);
     }
-    code.extend(super::text(0, string, chars));
+    code.extend(super::string_storage(0, string));
     code.extend([
         W::LocalSet(array),
         W::LocalGet(index),
         W::LocalGet(array),
-        W::RefCastNonNull(HeapType::Concrete(chars)),
+        W::RefCastNonNull(super::arrays::ARRAY_HEAP),
         W::ArrayLen,
         W::LocalTee(length),
         W::I32GeU,
@@ -52,8 +53,15 @@ pub(super) fn at<R: Read + Seek>(
     let layout = [string, chars];
     let legacy = [("String index out of range: ", index)];
     // Only failed charAt calls on 11 and 17 distinguish compact Latin-1
-    // strings from UTF-16. The guest stores both as UTF-16 arrays.
+    // strings from UTF-16. Wide arrays can still contain Latin-1 only.
     if compact_check {
+        code.extend([
+            W::LocalGet(array),
+            W::RefTestNonNull(HeapType::Concrete(bytes)),
+            W::If(BlockType::Empty),
+        ]);
+        throw_indices(layout, &legacy, linker, code);
+        code.push(W::End);
         code.extend([
             W::Block(BlockType::Empty),
             W::Loop(BlockType::Empty),
@@ -86,6 +94,13 @@ pub(super) fn at<R: Read + Seek>(
     };
     throw_indices(layout, parts, linker, code);
     code.push(W::End);
+    code.extend([
+        W::LocalGet(array),
+        W::RefTestNonNull(HeapType::Concrete(bytes)),
+        W::If(BlockType::Empty),
+    ]);
+    code.extend(super::unit(array, index, bytes));
+    code.extend([W::Return, W::End]);
     code.extend(super::unit(array, index, chars));
     if points {
         // The bounds check's length and cursor slots are free on success.

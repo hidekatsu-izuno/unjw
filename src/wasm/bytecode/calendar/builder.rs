@@ -300,7 +300,7 @@ fn build<R: Read + Seek>(
             W::End,
         ]);
     }
-    initialize(Some(LOCALE), ZONE, true, linker, code);
+    initialize(Some(LOCALE), ZONE, true, linker, code)?;
     code.push(W::LocalSet(RESULT));
     field(class, STATE, 0, code);
     code.extend([

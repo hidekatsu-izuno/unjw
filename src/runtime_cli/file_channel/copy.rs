@@ -144,6 +144,15 @@ pub(in crate::runtime_cli) fn file_key(
     file: &File,
     _: &Metadata,
 ) -> io::Result<Option<(u64, u64)>> {
+    let info = file_information(file)?;
+    let id = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    Ok(Some((u64::from(info.dwVolumeSerialNumber), id)))
+}
+
+#[cfg(windows)]
+pub(in crate::runtime_cli) fn file_information(
+    file: &File,
+) -> io::Result<windows_sys::Win32::Storage::FileSystem::BY_HANDLE_FILE_INFORMATION> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
@@ -154,8 +163,7 @@ pub(in crate::runtime_cli) fn file_key(
     if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let id = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
-    Ok(Some((u64::from(info.dwVolumeSerialNumber), id)))
+    Ok(info)
 }
 
 #[cfg(not(any(unix, windows)))]

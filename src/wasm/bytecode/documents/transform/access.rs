@@ -207,7 +207,7 @@ fn supply<R: Read + Seek>(
         W::LocalSet(1),
         W::End,
     ]);
-    source_tree(None, error, l, c)?;
+    source_tree::<3, 4, _>(None, error, l, c)?;
     c.extend([W::LocalGet(SOURCE), W::RefIsNull]);
     reject(error, l, c);
     c.extend([

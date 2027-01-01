@@ -2855,6 +2855,7 @@ fn declaration(builtin: Builtin, module: &'static str, release: u16) -> Platform
     } else {
         BTreeMap::new()
     };
+    let constants = literal::compile_time(name, release);
     PlatformClass {
         name,
         module,
@@ -2868,7 +2869,7 @@ fn declaration(builtin: Builtin, module: &'static str, release: u16) -> Platform
         fields: members(builtin, MemberKind::Field, release)
             .into_iter()
             .map(|(access, reference)| {
-                let constant = literal::compile_time(name, release)
+                let constant = constants
                     .iter()
                     .find(|field| {
                         reference.name == field.name && reference.descriptor == field.descriptor

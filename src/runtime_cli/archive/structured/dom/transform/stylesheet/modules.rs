@@ -170,7 +170,55 @@ impl Modules {
     }
 }
 
+// Only processing instructions in the prolog apply. Use the XML parser
+// for quoted pseudo-attributes and entity references, without fetching the href.
+fn associated(source: &Xml, base: Option<&str>, filters: [Option<String>; 3]) -> Option<String> {
+    source.with_tree(|at, tree| {
+        let mut selected = None;
+        for id in tree.children(at.id) {
+            let kind = &tree.nodes[id].kind;
+            if matches!(kind, Kind::Element(..)) {
+                break;
+            }
+            let Kind::Instruction(target, data) = kind else { continue };
+            if &**target != "xml-stylesheet" { continue; }
+            let text = String::from_utf16_lossy(data);
+            let Some(attrs) = parse_characters(&format!("<pi {text}/>"), true) else { continue };
+            let href = attrs.with_tree(|at, tree| {
+                let id = tree.root(at.id)?;
+                if !matches!(attr(tree, id, "type").as_deref(),
+                    Some("text/xsl" | "text/xml" | "application/xml+xslt")) {
+                    return None;
+                }
+                for (key, expected) in ["media", "title", "charset"].into_iter().zip(&filters) {
+                    if expected.is_some() && &attr(tree, id, key) != expected {
+                        return None;
+                    }
+                }
+                attr(tree, id, "href")
+            });
+            if let Some(href) = href {
+                selected = resolve(base.or(tree.metadata.uri.as_deref()), &href);
+            }
+        }
+        selected
+    })
+}
+
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    linker.func_wrap(
+        abi::MODULE,
+        Import::XmlAssociatedStylesheet.name(),
+        |mut caller: Caller<'_, T>, source: Handle, base: Option<GuestArray>,
+         media: Option<GuestArray>, title: Option<GuestArray>, charset: Option<GuestArray>,
+         template: GuestArray| {
+            let mut read = |s: Option<GuestArray>| s.map(|v| string(&mut caller, &v)).transpose();
+            let base = read(base)?;
+            let filters = [read(media)?, read(title)?, read(charset)?];
+            let text = associated(xml(&caller, &source)?, base.as_deref(), filters);
+            text.map(|s| char_array(&mut caller, &template, s.encode_utf16())).transpose()
+        },
+    )?;
     linker.func_wrap(
         abi::MODULE,
         Import::XmlStylesheetPrepare.name(),

@@ -62,7 +62,7 @@ JAVA
 javac --release 17 -encoding UTF-8 -d "$work" "$work/Literals.java"
 jar cfe "$work/app.jar" Literals -C "$work" Literals.class
 java -jar "$work/app.jar" > "$work/ref"
-UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 --entry 'Literals.run()I' "$work/app.jar" -o "$work/app.wasm" 2>"$work/trace" || { cat "$work/trace" >&2; exit 1; }
+UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 --entry 'Literals.run()I' "$work/app.jar" -o "$work/app.wasm" 2>"$work/trace" || { cat "$work/trace" >&2; exit 1; }
 grep -q "unjw optimize loop-append-literal" "$work/trace"
 "$cli" run --invoke Literals.run "$work/app.wasm" > "$work/out"
 diff -u "$work/ref" "$work/out"

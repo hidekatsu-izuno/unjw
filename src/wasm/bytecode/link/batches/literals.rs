@@ -86,7 +86,7 @@ impl LiteralPool {
             W::Block(BlockType::Result(ValType::I32)),
         ];
         // ArrayGet has already checked the selector. Each arm leaves the
-        // byte offset on the stack and the UTF-16 unit count in local 1.
+        // byte offset on the stack and the Java char count in local 1.
         for _ in 0..count {
             code.push(W::Block(BlockType::Empty));
         }

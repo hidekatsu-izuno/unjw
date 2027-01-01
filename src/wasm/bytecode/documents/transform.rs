@@ -5,6 +5,8 @@ mod errors;
 mod settings;
 mod sources;
 mod stax_copy;
+mod handlers;
+use super::validation::stax;
 pub(super) mod system;
 
 use std::io::{Read, Seek};
@@ -55,7 +57,7 @@ const LISTENER: u32 = 2;
 
 #[derive(Clone, Copy)]
 pub(super) enum Op {
-    NoStyle,
+    Associated,
     Parameter(bool),
     Output(bool),
     Clear,
@@ -78,6 +80,9 @@ pub(super) enum Op {
     CompileSheet(bool),
     Instantiate(bool),
     Stylesheet,
+    Handler(handlers::Factory),
+    Finish(bool),
+    FilterParse,
     Get(u32),
     Set(u32, bool),
     SystemId(bool),
@@ -100,7 +105,7 @@ pub(super) enum Op {
 impl Op {
     runtime_methods! {
         class, name, descriptor => Self;
-        (TransformFactory, "getAssociatedStylesheet", "(Ljavax/xml/transform/Source;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljavax/xml/transform/Source;") => Self::NoStyle,
+        (TransformFactory, "getAssociatedStylesheet", "(Ljavax/xml/transform/Source;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljavax/xml/transform/Source;") => Self::Associated,
         (TransformFactory, "getAttribute", "(Ljava/lang/String;)Ljava/lang/Object;") => Self::Parameter(false),
         (TransformFactory, "setAttribute", "(Ljava/lang/String;Ljava/lang/Object;)V") => Self::Parameter(true),
         (Transformer, "getParameter", "(Ljava/lang/String;)Ljava/lang/Object;") => Self::Parameter(false),
@@ -126,6 +131,13 @@ impl Op {
         (SourceLocator, "getLineNumber", "()I") => Self::Abstract,
         (SourceLocator, "getColumnNumber", "()I") => Self::Abstract,
         (DomLocator, "getOriginatingNode", "()Lorg/w3c/dom/Node;") => Self::Abstract,
+        (TransformSink | TemplatesSink, "setSystemId", SET_STRING) => Self::Set(3, false),
+        (TransformSink | TemplatesSink, "getSystemId", GET_STRING) => Self::Get(3),
+        (TransformSink, "getTransformer", "()Ljavax/xml/transform/Transformer;") => Self::Get(4),
+        (TransformSink, "setResult", "(Ljavax/xml/transform/Result;)V") => Self::Set(5, true),
+        (TemplatesSink, "getTemplates", "()Ljavax/xml/transform/Templates;") => Self::Get(5),
+        (TransformSink | TemplatesSink, "endDocument", "()V") => Self::Finish(class == TemplatesSink),
+        (TransformFilter, "parse", "(Lorg/xml/sax/InputSource;)V") => Self::FilterParse,
         (TransformerHandler, "setResult", "(Ljavax/xml/transform/Result;)V") => Self::Abstract,
         (TransformerHandler, "setSystemId", "(Ljava/lang/String;)V") => Self::Abstract,
         (TransformerHandler, "getSystemId", "()Ljava/lang/String;") => Self::Abstract,
@@ -181,12 +193,12 @@ impl Op {
         (TemplatesImpl,"getOutputProperties","()Ljava/util/Properties;")=>Self::Instantiate(true),
         (Templates, "newTransformer", "()Ljavax/xml/transform/Transformer;") => Self::Abstract,
         (Templates, "getOutputProperties", "()Ljava/util/Properties;") => Self::Abstract,
-        (SaxTransformFactory, "newTransformerHandler", "(Ljavax/xml/transform/Source;)Ljavax/xml/transform/sax/TransformerHandler;") => Self::Stylesheet,
-        (SaxTransformFactory, "newTransformerHandler", "(Ljavax/xml/transform/Templates;)Ljavax/xml/transform/sax/TransformerHandler;") => Self::Stylesheet,
-        (SaxTransformFactory, "newTransformerHandler", "()Ljavax/xml/transform/sax/TransformerHandler;") => Self::Stylesheet,
-        (SaxTransformFactory, "newTemplatesHandler", "()Ljavax/xml/transform/sax/TemplatesHandler;") => Self::Stylesheet,
-        (SaxTransformFactory, "newXMLFilter", "(Ljavax/xml/transform/Source;)Lorg/xml/sax/XMLFilter;") => Self::Stylesheet,
-        (SaxTransformFactory, "newXMLFilter", "(Ljavax/xml/transform/Templates;)Lorg/xml/sax/XMLFilter;") => Self::Stylesheet,
+        (SaxTransformFactory, "newTransformerHandler", "(Ljavax/xml/transform/Source;)Ljavax/xml/transform/sax/TransformerHandler;") => Self::Handler(handlers::Factory::Source),
+        (SaxTransformFactory, "newTransformerHandler", "(Ljavax/xml/transform/Templates;)Ljavax/xml/transform/sax/TransformerHandler;") => Self::Handler(handlers::Factory::Templates),
+        (SaxTransformFactory, "newTransformerHandler", "()Ljavax/xml/transform/sax/TransformerHandler;") => Self::Handler(handlers::Factory::Identity),
+        (SaxTransformFactory, "newTemplatesHandler", "()Ljavax/xml/transform/sax/TemplatesHandler;") => Self::Handler(handlers::Factory::Compiler),
+        (SaxTransformFactory, "newXMLFilter", "(Ljavax/xml/transform/Source;)Lorg/xml/sax/XMLFilter;") => Self::Handler(handlers::Factory::FilterSource),
+        (SaxTransformFactory, "newXMLFilter", "(Ljavax/xml/transform/Templates;)Lorg/xml/sax/XMLFilter;") => Self::Handler(handlers::Factory::FilterTemplates),
         (TransformFactory | Transformer | SaxTransformFactory, "<init>", "()V") => Self::Constructor,
         (DomSource | StreamSource | TransformSource | SaxSource | StaxSource | InputSource, "isEmpty", "()Z") => Self::Empty,
         (StreamSource | StreamResult, "<init>" | "setSystemId", "(Ljava/io/File;)V") => Self::FileId,
@@ -316,7 +328,7 @@ impl Op {
             return Ok(Vec::new());
         }
         match self {
-            Self::NoStyle => code.push(NONE),
+            Self::Associated => return associated(linker, code),
             Self::Parameter(write) => {
                 return settings::parameter(class, owner == TransformFactory, write, linker, code);
             }
@@ -437,6 +449,9 @@ impl Op {
                 }
                 return Ok(vec![EXTERN]);
             }
+            Self::Handler(kind) => handlers::create(kind, linker, code)?,
+            Self::Finish(compile) => handlers::finish(class, compile, linker, code)?,
+            Self::FilterParse => handlers::parse(class, linker, code)?,
             Self::Stylesheet => throw(CONFIGURATION, linker, code),
             Self::Get(index) => field(class, index, 0, code),
             Self::Set(index, non_null) => {
@@ -1056,20 +1071,52 @@ pub(super) fn resolve_entity<R: Read + Seek>(
     Ok(vec![PAYLOAD, PAYLOAD])
 }
 
+fn associated<R: Read + Seek>(
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    source_tree::<8, 9, _>(None, CONFIGURATION, linker, code)?;
+    code.extend([
+        W::LocalGet(8), W::RefIsNull, W::If(BlockType::Empty), NONE, W::Return, W::End,
+        W::LocalGet(8), W::RefAsNonNull, W::LocalGet(1),
+        W::Call(virtual_call(Builtin::Document(TransformSource), "getSystemId", GET_STRING, linker)?),
+        W::LocalSet(5),
+    ]);
+    for local in [5, 2, 3, 4] {
+        chars(local, true, linker, code)?;
+    }
+    template("[C", linker, code)?;
+    code.extend([
+        W::Call(linker.import(Import::XmlAssociatedStylesheet)),
+        W::LocalTee(5), W::RefIsNull, W::If(BlockType::Empty), NONE, W::Return, W::End,
+        NONE, NONE,
+    ]);
+    wrap_string(5, linker, code);
+    code.extend([NONE, NONE, W::StructNew(instance(StreamSource, linker))]);
+    Ok(stax::locals(5, vec![PAYLOAD, PAYLOAD, PAYLOAD, EXTERN, ValType::I32]))
+}
+
 // Source and scratch locals have the same layout in transform and newTransformer.
-fn source_tree<R: Read + Seek>(
+fn source_tree<const SOURCE: u32, const MODE: u32, R: Read + Seek>(
     transformer_class: Option<u32>,
     error: Builtin,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
-    const SOURCE: u32 = 3;
-    const MODE: u32 = 4;
+
     const OBJECT: u32 = 5;
     const INPUT: u32 = 6;
     const SCRATCH: u32 = 7;
     let dom_source = instance(DomSource, linker);
     let stream_source = instance(StreamSource, linker);
+    let stax_source = instance(StaxSource, linker);
+    code.extend([
+        W::LocalGet(1),
+        W::RefTestNonNull(HeapType::Concrete(stax_source)),
+        W::If(BlockType::Empty),
+    ]);
+    stax::read(stax_source, linker, code)?;
+    code.extend([W::LocalSet(SOURCE), W::Else]);
     nonnull(1, linker, code);
     code.extend([
         W::LocalGet(1),
@@ -1166,6 +1213,7 @@ fn source_tree<R: Read + Seek>(
     ]);
     reject(error, linker, code);
     code.extend([W::LocalGet(SOURCE), W::End, W::End, W::LocalSet(SOURCE)]);
+    code.push(W::End);
     Ok(())
 }
 
@@ -1198,7 +1246,7 @@ fn stylesheet<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     const SOURCE: u32 = 3;
-    source_tree(None, CONFIGURATION, linker, code)?;
+    source_tree::<3, 4, _>(None, CONFIGURATION, linker, code)?;
     code.extend([W::LocalGet(SOURCE), W::RefIsNull]);
     reject(CONFIGURATION, linker, code);
     access::compile(class, linker, code)?;
@@ -1216,7 +1264,7 @@ fn stylesheet<R: Read + Seek>(
     } else {
         transformer(class, SOURCE, 0, linker, code);
     }
-    Ok(vec![
+    Ok(stax::locals(2, vec![
         PAYLOAD,
         EXTERN,
         ValType::I32,
@@ -1235,7 +1283,7 @@ fn stylesheet<R: Read + Seek>(
         EXTERN,
         PAYLOAD,
         PAYLOAD,
-    ])
+    ]))
 }
 
 fn transform<R: Read + Seek>(
@@ -1258,8 +1306,9 @@ fn transform<R: Read + Seek>(
     field(class, SHEET, 0, code);
     code.extend([W::RefIsNull, W::If(BlockType::Empty)]);
     stax_copy::emit(class, linker, code)?;
+    handlers::identity(linker, code)?;
     code.push(W::End);
-    source_tree(Some(class), TRANSFORM, linker, code)?;
+    source_tree::<3, 4, _>(Some(class), TRANSFORM, linker, code)?;
     field(class, SHEET, 0, code);
     code.extend([
         W::RefIsNull,
@@ -1272,6 +1321,14 @@ fn transform<R: Read + Seek>(
     access::evaluate(class, linker, code)?;
     reject(TRANSFORM, linker, code);
     code.extend([W::I32Const(0), W::LocalSet(MODE), W::End]);
+    let stax_result = instance(StaxResult, linker);
+    code.extend([
+        W::LocalGet(2),
+        W::RefTestNonNull(HeapType::Concrete(stax_result)),
+        W::If(BlockType::Empty),
+    ]);
+    stax_output(class, SOURCE, OBJECT, OUTPUT, linker, code)?;
+    code.extend([W::Return, W::End]);
     let sax_result = instance(SaxResult, linker);
     code.extend([
         W::LocalGet(2),
@@ -1348,7 +1405,7 @@ fn transform<R: Read + Seek>(
         W::LocalGet(FAILURE),
         W::Throw(exceptions::TAG),
     ]);
-    Ok(vec![
+    Ok(stax::locals(3, vec![
         EXTERN,
         ValType::I32,
         PAYLOAD,
@@ -1367,7 +1424,7 @@ fn transform<R: Read + Seek>(
         PAYLOAD,
         PAYLOAD,
         EXTERN,
-    ])
+    ]))
 }
 
 fn result_reader<R: Read + Seek>(

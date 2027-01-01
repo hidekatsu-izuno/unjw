@@ -356,9 +356,12 @@ impl Code {
         let mut bytes = Vec::new();
         // A shorter mandatory prefix remains sound for very long patterns.
         for op in self.ops.iter().take(128) {
-            // A literal lookbehind consumes nothing and never inspects
-            // the suffix. We can seek the following literal first.
-            if matches!(op, Op::BehindLiteral(..)) {
+            // Capture markers consume no input. They still execute at
+            // the candidate position, as does a leading literal lookbehind.
+            if matches!(
+                op,
+                Op::OpenGroup(_) | Op::CloseGroup(_) | Op::BehindLiteral(..)
+            ) {
                 continue;
             }
             let Some(unit) = literal_unit(op) else { break };

@@ -122,7 +122,7 @@ impl Selection {
                     let data =
                         crate::runtime_cli::archive::collator::data(run.locale.release).ok()?;
                     let profile = data.profile(&parts);
-                    let table = &data.tables[profile.table as usize];
+                    let table = data.table(profile.table)?;
                     let preference = option(&sort.case_order)?;
                     if !preference.is_empty() {
                         let keys = values
