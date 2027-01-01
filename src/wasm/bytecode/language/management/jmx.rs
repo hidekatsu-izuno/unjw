@@ -92,9 +92,12 @@ pub(in crate::wasm::bytecode) enum Class {
     ValueExp,
     StringExp,
     AttributeExp,
+    QualifiedExp,
+    ClassExp,
     ScalarExp,
     TruthExp,
     ArithmeticExp,
+    RelationalExp,
     PredicateExp,
     LoaderRepo,
     PrivateLoader,
@@ -224,9 +227,12 @@ pub(in crate::wasm::bytecode::language) fn extensions() -> impl Iterator<Item = 
         ValueExp,
         StringExp,
         AttributeExp,
+        QualifiedExp,
+        ClassExp,
         ScalarExp,
         TruthExp,
         ArithmeticExp,
+        RelationalExp,
         PredicateExp,
         StandardBean,
         EmitterBean,
@@ -248,7 +254,7 @@ impl Class {
     fn extra(self) -> impl Iterator<Item = (&'static str, &'static str)> {
         let mut signatures = Vec::new();
         match self {
-            QueryApi | QueryEval | ValueExp | StringExp | AttributeExp | ScalarExp | TruthExp | ArithmeticExp | PredicateExp => signatures.extend(query::Method::operation_signatures(self)),
+            QueryApi | QueryEval | ValueExp | StringExp | AttributeExp | ScalarExp | TruthExp | ArithmeticExp | RelationalExp | PredicateExp => signatures.extend(query::Method::operation_signatures(self)),
             ServerBuilder | ServerDelegate | DelegateMBean => signatures.extend(delegate::Method::operation_signatures(self)),
             JmxApi | ClientHandler => signatures.extend(client::Method::operation_signatures(self)),
             StandardBean | EmitterBean => signatures.extend(standard::Method::operation_signatures(self)),
@@ -268,9 +274,12 @@ impl Class {
             ValueExp => "javax/management/ValueExp",
             StringExp => "javax/management/StringValueExp",
             AttributeExp => "javax/management/AttributeValueExp",
+            QualifiedExp => "javax/management/QualifiedAttributeValueExp",
+            ClassExp => "javax/management/ClassAttributeValueExp",
             ScalarExp => "javax/management/NumericValueExp",
             TruthExp => "javax/management/BooleanValueExp",
             ArithmeticExp => "javax/management/BinaryOpValueExp",
+            RelationalExp => "javax/management/BinaryRelQueryExp",
             PredicateExp => "unjw/internal/QueryPredicate",
             ServerBuilder => "javax/management/MBeanServerBuilder",
             ServerInput => "unjw/internal/MBeanObjectInputStream",
@@ -414,7 +423,7 @@ impl Class {
             | NotificationBroadcaster
             | NotificationEmitter => PUBLIC | ABSTRACT | INTERFACE,
             QueryEval => PUBLIC | ABSTRACT,
-            PredicateExp | ScalarExp | TruthExp | ArithmeticExp => FINAL,
+            QualifiedExp | ClassExp | RelationalExp | PredicateExp | ScalarExp | TruthExp | ArithmeticExp => FINAL,
             ServerInput | ProviderLoader | TimerAlarm | TimerEntry | RepoImpl | PlatformAdapter
             | StandardAdapter | ServerImpl | ServerListener | Record | NotificationEntry
             | NotificationMatch | NotificationJob | ReferenceFilter => FINAL,
@@ -443,6 +452,7 @@ impl Class {
             RuntimeOperationsException | RuntimeMBeanException | RuntimeErrorException => {
                 builtin(RuntimeBase)
             }
+            QualifiedExp | ClassExp => builtin(AttributeExp),
             AttributeList => Builtin::Collections(collections::Class::ArrayList),
             ServerFilter => builtin(FilterSupport),
             Timer | ConnectorServer => builtin(NotificationSupport),
@@ -456,7 +466,7 @@ impl Class {
             ProviderException | ServerErrorException => Builtin::IOException,
             ServerInput => Builtin::ObjectInputStream,
             ProviderLoader => Builtin::ClassLoader,
-            PredicateExp | ScalarExp | TruthExp | ArithmeticExp => builtin(QueryEval),
+            RelationalExp | PredicateExp | ScalarExp | TruthExp | ArithmeticExp => builtin(QueryEval),
             TimerAlarm => Builtin::Concurrent(crate::wasm::bytecode::concurrent::Class::TimerTask),
             Notification => Builtin::Beans(crate::wasm::bytecode::beans::Class::EventObject),
             AttributeInfo | ConstructorInfo | OperationInfo | ParameterInfo | NotificationInfo => {
@@ -516,7 +526,7 @@ impl Class {
                 &[Builtin::Cloneable]
             }
             Attribute | Instance | ValueExp | QueryEval => &[Builtin::Serializable],
-            PredicateExp => const { &[builtin(Query)] },
+            RelationalExp | PredicateExp => const { &[builtin(Query)] },
             AttributeExp | StringExp | ScalarExp | TruthExp | ArithmeticExp => const { &[builtin(ValueExp)] },
             Descriptor => &[Builtin::Serializable, Builtin::Cloneable],
             ImmutableDescriptor => const { &[builtin(Descriptor)] },
@@ -560,8 +570,8 @@ impl Class {
             AttributeList => &[ValType::I32; 2],
             BadBinaryOperation | BadAttributeValue | BadStringOperation | InvalidApplication => &[PAYLOAD],
             StringExp | ScalarExp | TruthExp => &[PAYLOAD],
-            AttributeExp => &[PAYLOAD, PAYLOAD, ValType::I32],
-            PredicateExp | ArithmeticExp => &[ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD],
+            AttributeExp => &[PAYLOAD, PAYLOAD],
+            RelationalExp | PredicateExp | ArithmeticExp => &[ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD],
             ImmutableDescriptor => &[PAYLOAD, PAYLOAD, ValType::I32],
             Feature => &[PAYLOAD; 3],
             Info => &[PAYLOAD; 7],
@@ -683,7 +693,7 @@ impl Method {
             return None;
         };
         match class {
-            QueryApi | QueryEval | ValueExp | StringExp | AttributeExp | ScalarExp | TruthExp | ArithmeticExp | PredicateExp => return query::Method::operation(class,name,descriptor).map(Self::Expression),
+            QueryApi | QueryEval | ValueExp | StringExp | AttributeExp | ScalarExp | TruthExp | ArithmeticExp | RelationalExp | PredicateExp => return query::Method::operation(class,name,descriptor).map(Self::Expression),
             ServerBuilder | ServerDelegate | DelegateMBean => return delegate::Method::operation(class, name, descriptor).map(Self::Delegate),
             JmxApi | ClientHandler => return client::Method::operation(class, name, descriptor).map(Self::Client),
             StandardBean | EmitterBean => {

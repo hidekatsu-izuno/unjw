@@ -6,6 +6,16 @@ use W::*;
 const E: BlockType = BlockType::Empty;
 const CONTAINER: Builtin = Builtin::Desktop(Container);
 
+fn grid_division_error<R: Read + Seek>(l: &mut Linker<R>, c: &mut Vec<W<'static>>) {
+    c.push(If(E));
+    exceptions::throw_new_with_message(
+        l.exception(Builtin::ArithmeticException),
+        Call(crate::wasm::bytecode::concat::word("/ by zero", l)),
+        c,
+    );
+    c.push(End);
+}
+
 pub(super) fn emit<R: Read + Seek>(
     class: u32,
     preferred: bool,
@@ -306,6 +316,8 @@ pub(super) fn emit<R: Read + Seek>(
             // Retry with minimum sizes only when the preferred grid does not fit.
             c.extend([LocalTee(minimum), BrIf(0), End]);
             put(class, 0, measurement::REPORT, LocalGet(report), c);
+        } else if kind == GRID {
+            grid_division_error(l, c);
         } else {
             c.push(Drop);
         }
@@ -470,6 +482,14 @@ pub(super) fn emit<R: Read + Seek>(
             ]);
         }
         return Ok(locals);
+    }
+    if kind == GRID {
+        // Measurement divides by columns whenever rows is nonpositive.
+        field(class, layout::ROWS, 0, c);
+        c.extend([I32Const(0), I32LeS]);
+        field(class, layout::COLS, 0, c);
+        c.extend([I32Eqz, I32And]);
+        grid_division_error(l, c);
     }
     c.extend([
         I32Const(if kind == FLOW && !preferred {

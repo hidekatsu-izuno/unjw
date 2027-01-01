@@ -321,7 +321,7 @@ fn format(name: &[u16], style: &[u16], ctx: &Context) -> Result<Format, Error> {
             "compact_short" if release >= 25 => Style::Compact(false),
             "compact_long" if release >= 25 => Style::Compact(
                 ctx.location
-                    .is_some_and(|loc| Decimal::distinct_long(number::symbols(release, loc))),
+                    .is_some_and(|loc| Decimal::distinct_long(&number::symbols(release, loc))),
             ),
             _ => {
                 let decimal = Box::new(Decimal::compile(&style_text)?);

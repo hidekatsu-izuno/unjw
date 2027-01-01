@@ -14,7 +14,7 @@ use wasmtime::{
 
 use super::{GuestArray, Handle, session_ref};
 use crate::runtime_cli::{
-    archive::http::{char_array, string, units},
+    archive::http::{char_array, string, string_storage, units},
     http_io::{GuestBytes, bytes_array},
     tls::{
         ServerName, Session, ascii_host,
@@ -343,7 +343,7 @@ impl StringWitness {
         caller: &mut Caller<'_, T>,
         value: &str,
     ) -> Result<Rooted<StructRef>> {
-        let chars = char_array(caller, &self.chars, value.encode_utf16())?;
+        let chars = string_storage(caller, &self.chars, value.encode_utf16())?;
         PayloadAllocator::allocate(
             caller,
             &self.string,

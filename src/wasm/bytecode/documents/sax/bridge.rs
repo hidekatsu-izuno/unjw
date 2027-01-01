@@ -567,6 +567,7 @@ pub(super) fn event<R: Read + Seek>(
             2,
         ),
         (abi::START_PREFIX, "startPrefixMapping", TWO_STRINGS, 2),
+        (abi::SKIPPED_ENTITY, "skippedEntity", "(Ljava/lang/String;)V", 1),
         (
             abi::END_PREFIX,
             "endPrefixMapping",

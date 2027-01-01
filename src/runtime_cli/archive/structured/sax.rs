@@ -250,7 +250,10 @@ fn parse_input<T: 'static>(
                 return Ok((out, false));
             };
             let mut b = bridge.borrow_mut();
-            let result = entities.replace(&mut b.caller, raw, lexical, &mut locations.borrow_mut());
+            let result = entities.replace(
+                &mut b.caller, raw, lexical, flags & abi::SKIP_EXTERNAL_GENERAL != 0,
+                &mut locations.borrow_mut(),
+            );
             external::extract(&mut b, result)
         };
         let bindings = bindings::Bindings::new(&defaults);

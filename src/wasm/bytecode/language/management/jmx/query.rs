@@ -93,7 +93,7 @@ impl Method {
         (AttributeExp,"getAttribute",ATTR)=>Self::Attribute,
         (AttributeExp,"toString",TEXT)=>Self::AttrText,
         (AttributeExp,"apply",VAL)=>Self::ApplyAttr,
-        (PredicateExp,"apply",PRED)=>Self::Test,
+        (RelationalExp | PredicateExp,"apply",PRED)=>Self::Test,
         (ArithmeticExp,"apply",VAL)=>Self::Calculate,
         (ArithmeticExp,"toString",TEXT)=>Self::ArithmeticText,
         (QueryApi,"attr","(Ljava/lang/String;)Ljavax/management/AttributeValueExp;")=>Self::Attr(1),
@@ -257,10 +257,14 @@ impl Method {
                         LocalGet(u32::from(n) - 1)
                     },
                     if n == 2 { LocalGet(0) } else { NIL },
-                    I32Const(i32::from(n == 0)),
-                    StructNew(l.builtin_instance(builtin(AttributeExp))),
+                    StructNew(l.builtin_instance(builtin(match n {
+                        0 => ClassExp,
+                        2 => QualifiedExp,
+                        _ => AttributeExp,
+                    }))),
                 ]);
             }
+            Self::Make(op @ GT..=EQ, n) => tree(op, n, RelationalExp, l, c),
             Self::Make(op, n) => tree(op, n, PredicateExp, l, c),
             Self::Binary(op) => tree(op, 2, ArithmeticExp, l, c),
             Self::Test => return predicate(class, l, c),
@@ -322,7 +326,9 @@ fn context<R: Read + Seek>(
 }
 
 fn attribute<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
-    field(class, 2, 0, c);
+    c.push(LocalGet(0));
+    let class_attr = l.classes.load_builtin(builtin(ClassExp));
+    l.type_test(class_attr, c);
     field(class, 1, 0, c);
     c.extend([
         RefIsNull,
@@ -348,7 +354,8 @@ fn attribute<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Res
         Call(call(builtin(Instance), "getClassName", TEXT, l)?),
         LocalSet(2),
     ]);
-    field(class, 2, 0, c);
+    c.push(LocalGet(0));
+    l.type_test(class_attr, c);
     c.extend([
         If(E),
         LocalGet(2),

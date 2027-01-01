@@ -39,6 +39,45 @@ impl State {
             },
         ])
     }
+    // A provider-defined Duration exposes fields through getField and
+    // getSign. Snapshot those values without modifying the provider object.
+    fn duration<R: Read + Seek>(
+        &self,
+        local: u32,
+        l: &mut Linker<R>,
+        c: &mut Vec<W<'static>>,
+    ) -> Result<()> {
+        let duration = Builtin::Datatype(Duration);
+        field(l.classes.load_builtin(duration), 0, local, c);
+        c.extend([W::LocalTee(self.data), W::RefIsNull, W::If(BlockType::Empty)]);
+        self.empty(c);
+        c.push(W::LocalSet(self.data));
+        let constants = Builtin::Datatype(Constants);
+        let ty = l.classes.load_builtin(constants);
+        let get = virtual_call(duration, "getField",
+            "(Ljavax/xml/datatype/DatatypeConstants$Field;)Ljava/lang/Number;", l)?;
+        c.push(W::Call(l.initialize(ty)));
+        let value = self.data + 3;
+        for (i, name) in super::super::xml_constants::DATATYPES[..6].iter().enumerate() {
+            c.extend([
+                W::LocalGet(local),
+                W::GlobalGet(l.object_constant(constants, name).index),
+                W::Call(get),
+                W::LocalSet(value),
+            ]);
+            self.invoke(DUR_BIG + i as i32, Arg::Big(value), l, c)?;
+        }
+        c.extend([
+            W::LocalGet(local),
+            W::Call(virtual_call(duration, "getSign", "()I", l)?),
+            W::I32Const(0),
+            W::I32GeS,
+            W::LocalSet(self.number),
+        ]);
+        self.invoke(DUR_SET + 6, Arg::Int(self.number), l, c)?;
+        c.push(W::End);
+        Ok(())
+    }
     fn create<R: Read + Seek>(&self, kind: Class, l: &mut Linker<R>, c: &mut Vec<W<'static>>) {
         c.push(W::LocalGet(self.data));
         if kind == CalendarImpl {
@@ -58,7 +97,13 @@ impl State {
         match arg {
             Arg::Other(owner) => {
                 nonnull(1, l, c);
-                field(l.builtin_instance(Builtin::Datatype(owner)), 0, 1, c);
+                if owner == Duration {
+                    // The first operand is already on the Wasm stack.
+                    self.duration(1, l, c)?;
+                    c.push(W::LocalGet(self.data));
+                } else {
+                    field(l.builtin_instance(Builtin::Datatype(owner)), 0, 1, c);
+                }
                 c.push(cast(self.chars));
             }
             Arg::Big(i) => {
@@ -296,17 +341,63 @@ impl Method {
                 st.invoke(op + i, arg, l, c)?;
                 st.write(class, c)
             }
+            Self::CalendarText => {
+                c.extend([
+                    W::LocalGet(0),
+                    W::Call(virtual_call(Builtin::Datatype(Calendar), "toXMLFormat", "()Ljava/lang/String;", l)?),
+                ]);
+            }
             Self::SetTime(args) => {
+                // Preserve atomic validation of the built-in representation.
                 st.read(class, c);
+                c.extend([W::LocalGet(first), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
                 st.configure(None, args, l, c)?;
                 if args.len() == 3 {
-                    st.invoke(CAL_SET + 6, Arg::Undefined, l, c)?
+                    st.invoke(CAL_SET + 6, Arg::Undefined, l, c)?;
                 }
                 st.invoke(CAL_CHECK, Arg::Zero, l, c)?;
-                st.write(class, c)
+                st.write(class, c);
+                c.extend([W::Return, W::End]);
+                let calendar = Builtin::Datatype(Calendar);
+                for (i, setter) in ["setHour", "setMinute", "setSecond"].iter().enumerate() {
+                    c.extend([W::LocalGet(0), W::LocalGet(i as u32 + 1),
+                        W::Call(virtual_call(calendar, setter, "(I)V", l)?)]);
+                }
+                c.push(W::LocalGet(0));
+                if args.ends_with('6') {
+                    c.extend([W::LocalGet(4), W::Call(virtual_call(calendar, "setMillisecond", "(I)V", l)?)]);
+                } else {
+                    c.push(if args.len() == 3 { W::RefNull(RefType::EQREF.heap_type) } else { W::LocalGet(4) });
+                    c.push(W::Call(virtual_call(calendar, "setFractionalSecond", "(Ljava/math/BigDecimal;)V", l)?));
+                }
+            }
+            Self::Int(op) if op == CAL_GET + 6 => {
+                st.read(class, c);
+                c.extend([W::LocalGet(first), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+                st.invoke(op, Arg::Zero, l, c)?;
+                c.extend([W::LocalGet(st.number), W::Return, W::End]);
+                let decimal = Builtin::Crypto(crypto::Class::BigDecimal);
+                c.extend([
+                    W::LocalGet(0),
+                    W::Call(virtual_call(Builtin::Datatype(Calendar), "getFractionalSecond", "()Ljava/math/BigDecimal;", l)?),
+                    W::LocalTee(first),
+                    W::RefIsNull,
+                    W::If(BlockType::Result(ValType::I32)),
+                    W::I32Const(UNDEF),
+                    W::Else,
+                    W::LocalGet(first),
+                    W::I32Const(3),
+                    W::Call(virtual_call(decimal, "movePointRight", "(I)Ljava/math/BigDecimal;", l)?),
+                    W::Call(virtual_call(decimal, "intValue", "()I", l)?),
+                    W::End,
+                ]);
             }
             Self::Int(op) | Self::Display(op) | Self::Big(op) | Self::Schema(op) => {
-                st.read(class, c);
+                if op >= DUR_PARSE {
+                    st.duration(0, l, c)?;
+                } else {
+                    st.read(class, c);
+                }
                 st.invoke(op, Arg::Zero, l, c)?;
                 match self {
                     Self::Int(_) => c.push(W::LocalGet(st.number)),
@@ -418,7 +509,7 @@ impl Method {
                 }
             }
             Self::DurationOp(op, int) => {
-                st.read(class, c);
+                st.duration(0, l, c)?;
                 let arg = match op {
                     DUR_NEG => Arg::Zero,
                     DUR_MUL if int => Arg::Int(1),
@@ -434,7 +525,7 @@ impl Method {
         }
         c.push(W::End);
         Ok(super::super::Body::new(
-            vec![PAYLOAD, ValType::I32, PAYLOAD],
+            vec![PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD],
             code,
         ))
     }

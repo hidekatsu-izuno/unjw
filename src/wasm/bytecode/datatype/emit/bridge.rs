@@ -267,6 +267,19 @@ pub(super) fn elapsed<R: Read + Seek>(
         c.push(W::LocalSet(cal));
         millis
     };
+    if mode == 1 {
+        c.extend([
+            W::LocalGet(0),
+            W::LocalGet(cal),
+            W::Call(virtual_call(Builtin::Datatype(Duration), "addTo", "(Ljava/util/Calendar;)V", l)?),
+            W::LocalGet(cal),
+            W::Call(millis),
+            W::LocalGet(1),
+            W::Call(start),
+            W::I64Sub,
+        ]);
+        return Ok(());
+    }
     let add = virtual_call(BASE, "add", "(II)V", l)?;
     let dur = Builtin::Datatype(Duration);
     let sign = virtual_call(dur, "getSign", "()I", l)?;

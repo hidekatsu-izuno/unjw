@@ -346,7 +346,26 @@ public class AwtLayoutSizeProbe {
         System.out.println("removed " + outer.isValid() + " " + inner.isValid());
     }
 
+    static void gridArithmetic(int rows, int columns, int children) {
+        GridLayout grid = new GridLayout(rows, columns);
+        Panel panel = new Panel(grid);
+        for (int i = 0; i < children; i++) panel.add(new Canvas());
+        for (int op = 0; op < 3; op++) {
+            try {
+                if (op == 0) grid.preferredLayoutSize(panel);
+                else if (op == 1) grid.minimumLayoutSize(panel);
+                else grid.layoutContainer(panel);
+                System.out.println("grid ok");
+            } catch (ArithmeticException e) {
+                System.out.println("grid " + e.getMessage());
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        gridArithmetic(-1, 0, 0);
+        gridArithmetic(-1, 0, 2);
+        gridArithmetic(0, -1, 2);
         validation();
         management();
         borderRegions();

@@ -227,9 +227,10 @@ fn flag(class: u32, mask: i32, c: &mut Vec<W<'static>>) {
 }
 fn unknown<R: Read + Seek>(prefix: &str, l: &mut Linker<R>, c: &mut Vec<W<'static>>) {
     c.extend([word(prefix, l), W::LocalGet(1)]);
+    c.extend([W::Call(l.concatenate_strings(2)), W::LocalSet(1)]);
     parse_error::throw_message(
         l.exception(Builtin::Document(SaxNotRecognized)),
-        W::Call(l.concatenate_strings(2)),
+        W::LocalGet(1),
         c,
     );
 }

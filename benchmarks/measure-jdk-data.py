@@ -5,29 +5,16 @@ Counts include lookup directories. No Rust or native executable is built.
 """
 
 from collections import defaultdict
-from itertools import accumulate
+import sys
 from pathlib import Path
 import runpy
-from struct import iter_unpack, pack, unpack_from
-from zipfile import ZipFile
+from struct import iter_unpack, pack
 import zlib
 
-DATA = Path("src/runtime_data")
-RELEASES = [8, 11, 17, 21, 25]
-
-
-def directory(items):
-    """Store a count and n+1 relative byte offsets, all little-endian u32."""
-    offsets = list(accumulate(map(len, items), initial=0))
-    return pack(f"<I{len(offsets)}I", len(items), *offsets) + b"".join(items)
-
-
-def entries(blob):
-    count, = unpack_from("<I", blob)
-    offsets = unpack_from(f"<{count + 1}I", blob, 4)
-    start = 8 + 4 * count
-    assert offsets[0] == 0 and start + offsets[-1] == len(blob)
-    return [blob[start + a:start + b] for a, b in zip(offsets, offsets[1:])]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from jdk_data import DATA, RELEASES, directory, entries
+from decimal_formats import decimals
+from locale_names import names
 
 
 def constants():
@@ -86,55 +73,6 @@ def collation():
         print("  columns" if transpose else "  split", len(wire))
 
 
-def decimals():
-    with ZipFile(DATA / "runtime-tables.zip") as archive:
-        table = "decimal-formats.tsv"
-        size = archive.getinfo(table).compress_size
-        lines = archive.read(table).decode().splitlines()
-    extras = DATA / "decimal-symbols-extra.tsv"
-    overrides = {}
-    for line in extras.read_text(encoding="utf-8").splitlines():
-        version, tag, *other = line.split("\t")
-        overrides[int(version), tag] = tuple(map(int, other))
-
-    source = {}
-    for line in lines:
-        version, tag, chars, *fields = line.split("\t")
-        key = int(version), tag
-        default = (ord("-"), ord(";"), ord(chars[2]))
-        row = (chars, *fields, *overrides.get(key, default))
-        assert len(chars) == 6 and len(row) == 14
-        # Multiple locales can produce the same tag (nn-NO).
-        assert key not in source or source[key] == row
-        source[key] = row
-
-    tags = sorted({tag for v, tag in source})
-    rows = sorted(set(source.values()))
-    values = sorted({s for row in rows for s in row[:11]})
-    ids = {row: i for i, row in enumerate(rows)}
-    strings = {s: i for i, s in enumerate(values)}
-    assert len(rows) < 65535
-    wire = directory([
-        directory([tag.encode() for tag in tags]),
-        b"".join(pack("<5H", *(ids.get(source.get((v, tag)), 65535) for v in RELEASES))
-                 for tag in tags),
-        directory([s.encode() for s in values]),
-        b"".join(pack("<14H", *(strings[s] for s in row[:11]), *row[11:]) for row in rows),
-    ])
-    compressed = zlib.compress(wire, 9)
-    tags, index, pool, records = entries(zlib.decompress(compressed))
-    values = [s.decode() for s in entries(pool)]
-    rows = [tuple(values[i] for i in rec[:11]) + rec[11:] for rec in iter_unpack("<14H", records)]
-    restored = {}
-    for tag, row in zip(entries(tags), iter_unpack("<5H", index), strict=True):
-        for version, slot in zip(RELEASES, row, strict=True):
-            if slot != 65535:
-                restored[version, tag.decode()] = rows[slot]
-    assert restored == source
-    print("decimal symbols", size + extras.stat().st_size, "->", len(compressed),
-          "uncompressed", len(wire), "keys", len(source), "rows", len(rows))
-
-
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to check each round trip.")
@@ -142,7 +80,6 @@ if __name__ == "__main__":
     constants()
     collation()
     decimals()
-    names = runpy.run_path("tools/locale_names.py")["names"]
     names("locale-display.zip")
     names("locale-qualifiers.zip")
     names("locale-qualifiers.zip", "tz-releases.tsv")

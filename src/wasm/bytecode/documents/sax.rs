@@ -427,9 +427,10 @@ fn lexical_property<R: Read + Seek>(
         W::LocalGet(1),
         W::Call(concat::word("' is not recognized.", linker)),
     ]);
+    code.extend([W::Call(linker.concatenate_strings(3)), W::LocalSet(1)]);
     parse_error::throw_message(
         linker.exception(Builtin::Document(SaxNotRecognized)),
-        W::Call(linker.concatenate_strings(3)),
+        W::LocalGet(1),
         code,
     );
     code.push(W::End);

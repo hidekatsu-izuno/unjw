@@ -3844,6 +3844,11 @@ if [[ ${1:-} == --year-month ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --decimal-symbols ]]; then
+    release=8 compare_probe DecimalSymbolsProbe
+    exit 0
+fi
+
 if [[ ${1:-} == --decimal-digits ]]; then
     release=8 compare_probe DecimalDigitProbe
     exit 0

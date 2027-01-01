@@ -44,14 +44,19 @@ pub(in crate::runtime_cli::archive) fn read_release_entry(
     select(text)
 }
 
-/// Read a named text table from `runtime-tables.zip`.
-pub(in crate::runtime_cli::archive) fn read_runtime_table(name: &str) -> String {
+/// Read a named entry from `runtime-tables.zip`.
+pub(in crate::runtime_cli) fn read_runtime_bytes(name: &str) -> Vec<u8> {
     const ARCHIVE: &[u8] = include_bytes!(concat!(env!("UNJW_LOCALE_DIR"), "/runtime-tables.zip"));
     let mut zip = ZipArchive::new(Cursor::new(ARCHIVE)).expect("embedded runtime tables archive");
     let mut file = zip.by_name(name).expect("embedded runtime table entry");
-    let mut text = String::with_capacity(file.size() as usize);
-    file.read_to_string(&mut text)
+    let mut bytes = Vec::with_capacity(file.size() as usize);
+    file.read_to_end(&mut bytes)
         .expect("reading embedded runtime table");
+    bytes
+}
+
+pub(in crate::runtime_cli::archive) fn read_runtime_table(name: &str) -> String {
+    let text = String::from_utf8(read_runtime_bytes(name)).expect("UTF-8 runtime table");
     match crate::runtime_cli::locale_data::selection() {
         Some(set) => crate::runtime_cli::locale_data::table(name, &text, set),
         None => text,
@@ -155,9 +160,9 @@ mod tests {
             let location = ["en".to_owned(), String::new(), "US".to_owned(), String::new()];
             let _ = super::super::date_format::symbols(release, &location);
         }
+        assert!(!read_runtime_bytes("decimal-formats.bin").is_empty());
         for name in [
             "compact-formats.tsv",
-            "decimal-formats.tsv",
             "decimal-numbering.tsv",
             "chrono-field-names.tsv",
             "day-period.tsv",

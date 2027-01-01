@@ -24,6 +24,8 @@
 
 **[残課題](#todo-rust-panic)**　Java の引数、ファイルや通信から読み込んだデータ、操作順による状態変化を対象に、Rust のホスト関数と変換時の共通処理を調べる。Java プログラムが例外を捕捉して処理を続けられるようにする。
 
+- ✅ [GridLayout のゼロ除算](../tests/fixtures/AwtLayoutSizeProbe.java)　負の行数と列数 0 の組み合わせでサイズ計算がホストエラーになり、配置時は処理を省略していた。Java 側で `ArithmeticException` を捕捉できるようにした。空のコンテナーの配置は何もせず、列数が負で計算結果の行数が 0 になる場合は配置時だけ例外を返す。[比較試験](../tests/compare-awt-layout-size.sh)で OpenJDK 8・11・17・21・25 と一致した。
+
 - ✅ [Formatter の日時フィールド](../tests/fixtures/FormatterFieldRangeProbe.java)　独自の `TemporalAccessor` が午前午後に `Long.MAX_VALUE` を返すと、`%tp` で 12 倍する際に Rust が停止していた。通常のフィールドは Java の `get` で取得し、午前午後は計算前にも検査する。`DateTimeException` は `IllegalFormatConversionException` に変換し、独自の `IllegalStateException` はそのまま伝える。例外を捕捉した後の再利用を OpenJDK 8・11・17・21・25 と照合した。
 - ✅ [HTTP ヘッダーの容量超過](../src/runtime_cli/http_fields.rs)　[Java からの回帰試験](../tests/compare-http-header-capacity.sh)で、異なる名前を大量に追加すると `HttpURLConnection.addRequestProperty` から Rust の `HeaderMap` が停止する現象を再現した。修正後は Java 25 設定で `IllegalArgumentException` を捕捉し、失敗した名前が追加されず、登録済みの値の取得・追加・更新ができることを確認した。HTTP クライアント・WebSocket・単独 REST・Servlet のヘッダー登録で容量検査を共有する。Servlet の取得値と送信値、既存の名前への追記、送信時に必要な項目の余地、プロキシ用の値の選別は Rust の単体試験で確認した。通常のヘッダー取得と WebSocket の Cookie（平文・TLS）は OpenJDK 25 と比較済み。WebSocket では復号済みのヘッダー文字列から UTF-16 配列への再変換を省き、[不正な値](../tests/fixtures/WebSocketValidationProbe.java)と [送信時の文字変換](../tests/fixtures/WebSocketTargetProbe.java)を OpenJDK 25 と照合した。
 - ✅ [JNI メソッドの記述子](../src/wasm/bytecode/native_access.rs)　スカラー呼び出しの変換時に戻り値の文字数を検査する。空の戻り値での添字アクセスをなくし、複数の戻り値と void 引数も変換候補から外す。境界条件を単体試験で確認した。
@@ -445,6 +447,19 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 - [ ] `java.rmi` モジュール全体（`javax.rmi.ssl` を含む）を移植対象と [Java SE の API 集計](../tests/JavaSeDeclarations.java) に戻した。リモート呼び出しで扱う他の JMX 型にも直列化の相互運用を広げ、JRMP、リモート参照、分散 GC、外部 RMI Registry、JNDI、TLS 経由のリモート呼び出しに対応する。
 - [ ] `javax.management.remote` と `javax.management.remote.rmi` のプロセス内での動作とクライアント機能を実装する。[OpenJDK 25 との接続試験](../tests/compare-jmx-external.sh)で認証・認可、資格情報のデシリアライズフィルター、属性の読み書き、操作呼び出し、通知、切断を確認済み。
 - [x] [管理機能の組み合わせ試験](../tests/compare-management-services.sh)で Java 25 の同一アプリを未設定、RMI のみ、OpenTelemetry のみ、両方有効の順と逆順で実行した。RMI は feature 有効時にゲスト側のコードのリンクと明示起動、OpenTelemetry は変換時の提供元で切り替えた。全 8 回でローカルの Memory MBean を利用でき、直接呼び出し・反射呼び出しを通じた WAR 内の `ContextKey` 初期化は OFF で 1 回、ON で 0 回だった。明示起動直前の検査では追加の Java スレッドも Linux 上の TCP・UDP ソケットもなかった。RMI を起動した構成ではループバックの待ち受け、資格情報なしの拒否、OpenJDK クライアントからの認証・属性取得を確認した。逆順の 4 回では共有 AOT キャッシュ 4 件の inode・サイズ・更新時刻が変わらなかった。この試験では検査時点より前に終了する短時間の通信やスレッドを検出できない。
+
+### 補助試験での未解決事象
+
+[LocaleIsoCountriesProbe](../tests/fixtures/LocaleIsoCountriesProbe.java) の Java 25 設定で `Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA2)` を使う試験が完走しない。12 月 24 日の旧 CLI でも再現した。引数なしで得た 249 件を直接 `HashMap` と `Set.of` に渡す対照試験は通過。Compact Strings の正規表現試験とは分けて追跡する。
+
+### OS 別の検証
+
+[GitHub Actions](../.github/workflows/native-platform.yml) で Linux・Windows・macOS ごとに CLI と Rust 試験をビルドし、項目別に結果を表示する。手動実行のみとする。失敗した OS があっても他の OS の検証を継続する。
+
+- [利用者別設定](../tests/check-native-configuration.py) は Java 8・11・17・21・25 の各設定で、保存先、既定値、明示指定、ファイル削除後の挙動を検証する。
+- [ファイル監視](../tests/compare-native-watch.py) は各 OS の JDK 25 と修飾子を比較する。通知遅延と短時間の変更はログで確認し、時間の完全一致は要求しない。ポーリングの Rust 試験を別に実行する。
+- Windows と macOS では OS の証明書一覧の取得、未登録証明書の拒否、署名時刻を指定した拒否を検査する。OS の信頼設定は変更しない。承認される時刻認証局の経路や各 unsafe 操作の安全性は別に確認する。乱数と Unix のシグナル復元も個別に試験する。
+- Linux（WSL2）で Rust 11 件、5 版の利用者別設定、JDK 25 との監視修飾子の比較に合格した。通知遅延と短時間の変更は 4 種類の設定で記録した。Windows・macOS は対象リビジョンの CI 結果で完了を判定する。
 
 ## 残課題一覧
 
@@ -9811,7 +9826,7 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 <a id="jdk-resource-layout"></a>
 ## 61. JDK 由来の固定データの生成を Rust と Wasm で共通化する
 
-**実装状況**　照合表を [JCOL 第2版](../tools/collator-bundle.py) に移行した。版別のロケール情報と規則のハッシュは最初に読み、照合表本体は共有 ID ごとに [初回のみ復号](../src/java/collation/data.rs)する。クラス定数は [Cargo ビルド時に索引を生成](../build/constants.rs)し、Java アプリの変換時にクラス単位で読み出す。表示名と数値書式は引き続き設計段階。
+**実装状況**　照合表を [JCOL 第2版](../tools/collator-bundle.py) に移行した。版別のロケール情報と規則のハッシュは最初に読み、照合表本体は共有 ID ごとに [初回のみ復号](../src/java/collation/data.rs)する。クラス定数は [Cargo ビルド時に索引を生成](../build/constants.rs)し、Java アプリの変換時にクラス単位で読み出す。表示名はロケール別の圧縮ブロックを版間で共有する。数値書式は版とロケールから共有行を引き、記号と書式パターンを初回の利用時に読み出す。
 
 **設計案**　データ更新時または Cargo ビルド時に、Java 版の選択、重複排除、索引生成、復元検査を共通の手順で行う。検索頻度と容量に応じて、Rust ランタイム、専用ランタイム Wasm、アプリの Wasm のどこから参照するかを決める。アプリごとに JDK の表全体を複製しない。
 
@@ -9827,8 +9842,8 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 | [タイムゾーン名](../src/wasm/archive_runtime/zoned_date_time/pattern/zone_names.rs) | 版マスク、差分列、512 件単位の文字列ページ、上限付きキャッシュ | 大きな表示名表の参考にする。旧 ZIP 2 本は生成・テスト用で、削減量に算入しない |
 | [既定の設定](../src/runtime_cli/archive/filesystem/configuration.rs) | ファイルの有無と行の版マスクを分け、用途ごとに LZ4 展開 | 空のファイルと不在の区別、利用者設定の優先順位を維持 |
 | [クラス定数](../src/wasm/bytecode/declarations/literal.rs) | 文字属性と[版一覧・辞書生成](../build/index.rs)を共有。定数は版マスク付きの固定長レコードで格納 | ソートしたクラス名を二分探索し、対象版のフィールドだけを初回に復元 |
-| [数値書式](../src/runtime_cli/archive/message_format/number.rs) | 初回に全版のロケール別マップを構築 | ロケールごとに 5 個の行 ID を持ち、書式と記号を共有 |
-| [表示名](../src/runtime_cli/archive/locale/display.rs) | [全版のエントリーを展開](../src/runtime_cli/archive/release_data.rs)し、版別の文字列を保持。[値の索引](../src/runtime_cli/archive/locale/names.rs)はロケール・種類ごとに遅延生成 | 版別の親と格納位置を先に引き、必要なロケールだけを展開 |
+| [数値書式](../src/runtime_cli/archive/message_format/number.rs) | [JDEC 第1版](../tools/decimal_formats.py) を初回に展開し、共有行ごとに遅延構築 | ロケールごとに 5 個の行 ID を持ち、書式と記号を共有 |
+| [表示名](../src/runtime_cli/archive/locale/display.rs) | [ロケール別の索引](../src/runtime_cli/archive/locale/packed.rs)から版別の親と格納位置を引く | 必要なロケールだけを展開し、別の版でも再利用 |
 | [照合順序](../src/java/collation/data.rs) | 版・ロケールの対応表と、共有する照合表の本体を別々に圧縮 | 版内の表番号を保ち、使用した表だけを版間で再利用 |
 
 ### 索引と版の表し方
@@ -9871,7 +9886,7 @@ tools/low-load python3 benchmarks/measure-jdk-data.py
 | 修飾名の `tz` 拡張 | 955,754 | 725,182 | −24.1% | 同上 |
 | 暦名 | 255,331 | 291,502 | ＋14.2% | 同上。現行形式の維持を推奨 |
 
-照合順序は `collator.zip` のファイル全体、定数は[生成処理](../build/constants.rs)が読み込む `platform-constants.tsv` と `rest-constants.tsv` の合計（Jakarta を含む）。数値書式は `runtime-tables.zip` 内の `decimal-formats.tsv` の圧縮長と `decimal-symbols-extra.tsv` の合計。表示名・暦名は ZIP 内の対象エントリーの圧縮長を使った。候補には辞書と位置索引を含めた。各表のデータ部分の比較で、将来の形式識別子、読み込みコード、実行時キャッシュは含まない。
+照合順序は `collator.zip` のファイル全体、定数は[生成処理](../build/constants.rs)が読み込む `platform-constants.tsv` と `rest-constants.tsv` の合計（Jakarta を含む）。数値書式の旧形式は `runtime-tables.zip` 内の `decimal-formats.tsv` の圧縮長と `decimal-symbols-extra.tsv` の合計。表示名・暦名は ZIP 内の対象エントリーの圧縮長を使った。候補には辞書と位置索引を含めた。各表のデータ部分の比較で、将来の形式識別子、読み込みコード、実行時キャッシュは含まない。
 
 #### 照合順序では並べ方が効く
 
@@ -9889,13 +9904,37 @@ tools/low-load python3 benchmarks/measure-jdk-data.py
 
 言語・国の表示名は 1,169 ロケール、種類込みで 1,178 キー。5 版で延べ 490,821 件を、現行の版マスクで 145,102 行にまとめている。仮に `(版, ロケール, 種類, キー)` ごとに 4 バイトの値 ID を並べると、それだけで 1,963,284 バイトになる。この試算は全版を展開する単純な構成に限る。
 
-ロケールとキーに別々の ID を付ければ、上位の索引は小さくできる。表示言語が日本語で `ja|||` に値がある場合、展開するのは 29,081 バイト。現行は最初に全版 3,495,321 バイトを展開して対象版の文字列を作る。親を参照する検索では、必要に応じて追加のブロックも読む。暦名は同じ方法で容量が増えたため、初回の遅延が問題になった場合に近いロケールをまとめる案を試す。
+[生成ツール](../tools/locale_names.py)で、言語・国名、文字体系・修飾名、`tz` 拡張を別々のファイルにした。各表にはソートしたロケール名と種類付きキー、ロケールごとの 5 版の親 ID、ロケール単位の zlib ブロックを格納する。クラス定数と同じ[相対オフセット索引](../src/java/data_index.rs)を使う。版番号と形式識別子を含む合計は 3,259,882 バイト（旧 ZIP 内の 3 エントリーの圧縮長 3,669,280 バイトに対して −11.2%）。旧 ZIP は生成と照合用に残し、通常の実行ファイルには含めない。暦名は現行形式を維持する。
 
-親の選択にも版差がある。例えば `kk-Cyrl-KZ` の親は Java 17・21 では `kk`、25 では `kk-Cyrl`。値のブロックを版間で共有しても、親の ID は対象版ごとに引けるようにする。行を持たないロケールでも親へのリンクは残す。
+`tools/low-load python3 tools/locale_names.py` は同梱のマスク付き ZIP から 3 ファイルを再生成し、全版の親と値を検査する。JDK からの更新時は [ZIP 統合](../tools/bundle-release-zip.py)の最後にも自動実行する。生成物は `src/runtime_data/locale-display.bin`、`locale-qualifiers.bin`、`locale-qualifiers-tz.bin`。通常の Cargo ビルドには Python も JDK も不要。
+
+表示言語が日本語で `ja|||` に値がある場合、言語・国名の展開量は 3,495,321 バイトから 29,081 バイトになった。初回の展開時にキー ID の差分と値の長さを累積して二分探索用の索引を作る。値が見つからない場合だけ親をたどる。例えば `kk-Cyrl-KZ` の親は Java 17・21 では `kk`、25 では `kk-Cyrl`。ロケールの不在、親なし、行のないロケール、空文字を区別する。`--keep-locale` では対象外のロケールを検索から除外し、ネイティブ版の生成時には残す圧縮ブロックだけをコピーして親 ID を振り直す。
+
+Java 25 で言語名 `ja` を検索した結果。最適化なしの Rust テストを別プロセスで 5 回実行した中央値。各回とも旧・新の順で比較し、初回以降は展開済みのデータを再利用した。
+
+| 操作 | 旧 ZIP | ロケール別索引 |
+| --- | ---: | ---: |
+| 初回に日本語で取得 | 53.50 ms | 0.68 ms |
+| 日本語で続けて 1 万回取得 | 3.35 ms | 8.41 ms |
+| その後に 1,158 ロケールを走査 | 35.36 ms | 48.70 ms |
+
+初回の展開量が減る一方、同じキーの反復では従来のハッシュ表より二分探索に時間がかかる。全ロケール走査にはそれまで未使用だったブロックの展開も含む。これらは Rust の検索時間で、Java アプリ全体の実行時間は含まない。
 
 #### 数値書式と定数では同じ値を共有する
 
-数値書式は補助記号の適用後に 4,148 組の版・ロケールを 790 種類の行で表せる。圧縮前は 50,357 バイトなので、展開を省く場合には現行の 39,181 バイトより大きくなる。定数は 357 クラスの 2,806 行中 2,188 行が全 5 版で共通。版のリストを 1 バイトにし、クラスごとに 8 バイトの行を入力順に並べた。
+[数値書式の生成処理](../tools/decimal_formats.py)は `src/runtime_data/decimal-formats.tsv` に `decimal-symbols-extra.tsv` の公開記号を適用する。負号の接辞には方向制御文字が入ることがあるので、公開する 1 文字の負号と分けて保持する。版・タグが同じ行は値の一致を確認してまとめる。入力の更新後に `tools/low-load python3 -B tools/decimal_formats.py` を実行すると、全件の読み戻しを検査し、`runtime-tables.zip` 内の `decimal-formats.bin` を更新する。通常の Cargo ビルドには生成ツールも元の TSV も不要。
+
+[索引](../src/runtime_cli/locale_data/decimal.rs)は 1,168 タグに 5 版分の行 ID を割り当てる。欠落は `0xffff` で表し、該当版でのみ親候補の検索を続ける。4,148 組の版・タグに対して共有行は 790 種類。各行は文字列 ID 11 個と公開記号 3 個の計 28 バイト。形式識別子と版番号を含めた展開量は 50,367 バイト、ZIP 内の圧縮長は 15,775 バイト（旧形式の補助記号込み 39,181 バイトに対して −59.7%）。ネイティブ版の `--keep-locale` では選択されたタグから参照される行と文字列だけを残し、ID を振り直す。
+
+Java 25 の数値記号を旧・新の順で取得する最適化なしの Rust 検査用プログラムを 5 回起動した。中央値は次のとおり。初回には ZIP の展開を含み、書式パターンのコンパイルと Wasm 実行は含まない。以前は初回に全版を構築していたため、新形式では未参照の行を構築する分が走査時に加わる。
+
+| 操作 | 旧 TSV | 共有行索引 |
+| --- | ---: | ---: |
+| 初回に `ja-JP` を取得 | 9.23 ms | 0.52 ms |
+| 同じロケールを続けて 1 万回取得 | 11.16 ms | 11.58 ms |
+| その後に 1,158 ロケールを走査 | 1.38 ms | 2.10 ms |
+
+定数は 357 クラスの 2,806 行中 2,188 行が全 5 版で共通。版のリストを 1 バイトにし、クラスごとに 8 バイトの行を入力順に並べた。
 
 [クラス定数の生成処理](../build/constants.rs)は `platform-constants.tsv`、`rest-constants.tsv` の順に読み、クラス名、フィールド名、型記述子、値、クラス別の行の 5 表を `OUT_DIR/constants.bin` に出力する。各行は名前 ID（2 バイト）、型 ID（1）、アクセスフラグ（2）、値 ID（2）、版マスク（1）。索引と行はリトルエンディアン、値は元のビット列をビッグエンディアンで格納する。浮動小数点への変換や UTF-16 の正規化は行わない。同じクラス・名前・型で適用版が重複する行はビルド時に拒否する。
 
@@ -9915,8 +9954,8 @@ Java 25 の定数検索を新旧の読み込み関数で比較した。最適化
 
 1. **照合表**は列への並べ替えと共有 ID ごとの遅延復号を実装済み。検索用ビットマップと版内の表番号を維持した。比較時に `IDENTICAL` で照合値が等しい場合は正規化後の `String.compareTo` の差を返すよう修正した。5 版の [CollatorProbe](../tests/fixtures/CollatorProbe.java) が各参照 JDK と一致。ルーマニア語の照合を 5 版で、ディレクトリ一覧と XSLT の並べ替えを Java 25 で確認した。別途、[照合要素の逆走査](../tests/fixtures/CollationElementsProbe.java)で未定義の補助文字 U+1F642 の扱いに 5 版共通の差が残る。
 2. **クラス定数**は `compile_time` の戻り値 `&'static [Field]` を維持し、版・クラス単位で遅延構築する。実行時に決まるファイル区切り文字などは従来どおり別に扱う。[旧 TSV 読み込みとの全件比較](../src/wasm/bytecode/declarations/literal/tests.rs)は `tools/low-load cargo test --offline --locked --lib declarations::literal`、[リフレクションによる比較](../tests/fixtures/PlatformConstantsProbe.java)は `tools/low-load --test cli bash tests/compare-runtime.sh --platform-constants` で実行できる。後者の参照 JDK は `UNJW_REFERENCE_JAVA` で指定できる。
-3. **表示名**で初回アクセスを測る。版をまたいで同じ圧縮ブロックを再利用する。展開後、キーの差分と値の長さを累積して二分探索できる索引を作る。現在の `Names::get` は `&'static str` を返す。ブロックを追い出せるキャッシュにするなら、呼び出し中だけ借用するか、`Arc` と範囲を返すように変更する。最初は容量の上限が見積もれる `OnceLock` との比較で決める。
-4. **数値書式**は同じ記号・パターンを共有しても、選ばれた版とロケールを別に保持する。`nu` 拡張による数字体系の選択と、利用者が書き換えた書式を共有データから分離する。
+3. **表示名**は `OnceLock` で各ブロックを初回だけ展開し、プロセス終了まで保持する。3 表で最大 1,259 個の非空ブロックが対象。旧 ZIP と 5 版分の延べ 1,293,496 件および親情報が一致した。`tests/compare-runtime.sh --locale-display` で 5 版とも表示名と修飾名が参照 JDK に一致し、[ロケールの絞り込み](../tests/compare-keep-locale.sh)も確認した。[旧 ZIP との比較と初回・反復・全ロケールの計測](../src/runtime_cli/archive/locale/packed/tests.rs)は `tools/low-load cargo test --offline --locked --bin unjw -- --include-ignored --nocapture archive::locale::packed::` で実行する。
+4. **数値書式**は同じ記号・パターンを共有し、選ばれた版とロケールは別に保持する。`nu` 拡張と短縮書式はこの版・ロケールで検索し、利用者が書き換えた記号と書式は個別に保持する。[元の TSV と全版を比較するテスト](../src/runtime_cli/locale_data/decimal.rs)は `tools/low-load cargo test --offline --locked --bin unjw -- locale_data::decimal:: archive::message_format::number:: native::locales::tests::` で実行できる。`tools/low-load --test cli bash tests/compare-runtime.sh --decimal-symbols` で `UNJW_REFERENCE_JAVA` を切り替え、5 版とも参照 JDK と一致した。さらに [数字体系の選択](../tests/fixtures/OpenJdkNumberSymbolsProbe.java)を全版で、数値の解析・丸め・短縮書式と記号の変更を Java 25 で確認した。
 
 採用判定では、旧形式と全件照合したうえで、5 版の Java API 出力を確認する。[表示名](../tests/fixtures/LocaleDisplayNamesProbe.java)・[修飾名](../tests/fixtures/LocaleQualifiersProbe.java)・[照合](../tests/fixtures/CollatorProbe.java)・[数値記号](../tests/fixtures/DecimalSymbolsProbe.java)を使い、未知キー、空文字、旧言語コード、親の異なる版、複数版の連続利用を含める。
 

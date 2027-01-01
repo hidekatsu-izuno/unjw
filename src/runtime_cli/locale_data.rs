@@ -1,5 +1,7 @@
 //! The entry image chooses the locale inventory before any Java host services start.
 //! Like the shared JDK table caches this selection is immutable for the CLI process.
+pub(super) mod decimal;
+
 use std::sync::OnceLock;
 use unjw::java::binary_archive::LocaleSelection;
 
@@ -125,7 +127,7 @@ pub(super) fn table(name: &str, text: &str, set: &LocaleSelection) -> String {
     let column = match name {
         "" | "tz-" => return names(text, set),
         "compact-formats.tsv" | "decimal-numbering.tsv" => 2,
-        "decimal-formats.tsv" | "chrono-field-names.tsv" | "decimal-symbols-extra.tsv" => 1,
+        "chrono-field-names.tsv" => 1,
         "day-period.tsv" => 0,
         s if s.ends_with('-') => 0,
         _ => return text.to_owned(),

@@ -15,7 +15,7 @@ struct DecimalSymbols {
     characters: [u16; 10],
     texts: [Option<Vec<u16>>; 5],
     currency: Option<Vec<u16>>,
-    defaults: &'static number::Symbols,
+    defaults: number::Symbols,
 }
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
@@ -87,10 +87,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let symbols = DecimalSymbols {
                 locale,
                 release,
-                defaults: data,
                 currency: Some(data.texts()[3].encode_utf16().collect()),
                 characters: data.numbering_characters(numbering.as_deref()),
                 texts: data.texts().map(|text| Some(text.encode_utf16().collect())),
+                defaults: data,
             };
             ExternRef::new(&mut caller, Mutex::new(symbols))
         },

@@ -419,7 +419,7 @@ fn slot_pattern<T>(
     if let Some(decimal) = data.downcast_ref::<number::Decimal>() {
         let symbols = location.map(|loc| number::symbols(release, loc));
         return Ok(decimal
-            .message_pattern(symbols, first.i32() == Some(1))
+            .message_pattern(symbols.as_ref(), first.i32() == Some(1))
             .encode_utf16()
             .collect());
     }
@@ -538,7 +538,7 @@ fn render<T>(
                 let mut pos = number::Position::all();
                 let text = symbols
                     .decimal(style)
-                    .format_positioned(symbols, number, &mut pos)
+                    .format_positioned(&symbols, number, &mut pos)
                     .context("invalid message number")?;
                 let mut runs = attributes::runs(&caller, &handle)?;
                 for (field, start, end) in pos.spans(&text) {
@@ -613,7 +613,7 @@ fn parse<T>(
             program,
             &source,
             start,
-            symbols,
+            symbols.as_ref(),
             first as usize..if next < 0 {
                 program.parts.len()
             } else {

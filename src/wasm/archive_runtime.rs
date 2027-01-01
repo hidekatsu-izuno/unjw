@@ -4648,7 +4648,9 @@ pub mod sax {
     pub const END_ENTITY: i32 = 19;
     pub const START_DTD: i32 = 20;
     pub const END_DTD: i32 = 21;
+    pub const SKIPPED_ENTITY: i32 = 22;
     pub const LEXICAL_EVENTS: i32 = 256;
+    pub const SKIP_EXTERNAL_GENERAL: i32 = 512;
     pub const LEGACY_BYTE_ERRORS: i32 = 64;
     pub const LEGACY_DTD_ERRORS: i32 = 128;
     // Attribute flag characters retain declared/specified in the low bits.

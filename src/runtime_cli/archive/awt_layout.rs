@@ -30,6 +30,18 @@ fn object<T>(c: &mut Caller<'_, T>, a: &GuestArray, i: u32) -> Result<Option<Obj
     v.rooted_struct(&mut *c)
 }
 
+// GridLayout uses Java int arithmetic even when an axis is negative.
+fn grid_tracks(n: u32, rows: i32, cols: i32) -> Option<(i32, i32)> {
+    let count = |d: i32| (n as i32).wrapping_add(d).wrapping_sub(1).wrapping_div(d);
+    if rows > 0 {
+        Some((rows, count(rows)))
+    } else if cols != 0 {
+        Some((count(cols), cols))
+    } else {
+        None
+    }
+}
+
 fn measure<T>(
     mut caller: Caller<'_, T>,
     kind: i32,
@@ -99,16 +111,8 @@ fn measure<T>(
                 .wrapping_add(v.wrapping_mul(2));
         }
         GRID => {
-            let mut rows = int(c, &manager, 2)?;
-            let mut cols = int(c, &manager, 3)?;
-            let count = |d: i32| (n as i32).wrapping_add(d).wrapping_sub(1).wrapping_div(d);
-            if rows > 0 {
-                cols = count(rows);
-            } else if cols != 0 {
-                rows = count(cols);
-            } else {
-                wasmtime::bail!("invalid grid dimensions");
-            }
+            let (rows, cols) = grid_tracks(n, int(c, &manager, 2)?, int(c, &manager, 3)?)
+                .context("invalid grid dimensions")?;
             for (axis, tracks, gap) in [(0, cols, h), (1, rows, v)] {
                 extent[axis] = extent[axis]
                     .wrapping_mul(tracks)

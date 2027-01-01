@@ -36,6 +36,20 @@ pub(in crate::wasm::bytecode) fn descriptor(k: Class) -> Option<Descriptor> {
             ],
         ),
         JmxPrincipal => (-4184480100214577411, &[("name", "Ljava/lang/String;")]),
+        QueryEval => (2675899265640874796, &[]),
+        RelationalExp => (
+            -5690656271650491000,
+            &[
+                ("relOp", "I"),
+                ("exp1", "Ljavax/management/ValueExp;"),
+                ("exp2", "Ljavax/management/ValueExp;"),
+            ],
+        ),
+        QualifiedExp => (8832517277410933254, &[("className", "Ljava/lang/String;")]),
+        ClassExp => (-1081892073854801359, &[("attr", "Ljava/lang/String;")]),
+        AttributeExp => (-7768025046539163385, &[("attr", "Ljava/lang/String;")]),
+        ScalarExp => (-4679739485102359104, &[("val", "Ljava/lang/Number;")]),
+        StringExp => (-3256390509806284044, &[("val", "Ljava/lang/String;")]),
         AttributeList => (-4077085769279709076, &[]),
         // Role lists inherit ArrayList's stream data. Their typeSafe and
         // tainted flags are transient, including after asList() was called.
@@ -195,6 +209,7 @@ pub(in crate::wasm::bytecode) fn descriptor(k: Class) -> Option<Descriptor> {
         custom: matches!(
             k,
             Feature
+                | ScalarExp
                 | Info
                 | ServerFilter
                 | Relation(
@@ -210,6 +225,9 @@ pub(in crate::wasm::bytecode) fn descriptor(k: Class) -> Option<Descriptor> {
 
 pub(in crate::wasm::bytecode) fn slot(k: Class, name: &str) -> Option<u32> {
     Some(match (k, name) {
+        (RelationalExp, "relOp") | (AttributeExp | ClassExp, "attr") | (ScalarExp | StringExp, "val") => 0,
+        (QualifiedExp, "className") | (RelationalExp, "exp1") => 1,
+        (RelationalExp, "exp2") => 2,
         (ServiceUrl, "protocol") => 0,
         (ServiceUrl, "host") => 1,
         (ServiceUrl, "urlPath") => 2,

@@ -37,7 +37,9 @@ pub(super) fn dispatch(
     };
     if target == TARGET {
         if let Some(value) = content.as_deref().filter(|s| !s.is_empty()) {
-            let kind = if value.starts_with('+') {
+            let kind = if value.starts_with('!') {
+                abi::SKIPPED_ENTITY
+            } else if value.starts_with('+') {
                 abi::START_ENTITY
             } else {
                 abi::END_ENTITY

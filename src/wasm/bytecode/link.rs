@@ -11846,6 +11846,7 @@ impl<R: Read + Seek> Linker<R> {
                 && self.agent_classes.is_none()
         };
         use super::streams::Class as StreamClass;
+        use super::filesystem::path::channel::{Kind as ChannelKind, socket::Kind as SocketKind};
         let local_final = |class| {
             builtin.is_some()
                 && matches!(
@@ -11922,8 +11923,19 @@ impl<R: Read + Seek> Linker<R> {
                                     // a standalone dispatch image cannot rediscover them.
                                     | super::language::Class::Management(Jmx(
                                         JmxClass::ServerImpl | JmxClass::StandardAdapter
+                                        | JmxClass::RelationalExp | JmxClass::PredicateExp
+                                        | JmxClass::ScalarExp | JmxClass::TruthExp
+                                        | JmxClass::ArithmeticExp
                                     ))
                             )
+                            // Workers must invoke the application's completion handlers
+                            // on the channel group's scheduler.
+                            | Builtin::NioPath(super::filesystem::path::Class::Channel(
+                                ChannelKind::Socket(
+                                    SocketKind::AsyncSocketTask | SocketKind::NativeAsyncGroup
+                                    | SocketKind::NativeAsyncServer | SocketKind::NativeAsyncSocket
+                                )
+                            ))
                             | Builtin::ArchiveInputStream
                     )
                 )
@@ -12054,6 +12066,8 @@ impl<R: Read + Seek> Linker<R> {
                                     | Builtin::Language(super::language::Class::Management(
                                         super::language::management::Class::Jmx(
                                             super::language::management::jmx::Class::Wire(_)
+                                                | super::language::management::jmx::Class::AttributeExp
+                                                | super::language::management::jmx::Class::StringExp
                                         )
                                     ))
                                     // A shared filter can call a local predicate or

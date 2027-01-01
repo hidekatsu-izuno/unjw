@@ -225,6 +225,7 @@ impl Stream {
         raw: Option<&str>,
         resolve: &mut Resolve<'_>,
         lexical: Option<bool>,
+        skip_external: bool,
         locations: &mut Locations,
     ) -> Option<(String, bool)> {
         let mut out = String::new();
@@ -239,6 +240,10 @@ impl Stream {
             }
             Self::primitive(&mut out, name, lexical);
             return Some((out, false));
+        }
+        if skip_external && matches!(table.general.get(name)?, Some(Parameter::External(_))) {
+            // Preserve event order without entering the resolver or reading the resource.
+            return Some((format!("<?unjw-sax !{name}?>"), false));
         }
         let resource = table.enter(name, resolve)?;
         self.frames.push(Frame {

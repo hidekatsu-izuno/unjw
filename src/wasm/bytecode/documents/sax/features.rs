@@ -4,7 +4,8 @@ use super::*;
 
 const PREFIX_EXPLICIT: i32 = 16;
 const SCHEMA_VALIDATION: &str = "http://apache.org/xml/features/validation/schema";
-const FEATURES: [(&str, i32); 4] = [
+const FEATURES: [(&str, i32); 5] = [
+    ("http://xml.org/sax/features/external-general-entities", abi::SKIP_EXTERNAL_GENERAL),
     ("http://xml.org/sax/features/namespaces", abi::NAMESPACES),
     (
         "http://xml.org/sax/features/namespace-prefixes",
@@ -67,9 +68,10 @@ pub(super) fn emit<R: Read + Seek>(
                 W::LocalGet(1),
                 W::Call(concat::word("' is not supported.", linker)),
             ]);
+            code.extend([W::Call(linker.concatenate_strings(3)), W::LocalSet(1)]);
             parse_error::throw_message(
                 linker.exception(Builtin::Document(SaxNotSupported)),
-                W::Call(linker.concatenate_strings(3)),
+                W::LocalGet(1),
                 code,
             );
         } else {
@@ -112,17 +114,24 @@ pub(super) fn emit<R: Read + Seek>(
         W::LocalGet(1),
         W::Call(concat::word("' is not recognized.", linker)),
     ]);
+    code.extend([W::Call(linker.concatenate_strings(3)), W::LocalSet(1)]);
     parse_error::throw_message(
         linker.exception(Builtin::Document(SaxNotRecognized)),
-        W::Call(linker.concatenate_strings(3)),
+        W::LocalGet(1),
         code,
     );
     code.push(W::End);
 
+    // Store the disabled flag so an unconfigured reader defaults to true.
+    const MASK: u32 = 3;
+    code.push(W::LocalSet(if set { MASK } else { 2 }));
     if set {
-        const MASK: u32 = 3;
         let slot = if factory { 0 } else { OPTIONS };
-        code.extend([W::LocalSet(MASK), W::LocalGet(0), cast(class)]);
+        code.extend([
+            W::LocalGet(2), W::LocalGet(MASK), W::I32Const(abi::SKIP_EXTERNAL_GENERAL),
+            W::I32Eq, W::I32Xor, W::LocalSet(2),
+            W::LocalGet(0), cast(class),
+        ]);
         field(class, slot, 0, code);
         set_bit(W::LocalGet(MASK), 2, code);
         if factory {
@@ -146,8 +155,10 @@ pub(super) fn emit<R: Read + Seek>(
         } else {
             field(class, OPTIONS, 0, code);
         }
+        code.push(W::LocalGet(2));
         bit_value(code);
-        Vec::new()
+        code.extend([W::LocalGet(2), W::I32Const(abi::SKIP_EXTERNAL_GENERAL), W::I32Eq, W::I32Xor]);
+        vec![ValType::I32]
     }
 }
 

@@ -1119,7 +1119,7 @@ pub(super) fn java_names<'a, T>(
     let string_allocator = PayloadAllocator::new(&mut *caller, ty);
     let mut result = Vec::new();
     for name in names {
-        let chars = char_array(caller, &chars, name.encode_utf16())?;
+        let chars = crate::runtime_cli::archive::http::string_storage(caller, &chars, name.encode_utf16())?;
         let value = PayloadAllocator::allocate(
             &mut *caller,
             &string_allocator,

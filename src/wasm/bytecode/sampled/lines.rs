@@ -105,6 +105,35 @@ pub(super) fn emit<T: Read + Seek>(
                 "(Ljava/lang/Class;)Z",
                 l,
             )?);
+            if k == DataLineInfo {
+                // The requested buffer range must fit inside the offered one.
+                // A negative bound on either side leaves that end unrestricted.
+                c.extend([W::I32Eqz, W::If(E), W::I32Const(0), W::Return, W::End]);
+                for (slot, outside) in [(2, W::I32LtS), (3, W::I32GtS)] {
+                    for receiver in [0, 1] {
+                        field(class, slot, receiver, c);
+                        c.extend([W::I32Const(0), W::I32GeS]);
+                    }
+                    c.push(W::I32And);
+                    field(class, slot, 0, c);
+                    field(class, slot, 1, c);
+                    c.extend([outside, W::I32And, W::If(E), W::I32Const(0), W::Return, W::End]);
+                }
+                l.classes.load("[Ljavax/sound/sampled/AudioFormat;")?;
+                let array = l.classes.reference_array().unwrap();
+                locals.push(I);
+                c.extend([W::Block(E), W::Loop(E), W::LocalGet(2)]);
+                field(class, 1, 0, c);
+                c.extend([cast(array), W::ArrayLen, W::I32GeU, W::BrIf(1), W::LocalGet(1)]);
+                field(class, 1, 0, c);
+                c.extend([
+                    cast(array), W::LocalGet(2), W::ArrayGet(array),
+                    call(B(DataLineInfo), "isFormatSupported", MATCH, l)?,
+                    W::I32Eqz, W::If(E), W::I32Const(0), W::Return, W::End,
+                    W::LocalGet(2), W::I32Const(1), W::I32Add, W::LocalSet(2),
+                    W::Br(0), W::End, W::End, W::I32Const(1),
+                ]);
+            }
             if k == PortInfo {
                 field(class, 1, 0, c);
                 field(class, 1, 1, c);
@@ -239,7 +268,8 @@ pub(super) fn emit<T: Read + Seek>(
             ]);
             if k == DataLineInfo {
                 locals.push(R);
-                let a = l.classes.load("[Ljavax/sound/sampled/AudioFormat;")?;
+                l.classes.load("[Ljavax/sound/sampled/AudioFormat;")?;
+                let a = l.classes.reference_array().unwrap();
                 c.push(W::LocalSet(1));
                 field(class, 1, 0, c);
                 c.extend([
@@ -260,8 +290,42 @@ pub(super) fn emit<T: Read + Seek>(
                     W::Call(l.concatenate_strings(3)),
                     W::LocalSet(1),
                     W::End,
-                    W::LocalGet(1),
                 ]);
+                let number = static_call(class, Builtin::String, "valueOf", "(I)Ljava/lang/String;", l)?;
+                for (min, max, prefix) in [
+                    (true, true, ", and buffers of "),
+                    (true, false, ", and buffers of at least "),
+                    (false, true, ", and buffers of up to "),
+                ] {
+                    field(class, 2, 0, c);
+                    if min && !max {
+                        c.extend([W::I32Const(0), W::I32GtS]);
+                    } else {
+                        c.extend([W::I32Const(-1), if min { W::I32Ne } else { W::I32Eq }]);
+                    }
+                    field(class, 3, 0, c);
+                    c.extend([
+                        W::I32Const(-1), if max { W::I32Ne } else { W::I32Eq },
+                        W::I32And, W::If(E), W::LocalGet(1), lit(prefix, l),
+                    ]);
+                    if min {
+                        field(class, 2, 0, c);
+                        c.push(W::Call(number));
+                    }
+                    if min && max {
+                        c.push(lit(" to ", l));
+                    }
+                    if max {
+                        field(class, 3, 0, c);
+                        c.push(W::Call(number));
+                    }
+                    c.extend([
+                        lit(" bytes", l),
+                        W::Call(l.concatenate_strings(if min && max { 6 } else { 4 })),
+                        W::Return, W::End,
+                    ]);
+                }
+                c.push(W::LocalGet(1));
             }
         }
         (LineEvent, "getType") => field(class, 1, 0, c),

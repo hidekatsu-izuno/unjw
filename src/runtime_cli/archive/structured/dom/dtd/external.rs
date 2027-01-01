@@ -302,12 +302,13 @@ impl Entities {
         caller: &mut Caller<'_, T>,
         raw: Option<&str>,
         lexical: Option<bool>,
+        skip_external: bool,
         locations: &mut super::super::super::sax::locations::Locations,
     ) -> Result<Expansion<(String, bool)>> {
         let Some(bridge) = &mut self.bridge else {
             return Ok(self
                 .stream
-                .chunk(&mut self.table, raw, &mut |_| None, lexical, locations)
+                .chunk(&mut self.table, raw, &mut |_| None, lexical, skip_external, locations)
                 .map_or(Expansion::Invalid, Expansion::Value));
         };
         let mut failure = None;
@@ -320,7 +321,7 @@ impl Entities {
         };
         let text = self
             .stream
-            .chunk(&mut self.table, raw, &mut load, lexical, locations);
+            .chunk(&mut self.table, raw, &mut load, lexical, skip_external, locations);
         if let Some(error) = failure {
             return Err(error);
         }

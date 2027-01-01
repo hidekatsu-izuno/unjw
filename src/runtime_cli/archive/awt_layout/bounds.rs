@@ -72,16 +72,18 @@ pub(super) fn arrange<T>(
         }
         CARD => bounds.fill(Some([x + dx, y + dy, w - 2 * dx, h - 2 * dy])),
         GRID => {
-            let mut rows = i64::from(int(c, &manager, 2)?);
-            let mut cols = i64::from(int(c, &manager, 3)?);
-            if rows > 0 {
-                cols = (i64::from(n) + rows - 1) / rows;
-            } else if cols > 0 {
-                rows = (i64::from(n) + cols - 1) / cols;
+            // Empty containers returned above. A zero divisor during placement
+            // must be reported to the guest even if the other axis is negative.
+            let Some((rows, cols)) = grid_tracks(n, int(c, &manager, 2)?, int(c, &manager, 3)?) else {
+                return Ok(1);
+            };
+            if cols == 0 || rows == 0 {
+                return Ok(1);
             }
-            if cols <= 0 || rows <= 0 {
+            if cols < 0 || rows < 0 {
                 return Ok(0);
             }
+            let (rows, cols) = (i64::from(rows), i64::from(cols));
             let axis = |space, tracks, gap| {
                 let available: i64 = space - (tracks - 1) * gap;
                 (available / tracks, (available % tracks) / 2)

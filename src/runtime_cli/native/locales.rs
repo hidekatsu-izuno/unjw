@@ -23,11 +23,6 @@ pub(super) fn generate(root: &Path, output: &Path, set: &LocaleSelection) -> Res
             fs::write(output.join(filename), locale_data::rows(&text, sep, set))?;
         }
     }
-    let extra = "decimal-symbols-extra.tsv";
-    fs::write(
-        output.join(extra),
-        locale_data::table(extra, &fs::read_to_string(source.join(extra))?, set),
-    )?;
     let thai = "break-iterator/thai-dictionary.bin";
     if set.retains_tag("th") {
         fs::copy(source.join(thai), output.join(thai))?;
@@ -65,6 +60,13 @@ pub(super) fn generate(root: &Path, output: &Path, set: &LocaleSelection) -> Res
         for i in 0..zip.len() {
             let mut entry = zip.by_index(i)?;
             let name = entry.name()?.into_owned();
+            if name == "decimal-formats.bin" {
+                let mut data = Vec::new();
+                entry.read_to_end(&mut data)?;
+                out.start_file(name, options)?;
+                out.write_all(&locale_data::decimal::Table::new(&data).selected(set))?;
+                continue;
+            }
             let mut text = String::new();
             entry.read_to_string(&mut text)?;
             if let Some(prefix) = name.strip_suffix("releases.tsv") {
@@ -145,9 +147,15 @@ mod tests {
             assert!(dates.lines().any(|r| r.starts_with("ja-JP\t")));
             assert!(dates.lines().any(|r| r.starts_with("und\t")));
         }
-        let numbers = read("runtime-tables.zip", "decimal-formats.tsv")?;
-        assert!(numbers.contains("\tja-JP\t"));
-        assert!(!numbers.contains("\tfr-FR\t"));
+        let mut zip = ZipArchive::new(fs::File::open(dir.join("runtime-tables.zip"))?)?;
+        let mut data = Vec::new();
+        zip.by_name("decimal-formats.bin")?.read_to_end(&mut data)?;
+        let numbers = locale_data::decimal::Table::new(&data);
+        for version in JavaVersion::ALL {
+            assert!(numbers.lookup(version, "ja-JP").is_some());
+            assert!(numbers.lookup(version, "und").is_some());
+            assert!(numbers.lookup(version, "fr-FR").is_none());
+        }
         assert!(fs::read(dir.join("break-iterator/thai-dictionary.bin"))?.is_empty());
         Ok(())
     }

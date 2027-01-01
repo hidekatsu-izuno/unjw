@@ -669,6 +669,8 @@ bash tests/compare-java-se.sh
 bash tests/check-native.sh hello
 ```
 
+[Native platform tests](.github/workflows/native-platform.yml) run only when triggered manually and cover Linux, Windows and macOS. Each runner builds its own CLI. Separate steps cover user settings for all five Java targets, WatchService against the native JDK 25, polling, TLS, randomness and Unix signal handling where available. Watch latency and short-lived events are reported in the job log. The Windows and macOS tests read system trust anchors without installing certificates.
+
 To refresh the Java SE and Jakarta API support tables in `docs/COMPATIBILITY.md`, run `python3 tests/update-api-support.py` with JDK 25 and the reference API JARs.
 
 ## Documentation

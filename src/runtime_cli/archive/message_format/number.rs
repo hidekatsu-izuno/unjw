@@ -1,11 +1,16 @@
 //! Decimal pattern formatting with the selected OpenJDK release's locale data.
 
 mod compact;
+#[cfg(test)]
+mod tests;
+
+use crate::runtime_cli::locale_data::{self, decimal::Table};
+use unjw::java::JavaVersion;
 
 use std::{
     borrow::Cow,
     collections::HashMap,
-    sync::{LazyLock, OnceLock},
+    sync::{Arc, LazyLock, OnceLock},
 };
 
 use super::pattern::Error;
@@ -130,8 +135,21 @@ impl Number {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Symbols {
     locale: (i32, &'static str),
+    data: Arc<Values>,
+}
+
+impl std::ops::Deref for Symbols {
+    type Target = Values;
+
+    fn deref(&self) -> &Values {
+        &self.data
+    }
+}
+
+pub(super) struct Values {
     zero: u16,
     digit: u16,
     decimal: char,
@@ -240,28 +258,30 @@ impl Symbols {
         };
         Self {
             locale: self.locale,
-            zero: characters[0],
-            digit: characters[5],
-            grouping: symbol(1),
-            decimal: symbol(2),
-            permille: symbol(3),
-            percent: symbol(4),
-            pattern_separator: characters[6],
-            public_minus: characters[7],
-            monetary_decimal: symbol(8),
-            monetary_grouping: characters[9],
-            minus: if characters[7] == self.public_minus {
-                self.minus.clone()
-            } else {
-                Cow::Owned(symbol(7).to_string())
-            },
-            currency: text(2),
-            currency_code: text(3),
-            nan: text(1),
-            infinity: text(0),
-            exponent: text(4),
-            patterns: self.patterns,
-            styles: std::array::from_fn(|_| OnceLock::new()),
+            data: Arc::new(Values {
+                zero: characters[0],
+                digit: characters[5],
+                grouping: symbol(1),
+                decimal: symbol(2),
+                permille: symbol(3),
+                percent: symbol(4),
+                pattern_separator: characters[6],
+                public_minus: characters[7],
+                monetary_decimal: symbol(8),
+                monetary_grouping: characters[9],
+                minus: if characters[7] == self.public_minus {
+                    self.minus.clone()
+                } else {
+                    Cow::Owned(symbol(7).to_string())
+                },
+                currency: text(2),
+                currency_code: text(3),
+                nan: text(1),
+                infinity: text(0),
+                exponent: text(4),
+                patterns: self.patterns,
+                styles: std::array::from_fn(|_| OnceLock::new()),
+            }),
         }
     }
 
@@ -314,97 +334,45 @@ impl Symbols {
     }
 }
 
-type Locales = HashMap<&'static str, Symbols>;
-
-static SYMBOLS: LazyLock<HashMap<i32, Locales>> = LazyLock::new(|| {
-    // Older formatting data stores the complete minus affix, which differs from
-    // the public char field when the locale adds directionality marks.
-    let extra: HashMap<(i32, &str), [u16; 3]> =
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/decimal-symbols-extra.tsv"))
-            .lines()
-            .map(|row| {
-                let mut fields = row.split('\t');
-                let release = fields.next().unwrap().parse().expect("JDK release");
-                let locale = fields.next().unwrap();
-                let values = std::array::from_fn(|_| {
-                    fields.next().unwrap().parse().expect("decimal symbol")
-                });
-                ((release, locale), values)
-            })
-            .collect();
-    static TEXT: OnceLock<String> = OnceLock::new();
-    TEXT.get_or_init(|| {
-        crate::runtime_cli::archive::release_data::read_runtime_table("decimal-formats.tsv")
-    })
-    .lines()
-        .map(|line| {
-            let fields: Vec<_> = line.split('\t').collect();
-            let [
-                release,
-                locale,
-                chars,
-                minus,
-                currency,
-                currency_code,
-                nan,
-                infinity,
-                number,
-                integer,
-                currency_pattern,
-                percent_pattern,
-                exponent,
-            ] = fields.as_slice()
-            else {
-                panic!("invalid OpenJDK decimal data row");
-            };
-            let chars: [char; 6] = chars
-                .chars()
-                .collect::<Vec<_>>()
-                .try_into()
-                .expect("decimal symbols");
-            let release = release.parse().expect("JDK release");
-            let [public_minus, pattern_separator, monetary_grouping] = extra
-                .get(&(release, *locale))
-                .copied()
-                .unwrap_or([b'-'.into(), b';'.into(), chars[2] as u16]);
-            (
-                (release, *locale),
-                Symbols {
-                    locale: (release, locale),
-                    zero: chars[0] as u16,
-                    digit: b'#'.into(),
-                    decimal: chars[1],
-                    grouping: chars[2],
-                    monetary_decimal: chars[3],
-                    percent: chars[4],
-                    permille: chars[5],
-                    minus: Cow::Borrowed(minus),
-                    currency: Cow::Borrowed(currency),
-                    currency_code: Cow::Borrowed(currency_code),
-                    nan: Cow::Borrowed(nan),
-                    infinity: Cow::Borrowed(infinity),
-                    exponent: Cow::Borrowed(exponent),
-                    public_minus,
-                    pattern_separator,
-                    monetary_grouping,
-                    patterns: [number, integer, currency_pattern, percent_pattern],
-                    styles: std::array::from_fn(|_| OnceLock::new()),
-                },
-            )
-        })
-        .fold(
-            HashMap::new(),
-            |mut releases, ((release, locale), symbols)| {
-                releases
-                    .entry(release)
-                    .or_insert_with(HashMap::new)
-                    .insert(locale, symbols);
-                releases
-            },
-        )
+static TABLE: LazyLock<Table<'static>> = LazyLock::new(|| {
+    static DATA: OnceLock<Vec<u8>> = OnceLock::new();
+    Table::new(DATA.get_or_init(|| {
+        crate::runtime_cli::archive::release_data::read_runtime_bytes("decimal-formats.bin")
+    }))
 });
 
-pub(super) fn symbols(release: i32, locale: &[String; 4]) -> &'static Symbols {
+static ROWS: LazyLock<Box<[OnceLock<Arc<Values>>]>> =
+    LazyLock::new(|| (0..TABLE.len()).map(|_| OnceLock::new()).collect());
+
+fn values(id: usize) -> Arc<Values> {
+    let (fields, [public_minus, pattern_separator, monetary_grouping]) = TABLE.row(id);
+    let [chars, minus, currency, currency_code, nan, infinity, number, integer, currency_pattern, percent_pattern, exponent] =
+        fields;
+    let mut chars = chars.chars();
+    Arc::new(Values {
+        zero: chars.next().unwrap() as u16,
+        digit: b'#'.into(),
+        decimal: chars.next().unwrap(),
+        grouping: chars.next().unwrap(),
+        monetary_decimal: chars.next().unwrap(),
+        percent: chars.next().unwrap(),
+        permille: chars.next().unwrap(),
+        // Keep the directional marks in the affix separate from getMinusSign().
+        minus: Cow::Borrowed(minus),
+        currency: Cow::Borrowed(currency),
+        currency_code: Cow::Borrowed(currency_code),
+        nan: Cow::Borrowed(nan),
+        infinity: Cow::Borrowed(infinity),
+        exponent: Cow::Borrowed(exponent),
+        public_minus,
+        pattern_separator,
+        monetary_grouping,
+        patterns: [number, integer, currency_pattern, percent_pattern],
+        styles: std::array::from_fn(|_| OnceLock::new()),
+    })
+}
+
+pub(super) fn symbols(release: i32, locale: &[String; 4]) -> Symbols {
     let [language, script, region, variant] = locale;
     let language = match language.as_str() {
         "iw" => "he",
@@ -434,12 +402,22 @@ pub(super) fn symbols(release: i32, locale: &[String; 4]) -> &'static Symbols {
         tag(&[language, script]),
         tag(&[language, region]),
     ];
-    let locales = &SYMBOLS[&release];
+    let version = JavaVersion::from_release_i32(release).expect("decimal release");
     options
         .iter()
         .map(String::as_str)
         .chain([language, "und"])
-        .find_map(|locale| locales.get(locale))
+        .find_map(|tag| {
+            let (tag, id) = TABLE.lookup(version, tag)?;
+            if locale_data::selection().is_some_and(|set| !set.retains_tag(tag)) {
+                return None;
+            }
+            // Numbering and compact formats still use the resolved locale.
+            Some(Symbols {
+                locale: (release, tag),
+                data: Arc::clone(ROWS[id].get_or_init(|| values(id))),
+            })
+        })
         .expect("decimal data for the selected JDK release")
 }
 
