@@ -1,8 +1,12 @@
 //! Keep guest references for descriptions and defensive copies of String[].
 //! File type checks go through the application's virtual java.io.File methods.
 use super::*;
+mod widget;
 use unjw_swing::api::filechooser::*;
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if unjw_swing::api::filechooser::widget::binding(&m.class) {
+        return widget::bind(l, class, m);
+    }
     if matches!(m.class.as_str(), ROOT | SYSTEM | UNIX) {
         return system(l, class, m);
     }

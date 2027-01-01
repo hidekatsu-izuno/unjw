@@ -46,6 +46,7 @@
 - ✅ [小数秒の解析](../tests/fixtures/ParsedFractionRangeProbe.java) はナノ秒を時刻確定まで 64 ビットで保持する。ミリ秒・マイクロ秒だけを指定した場合はナノ秒に変換してから範囲を判定する。`LENIENT` では 30 億ナノ秒を 3 秒に繰り上げる場合と時刻がなく値をそのまま返す場合を分ける。全 3 種の解決スタイルで OpenJDK 21・25 と一致した。
 - ✅ [独自の暦が返す日付と時刻](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs) は、エポック日と一日のナノ秒の範囲を秒換算前に確認する。範囲外の値をフィールド解決エラーとして扱い、上下限ちょうどと未指定は受け付ける。Rust 単体試験で確認した。
 - ✅ [日時のホスト関数](../src/runtime_cli/archive/chrono.rs) は列挙番号を検査してから [共通処理](../src/wasm/archive_runtime/chrono.rs) を呼ぶ。日時書式からの直接呼び出しも `ChronoField` から番号を作る。`YEAR_LENGTH` は有効な日付について必ず成功する。[Validation の重複除去](../src/wasm/validation_xml/mappings.rs) は同じ列を変更せずに判定結果を 1 要素につき 1 件作成し、`retain` が同じ件数を消費する。以上の `expect`・`unwrap` には Java 入力による失敗経路がなく、追加の実行時検査は行わない。
+- 呼び出し元の検査を確認した箇所。[`Bidi` の行方向判定](../src/runtime_cli/archive/string_text/bidi.rs)の先頭要素は、`createLineBidi` 経由では空範囲を除外し、[TextLayout 経由](../src/runtime_cli/archive/fonts/layout.rs)でも空の行を除外してから参照する。[日時解決](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs)の Instant と時差の加算は、先に Instant の上下限を検査する。いずれも同じ検査を重ねない。
 - 明示的な `panic!` に加え、配列添字、UTF-8 の途中でのスライス、長さやオフセット計算のオーバーフロー、ゼロ除算、範囲外のシフトも対象とする。失敗し得る処理を事前検査し、既存のエラー伝達経路から Java の例外型・原因・失敗位置や戻り値に変換する。一律の `catch_unwind` で内部不具合を隠さない。
 - 修正ごとに Java の最小再現例を追加し、対象の OpenJDK または Jakarta 仕様と比較する。例外捕捉後に同じ実行環境で次の正常操作が成功すること、失敗時の副作用、デバッグ・リリース間の差も確認する。
 
@@ -69,6 +70,11 @@
 **Linux での検証**　OpenJDK 25 と [Unsafe](../tests/compare-unsafe.sh) の Native・Runtime、RegexSearchProbe、[ファイルマッピング](../tests/compare-foreign-mapping.sh)、[ZIP](../tests/compare-zip-bulk.sh)、[プロセス出力](../tests/compare-process-redirect.sh)、[AOT キャッシュ](../tests/compare-aot-cache.sh)、KeyStoreFileProbe、[PKCS#12 の相互読み込み](../tests/compare-pkcs12-store.sh)（通常・空パスワード）、[UDP](../tests/compare-datagram-socket.sh)、InetReachabilityProbe の 13 件が一致した。切り出した単体テスト 7 件では長さの境界、失敗後のストリーム再利用、辞書とリセット、パスワードの区別などを確認した。
 
 **Linux の負荷平均**　glibc 環境の [負荷平均の取得](../src/runtime_cli/native_memory.rs) は `nix::sys::sysinfo` の安全な API を使う。要求件数が 0～3 の場合に指定範囲だけを更新し、範囲外なら配列を変更しないことを Rust 単体試験で確認した。[Java からの取得](../tests/fixtures/UnsafeRuntimeProbe.java) も OpenJDK 21・25 と一致した。他の libc と OS は従来の取得方法を維持する。
+
+**大容量の UTF-8 変換**　Linux（glibc）の [4,096 要素以上の一括処理](../src/runtime_cli/archive/decoder.rs) から `iconv` とその `unsafe` ブロックを削除した。[Rust の変換関数](../crates/unjw-kernels/src/utf8.rs) は検査と変換を一度の走査で行う。符号化では UTF-16 コード単位数、復号ではバイト数をしきい値とする。不正な入力では変換中の出力を破棄し、従来の Java 版別の置換処理に戻す。先頭の BOM は文字として保持する。他の OS と逐次変換の経路は変更していない。
+
+- Linux x86-64、`rustc -Copt-level=2` で出力領域の確保を含む変換関数単体を比較した。ASCII、日本語、ラテン文字、補助文字と混在する4種類の計8種類を、それぞれ UTF-16 約4,096・65,536単位まで反復し、各7回の中央値を採った。16条件すべてで符号化・復号ともに所要時間が短縮した。例えば「日本語」65,538単位の符号化は 138.6 µs から 76.7 µs、復号は 139.8 µs から 78.8 µs。アプリ全体の速度や不正入力の速度は測定していない。
+- Rust で全 Unicode スカラー値の往復と、不正入力時の出力復元を検証した。[Java の境界試験](../tests/fixtures/CharsetBulkUtf8Probe.java) は 4,095・4,096・4,097・65,536 要素の結果の長さとハッシュを OpenJDK 8・11・17・21・25 で各72件比較した。Java 25 では `tests/compare-runtime.sh --charset-strings` の4試験も通過した。
 
 **ZIP ストリームの借用期間**　[zlib-rs への受け渡し](../src/runtime_cli/zip_stream.rs) はストリーム、入力、出力を同じ期間だけ借用し、終了時にバッファーの参照と長さを消去する。ネイティブ互換のポインターは既存の z_stream のみに置く。破損ヘッダー後に別スレッドでリセットする単体試験と、[Java の Inflater でのエラー後の再利用](../tests/fixtures/ZipBulkProbe.java)を追加。Java 側は OpenJDK 25 と一致した。Linux で Rust 単体試験 4 件に合格した。破損ヘッダーの処理後に別スレッドでリセットして再利用するケースを含む。
 
@@ -2015,6 +2021,8 @@ Servlet は引き続き別途提供する。各仕様の動作確認とプロフ
 **✅ JMX の値とストリームを OpenJDK 25 と比較済み**　[フィールド](../tests/compare-jmx-fields.sh) で `ObjectName.WILDCARD` と継承した `MBeanFeatureInfo` のフィールド、[属性リスト](../tests/compare-jmx-attribute-list.sh) で `asList()` 前後の型検査と検索式の例外、[メタデータ](../tests/compare-jmx-metadata.sh) で等価性・ハッシュ値・文字列化を確認した。[復元テスト](../tests/compare-jmx-deserialize.sh) は `MBeanServer.deserialize` の 3 形式でローダーの選択、プリミティブの読み出し、不正なストリームと引数の検証順を確認した。
 
 **✅ JMX の通知と RMI の終了処理**　OpenJDK 25 と [StandardEmitterMBean](../tests/compare-jmx-wrapper.sh) の送信先に応じた例外メッセージ、[RMIConnector](../tests/compare-jmx-connector-client.sh) の接続破棄済みの場合の正常終了、I/O 失敗後の再試行、通知順序と連番を照合した。
+
+**✅ LDAP 名の16進表記**　[`Rdn.unescapeValue` の比較](../tests/fixtures/RdnHexProbe.java)で、符号を含む `#+1` や不完全な16進表記には `IllegalArgumentException` を返し、全角英数字とアラビア・インド数字を受け付けることを OpenJDK 8・11・17・21・25 の各22件で確認した。[LDAP 名の復号](../src/runtime_cli/archive/jndildap.rs)では、バイナリ値とバックスラッシュに続くオクテットで Java の数字判定を共有する。Java 25 で既存の `JndiLdapProbe` と `JndiBoundaryProbe` も比較した。
 
 **✅ JNDI の添字と空の RDN**　[境界試験](../tests/fixtures/JndiBoundaryProbe.java) と [LDAP 名](../tests/fixtures/JndiLdapProbe.java)・[複合名](../tests/fixtures/JndiNameProbe.java) の比較が OpenJDK 8・11・17・21・25 で通過した。添字を省略した末尾追加と明示した `Integer.MIN_VALUE` を区別し、範囲外の操作で名前を変更しない。Java 8 の LDAP 名の負の添字に対する `get`・`getRdn`・`remove` は `ArrayIndexOutOfBoundsException`、11 以降は `IndexOutOfBoundsException` を返す。空文字の RDN と LDAP 名の末尾の空要素を許可する。属性からの RDN 作成は空の RDN に属性を追加し、空の属性集合を拒否する。RDN の先頭要素は検査して取得する。
 
@@ -6450,6 +6458,28 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **選択とスクロール**　Rust 版の表では、並べ替えや絞り込みに合わせて選択行、行高、編集中のセルを更新する。リストは項目ごとの高さを使って行位置を決める。ツリーでは子ノードの遅延生成、値の編集、枝の削除と再読込に合わせた選択・展開状態の更新に対応した。リスト、表、ツリー、タブの移動操作には Basic と Metal のキー設定を利用できる。スクロールペインは表示中の部品から移動量を取得し、行・列ヘッダーの表示位置を同期する。ローカル Java 版との比較項目には、表の列幅調整 5 モード、並べ替え後の編集確定、右から左に配置した表のセル座標とスクロール量を含める。これらの直接比較は Java アプリからの呼び出しを検証する試験とは区別する。
 
+**Java アプリからの表とツリーの利用**　`JTable` の[モデル変更](../tests/fixtures/SwingTableModels.java)、[複数の表による選択の共有](../tests/fixtures/SwingTableShared.java)、[並べ替えと絞り込み](../tests/fixtures/SwingTableSorting.java)、[セル編集](../tests/fixtures/SwingTableEditEvents.java)、[ヘッダーの描画](../tests/fixtures/SwingTableHeaderPaint.java)と[キー操作](../tests/fixtures/SwingTableHeaderKeys.java)をローカル Java 版と比較する。`JTree` は[子ノードの遅延生成](../tests/fixtures/SwingTreeWidgetDynamic.java)、[枝の展開と折りたたみの拒否](../tests/fixtures/SwingTreeWidgetVeto.java)、[ノード編集](../tests/fixtures/SwingTreeWidgetEdit.java)に対応した。[複数選択の比較](../tests/fixtures/SwingTreeWidgetSelection.java)では、既定ノードのハッシュ値が実行環境で異なるため、削除後の選択順はハッシュ値を固定したノードでも検証する。表とツリーの UI 全体の描画、独自クラスの文字列コンストラクタを利用するセル編集、ロケール別の数値編集には未実装部分がある。
+
+**表とツリーの UI**　[表の描画](../tests/fixtures/SwingTablePaint.java)、[表のキー操作](../tests/fixtures/SwingTableKeys.java)、[表のマウス操作](../tests/fixtures/SwingTableMouse.java)、[ツリーの描画](../tests/fixtures/SwingTreePaint.java)、[ツリーのキー操作](../tests/fixtures/SwingTreeKeys.java)を比較対象に加えた。セルのツールチップは [JTable](../tests/fixtures/SwingTableTips.java) と [JList](../tests/fixtures/SwingListTips.java) でセル内の座標をレンダラーへ渡す。[ToolTipManager](../tests/fixtures/SwingToolTipManager.java) への登録と解除、[Timer](../tests/fixtures/SwingTimerProperties.java) の設定とリスナー通知を実装した。[タイマーの発火](../tests/fixtures/SwingTimerSchedule.java) は共有のデーモンタイマーから AWT イベントキューに通知する。[ツールチップの出入り](../tests/fixtures/SwingToolTipDispatch.java)と[表示サイズ](../tests/fixtures/SwingToolTipUI.java)を比較対象に含める。実画面上の表示位置と HTML の描画には未対応の部分がある。
+
+**内部フレームとレイヤー**　[JDesktopPane](../tests/fixtures/SwingDesktopPane.java) のフレーム列挙と選択、アイコンとデスクトップ管理を Java 8・25 で比較した。[JLayer](../tests/fixtures/SwingLayer.java) は描画・イベントの委譲を、[JOptionPane](../tests/fixtures/SwingOptionPane.java) は選択肢と値の変更を比較する。実画面でのダイアログ表示は残っている。
+
+**非同期処理**　[SwingWorker](../tests/fixtures/SwingWorkerRun.java) の結果取得、キャンセル、例外伝達を Java 8・25 で比較した。[イベント通知](../tests/fixtures/SwingWorkerEvents.java) は AWT キューで処理する。参照実装の通知間隔を厳密には再現していない。
+
+**文書の属性と編集**　[属性と親の参照](../tests/fixtures/SwingAttributes.java)、[名前付きスタイル](../tests/fixtures/SwingStyleContext.java)、[要素の走査](../tests/fixtures/SwingElementIterator.java)、[編集フィルター](../tests/fixtures/SwingDocumentFilter.java)、[書き込み中の属性変更](../tests/fixtures/SwingElementAttributes.java)を比較対象に加えた。[書式付き文書](../tests/fixtures/SwingStyledDocument.java)の段落分割、文字書式、論理スタイル、改行をまたぐ削除を Java 8・25 で照合した。[書式変更の取り消しと再適用](../tests/fixtures/SwingStyledHistory.java)も Java 8・25 で照合した。スタイルの直列化、属性セットの弱参照による管理、変更を受けなかった要素の同一性保持は残っている。
+
+**テキストエディター**　[EditorKit](../tests/fixtures/SwingEditorKit.java)、[書式操作](../tests/fixtures/SwingStyledActions.java)、[JTextPane](../tests/fixtures/SwingTextPane.java)、[リンク通知](../tests/fixtures/SwingHyperlink.java)を Java 8・25 で照合した。HTML の解析、要素ツリー、CSS、RTF は移植中。ページの読み込みや編集時の HTML 要素の更新、書き出した文書の再読み込みは引き続き検証する。
+
+**テキストの表示と配列**　[折り返しの描画](../tests/fixtures/SwingWrappedViewPaint.java)、[非同期レイアウト](../tests/fixtures/SwingAsyncBox.java)、[表示範囲の分割](../tests/fixtures/SwingZoneView.java)、[表のレイアウト](../tests/fixtures/SwingTextTable.java)を Java 8・25 で照合した。Swing を有効にした場合、WebAssembly 上の構造が同じインターフェースにも個別の型を割り当てる。[配列の要素型と不正な代入](../tests/fixtures/SwingArrayTypes.java)、[編集後の位置の追従](../tests/fixtures/SwingPositions.java)を両バージョンで確認した。
+
+**HTML の編集と表示**　[要素単位の挿入と置換](../tests/fixtures/SwingHtmlEdit.java)、[HTML の表示](../tests/fixtures/SwingHtmlViews.java)、[表](../tests/fixtures/SwingHtmlTable.java)、[CSS の値の変換](../tests/fixtures/SwingCssConversion.java)を Java 8・25 で照合した。要素単位の編集ではパーサーの通知を保存し、変更された文字範囲を置き換えて要素ツリーを組み立て直す。通常の文字列編集との併用、変更範囲外の要素の同一性保持、フレームの履歴操作は引き続き確認する。
+
+**文字位置と選択**　[文字格納と位置の追従](../tests/fixtures/SwingTextContent.java)、[キャレット](../tests/fixtures/SwingDefaultCaret.java)、[移動フィルター](../tests/fixtures/SwingNavigationFilter.java)、[選択の通知](../tests/fixtures/SwingCaretEvents.java)、[ハイライトの描画順と範囲](../tests/fixtures/SwingHighlighter.java)を Java 8・25 で照合した。
+
+**進捗表示**　[ProgressMonitor と入力ストリーム](../tests/fixtures/SwingProgressMonitor.java)で、表示判定、アクセシビリティ、読み取り・スキップ・リセットを比較する。実画面のダイアログ表示とキャンセル操作は残っている。
+
+**データ転送**　[ドロップ以外の TransferSupport](../tests/fixtures/SwingTransferSupport.java)、[プロパティの転送](../tests/fixtures/SwingTransferProperty.java)、[表](../tests/fixtures/SwingTransferTable.java)・[リスト](../tests/fixtures/SwingTransferList.java)・[ツリー](../tests/fixtures/SwingTransferTree.java)の選択範囲のコピーと[クリップボード操作](../tests/fixtures/SwingTransferClipboard.java)を Java 8・25 で比較し、出力が一致した。ヘッドレス環境でアプリ内のクリップボードを共有する。OS のクリップボードとの連携、画面上のドラッグ開始からドロップ完了までの処理が残る。
+
 **スピナー**　Java アプリからの[リスト](../tests/fixtures/SwingSpinner.java)、[数値](../tests/fixtures/SwingNumericSpinner.java)、[日付](../tests/fixtures/SwingDateSpinner.java)の各モデルの操作を Java 8 と 25 で比較した。値の変更通知、リスナーの解除、独自の境界値との比較、月末の移動を含む。Rust 版の `JSpinner` は候補や上下限を更新しても入力欄を維持する。Rust 側では Metal と Nimbus の入力欄と上下ボタンを描画し、アクセシビリティ経由の編集にも入力欄の書式と選択範囲を使う。Java アプリからの[モデルとエディターの交換](../tests/fixtures/SwingSpinnerWidget.java)、[数値の範囲検査と日付書式](../tests/fixtures/SwingFormatBounds.java)も Java 8 と 25 で比較した。Java アプリからのレイアウト、フォーカス移動、アクセシビリティには未対応の部分がある。
 
 **範囲を持つ部品**　[進捗バーとスライダー](../tests/fixtures/SwingRangeControls.java)の値、表示設定、モデルの交換と変更通知、[スクロールバー](../tests/fixtures/SwingScrollBar.java)の増分、表示範囲と調整イベントを Java 8 と 25 で比較した。
@@ -7514,6 +7544,8 @@ Java 8・11・17・21・25 の埋め込みデータ全627,000件で、登録キ�
 
 **✅ mapMulti 後の distinct と数値集計を比較済み** `bash tests/compare-runtime.sh --map-multi` の `MapMultiDistinctProbe` で OpenJDK 17・21・25 と照合した。逐次処理で重複判定後に例外が起きても既出の値を再処理しない。null、複数の NaN、正負のゼロ、複数段の distinct、limit と再出力、count、プリミティブ型の sum・average・min・max・summaryStatistics、整数のオーバーフロー、浮動小数点の補償和と空入力を検査した。
 
+**✅ 並列指定時の Collector の選択**　[集約処理](../src/wasm/bytecode/streams/terminals.rs)は、並列指定で `CONCURRENT` があり、入力が順序なし、またはコレクターに `UNORDERED` がある場合に結果を先に生成し、`combiner()` を取得しない。[取得順と生成失敗後の再試行](../tests/fixtures/CollectorOrderProbe.java)、[toConcurrentMap](../tests/compare-concurrent-map-collector.sh) は OpenJDK 8・11・17・21・25 で確認した。順序の判定だけでは入力の Supplier を呼ばない。[teeing](../tests/fixtures/TeeingProbe.java) はフィルター後に明示分割して 2 つの並行マップを結合し、並列指定した `collect` の結果とともに 17・21・25 で比較した。複数 CPU での自動分割と同時更新は[並列ストリームの残課題](#todo-streams)。
+
 **✅ 逐次 collect と mapMulti の組み合わせを比較済み** `bash tests/compare-runtime.sh --map-multi` の `CollectorOrderProbe` で、Collector の各関数の取得順、結合関数の取得失敗後の再利用、特性の照会と最終処理を OpenJDK 8・11・17・21・25 と比較した。`MapMultiCollectProbe` では Java 17・21・25 で参照型と int・long・double の集約、例外前に変更したコンテナへの再出力、型変換、limit による停止と空入力を照合した。並列集約は対象外。
 
 **✅ 逐次 reduce と mapMulti の組み合わせを比較済み** `bash tests/compare-runtime.sh --map-multi` の `StreamCombinerProbe` で、3 引数版 `Stream.reduce` の結果、空入力、結合関数の null 検査と逐次処理時の未呼び出しを OpenJDK 8・11・17・21・25 と比較した。`MapMultiReduceProbe` では Java 17・21・25 で、参照型と int・long・double の初期値あり・なしの集約、例外を捕捉して再出力する際の累積値、負のゼロ、null の結果、limit による停止を照合した。[残課題「並列ストリーム」](#todo-streams)。
@@ -7882,6 +7914,18 @@ Latin-1 と UTF-16 の 132・260・4,100 単位で、範囲限定の後読みの
 **JSP はビルド時にページごとの描画関数に変換し、Servlet と同じ Wasm にリンクする。** 配備先では初回リクエストから変換済みの関数を呼ぶ。JSP の構文解析、Java ソース生成、Java コンパイラ、更新時刻の監視、ページごとの動的クラスロードを実行経路から外す。動的なページの選択やリクエストごとの値の評価はそのまま行う。[Jakarta Pages 4.0 §1.1.4](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0) は翻訳段階と実行段階を分けている。[Tomcat 11 の Jasper](https://tomcat.apache.org/tomcat-11.0-doc/jasper-howto.html) も JspC による事前コンパイルを提供する。
 
 **設計方針。** Tomcat と Jasper は Servlet・JSP の動作を比較するために使う。Tomcat 固有の実装や管理機能の移植は対象外。unjw は WAR のビルド時に JSP を変換済みなので、`jsp_precompile` を通常のクエリーパラメーターとして扱う。値の有無や内容にかかわらずページを描画し、応答の抑止、再コンパイル、専用のエラー処理を行わない。この動作は [unjw 独自の回帰テスト](../tests/fixtures/compare_servlet.py) で確認する。
+
+**未解決の EL 識別子**　[Jakarta Pages 4.0 第 3.3.4 節](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0) に従い、`web.xml` の `error-on-el-not-found` をページの既定値とし、`page` 指令の `errorOnELNotFound` で上書きする。タグファイルは自身の `tag` 指令を使い、既定は false とする。呼び出し側の引数と本文には呼び出し側の設定を使う。[事前変換した識別子](../src/java/compiler/emit/jsp/scopes.rs)は有効なスコープを順に検索し、すべてで見つからなければ既定では null を返し、設定が true なら `jakarta.el.PropertyNotFoundException` を送出する。解決済みの Map のキーがない場合や短絡評価で実行しない式には適用しない。[ページの ELContext](../src/wasm/bytecode/servlet/tag_context/page_el.rs) も遅延生成時に同じ設定を `NotFoundELResolver` に渡す。
+
+[遅延ループ](../src/java/compiler/emit/jsp/deferred.rs)では、変数の束縛がなくなった場合と、束縛された式が null を返す場合を区別する。単純名の反復対象が見つからないときも最後のリゾルバーに渡す。Tomcat 11.0.27 が `#{absent}` の例外を Jasper 固有の位置情報付き例外に包む場合も、unjw は標準の例外型を使う。Java 8 では [JSTL の反復](../src/wasm/bytecode/servlet/jstl_expression.rs)に既存の列挙アダプターを直接使い、Java 9 以降は `Enumeration.asIterator()` のオーバーライドを尊重する。
+
+[HTTP 試験](../tests/check-jsp-strict-el.py)で Java 8・11・17・21・25 設定の各 13 件、計 65 件を確認した。ページ指令の矛盾と不正な値も Java 17 設定で変換時に拒否した。通常の識別子、設定の切り替え、JSPX、ループ終了後の参照など 11 件は OpenJDK 25 と Tomcat 11.0.27 の応答にも一致した。再実行は `tools/low-load --test cli:jsp-strict-el python3 -B tests/check-jsp-strict-el.py`。[独自 EL 実装の試験](../tests/check-jsp-el-provider.sh)の再測定では未登録 645,586 B、classes での登録 725,698 B、JAR での登録 726,577 B で、いずれもサイズの回帰条件を満たした。
+
+**未宣言のタグ接頭辞**　[Jakarta Pages 4.0 第 3.3.12 節](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0)の `error-on-undeclared-namespace` が有効なときだけ、[通常構文の変換](../src/wasm/http/servlet/descriptor/pages.rs)で未宣言の接頭辞を持つ開始タグと終了タグをエラーにする。[変換試験](../tests/check-jsp.sh)では、静的 include 先のパスと行番号、未宣言の終了タグ、スコープ外のページでの既定動作を確認した。EL 文字列、JSP コメント、属性名に含まれるコロンは検査対象から除き、XML 構文の名前空間は XML パーサーで扱う。
+
+**JSP のソース文字コード**　[Jakarta Pages 4.0 第 4 章・付録 B](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0) に基づき、[変換時の判定](../src/wasm/http/servlet/descriptor/pages/encoding.rs)をファイルごとに行う。通常構文では UTF-8・UTF-16・UTF-32 の BOM を識別し、配備設定と `pageEncoding` の矛盾を検出する。ページの `contentType` は他に指定がない場合だけ入力の判定に使う。静的 include から復帰すると呼び出し側の宣言の検査を再開する。復号には対象 Java 版の `encoding_rs::java` を使う。XML 構文では XML 宣言を読み、応答の既定は UTF-8 とする。
+
+[文字コード試験](../tests/check-jsp-encoding.py)では Java 8・11・17・21・25 設定で各 8 件の HTTP 応答をバイト単位で照合した。異なる符号化の JSPF とタグファイル、補助文字、コメント中の無効な指令、`web.xml` の明示指定、`.jsp` の最上位の `jsp:root`、JSPX を含む。Java 17 設定で宣言の矛盾や不正な入力の 6 件も変換時に拒否した。再実行は `tools/low-load --test cli:jsp-encoding python3 tests/check-jsp-encoding.py`。
 
 **✅ JSP のライフサイクルとページ情報を比較済み。** [ランタイム](../src/wasm/bytecode/servlet.rs) に `JspPage`、`HttpJspPage` と共通の基底クラスを追加した。[変換器](../src/java/compiler/emit/jsp.rs) はページごとに公開メソッド `_jspService` を生成する。初期化時は ServletConfig の保存後に `jspInit` を呼び、破棄時には `jspDestroy` を呼ぶ。[ライフサイクルの比較](../tests/compare-jsp-lifecycle.sh) はフックをオーバーライドしたテストクラスで初期化、描画 2 回、破棄の順を照合した。ページ内の宣言から生成したフックについても下記で比較した。[比較ページ](../tests/fixtures/pageApi.jsp) は `pageScope` にあるページを Servlet に渡し、Java と EL の両方から `info`、設定、ページの同一性を確認した。Tomcat 11.0.27 とコア Wasm・WASI HTTP の両方で、通常 71 件と `jsp_precompile` 付き 7 件が一致した。
 
@@ -8428,7 +8472,8 @@ Java コードのブロックに渡す Bean が JVM の引数上限を超える�
 
 **変数付き反復の遅延式。** [Jakarta Tags 3.0 第 6 節](https://jakarta.ee/specifications/tags/3.0/jakarta-tags-spec-3.0) に従い、変数付きの遅延式または独自リゾルバーを経由する遅延式を含む WAR では [Rust の JSP コンパイラー](../src/java/compiler/emit/jsp/deferred.rs) が `DeferredLoop` を直接生成する。固定参照用の `DeferredReference` はアプリ独自のリゾルバーを通さない場合にだけ生成する。配列と List は添字付きの式、それ以外は同じ IteratedExpression を共有する IteratedValueExpression を反復ごとに VariableMapper に登録する。既存の同名ページ属性は反復中に書き換えず、終了時に削除する。以前の変数の対応は通常終了と例外時に復元する。[Java 本文](../tests/fixtures/deferredScript.jsp)と [EL 本文](../tests/fixtures/deferredLoop.jsp)で、参照元の差し替え、入れ子、例外終了、変数への書き戻しを検査する。
 
-- [固定の参照](../src/java/compiler/emit/jsp/deferred.rs)は単純名と暗黙オブジェクトの定数キーをビルド時に抽出する。参照先の値は固定せず、読み書きのたびに対象を取得する。リゾルバーの登録が見つかれば、WAR 単位で[汎用の解決順](../src/wasm/http/servlet/descriptor/pages/scripting.rs)を維持する。複雑な式の扱いは方針確認中。
+- [固定の参照](../src/java/compiler/emit/jsp/deferred.rs)は単純名と暗黙オブジェクトの定数キーをビルド時に抽出する。参照先の値は固定せず、読み書きのたびに対象を取得する。リゾルバーの登録が見つかれば、WAR 単位で[汎用の解決順](../src/wasm/http/servlet/descriptor/pages/scripting.rs)を維持する。[可変キーの試験](../tests/check-jsp-deferred-key.py)では、単純名または定数キー付きの暗黙オブジェクトを一段だけキーに使う式（`#{requestScope[key]}`、`#{paramValues[param.key]}`）も事前変換の対象とする。変数の対応はループ開始前に捕捉し、キーの値は読み書きのたびに再評価する。より深い参照やメソッド呼び出しは汎用 EL に委ね、独自の ExpressionFactory 登録時はその実装を使う。
+- 可変キーを使う 4 ページの同一 WAR で、Java 25 用コア Wasm は 40,381,658 B から 832,082 B に縮小した。変更前はサーバーが 90 秒以内に起動せず、応答の比較はできなかった。変更後は Java 8・11・17・21・25 それぞれで、キーの不在、反復中の参照先変更と代入、同名変数の入れ子、文字列分割を含む 5 件が Tomcat 11.0.27 の応答と一致した。[サイズ試験](../tests/check-jsp.sh)では、同じ CLI で定数キーから可変キーに変えたときの増分を 1 MiB 以内に抑えることを確認する。
 - [登録の判定](../src/wasm/http/servlet/descriptor/pages/scripting/resolver.rs)ではランタイムと同名のクラスを除き、アプリの定数プールからメソッド名、所有クラス、引数型を調べる。独立した `StandardELContext` や `ELManager` への登録を除外する。JSP の Java 部分は字句解析でコメントを除く。未使用のメソッド参照、反射用の文字列 `"addELResolver"`、Java ソース内の同名の識別子などは保守的に登録候補とする。登録名を実行時に組み立てる場合も、同じクラスで `JspApplicationContext` の型参照と反射によるメソッド検索・呼び出しを検出すれば、ページの解決順を維持する。JSP の Java 部分では同じ生成ソース内の識別子を検査する。別々の目的で両方を使うクラスでも汎用経路を選ぶことがあり、型参照と反射を別クラスに分けて `Object` 経由で渡す場合などは検出できない。
 - [反射による登録の比較](../tests/fixtures/ReflectiveDeferredResolver.java)ではメソッド名を `"add".concat(ELResolver.class.getSimpleName())` で作り、`Class.getMethod` と `Method.invoke` で登録する。修正前は `var` の有無にかかわらず独自リゾルバーの返す配列・文字列の反復結果が空だった。`--jsp-reflective-resolver` は修正後に OpenJDK 25・Tomcat 11.0.27 とコア Wasm、WASI HTTP の各 46 件と `jsp_precompile` 付き各 7 件で一致した。独立した EL コンテキストと無関係な反射を含む `--jsp-script` も各 146 件と同各 7 件が通り、コア Wasm は試験上限の 32 MiB 未満を維持した。
 - Java 25 の最小 WAR で `c:forEach items="#{paramValues.q}" var="row"` のコア Wasm を測定した。[独立した EL コンテキストを使うクラス](../tests/fixtures/IndependentElContext.java)と同等の未使用クラスを加えた場合は 38,726,264 B から 775,382 B、Java コメントに `addELResolver` とだけ書いた場合は 38,720,727 B から 774,373 B になった。比較用に何も加えない場合は変更前 774,295 B、変更後 774,354 B。
@@ -8520,7 +8565,15 @@ Java コードのブロックに渡す Bean が JVM の引数上限を超える�
 
 **OpenTelemetry の静的インポート**　変更前の Java 17 向け Wasm では、組み込みの `GlobalOpenTelemetry` が `public final` でも `getModule().getName()` が `java.base`、`isExported("io.opentelemetry.api")` が false となり、EL が `get` を拒否した。[クラスの所属判定](../src/wasm/bytecode/link.rs)で、選択済みの組み込み OpenTelemetry API を Jakarta API と同様にアプリケーションローダーの無名モジュールに割り当てる。JDK のモジュールの公開範囲は変更しない。[比較用 JAR](../tests/compare-el.sh)には同名の空クラスを入れ、無効時は `get` が見つからず、有効時だけランタイムの `get` を登録できることを検査する。Java 17 向けの `ElStaticImportProbe`（両設定）、`ElImportModuleProbe`、`ElImportConflictProbe`、`ElImportProbe` と、Java 25 向けの [Servlet の注釈探索](../tests/compare-runtime-priority-servlet.sh)が通過した。
 
-**JSP との連携は確認待ち。** `JspApplicationContext.getExpressionFactory()` は組み込み実装を返す。独自実装が式の意味を変更する場合、事前展開した JSP と EL API の直接呼び出しで結果が異なる可能性がある。
+**EL の空のサービス定義**　[サービス定義の行解析](../src/java/services.rs)を共有し、空行とコメントを読み飛ばして後続の JAR まで調べる。無効な名前と読み取り失敗は ServiceLoader のエラー処理に委ねる。[比較用 WAR](../tests/check-jsp-el-provider.sh) のコメントのみの Wasm は変更前 36,460,118 B、変更後 645,909 B。定義なしは両方とも 645,584 B。試験では定義なしとの差が 64 KiB を超えると失敗させる（コメントのみの構成）。再実行は `tools/low-load bash tests/check-jsp-el-provider.sh`。
+
+**独自 EL 実装の到達性**　Java 17 向けの測定で、式の生成までの WAR は 711,900 B、同じ式を `getValue()` で評価すると 36,472,305 B になった。組み込み評価器の仮想呼び出しから反射処理も到達可能になるため、[リンカー](../src/wasm/bytecode/link.rs)は通常の WAR で [ServiceLoader の先頭候補](../src/wasm/bytecode/services/catalogue.rs)がコンストラクターで生成でき、コンテキストクラスローダーの変更が到達不能な場合に限り、探索の最終候補として組み込み評価器を追加する処理を省く。サービスの探索・生成・例外処理は維持する。リンク中に後から変更操作が見つかった場合は候補を戻す。
+
+比較用 WAR の独自実装登録時は `WEB-INF/classes` で 36,460,397 B から 725,337 B、JAR で 36,461,508 B から 726,216 B に減少した。試験では両方とも未登録との差を 256 KiB 以内とする。これはこの試験用実装だけの判定値で、独自実装が自ら反射や EL の機能を呼ぶ場合の上限ではない。
+
+**JSP と独自 ExpressionFactory の連携**　[WAR の変換](../src/wasm/http/servlet/descriptor/pages.rs)と [EL の探索](../src/wasm/bytecode/classes.rs)でサービス宣言の判定を共有する。宣言のある WAR では式を定数に畳み込まず、ページの `ELContext` と式の原文を使って評価する。[JspApplicationContext.getExpressionFactory()](../src/wasm/bytecode/servlet/jsp_factory.rs) が初回の取得に成功したインスタンスをアプリ単位で保持し、即時式と遅延式の両方で使用する。JSP 自体は引き続きビルド時に変換する。
+
+[HTTP 試験](../tests/check-jsp-el-provider.sh)で、Java 17 向け WAR の未登録、コメントと空行のみ、`WEB-INF/classes/META-INF/services/jakarta.el.ExpressionFactory` に登録、先頭の定義が空で `WEB-INF/lib` 内の JAR に登録の 4 構成を検証した。各構成で同じページを 2 回要求し、定数式、JSTL 属性、遅延ループ、エスケープした式、JSPX の XML 属性・本文、タグファイルを確認した。5 番目の構成では初回の評価前にプラットフォームのクラスローダーへ切り替え、元に戻した後もアプリが同じ組み込み評価器を使うことを確認した（36,518,032 B）。独自クラスを置いただけの WAR は事前展開を維持する。実行時に `el.properties` またはシステムプロパティだけで指定した場合は EL API の探索に反映されるが、サービス宣言のない WAR の JSP は切り替わらない。
 
 [OptionalELResolver](../src/wasm/bytecode/servlet/el/resolver/optional.rs) は値があれば取り出して現在のリゾルバーに委譲し、空なら解決済みの null とする。[ELContext.convertToType](../src/wasm/bytecode/servlet/el/coercion.rs) はアプリの型変換を優先し、解決済みの null を保持する。正常時と例外時のどちらも propertyResolved を呼び出し前の状態に戻す。基本型、ラッパー、文字列への変換を比較した。未解決のときだけ、状態を復元してから `ELManager.getExpressionFactory().coerceToType` に委譲する。
 

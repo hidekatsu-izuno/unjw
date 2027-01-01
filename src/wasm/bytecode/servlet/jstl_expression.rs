@@ -291,7 +291,13 @@ fn cursor<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Vec<W<'static>>
         if ty == collection || ty == map {
             c.push(W::Call(virtual_call(collection, "iterator", iter, l)?));
         } else if ty != CURSOR {
-            c.push(W::Call(virtual_call(enumeration, "asIterator", iter, l)?));
+            // Java 8 has no Enumeration.asIterator. From 9 on, honor
+            // overrides on enumerations supplied by the application.
+            if l.classes.target_release() < 9 {
+                c.push(collections::enumeration_iterator(l));
+            } else {
+                c.push(W::Call(virtual_call(enumeration, "asIterator", iter, l)?));
+            }
         }
         c.extend([W::Br(1), W::End]);
     }

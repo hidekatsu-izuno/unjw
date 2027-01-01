@@ -74,9 +74,9 @@ impl<'a> ElementIterator<'a> {
     }
     pub fn current(&mut self) -> Option<&'a DocumentElement> {
         if !self.started {
-            self.first();
+            return Some(self.first());
         }
-        self.current
+        self.stack.last().and(self.current)
     }
     pub fn previous(&self) -> Option<&'a DocumentElement> {
         self.previous
@@ -104,6 +104,18 @@ impl<'a> Iterator for ElementIterator<'a> {
         None
     }
 }
+#[test]
+fn single_leaf_has_no_stack_entry() {
+    let leaf = DocumentElement::branch("content", 0..1);
+    let mut it = ElementIterator::new(&leaf);
+    assert!(std::ptr::eq(it.current().unwrap(), &leaf));
+    assert_eq!(it.depth(), 0);
+    assert!(it.current().is_none());
+    assert!(it.next().is_none());
+    assert!(std::ptr::eq(it.first(), &leaf));
+    assert!(it.clone().current().is_none());
+}
+
 pub trait Document {
     fn length(&self) -> usize;
     fn get_text(&self, range: Range<usize>) -> Result<Vec<u16>, BadLocation>;

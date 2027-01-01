@@ -1,6 +1,19 @@
+use super::super::object::RootedGcExt;
 use super::*;
 use unjw_swing::TreeSelectionEdit as Edit;
+use wasmtime::{EqRef, Func};
 type Array = Rooted<ArrayRef>;
+type Object = Option<Rooted<EqRef>>;
+fn object<T: 'static>(caller: &mut Caller<'_, T>, array: &Array, i: usize) -> Result<Object> {
+    let item = array.get(&mut *caller, i as u32)?;
+    let Some(value) = item.anyref().flatten() else {
+        return Ok(None);
+    };
+    value.rooted_eqref(caller)
+}
+fn callback(f: Option<Func>) -> Result<Func> {
+    f.ok_or_else(|| wasmtime::Error::msg("missing selection table callback"))
+}
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(abi::MODULE, Import::SwingTreeSelection.name(), edit::<T>)?;
@@ -29,6 +42,7 @@ fn paths<T: 'static>(caller: &mut Caller<'_, T>, pool: &Array, indices: &[usize]
     }
     Ok(result)
 }
+#[allow(clippy::too_many_arguments)]
 fn edit<T: 'static>(
     mut caller: Caller<'_, T>,
     pool: Array,
@@ -39,6 +53,13 @@ fn edit<T: 'static>(
     mode: i32,
     previous: i32,
     lead: i32,
+    unique: Object,
+    last: Object,
+    clear: Option<Func>,
+    put: Option<Func>,
+    remove: Option<Func>,
+    keys: Option<Func>,
+    next: Option<Func>,
 ) -> Result<(Array, Array, Array, i32)> {
     let Some(&op) = [
         Edit::Replace,
@@ -68,11 +89,72 @@ fn edit<T: 'static>(
         &requested,
         rows.as_deref(),
     );
-    let index = change
+    let mut index = change
         .lead
         .and_then(|p| change.paths.iter().position(|&x| x == p))
         .map_or(-1, |i| i as i32);
     let selected = paths(&mut caller, &pool, &change.paths)?;
+    // The JDK enumerates the surviving keys after removal and the new
+    // keys of a partial addition. Use the guest Hashtable so overridden
+    // TreePath.hashCode and the table's rehash history remain observable.
+    if op == Edit::Replace || !change.changed.is_empty() {
+        let clear = callback(clear)?.typed::<Object, ()>(&caller)?;
+        let put = callback(put)?.typed::<(Object, Object, Object), Object>(&caller)?;
+        let remove = callback(remove)?.typed::<(Object, Object), Object>(&caller)?;
+        let keys = callback(keys)?.typed::<Object, Object>(&caller)?;
+        let next = callback(next)?.typed::<Object, Object>(&caller)?;
+        let append = op == Edit::Add
+            && change.paths.len() == previous as usize + change.changed.len()
+            && mode != 1;
+        let mut enumerate = None;
+        if op == Edit::Remove {
+            for &(p, _) in &change.changed {
+                let key = object(&mut caller, &pool, p)?;
+                remove.call(&mut caller, (unique, key))?;
+            }
+            enumerate = Some((unique, 0));
+            index = change.paths.len() as i32 - 1;
+        } else if op == Edit::Clear {
+            clear.call(&mut caller, unique)?;
+        } else if append {
+            clear.call(&mut caller, last)?;
+            for &(p, _) in &change.changed {
+                let key = object(&mut caller, &pool, p)?;
+                put.call(&mut caller, (unique, key, key))?;
+                put.call(&mut caller, (last, key, key))?;
+            }
+            if change.changed.len() != requested.len() {
+                enumerate = Some((last, previous as usize));
+            }
+        } else {
+            clear.call(&mut caller, last)?;
+            clear.call(&mut caller, unique)?;
+            for &p in &change.paths {
+                let key = object(&mut caller, &pool, p)?;
+                put.call(&mut caller, (unique, key, key))?;
+            }
+        }
+        if let Some((table, start)) = enumerate {
+            let lead = match change.lead {
+                Some(p) if append => object(&mut caller, &pool, p)?,
+                _ => None,
+            };
+            let entries = keys.call(&mut caller, table)?;
+            for i in start..change.paths.len() {
+                let path = next.call(&mut caller, entries)?;
+                if let (Some(a), Some(b)) = (lead, path)
+                    && Rooted::ref_eq(&caller, &a, &b)?
+                {
+                    index = i as i32;
+                }
+                selected.set(
+                    &mut caller,
+                    i as u32,
+                    Val::AnyRef(path.map(|v| v.to_anyref().into())),
+                )?;
+            }
+        }
+    }
     let (ids, bits): (Vec<_>, Vec<_>) = change
         .changed
         .into_iter()

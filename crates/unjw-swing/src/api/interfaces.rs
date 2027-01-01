@@ -286,27 +286,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 "()Ljavax/swing/text/Highlighter$HighlightPainter;",
             ),
         ],
-        "text/Keymap" => &[
-            ("getName", "()Ljava/lang/String;"),
-            ("getDefaultAction", "()Ljavax/swing/Action;"),
-            ("setDefaultAction", "(Ljavax/swing/Action;)V"),
-            ("getAction", "(Ljavax/swing/KeyStroke;)Ljavax/swing/Action;"),
-            ("getBoundKeyStrokes", "()[Ljavax/swing/KeyStroke;"),
-            ("getBoundActions", "()[Ljavax/swing/Action;"),
-            (
-                "getKeyStrokesForAction",
-                "(Ljavax/swing/Action;)[Ljavax/swing/KeyStroke;",
-            ),
-            ("isLocallyDefined", "(Ljavax/swing/KeyStroke;)Z"),
-            (
-                "addActionForKeyStroke",
-                "(Ljavax/swing/KeyStroke;Ljavax/swing/Action;)V",
-            ),
-            ("removeKeyStrokeBinding", "(Ljavax/swing/KeyStroke;)V"),
-            ("removeBindings", "()V"),
-            ("getResolveParent", "()Ljavax/swing/text/Keymap;"),
-            ("setResolveParent", "(Ljavax/swing/text/Keymap;)V"),
-        ],
+        "text/Keymap" => text_keys::METHODS,
         _ => return false,
     };
     f.access |= ABSTRACT | INTERFACE;

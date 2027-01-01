@@ -86,8 +86,10 @@ const ANNOTATION: u16 = 0x2000;
 const ENUM: u16 = 0x4000;
 pub mod accessible;
 pub mod action;
+pub mod attributes;
 pub mod bounds;
 pub mod button;
+pub mod caret;
 pub mod colorchooser;
 pub mod column;
 pub mod combo;
@@ -96,6 +98,8 @@ pub mod component_events;
 mod container_annotation;
 pub mod defaults;
 pub mod editor;
+pub mod element_attributes;
+pub mod element_cursor;
 pub mod events;
 pub mod filechooser;
 pub mod filter;
@@ -103,18 +107,22 @@ pub mod formatter;
 pub mod frame;
 pub mod group_layout;
 pub mod hierarchy;
+pub mod highlighter;
 pub mod icon;
 mod interfaces;
 pub mod jlist;
 pub mod keyboard;
 pub mod label_layout;
 pub mod laf;
+pub mod layer;
 pub mod layers;
 pub mod list;
 pub mod look_keys;
 pub mod maps;
 pub mod menu;
+pub mod option_pane;
 pub mod path;
+pub mod progress;
 pub mod range_controls;
 pub mod renderer;
 pub mod repaint;
@@ -129,15 +137,68 @@ pub mod spinner;
 pub mod split;
 pub mod spring;
 pub mod style;
+pub mod style_io;
+pub mod style_context;
+pub mod styled;
 pub mod tabbed;
 pub mod table;
+pub mod table_component;
+pub mod table_edit;
+pub mod table_header;
+pub mod table_keys;
+pub mod table_layout;
+pub mod table_renderers;
+pub mod table_sort;
+pub mod table_ui;
 pub mod text;
+pub mod timer;
+pub mod element_spec;
+pub mod editor_kit;
+pub mod text_views;
+pub mod text_actions;
+pub mod styled_actions;
+pub mod hyperlink;
+pub mod rtf;
+pub mod html;
+pub mod css;
+pub mod html_parser;
+pub mod html_edit;
+pub mod html_kit;
+pub mod html_structure;
+pub mod html_iterator;
+pub mod html_writer;
+pub mod html_lookup;
+pub mod html_event;
+pub mod html_views;
+pub mod layout_queue;
+pub mod focus;
+pub mod text_table;
+pub mod zone;
+pub mod async_box;
+pub mod dtd;
+pub mod text_utilities;
+pub mod raw_parser;
+pub mod html_actions;
+pub mod element_edit;
+pub mod html_reader;
+pub mod text_keys;
+pub mod tree_cache;
+pub mod element_buffer;
+pub mod document_roots;
+pub mod table_access;
+pub mod button_ui;
+pub mod tip_ui;
 pub mod toolbar;
+pub mod tooltip;
+pub mod transfer;
 pub mod tree;
 pub mod tree_selection;
+pub mod tree_ui;
+pub mod tree_widget;
 pub mod undo;
 pub mod viewport;
 pub mod views;
+pub mod worker;
 
 pub const ACTION_API: &str = "javax/swing/Action";
 pub const SYNTH_ICON: &str = "javax/swing/plaf/synth/SynthIcon";
@@ -302,6 +363,62 @@ pub fn definition(name: &str) -> Option<Definition> {
         size::BOX | size::FILLER => size::box_component(&mut f, name == size::FILLER),
         size::BOX_LAYOUT | size::OVERLAY => size::layout(&mut f, name == size::BOX_LAYOUT),
         _ if toolbar::binding(name) => toolbar::declare(&mut f, name),
+        _ if tree_widget::binding(name) => tree_widget::declare(&mut f, name),
+        timer::TIMER => timer::declare(&mut f),
+        _ if timer::binding(name) => timer::adapter(&mut f, name),
+        _ if option_pane::binding(name) => option_pane::declare(&mut f, name),
+        _ if progress::binding(name) => progress::declare(&mut f, name),
+        _ if worker::binding(name) => worker::declare(&mut f, name),
+        _ if attributes::binding(name) => attributes::declare(&mut f, name),
+        _ if layer::declare(&mut f, name) => {}
+        _ if style_context::binding(name) => style_context::declare(&mut f, name),
+        element_cursor::ITER => element_cursor::declare(&mut f),
+        element_attributes::ERROR => element_attributes::declare(&mut f, name),
+        _ if styled::binding(name) => styled::declare(&mut f, name),
+        _ if caret::binding(name) => caret::declare(&mut f, name),
+        _ if highlighter::declare(&mut f, name) => {}
+        _ if element_spec::binding(name) => element_spec::declare(&mut f, name),
+        _ if editor_kit::binding(name) => editor_kit::declare(&mut f, name),
+        _ if text_views::binding(name) => text_views::declare(&mut f, name),
+        _ if text_actions::binding(name) => text_actions::declare(&mut f, name),
+        _ if styled_actions::binding(name) => styled_actions::declare(&mut f, name),
+        _ if rtf::binding(name) => rtf::declare(&mut f, name),
+        _ if html::binding(name) => html::declare(&mut f, name),
+        _ if css::binding(name) => css::declare(&mut f, name),
+        _ if html_parser::binding(name) => html_parser::declare(&mut f, name),
+        _ if html_kit::binding(name) => html_kit::declare(&mut f, name),
+        _ if html_structure::binding(name) => html_structure::declare(&mut f, name),
+        _ if html_iterator::binding(name) => html_iterator::declare(&mut f, name),
+        _ if html_writer::binding(name) => html_writer::declare(&mut f, name),
+        _ if html_event::binding(name) => html_event::declare(&mut f, name),
+        _ if html_views::binding(name) => html_views::declare(&mut f, name),
+        _ if layout_queue::binding(name) => layout_queue::declare(&mut f, name),
+        _ if focus::binding(name) => focus::declare(&mut f, name),
+        _ if text_table::binding(name) => text_table::declare(&mut f, name),
+        _ if zone::binding(name) => zone::declare(&mut f, name),
+        _ if async_box::binding(name) => async_box::declare(&mut f, name),
+        _ if dtd::binding(name) => dtd::declare(&mut f, name),
+        text_utilities::UTILS => text_utilities::declare(&mut f, name),
+        _ if raw_parser::binding(name) => raw_parser::declare(&mut f, name),
+        _ if html_actions::binding(name) => html_actions::declare(&mut f, name),
+        _ if element_edit::binding(name) => element_edit::declare(&mut f, name),
+        _ if html_reader::binding(name) => html_reader::declare(&mut f, name),
+        _ if text_keys::binding(name) => text_keys::declare(&mut f, name),
+        _ if tree_cache::binding(name) => tree_cache::declare(&mut f, name),
+        _ if element_buffer::binding(name) => element_buffer::declare(&mut f, name),
+        _ if document_roots::binding(name) => document_roots::declare(&mut f, name),
+        _ if table_access::binding(name) => table_access::declare(&mut f, name),
+        _ if button_ui::binding(name) => button_ui::declare(&mut f, name),
+        _ if tip_ui::binding(name) => tip_ui::declare(&mut f, name),
+        _ if tooltip::binding(name) => tooltip::declare(&mut f, name),
+        _ if transfer::owns(name) => transfer::declare(&mut f, name),
+        _ if table_component::nested(name) => table_component::declare(&mut f, name),
+        _ if table_ui::binding(name) => table_ui::declare(&mut f, name),
+        _ if tree_ui::binding(name) => tree_ui::declare(&mut f, name),
+        _ if name == table_keys::ACTIONS => table_keys::action(&mut f),
+        _ if table_header::binding(name) => table_header::declare(&mut f, name),
+        _ if table_renderers::nested(name) => table_renderers::declare_nested(&mut f, name),
+        _ if table_edit::nested(name) => table_edit::declare_nested(&mut f, name),
         _ if views::binding(name) => views::declare(&mut f, name),
         tabbed::PANE | tabbed::RELAY | tabbed::LAYOUT | tabbed::PAGE => {
             tabbed::declare(&mut f, name)
@@ -455,6 +572,8 @@ pub fn definition(name: &str) -> Option<Definition> {
             ("CONTIGUOUS_TREE_SELECTION", 2),
             ("DISCONTIGUOUS_TREE_SELECTION", 4),
         ],
+        frame::desktop::PANE => &[("LIVE_DRAG_MODE", 0), ("OUTLINE_DRAG_MODE", 1)],
+        highlighter::VIEW => &[("BadBreakWeight",0),("GoodBreakWeight",1000),("ExcellentBreakWeight",2000),("ForcedBreakWeight",3000),("X_AXIS",0),("Y_AXIS",1)],
         frame::CLOSE => &[
             ("DO_NOTHING_ON_CLOSE", 0),
             ("HIDE_ON_CLOSE", 1),
@@ -545,6 +664,9 @@ pub fn definition(name: &str) -> Option<Definition> {
         f.declare_field(PUBLIC | STATIC | FINAL, key, "I");
         f.fields.last_mut().unwrap().constant = Some(index);
     }
+    if matches!(name, views::TABLE | table_header::HEADER) {
+        table_access::accessor(&mut f);
+    }
     accessible::context_accessor(&mut f, name);
     container_annotation::attach(&mut f, name);
     Some(f)
@@ -575,6 +697,61 @@ pub fn binding(name: &str) -> bool {
             tabbed::PANE | tabbed::RELAY | tabbed::LAYOUT | tabbed::PAGE
         )
         || toolbar::binding(name)
+        || tree_widget::binding(name)
+        || timer::binding(name)
+        || option_pane::binding(name)
+        || progress::binding(name)
+        || worker::binding(name)
+        || attributes::binding(name)
+        || layer::binding(name)
+        || style_context::binding(name)
+        || name == element_cursor::ITER
+        || element_attributes::binding(name)
+        || styled::binding(name)
+        || caret::binding(name)
+        || highlighter::binding(name)
+        || element_spec::binding(name)
+        || editor_kit::binding(name)
+        || text_views::binding(name)
+        || text_actions::binding(name)
+        || styled_actions::binding(name)
+        || rtf::binding(name)
+        || html::binding(name)
+        || css::binding(name)
+        || html_parser::binding(name)
+        || html_kit::binding(name)
+        || html_structure::binding(name)
+        || html_iterator::binding(name)
+        || html_writer::binding(name)
+        || html_event::binding(name)
+        || html_views::binding(name)
+        || layout_queue::binding(name)
+        || focus::binding(name)
+        || text_table::binding(name)
+        || zone::binding(name)
+        || async_box::binding(name)
+        || dtd::binding(name)
+        || name == text_utilities::UTILS
+        || raw_parser::binding(name)
+        || html_actions::binding(name)
+        || element_edit::binding(name)
+        || html_reader::binding(name)
+        || text_keys::binding(name)
+        || tree_cache::binding(name)
+        || element_buffer::binding(name)
+        || document_roots::binding(name)
+        || table_access::binding(name)
+        || button_ui::binding(name)
+        || tip_ui::binding(name)
+        || tooltip::binding(name)
+        || transfer::owns(name)
+        || table_component::nested(name)
+        || table_ui::binding(name)
+        || tree_ui::binding(name)
+        || name == table_keys::ACTIONS
+        || table_header::binding(name)
+        || table_renderers::nested(name)
+        || table_edit::nested(name)
         || views::binding(name)
         || editor::binding(name)
         || combo::binding(name)

@@ -1,5 +1,6 @@
 //! Selection and data operations of JList, JComboBox and JTabbedPane.
 pub mod combo;
+pub mod input;
 pub mod runtime;
 mod scrolling;
 pub mod tabs;

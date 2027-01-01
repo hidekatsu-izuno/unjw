@@ -306,6 +306,10 @@ pub struct ListGeometry {
     grid: Grid,
 }
 impl ListGeometry {
+    pub fn column_count(&self) -> i32 {
+        self.grid.columns.max(1) as i32
+    }
+
     pub fn new(list: JList<()>, sizes: &[Dimension]) -> Self {
         let width = if list.fixed_cell_width >= 0 {
             list.fixed_cell_width

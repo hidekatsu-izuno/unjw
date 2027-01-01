@@ -1,3 +1,4 @@
+pub mod desktop;
 use super::*;
 pub const FRAME: &str = "javax/swing/JInternalFrame";
 pub const EVENT_CLASS: &str = "javax/swing/event/InternalFrameEvent";
@@ -26,8 +27,29 @@ pub const FLAGS: [&str; 8] = [
     "Closed",
     "Selected",
 ];
+pub const FOCUS_METHODS: &[(&str, &str)] = &[
+    ("getFocusOwner", "()Ljava/awt/Component;"),
+    ("getMostRecentFocusOwner", "()Ljava/awt/Component;"),
+    ("restoreSubcomponentFocus", "()V"),
+    ("getRootPane", root::GET_ROOT),
+    ("createRootPane", root::GET_ROOT),
+    ("setRootPane", "(Ljavax/swing/JRootPane;)V"),
+    ("getContentPane", "()Ljava/awt/Container;"),
+    ("setContentPane", "(Ljava/awt/Container;)V"),
+    ("getLayeredPane", "()Ljavax/swing/JLayeredPane;"),
+    ("setLayeredPane", "(Ljavax/swing/JLayeredPane;)V"),
+    ("getGlassPane", "()Ljava/awt/Component;"),
+    ("setGlassPane", "(Ljava/awt/Component;)V"),
+    ("getJMenuBar", "()Ljavax/swing/JMenuBar;"),
+    ("setJMenuBar", "(Ljavax/swing/JMenuBar;)V"),
+    ("getMenuBar", "()Ljavax/swing/JMenuBar;"),
+    ("setMenuBar", "(Ljavax/swing/JMenuBar;)V"),
+    ("setFocusCycleRoot", "(Z)V"),
+    ("isFocusCycleRoot", "()Z"),
+    ("getFocusCycleRootAncestor", "()Ljava/awt/Container;"),
+];
 pub fn binding(name: &str) -> bool {
-    matches!(name, FRAME | ADAPTER | EVENT_CLASS)
+    matches!(name, FRAME | ADAPTER | EVENT_CLASS) || desktop::binding(name)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
     let a = PUBLIC | NATIVE;
@@ -55,8 +77,23 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(a, "paramString", "()Ljava/lang/String;");
         }
         FRAME => {
+            desktop::frame(f);
+            f.interfaces.push("javax/swing/RootPaneContainer".into());
+            f.declare_field(PROTECTED, "rootPane", "Ljavax/swing/JRootPane;");
+            f.declare_field(PRIVATE, "lastFocusOwner", "Ljava/awt/Component;");
+            for &(k, d) in FOCUS_METHODS {
+                let access = match k {
+                    "createRootPane" | "setRootPane" => PROTECTED | NATIVE,
+                    "setFocusCycleRoot" | "isFocusCycleRoot" | "getFocusCycleRootAncestor" => {
+                        a | FINAL
+                    }
+                    _ => a,
+                };
+                f.declare_method(access, k, d);
+            }
             f.super_class = Some(component::COMPONENT.into());
             f.interfaces.push(CLOSE.into());
+            f.interfaces.push("javax/accessibility/Accessible".into());
             for (k, v) in [
                 ("CONTENT_PANE", "contentPane"),
                 ("MENU_BAR", "JMenuBar"),
@@ -118,7 +155,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
             f.declare_method(PROTECTED | NATIVE, "fireInternalFrameEvent", "(I)V");
         }
-        _ => return false,
+        _ => return desktop::declare(f, name),
     }
     true
 }

@@ -84,6 +84,16 @@ struct Cause {
 }
 
 impl Catalogue {
+    // Only a concrete first entry is proof of a provider. A descriptor by
+    // itself may be empty, invisible, malformed or refer to a factory method.
+    pub fn system_constructor(&self, service: u32) -> bool {
+        self.routes
+            .get(&service)
+            .and_then(|route| route.system.first())
+            .and_then(|&id| self.providers.get(id as usize))
+            .is_some_and(|provider| matches!(provider.action, Action::Construct { .. }))
+    }
+
     pub fn read<R: Read + Seek>(linker: &mut Linker<R>) -> Result<Self> {
         let mut catalogue = Self {
             array: linker.classes.load("[I")?,

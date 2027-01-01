@@ -15,7 +15,10 @@ pub const LABEL_UI: &str = "javax/swing/plaf/LabelUI";
 pub const DELEGATES: &str = "Ljava/util/Vector;";
 pub const CREATE_UIS: &str = "(Ljavax/swing/plaf/ComponentUI;Ljava/util/Vector;Ljavax/swing/JComponent;)Ljavax/swing/plaf/ComponentUI;";
 pub const UIS_TO_ARRAY: &str = "(Ljava/util/Vector;)[Ljavax/swing/plaf/ComponentUI;";
-pub const MULTI_COMPONENTS: [(&str, &str); 17] = [
+pub const MULTI_COMPONENTS: [(&str, &str); 20] = [
+    (super::option_pane::PANE, "javax/swing/plaf/multi/MultiOptionPaneUI"),
+    (super::filechooser::widget::CHOOSER, "javax/swing/plaf/multi/MultiFileChooserUI"),
+    (super::frame::desktop::PANE, "javax/swing/plaf/multi/MultiDesktopPaneUI"),
     (
         super::split::PANE,
         "javax/swing/plaf/multi/MultiSplitPaneUI",
@@ -116,7 +119,7 @@ pub const GET_DEFAULTS: &str = "()Ljavax/swing/UIDefaults;";
 pub const GET_LAF: &str = "()Ljavax/swing/LookAndFeel;";
 pub const SET_LAF: &str = "(Ljavax/swing/LookAndFeel;)V";
 pub const GET_TEXT: &str = "()Ljava/lang/String;";
-pub const UI_CLASSES: [(&str, &str, &str); 29] = [
+pub const UI_CLASSES: [(&str, &str, &str); 35] = [
     (
         "ButtonUI",
         "javax/swing/plaf/metal/MetalButtonUI",
@@ -152,11 +155,7 @@ pub const UI_CLASSES: [(&str, &str, &str); 29] = [
         "javax/swing/plaf/metal/MetalSeparatorUI",
         "javax/swing/plaf/synth/SynthSeparatorUI",
     ),
-    (
-        "ToolTipUI",
-        "javax/swing/plaf/metal/MetalToolTipUI",
-        "javax/swing/plaf/synth/SynthToolTipUI",
-    ),
+    ("ToolTipUI", super::tip_ui::METAL, super::tip_ui::SYNTH),
     (
         "PopupMenuUI",
         "javax/swing/plaf/basic/BasicPopupMenuUI",
@@ -242,6 +241,16 @@ pub const UI_CLASSES: [(&str, &str, &str); 29] = [
     ("TabbedPaneUI", super::tabbed::METAL, super::tabbed::SYNTH),
     ("ComboBoxUI", super::combo::METAL, super::combo::SYNTH),
     ("SplitPaneUI", super::split::METAL, super::split::SYNTH),
+    (
+        "TableHeaderUI",
+        super::table_header::BASIC,
+        super::table_header::SYNTH,
+    ),
+    ("TreeUI", super::tree_ui::METAL, super::tree_ui::SYNTH),
+    ("TableUI", super::table_ui::BASIC, super::table_ui::SYNTH),
+    ("OptionPaneUI", super::option_pane::BASIC, super::option_pane::SYNTH),
+    ("FileChooserUI", super::filechooser::widget::METAL, super::filechooser::widget::SYNTH_IMPL),
+    ("DesktopPaneUI", super::frame::desktop::BASIC, super::frame::desktop::SYNTH),
 ];
 pub fn ui_parent(name: &str) -> Option<&'static str> {
     const B: &str = "javax/swing/plaf/basic/BasicButtonUI";
@@ -249,10 +258,20 @@ pub fn ui_parent(name: &str) -> Option<&'static str> {
     const R: &str = "javax/swing/plaf/basic/BasicRadioButtonUI";
     const L: &str = "javax/swing/plaf/basic/BasicLabelUI";
     Some(match name {
+        super::option_pane::BASIC => super::option_pane::UI,
+        super::option_pane::SYNTH => super::option_pane::BASIC,
+        super::tip_ui::BASIC => super::tip_ui::UI,
+        super::tip_ui::METAL | super::tip_ui::SYNTH => super::tip_ui::BASIC,
+        super::tree_ui::BASIC => super::tree_ui::UI,
+        super::tree_ui::METAL | super::tree_ui::SYNTH => super::tree_ui::BASIC,
+        super::table_ui::BASIC => super::table_ui::UI,
+        super::table_ui::SYNTH => super::table_ui::BASIC,
         "javax/swing/plaf/basic/BasicColorChooserUI" => "javax/swing/plaf/ColorChooserUI",
         "javax/swing/plaf/synth/SynthColorChooserUI" => {
             "javax/swing/plaf/basic/BasicColorChooserUI"
         }
+        super::table_header::BASIC => super::table_header::UI,
+        super::table_header::SYNTH => super::table_header::BASIC,
         super::split::BASIC => super::split::UI,
         super::split::METAL | super::split::SYNTH => super::split::BASIC,
         super::toolbar::BASIC => super::toolbar::UI,
@@ -322,10 +341,6 @@ pub fn ui_parent(name: &str) -> Option<&'static str> {
             "javax/swing/plaf/SeparatorUI"
         }
         "javax/swing/plaf/metal/MetalSeparatorUI" => "javax/swing/plaf/basic/BasicSeparatorUI",
-        "javax/swing/plaf/basic/BasicToolTipUI" => "javax/swing/plaf/ToolTipUI",
-        "javax/swing/plaf/synth/SynthToolTipUI" | "javax/swing/plaf/metal/MetalToolTipUI" => {
-            "javax/swing/plaf/basic/BasicToolTipUI"
-        }
         "javax/swing/plaf/metal/MetalButtonUI" | "javax/swing/plaf/synth/SynthButtonUI" => B,
         "javax/swing/plaf/metal/MetalToggleButtonUI" => T,
         "javax/swing/plaf/metal/MetalRadioButtonUI" => R,
@@ -602,6 +617,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 );
             }
             if name == super::jlist::BASIC {
+                super::jlist::input::basic(f);
                 f.declare_field(0, "handler", super::jlist::HANDLER_TYPE);
                 for &(k, d) in delegate_methods(super::jlist::TYPE_UI).unwrap() {
                     f.declare_method(a, k, d);
@@ -663,6 +679,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_field(PROTECTED, "defaultTextIconGap", "I");
                 f.declare_field(PROTECTED, "defaultTextShiftOffset", "I");
             }
+            super::button_ui::extend(f, name);
             if name == "javax/swing/plaf/basic/BasicPopupMenuUI" {
                 f.declare_method(a, "isPopupTrigger", "(Ljava/awt/event/MouseEvent;)Z");
             }
@@ -670,6 +687,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 for &(key, desc) in POPUP_METHODS {
                     f.declare_method(a, key, desc);
                 }
+            }
+            if name == super::filechooser::widget::UI {
+                f.declare_method(a, "getDefaultButton", "(Ljavax/swing/JFileChooser;)Ljavax/swing/JButton;");
             }
             if name == TEXT_DELEGATE || multi_parent(name) == Some(TEXT_DELEGATE) {
                 for &(key, desc) in TEXT_EXTRA {

@@ -169,6 +169,7 @@ mod tests {
                     is_error_page: false,
                     error_context: false,
                     session: false,
+                    strict_el: false,
                     dynamic_page: false,
                     page_map: false,
                     custom_tags: false,

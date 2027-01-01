@@ -29,7 +29,11 @@ const FALSE: u8 = 0x99;
 const TRUE: u8 = 0x9a;
 const GOTO: u8 = 0xa7;
 
-pub(crate) fn generate(release: u16, resolver: bool) -> Result<Vec<(&'static str, Vec<u8>)>> {
+pub(crate) fn generate(
+    release: u16,
+    resolver: bool,
+    provider: bool,
+) -> Result<Vec<(&'static str, Vec<u8>)>> {
     let mut b = Binding::new(LOOP, OBJ);
     for (name, ty) in [
         ("name", STR),
@@ -43,7 +47,18 @@ pub(crate) fn generate(release: u16, resolver: bool) -> Result<Vec<(&'static str
     b.field(FINAL, "cursor", OBJ);
     b.method(0, "<init>", &[PAGE, STR, EXPR, STR], "V", init)?;
     b.method(STATIC, "dynamic", &[PAGE, STR], EXPR, |m| {
-        m.static_call(FACTORY, "newInstance", &[], FACTORY)?;
+        if provider {
+            const JSP: &str = "jakarta/servlet/jsp/JspFactory";
+            const APP: &str = "jakarta/servlet/jsp/JspApplicationContext";
+            const SERVLET: &str = "jakarta/servlet/ServletContext";
+            m.static_call(JSP, "getDefaultFactory", &[], JSP)?;
+            m.load(0)?;
+            m.call(PAGE, "getServletContext", &[], SERVLET)?;
+            m.call(JSP, "getJspApplicationContext", &[SERVLET], APP)?;
+            m.interface(APP, "getExpressionFactory", &[], FACTORY)?;
+        } else {
+            m.static_call(FACTORY, "newInstance", &[], FACTORY)?;
+        }
         context(m, 0)?;
         m.load(1)?;
         m.class(OBJ)?;
@@ -58,18 +73,28 @@ pub(crate) fn generate(release: u16, resolver: bool) -> Result<Vec<(&'static str
         m.call(EXPR, "getValue", &[CTX], OBJ)?;
         m.ret(OBJ)
     })?;
-    b.method(STATIC, "fixed", &[PAGE, STR, STR, STR], EXPR, |m| {
-        m.load(0)?;
-        m.load(1)?;
-        if resolver {
-            m.static_call(LOOP, "dynamic", &[PAGE, STR], EXPR)?;
-        } else {
-            m.load(2)?;
-            m.load(3)?;
-            m.static_call(REF, "source", &[PAGE, STR, STR, STR], EXPR)?;
-        }
-        m.ret(EXPR)
-    })?;
+    let params = [PAGE, STR, STR, STR, STR];
+    for (name, count) in [("fixed", 4), ("computed", 5)] {
+        b.method(STATIC, name, &params[..count], EXPR, |m| {
+            m.load(0)?;
+            m.load(1)?;
+            if resolver {
+                m.static_call(LOOP, "dynamic", &[PAGE, STR], EXPR)?;
+            } else {
+                m.load(2)?;
+                if count == 5 {
+                    for slot in [0, 1, 3, 4] {
+                        m.load(slot)?;
+                    }
+                    m.static_call(REF, "source", &[PAGE, STR, STR, OBJ], EXPR)?;
+                } else {
+                    m.load(3)?;
+                }
+                m.static_call(REF, "source", &[PAGE, STR, STR, OBJ], EXPR)?;
+            }
+            m.ret(EXPR)
+        })?;
+    }
     for name in ["bind", "bindFixed"] {
         b.method(0, name, &["I"], "V", |m| {
             m.get("iterated", ITER)?;
@@ -98,9 +123,11 @@ pub(crate) fn generate(release: u16, resolver: bool) -> Result<Vec<(&'static str
         m.get("previous", EXPR)?;
         set_variable(m)
     })?;
-    b.method(STATIC, "lookup", &[PAGE, STR], OBJ, |m| access(m, false))?;
+    for (name, strict) in [("lookup", false), ("require", true)] {
+        b.method(STATIC, name, &[PAGE, STR], OBJ, |m| access(m, false, strict))?;
+    }
     b.method(STATIC, "assign", &[OBJ, PAGE, STR], "V", |m| {
-        access(m, true)
+        access(m, true, false)
     })?;
     let mut classes = vec![(LOOP, b.finish(release)?)];
     if !resolver {
@@ -208,7 +235,7 @@ fn init(m: &mut Method) -> Result<()> {
     m.ret("V")
 }
 
-fn access(m: &mut Method, write: bool) -> Result<()> {
+fn access(m: &mut Method, write: bool, strict: bool) -> Result<()> {
     let page = u16::from(write);
     let name = page + 1;
     let ctx = name + 1;
@@ -237,6 +264,26 @@ fn access(m: &mut Method, write: bool) -> Result<()> {
     m.load(name)?;
     if !write {
         m.call(PAGE, "findAttribute", &[STR], OBJ)?;
+        if strict {
+            // A mapped expression may itself evaluate to null. Only an
+            // unmapped name that is also absent from the scopes is unknown.
+            let value = variable + 1;
+            m.store(value, OBJ)?;
+            m.load(value)?;
+            let missing = m.branch(NULL)?;
+            m.load(value)?;
+            m.ret(OBJ)?;
+            m.join(&[missing])?;
+            let err = super::property::NOT_FOUND;
+            m.new_object(err)?;
+            m.literal("Unknown identifier [")?;
+            m.load(name)?;
+            m.call(STR, "concat", &[STR], STR)?;
+            m.literal("]")?;
+            m.call(STR, "concat", &[STR], STR)?;
+            m.call(err, "<init>", &[STR], "V")?;
+            return m.op(0xbf, 1, 0);
+        }
         return m.ret(OBJ);
     }
     m.call(PAGE, "getAttributesScope", &[STR], "I")?;
@@ -303,7 +350,7 @@ fn reference(release: u16) -> Result<Vec<u8>> {
         m.ret("V")
     })?;
     // Resolve before installing a variable that might shadow the source.
-    b.method(STATIC, "source", &[PAGE, STR, STR, STR], EXPR, |m| {
+    b.method(STATIC, "source", &[PAGE, STR, STR, OBJ], EXPR, |m| {
         m.new_object(REF)?;
         for i in 1..=3 {
             m.load(i)?;
@@ -325,6 +372,19 @@ fn reference(release: u16) -> Result<Vec<u8>> {
         m.load(0)?;
         m.call(REF, "<init>", &ARGS, "V")?;
         m.ret(EXPR)
+    })?;
+    b.method(0, "property", &[CTX], OBJ, |m| {
+        m.get("key", OBJ)?;
+        m.instance(REF)?;
+        let literal = m.branch(FALSE)?;
+        m.get("key", OBJ)?;
+        m.cast(REF)?;
+        m.load(1)?;
+        m.call(REF, "getValue", &[CTX], OBJ)?;
+        m.ret(OBJ)?;
+        m.join(&[literal])?;
+        m.get("key", OBJ)?;
+        m.ret(OBJ)
     })?;
     b.method(0, "base", &[CTX], OBJ, |m| {
         m.get("mapped", EXPR)?;
@@ -418,6 +478,24 @@ fn resolve(m: &mut Method, name: &str, result: &str, args: &[&str]) -> Result<()
         m.load(2)?;
     }
     m.call(SCOPES, name, resolver_args, result)?;
+    if name == "getValue" {
+        // The fixed-reference path bypasses the composite resolver. Run
+        // its last step only for a missing, unmapped top-level name.
+        m.store(base, OBJ)?;
+        m.load(base)?;
+        let missing = m.branch(NULL)?;
+        m.load(base)?;
+        m.ret(OBJ)?;
+        m.join(&[missing])?;
+        const LAST: &str = "jakarta/servlet/jsp/el/NotFoundELResolver";
+        m.new_object(LAST)?;
+        m.call(LAST, "<init>", &[], "V")?;
+        m.load(1)?;
+        m.op(0x01, 0, 1)?;
+        m.get("root", STR)?;
+        m.call(LAST, name, resolver_args, result)?;
+        m.end_scope(base as usize);
+    }
     m.ret(result)?;
     m.join(&[keyed])?;
     m.load(0)?;
@@ -450,7 +528,13 @@ fn resolve(m: &mut Method, name: &str, result: &str, args: &[&str]) -> Result<()
         m.static_field(field, ty, false)?;
         m.load(1)?;
         m.load(base)?;
-        m.get("key", OBJ)?;
+        if ty == MAPS {
+            m.load(0)?;
+            m.load(1)?;
+            m.call(REF, "property", &[CTX], OBJ)?;
+        } else {
+            m.get("key", OBJ)?;
+        }
         if write {
             m.load(2)?;
         }
@@ -465,8 +549,8 @@ fn resolve(m: &mut Method, name: &str, result: &str, args: &[&str]) -> Result<()
 
 #[test]
 fn deferred_bindings_verify_with_and_without_resolver() -> Result<()> {
-    for resolver in [false, true] {
-        super::super::binding::verify_bindings(&generate(17, resolver)?)?;
+    for (resolver, provider) in [(false, false), (true, false), (true, true)] {
+        super::super::binding::verify_bindings(&generate(17, resolver, provider)?)?;
     }
     Ok(())
 }

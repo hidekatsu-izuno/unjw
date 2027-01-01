@@ -312,8 +312,25 @@ pub(super) fn bind<R: Read + Seek>(
             c.push(I32Const(1));
         } else {
             c.extend([LocalGet(0), parent!(COMPOUND)]);
+            use unjw_swing::api::styled;
+            get!("savedRuns", ELEMENT_ARRAY);
+            c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
+            get!("change", "[C");
+            c.extend([RefIsNull, If(EMPTY)]);
+            get!("document", "Ljavax/swing/text/Document;");
+            c.extend([LocalGet(0), call!(styled::DOC, "swapRuns", styled::SWAP)]);
+            get!("document", "Ljavax/swing/text/Document;");
+            c.extend([
+                LocalGet(0),
+                call!(BASE_DOC, "fireChangedUpdate", CALLBACK),
+                Return,
+                End,
+                End,
+            ]);
             get!("change", "[C");
             c.extend([RefIsNull, If(EMPTY), Return, End]);
+            get!("contentEdit", EDIT_TYPE);
+            c.push(call!(EDIT, key, "()V"));
             let insert = event_type(l, class, m, "INSERT")?;
             get!("type", KIND_DESC);
             c.extend([GlobalGet(insert), RefEq]);
@@ -326,10 +343,18 @@ pub(super) fn bind<R: Read + Seek>(
                 get!("offset", "I");
                 if adding {
                     get!("change", "[C");
-                    c.extend([call!(BASE_DOC, "unjwInsert", "(I[C)V"), Else]);
+                    c.extend([
+                        LocalGet(0),
+                        call!(BASE_DOC, "unjwInsert", unjw_swing::api::styled::REINSERT),
+                        Else,
+                    ]);
                 } else {
                     get!("length", "I");
-                    c.extend([call!(BASE_DOC, "unjwRemove", "(II)V"), End]);
+                    c.extend([
+                        LocalGet(0),
+                        call!(BASE_DOC, "unjwRemove", unjw_swing::api::styled::DELETE),
+                        End,
+                    ]);
                 }
             }
         }

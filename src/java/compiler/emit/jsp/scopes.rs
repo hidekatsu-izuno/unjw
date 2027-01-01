@@ -322,29 +322,36 @@ impl Helpers<'_> {
     }
 
     pub(super) fn lookup(&mut self, pool: &mut Pool, code: &mut Code, key: &str) -> Result<()> {
+        self.lookup_identifier(pool, code, key, self.strict_el)
+    }
+
+    pub(super) fn lookup_identifier(
+        &mut self,
+        pool: &mut Pool,
+        code: &mut Code,
+        key: &str,
+        strict: bool,
+    ) -> Result<()> {
         if self.deferred_names.contains(key) {
             self.deferred_context(pool, code)?;
             literal(pool, code, key)?;
             return code.indexed(
                 0xb8,
-                pool.member(10, iteration::DEFERRED, "lookup", "(Ljakarta/servlet/jsp/PageContext;Ljava/lang/String;)Ljava/lang/Object;")?,
+                pool.member(10, iteration::DEFERRED, if strict { "require" } else { "lookup" }, "(Ljakarta/servlet/jsp/PageContext;Ljava/lang/String;)Ljava/lang/Object;")?,
                 2,
                 1,
             );
         }
-        if !self
-            .methods
-            .iter()
-            .any(|method| method.name == "findAttribute")
-        {
-            self.methods.push(finder(pool, self.session)?);
+        let name = if strict { "requireAttribute" } else { "findAttribute" };
+        if !self.methods.iter().any(|method| method.name == name) {
+            self.methods.push(finder(pool, self.session, name, strict)?);
         }
         self.page_value(pool, code, key)?;
         code.op(&[0x2b], 0, 1)?;
         literal(pool, code, key)?;
         code.indexed(
             0xb8,
-            pool.member(10, self.name, "findAttribute", FIND)?,
+            pool.member(10, self.name, name, FIND)?,
             3,
             1,
         )
@@ -444,7 +451,7 @@ impl Helpers<'_> {
 }
 
 // Only query the next scope after a miss. Local 1 is the request here too.
-fn finder(pool: &mut Pool, session: bool) -> Result<Member> {
+fn finder(pool: &mut Pool, session: bool, name: &str, strict: bool) -> Result<Member> {
     let mut code = Code::default();
     let locals = ["java/lang/Object", REQ, "java/lang/String"]
         .map(|name| pool.class(name).map(VerificationType::Object))
@@ -470,9 +477,29 @@ fn finder(pool: &mut Pool, session: bool) -> Result<Member> {
         code.op(&[0x4b], 1, 0)?;
     }
     code.op(&[0x2a], 0, 1)?;
-    code.op(&[0xb0], 1, 0)?;
+    if strict {
+        // Only a miss in every scope is an unknown identifier. A property
+        // read from an existing object may legitimately produce null.
+        code.op(&[0xc6, 0, 5], 1, 0)?;
+        code.op(&[0x2a], 0, 1)?;
+        code.op(&[0xb0], 1, 0)?;
+        frame(&mut code, &locals);
+        let err = property::NOT_FOUND;
+        code.indexed(0xbb, pool.class(err)?, 0, 1)?;
+        code.op(&[0x59], 1, 2)?;
+        let concat = pool.member(10, "java/lang/String", "concat", "(Ljava/lang/String;)Ljava/lang/String;")?;
+        literal(pool, &mut code, "Unknown identifier [")?;
+        code.op(&[0x2c], 0, 1)?;
+        code.indexed(0xb6, concat, 2, 1)?;
+        literal(pool, &mut code, "]")?;
+        code.indexed(0xb6, concat, 2, 1)?;
+        code.indexed(0xb7, pool.member(10, err, "<init>", "(Ljava/lang/String;)V")?, 2, 0)?;
+        code.op(&[0xbf], 1, 0)?;
+    } else {
+        code.op(&[0xb0], 1, 0)?;
+    }
     Ok(Member {
-        name: "findAttribute".into(),
+        name: name.into(),
         descriptor: FIND.into(),
         access: PRIVATE | STATIC,
         body: Some(code.body(3, vec![], vec![])?),

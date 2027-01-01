@@ -1,5 +1,8 @@
 //! Headless internal-frame state and AWT events.
+mod desktop;
+mod focus;
 use super::*;
+use unjw_swing::api::frame::desktop as desk;
 use unjw_swing::api::{component::COMPONENT, events::REGISTRY, frame::*};
 const EMPTY: BlockType = BlockType::Empty;
 const AWT: &str = "java/awt/AWTEvent";
@@ -8,6 +11,13 @@ const REG: &str = "Ljavax/swing/event/EventListenerList;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let name = m.class.as_str();
     let key = m.name.as_str();
+    if name == FRAME && FOCUS_METHODS.iter().any(|&(k, _)| k == key) {
+        return focus::bind(l, class, m);
+    }
+    if desk::binding(name) || (name == FRAME && desk::FRAME_METHODS.iter().any(|&(k, _)| key == k))
+    {
+        return desktop::bind(l, class, m);
+    }
     let mut c = vec![];
     let mut locals = vec![];
     macro_rules! call {
@@ -41,6 +51,38 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 call!(FRAME, "fireInternalFrameEvent", "(I)V"),
             ])
         };
+    }
+    macro_rules! notify_manager {
+        ($op:expr) => {{
+            let id = l.signature(&m.descriptor)?.params.len() as u32 + 1 + locals.len() as u32;
+            locals.push(PAYLOAD);
+            let invoke = l
+                .virtual_call(
+                    class,
+                    &method("javax/swing/DesktopManager", $op, desk::ARG),
+                    true,
+                )?
+                .0;
+            c.extend([
+                LocalGet(0),
+                call!(FRAME, "getDesktopPane", desk::GET_PANE),
+                LocalTee(id),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(id),
+                call!(desk::PANE, "getDesktopManager", desk::GET_MANAGER),
+                LocalTee(id),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(id),
+                LocalGet(0),
+                Call(invoke),
+                End,
+                End,
+            ]);
+        }};
     }
     macro_rules! literal {
         ($s:expr) => {
@@ -116,6 +158,30 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 .context("frame listeners")?;
             c.extend([l.new_object(reg), LocalTee(next), Call(ctor)]);
             put!("listeners", REG, LocalGet(next));
+            let icon = l.allocate(class, desk::ICON)?;
+            let ctor = l
+                .construct(class, &method(desk::ICON, "<init>", desk::ARG), icon, icon)?
+                .context("desktop icon")?;
+            c.extend([l.new_object(icon), LocalTee(next), LocalGet(0), Call(ctor)]);
+            put!("desktopIcon", desk::ICON_TYPE, LocalGet(next));
+            // Keep AWT's traversal bookkeeping in sync with the immutable
+            // root status of an internal frame.
+            c.extend([
+                LocalGet(0),
+                I32Const(1),
+                Call(
+                    l.special_call(
+                        class,
+                        &method("java/awt/Container", "setFocusCycleRoot", "(Z)V"),
+                        false,
+                    )?
+                    .0,
+                ),
+                LocalGet(0),
+                LocalGet(0),
+                call!(FRAME, "createRootPane", "()Ljavax/swing/JRootPane;"),
+                call!(FRAME, "setRootPane", "(Ljavax/swing/JRootPane;)V"),
+            ]);
         }
         (FRAME, "getUIClassID") => c.push(literal!("InternalFrameUI")),
         (FRAME, "getTitle") => get!("title", TEXT_TYPE),
@@ -228,6 +294,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             get!("isClosed", "Z");
             c.extend([If(EMPTY), Return, End]);
             put!("isClosed", "Z", I32Const(1));
+            notify_manager!("closeFrame");
             fire!(2);
             c.extend([
                 Call(l.call(
@@ -267,14 +334,49 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.extend([LocalGet(1), I32Eq, If(EMPTY), Return, End]);
             put!("isIcon", "Z", LocalGet(1));
             c.extend([LocalGet(1), If(EMPTY)]);
+            notify_manager!("iconifyFrame");
             fire!(3);
             c.push(Else);
+            notify_manager!("deiconifyFrame");
             fire!(4);
+            c.push(End);
+        }
+        (FRAME, "setMaximum") => {
+            get!("isMaximum", "Z");
+            c.extend([LocalGet(1), I32Eq, If(EMPTY), Return, End]);
+            put!("isMaximum", "Z", LocalGet(1));
+            c.extend([LocalGet(1), If(EMPTY)]);
+            notify_manager!("maximizeFrame");
+            c.push(Else);
+            notify_manager!("minimizeFrame");
             c.push(End);
         }
         (FRAME, "setSelected") => {
             // Selection requires a showing desktop. Deselection is possible offscreen.
-            c.extend([LocalGet(1), If(EMPTY), Return, End]);
+            c.extend([LocalGet(1), If(EMPTY)]);
+            get!("isSelected", "Z");
+            c.extend([
+                If(EMPTY),
+                LocalGet(0),
+                call!(FRAME, "restoreSubcomponentFocus", "()V"),
+                Return,
+                End,
+            ]);
+            get!("isIcon", "Z");
+            c.push(If(BlockType::Result(PAYLOAD)));
+            get!("desktopIcon", desk::ICON_TYPE);
+            c.extend([
+                Else,
+                LocalGet(0),
+                End,
+                call!("java/awt/Component", "isShowing", "()Z"),
+                If(EMPTY),
+                LocalGet(0),
+                call!(FRAME, "restoreSubcomponentFocus", "()V"),
+            ]);
+            put!("isSelected", "Z", I32Const(1));
+            fire!(5);
+            c.extend([End, Return, End]);
             get!("isSelected", "Z");
             c.push(If(EMPTY));
             put!("isSelected", "Z", I32Const(0));

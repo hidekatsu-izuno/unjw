@@ -6,14 +6,14 @@ cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 if (( $# == 0 )); then
-    set -- JndiLdapProbe JndiNameProbe JndiBoundaryProbe JndiResolutionProbe JndiContextProbe JndiReferenceProbe JndiProviderProbe JndiFactoryProbe JndiLoaderCacheProbe \
+    set -- JndiLdapProbe RdnHexProbe JndiNameProbe JndiBoundaryProbe JndiResolutionProbe JndiContextProbe JndiReferenceProbe JndiProviderProbe JndiFactoryProbe JndiLoaderCacheProbe \
         JndiDirectoryProbe InitialDirContextProbe JndiEventProbe
 fi
 for probe in "$@"; do
-    javac --release 8 -Xlint:-options -d "$work/$probe" "tests/fixtures/$probe.java"
+    javac -encoding UTF-8 --release 8 -Xlint:-options -d "$work/$probe" "tests/fixtures/$probe.java"
     jar cfe "$work/$probe.jar" "$probe" -C "$work/$probe" .
     "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/$probe.jar" > "$work/expected"
-    "$cli" compile --java-version "${UNJW_JAVA_VERSION:-25}" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version "${UNJW_JAVA_VERSION:-25}" "$work/$probe.jar" -o "$work/$probe.wasm"
     "$cli" run "$work/$probe.wasm" > "$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe"

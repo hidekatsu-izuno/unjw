@@ -1,5 +1,11 @@
 //! JTree maps model nodes to rows in expanded preorder.
+pub mod changes;
+pub mod dynamic;
+pub mod editing;
+pub mod geometry;
+pub mod paths;
 mod scrolling;
+pub mod ui;
 use crate::DefaultMutableTreeNode;
 use crate::{
     CONTIGUOUS_TREE, DISCONTIGUOUS_TREE, DefaultTreeModel, EventListenerList, Node, SINGLE_TREE,

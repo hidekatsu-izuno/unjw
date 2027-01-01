@@ -356,8 +356,6 @@ pub(super) fn create<R: Read + Seek>(
         true,
     ));
     c.extend([W::Throw(exceptions::TAG), W::End]);
-    c.push(W::StructNewDefault(
-        l.builtin_instance(Builtin::Servlet(ElFactoryImpl)),
-    ));
+    c.push(W::StructNewDefault(l.el_fallback_type(class)));
     Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
 }

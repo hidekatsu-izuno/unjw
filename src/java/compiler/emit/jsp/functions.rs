@@ -172,6 +172,7 @@ impl Value {
 }
 
 pub(super) struct Helpers<'a> {
+    pub strict_el: bool,
     pub deferred_names: &'a std::collections::BTreeSet<String>,
     pub name: &'a str,
     pub methods: Vec<Member>,

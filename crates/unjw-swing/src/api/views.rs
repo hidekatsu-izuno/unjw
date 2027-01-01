@@ -1,4 +1,6 @@
 use super::*;
+pub const ARRAY_MODEL: &str = "javax/swing/JTable$1";
+pub const ARRAY_CTOR: &str = "([[Ljava/lang/Object;[Ljava/lang/Object;)V";
 pub const TABLE: &str = "javax/swing/JTable";
 pub const TREE: &str = "javax/swing/JTree";
 pub const CONVERT: &str = "(Ljava/lang/Object;ZZZIZ)Ljava/lang/String;";
@@ -18,10 +20,31 @@ pub const NEW_COLUMN: &str = "(I)Ljavax/swing/table/TableColumn;";
 pub const GET_RENDERER: &str = "(Ljava/lang/Class;)Ljavax/swing/table/TableCellRenderer;";
 pub const SET_RENDERER: &str = "(Ljava/lang/Class;Ljavax/swing/table/TableCellRenderer;)V";
 pub fn binding(name: &str) -> bool {
-    matches!(name, TABLE | TREE | DEFAULT_RENDERER | RESOURCE)
+    matches!(
+        name,
+        TABLE | TREE | DEFAULT_RENDERER | RESOURCE | ARRAY_MODEL
+    )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
+    if name == ARRAY_MODEL {
+        f.access = FINAL;
+        f.super_class = Some(table::TABLE_BASE.into());
+        f.declare_field(FINAL, "rows", "[[Ljava/lang/Object;");
+        f.declare_field(FINAL, "names", "[Ljava/lang/Object;");
+        f.declare_method(NATIVE, "<init>", ARRAY_CTOR);
+        for (key, d) in [
+            ("getColumnName", "(I)Ljava/lang/String;"),
+            ("getRowCount", "()I"),
+            ("getColumnCount", "()I"),
+            ("getValueAt", "(II)Ljava/lang/Object;"),
+            ("setValueAt", "(Ljava/lang/Object;II)V"),
+            ("isCellEditable", "(II)Z"),
+        ] {
+            f.declare_method(a, key, d);
+        }
+        return;
+    }
     f.declare_method(a, "<init>", "()V");
     if name == RESOURCE {
         f.super_class = Some(DEFAULT_RENDERER.into());
@@ -31,6 +54,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     if name == DEFAULT_RENDERER {
         f.super_class = Some(component::LABEL.into());
         f.interfaces.push(column::RENDERER.into());
+        for name in ["Foreground", "Background"] {
+            f.declare_field(PRIVATE, &format!("unselected{name}"), "Ljava/awt/Color;");
+            f.declare_method(a, &format!("set{name}"), "(Ljava/awt/Color;)V");
+        }
         f.declare_method(a, "getTableCellRendererComponent", RENDER);
         f.declare_method(PROTECTED | NATIVE, "setValue", "(Ljava/lang/Object;)V");
         return;
@@ -38,6 +65,8 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     f.super_class = Some(component::COMPONENT.into());
     f.declare_method(a, "getUIClassID", "()Ljava/lang/String;");
     if name == TREE {
+        super::table_component::drop_target(f, TREE);
+        tree_widget::tree(f);
         f.declare_field(PROTECTED, "treeModel", TREE_MODEL);
         f.declare_field(PROTECTED, "rootVisible", "Z");
         f.declare_field(PROTECTED, "editable", "Z");
@@ -69,12 +98,13 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         );
         for (k, d) in [
             ("<init>", SET_MODEL),
+            ("<init>", ARRAY_CTOR),
+            ("<init>", "(Ljava/util/Vector;Ljava/util/Vector;)V"),
             ("<init>", "(II)V"),
             ("getModel", "()Ljavax/swing/table/TableModel;"),
             ("setModel", SET_MODEL),
             ("getColumnModel", "()Ljavax/swing/table/TableColumnModel;"),
             ("getColumnCount", "()I"),
-            ("getRowCount", "()I"),
             ("getColumnName", "(I)Ljava/lang/String;"),
             ("getColumnClass", "(I)Ljava/lang/Class;"),
             ("convertColumnIndexToModel", "(I)I"),
@@ -90,48 +120,115 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         }
     }
 }
-pub const GET_SELECTION:&str="()Ljavax/swing/ListSelectionModel;";
-pub const SET_SELECTION:&str="(Ljavax/swing/ListSelectionModel;)V";
-pub const GET_COLUMNS:&str="()Ljavax/swing/table/TableColumnModel;";
-pub const SET_COLUMNS:&str="(Ljavax/swing/table/TableColumnModel;)V";
-pub const MODEL_COLUMNS:&str="(Ljavax/swing/table/TableModel;Ljavax/swing/table/TableColumnModel;)V";
-pub const MODEL_COLUMNS_SELECTION:&str="(Ljavax/swing/table/TableModel;Ljavax/swing/table/TableColumnModel;Ljavax/swing/ListSelectionModel;)V";
-pub const SHARED:&str="(Ljavax/swing/event/TableModelListener;)Z";
-pub const COLUMN_BY_ID:&str="(Ljava/lang/Object;)Ljavax/swing/table/TableColumn;";
-fn table_methods(f:&mut Definition){
-    f.interfaces.extend([table::TABLE_LISTENER,column::COLUMN_LISTENER,selection::SELECTION_LISTENER].map(String::from));
-    f.declare_field(PROTECTED,"selectionModel",column::SELECT_TY);
-    for k in ["autoCreateColumnsFromModel","rowSelectionAllowed","cellSelectionEnabled"]{
-        f.declare_field(PROTECTED,k,"Z");
+pub const GET_SELECTION: &str = "()Ljavax/swing/ListSelectionModel;";
+pub const SET_SELECTION: &str = "(Ljavax/swing/ListSelectionModel;)V";
+pub const GET_COLUMNS: &str = "()Ljavax/swing/table/TableColumnModel;";
+pub const SET_COLUMNS: &str = "(Ljavax/swing/table/TableColumnModel;)V";
+pub const MODEL_COLUMNS: &str =
+    "(Ljavax/swing/table/TableModel;Ljavax/swing/table/TableColumnModel;)V";
+pub const MODEL_COLUMNS_SELECTION: &str = "(Ljavax/swing/table/TableModel;Ljavax/swing/table/TableColumnModel;Ljavax/swing/ListSelectionModel;)V";
+pub const SHARED: &str = "(Ljavax/swing/event/TableModelListener;)Z";
+pub const COLUMN_BY_ID: &str = "(Ljava/lang/Object;)Ljavax/swing/table/TableColumn;";
+fn table_methods(f: &mut Definition) {
+    super::table_component::table(f);
+    super::table_ui::table(f);
+    table_edit::declare(f);
+    table_renderers::declare(f);
+    table_sort::declare(f);
+    table_layout::declare(f);
+    f.declare_method(
+        PUBLIC | NATIVE,
+        "prepareRenderer",
+        "(Ljavax/swing/table/TableCellRenderer;II)Ljava/awt/Component;",
+    );
+    for name in ["Foreground", "Background"] {
+        f.declare_field(PROTECTED, &format!("selection{name}"), "Ljava/awt/Color;");
+        f.declare_method(
+            PUBLIC | NATIVE,
+            &format!("setSelection{name}"),
+            "(Ljava/awt/Color;)V",
+        );
+        f.declare_method(
+            PUBLIC | NATIVE,
+            &format!("getSelection{name}"),
+            "()Ljava/awt/Color;",
+        );
     }
-    for (k,d) in [("sharesSelection",SHARED),("adjustsRowSelection","()Z"),("clearSelectionAndLeadAnchor","()V")]{
-        f.declare_method(PRIVATE|NATIVE,k,d);
+    table_header::table(f);
+    f.interfaces.extend(
+        [
+            table::TABLE_LISTENER,
+            column::COLUMN_LISTENER,
+            selection::SELECTION_LISTENER,
+        ]
+        .map(String::from),
+    );
+    f.declare_field(PROTECTED, "selectionModel", column::SELECT_TY);
+    for k in [
+        "autoCreateColumnsFromModel",
+        "rowSelectionAllowed",
+        "cellSelectionEnabled",
+    ] {
+        f.declare_field(PROTECTED, k, "Z");
     }
-    for (k,d) in [("createDefaultColumnModel",GET_COLUMNS),("createDefaultSelectionModel",GET_SELECTION),("createDefaultDataModel","()Ljavax/swing/table/TableModel;"),("resizeAndRepaint","()V")]{
-        f.declare_method(PROTECTED|NATIVE,k,d);
+    for (k, d) in [
+        ("sharesSelection", SHARED),
+        ("adjustsRowSelection", "()Z"),
+        ("clearSelectionAndLeadAnchor", "()V"),
+    ] {
+        f.declare_method(PRIVATE | NATIVE, k, d);
     }
-    let a=PUBLIC|NATIVE;
-    for (k,d) in [
-        ("<init>",MODEL_COLUMNS),("<init>",MODEL_COLUMNS_SELECTION),
-        ("setColumnModel",SET_COLUMNS),("getSelectionModel",GET_SELECTION),("setSelectionModel",SET_SELECTION),
-        ("tableChanged",table::CHANGED),("valueChanged",selection::CHANGED_DESC),("columnSelectionChanged",selection::CHANGED_DESC),
-        ("columnAdded",column::COLUMN_CHANGE),("columnRemoved",column::COLUMN_CHANGE),("columnMoved",column::COLUMN_CHANGE),
-        ("columnMarginChanged","(Ljavax/swing/event/ChangeEvent;)V"),
-        ("addColumn",column::COL_ARG),("removeColumn",column::COL_ARG),("moveColumn","(II)V"),("getColumn",COLUMN_BY_ID),("convertColumnIndexToView","(I)I"),
-        ("selectAll","()V"),("clearSelection","()V"),("setSelectionMode","(I)V"),
-        ("changeSelection","(IIZZ)V"),("isCellSelected","(II)Z"),
-    ]{f.declare_method(a,k,d);}
-    for prop in ["RowSelectionAllowed","ColumnSelectionAllowed","CellSelectionEnabled","AutoCreateColumnsFromModel"]{
-        f.declare_method(a,&format!("get{prop}"),"()Z");
-        f.declare_method(a,&format!("set{prop}"),"(Z)V");
+    for (k, d) in [
+        ("createDefaultColumnModel", GET_COLUMNS),
+        ("createDefaultSelectionModel", GET_SELECTION),
+        ("createDefaultDataModel", "()Ljavax/swing/table/TableModel;"),
+        ("resizeAndRepaint", "()V"),
+    ] {
+        f.declare_method(PROTECTED | NATIVE, k, d);
     }
-    for axis in ["Row","Column"]{
-        f.declare_method(a,&format!("getSelected{axis}"),"()I");
-        f.declare_method(a,&format!("getSelected{axis}s"),"()[I");
-        f.declare_method(a,&format!("getSelected{axis}Count"),"()I");
-        f.declare_method(a,&format!("is{axis}Selected"),"(I)Z");
-        for op in ["set","add","remove"]{
-            f.declare_method(a,&format!("{op}{axis}SelectionInterval"),"(II)V");
+    let a = PUBLIC | NATIVE;
+    for (k, d) in [
+        ("<init>", MODEL_COLUMNS),
+        ("<init>", MODEL_COLUMNS_SELECTION),
+        ("setColumnModel", SET_COLUMNS),
+        ("getSelectionModel", GET_SELECTION),
+        ("setSelectionModel", SET_SELECTION),
+        ("tableChanged", table::CHANGED),
+        ("valueChanged", selection::CHANGED_DESC),
+        ("columnSelectionChanged", selection::CHANGED_DESC),
+        ("columnAdded", column::COLUMN_CHANGE),
+        ("columnRemoved", column::COLUMN_CHANGE),
+        ("columnMoved", column::COLUMN_CHANGE),
+        ("columnMarginChanged", "(Ljavax/swing/event/ChangeEvent;)V"),
+        ("addColumn", column::COL_ARG),
+        ("removeColumn", column::COL_ARG),
+        ("moveColumn", "(II)V"),
+        ("getColumn", COLUMN_BY_ID),
+        ("convertColumnIndexToView", "(I)I"),
+        ("selectAll", "()V"),
+        ("clearSelection", "()V"),
+        ("setSelectionMode", "(I)V"),
+        ("changeSelection", "(IIZZ)V"),
+        ("isCellSelected", "(II)Z"),
+    ] {
+        f.declare_method(a, k, d);
+    }
+    for prop in [
+        "RowSelectionAllowed",
+        "ColumnSelectionAllowed",
+        "CellSelectionEnabled",
+        "AutoCreateColumnsFromModel",
+    ] {
+        f.declare_method(a, &format!("get{prop}"), "()Z");
+        f.declare_method(a, &format!("set{prop}"), "(Z)V");
+    }
+    for axis in ["Row", "Column"] {
+        f.declare_method(a, &format!("getSelected{axis}"), "()I");
+        f.declare_method(a, &format!("getSelected{axis}s"), "()[I");
+        f.declare_method(a, &format!("getSelected{axis}Count"), "()I");
+        f.declare_method(a, &format!("is{axis}Selected"), "(I)Z");
+        for op in ["set", "add", "remove"] {
+            f.declare_method(a, &format!("{op}{axis}SelectionInterval"), "(II)V");
         }
     }
 }

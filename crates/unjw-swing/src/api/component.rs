@@ -458,13 +458,16 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(access, key, "()Z");
         }
         f.declare_method(PROTECTED | NATIVE, "isPaintingOrigin", "()Z");
+        f.declare_method(access, "setToolTipText", "(Ljava/lang/String;)V");
+        f.declare_method(access, "getToolTipText", "()Ljava/lang/String;");
+        string_constant(f, PUBLIC, "TOOL_TIP_TEXT_KEY", "ToolTipText");
+        super::transfer::component(f);
         f.declare_method(access, "createToolTip", "()Ljavax/swing/JToolTip;");
         f.declare_field(PROTECTED, "ui", "Ljavax/swing/plaf/ComponentUI;");
         f.declare_method(access, "updateUI", "()V");
         f.interfaces.push("java/io/Serializable".into());
         for (key, ty) in [
             ("Opaque", "Z"),
-            ("ToolTipText", TEXT),
             ("Border", "Ljavax/swing/border/Border;"),
             ("DoubleBuffered", "Z"),
             ("Autoscrolls", "Z"),

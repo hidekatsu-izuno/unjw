@@ -33,6 +33,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             "java/io/Serializable".into(),
         ]);
         string_constant(f, PUBLIC, "SELECTION_MODE_PROPERTY", "selectionMode");
+        for k in ["uniquePaths", "lastPaths"] {
+            f.declare_field(PRIVATE, k, "Ljava/util/Hashtable;");
+        }
         for (k, d) in [
             ("changeSupport", PROP_DESC),
             ("selection", events::PATHS_TYPE),

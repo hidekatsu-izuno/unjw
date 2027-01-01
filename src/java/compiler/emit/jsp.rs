@@ -212,6 +212,7 @@ pub(crate) enum Value {
     Saved(u16),
     SavedElement(u16, u16),
     JavaExpression(String),
+    Provider(String),
     SqlSource(Box<[Option<Value>; 4]>),
     SqlLookup(Box<Value>),
     Member(String, String),
@@ -262,6 +263,7 @@ pub(crate) struct PageSettings<'a> {
     pub is_error_page: bool,
     pub error_context: bool,
     pub session: bool,
+    pub strict_el: bool,
     pub dynamic_page: bool,
     pub page_map: bool,
     pub custom_tags: bool,
@@ -292,6 +294,7 @@ pub(crate) fn servlet(
         error_context,
         session,
         dynamic_page,
+        strict_el,
         page_map,
         custom_tags,
         resolve_items,
@@ -303,6 +306,7 @@ pub(crate) fn servlet(
     let mut helpers = Helpers {
         name,
         methods: vec![],
+        strict_el,
         release,
         invocation: None,
         wide_numbers: false,
@@ -603,7 +607,8 @@ fn render(
             }
             Part::GetProperty(id, key) => {
                 sink.load(get)?;
-                property::read(helpers, pool, get, &Value::Lookup(id.clone()), key)?;
+                helpers.lookup_identifier(pool, get, id, false)?;
+                property::read_loaded(helpers, pool, get, &Value::Lookup(id.clone()), key)?;
                 get.indexed(
                     0xb8,
                     pool.member(
@@ -1086,6 +1091,7 @@ impl Value {
             self,
             Self::Null
                 | Self::TagFunction(..)
+                | Self::Provider(_)
                 | Self::SqlLookup(_)
                 | Self::Assign(..)
                 | Self::Closure(..)
@@ -1189,6 +1195,16 @@ impl Value {
             Self::TagFunction(function, args) => return function.emit(args, pool, code, helpers),
             Self::Function(function, args, prefix) if self.tokens() => {
                 return function.emit(prefix, args, pool, code, helpers, true);
+            }
+            Self::Provider(text) => {
+                helpers.deferred_context(pool, code)?;
+                literal(pool, code, text)?;
+                return code.indexed(
+                    0xb8,
+                    pool.member(10, iteration::DEFERRED, "evaluate", "(Ljakarta/servlet/jsp/PageContext;Ljava/lang/String;)Ljava/lang/Object;")?,
+                    2,
+                    1,
+                );
             }
             Self::PageContext => return helpers.load_page_context(code),
             Self::PageMap => return helpers.load_page_map(pool, code),
@@ -1313,6 +1329,7 @@ impl Value {
             | Self::Select(..)
             | Self::SqlLookup(_)
             | Self::SqlSource(_)
+            | Self::Provider(_)
             | Self::JavaExpression(_)
             | Self::SavedElement(..)
             | Self::Saved(_)

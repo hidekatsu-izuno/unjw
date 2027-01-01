@@ -14,7 +14,23 @@ pub const ACCESS_TEXT: &str = "javax/swing/text/JTextComponent$AccessibleJTextCo
 pub const ACCESS_FIELD: &str = "javax/swing/JTextField$AccessibleJTextField";
 pub const ACCESS_AREA: &str = "javax/swing/JTextArea$AccessibleJTextArea";
 pub const ACCESS_PASSWORD: &str = "javax/swing/JPasswordField$AccessibleJPasswordField";
-pub const BINDINGS: [(&str, &str, &str); 33] = [
+pub const BINDINGS: [(&str, &str, &str); 37] = [
+    (layer::LAYER, "javax/swing/JLayer$1", "PANEL"),
+    (
+        frame::desktop::PANE,
+        "javax/swing/JDesktopPane$AccessibleJDesktopPane",
+        "DESKTOP_PANE",
+    ),
+    (
+        frame::desktop::ICON,
+        "javax/swing/JInternalFrame$JDesktopIcon$AccessibleJDesktopIcon",
+        "DESKTOP_ICON",
+    ),
+    (
+        frame::FRAME,
+        "javax/swing/JInternalFrame$AccessibleJInternalFrame",
+        "INTERNAL_FRAME",
+    ),
     (toolbar::BAR, toolbar::ACCESS, "TOOL_BAR"),
     (tabbed::PANE, tabbed::ACCESS, "PAGE_TAB_LIST"),
     (

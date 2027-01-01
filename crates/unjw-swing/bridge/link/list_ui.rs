@@ -1,5 +1,7 @@
 //! Measurement callbacks for the list UI and public renderer.
 use super::*;
+pub(super) mod events;
+pub(super) mod input;
 use unjw_swing::api::{
     component::{COMPONENT, LABEL},
     jlist::{self as jl, MODEL_API, READ_MODEL, RENDER, WIDGET},
@@ -18,6 +20,12 @@ pub(super) fn scroll<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
+    if jl::input::events::handles(&m.class, &m.name) {
+        return events::bind(l, class, m);
+    }
+    if jl::input::handles(&m.class, &m.name) {
+        return input::bind(l, class, m);
+    }
     let name = m.name.as_str();
     let ui = m.class == jl::BASIC;
     let list = if ui { 1 } else { 0 };
@@ -66,6 +74,33 @@ pub(super) fn scroll<R: Read + Seek>(
         c.extend([LocalTee(temp), RefIsNull, If(EMPTY), Return, End]);
         if name == "propertyChange" {
             let event = "java/beans/PropertyChangeEvent";
+            c.extend([
+                Call(
+                    l.string_literal(&"componentOrientation".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+                LocalGet(1),
+                call!(event, "getPropertyName", "()Ljava/lang/String;"),
+                call!("java/lang/String", "equals", "(Ljava/lang/Object;)Z"),
+                If(EMPTY),
+                LocalGet(temp),
+                I32Const(0),
+                LocalGet(temp),
+                call!(WIDGET, "getUI", jl::READ_UI),
+                I32Const(0),
+                call!(jl::BASIC, "getInputMap", jl::input::INPUT_MAP),
+                Call(l.call(
+                    class,
+                    &method(
+                        unjw_swing::api::UTILITIES,
+                        unjw_swing::api::maps::UI_METHODS[2].0,
+                        unjw_swing::api::maps::UI_METHODS[2].1,
+                    ),
+                    false,
+                )?),
+                Return,
+                End,
+            ]);
             c.extend([
                 Call(
                     l.string_literal(&"model".encode_utf16().collect::<Vec<_>>())
@@ -157,7 +192,31 @@ pub(super) fn scroll<R: Read + Seek>(
     }
     if matches!(name, "installUI" | "uninstallUI") {
         let add = name == "installUI";
+        if add {
+            c.extend([
+                LocalGet(0),
+                cast(class),
+                I32Const(1),
+                store(class, slot(l, class, m, jl::BASIC, "columnCount", "I")?),
+            ]);
+        }
+        use unjw_swing::api::transfer::basic::{LIST_HANDLER, LIST_INSTALL};
+        c.extend([
+            LocalGet(1),
+            I32Const(i32::from(add)),
+            Call(l.call(class, &method(LIST_HANDLER, "install", LIST_INSTALL), false)?),
+        ]);
+
         let id = l.allocate(class, jl::HANDLER)?;
+        let list_slot = slot(l, class, m, jl::BASIC, "list", jl::LTYPE)?;
+        if add {
+            c.extend([
+                LocalGet(0),
+                cast(class),
+                LocalGet(1),
+                store(class, list_slot),
+            ]);
+        }
         let handler = slot(l, class, m, jl::BASIC, "handler", jl::HANDLER_TYPE)?;
         let target = slot(l, class, m, jl::HANDLER, "list", jl::LTYPE)?;
         if add {
@@ -176,6 +235,18 @@ pub(super) fn scroll<R: Read + Seek>(
             field(class, handler, 0, &mut c);
             c.push(LocalSet(temp));
         }
+        c.extend([
+            LocalGet(0),
+            call!(
+                jl::BASIC,
+                if add {
+                    "installListeners"
+                } else {
+                    "uninstallListeners"
+                },
+                "()V"
+            ),
+        ]);
         let prefix = if add { "add" } else { "remove" };
         c.extend([
             LocalGet(1),
@@ -200,6 +271,26 @@ pub(super) fn scroll<R: Read + Seek>(
                 cast(class),
                 RefNull(NULL_REF),
                 store(class, handler),
+            ]);
+        }
+        c.extend([
+            LocalGet(0),
+            call!(
+                jl::BASIC,
+                if add {
+                    "installKeyboardActions"
+                } else {
+                    "uninstallKeyboardActions"
+                },
+                "()V"
+            ),
+        ]);
+        if !add {
+            c.extend([
+                LocalGet(0),
+                cast(class),
+                RefNull(NULL_REF),
+                store(class, list_slot),
             ]);
         }
         let id = l.allocate(class, jl::RESOURCE)?;
@@ -413,6 +504,17 @@ pub(super) fn scroll<R: Read + Seek>(
         RefFunc(vf!(AWT, "getPreferredSize", "()Ljava/awt/Dimension;")),
         Call(l.import(Import::SwingListGeometry)),
     ]);
+    if ui {
+        c.extend([
+            LocalGet(0),
+            cast(class),
+            LocalGet(data),
+            cast(ints),
+            I32Const(0),
+            ArrayGet(ints),
+            store(class, slot(l, class, m, jl::BASIC, "columnCount", "I")?),
+        ]);
+    }
     if matches!(op, 0 | 2 | 3 | 4) {
         c.extend((0..4).rev().map(|i| LocalSet(x + i)));
         if op == 2 || op == 3 {

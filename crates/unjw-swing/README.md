@@ -130,12 +130,56 @@ Java application bindings cover a smaller subset, listed below.
 
 Java applications can use the following operations without a Swing JAR.
 
+* `JTable` uses application models, vectors or live row arrays. Row
+  insertions and deletions shift shared selections once. Structural changes
+  rebuild the columns when automatic column creation is enabled. A table
+  can have its own column model, selection model and row sorter.
+  `JTableHeader` tracks column model replacement, resizing, dragged
+  columns and the direction of the component.
 * `DefaultCellEditor` supports text fields, check boxes and combo boxes.
   Selection changes during combo popup preparation leave the editor open.
-  `JTable` maps reordered columns to model cells and resolves column and
-  default renderers. `JTree` accepts an application model or builds the
-  sample tree and converts node values to editor text. Both views still
-  need further work on painting, selection and editing through their UIs.
+  `JTable` maps reordered columns to model cells, invokes application
+  renderers, commits edits to the model and handles cancellation.
+  Custom string constructors and locale-specific numeric editing still
+  need work.
+* `JTree` accepts an application model, builds the sample tree or loads children lazily from arrays, vectors and hash tables. Paths
+  map to visible rows as branches open and close. Applications can listen
+  for expansion events, supply a selection model and edit node values.
+  The table and tree delegates use guest renderers and expose keyboard
+  actions. Painting and input support is partial, including drag gestures.
+* `ToolTipManager` tracks listener registration. Tables and lists translate
+  mouse events into cell coordinates for the renderer and fall back to
+  the component tip. Delayed display uses Swing timers. Screen placement and
+  HTML rendering still need work.
+* `TransferHandler` supports non-drop transfers and a clipboard shared
+  within a headless application. Native desktop drag and drop and the
+  system clipboard remain separate work.
+* `JDesktopPane` manages internal frames, desktop icons and frame order.
+  `JLayer` delegates painting and event handling to a `LayerUI`.
+  `JFileChooser` and `JOptionPane` expose headless component state and actions.
+  Native dialogs and some delegate layouts are still pending.
+* `SwingWorker` uses a guest FutureTask to run application code. Published
+  chunks and progress notifications are coalesced until the event queue
+  delivers them. The precise delivery delay can differ from the reference.
+* Text attributes use identity-based style keys, parent resolution and
+  named styles. The current style pool retains small sets for the lifetime
+  of its context. Styled documents support paragraph and character attributes,
+  logical styles, undo and redo. Serialization and preserving unaffected
+  element identities across all edits remain pending.
+* Editor kits provide plain and styled text actions and document I/O.
+  HTML element edits splice parser events and update only the changed
+  text range. Rebuilding the tree can replace unaffected elements. Direct
+  text edits may leave the stored events out of date. HTML parsing, CSS,
+  page loading and RTF round trips remain partially implemented.
+* Text views support wrapping, table layout and asynchronous zone layout.
+  The VM distinguishes arrays of Swing interfaces with identical storage
+  layouts, including `Position[]` and `CaretListener[]`.
+* `ProgressMonitor` and `ProgressMonitorInputStream` track byte counts and
+  use the estimated completion time to decide when to display progress.
+  In headless mode a popup attempt raises `HeadlessException`.
+* `Timer` exposes settings, listener registration and explicit action
+  dispatch. A shared daemon timer posts due actions to the AWT queue.
+  The headless CLI drains this queue after the main method returns.
 * `JMenuBar` tracks selection and notifies listeners when the model or
   margins change. Check box and radio menu items share button selection
   and action bindings. Popup insertion preserves the removal and addition
@@ -277,7 +321,7 @@ Java applications can use the following operations without a Swing JAR.
 * `EventListenerList` exposes typed snapshots and supports duplicate registrations. Menu path changes, menu input events, tree selection events and hyperlink events are available. Menu rendering and full input routing are pending.
 * `SwingPropertyChangeSupport` and `SwingUtilities.invokeLater` use the AWT event queue. In headless CLI commands built with `swing`, deferred work drains in FIFO order after main returns. A separate concurrent dispatch thread is pending.
 * `DefaultMutableTreeNode` and `DefaultTreeModel` support parent and child access, insertion, reparenting and removal. `TreePath` and `TreeModelEvent` support paths and notifications for edits, insertions, removals and structural changes.
-* `DefaultTreeSelectionModel` tracks selected paths, the lead path, and mapped rows. Removal currently keeps surviving paths in insertion order. The local Java model may enumerate them in hash order.
+* `DefaultTreeSelectionModel` tracks selected paths, the lead path, and mapped rows. After removing a path, the model enumerates the remaining paths in guest Hashtable order. Identity hashes can differ across runtimes. The selection comparison also uses nodes with fixed hashes to check ordering and the lead path.
 * `JInternalFrame` supports basic headless state, iconification and close notifications. Window display, property vetoes and desktop integration are pending.
 * `SizeSequence` supports position and index lookups, size changes, insertions and removals.
 * `SizeRequirements` supports tiled and aligned layout calculations. `SwingUtilities` provides rectangle containment, intersection, union and difference.
@@ -328,7 +372,11 @@ separate Java library.
 tools/low-load cargo build --offline --locked --bin unjw --features swing
 tools/low-load bash tests/compare-swing.sh
 # For focused comparisons, name one or more fixtures.
+tools/low-load bash tests/compare-swing.sh --batch SwingStyleContext SwingStyledDocument
+tools/low-load bash tests/compare-swing.sh --batch SwingTextContent SwingDefaultCaret SwingNavigationFilter SwingCaretEvents SwingHighlighter
 tools/low-load bash tests/compare-swing.sh SwingSorter SwingFilter
+# Share one JVM per release for independent Java 8-compatible fixtures.
+tools/low-load bash tests/compare-swing.sh --batch SwingTableKeys SwingTreeKeys
 tools/low-load cargo test --offline --locked --features swing --lib local_swing_api_inventory -- --ignored --nocapture
 tools/low-load cargo test --offline --manifest-path crates/unjw-swing/Cargo.toml --target-dir target -- --include-ignored
 ```

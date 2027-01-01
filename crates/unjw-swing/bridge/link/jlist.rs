@@ -105,6 +105,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if key != "<clinit>" {
         nonnull(0, l, &mut c);
     }
+    if owner == jl::input::ACTIONS {
+        return super::list_ui::input::bind(l, class, m);
+    }
+    if jl::input::events::handles(owner, key) {
+        return super::list_ui::events::bind(l, class, m);
+    }
     if owner == jl::HANDLER {
         return super::list_ui::scroll(l, class, m, c);
     }
@@ -248,6 +254,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         LocalSet(next),
                     ]);
                     put!("selectionModel", &READ_SEL[2..], LocalGet(next));
+                    super::tooltip::register(l, class, &mut c)?;
                     c.extend([
                         LocalGet(0),
                         I32Const(1),
@@ -264,6 +271,103 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
             }
             "getUIClassID" => c.push(lit!("ListUI")),
+            "getToolTipText" => {
+                const MOUSE: &str = "java/awt/event/MouseEvent";
+                locals.extend([
+                    PAYLOAD,
+                    ValType::I32,
+                    PAYLOAD,
+                    PAYLOAD,
+                    PAYLOAD,
+                    PAYLOAD,
+                    PAYLOAD,
+                ]);
+                c.extend([
+                    Block(EMPTY),
+                    LocalGet(1),
+                    RefIsNull,
+                    BrIf(0),
+                    LocalGet(1),
+                    call!(MOUSE, "getPoint", "()Ljava/awt/Point;"),
+                    LocalSet(2),
+                    LocalGet(0),
+                    LocalGet(2),
+                    call!(WIDGET, "locationToIndex", GEOMETRY[0].1),
+                    LocalSet(3),
+                    LocalGet(0),
+                    call!(
+                        WIDGET,
+                        "getCellRenderer",
+                        "()Ljavax/swing/ListCellRenderer;"
+                    ),
+                    LocalTee(4),
+                    RefIsNull,
+                    BrIf(0),
+                    LocalGet(3),
+                    I32Const(-1),
+                    I32Eq,
+                    BrIf(0),
+                    LocalGet(0),
+                    LocalGet(3),
+                    LocalGet(3),
+                    call!(WIDGET, "getCellBounds", GEOMETRY[2].1),
+                    LocalTee(5),
+                    RefIsNull,
+                    BrIf(0),
+                    LocalGet(5),
+                    LocalGet(1),
+                    call!(MOUSE, "getX", "()I"),
+                    LocalGet(1),
+                    call!(MOUSE, "getY", "()I"),
+                    call!("java/awt/Rectangle", "contains", "(II)Z"),
+                    I32Eqz,
+                    BrIf(0),
+                    LocalGet(0),
+                    call!(WIDGET, "getSelectionModel", READ_SEL),
+                    LocalSet(6),
+                    LocalGet(4),
+                    LocalGet(0),
+                    LocalGet(0),
+                    call!(WIDGET, "getModel", READ_MODEL),
+                    LocalGet(3),
+                    call!(MODEL_API, "getElementAt", ELEMENT),
+                    LocalGet(3),
+                    LocalGet(6),
+                    LocalGet(3),
+                    call!(SEL, "isSelectedIndex", "(I)Z"),
+                    LocalGet(0),
+                    call!(AWT, "hasFocus", "()Z"),
+                    If(BlockType::Result(ValType::I32)),
+                    LocalGet(6),
+                    call!(SEL, "getLeadSelectionIndex", "()I"),
+                    LocalGet(3),
+                    I32Eq,
+                    Else,
+                    I32Const(0),
+                    End,
+                    call!(
+                        "javax/swing/ListCellRenderer",
+                        "getListCellRendererComponent",
+                        jl::RENDER
+                    ),
+                    LocalTee(7),
+                    RefTestNonNull(HeapType::Concrete(l.classes.load(COMPONENT)?)),
+                    I32Eqz,
+                    BrIf(0),
+                ]);
+                super::tooltip::renderer_tip(l, class, m, &mut c, [7, 1, 5, 8])?;
+                c.extend([
+                    LocalTee(8),
+                    RefIsNull,
+                    BrIf(0),
+                    LocalGet(8),
+                    Return,
+                    End,
+                    LocalGet(0),
+                    direct!(COMPONENT, "getToolTipText", "()Ljava/lang/String;"),
+                ]);
+            }
+
             "getUI" if d == READ_UI => field(
                 class,
                 slot(

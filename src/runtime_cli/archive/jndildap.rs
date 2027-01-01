@@ -73,48 +73,65 @@ fn trim(mut s: &str) -> &str {
     }
     s
 }
+// Rdn uses Character.digit(char, 16) on two UTF-16 units. A sign is
+// never a digit, and supplementary characters cannot form a nibble.
+fn nibble(ch: char) -> Option<u8> {
+    let unit = u16::try_from(u32::from(ch)).ok()?;
+    super::big_integer::digit(unit, 16).map(|value| value as u8)
+}
+
+fn hex_byte(high: u8, chars: &mut std::str::Chars<'_>) -> Result<u8, i32> {
+    Ok((high << 4) | chars.next().and_then(nibble).ok_or(2)?)
+}
+
 fn decode(s: &str) -> Result<Value, i32> {
     let s = trim(s);
     if let Some(hex) = s.strip_prefix('#') {
-        if !hex.is_ascii() || hex.len() % 2 != 0 {
-            return Err(2);
+        let mut chars = hex.chars();
+        let mut binary = Vec::with_capacity(hex.len() / 2);
+        while let Some(ch) = chars.next() {
+            binary.push(hex_byte(nibble(ch).ok_or(2)?, &mut chars)?);
         }
-        return Ok(Value::Binary(
-            (0..hex.len())
-                .step_by(2)
-                .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).map_err(|_| 2))
-                .collect::<Result<_, _>>()?,
-        ));
+        return Ok(Value::Binary(binary));
     }
     let s = s
         .strip_prefix('"')
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(s);
-    let mut out = vec![];
-    let mut bytes = s.bytes();
+    if !s.contains('\\') {
+        return Ok(Value::Text(
+            s.strip_suffix([' ', '\r']).unwrap_or(s).to_owned(),
+        ));
+    }
+    let mut out = Vec::with_capacity(s.len());
+    let mut chars = s.chars();
     let mut escaped_space = false;
-    while let Some(b) = bytes.next() {
+    while let Some(mut ch) = chars.next() {
         escaped_space = false;
-        if b != b'\\' {
-            out.push(b);
-            continue;
+        if ch == '\\' {
+            let Some(escaped) = chars.next() else {
+                out.push(b'\\');
+                break;
+            };
+            if let Some(high) = nibble(escaped) {
+                out.push(hex_byte(high, &mut chars)?);
+                continue;
+            }
+            // OpenJDK tests the next char, not a supplementary code point.
+            use unicode_general_category::GeneralCategory::*;
+            if escaped.len_utf16() == 1
+                && matches!(
+                    unicode_general_category::get_general_category(escaped),
+                    UppercaseLetter | LowercaseLetter | TitlecaseLetter | ModifierLetter
+                        | OtherLetter | DecimalNumber
+                )
+            {
+                return Err(2);
+            }
+            escaped_space = matches!(escaped, ' ' | '\r');
+            ch = escaped;
         }
-        let Some(c) = bytes.next() else {
-            out.push(b);
-            break;
-        };
-        if c.is_ascii_hexdigit() {
-            let d = bytes.next().ok_or(2)?;
-            out.push(
-                ((c as char).to_digit(16).ok_or(2)? * 16 + (d as char).to_digit(16).ok_or(2)?)
-                    as u8,
-            );
-        } else if c.is_ascii_alphanumeric() {
-            return Err(2);
-        } else {
-            escaped_space = matches!(c, b' ' | b'\r');
-            out.push(c)
-        }
+        out.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes());
     }
     if !escaped_space && (out.ends_with(b" ") || out.ends_with(b"\r")) {
         out.pop();

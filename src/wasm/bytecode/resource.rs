@@ -81,8 +81,12 @@ const LOADER_DOMAIN: u32 = 9;
 // Child layers share their module and package namespace with the loader.
 pub(super) const LOADER_MODULES: u32 = 10;
 
+// Snapshot of the virtual getName result for diagnostics. LOADER_NAME
+// remains the constructor argument returned by super.getName().
+const LOADER_DIAGNOSTIC_NAME: u32 = 11;
+
 #[cfg(feature = "native-access")]
-pub(super) const LOADER_NATIVE_ID: u32 = 11;
+pub(super) const LOADER_NATIVE_ID: u32 = 12;
 
 pub(super) const LOADER_FIELDS: &[ValType] = &[
     ValType::I32,
@@ -91,6 +95,7 @@ pub(super) const LOADER_FIELDS: &[ValType] = &[
     PAYLOAD,
     ValType::Ref(RefType::EXTERNREF),
     ValType::I32,
+    PAYLOAD,
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
@@ -791,7 +796,7 @@ impl LoaderMethod {
                         },
                     ]);
                 }
-                let parent = if parent {
+                let parent_value = if parent {
                     W::LocalGet(if name { 2 } else { 1 })
                 } else {
                     W::Call(system::getter(class, linker)?)
@@ -799,13 +804,43 @@ impl LoaderMethod {
                 code.extend([
                     W::LocalGet(0),
                     W::RefCastNonNull(heap),
-                    parent,
+                    parent_value,
                     W::StructSet {
                         struct_type_index: class,
                         field_index: LOADER_PARENT,
                     },
                 ]);
                 parallel::initialize(class, linker, &mut code);
+                if linker.classes.target_release() >= 9 {
+                    // ClassLoader.nameAndId tests the first result for null,
+                    // then quotes the second. Overrides can observe both calls.
+                    let getter = loader_method(linker, class, "getName", "()Ljava/lang/String;")?;
+                    let saved = 1 + u32::from(parent) + u32::from(name);
+                    locals.push(PAYLOAD);
+                    code.extend([
+                        W::LocalGet(0),
+                        W::Call(getter),
+                        W::RefIsNull,
+                        W::I32Eqz,
+                        W::If(BlockType::Empty),
+                        W::LocalGet(0),
+                        W::RefCastNonNull(heap),
+                        W::LocalGet(0),
+                        W::Call(getter),
+                        W::LocalTee(saved),
+                        W::RefIsNull,
+                        W::If(BlockType::Result(PAYLOAD)),
+                        W::Call(super::concat::word("null", linker)),
+                        W::Else,
+                        W::LocalGet(saved),
+                        W::End,
+                        W::StructSet {
+                            struct_type_index: class,
+                            field_index: LOADER_DIAGNOSTIC_NAME,
+                        },
+                        W::End,
+                    ]);
+                }
             }
             Self::LoadingLock => locals = parallel::lock(class, linker, &mut code)?,
             Self::RegisterParallel => {
@@ -1115,15 +1150,18 @@ impl LoaderMethod {
                 W::Call(linker.monitor(super::monitor::Operation::Holds)),
             ]),
             Self::ContextLoader => code.extend([W::LocalGet(0), W::RefCastNonNull(heap), field(0)]),
-            Self::SetContextLoader => code.extend([
-                W::LocalGet(0),
-                W::RefCastNonNull(heap),
-                W::LocalGet(1),
-                W::StructSet {
-                    struct_type_index: class,
-                    field_index: 0,
-                },
-            ]),
+            Self::SetContextLoader => {
+                linker.changes_context_loader = true;
+                code.extend([
+                    W::LocalGet(0),
+                    W::RefCastNonNull(heap),
+                    W::LocalGet(1),
+                    W::StructSet {
+                        struct_type_index: class,
+                        field_index: 0,
+                    },
+                ]);
+            }
         }
         code.push(W::End);
         Ok(Body::new(locals, code))

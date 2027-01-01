@@ -1,4 +1,6 @@
 use super::*;
+pub mod content;
+pub mod filter;
 pub const TAB_STOP: &str = "javax/swing/text/TabStop";
 pub const TAB_SET: &str = "javax/swing/text/TabSet";
 pub const TAB_ARRAY: &str = "[Ljavax/swing/text/TabStop;";
@@ -28,8 +30,6 @@ pub const AREA: &str = "javax/swing/JTextArea";
 pub const INPUT: &str = "javax/swing/JTextField";
 pub const PASSWORD: &str = "javax/swing/JPasswordField";
 pub const POSITION: &str = "javax/swing/text/Position";
-pub const MARK: &str = "javax/swing/text/UnjwPosition";
-pub const REV: &str = "javax/swing/text/UnjwRevision";
 pub const ELEMENT_CHANGE: &str = "javax/swing/event/DocumentEvent$ElementChange";
 pub const LINE_CHANGE: &str = "javax/swing/text/UnjwLineChange";
 pub const ELEMENT_ARRAY: &str = "[Ljavax/swing/text/Element;";
@@ -43,13 +43,15 @@ pub const CREATE_POS: &str = "(I)Ljavax/swing/text/Position;";
 pub const GET_ROOT: &str = "()Ljavax/swing/text/Element;";
 pub const GET_LINE: &str = "(I)Ljavax/swing/text/Element;";
 pub fn binding(name: &str) -> bool {
+    if content::binding(name) || filter::binding(name) {
+        return true;
+    }
     matches!(
         name,
         TAB_SET
             | TAB_STOP
             | BASE_DOC
             | LINE_CHANGE
-            | MARK
             | ABSTRACT_ELEMENT
             | BRANCH
             | LEAF
@@ -65,6 +67,15 @@ pub fn binding(name: &str) -> bool {
     )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    content::document::declare(f, name);
+    if content::binding(name) {
+        content::declare(f, name);
+        return true;
+    }
+    if filter::binding(name) {
+        filter::declare(f, name);
+        return true;
+    }
     let a = if matches!(
         name,
         DOC | ELEMENT_CHANGE
@@ -79,6 +90,11 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
     } else {
         PUBLIC | NATIVE
     };
+    if matches!(name, BASE_DOC | ABSTRACT_ELEMENT | BRANCH | LEAF) {
+        element_buffer::extend(f, name);
+        element_edit::extend(f, name);
+        element_attributes::declare(f, name);
+    }
     match name {
         TAB_SET | TAB_STOP => {
             use crate::text::style::TabStop;
@@ -130,6 +146,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         "javax/swing/text/AttributeSet" => {
+            f.declare_method(STATIC | NATIVE, "<clinit>", "()V");
+            for key in ["NameAttribute", "ResolveAttribute"] {
+                f.declare_field(PUBLIC | STATIC | FINAL, key, attributes::VALUE);
+            }
             for (key, desc) in [
                 ("getAttributeCount", "()I"),
                 ("isDefined", "(Ljava/lang/Object;)Z"),
@@ -188,6 +208,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             if name == EVENT_IMPL {
                 f.super_class = Some(undo::COMPOUND.into());
                 f.interfaces.push(DOC_EVENT.into());
+                f.declare_field(0, "savedRuns", ELEMENT_ARRAY);
                 f.declare_field(0, "change", "[C");
                 f.declare_field(0, "lines", OBJ);
                 for k in ["undo", "redo"] {
@@ -220,17 +241,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_method(a, key, desc);
             }
         }
-        REV => {
-            f.declare_field(0, "next", OBJ);
-            f.declare_field(0, "offset", "I");
-            f.declare_field(0, "delta", "I");
-        }
-        POSITION | MARK => {
-            if name == MARK {
-                f.interfaces.push(POSITION.into());
-                f.declare_field(0, "revision", OBJ);
-                f.declare_field(0, "offset", "I");
-            }
+        POSITION => {
             f.declare_method(a, "getOffset", "()I");
         }
         ELEMENT | ABSTRACT_ELEMENT | BRANCH | LEAF => {
@@ -284,6 +295,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_method(a, "getRootElements", "()[Ljavax/swing/text/Element;");
             }
             if name == BASE_DOC {
+                string_constant(f, PUBLIC, "ElementNameAttribute", "$ename");
+            }
+            if name == BASE_DOC {
                 f.access |= ABSTRACT;
                 f.interfaces
                     .extend([DOC.into(), "java/io/Serializable".into()]);
@@ -299,13 +313,14 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                     "fireUndoableEditUpdate",
                     undo::UNDO_CALLBACK,
                 );
-                f.declare_method(NATIVE, "unjwInsert", "(I[C)V");
-                f.declare_method(NATIVE, "unjwRemove", "(II)V");
-                f.declare_field(PRIVATE | TRANSIENT, "revision", OBJ);
+                f.declare_method(PUBLIC | NATIVE, "getAsynchronousLoadPriority", "()I");
+                f.declare_method(PUBLIC | NATIVE, "setAsynchronousLoadPriority", "(I)V");
+                f.declare_method(NATIVE, "unjwInsert", crate::api::styled::REINSERT);
+                f.declare_method(NATIVE, "unjwRemove", crate::api::styled::DELETE);
                 f.declare_field(PRIVATE | TRANSIENT, "root", OBJ);
                 f.declare_method(a, "getParagraphElement", GET_LINE);
                 f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
-                f.declare_field(PRIVATE, "properties", "Ljava/util/HashMap;");
+                document_roots::document(f);
                 f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
                 f.declare_method(
                     a,
@@ -317,6 +332,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                     "getListeners",
                     "(Ljava/lang/Class;)[Ljava/util/EventListener;",
                 );
+                filter::document(f);
                 f.declare_method(a, "replace", REPLACE);
                 for key in ["fireInsertUpdate", "fireRemoveUpdate", "fireChangedUpdate"] {
                     f.declare_method(PROTECTED | NATIVE, key, CALLBACK);
@@ -356,6 +372,8 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         PLAIN => {
+            f.declare_method(a, "insertString", INSERT_TEXT);
+            f.declare_method(FINAL | NATIVE, "filterNewlines", filter::NEWLINES);
             f.super_class = Some(BASE_DOC.into());
             f.declare_method(a, "<init>", "()V");
         }
@@ -400,6 +418,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         TEXT_COMPONENT => {
+            super::html_actions::component(f);
+            super::text_keys::component(f);
+            super::text_utilities::component(f);
+            super::highlighter::component(f);
             f.interfaces.push("javax/accessibility/Accessible".into());
             f.interfaces.push("javax/swing/Scrollable".into());
             for (key, desc) in [
@@ -418,8 +440,8 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.super_class = Some(component::COMPONENT.into());
             f.declare_field(PRIVATE, "document", "Ljavax/swing/text/Document;");
             f.declare_field(PRIVATE, "editable", "Z");
-            f.declare_field(PRIVATE, "dot", "I");
-            f.declare_field(PRIVATE, "mark", "I");
+            super::caret::component(f);
+            super::text_actions::component(f, name);
             f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
             for (key, desc) in [
                 ("setDocument", SET_DOC),
@@ -475,6 +497,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_method(a, "<init>", desc);
             }
             if name == INPUT {
+                super::text_actions::component(f, name);
                 super::component::declare_action(f);
                 f.declare_field(PRIVATE, "command", "Ljava/lang/String;");
                 f.declare_field(PRIVATE, "columnWidth", "I");

@@ -169,6 +169,7 @@ pub(super) struct Classes<R> {
     preview: bool,
     remap_servlet: bool,
     pub(super) jakarta_aliases: Option<JakartaAliases>,
+    el_provider_declared: Option<bool>,
     json_provider_declared: Option<bool>,
     rest_multipart_possible: Option<bool>,
     json_provider_possible: Option<bool>,
@@ -259,6 +260,7 @@ impl<R: Read + Seek> Classes<R> {
             preview,
             remap_servlet: false,
             jakarta_aliases: None,
+            el_provider_declared: None,
             json_provider_declared: None,
             provider_parents: None,
             rest_multipart_possible: None,
@@ -1349,6 +1351,7 @@ impl<R: Read + Seek> Classes<R> {
         } else {
             None
         };
+        self.el_provider_declared = None;
         self.json_provider_declared = None;
         self.provider_parents = None;
         self.rest_multipart_possible = None;
@@ -1450,12 +1453,10 @@ impl<R: Read + Seek> Classes<R> {
             })
     }
 
-    pub(super) fn declares_el_provider(&self) -> bool {
-        self.archive.named_modules().values().any(|module| {
-            module.provides.iter().any(|(service, _)| service == "jakarta/el/ExpressionFactory")
-        }) || self.archive.has_classpath_resource("META-INF/services/jakarta.el.ExpressionFactory")
-            || self.remap_servlet
-                && self.archive.has_classpath_resource("META-INF/services/javax.el.ExpressionFactory")
+    pub(super) fn declares_el_provider(&mut self) -> bool {
+        *self.el_provider_declared.get_or_insert_with(|| {
+            self.archive.declares_el_provider(self.remap_servlet)
+        })
     }
 
     pub(super) fn declares_json_provider(&mut self) -> bool {
@@ -2252,9 +2253,10 @@ impl<R: Read + Seek> Classes<R> {
             });
             self.defined_types.insert(self.count());
         }
-        // Swing siblings can have identical field layouts but distinct virtual methods.
+        // Swing interfaces with no native methods also need a nominal
+        // identity. Array type markers refer to the component class.
         #[cfg(feature = "swing")]
-        if linked.is_none() && archive.is_none() && file.swing_binding() {
+        if linked.is_none() && archive.is_none() && file.swing_declaration() {
             self.define_nominal_type_marker(&file.name);
         }
         let class = self.count();
@@ -2521,7 +2523,7 @@ impl<R: Read + Seek> Classes<R> {
                         array: None,
                     });
                 }
-                if self.shared_mirrors()
+                if (self.shared_mirrors() || cfg!(feature = "swing"))
                     && let Component::Reference(element) = component
                 {
                     // Reference arrays have uniform element storage. Include

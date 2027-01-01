@@ -25,6 +25,31 @@ pub(super) fn bind<R: Read + Seek>(
             c.extend([LocalGet(0), invoke!(TEXT_COMPONENT, "getDocument", GET_DOC)])
         };
     }
+    // The filter owns the whole replacement and may veto or change either
+    // half. Keep ordinary Document edits separate for caret adjustment.
+    macro_rules! filtered_replace {
+        ($doc:expr, $start:expr, $($length:expr),+) => {{
+            c.extend([
+                LocalGet($doc),
+                RefTestNonNull(HeapType::Concrete(l.classes.load(BASE_DOC)?)),
+                If(EMPTY),
+                LocalGet($doc),
+                invoke!(BASE_DOC, "getDocumentFilter", unjw_swing::api::text::filter::GET_FILTER),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet($doc),
+                $start,
+                $($length,)+
+                LocalGet(1),
+                RefNull(NULL_REF),
+                invoke!(BASE_DOC, "replace", REPLACE),
+                Return,
+                End,
+                End,
+            ]);
+        }};
+    }
     macro_rules! reject {
         () => {{
             c.push(If(EMPTY));
@@ -70,6 +95,17 @@ pub(super) fn bind<R: Read + Seek>(
                 cast(class),
                 I32Const(1),
                 store(class, editable),
+                LocalGet(0),
+                invoke!(TEXT_COMPONENT, "initCaret", "()V"),
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(TEXT_COMPONENT, "initHighlighter", "()V"),
+                        false,
+                    )?
+                    .0,
+                ),
             ]);
         }
         "<init>" => {
@@ -206,6 +242,12 @@ pub(super) fn bind<R: Read + Seek>(
             ]);
         }
         "setTabSize" => {
+            locals.push(ValType::I32);
+            c.extend([
+                LocalGet(0),
+                invoke!(AREA, "getTabSize", "()I"),
+                LocalSet(next),
+            ]);
             let tab = slot(l, class, m, AREA, "tabSize", "Ljava/lang/Integer;")?;
             c.extend([
                 LocalGet(0),
@@ -226,6 +268,13 @@ pub(super) fn bind<R: Read + Seek>(
                 "putProperty",
                 "(Ljava/lang/Object;Ljava/lang/Object;)V"
             ));
+            c.extend([
+                LocalGet(0),
+                literal(l, "tabSize"),
+                LocalGet(next),
+                LocalGet(1),
+                invoke!(AREA, "firePropertyChange", "(Ljava/lang/String;II)V"),
+            ]);
         }
         "getHorizontalVisibility" | "getScrollOffset" | "setScrollOffset" => {
             let index = slot(
@@ -291,7 +340,28 @@ pub(super) fn bind<R: Read + Seek>(
                     );
                     c.push(End);
                 }
+                if name == AREA {
+                    locals.push(ValType::I32);
+                    field(class, index, 0, &mut c);
+                    c.push(LocalSet(next));
+                }
                 c.extend([LocalGet(0), cast(class), LocalGet(1), store(class, index)]);
+                if name == AREA {
+                    c.extend([
+                        LocalGet(0),
+                        literal(
+                            l,
+                            if key == "setLineWrap" {
+                                "lineWrap"
+                            } else {
+                                "wrapStyleWord"
+                            },
+                        ),
+                        LocalGet(next),
+                        LocalGet(1),
+                        invoke!(AREA, "firePropertyChange", "(Ljava/lang/String;ZZ)V"),
+                    ]);
+                }
             }
         }
         "getUIClassID" => c.push(literal(
@@ -315,6 +385,9 @@ pub(super) fn bind<R: Read + Seek>(
                 field(class, index, 0, &mut c);
             } else {
                 nonnull(1, l, &mut c);
+                locals.push(PAYLOAD);
+                field(class, index, 0, &mut c);
+                c.push(LocalSet(next));
                 let area = l.classes.load(AREA)?;
                 let tab = slot(l, area, m, AREA, "tabSize", "Ljava/lang/Integer;")?;
                 c.extend([
@@ -364,10 +437,25 @@ pub(super) fn bind<R: Read + Seek>(
                     LocalGet(1),
                     store(class, index),
                 ]);
-                for prop in ["mark", "dot"] {
-                    let pos = slot(l, class, m, TEXT_COMPONENT, prop, "I")?;
-                    c.extend([LocalGet(0), cast(class), I32Const(0), store(class, pos)]);
-                }
+                c.extend([
+                    LocalGet(0),
+                    LocalGet(next),
+                    LocalGet(1),
+                    invoke!(
+                        TEXT_COMPONENT,
+                        "caretDocumentChanged",
+                        unjw_swing::api::caret::DOC_CHANGE
+                    ),
+                    LocalGet(0),
+                    literal(l, "document"),
+                    LocalGet(next),
+                    LocalGet(1),
+                    invoke!(
+                        TEXT_COMPONENT,
+                        "firePropertyChange",
+                        "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"
+                    ),
+                ]);
             }
         }
         "setEditable" | "isEditable" | "getRows" | "getColumns" | "setRows" | "setColumns" => {
@@ -384,7 +472,25 @@ pub(super) fn bind<R: Read + Seek>(
                     c.extend([LocalGet(1), I32Const(0), I32LtS]);
                     reject!();
                 }
+                if ty == "Z" {
+                    locals.push(ValType::I32);
+                    field(class, index, 0, &mut c);
+                    c.push(LocalSet(next));
+                }
                 c.extend([LocalGet(0), cast(class), LocalGet(1), store(class, index)]);
+                if ty == "Z" {
+                    c.extend([
+                        LocalGet(0),
+                        literal(l, "editable"),
+                        LocalGet(next),
+                        LocalGet(1),
+                        invoke!(
+                            TEXT_COMPONENT,
+                            "firePropertyChange",
+                            "(Ljava/lang/String;ZZ)V"
+                        ),
+                    ]);
+                }
             }
         }
         "setSelectionStart" | "setSelectionEnd" | "selectAll" => {
@@ -417,16 +523,20 @@ pub(super) fn bind<R: Read + Seek>(
                 "select" => CaretOperation::Select,
                 _ => CaretOperation::Read,
             };
-            let mark = slot(l, class, m, name, "mark", "I")?;
-            let dot = slot(l, class, m, name, "dot", "I")?;
+            use unjw_swing::api::caret::{API, GET};
             let start = next + 2;
             let end = next + 3;
             locals.extend([ValType::I32; 4]);
             c.push(I32Const(op as i32));
             doc!();
             c.push(invoke!(DOC, "getLength", "()I"));
-            field(class, mark, 0, &mut c);
-            field(class, dot, 0, &mut c);
+            for read in ["getMark", "getDot"] {
+                c.extend([
+                    LocalGet(0),
+                    invoke!(TEXT_COMPONENT, "getCaret", GET),
+                    Call(l.virtual_call(class, &method(API, read, "()I"), true)?.0),
+                ]);
+            }
             c.extend([
                 if matches!(op, CaretOperation::Read) {
                     I32Const(0)
@@ -447,15 +557,30 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalSet(next + 1),
                 LocalSet(next),
             ]);
-            for (index, local) in [(mark, next), (dot, next + 1)] {
-                c.extend([
-                    LocalGet(0),
-                    cast(class),
-                    LocalGet(local),
-                    store(class, index),
-                ]);
-            }
             match key {
+                "setCaretPosition" | "moveCaretPosition" => {
+                    let write = if key == "setCaretPosition" {
+                        "setDot"
+                    } else {
+                        "moveDot"
+                    };
+                    c.extend([
+                        LocalGet(0),
+                        invoke!(TEXT_COMPONENT, "getCaret", GET),
+                        LocalGet(1),
+                        Call(l.virtual_call(class, &method(API, write, "(I)V"), true)?.0),
+                    ]);
+                }
+                "select" => {
+                    c.extend([
+                        LocalGet(0),
+                        LocalGet(start),
+                        invoke!(TEXT_COMPONENT, "setCaretPosition", "(I)V"),
+                        LocalGet(0),
+                        LocalGet(end),
+                        invoke!(TEXT_COMPONENT, "moveCaretPosition", "(I)V"),
+                    ]);
+                }
                 "getSelectionStart" => c.push(LocalGet(start)),
                 "getSelectionEnd" => c.push(LocalGet(end)),
                 "getCaretPosition" => c.push(LocalGet(next + 1)),
@@ -479,7 +604,17 @@ pub(super) fn bind<R: Read + Seek>(
                     ]);
                 }
                 "replaceSelection" => {
+                    locals.push(PAYLOAD);
                     doc!();
+                    c.push(LocalSet(next + 4));
+                    filtered_replace!(
+                        next + 4,
+                        LocalGet(start),
+                        LocalGet(end),
+                        LocalGet(start),
+                        I32Sub
+                    );
+                    c.push(LocalGet(next + 4));
                     c.extend([
                         LocalGet(start),
                         LocalGet(end),
@@ -575,6 +710,7 @@ pub(super) fn bind<R: Read + Seek>(
                     I32Or,
                 ]);
                 reject!();
+                filtered_replace!(next, LocalGet(2), LocalGet(3), LocalGet(2), I32Sub);
                 c.extend([
                     LocalGet(next),
                     LocalGet(2),
@@ -587,6 +723,7 @@ pub(super) fn bind<R: Read + Seek>(
                     Drop,
                 ]);
             } else if key == "setText" {
+                filtered_replace!(next, I32Const(0), LocalGet(next + 1));
                 c.extend([
                     LocalGet(next),
                     I32Const(0),

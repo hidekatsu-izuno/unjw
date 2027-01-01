@@ -1303,7 +1303,7 @@ pub(in crate::wasm::bytecode) struct HeadlessEvents {
 
 #[cfg(feature = "swing")]
 impl HeadlessEvents {
-    pub(super) fn get<R: Read + Seek>(l: &mut Linker<R>) -> Result<Self> {
+    pub(in crate::wasm::bytecode) fn get<R: Read + Seek>(l: &mut Linker<R>) -> Result<Self> {
         if let Some(events) = l.headless_events {
             return Ok(events);
         }

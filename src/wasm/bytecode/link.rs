@@ -804,6 +804,8 @@ pub(super) struct Linker<R> {
     pub(super) stream_ranges: HashMap<Vec<u16>, [i32; 3]>,
     pub(super) web_payload: Option<i64>,
     service_catalogue: Option<services::Catalogue>,
+    el_fallback: Option<(u32, u32)>,
+    pub(super) changes_context_loader: bool,
     trace_layout: Option<stack_trace::CaptureLayout>,
     monitor_snapshots: bool,
     synchronizer_tracking: Option<u32>,
@@ -1062,6 +1064,8 @@ impl<R: Read + Seek> Linker<R> {
             stream_ranges: HashMap::new(),
             web_payload: None,
             service_catalogue: None,
+            el_fallback: None,
+            changes_context_loader: false,
             trace_layout: None,
             monitor_snapshots: false,
             synchronizer_tracking: None,
@@ -1988,6 +1992,19 @@ impl<R: Read + Seek> Linker<R> {
 
     pub(super) fn shared_providers(&mut self, index: u8) -> u32 {
         self.request(Task::SharedProviders(index))
+    }
+
+    pub(super) fn el_fallback_type(&mut self, service: u32) -> u32 {
+        let builtin = Builtin::Servlet(super::servlet::Class::ElFactoryImpl);
+        if self.servlet.is_none()
+            || self.classes.separate_application_loader()
+            || !self.classes.declares_el_provider()
+        {
+            return self.builtin_instance(builtin);
+        }
+        let ty = self.classes.load_builtin(builtin);
+        self.el_fallback = Some((service, ty));
+        ty
     }
 
     pub fn service_helper(&mut self, helper: services::Helper) -> u32 {
@@ -7651,6 +7668,22 @@ impl<R: Read + Seek> Linker<R> {
     }
 
     pub(super) fn invoke_bean_property(&mut self, from: u32, write: bool) -> Result<u32> {
+        self.invoke_bean_property_on(from, write, None)
+    }
+
+    // A typed property protocol can only invoke instance accessors on its
+    // receiver type. Widen to all allocated beans if protocols overlap.
+    pub(super) fn invoke_bean_property_on(
+        &mut self,
+        from: u32,
+        write: bool,
+        receiver: Option<u32>,
+    ) -> Result<u32> {
+        if self.reflection.bean_arities == 0 {
+            self.reflection.bean_receiver = receiver;
+        } else if self.reflection.bean_receiver != receiver {
+            self.reflection.bean_receiver = None;
+        }
         self.reflection.bean_arities |= if write { 2 } else { 1 };
         self.scoped_invoke(from)
     }
@@ -15434,7 +15467,7 @@ fn emit_with_archive<R: Read + Seek>(
                         W::I32Const(i32::from(scope)),
                         W::RefNull(NULL_REF),
                         parent,
-                        name,
+                        name.clone(),
                         W::RefNull(wasm_encoder::RefType::EXTERNREF.heap_type),
                         W::I32Const(1),
                         W::RefNull(NULL_REF),
@@ -15442,6 +15475,7 @@ fn emit_with_archive<R: Read + Seek>(
                         W::RefNull(NULL_REF),
                         W::RefNull(NULL_REF),
                         W::RefNull(NULL_REF), // child module registry
+                        name, // diagnostic name of the built-in loader
                         #[cfg(feature = "native-access")]
                         W::I32Const(0), // lazy JNI namespace
                     ];
@@ -17366,6 +17400,17 @@ fn emit_with_archive<R: Read + Seek>(
             }
         }
         let allocated = linker.allocated.len();
+        // An ordinary WAR starts with the system loader (null also resolves
+        // to SYSTEM). With a known first provider, discovery returns it or
+        // throws before the builtin fallback. Recheck on every pass because
+        // even an indirectly linked setter can hide that provider later.
+        if let Some((service, ty)) = linker.el_fallback
+            && (linker.changes_context_loader
+                || !linker.service_catalogue.as_ref().is_some_and(|c| c.system_constructor(service)))
+        {
+            linker.allocated.insert(ty);
+            linker.el_fallback = None;
+        }
         linker.expand_virtual_calls(&deferred)?;
         linker.expand_mirrors();
         linker.expand_serialization();

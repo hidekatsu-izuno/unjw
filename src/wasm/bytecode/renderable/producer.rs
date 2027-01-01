@@ -39,10 +39,16 @@ pub(super) fn emit<Rd: Read + Seek>(
             }
         }
         "startProduction" => {
+            // The overload with inheritThreadLocals was introduced in Java 9.
+            let explicit_inheritance = l.classes.target_release() >= 9;
             let (thread, init) = collections::constructor(
                 class,
                 Builtin::Thread,
-                "(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;JZ)V",
+                if explicit_inheritance {
+                    "(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;JZ)V"
+                } else {
+                    "(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;J)V"
+                },
                 l,
             )?;
             c.extend([
@@ -55,7 +61,11 @@ pub(super) fn emit<Rd: Read + Seek>(
                 W::LocalGet(0),
                 W::Call(concat::word("RenderableImageProducer Thread", l)),
                 W::I64Const(0),
-                W::I32Const(0),
+            ]);
+            if explicit_inheritance {
+                c.push(W::I32Const(0));
+            }
+            c.extend([
                 W::Call(init),
                 W::LocalGet(2),
                 call(Builtin::Thread, "start", "()V", l)?,

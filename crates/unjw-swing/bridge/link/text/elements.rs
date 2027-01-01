@@ -1,9 +1,9 @@
-//! A document holds only the latest revision. Older revisions point forward,
-//! so the guest GC can reclaim them when no outstanding Position needs them.
+//! Maintain line and paragraph structure while the document's Content
+//! implementation tracks the positions of individual leaves.
 use super::*;
 const CHILDREN: &str = "[Ljava/lang/Object;";
 
-/// Capture replaced leaves before advancing revision-dependent positions.
+/// Capture the leaves replaced by this edit.
 /// Publish the new text and line map together before invoking any listeners.
 pub(super) fn edited<R: Read + Seek>(
     l: &mut Linker<R>,
@@ -14,7 +14,7 @@ pub(super) fn edited<R: Read + Seek>(
     locals: &mut Vec<ValType>,
     c: &mut Vec<Op>,
 ) -> Result<u32> {
-    let root = tmp + 5;
+    let root = tmp + locals.len() as u32;
     let new_bounds = root + 1;
     let new_children = root + 2;
     let index = root + 3;
@@ -23,7 +23,6 @@ pub(super) fn edited<R: Read + Seek>(
     let change = root + 6;
     let cursor = root + 7;
     let snapshot = root + 8;
-    let old_revision = root + 9;
     locals.extend([
         PAYLOAD,
         PAYLOAD,
@@ -33,7 +32,6 @@ pub(super) fn edited<R: Read + Seek>(
         ValType::I32,
         PAYLOAD,
         ValType::I32,
-        PAYLOAD,
         PAYLOAD,
     ]);
     let branch = l.classes.load(BRANCH)?;
@@ -173,43 +171,6 @@ pub(super) fn edited<R: Read + Seek>(
         LocalGet(tmp),
         store(class, units),
     ]);
-    let rev = l.allocate(class, REV)?;
-    let current = slot(l, class, m, BASE_DOC, "revision", OBJ)?;
-    let offset = slot(l, class, m, REV, "offset", "I")?;
-    let delta = slot(l, class, m, REV, "delta", "I")?;
-    let next = slot(l, class, m, REV, "next", OBJ)?;
-    field(class, current, 0, c);
-    c.extend([
-        LocalTee(old_revision),
-        RefIsNull,
-        I32Eqz,
-        If(EMPTY),
-        LocalGet(old_revision),
-        cast(rev),
-        LocalGet(1),
-        store(rev, offset),
-        LocalGet(old_revision),
-        cast(rev),
-    ]);
-    if insert {
-        c.push(LocalGet(tmp + 1));
-    } else {
-        c.extend([I32Const(0), LocalGet(tmp + 1), I32Sub]);
-    }
-    c.extend([
-        store(rev, delta),
-        LocalGet(old_revision),
-        cast(rev),
-        l.new_object(rev),
-        LocalTee(tmp + 2),
-        store(rev, next),
-        LocalGet(0),
-        cast(class),
-        LocalGet(tmp + 2),
-        store(class, current),
-        End,
-    ]);
-
     c.extend([
         LocalGet(root),
         RefIsNull,
@@ -270,77 +231,6 @@ pub(super) fn bind<R: Read + Seek>(
                 ]);
             }
             c.push(call!(BASE_DOC, "createPosition", CREATE_POS));
-        }
-        (BASE_DOC, "createPosition") => {
-            let current = slot(l, class, m, BASE_DOC, "revision", OBJ)?;
-            let rev = l.allocate(class, REV)?;
-            let mark = l.allocate(class, MARK)?;
-            let at = slot(l, class, m, MARK, "revision", OBJ)?;
-            let offset = slot(l, class, m, MARK, "offset", "I")?;
-            locals.push(PAYLOAD);
-            field(class, current, 0, &mut c);
-            c.extend([
-                RefIsNull,
-                If(EMPTY),
-                LocalGet(0),
-                cast(class),
-                l.new_object(rev),
-                store(class, current),
-                End,
-                l.new_object(mark),
-                LocalTee(2),
-                cast(mark),
-            ]);
-            field(class, current, 0, &mut c);
-            c.extend([
-                store(mark, at),
-                LocalGet(2),
-                cast(mark),
-                LocalGet(1),
-                I32Const(0),
-                I32LtS,
-                If(BlockType::Result(ValType::I32)),
-                I32Const(0),
-                Else,
-                LocalGet(1),
-                End,
-                store(mark, offset),
-                LocalGet(2),
-            ]);
-        }
-        (MARK, "getOffset") => {
-            let rev = l.classes.load(REV)?;
-            let at = slot(l, class, m, MARK, "revision", OBJ)?;
-            let offset = slot(l, class, m, MARK, "offset", "I")?;
-            let next = slot(l, class, m, REV, "next", OBJ)?;
-            locals.extend([PAYLOAD, PAYLOAD, ValType::I32]);
-            field(class, offset, 0, &mut c);
-            c.push(LocalSet(3));
-            field(class, at, 0, &mut c);
-            c.extend([LocalSet(1), Block(EMPTY), Loop(EMPTY)]);
-            field(rev, next, 1, &mut c);
-            c.extend([LocalTee(2), RefIsNull, BrIf(1), LocalGet(3)]);
-            for prop in ["offset", "delta"] {
-                field(rev, slot(l, class, m, REV, prop, "I")?, 1, &mut c);
-            }
-            c.extend([
-                Call(l.import(Import::SwingPosition)),
-                LocalSet(3),
-                LocalGet(2),
-                LocalSet(1),
-                Br(0),
-                End,
-                End,
-                LocalGet(0),
-                cast(class),
-                LocalGet(1),
-                store(class, at),
-                LocalGet(0),
-                cast(class),
-                LocalGet(3),
-                store(class, offset),
-                LocalGet(3),
-            ]);
         }
         (BASE_DOC, "getParagraphElement") => {
             locals.push(PAYLOAD);
@@ -428,7 +318,7 @@ pub(super) fn bind<R: Read + Seek>(
             if name == LEAF { "content" } else { "paragraph" },
         )),
         (LEAF, "getElement") => c.push(RefNull(NULL_REF)),
-        (LEAF, "getElementCount") | (BRANCH, "getStartOffset") => c.push(I32Const(0)),
+        (LEAF, "getElementCount") => c.push(I32Const(0)),
         (LEAF, "getElementIndex") => c.push(I32Const(-1)),
         (LEAF, "getStartOffset" | "getEndOffset") => {
             let prop = if key == "getStartOffset" {
@@ -446,9 +336,16 @@ pub(super) fn bind<R: Read + Seek>(
             let ints = l.classes.load("[I")?;
             let objects = l.classes.load(CHILDREN)?;
             match key {
-                "getEndOffset" => {
-                    field(class, owner, 0, &mut c);
-                    c.extend([call!(DOC, "getLength", "()I"), I32Const(1), I32Add]);
+                "getStartOffset" | "getEndOffset" => {
+                    field(class, bounds, 0, &mut c);
+                    c.push(cast(ints));
+                    if key == "getEndOffset" {
+                        field(class, children, 0, &mut c);
+                        c.extend([cast(objects), ArrayLen]);
+                    } else {
+                        c.push(I32Const(0));
+                    }
+                    c.push(ArrayGet(ints));
                 }
                 "getElementCount" => {
                     field(class, children, 0, &mut c);

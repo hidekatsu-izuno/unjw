@@ -47,17 +47,17 @@ impl ProgressMonitor {
         if self.visible {
             return ProgressUpdate::Update;
         }
-        if elapsed >= self.millis_to_decide_to_popup {
-            let predicted = if value > self.minimum {
-                (i64::from(elapsed) * i64::from(self.maximum.wrapping_sub(self.minimum))
-                    / i64::from(value.wrapping_sub(self.minimum))) as i32
-            } else {
-                self.millis_to_popup
-            };
-            if predicted >= self.millis_to_popup {
-                self.visible = true;
-                return ProgressUpdate::Show;
-            }
+        if popup(
+            value,
+            elapsed,
+            self.minimum,
+            self.maximum,
+            self.millis_to_decide_to_popup,
+            self.millis_to_popup,
+        ) != 0
+        {
+            self.visible = true;
+            return ProgressUpdate::Show;
         }
         ProgressUpdate::Hidden
     }
@@ -119,4 +119,27 @@ impl<R: Seek> Seek for ProgressMonitorInputStream<R> {
         self.monitor.set_progress(self.nread as i32);
         Ok(self.nread)
     }
+}
+
+/// Java evaluates the two subtractions as int before widening to long.
+pub fn popup(value: i32, elapsed: i32, min: i32, max: i32, decide: i32, delay: i32) -> i32 {
+    if value >= max || elapsed < decide {
+        return 0;
+    }
+    let predicted = if value > min {
+        (i64::from(elapsed) * i64::from(max.wrapping_sub(min)) / i64::from(value.wrapping_sub(min)))
+            as i32
+    } else {
+        delay
+    };
+    i32::from(predicted >= delay)
+}
+
+#[test]
+fn popup_uses_total_duration_and_waits_for_the_decision_threshold() {
+    assert_eq!(popup(20, 499, 10, 110, 500, 2000), 0);
+    assert_eq!(popup(35, 500, 10, 110, 500, 2000), 1);
+    assert_eq!(popup(36, 500, 10, 110, 500, 2000), 0);
+    assert_eq!(popup(10, 500, 10, 110, 500, 2000), 1);
+    assert_eq!(popup(110, 500, 10, 110, 500, 0), 0);
 }

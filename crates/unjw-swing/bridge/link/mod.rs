@@ -27,11 +27,15 @@ mod maps;
 mod root;
 use unjw_swing::api::button::*;
 use unjw_swing::api::component::ABSTRACT_BUTTON;
+mod attributes;
+mod caret;
 mod cell_editor;
 mod colorchooser;
 mod column;
 mod combo;
 mod constraints;
+mod element_attributes;
+mod element_cursor;
 mod events;
 mod filechooser;
 mod filter;
@@ -40,17 +44,21 @@ mod frame;
 mod geometry;
 mod group_layout;
 mod hierarchy;
+mod highlighter;
 mod icon;
 mod jlist;
 mod laf;
+mod layer;
 mod list;
 mod list_access;
 mod list_ui;
 mod menu;
 mod menu_access;
 mod menu_item;
+mod option_pane;
 mod path;
 mod popup_menu;
+mod progress;
 mod properties;
 mod range_controls;
 mod renderer;
@@ -65,15 +73,68 @@ mod split;
 mod spring;
 mod spring_layout;
 mod style;
+mod style_io;
+mod style_context;
+mod styled;
 mod submenu;
 mod tab_access;
 mod tabbed;
+mod table_component;
+mod table_edit;
+mod table_header;
+mod table_keys;
+mod table_layout;
+mod table_renderers;
+mod table_sort;
+mod table_ui;
 mod text;
 mod text_access;
+mod timer;
+mod element_spec;
+mod editor_kit;
+mod text_views;
+mod text_actions;
+mod styled_actions;
+mod hyperlink;
+mod rtf;
+mod html;
+mod css;
+mod html_parser;
+mod html_edit;
+mod html_kit;
+mod html_structure;
+mod html_iterator;
+mod html_writer;
+mod html_lookup;
+mod html_event;
+mod html_views;
+mod layout_queue;
+mod focus;
+mod text_table;
+mod dtd;
+mod text_utilities;
+mod raw_parser;
+mod html_actions;
+mod element_edit;
+mod html_reader;
+mod text_keys;
+mod tree_cache;
+mod element_buffer;
+mod document_roots;
+mod table_access;
+mod button_ui;
+mod tip_ui;
 mod toolbar;
+mod tooltip;
+mod transfer;
 mod tree_selection;
+mod tree_ui;
+mod tree_widget;
+mod view_array;
 mod viewport;
 mod views;
+mod worker;
+
 use unjw_swing::api::undo::*;
 mod tree_events;
 use unjw_swing::api::path::{PATH, TREE_ARRAY, TREE_EVENT, TREE_HELPER, TREE_LISTENER};
@@ -162,6 +223,203 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         if unjw_swing::api::editor::binding(&m.class) {
             return cell_editor::bind(l, class, m);
+        }
+        if unjw_swing::api::tree_widget::binding(&m.class) {
+            return tree_widget::bind(l, class, m);
+        }
+        if unjw_swing::api::table_keys::handles(&m.class, &m.name) {
+            return table_keys::bind(l, class, m);
+        }
+        if unjw_swing::api::timer::binding(&m.class) {
+            return timer::bind(l, class, m);
+        }
+        if unjw_swing::api::option_pane::binding(&m.class) {
+            return option_pane::bind(l, class, m);
+        }
+        if unjw_swing::api::progress::binding(&m.class) {
+            return progress::bind(l, class, m);
+        }
+        if unjw_swing::api::layout_queue::binding(&m.class) {
+            return layout_queue::bind(l, class, m);
+        }
+        if unjw_swing::api::focus::binding(&m.class) {
+            return focus::bind(l, class, m);
+        }
+        if unjw_swing::api::text_table::binding(&m.class) {
+            return text_table::bind(l, class, m);
+        }
+        if unjw_swing::api::async_box::binding(&m.class) || unjw_swing::api::zone::binding(&m.class) {
+            return text_views::bind(l, class, m);
+        }
+        if unjw_swing::api::dtd::binding(&m.class) {
+            return dtd::bind(l, class, m);
+        }
+        if unjw_swing::api::text_utilities::binding(&m.class, &m.name) {
+            return text_utilities::bind(l, class, m);
+        }
+        if unjw_swing::api::raw_parser::binding(&m.class) {
+            return raw_parser::bind(l, class, m);
+        }
+        if unjw_swing::api::tree_cache::binding(&m.class) {
+            return tree_cache::bind(l, class, m);
+        }
+        if unjw_swing::api::worker::binding(&m.class) {
+            return worker::bind(l, class, m);
+        }
+        if unjw_swing::api::attributes::binding(&m.class) {
+            return attributes::bind(l, class, m);
+        }
+        if unjw_swing::api::layer::binding(&m.class) {
+            return layer::bind(l, class, m);
+        }
+        if unjw_swing::api::style_io::handles(&m.class, &m.name) {
+            return style_io::bind(l, class, m);
+        }
+        if unjw_swing::api::style_context::binding(&m.class) {
+            return style_context::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::element_cursor::ITER {
+            return element_cursor::bind(l, class, m);
+        }
+        if unjw_swing::api::html_structure::handles(&m.class, &m.name) {
+            return html_structure::bind(l, class, m);
+        }
+        if unjw_swing::api::html_iterator::handles(&m.class, &m.name) {
+            return html_iterator::bind(l, class, m);
+        }
+        if unjw_swing::api::html_writer::binding(&m.class) {
+            return html_writer::bind(l, class, m);
+        }
+        if unjw_swing::api::html_lookup::handles(&m.class, &m.name) {
+            return html_lookup::bind(l, class, m);
+        }
+        if unjw_swing::api::element_attributes::handles(&m.class, &m.name) {
+            return element_attributes::bind(l, class, m);
+        }
+        if unjw_swing::api::element_buffer::handles(&m.class, &m.name) {
+            return element_buffer::bind(l, class, m);
+        }
+        if unjw_swing::api::styled::binding(&m.class) {
+            return styled::bind(l, class, m);
+        }
+        if unjw_swing::api::caret::binding(&m.class)
+            || (m.class == unjw_swing::api::text::TEXT_COMPONENT
+                && unjw_swing::api::caret::component_method(&m.name))
+        {
+            return caret::bind(l, class, m);
+        }
+        if unjw_swing::api::highlighter::handles(&m.class, &m.name) {
+            return highlighter::bind(l, class, m);
+        }
+        if unjw_swing::api::element_spec::binding(&m.class) {
+            return element_spec::bind(l, class, m);
+        }
+        if unjw_swing::api::hyperlink::handles(&m.class, &m.name) {
+            return hyperlink::bind(l,class,m);
+        }
+        if unjw_swing::api::editor_kit::binding(&m.class) {
+            return editor_kit::bind(l, class, m);
+        }
+        if unjw_swing::api::text_views::binding(&m.class) {
+            return text_views::bind(l, class, m);
+        }
+        if unjw_swing::api::text_actions::handles(&m.class,&m.name) {
+            return text_actions::bind(l, class, m);
+        }
+        if unjw_swing::api::styled_actions::binding(&m.class) {
+            return styled_actions::bind(l, class, m);
+        }
+        if unjw_swing::api::rtf::binding(&m.class) {
+            return rtf::bind(l, class, m);
+        }
+        if unjw_swing::api::html::binding(&m.class) {
+            return html::bind(l, class, m);
+        }
+        if unjw_swing::api::css::binding(&m.class) {
+            return css::bind(l, class, m);
+        }
+        if unjw_swing::api::html_parser::binding(&m.class) {
+            return html_parser::bind(l, class, m);
+        }
+        if unjw_swing::api::html_event::handles(&m.class, &m.name) {
+            return html_event::bind(l, class, m);
+        }
+        if unjw_swing::api::html_views::binding(&m.class) {
+            return html_views::bind(l, class, m);
+        }
+        if unjw_swing::api::html_actions::handles(&m.class, &m.name) {
+            return html_actions::bind(l, class, m);
+        }
+        if unjw_swing::api::document_roots::handles(&m.class, &m.name) {
+            return document_roots::bind(l, class, m);
+        }
+        if unjw_swing::api::table_access::handles(&m.class, &m.name) {
+            return table_access::bind(l, class, m);
+        }
+        if unjw_swing::api::button_ui::handles(&m.class, &m.name) {
+            return button_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::element_edit::handles(&m.class, &m.name) {
+            return element_edit::bind(l, class, m);
+        }
+        if unjw_swing::api::html_reader::handles(&m.class, &m.name) {
+            return html_reader::bind(l, class, m);
+        }
+        if unjw_swing::api::text_keys::handles(&m.class, &m.name) {
+            return text_keys::bind(l, class, m);
+        }
+        if unjw_swing::api::html_edit::handles(&m.class, &m.name) {
+            return html_edit::bind(l, class, m);
+        }
+        if unjw_swing::api::html_kit::binding(&m.class) {
+            return html_kit::bind(l, class, m);
+        }
+        if unjw_swing::api::tip_ui::binding(&m.class) {
+            return tip_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::tooltip::binding(&m.class) {
+            return tooltip::bind(l, class, m);
+        }
+        if unjw_swing::api::transfer::handles(&m.class, &m.name) {
+            return transfer::bind(l, class, m);
+        }
+        if unjw_swing::api::table_component::handles(&m.class, &m.name) {
+            return table_component::bind(l, class, m);
+        }
+        if unjw_swing::api::table_ui::binding(&m.class)
+            || (m.class == unjw_swing::api::views::TABLE
+                && unjw_swing::api::table_ui::table_method(&m.name))
+        {
+            return table_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::tree_ui::binding(&m.class) {
+            return tree_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::table_header::binding(&m.class)
+            || (m.class == unjw_swing::api::views::TABLE
+                && unjw_swing::api::table_header::table_method(&m.name))
+        {
+            return table_header::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::views::TABLE {
+            if unjw_swing::api::table_sort::handles(&m.name) {
+                return table_sort::bind(l, class, m);
+            }
+            if unjw_swing::api::table_layout::handles(&m.name) {
+                return table_layout::bind(l, class, m);
+            }
+        }
+        if unjw_swing::api::table_renderers::handles(&m.class, &m.name) {
+            return table_renderers::bind(l, class, m);
+        }
+        if unjw_swing::api::table_edit::nested(&m.class)
+            || (m.class == unjw_swing::api::views::TABLE
+                && unjw_swing::api::table_edit::handles(&m.name))
+        {
+            return table_edit::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::views::ARRAY_MODEL {
+            return view_array::bind(l, class, m);
         }
         if unjw_swing::api::views::binding(&m.class) {
             return views::bind(l, class, m);
@@ -900,7 +1158,7 @@ fn listeners<R: Read + Seek>(
         ]);
     }
     let head = slot(l, class, m, &m.class, head_name, "Ljava/lang/Object;")?;
-    let helper = if m.class == BASE_DOC {
+    let helper = if m.class == BASE_DOC || m.class == unjw_swing::api::style_context::NAMED {
         DOC_NODE
     } else if m.class == tree::TREE {
         TREE_HELPER

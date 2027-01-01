@@ -1033,3 +1033,4 @@ pub(crate) fn visible_html(doc: &HTMLDocument) -> (Vec<u16>, Vec<usize>) {
     }
     (units, offsets)
 }
+pub mod stream;

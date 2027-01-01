@@ -830,6 +830,7 @@ pub(super) struct Registry {
     pub provider_construct: bool,
     pub bean_readers: bool,
     pub bean_arities: u8,
+    pub bean_receiver: Option<u32>,
     pub custom_bean_accessors: bool,
     pub record_methods: bool,
     pub record_accessors: bool,
@@ -893,6 +894,7 @@ struct AdapterScan {
     invoke_callers: usize,
     reader_owners: Option<usize>,
     bean_arities: u8,
+    bean_receiver: Option<(u32, usize)>,
     custom_bean_accessors: bool,
     bean_readers: bool,
     model_operations: bool,
@@ -1613,6 +1615,9 @@ impl Registry {
             let reader_owners = readers
                 .as_ref()
                 .map(|rows| rows.iter().filter(|r| !r.is_empty()).count());
+            let bean_receiver = self.bean_receiver.and_then(|base| {
+                readers.as_ref().map(|rows| (base, rows[base as usize].len()))
+            });
             // RecordELResolver asks for a public no-arg method on a Record.
             // Other reflection users share the same registry. Their interfaces
             // can supply defaults only if a record implements them. Runtime
@@ -1638,6 +1643,7 @@ impl Registry {
                 && self.adapter_scan.invoke_callers == invoke_callers.len()
                 && self.adapter_scan.reader_owners == reader_owners
                 && self.adapter_scan.bean_arities == self.bean_arities
+                && self.adapter_scan.bean_receiver == bean_receiver
                 && self.adapter_scan.custom_bean_accessors == self.custom_bean_accessors
                 && self.adapter_scan.bean_readers == self.bean_readers
                 && self.adapter_scan.public_static_methods == self.public_static_methods
@@ -1720,6 +1726,12 @@ impl Registry {
                                     && member.params.len() <= 1
                                     && self.bean_arities & (1 << member.params.len()) != 0
                                     && member.access & PUBLIC != 0
+                                    && (member.access & crate::java::classfile::STATIC != 0
+                                        || self.bean_receiver.is_none_or(|base| {
+                                            rows[member.owner as usize].iter().any(|&ty| {
+                                                linker.classes.is_subclass(ty, base)
+                                            })
+                                        }))
                                     && if self.custom_bean_accessors {
                                         allocated || member.access & crate::java::classfile::STATIC != 0
                                     } else {
@@ -1814,6 +1826,7 @@ impl Registry {
                 invoke_callers: invoke_callers.len(),
                 reader_owners,
                 bean_arities: self.bean_arities,
+                bean_receiver,
                 custom_bean_accessors: self.custom_bean_accessors,
                 bean_readers: self.bean_readers,
                 model_operations: self.model_operations,

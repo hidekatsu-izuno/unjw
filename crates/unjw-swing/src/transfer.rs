@@ -1,6 +1,8 @@
 //! Data flavor selection, drag actions and property transfer. Clipboard
 //! access and property access are supplied by the embedding runtime.
 use crate::panes::Point;
+pub mod basic;
+mod rows;
 pub const NONE: i32 = 0;
 pub const COPY: i32 = 1;
 pub const MOVE: i32 = 2;
@@ -120,6 +122,9 @@ impl TransferHandler {
             NONE
         }
     }
+    pub fn allows_clipboard(action: i32, supported: i32) -> bool {
+        matches!(action, COPY | MOVE) && supported & action != 0
+    }
     pub fn export_to_clipboard<T>(
         action: i32,
         supported: i32,
@@ -127,7 +132,7 @@ impl TransferHandler {
         mut write: impl FnMut(&T) -> Result<(), TransferError>,
         done: impl FnOnce(Option<&T>, i32),
     ) -> Result<(), TransferError> {
-        if matches!(action, COPY | MOVE) && supported & action != 0 {
+        if Self::allows_clipboard(action, supported) {
             if let Some(data) = create() {
                 let result = write(&data);
                 done(Some(&data), if result.is_ok() { action } else { NONE });

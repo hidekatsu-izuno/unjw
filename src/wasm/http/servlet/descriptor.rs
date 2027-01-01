@@ -686,7 +686,7 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
     )
     .map_err(|error| invalid(format!("reading web resources: {error:#}")))?;
     let tomcat = tomcat::read(&web, &mut settings.context_params)?;
-    pages::translate(archive, &libraries, &mut settings, &mut web, &mut generated)
+    pages::translate(archive, &libraries, &mut settings, &mut web, &mut generated, remap)
         .map_err(|error| invalid(format!("translating JSP: {error:#}")))?;
     archive
         .add_generated_classes("unjw-generated-pages.jar", generated)

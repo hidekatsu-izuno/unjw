@@ -1,4 +1,5 @@
 //! Swing root panes, internal frame state, and desktop ordering.
+pub mod frames;
 use crate::{
     EventListenerList, Rectangle,
     border::Insets,

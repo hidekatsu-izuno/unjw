@@ -608,8 +608,7 @@ pub(super) fn bind<R: Read + Seek>(
                 c.extend([
                     LocalGet(0),
                     RefTestNonNull(HeapType::Concrete(
-                        l.classes
-                            .load(unjw_swing::api::menu::SUBMENU)?,
+                        l.classes.load(unjw_swing::api::menu::SUBMENU)?,
                     )),
                     I32Eqz,
                     If(EMPTY),
@@ -727,9 +726,7 @@ pub(super) fn bind<R: Read + Seek>(
                     }
                     c.push(Call(l.import(Import::SwingSetUI)));
                     if owner == ABSTRACT_BUTTON {
-                        let resource = l
-                            .classes
-                            .load(unjw_swing::api::resources::RESOURCE)?;
+                        let resource = l.classes.load(unjw_swing::api::resources::RESOURCE)?;
                         for key in ["DisabledIcon", "DisabledSelectedIcon"] {
                             field(
                                 class,
@@ -803,11 +800,115 @@ pub(super) fn bind<R: Read + Seek>(
             }
             "isValidateRoot" | "isManagingFocus" | "isPaintingOrigin" => c.push(I32Const(0)),
             "isOptimizedDrawingEnabled" => c.push(I32Const(1)),
+            "setComponent" | "setTipText" if owner == TIP => {
+                let (field_name, ty, property) = if key == "setTipText" {
+                    ("TipText", TEXT, "tiptext")
+                } else {
+                    ("Component", "Ljavax/swing/JComponent;", "component")
+                };
+                let offset = slot(l, class, m, TIP, field_name, ty)?;
+                locals.push(PAYLOAD);
+                field(class, offset, 0, &mut c);
+                c.extend([
+                    LocalSet(2),
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(1),
+                    store(class, offset),
+                    LocalGet(0),
+                    Call(
+                        l.string_literal(&property.encode_utf16().collect::<Vec<_>>())
+                            .1,
+                    ),
+                    LocalGet(2),
+                    LocalGet(1),
+                    invoke!(
+                        COMPONENT,
+                        "firePropertyChange",
+                        "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"
+                    ),
+                ]);
+                if key == "setTipText" {
+                    c.extend([
+                        LocalGet(2),
+                        LocalGet(1),
+                        Call(l.call(
+                            class,
+                            &method(
+                                "java/util/Objects",
+                                "equals",
+                                "(Ljava/lang/Object;Ljava/lang/Object;)Z",
+                            ),
+                            false,
+                        )?),
+                        I32Eqz,
+                        If(EMPTY),
+                        LocalGet(0),
+                        invoke!(COMPONENT, "revalidate", "()V"),
+                        LocalGet(0),
+                        invoke!(COMPONENT, "repaint", "()V"),
+                        End,
+                    ]);
+                }
+            }
             "getToolTipLocation" | "getPopupLocation" => c.push(RefNull(NULL_REF)),
             "getToolTipText" if next == 2 => c.extend([
                 LocalGet(0),
                 invoke!(COMPONENT, "getToolTipText", "()Ljava/lang/String;"),
             ]),
+            "getToolTipText" => c.extend([
+                LocalGet(0),
+                Call(
+                    l.string_literal(&"ToolTipText".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+                invoke!(
+                    COMPONENT,
+                    "getClientProperty",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;"
+                ),
+            ]),
+            "setToolTipText" => {
+                use unjw_swing::api::tooltip as tips;
+                locals.extend([PAYLOAD, PAYLOAD]);
+                c.extend([
+                    LocalGet(0),
+                    invoke!(COMPONENT, "getToolTipText", "()Ljava/lang/String;"),
+                    LocalSet(2),
+                    LocalGet(0),
+                    Call(
+                        l.string_literal(&"ToolTipText".encode_utf16().collect::<Vec<_>>())
+                            .1,
+                    ),
+                    LocalGet(1),
+                    invoke!(
+                        COMPONENT,
+                        "putClientProperty",
+                        "(Ljava/lang/Object;Ljava/lang/Object;)V"
+                    ),
+                    Call(l.call(
+                        class,
+                        &method(tips::MANAGER, "sharedInstance", tips::SHARED),
+                        false,
+                    )?),
+                    LocalSet(3),
+                    LocalGet(1),
+                    RefIsNull,
+                    If(EMPTY),
+                    LocalGet(3),
+                    LocalGet(0),
+                    invoke!(tips::MANAGER, "unregisterComponent", tips::REGISTER),
+                    Else,
+                    LocalGet(2),
+                    RefIsNull,
+                    If(EMPTY),
+                    LocalGet(3),
+                    LocalGet(0),
+                    invoke!(tips::MANAGER, "registerComponent", tips::REGISTER),
+                    End,
+                    End,
+                ]);
+            }
             "scrollRectToVisible" => {
                 let awt = "java/awt/Component";
                 c.extend([

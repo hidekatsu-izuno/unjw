@@ -1,5 +1,6 @@
 //! File chooser models. Directory operations go through the caller's file
 //! system view, preserving the VM's file namespace and access checks.
+pub mod widget;
 use crate::EventListenerList;
 use std::{
     io,

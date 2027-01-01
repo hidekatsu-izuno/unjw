@@ -21,6 +21,7 @@ pub const GET_WRAP: &str = "()Ljavax/swing/DefaultRowSorter$ModelWrapper;";
 pub const FD: &str = "Ljavax/swing/RowFilter;";
 pub const LD: &str = "Ljava/util/List;";
 pub const SET_KEYS: &str = "(Ljava/util/List;)V";
+pub const KEY_ORDER: &str = "(Ljavax/swing/RowSorter$SortKey;)I";
 pub const CTORS: &str = "(Ljavax/swing/table/TableModel;)V";
 pub fn binding(name: &str) -> bool {
     matches!(name, DEFAULT | WRAP | TS | TW | ITEM | NATURAL | CONVERTER)
@@ -53,7 +54,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(p | FINAL, "getModelWrapper", GET_WRAP);
             f.declare_method(a | FINAL, "getModel", "()Ljava/lang/Object;");
             f.declare_method(p, "useToString", "(I)Z");
-            f.declare_method(PRIVATE | NATIVE, "compareRows", "(II)I");
+            f.declare_method(PRIVATE | NATIVE, "keyOrder", KEY_ORDER);
+            f.declare_method(PRIVATE | NATIVE, "getComparator0", GET_CMP);
+            f.declare_method(PRIVATE | NATIVE, "sortExistingData", "()V");
             f.declare_method(PRIVATE | NATIVE, "checkColumn", "(I)V");
             for (k, d) in [
                 ("<init>", "()V"),
@@ -113,6 +116,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.super_class = Some(filter::ENTRY.into());
             f.declare_field(0, "wrapper", WD);
             f.declare_field(0, "row", "I");
+            f.declare_field(0, "filter", FD);
+            f.declare_field(0, "inverse", "[I");
+            f.declare_method(NATIVE, "includeRow", "(I)Z");
             for (k, d) in [
                 ("getModel", "()Ljava/lang/Object;"),
                 ("getValueCount", "()I"),
@@ -127,6 +133,12 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.super_class = Some(DEFAULT.into());
             f.signature=Some("<M::Ljavax/swing/table/TableModel;>Ljavax/swing/DefaultRowSorter<TM;Ljava/lang/Integer;>;".into());
             f.declare_field(PRIVATE, "converter", CD);
+            f.declare_field(
+                PRIVATE | STATIC | FINAL,
+                "COMPARABLE_COMPARATOR",
+                "Ljava/util/Comparator;",
+            );
+            f.declare_method(STATIC | NATIVE, "<clinit>", "()V");
             for (k, d) in [
                 ("<init>", "()V"),
                 ("<init>", CTORS),
@@ -152,7 +164,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
         }
         CONVERTER => {
             f.access |= ABSTRACT;
-            f.declare_method(a, "<init>", "()V");
+            f.declare_method(p, "<init>", "()V");
             f.declare_method(PUBLIC | ABSTRACT, "toString", CONVERT);
         }
         _ => return false,

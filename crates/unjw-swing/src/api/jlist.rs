@@ -1,4 +1,5 @@
 use super::*;
+pub mod input;
 pub const WIDGET: &str = "javax/swing/JList";
 pub const LTYPE: &str = "Ljavax/swing/JList;";
 pub const READ_MODEL: &str = "()Ljavax/swing/ListModel;";
@@ -44,15 +45,31 @@ pub const BIAS: &str = "javax/swing/text/Position$Bias";
 pub fn binding(name: &str) -> bool {
     matches!(
         name,
-        WIDGET | HANDLER | CHILD | RELAY | RENDERER | RESOURCE | BIAS
+        WIDGET
+            | HANDLER
+            | input::events::FOCUS
+            | input::events::MOUSE
+            | input::ACTIONS
+            | CHILD
+            | RELAY
+            | RENDERER
+            | RESOURCE
+            | BIAS
     ) || BACKINGS.contains(&name)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
+    if name == input::ACTIONS {
+        return input::action(f);
+    }
     if name == CHILD {
         return child(f);
     }
+    if matches!(name, input::events::FOCUS | input::events::MOUSE) {
+        return input::events::declare(f, name);
+    }
     if name == HANDLER {
+        input::events::declare(f, name);
         f.declare_field(0, "list", LTYPE);
         f.interfaces.extend([
             list::DATA_LISTENER.into(),
@@ -190,6 +207,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         ("getUI", READ_UI),
         ("setUI", WRITE_UI),
         ("getUIClassID", "()Ljava/lang/String;"),
+        ("getToolTipText", super::table_component::TOOL_TIP),
         ("updateUI", "()V"),
         ("getModel", READ_MODEL),
         ("setModel", "(Ljavax/swing/ListModel;)V"),
@@ -230,6 +248,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     ] {
         f.declare_method(a, k, d);
     }
+    super::table_component::drop_target(f, WIDGET);
     f.declare_method(a | FINAL, "setDropMode", "(Ljavax/swing/DropMode;)V");
     f.declare_method(a | FINAL, "getDropMode", "()Ljavax/swing/DropMode;");
     f.declare_method(

@@ -1174,7 +1174,7 @@ impl Class {
             Self::ElMethodImpl => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, ValType::I32],
             Self::ElNode => &[ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD],
             Self::ElParser => &[PAYLOAD, ValType::I32, ValType::I32, PAYLOAD, PAYLOAD, ValType::I32, ValType::I32],
-            Self::TagContext => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32],
+            Self::TagContext => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD],
             Self::PageEl => &[PAYLOAD; 4],
             Self::PageResolver => &[PAYLOAD; 10],
             Self::PageVariables => &[PAYLOAD],

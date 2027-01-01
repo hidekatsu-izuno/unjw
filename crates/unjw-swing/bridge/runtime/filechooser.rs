@@ -1,3 +1,4 @@
+pub(super) mod widget;
 use super::super::{
     http::{char_array, units},
     object::RootedGcExt,

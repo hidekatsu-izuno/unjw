@@ -1,5 +1,5 @@
 //! Format late proxy validation failures with guest class and loader names.
-use super::super::{instant::static_call, resource};
+use super::super::resource;
 use super::*;
 use crate::wasm::dynamic_class::{MIRROR_NAME, ProxyRejection as Reason};
 
@@ -140,63 +140,7 @@ pub(in crate::wasm::bytecode) fn invalid<R: Read + Seek>(
         W::Else,
     ]);
     if !legacy {
-        let name = virtual_call(
-            Builtin::ClassLoader,
-            "getName",
-            "()Ljava/lang/String;",
-            linker,
-        )?;
-        let quote = concat::word("'", linker);
-        message.extend([
-            W::LocalGet(2),
-            W::Call(name),
-            W::LocalTee(4),
-            W::RefIsNull,
-            W::If(BlockType::Result(PAYLOAD)),
-            W::LocalGet(2),
-            W::Call(linker.object_class_function()),
-            W::Call(virtual_call(
-                Builtin::Class,
-                "getName",
-                "()Ljava/lang/String;",
-                linker,
-            )?),
-            W::Else,
-            W::Call(quote),
-            W::LocalGet(4),
-            W::Call(quote),
-            W::Call(linker.concatenate_strings(3)),
-            W::End,
-            W::LocalGet(2),
-            W::Call(linker.loader(resource::SYSTEM)),
-            W::RefEq,
-            W::LocalGet(2),
-            W::Call(linker.loader(resource::PLATFORM)),
-            W::RefEq,
-            W::I32Or,
-            W::If(BlockType::Result(PAYLOAD)),
-            W::Call(concat::word("", linker)),
-            W::Else,
-            W::Call(concat::word(" @", linker)),
-            W::LocalGet(2),
-            W::Call(static_call(
-                class,
-                Builtin::System,
-                "identityHashCode",
-                "(Ljava/lang/Object;)I",
-                linker,
-            )?),
-            W::Call(static_call(
-                class,
-                Builtin::Wrapper(Primitive::Int),
-                "toHexString",
-                "(I)Ljava/lang/String;",
-                linker,
-            )?),
-            W::Call(join),
-            W::End,
-            W::Call(join),
-        ]);
+        resource::class_type::cast_detail::loader_label(2, 4, linker, &mut message)?;
     } else {
         let display = virtual_call(
             Builtin::ClassLoader,

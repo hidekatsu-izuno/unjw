@@ -16,7 +16,7 @@ fn ignorable(node: Node<'_>) -> bool {
                 .is_empty())
 }
 
-fn jsp_namespace(uri: &str) -> bool {
+pub(super) fn jsp_namespace(uri: &str) -> bool {
     matches!(
         uri,
         "http://java.sun.com/JSP/Page" | "jakarta.tags.jsp" | "https://jakarta.ee/xml/ns/jakartaee"
@@ -159,7 +159,7 @@ impl Page<'_> {
             }
             let mut line = node.view().line().unwrap_or(1);
             if node.is_text() {
-                self.text(&node.view().get_content().unwrap_or_default(), &mut line)
+                self.text(&node.view().get_content().unwrap_or_default(), &mut line, false)
                     .with_context(|| format!("{path}:{line}"))?;
                 continue;
             }
@@ -322,7 +322,7 @@ impl Page<'_> {
                 if text.trim().is_empty() {
                     self.literal(&text);
                 } else {
-                    self.text(&text, &mut line)?;
+                    self.text(&text, &mut line, false)?;
                 }
             }
         } else {
@@ -372,7 +372,7 @@ impl Page<'_> {
             if raw {
                 self.quoted_fragment(&value);
             } else {
-                self.template(&value, &mut line, Self::quoted_fragment)?;
+                self.template(&value, &mut line, Self::quoted_fragment, false)?;
             }
             self.literal("\"");
         }

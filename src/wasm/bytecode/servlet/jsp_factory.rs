@@ -117,6 +117,27 @@ pub(super) fn emit<R: Read + Seek>(
             ]);
             return Ok(vec![PAYLOAD]);
         }
+        "getExpressionFactory" if l.classes.declares_el_provider() => {
+            // Keep the selected instance on this application, just like the
+            // builtin. A failed discovery leaves the slot empty for retry.
+            c.extend(get(class, 3, 0));
+            c.extend([
+                W::RefIsNull,
+                W::If(BlockType::Empty),
+                W::LocalGet(0),
+                cast(class),
+                W::Call(crate::wasm::bytecode::instant::static_call(
+                    class,
+                    Builtin::Servlet(ElFactory),
+                    "newInstance",
+                    "()Ljakarta/el/ExpressionFactory;",
+                    l,
+                )?),
+                set(class, 3),
+                W::End,
+            ]);
+            c.extend(get(class, 3, 0));
+        }
         "getExpressionFactory" => {
             super::el::lazy_field(class, 3, Builtin::Servlet(ElFactoryImpl), l, c)?;
         }

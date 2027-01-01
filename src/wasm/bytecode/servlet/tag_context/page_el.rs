@@ -14,6 +14,7 @@ const PAGE_OWNER: u32 = 8;
 const FUNCTIONS: u32 = 9;
 // Field on TagContext, also set when no ELContext has been requested yet.
 pub(super) const EVALUATED: u32 = 3;
+pub(super) const STRICT_EL: u32 = 4;
 
 pub(super) fn context<R: Read + Seek>(
     class: u32,
@@ -96,6 +97,27 @@ pub(super) fn context<R: Read + Seek>(
         cast(class),
         W::LocalGet(1),
         set(class, 2),
+    ]);
+    // Keep creation lazy. Listeners and third-party expression factories
+    // see the same page-specific flag as the compiled identifier lookup.
+    let not_found = l.classes.load_builtin(Builtin::Servlet(JspNotFoundResolver));
+    c.extend(get(class, STRICT_EL, 0));
+    c.extend([
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        W::Call(l.class_mirror(not_found).1),
+    ]);
+    c.extend(get(class, STRICT_EL, 0));
+    c.extend([
+        W::Call(virtual_call(
+            EL,
+            "putContext",
+            "(Ljava/lang/Class;Ljava/lang/Object;)V",
+            l,
+        )?),
+        W::End,
     ]);
     super::super::jsp_factory::notify(class, l, c)?;
     c.extend([W::End, W::LocalGet(1)]);

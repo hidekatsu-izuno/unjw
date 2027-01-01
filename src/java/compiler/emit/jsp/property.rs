@@ -22,6 +22,16 @@ pub(super) fn read(
     key: &str,
 ) -> Result<()> {
     base.emit_raw(pool, code, helpers)?;
+    read_loaded(helpers, pool, code, base, key)
+}
+
+pub(super) fn read_loaded(
+    helpers: &mut Helpers<'_>,
+    pool: &mut Pool,
+    code: &mut Code,
+    base: &Value,
+    key: &str,
+) -> Result<()> {
     literal(pool, code, key)?;
     helpers.properties.read = true;
     helpers.properties.register(base, false, key);
@@ -85,7 +95,7 @@ pub(super) fn set_jsp(
     code: &mut Code,
     h: &mut Helpers<'_>,
 ) -> Result<()> {
-    Value::Lookup(id.into()).emit_raw(pool, code, h)?;
+    h.lookup_identifier(pool, code, id, false)?;
     literal(pool, code, key)?;
     value.emit_raw(pool, code, h)?;
     h.properties.jsp_keys.insert((true, key.into()));

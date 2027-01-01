@@ -10,40 +10,77 @@ mod colorchooser;
 mod combo;
 mod component;
 mod constraints;
+mod content;
 mod defaults;
+mod desktop;
 mod editor;
+mod element_cursor;
 mod event_string;
 mod filechooser;
 mod formatter;
 mod group_layout;
 mod hierarchy;
+mod highlighter;
 mod icon;
 mod jlist;
 mod label;
 mod label_layout;
+mod layer;
+mod text_view;
+mod text_actions;
+mod editor_kit;
+mod rtf;
+mod css;
+mod html_parser;
+mod html_edit;
+mod html_kit;
+mod html_structure;
+mod html_writer;
+mod focus;
+mod text_table;
+mod zone;
+mod dtd;
+mod text_flow;
+mod document_roots;
 mod layers;
 mod layout;
+mod list_input;
 mod menu_access;
 mod menu_bar;
 mod menu_routing;
 mod multi;
+mod option_pane;
 mod popup_menu;
 mod range_controls;
 mod renderer;
 mod repaint;
 mod root;
+mod rows;
 mod scroll;
 mod spinner;
 mod split;
 mod spring;
 mod spring_layout;
 mod style;
+mod styled;
 mod tabbed;
+mod table_component;
+mod table_edit;
+mod table_header;
+mod table_keys;
+mod table_layout;
+mod table_renderers;
+mod table_sort;
+mod table_ui;
 mod tabs;
 mod toolbar;
+mod transfer;
 mod tree_selection;
+mod tree_ui;
+mod tree_widget;
 mod viewport;
 mod views;
+
 use unjw_swing::{TableChange, TableEdit, TableModelEvent};
 use wasmtime::{ArrayRef, ArrayRefPre, Caller, Rooted, Val};
 
@@ -303,8 +340,83 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(abi::MODULE, Import::SwingMenuInput.name(), menu_bar::route)?;
     linker.func_wrap(
         abi::MODULE,
+        Import::SwingTableEditorValue.name(),
+        table_edit::value::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableCellBounds.name(),
+        table_edit::cell_bounds::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeRows.name(),
+        tree_widget::rows::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeExpansion.name(),
+        tree_widget::expansion::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeChildren.name(),
+        tree_widget::children::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeMap.name(),
+        tree_widget::map::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableEditStart.name(),
+        table_edit::start::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableEditFinish.name(),
+        table_edit::finish::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableHeaderGeometry.name(),
+        table_header::geometry::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::SwingExampleTree.name(),
         views::example::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableChange.name(),
+        views::change::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableAll.name(),
+        views::select_all::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTablePrepare.name(),
+        views::prepare::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableSelected.name(),
+        views::selected::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableOwner.name(),
+        views::owner::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableUpdate.name(),
+        views::update::<T>,
     )?;
     linker.func_wrap(
         abi::MODULE,
@@ -568,58 +680,197 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     tree_selection::link(linker)?;
     linker.func_wrap(
         abi::MODULE,
+        Import::SwingTreeMatch.name(),
+        tree_ui::find::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreePrefix.name(),
+        tree_ui::prefix::<T>,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeTransfer.name(),
+        tree_ui::transfer::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingListTransfer.name(),
+        transfer::list::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingListInput.name(),
+        list_input::input::<T>,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableTransfer.name(),
+        transfer::table::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeMouse.name(),
+        tree_ui::mouse::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeControl.name(),
+        unjw_swing::tree_view::ui::mouse::control,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableMouse.name(),
+        table_ui::mouse::input::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingTreeKey.name(), tree_ui::key::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTransferAllowed.name(),
+        transfer::allowed,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableTip.name(),
+        table_component::tooltip::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTablePane.name(),
+        table_component::configure::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingDropText.name(),
+        table_component::drop_text::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreePaint.name(),
+        tree_ui::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTablePaint.name(),
+        table_ui::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableKeyNavigate.name(),
+        table_keys::navigate::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableKeyCommand.name(),
+        table_keys::command::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableKeyAccept.name(),
+        table_keys::accept,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableKeyPage.name(),
+        table_keys::page,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeRender.name(),
+        tree_widget::render::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeBounds.name(),
+        tree_widget::bounds::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeEditorGeometry.name(),
+        tree_widget::geometry,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableHeaderKey.name(),
+        unjw_swing::table_view::header::keys::action,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableRendererLookup.name(),
+        table_renderers::lookup::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableRendererLabel.name(),
+        table_renderers::label::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableRendererCheck.name(),
+        table_renderers::check::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTreeEdit.name(),
+        tree_widget::edit::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableHeaderPaint.name(),
+        table_header::paint::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableHeaderSize.name(),
+        table_header::paint::size::<T>,
+    )?;
+
+    linker.func_wrap(
+        abi::MODULE,
         Import::SwingColumnName.name(),
         column_name::<T>,
     )?;
+    linker.func_wrap(abi::MODULE, Import::SwingSortRows.name(), rows::sort::<T>)?;
     linker.func_wrap(
         abi::MODULE,
-        Import::SwingSortStep.name(),
-        |mut caller: Caller<'_, T>,
-         view: Rooted<ArrayRef>,
-         inverse: Rooted<ArrayRef>,
-         width: i32,
-         dest: i32,
-         left: i32,
-         right: i32,
-         comparison: i32|
-         -> Result<(i32, i32, i32, i32, i32, i32)> {
-            let n = view.len(&caller)? as usize;
-            let total = inverse.len(&caller)? as usize;
-            if n > total
-                || total > i32::MAX as usize
-                || [width, dest, left, right].iter().any(|&i| i as usize > n)
-                || (width != 0 && !(width as usize).is_power_of_two())
-            {
-                wasmtime::bail!("invalid Swing row sort cursor");
-            }
-            let mut rows = GuestRows {
-                caller: &mut caller,
-                arrays: [view, inverse],
-                lengths: [n, total],
-            };
-            let mut cursor = unjw_swing::MergeCursor {
-                width: width as usize,
-                dest: dest as usize,
-                left: left as usize,
-                right: right as usize,
-            };
-            Ok(match cursor.advance(&mut rows, comparison)? {
-                Some((a, b)) => (
-                    cursor.width as i32,
-                    cursor.dest as i32,
-                    cursor.left as i32,
-                    cursor.right as i32,
-                    a,
-                    b,
-                ),
-                None => (0, 0, 0, 0, -1, -1),
-            })
-        },
+        Import::SwingTreePrune.name(),
+        tree_widget::prune::<T>,
     )?;
     linker.func_wrap(
         abi::MODULE,
-        Import::SwingPosition.name(),
-        unjw_swing::shift_position,
+        Import::SwingTableLayout.name(),
+        table_layout::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableExtent.name(),
+        table_layout::extent::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableScroll.name(),
+        table_layout::scroll::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableSortRemap.name(),
+        table_sort::remap::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableSortRestore.name(),
+        table_sort::restore::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingTableSortNotify.name(),
+        table_sort::notify::<T>,
     )?;
     linker.func_wrap(
         abi::MODULE,
@@ -775,6 +1026,101 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::SwingRectangle.name(),
         unjw_swing::rectangle_operation,
     )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingProgressPopup.name(),
+        unjw_swing::progress::popup,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingDesktopFrames.name(),
+        desktop::frames::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingChooserDirectory.name(),
+        filechooser::widget::directory::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingChooserFilter.name(),
+        filechooser::widget::filter::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingOptionPaneButton.name(),
+        option_pane::button,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingOptionPaneCheck.name(),
+        option_pane::check,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingLayerEvent.name(), layer::event)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingOptionPaneLayout.name(),
+        option_pane::layout::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingOptionPaneText.name(),
+        option_pane::text::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingChooserApprove.name(),
+        unjw_swing::filechooser::widget::actions::approve,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingChooserGlob.name(),
+        filechooser::widget::glob::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingElementTraverse.name(),
+        element_cursor::traverse::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingContentChange.name(),
+        content::change::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingHighlightPaint.name(),
+        highlighter::paint::<T>,
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingStyledRuns.name(),
+        styled::update::<T>,
+    )?;
+    linker.func_wrap(abi::MODULE, Import::SwingTextViewForward.name(), text_view::forward::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingTextViewVertical.name(), text_view::vertical::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingGlyphSpan.name(), text_view::span::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingEditorRead.name(), editor_kit::read::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingTextAction.name(), text_actions::range::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingRtfRead.name(), rtf::read::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingRtfWrite.name(), rtf::write::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingCssParse.name(), css::parse::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingCssNumber.name(), css::number::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingHtmlParse.name(), html_parser::parse::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingHtmlContent.name(), html_kit::content::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingHtmlTree.name(), html_structure::build::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingWriterBreak.name(), html_writer::line::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingWriterEntities.name(), html_writer::entities::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingHtmlEdit.name(), html_edit::splice::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingFocusCycle.name(), focus::cycle::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingTextTableGrid.name(), text_table::grid::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingZoneSplit.name(), zone::split::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingCssFormat.name(), css::format::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingDtdNumber.name(), dtd::number::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingDtdModel.name(), dtd::model::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingDtdRead.name(), dtd::read::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingTextFlowRow.name(), text_flow::row::<T>)?;
+    linker.func_wrap(abi::MODULE, Import::SwingBidiElements.name(), document_roots::bidi::<T>)?;
     linker.func_wrap(abi::MODULE, Import::SwingSize.name(), size::<T>)?;
     linker.func_wrap(
         abi::MODULE,

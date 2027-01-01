@@ -263,6 +263,16 @@ pub(super) fn init_context(
         3,
         0,
     )?;
+    if h.strict_el {
+        code.op(&[0x59], 1, 2)?;
+        Value::Boolean(true).emit_raw(pool, code, h)?;
+        code.indexed(
+            0xb6,
+            pool.member(10, CONTEXT, "setStrictEL", "(Ljava/lang/Boolean;)V")?,
+            2,
+            0,
+        )?;
+    }
     code.op(&[0x59], 1, 2)?;
     code.local(0x3a, slot, 1, 0)?;
     locals.push(super::VerificationType::Object(ty));

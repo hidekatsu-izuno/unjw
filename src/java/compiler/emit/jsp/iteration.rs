@@ -280,7 +280,7 @@ pub(super) fn helper(
 
 // Use the parsed EL tree so escaped keys, quoted brackets and folded string
 // constants have the same meaning at cursor creation and on later reads.
-fn fixed_reference(items: &Value) -> Option<(&str, Option<&str>)> {
+fn reference_parts(items: &Value) -> Option<(&str, Option<&Value>)> {
     let (root, key) = match items {
         Value::Lookup(name) => return Some((name, None)),
         Value::Parameter(key) => ("param", key),
@@ -295,10 +295,32 @@ fn fixed_reference(items: &Value) -> Option<(&str, Option<&str>)> {
         Value::PageAttribute(key) => ("pageScope", key),
         _ => return None,
     };
-    match key.as_ref() {
-        Value::Literal(key) => Some((root, Some(key))),
-        _ => None,
-    }
+    Some((root, Some(key.as_ref())))
+}
+
+// Accept a single level of indirection. Capture variable bindings at loop
+// entry, but leave evaluation of the key to each access through the mapper.
+struct Reference<'a> {
+    outer: Option<&'a str>,
+    root: &'a str,
+    key: Option<&'a str>,
+}
+
+fn reference(items: &Value) -> Option<Reference<'_>> {
+    let (root, key) = reference_parts(items)?;
+    let (outer, root, key) = match key {
+        None | Some(Value::Literal(_)) => (None, root, key),
+        Some(expr) => {
+            let (inner, key) = reference_parts(expr)?;
+            (Some(root), inner, key)
+        }
+    };
+    let key = match key {
+        None => None,
+        Some(Value::Literal(key)) => Some(key.as_str()),
+        _ => return None,
+    };
+    Some(Reference { outer, root, key })
 }
 
 impl Iteration {
@@ -307,7 +329,7 @@ impl Iteration {
     }
 
     pub(crate) fn binding_method(&self) -> &'static str {
-        if self.items.as_ref().and_then(fixed_reference).is_some() {
+        if self.items.as_ref().and_then(reference).is_some() {
             "bindFixed"
         } else {
             "bind"
@@ -328,7 +350,21 @@ impl Iteration {
                 literal(pool, code, var)?;
                 helpers.deferred_context(pool, code)?;
                 literal(pool, code, expression)?;
-                if let Some((root, key)) = fixed_reference(items) {
+                if let Some(Reference { outer, root, key }) = reference(items) {
+                    let (method, signature, count) = if let Some(map) = outer {
+                        literal(pool, code, map)?;
+                        (
+                            "computed",
+                            "(Ljakarta/servlet/jsp/PageContext;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljakarta/el/ValueExpression;",
+                            5,
+                        )
+                    } else {
+                        (
+                            "fixed",
+                            "(Ljakarta/servlet/jsp/PageContext;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljakarta/el/ValueExpression;",
+                            4,
+                        )
+                    };
                     literal(pool, code, root)?;
                     if let Some(key) = key {
                         literal(pool, code, key)?;
@@ -337,8 +373,8 @@ impl Iteration {
                     }
                     code.indexed(
                         0xb8,
-                        pool.member(10, DEFERRED, "fixed", "(Ljakarta/servlet/jsp/PageContext;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljakarta/el/ValueExpression;")?,
-                        4,
+                        pool.member(10, DEFERRED, method, signature)?,
+                        count,
                         1,
                     )?;
                 } else {

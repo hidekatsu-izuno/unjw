@@ -52,6 +52,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     }
     let mut c = vec![];
     let mut locals = vec![];
+    if owner == unjw_swing::api::filechooser::widget::UI && key == "getDefaultButton" {
+        nonnull(0, l, &mut c);
+        c.extend([RefNull(NULL_REF), End]);
+        return Ok(Body::new(locals, c));
+    }
     let args = l.signature(&m.descriptor)?.params.len() as u32;
     macro_rules! invoke {
         ($owner:expr,$key:expr,$desc:expr) => {
@@ -741,7 +746,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             allocate(l, class, synth, 3, &mut c)?;
             c.push(Return);
             c.push(End);
-            allocate(l, class, metal, 3, &mut c)?;
+            if id=="ToolTipUI"{
+                c.extend([LocalGet(1), Call(l.call(class,&method(metal,"createUI",GET_UI),false)?)]);
+            }else{
+                allocate(l, class, metal, 3, &mut c)?;
+            }
             c.extend([Return, End]);
         }
         c.push(RefNull(NULL_REF));
@@ -1193,6 +1202,8 @@ fn title_defaults<R: Read + Seek>(
     locals.extend([PAYLOAD, PAYLOAD]);
     let theme = unjw_swing::plaf::metal::OCEAN_THEME;
     for (key, metal, nimbus_color) in [
+        ("ToolTip.foreground", theme.black, 0x000000),
+        ("ToolTip.background", theme.primary[2], 0xc8ddf2),
         ("Label.foreground", theme.black, 0x000000),
         ("Label.background", theme.secondary[2], 0xd6d9df),
         ("Label.disabledForeground", theme.secondary[1], 0x8e8f91),
@@ -1213,6 +1224,38 @@ fn title_defaults<R: Read + Seek>(
             Drop,
         ]);
     }
+    c.extend([
+        l.new_object(font),
+        LocalTee(2),
+        LocalGet(0),
+        RefTestNonNull(HeapType::Concrete(nimbus)),
+        If(BlockType::Result(PAYLOAD)),
+        literal(l, "SansSerif"),
+        Else,
+        literal(l, "Dialog"),
+        End,
+        I32Const(0),
+        I32Const(12),
+        Call(init_font),
+        LocalGet(1),
+        literal(l, "ToolTip.font"),
+        LocalGet(2),
+        put.clone(),
+        Drop,
+    ]);
+    let empty = unjw_swing::api::resources::EMPTY_UI;
+    let empty_ty = l.allocate(class, empty)?;
+    let empty_init = l.construct(class, &method(empty, "<init>", "(IIII)V"), empty_ty, empty_ty)?
+        .context("Nimbus tooltip margins")?;
+    c.extend([
+        LocalGet(0), RefTestNonNull(HeapType::Concrete(nimbus)), If(EMPTY),
+        l.new_object(empty_ty), LocalTee(3),
+        I32Const(4), I32Const(4), I32Const(4), I32Const(4), Call(empty_init),
+        Else,
+        l.new_object(color), LocalTee(2), I32Const(theme.primary[0] as i32), Call(init_color),
+        l.new_object(border), LocalTee(3), LocalGet(2), Call(init_border), End,
+        LocalGet(1), literal(l, "ToolTip.border"), LocalGet(3), put.clone(), Drop,
+    ]);
     c.extend([
         l.new_object(font),
         LocalTee(2),

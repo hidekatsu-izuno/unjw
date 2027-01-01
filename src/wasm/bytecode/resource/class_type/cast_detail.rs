@@ -127,7 +127,6 @@ fn location<R: Read + Seek>(
     let module = linker
         .classes
         .load_builtin(Builtin::Language(language::Class::Module));
-    let loader = linker.classes.load_builtin(Builtin::ClassLoader);
     code.extend(field(mirror, local, resource::lookup::MODULE));
     code.extend([
         W::LocalTee(MODULE),
@@ -165,12 +164,30 @@ fn location<R: Read + Seek>(
         W::Call(concat::word("'bootstrap'", linker)),
         W::Else,
     ]);
-    code.extend(field(loader, LOADER, resource::LOADER_NAME));
+    loader_label(LOADER, LABEL, linker, code)?;
     code.extend([
-        W::LocalTee(LABEL),
+        W::End,
+        W::Call(linker.concatenate_strings(3)),
+    ]);
+    Ok(())
+}
+
+// The caller handles the bootstrap loader, whose spelling depends on
+// the exception. All non-null loaders use the same JDK name and identity.
+pub(in crate::wasm::bytecode) fn loader_label<R: Read + Seek>(
+    owner: u32,
+    label: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let mirror = linker.classes.load_builtin(Builtin::Class);
+    let loader = linker.classes.load_builtin(Builtin::ClassLoader);
+    code.extend(field(loader, owner, resource::LOADER_DIAGNOSTIC_NAME));
+    code.extend([
+        W::LocalTee(label),
         W::RefIsNull,
         W::If(BlockType::Result(PAYLOAD)),
-        W::LocalGet(LOADER),
+        W::LocalGet(owner),
         W::Call(linker.object_class_function()),
         W::RefCastNonNull(HeapType::Concrete(mirror)),
         W::StructGet {
@@ -179,15 +196,15 @@ fn location<R: Read + Seek>(
         },
         W::Else,
         W::Call(concat::word("'", linker)),
-        W::LocalGet(LABEL),
+        W::LocalGet(label),
         W::Call(concat::word("'", linker)),
         W::Call(linker.concatenate_strings(3)),
         W::End,
-        W::LocalSet(LABEL),
+        W::LocalSet(label),
     ]);
     // Custom loaders can use the same name as a built-in loader.
     for scope in [resource::SYSTEM, resource::PLATFORM] {
-        code.extend(field(loader, LOADER, resource::LOADER_SCOPE));
+        code.extend(field(loader, owner, resource::LOADER_SCOPE));
         code.extend([W::I32Const(i32::from(scope)), W::I32Eq]);
     }
     let identity = linker.call(
@@ -211,17 +228,15 @@ fn location<R: Read + Seek>(
     code.extend([
         W::I32Or,
         W::If(BlockType::Result(PAYLOAD)),
-        W::LocalGet(LABEL),
+        W::LocalGet(label),
         W::Else,
-        W::LocalGet(LABEL),
+        W::LocalGet(label),
         W::Call(concat::word(" @", linker)),
-        W::LocalGet(LOADER),
+        W::LocalGet(owner),
         W::Call(identity),
         W::Call(hex),
         W::Call(linker.concatenate_strings(3)),
         W::End,
-        W::End,
-        W::Call(linker.concatenate_strings(3)),
     ]);
     Ok(())
 }

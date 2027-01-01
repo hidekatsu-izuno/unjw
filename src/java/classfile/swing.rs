@@ -29,14 +29,21 @@ pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
 }
 
 impl ClassFile {
-    pub(crate) fn swing_binding(&self) -> bool {
+    // Abstract Swing interfaces have no native method to dispatch, but
+    // they still need a distinct class identity as array components.
+    pub(crate) fn swing_declaration(&self) -> bool {
         // An application class file also needs an entry for its own class.
-        self.pool.entries.iter().skip(1).all(|entry| {
-            matches!(
-                entry,
-                Constant::Number(Number::Int(_)) | Constant::AsciiText(_) | Constant::String(_)
-            )
-        }) && unjw_swing::api::binding(&self.name)
+        self.name.starts_with("javax/swing/")
+            && self.pool.entries.iter().skip(1).all(|entry| {
+                matches!(
+                    entry,
+                    Constant::Number(Number::Int(_)) | Constant::AsciiText(_) | Constant::String(_)
+                )
+            })
+    }
+
+    pub(crate) fn swing_binding(&self) -> bool {
+        self.swing_declaration() && unjw_swing::api::binding(&self.name)
     }
 }
 #[cfg(test)]

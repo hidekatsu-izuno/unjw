@@ -2592,6 +2592,7 @@ fi
 
 if [[ ${1:-} == --charset-strings ]]; then
     release=8 compare_probe CharsetStringProbe
+    release=8 compare_probe CharsetBulkUtf8Probe
     release=8 compare_probe ConstantEncodingProbe
     if (( version >= 11 )); then
         release=11 compare_probe CharsetOutputProbe

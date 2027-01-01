@@ -1,6 +1,15 @@
 //! Swing tables, column order, filtering, sorting and coordinate conversion.
+pub mod array;
+pub mod component;
+pub mod editing;
+pub mod header;
+pub mod keys;
+pub mod layout;
+pub mod renderers;
 mod scrolling;
 pub mod selection;
+pub mod sorting;
+pub mod ui;
 use crate::{
     ColumnWidths, DefaultListSelectionModel, DefaultTableModel, EventListenerList, Rectangle,
     size_sequence::SizeSequence,
@@ -25,6 +34,11 @@ pub enum RowSorterEvent {
 pub trait TableModel<T> {
     fn row_count(&self) -> usize;
     fn column_count(&self) -> usize;
+    /// Native Ord columns use their typed values by default. A heterogeneous
+    /// model can request TableStringConverter ordering for an object column.
+    fn use_to_string(&self, _column: usize) -> bool {
+        false
+    }
     fn column_name(&self, i: usize) -> String {
         crate::default_column_name(i)
     }
@@ -70,6 +84,7 @@ pub struct DefaultRowSorter<T> {
     sortable: Vec<bool>,
     comparators: Vec<Option<Comparator<T>>>,
     filter: Option<RowFilter<T>>,
+    string_converter: Option<Rc<dyn TableStringConverter<T>>>,
     view: Option<Vec<usize>>,
     inverse: Vec<Option<usize>>,
     row_count: usize,
@@ -85,6 +100,7 @@ impl<T: Ord> DefaultRowSorter<T> {
             sortable: vec![true; model.column_count()],
             comparators: vec![None; model.column_count()],
             filter: None,
+            string_converter: None,
             view: None,
             inverse: vec![],
             row_count: model.row_count(),
@@ -98,6 +114,12 @@ impl<T: Ord> DefaultRowSorter<T> {
     }
     pub fn set_comparator(&mut self, i: usize, c: Option<Comparator<T>>) {
         self.comparators[i] = c
+    }
+    pub fn set_string_converter(&mut self, converter: Option<Rc<dyn TableStringConverter<T>>>) {
+        self.string_converter = converter;
+    }
+    pub fn string_converter(&self) -> Option<&Rc<dyn TableStringConverter<T>>> {
+        self.string_converter.as_ref()
     }
     pub fn set_max_sort_keys(&mut self, n: usize) -> bool {
         if n == 0 {
@@ -123,7 +145,7 @@ impl<T: Ord> DefaultRowSorter<T> {
         if keys != self.keys {
             self.keys = keys;
             self.changes.fire(RowSorterEvent::SortOrderChanged);
-            self.sort(model);
+            self.sort_data(model, true);
         }
         true
     }
@@ -167,19 +189,27 @@ impl<T: Ord> DefaultRowSorter<T> {
             self.inverse.get(i).copied().flatten()
         }
     }
-    fn compare(&self, model: &dyn TableModel<T>, a: usize, b: usize) -> Ordering {
+    fn compare(&self, model: &dyn TableModel<T>, as_text: &[bool], a: usize, b: usize) -> Ordering {
         for &SortKey { column, order } in &self.keys {
             if order == SortOrder::Unsorted {
                 break;
             }
-            let cmp = match (model.value_at(a, column), model.value_at(b, column)) {
-                (None, None) => Ordering::Equal,
-                (None, _) => Ordering::Less,
-                (_, None) => Ordering::Greater,
-                (Some(x), Some(y)) => match &self.comparators[column] {
-                    Some(c) => c(x, y),
-                    None => x.cmp(y),
-                },
+            let cmp = if let Some(converter) =
+                self.string_converter.as_ref().filter(|_| as_text[column])
+            {
+                converter
+                    .to_string(model, a, column)
+                    .cmp(&converter.to_string(model, b, column))
+            } else {
+                match (model.value_at(a, column), model.value_at(b, column)) {
+                    (None, None) => Ordering::Equal,
+                    (None, _) => Ordering::Less,
+                    (_, None) => Ordering::Greater,
+                    (Some(x), Some(y)) => match &self.comparators[column] {
+                        Some(c) => c(x, y),
+                        None => x.cmp(y),
+                    },
+                }
             };
             if cmp != Ordering::Equal {
                 return if order == SortOrder::Descending {
@@ -192,7 +222,17 @@ impl<T: Ord> DefaultRowSorter<T> {
         a.cmp(&b)
     }
     pub fn sort(&mut self, model: &dyn TableModel<T>) {
+        self.sort_data(model, false);
+    }
+    fn sort_data(&mut self, model: &dyn TableModel<T>, reuse_filter: bool) {
+        let reuse = reuse_filter && self.view.is_some() && self.row_count == model.row_count();
         self.row_count = model.row_count();
+        let mut as_text = vec![false; self.comparators.len()];
+        if self.string_converter.is_some() {
+            for (i, use_text) in as_text.iter_mut().enumerate().rev() {
+                *use_text = self.comparators[i].is_none() && model.use_to_string(i);
+            }
+        }
         let previous = self.view.take();
         self.inverse.clear();
         if self.filter.is_none()
@@ -205,10 +245,14 @@ impl<T: Ord> DefaultRowSorter<T> {
                 return;
             }
         } else {
-            let mut rows: Vec<_> = (0..self.row_count)
-                .filter(|&i| self.filter.as_ref().is_none_or(|f| f(model, i)))
-                .collect();
-            rows.sort_by(|&a, &b| self.compare(model, a, b));
+            let mut rows: Vec<_> = if reuse {
+                previous.clone().unwrap_or_default()
+            } else {
+                (0..self.row_count)
+                    .filter(|&i| self.filter.as_ref().is_none_or(|f| f(model, i)))
+                    .collect()
+            };
+            rows.sort_by(|&a, &b| self.compare(model, &as_text, a, b));
             self.inverse.resize(self.row_count, None);
             for (index, &row) in rows.iter().enumerate() {
                 self.inverse[row] = Some(index);
@@ -472,11 +516,13 @@ impl<T: Ord> JTable<T> {
         focused: bool,
         printing: bool,
     ) -> crate::controls::JLabel {
-        let selected = !printing && self.is_cell_selected(row, column);
-        let focus = !printing
-            && focused
-            && self.rows.lead() == Some(row)
-            && self.columns.selection.lead() == Some(column);
+        let (selected, focus) = selection::renderer_state::<std::convert::Infallible>(
+            printing,
+            || Ok(self.is_cell_selected(row, column)),
+            || Ok(self.rows.lead() == Some(row) && self.columns.selection.lead() == Some(column)),
+            || Ok(focused),
+        )
+        .unwrap();
         renderer.render_cell(
             self,
             self.value_at(row, column),
@@ -751,18 +797,24 @@ impl<T: Ord> JTable<T> {
             return;
         }
         let selected = self.is_cell_selected(row, column);
-        let row_anchor=self.rows.anchor().filter(|&a|a<self.row_count());
-        let col_anchor=self.columns.selection.anchor().filter(|&a|a<self.column_count());
-        let anchor_row=row_anchor.unwrap_or(0);
-        let anchor_col=col_anchor.unwrap_or(0);
-        let anchor_selected=row_anchor.is_some() && col_anchor.is_some() && self.is_cell_selected(anchor_row, anchor_col);
-        let op=selection::interval(toggle,extend,selected,anchor_selected);
-        let update=|model:&mut DefaultListSelectionModel,index:usize,anchor:usize|{
-            let start=if extend{anchor}else{index};
+        let row_anchor = self.rows.anchor().filter(|&a| a < self.row_count());
+        let col_anchor = self
+            .columns
+            .selection
+            .anchor()
+            .filter(|&a| a < self.column_count());
+        let anchor_row = row_anchor.unwrap_or(0);
+        let anchor_col = col_anchor.unwrap_or(0);
+        let anchor_selected = row_anchor.is_some()
+            && col_anchor.is_some()
+            && self.is_cell_selected(anchor_row, anchor_col);
+        let op = selection::interval(toggle, extend, selected, anchor_selected);
+        let update = |model: &mut DefaultListSelectionModel, index: usize, anchor: usize| {
+            let start = if extend { anchor } else { index };
             match op {
-                selection::Interval::Set=>model.set_interval(start,index),
-                selection::Interval::Add=>model.add_interval(start,index),
-                selection::Interval::Remove=>model.remove_interval(start,index),
+                selection::Interval::Set => model.set_interval(start, index),
+                selection::Interval::Add => model.add_interval(start, index),
+                selection::Interval::Remove => model.remove_interval(start, index),
             }
         };
         update(&mut self.columns.selection, column, anchor_col);
@@ -775,9 +827,18 @@ impl<T: Ord> JTable<T> {
     }
     pub fn select_all(&mut self) {
         let (n, m) = (self.row_count(), self.column_count());
-        let [rows,cols]=selection::select_axes(n as i32,m as i32,self.row_selection_allowed,self.columns.selection_allowed);
-        if rows{self.rows.select_all_preserving_lead(n);}
-        if cols{self.columns.selection.select_all_preserving_lead(m);}
+        let [rows, cols] = selection::select_axes(
+            n as i32,
+            m as i32,
+            self.row_selection_allowed,
+            self.columns.selection_allowed,
+        );
+        if rows {
+            self.rows.select_all_preserving_lead(n);
+        }
+        if cols {
+            self.columns.selection.select_all_preserving_lead(m);
+        }
     }
 }
 

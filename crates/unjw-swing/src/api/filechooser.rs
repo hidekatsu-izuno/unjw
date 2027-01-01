@@ -1,12 +1,17 @@
 use super::*;
+pub mod widget;
 pub const FILTER: &str = "javax/swing/filechooser/FileFilter";
 pub const EXTENSIONS: &str = "javax/swing/filechooser/FileNameExtensionFilter";
 pub const VIEW: &str = "javax/swing/filechooser/FileView";
 pub const EXT_ARRAY: &str = "[Ljava/lang/String;";
 pub fn binding(name: &str) -> bool {
-    matches!(name, FILTER | EXTENSIONS | VIEW | ROOT | SYSTEM | UNIX)
+    matches!(name, FILTER | EXTENSIONS | VIEW | ROOT | SYSTEM | UNIX) || widget::binding(name)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    if widget::binding(name) {
+        widget::declare(f, name);
+        return true;
+    }
     if !binding(name) {
         return false;
     }

@@ -162,12 +162,13 @@ impl Page<'_> {
 
     pub(super) fn prepare_tag(&mut self, location: &str) -> Result<Template> {
         let mut child = Page::new(
-            self.charsets,
+            self.release,
             self.web,
             self.config,
             self.catalog,
             self.tag_libraries,
         );
+        child.el_provider = self.el_provider;
         child.tag_file = Some(Declaration::default());
         child.stack = self.stack.clone();
         child.total = self.total;
@@ -187,6 +188,9 @@ impl Page<'_> {
         ensure!(child.open.is_empty(), "unclosed tag in {path}");
         child.validate_imports(&path)?;
         self.total = child.total;
+        if child.provider_used.get() {
+            self.provider_used.set(true);
+        }
         self.deferred_names.extend(child.deferred_names);
         self.unbound_deferred |= child.unbound_deferred;
         self.custom_tags = true;
@@ -196,6 +200,7 @@ impl Page<'_> {
         Ok(Template {
             declaration: child.tag_file.unwrap(),
             parts: child.parts,
+            strict_el: child.error_on_el_not_found.unwrap_or(false),
         })
     }
 
@@ -285,6 +290,7 @@ impl Page<'_> {
             declaration.dynamic,
             variables,
             template.parts,
+            template.strict_el,
             body,
         )?;
         self.push_tag_file(Box::new(tag))
@@ -294,6 +300,7 @@ impl Page<'_> {
 pub(super) struct Template {
     declaration: Declaration,
     parts: Vec<Part>,
+    strict_el: bool,
 }
 
 impl Template {

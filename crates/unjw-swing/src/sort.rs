@@ -123,3 +123,202 @@ mod tests {
         }
     }
 }
+
+use crate::table_view::SortOrder;
+
+/// Per-sort snapshot of column conversions and comparators. A model may
+/// compute its column classes dynamically, so resolve them afresh for each
+/// sort, in the same order as DefaultRowSorter.
+pub struct RowComparisons<C> {
+    columns: Vec<ComparisonColumn<C>>,
+}
+struct ComparisonColumn<C> {
+    index: i32,
+    order: SortOrder,
+    as_text: bool,
+    comparator: C,
+}
+
+impl<C> RowComparisons<C> {
+    pub fn prepare<H, E>(
+        host: &mut H,
+        column_count: i32,
+        key_count: i32,
+        mut use_text: impl FnMut(&mut H, i32) -> Result<bool, E>,
+        mut column: impl FnMut(&mut H, i32) -> Result<(i32, SortOrder), E>,
+        mut comparator: impl FnMut(&mut H, i32) -> Result<C, E>,
+    ) -> Result<Self, E> {
+        let mut text = Vec::new();
+        for i in (0..column_count).rev() {
+            text.push(use_text(host, i)?);
+        }
+        text.reverse();
+        let mut columns = Vec::new();
+        for i in 0..key_count {
+            let (index, order) = column(host, i)?;
+            if i == 0 && order == SortOrder::Unsorted {
+                break;
+            }
+            let comparator = comparator(host, index)?;
+            columns.push(ComparisonColumn {
+                index,
+                order,
+                as_text: text.get(index as usize).copied().unwrap_or(false),
+                comparator,
+            });
+        }
+        Ok(Self { columns })
+    }
+    pub fn is_unsorted(&self) -> bool {
+        self.columns.is_empty()
+    }
+    /// Read the live pair of row values lazily. Equal keys always fall back
+    /// to *model* order, including when the previous view was descending.
+    pub fn compare<E, V>(
+        &self,
+        a: i32,
+        b: i32,
+        mut values: impl FnMut(i32, bool) -> Result<(Option<V>, Option<V>), E>,
+        mut compare: impl FnMut(&C, V, V) -> Result<i32, E>,
+    ) -> Result<i32, E> {
+        for k in &self.columns {
+            if k.order == SortOrder::Unsorted {
+                break;
+            }
+            let mut result = match values(k.index, k.as_text)? {
+                (None, None) => 0,
+                (None, Some(_)) => -1,
+                (Some(_), None) => 1,
+                (Some(x), Some(y)) => compare(&k.comparator, x, y)?,
+            };
+            if result != 0 {
+                if k.order == SortOrder::Descending {
+                    result = result.wrapping_neg();
+                }
+                return Ok(result);
+            }
+        }
+        Ok(a.wrapping_sub(b))
+    }
+}
+#[cfg(test)]
+mod comparison_tests {
+    use super::*;
+    #[test]
+    fn conversions_and_comparators_are_cached_in_model_order() {
+        let mut calls = vec![];
+        let policy = RowComparisons::prepare(
+            &mut calls,
+            3,
+            2,
+            |log, i| {
+                log.push(i);
+                Ok::<_, ()>(i == 0)
+            },
+            |_, i| {
+                Ok(if i == 0 {
+                    (1, SortOrder::Descending)
+                } else {
+                    (0, SortOrder::Ascending)
+                })
+            },
+            |log, i| {
+                log.push(10 + i);
+                Ok(i)
+            },
+        )
+        .unwrap();
+        assert_eq!(calls, [2, 1, 0, 11, 10]);
+        let result = policy.compare(
+            1,
+            3,
+            |i, text| {
+                assert_eq!(text, i == 0);
+                Ok::<_, ()>(if i == 0 {
+                    (None, Some(4))
+                } else {
+                    (Some(2), Some(2))
+                })
+            },
+            |cmp, x, y| {
+                assert_eq!(*cmp, 1);
+                Ok(x - y)
+            },
+        );
+        assert_eq!(result, Ok(-1));
+        assert_eq!(
+            policy.compare(
+                3,
+                1,
+                |_, _| Ok::<_, ()>((None, None)),
+                |_, _: i32, _| unreachable!()
+            ),
+            Ok(2)
+        );
+        assert_eq!(
+            policy.compare(
+                3,
+                1,
+                |_, _| Ok::<_, ()>((None, Some(1))),
+                |_, _, _| unreachable!()
+            ),
+            Ok(1)
+        );
+    }
+}
+
+#[cfg(test)]
+mod table_converter_tests {
+    use crate::table_view::{TableModel, TableRowSorter, TableStringConverter};
+    use std::{cell::Cell, rc::Rc};
+    struct Data([i32; 4]);
+    impl TableModel<i32> for Data {
+        fn row_count(&self) -> usize {
+            self.0.len()
+        }
+        fn column_count(&self) -> usize {
+            1
+        }
+        fn use_to_string(&self, _: usize) -> bool {
+            true
+        }
+        fn value_at(&self, r: usize, _: usize) -> Option<&i32> {
+            self.0.get(r)
+        }
+        fn set_value_at(&mut self, value: Option<i32>, r: usize, _: usize) {
+            self.0[r] = value.unwrap();
+        }
+    }
+    struct Text;
+    impl TableStringConverter<i32> for Text {
+        fn to_string(&self, model: &dyn TableModel<i32>, row: usize, column: usize) -> String {
+            model.value_at(row, column).unwrap().to_string()
+        }
+    }
+    #[test]
+    fn converter_orders_object_columns_and_reuses_filter_when_keys_change() {
+        let data = Data([11, 2, 30, 4]);
+        let calls = Rc::new(Cell::new(0));
+        let count = calls.clone();
+        let mut sorter = TableRowSorter::new(&data);
+        sorter.set_string_converter(Some(Rc::new(Text)));
+        sorter.set_row_filter(
+            Some(Rc::new(move |_, row| {
+                count.set(count.get() + 1);
+                row != 3
+            })),
+            &data,
+        );
+        sorter.toggle_sort_order(0, &data);
+        assert_eq!(sorter.convert_row_index_to_model(0), Some(0));
+        assert_eq!(calls.get(), 4);
+        sorter.set_comparator(0, Some(Rc::new(i32::cmp)));
+        sorter.sort(&data);
+        assert_eq!(sorter.convert_row_index_to_model(0), Some(1));
+        assert_eq!(calls.get(), 8);
+        sorter.set_comparator(0, None);
+        sorter.set_string_converter(None);
+        sorter.sort(&data);
+        assert_eq!(sorter.convert_row_index_to_model(0), Some(1));
+    }
+}

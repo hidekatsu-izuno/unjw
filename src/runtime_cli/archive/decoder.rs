@@ -1,8 +1,6 @@
 //! Incremental text decoding for Java readers and the tool launcher.
 
 use crate::runtime_cli::MutexExt;
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
-mod bulk;
 mod charset;
 mod encoder;
 mod input_reader;
@@ -213,7 +211,7 @@ pub(super) fn encode_known(kind: i32, units: &[u16]) -> Vec<u8> {
     use abi::charset_encoder as encoder;
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     if kind == charset_decoder::UTF8 && units.len() >= 4096
-        && let Some(text) = bulk::encode(units)
+        && let Some(text) = unjw_kernels::encode_utf8(units)
     {
         return text;
     }
@@ -259,7 +257,7 @@ pub(super) fn decode_replacing(
 pub(super) fn decode_known(kind: i32, bytes: &[u8], legacy: bool, out: &mut Vec<u16>) {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     if kind == charset_decoder::UTF8 && bytes.len() >= 4096
-        && bulk::decode(bytes, out)
+        && unjw_kernels::append_utf8(bytes, out)
     {
         return;
     }

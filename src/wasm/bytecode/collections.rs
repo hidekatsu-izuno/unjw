@@ -2969,8 +2969,7 @@ impl Method {
                 }
             }
             Self::AsIterator => {
-                let iterator = linker.builtin_instance(Builtin::Collections(EnumerationIterator));
-                code.extend([W::LocalGet(0), W::StructNew(iterator)]);
+                code.extend([W::LocalGet(0), enumeration_iterator(linker)]);
             }
             Self::DelegateHasMore | Self::DelegateNext => {
                 let (name, descriptor) = if matches!(self, Self::DelegateHasMore) {
@@ -3079,6 +3078,11 @@ fn add_all<R: Read + Seek>(
         W::End,
     ]);
     Ok(Body::new([ValType::I32; 3], code))
+}
+
+// Wrap the enumeration on the stack without consuming any elements.
+pub(super) fn enumeration_iterator<R: Read + Seek>(linker: &mut Linker<R>) -> W<'static> {
+    W::StructNew(linker.builtin_instance(Builtin::Collections(EnumerationIterator)))
 }
 
 pub(super) fn enumerate<R: Read + Seek>(

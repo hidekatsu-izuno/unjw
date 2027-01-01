@@ -13,6 +13,7 @@ use std::{
 mod assignment;
 mod collections;
 mod conditional;
+mod encoding;
 mod lambda;
 mod scripting;
 mod tag_file;
@@ -26,6 +27,7 @@ pub(super) fn translate<R: Read + Seek>(
     deployment: &mut Deployment,
     web: &mut web::Resources,
     classes: &mut BTreeMap<String, Vec<u8>>,
+    remap: bool,
 ) -> Result<()> {
     let mut pages = BTreeMap::<String, Vec<usize>>::new();
     for (index, registration) in deployment.servlets.iter().enumerate() {
@@ -68,6 +70,7 @@ pub(super) fn translate<R: Read + Seek>(
             pages.entry(path.clone()).or_default().push(index);
         }
     }
+    let provider = !pages.is_empty() && archive.declares_el_provider(remap);
     let mut scripts = scripting::Sources::default();
     let mut beans = None;
     let mut catalog = tld::Catalog::default();
@@ -78,12 +81,13 @@ pub(super) fn translate<R: Read + Seek>(
             .static_file = false;
         let name = format!("unjw/pages/Page{id}");
         let mut page = Page::new(
-            archive_runtime::charsets::registry(archive.target_release()),
+            archive.target_release(),
             web,
             &deployment.jsp_config,
             &mut catalog,
             libraries,
         );
+        page.el_provider = provider;
         page.deferred_literal = groups(&deployment.jsp_config, &path)
             .find_map(|group| group.properties[5].as_deref())
             .map_or(deployment.effective_version < (2, 5), |value| value == "true");
@@ -91,6 +95,7 @@ pub(super) fn translate<R: Read + Seek>(
             page.scripts.disabled |= group.properties[3].as_deref() == Some("true");
             page.ignore_el |= group.properties[0].as_deref() == Some("true");
             page.trim |= group.properties[6].as_deref() == Some("true");
+            page.strict_namespaces |= group.properties[9].as_deref() == Some("true");
             if page.content_type.is_none() {
                 page.content_type = group.properties[7].clone();
             }
@@ -142,8 +147,8 @@ pub(super) fn translate<R: Read + Seek>(
         let script_parent = scripts.add(&name, &path, page.scripts, &page.parts, page.session);
         // Without a loop variable no binding is needed. Keep the compiled items
         // expression unless an application resolver can affect its value.
-        let resolve_items = page.unbound_deferred && scripts.has_resolver(archive)?;
-        if resolve_items || !page.deferred_names.is_empty() {
+        let resolve_items = page.unbound_deferred && (provider || scripts.has_resolver(archive)?);
+        if resolve_items || !page.deferred_names.is_empty() || page.provider_used.get() {
             scripts.deferred_loop();
             page.custom_tags = true;
         }
@@ -160,6 +165,11 @@ pub(super) fn translate<R: Read + Seek>(
                 is_error_page: page.is_error_page.unwrap_or(false),
                 error_context: page.error_context.get(),
                 session: page.session,
+                strict_el: page.error_on_el_not_found.unwrap_or_else(|| {
+                    groups(&deployment.jsp_config, &path)
+                        .find_map(|group| group.properties[1].as_deref())
+                        == Some("true")
+                }),
                 dynamic_page: page.dynamic_page.get(),
                 page_map: page.page_map.get() || page.custom_tags,
                 custom_tags: page.custom_tags,
@@ -180,7 +190,7 @@ pub(super) fn translate<R: Read + Seek>(
             deployment.servlets[i].class = name.replace('/', ".");
         }
     }
-    scripts.compile(archive, classes)
+    scripts.compile(archive, classes, provider)
 }
 
 fn groups<'a>(
@@ -241,7 +251,9 @@ struct Page<'a> {
     catalog: &'a mut tld::Catalog,
     tag_libraries: &'a super::Libraries,
     custom_tags: bool,
-    charsets: &'static archive_runtime::charsets::Registry,
+    el_provider: bool,
+    provider_used: std::cell::Cell<bool>,
+    release: u16,
     web: &'a web::Resources,
     config: &'a JspConfig,
     open: Vec<conditional::Open>,
@@ -255,6 +267,7 @@ struct Page<'a> {
     is_error_page: Option<bool>,
     error_context: std::cell::Cell<bool>,
     encoding: Option<String>,
+    source_encoding: Option<&'static str>,
     xml_output: xml::Output,
     session: bool,
     parameters: std::cell::RefCell<Vec<String>>,
@@ -266,12 +279,14 @@ struct Page<'a> {
     unbound_deferred: bool,
     deferred_names: std::collections::BTreeSet<String>,
     trim: bool,
+    strict_namespaces: bool,
+    error_on_el_not_found: Option<bool>,
     total: usize,
 }
 
 impl<'a> Page<'a> {
     fn new(
-        charsets: &'static archive_runtime::charsets::Registry,
+        release: u16,
         web: &'a web::Resources,
         config: &'a JspConfig,
         catalog: &'a mut tld::Catalog,
@@ -282,7 +297,7 @@ impl<'a> Page<'a> {
             scripts: Default::default(),
             tag_file: None,
             tag_jar: None,
-            charsets,
+            release,
             web,
             config,
             libraries: BTreeMap::new(),
@@ -290,6 +305,8 @@ impl<'a> Page<'a> {
             catalog,
             tag_libraries,
             custom_tags: false,
+            el_provider: false,
+            provider_used: Default::default(),
             open: vec![],
             parts: vec![],
             stack: vec![],
@@ -301,6 +318,7 @@ impl<'a> Page<'a> {
             is_error_page: None,
             error_context: Default::default(),
             encoding: None,
+            source_encoding: None,
             xml_output: Default::default(),
             session: true,
             parameters: Default::default(),
@@ -312,6 +330,8 @@ impl<'a> Page<'a> {
             unbound_deferred: false,
             deferred_names: Default::default(),
             trim: false,
+            strict_namespaces: false,
+            error_on_el_not_found: None,
             total: 0,
         }
     }
@@ -375,78 +395,22 @@ impl<'a> Page<'a> {
             self.total <= 16 * 1024 * 1024,
             "expanded JSP exceeds 16 MiB: {path}"
         );
-        let xml = path.ends_with(".jspx")
-            || path.ends_with(".tagx")
-            || groups(self.config, &path).any(|g| g.properties[4].as_deref() == Some("true"));
-        let default = groups(self.config, &path).find_map(|g| g.properties[2].as_deref());
-        let raw = String::from_utf8_lossy(bytes);
-        let encoding = raw
-            .split("<%@")
-            .skip(1)
-            .filter_map(|s| s.split_once("%>"))
-            .filter_map(|(s, _)| {
-                s.trim().strip_prefix(if self.tag_file.is_some() {
-                    "tag"
-                } else {
-                    "page"
-                })
-            })
-            .filter_map(|s| attributes(s).ok())
-            .find_map(|attrs| {
-                attrs.get("pageEncoding").copied().or_else(|| {
-                    attrs
-                        .get("contentType")?
-                        .split_once("charset=")
-                        .map(|p| p.1)
-                })
-            })
-            .or(default)
-            .unwrap_or(if xml || bytes.starts_with(&[239, 187, 191]) {
-                "UTF-8"
-            } else {
-                "ISO-8859-1"
-            });
-        let invalid = || format!("{path}: invalid {encoding} input");
-        let text = if let Some(codec) = self.charsets.double_byte(encoding) {
-            std::borrow::Cow::Owned(
-                codec
-                    .decoder()
-                    .decode_text(bytes, true)
-                    .with_context(invalid)?,
-            )
-        } else if let Some(codec) = self.charsets.single_byte(encoding) {
-            let table = codec.mapping();
-            std::borrow::Cow::Owned(
-                bytes
-                    .iter()
-                    .map(|&b| table.decode(b).and_then(|u| char::from_u32(u as u32)))
-                    .collect::<Option<String>>()
-                    .with_context(invalid)?,
-            )
-        } else if self.charsets.canonical(encoding) == Some("ISO-8859-1") {
-            std::borrow::Cow::Owned(bytes.iter().copied().map(char::from).collect())
-        } else if self.charsets.canonical(encoding) == Some("US-ASCII") {
-            ensure!(bytes.is_ascii(), "{}", invalid());
-            std::str::from_utf8(bytes)?.into()
-        } else {
-            let charset = encoding_rs::Encoding::for_label(encoding.as_bytes())
-                .with_context(|| format!("{path}: unknown page encoding {encoding}"))?;
-            let (text, _, errors) = charset.decode(bytes);
-            ensure!(!errors, "{}", invalid());
-            text
-        };
-        // A prelude may use a different encoding from the requested page.
+        let decoded = self.decode_source(&source, bytes)?;
         if primary {
-            self.encoding = Some(encoding.to_owned());
+            self.encoding = Some(if decoded.xml { "UTF-8" } else { decoded.encoding }.into());
         }
+        // A nested include has independent declarations. Restore the
+        // caller's encoding before parsing its next directive.
+        let enclosing = self.source_encoding.replace(decoded.encoding);
         self.stack.push(source);
-        if xml {
-            self.xml(&text, &path, primary)?;
+        let result = if decoded.xml {
+            self.xml(&decoded.text, &path, primary)
         } else {
-            self.parse(&text, &path)?;
-        }
+            self.parse(&decoded.text, &path)
+        };
+        self.source_encoding = enclosing;
         self.stack.pop();
-        Ok(())
+        result
     }
 
     fn parse(&mut self, source: &str, path: &str) -> Result<()> {
@@ -524,7 +488,7 @@ impl<'a> Page<'a> {
                             || self.tag(&rest[*at..]).is_some()
                     })
                     .map_or(rest.len(), |(at, _)| at);
-                self.text(&rest[..end], &mut line)?;
+                self.text(&rest[..end], &mut line, self.strict_namespaces)?;
                 Ok(&rest[end..])
             })()
             .with_context(|| format!("{path}:{line}"))?;
@@ -586,6 +550,10 @@ impl<'a> Page<'a> {
     }
 
     fn expression(&self, text: &str) -> Result<Value> {
+        if self.el_provider {
+            self.provider_used.set(true);
+            return Ok(Value::Provider(format!("${{{text}}}")));
+        }
         self.argument(text, 0)
     }
 
@@ -928,6 +896,23 @@ impl<'a> Page<'a> {
             ensure!(attrs.len() == 1, "invalid include directive");
             return self.include(attrs.get("file").context("missing include file")?, false);
         }
+        if matches!(kind, "page" | "tag")
+            && let Some(&name) = attrs.get("pageEncoding")
+            && let Some(actual) = self.source_encoding
+        {
+            self.check_encoding(actual, name)?;
+        }
+        let mut attrs = attrs;
+        if matches!(kind, "page" | "tag")
+            && let Some(value) = attrs.remove("errorOnELNotFound")
+        {
+            let flag = value.parse::<bool>().context("invalid errorOnELNotFound")?;
+            ensure!(
+                self.error_on_el_not_found.is_none_or(|old| old == flag),
+                "conflicting errorOnELNotFound"
+            );
+            self.error_on_el_not_found = Some(flag);
+        }
         if self.tag_file.is_some() {
             return self.file_directive(kind, attrs);
         }
@@ -1023,20 +1008,31 @@ impl<'a> Page<'a> {
         }
     }
 
-    fn text(&mut self, text: &str, line: &mut usize) -> Result<()> {
+    fn text(&mut self, text: &str, line: &mut usize, strict: bool) -> Result<()> {
         if self.trim && text.trim().is_empty() {
             return Ok(());
         }
-        self.template(text, line, Self::literal)
+        self.template(text, line, Self::literal, strict)
     }
 
     fn template(
         &mut self,
         mut text: &str,
         line: &mut usize,
-        write: fn(&mut Self, &str),
+        emit: fn(&mut Self, &str),
+        strict: bool,
     ) -> Result<()> {
         let source = text;
+        // Check only classic template spans. Expressions, JSP comments,
+        // scriptlets and tagdependent bodies are not markup.
+        let write = |page: &mut Self, span: &str, offset: usize, line: &mut usize| -> Result<()> {
+            if strict && let Some((pos, prefix)) = unknown_prefix(span) {
+                *line += source[..offset + pos].matches('\n').count();
+                bail!("undeclared JSP namespace {prefix}");
+            }
+            emit(page, span);
+            Ok(())
+        };
         while !self.ignore_el {
             // Scan only template text. A quoted "#{" inside an immediate
             // expression belongs to the EL parser.
@@ -1047,7 +1043,7 @@ impl<'a> Page<'a> {
                     *line += source[..source.len() - text.len() + before.len()].matches('\n').count();
                     bail!("deferred expression in JSP template text");
                 };
-                write(self, literal);
+                write(self, literal, source.len() - text.len(), line)?;
                 self.literal("#{");
                 text = &text[prefix.len() - tail.len()..];
                 continue;
@@ -1055,12 +1051,12 @@ impl<'a> Page<'a> {
             let Some(offset) = immediate else { break };
             let tail = &text[offset + 2..];
             if let Some(literal) = prefix.strip_suffix('\\') {
-                write(self, literal);
+                write(self, literal, source.len() - text.len(), line)?;
                 self.literal("${");
                 text = tail;
                 continue;
             }
-            write(self, prefix);
+            write(self, prefix, source.len() - text.len(), line)?;
             let (value, rest) = split_expression(tail)
                 .context("unclosed EL expression")
                 .and_then(|(expr, rest)| Ok((self.expression(expr)?, rest)))
@@ -1076,7 +1072,7 @@ impl<'a> Page<'a> {
             }
             text = rest;
         }
-        write(self, text);
+        write(self, text, source.len() - text.len(), line)?;
         Ok(())
     }
 }
@@ -1244,6 +1240,28 @@ impl Page<'_> {
             .map(|(l, op, r)| Split::Binary(l, op, r))
             .or_else(|| suffix.map(|i| Split::Suffix(&text[..i], &text[i..]))))
     }
+}
+
+// Declared tags have already been separated by Page::parse. Match a
+// qualified element name, not a URL or an attribute containing a colon.
+fn unknown_prefix(text: &str) -> Option<(usize, &str)> {
+    for (at, _) in text.match_indices('<') {
+        let rest = &text[at + 1..];
+        let name = rest.strip_prefix('/').unwrap_or(rest);
+        let Some(end) = name.find(|c: char| c.is_whitespace() || matches!(c, '/' | '>' | '<')) else {
+            continue;
+        };
+        let Some((prefix, local)) = name[..end].split_once(':') else { continue };
+        let valid = |part: &str| {
+            let mut chars = part.chars();
+            chars.next().is_some_and(|ch| ch == '_' || ch.is_alphabetic())
+                && chars.all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+        };
+        if valid(prefix) && valid(local) {
+            return Some((at, prefix));
+        }
+    }
+    None
 }
 
 fn split_tag(text: &str) -> Option<(&str, &str)> {

@@ -1,4 +1,5 @@
 //! AbstractDocument.Content storage and sticky positions.
+pub mod guest;
 use super::BadLocation;
 use std::{
     borrow::Cow,

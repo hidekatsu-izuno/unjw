@@ -1,4 +1,5 @@
 //! CSS declarations, descendant matching and Swing length units.
+pub mod guest;
 use super::{Attributes, HTMLDocument, Node, Tag};
 mod shorthand;
 pub struct CSS;

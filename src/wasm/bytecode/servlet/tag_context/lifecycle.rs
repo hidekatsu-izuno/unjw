@@ -168,7 +168,7 @@ pub(super) fn release<R: Read + Seek>(
         W::Call(virtual_method(class, Class::PageWriter, "drain", "()V", l)?),
         W::End,
     ]);
-    for slot in [0, 1, 2] {
+    for slot in [0, 1, 2, page_el::STRICT_EL] {
         c.extend([
             W::LocalGet(0),
             cast(class),

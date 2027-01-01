@@ -1,4 +1,5 @@
 //! Binary HTML DTD, content model and entity lookup.
+pub mod callback;
 use std::{collections::BTreeMap, sync::LazyLock};
 #[derive(Debug)]
 pub struct Entity {

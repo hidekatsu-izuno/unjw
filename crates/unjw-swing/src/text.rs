@@ -2,6 +2,7 @@ pub mod components;
 pub mod content;
 pub mod document;
 pub mod editor;
+pub mod element_cursor;
 pub mod formatter;
 pub mod grid;
 pub mod html;

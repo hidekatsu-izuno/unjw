@@ -13,6 +13,7 @@ runtime_methods! {
     [pub(super) fn] class, name, descriptor => Op;
     (PageEl, "getELResolver", "()Ljakarta/el/ELResolver;") => Op::Field(6),
     (TagContext, "evaluatedExpression", "()V") => Op::TagContextCall,
+    (TagContext, "setStrictEL", "(Ljava/lang/Boolean;)V") => Op::StoreFields {start:4,count:1},
     (PageEl, "getFunctionMapper", "()Ljakarta/el/FunctionMapper;") => Op::PageElCall,
     (PageFunctions, "resolveFunction", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/reflect/Method;") => Op::Null,
     (PageEl, "getVariableMapper", "()Ljakarta/el/VariableMapper;") => Op::PageElCall,

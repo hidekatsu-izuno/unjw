@@ -1,4 +1,7 @@
 //! Text view geometry in document offsets. AWT supplies metrics and drawing.
+pub mod flow;
+pub mod operations;
+pub mod table;
 use super::{BadLocation, components::JTextField, content::Position};
 use crate::{
     Rectangle as Rect,

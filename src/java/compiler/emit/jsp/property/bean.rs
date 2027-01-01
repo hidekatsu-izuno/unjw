@@ -126,7 +126,7 @@ pub(in super::super) fn parameters(
     code: &mut Code,
     h: &mut Helpers<'_>,
 ) -> Result<()> {
-    Value::Lookup(id.into()).emit_raw(pool, code, h)?;
+    h.lookup_identifier(pool, code, id, false)?;
     code.op(&[0x2b], 0, 1)?;
     let bindings = &mut h.properties.bindings;
     let index = bindings.len();

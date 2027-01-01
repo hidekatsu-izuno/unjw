@@ -59,6 +59,7 @@ pub(crate) struct TagFile {
     attrs: Vec<(String, Option<Kind>, ActionValue, bool)>,
     dynamic: Option<String>,
     template: Vec<Part>,
+    strict_el: bool,
     body: Vec<Part>,
 }
 const SIMPLE: &str = "jakarta/servlet/jsp/tagext/SimpleTagSupport";
@@ -70,6 +71,7 @@ impl TagFile {
         dynamic: Option<String>,
         variables: Vec<TagVariable>,
         template: Vec<Part>,
+        strict_el: bool,
         body: Vec<Part>,
     ) -> Result<Self> {
         let attrs = attrs
@@ -81,6 +83,7 @@ impl TagFile {
             dynamic,
             variables,
             template,
+            strict_el,
             body,
         })
     }
@@ -205,6 +208,8 @@ impl TagFile {
         let old_fragments = std::mem::replace(&mut h.tag_fragments, fragments);
         let old_body = std::mem::replace(&mut h.tag_body, fragment);
         let loops = std::mem::take(&mut h.loops);
+        // Arguments and body fragments above belong to the caller.
+        let outer_strict = std::mem::replace(&mut h.strict_el, self.strict_el);
         h.init_page_map(pool, code, &mut state, false, true)?;
         super::tag_function::init_context(pool, code, h, &mut state)?;
         if invocation.is_some() {
@@ -294,6 +299,7 @@ impl TagFile {
         h.script_beans = script_beans;
         h.tag_variables = previous;
         h.page_map = outer;
+        h.strict_el = outer_strict;
         h.invocation = invocation;
         h.fragment_parent = parent;
         h.tag_body = old_body;

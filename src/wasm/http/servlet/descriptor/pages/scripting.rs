@@ -977,6 +977,7 @@ impl Sources {
         mut self,
         archive: &mut BinaryArchive<R>,
         classes: &mut BTreeMap<String, Vec<u8>>,
+        provider: bool,
     ) -> Result<()> {
         if self.files.is_empty() && !self.deferred_loop {
             return Ok(());
@@ -1003,7 +1004,8 @@ impl Sources {
         if self.deferred_loop {
             for (name, bytes) in emit::jsp::deferred::generate(
                 release.release(),
-                self.resolver_registration == Some(true),
+                self.resolver_registration == Some(true) || provider,
+                provider,
             )? {
                 if !self.files.is_empty() {
                     cp.add_class_directory(&[(format!("{name}.class"), bytes.clone())], release, false)?;

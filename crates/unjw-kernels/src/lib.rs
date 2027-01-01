@@ -2,6 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn, unused_unsafe)]
 
 mod stride;
+mod utf8;
+pub use utf8::{append_utf8, encode_utf8};
 pub use stride::fill_strided;
 
 /// Count zero or nonzero bytes and optionally sum their zero-based positions.

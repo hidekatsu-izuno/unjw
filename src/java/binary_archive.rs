@@ -804,25 +804,69 @@ impl<R: Read + Seek> BinaryArchive<R> {
         &self.manifest_class_path
     }
 
+    pub(crate) fn declares_el_provider(&mut self, remap: bool) -> bool {
+        if self.named_modules().values().any(|module| {
+            module.provides.iter().any(|(service, providers)| {
+                service == "jakarta/el/ExpressionFactory" && !providers.is_empty()
+            })
+        }) {
+            return true;
+        }
+        // Empty descriptors are common in merged libraries. Use ServiceLoader's
+        // line rules, but let discovery report invalid names and unreadable files.
+        self.has_el_configuration("META-INF/services/jakarta.el.ExpressionFactory")
+            || remap && self.has_el_configuration("META-INF/services/javax.el.ExpressionFactory")
+    }
+
+    fn has_el_configuration(&mut self, name: &str) -> bool {
+        let entries: Vec<_> = self.classpath_members(name).collect();
+        for entry in entries {
+            let Ok((bytes, _, _)) = self.read_raw_resource(entry) else {
+                return true;
+            };
+            let text = String::from_utf8_lossy(&bytes);
+            if super::services::configuration_lines(&text).any(|line| !line.is_empty()) {
+                return true;
+            }
+        }
+        false
+    }
+
     pub(crate) fn has_classpath_resource(&self, name: &str) -> bool {
-        // Both directory and ZIP indexes are sorted by the logical name.
-        // Provider discovery probes these tables repeatedly during linkage.
-        let contains = |entries: &[Entry]| {
-            entries
-                .binary_search_by(|entry| entry.name.as_str().cmp(name))
-                .is_ok()
-        };
-        contains(&self.outer_resources)
-            || self.units.iter().enumerate().any(|(index, unit)| {
-                matches!(
-                    unit.scope,
-                    Scope::Application
-                        | Scope::Dependency
-                        | Scope::Provided
-                        | Scope::Launcher
-                        | Scope::Extension
-                ) && !self.named_modules.contains_key(&index)
-                    && contains(&unit.entries)
+        self.classpath_members(name).next().is_some()
+    }
+
+    // Look up a single spelling without indexing all the archive's resources.
+    fn classpath_members<'a>(&'a self, name: &'a str) -> impl Iterator<Item = ResourceEntry> + 'a {
+        let outer = std::iter::once((self.outer_resources.as_slice(), None, false));
+        let units = self.units.iter().enumerate().filter_map(|(index, unit)| {
+            (matches!(
+                unit.scope,
+                Scope::Application
+                    | Scope::Dependency
+                    | Scope::Provided
+                    | Scope::Launcher
+                    | Scope::Extension
+            ) && !self.named_modules.contains_key(&index))
+            .then_some((
+                unit.entries.as_slice(),
+                unit.library,
+                unit.malformed_jar_url,
+            ))
+        });
+        outer
+            .chain(units)
+            .filter_map(move |(entries, library, malformed_jar_url)| {
+                let pos = entries
+                    .binary_search_by(|entry| entry.name.as_str().cmp(name))
+                    .ok()?;
+                Some(ResourceEntry {
+                    library,
+                    index: entries[pos].index,
+                    directory_alias: false,
+                    directory_listing: false,
+                    malformed_jar_url,
+                })
             })
     }
 

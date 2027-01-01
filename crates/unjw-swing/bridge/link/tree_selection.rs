@@ -1,15 +1,17 @@
 //! Resolve equality and map paths through application callbacks. The Rust
 //! selection model operates on indices into the resulting distinct path pool.
 use super::*;
+use unjw_swing::TreeSelectionEdit as Edit;
 use unjw_swing::api::{
     column::PROPS,
     events::{CHOICE_INIT, PATH_TYPE, PATHS_TYPE, REGISTRY, TREE_CHOICE},
     menu::SUPPORT_EDT,
     tree_selection::*,
 };
-use unjw_swing::TreeSelectionEdit as Edit;
 const EMPTY: BlockType = BlockType::Empty;
 const INT: ValType = ValType::I32;
+const PATH_SET: &str = "java/util/Hashtable";
+const PATH_SET_DESC: &str = "Ljava/util/Hashtable;";
 const POOL: &str = "java/util/ArrayList";
 const GET_REG: &str = "(Ljava/lang/Class;)[Ljava/util/EventListener;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
@@ -71,6 +73,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         "<init>" => {
             locals.push(PAYLOAD);
             for (owner, k, ty) in [
+                (PATH_SET, "uniquePaths", PATH_SET_DESC),
+                (PATH_SET, "lastPaths", PATH_SET_DESC),
                 (REGISTRY, "listenerList", REG_DESC),
                 (SELECTION, "listSelectionModel", LIST_MODEL),
                 (SUPPORT_EDT, "changeSupport", PROP_DESC),
@@ -541,7 +545,50 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             get!("selectionMode", "I");
             c.push(LocalGet(4));
             get!("leadIndex", "I");
+            // Reuse the two Hashtable instances across replacements, including
+            // their bucket counts after a previous large selection.
             c.extend([
+                LocalGet(1),
+                I32Const(Edit::Replace as i32),
+                I32Eq,
+                If(EMPTY),
+            ]);
+            get!("uniquePaths", PATH_SET_DESC);
+            c.push(LocalSet(8));
+            get!("lastPaths", PATH_SET_DESC);
+            c.push(LocalSet(16));
+            put!("uniquePaths", PATH_SET_DESC, LocalGet(16));
+            put!("lastPaths", PATH_SET_DESC, LocalGet(8));
+            c.push(End);
+            get!("uniquePaths", PATH_SET_DESC);
+            get!("lastPaths", PATH_SET_DESC);
+            for (name, desc) in [
+                ("clear", "()V"),
+                (
+                    "put",
+                    "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+                ),
+                ("remove", "(Ljava/lang/Object;)Ljava/lang/Object;"),
+                ("keys", "()Ljava/util/Enumeration;"),
+            ] {
+                c.push(RefFunc(
+                    l.virtual_call(class, &method(PATH_SET, name, desc), false)?
+                        .0,
+                ));
+            }
+            c.extend([
+                RefFunc(
+                    l.virtual_call(
+                        class,
+                        &method(
+                            "java/util/Enumeration",
+                            "nextElement",
+                            "()Ljava/lang/Object;",
+                        ),
+                        true,
+                    )?
+                    .0,
+                ),
                 Call(l.import(Import::SwingTreeSelection)),
                 LocalSet(15),
                 LocalSet(14),

@@ -1,5 +1,5 @@
-//! Keep model references and callbacks in the application heap. Only integer
-//! row mappings cross the host boundary for stable sorting and inversion.
+//! Resolve application callbacks for the Rust row sorter and retain its
+//! completed mappings on the guest sorter for listener snapshots.
 use super::*;
 use unjw_swing::api::{
     filter::{FILTER, INCLUDE},
@@ -77,8 +77,68 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.extend([LocalGet(0), Call(ctor)]);
         }};
     }
-    nonnull(0, l, &mut c);
+    macro_rules! natural_index {
+        () => {
+            l.field(
+                class,
+                m,
+                &FieldRef {
+                    class: TS.into(),
+                    name: "COMPARABLE_COMPARATOR".into(),
+                    descriptor: "Ljava/util/Comparator;".into(),
+                },
+                true,
+                key == "<clinit>",
+            )?
+            .index
+        };
+    }
+    if key != "<clinit>" {
+        nonnull(0, l, &mut c);
+    }
     match (name, key) {
+        (TS, "<clinit>") => {
+            let nat = l.allocate(class, NATURAL)?;
+            c.extend([l.new_object(nat), GlobalSet(natural_index!())]);
+        }
+        (ITEM, "includeRow") => {
+            read!("inverse", "[I");
+            c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
+            read!("inverse", "[I");
+            let arr = l.classes.load("[I")?;
+            c.extend([
+                cast(arr),
+                LocalGet(1),
+                ArrayGet(arr),
+                I32Const(0),
+                I32GeS,
+                Return,
+                End,
+            ]);
+            put!("row", "I", LocalGet(1));
+            read!("filter", FD);
+            c.extend([LocalGet(0), call!(FILTER, "include", INCLUDE)]);
+        }
+        (DEFAULT, "keyOrder") => c.extend([
+            LocalGet(1),
+            call!(KEY, "getSortOrder", GET_ORDER),
+            call!("java/lang/Enum", "ordinal", "()I"),
+        ]),
+        (DEFAULT, "getComparator0") => {
+            locals.push(PAYLOAD);
+            c.extend([
+                LocalGet(0),
+                LocalGet(1),
+                call!(DEFAULT, "getComparator", GET_CMP),
+                LocalTee(2),
+                RefIsNull,
+                If(BlockType::Result(PAYLOAD)),
+                collator!(),
+                Else,
+                LocalGet(2),
+                End,
+            ]);
+        }
         (CONVERTER | WRAP, "<init>") => {}
         (NATURAL, "compare") => c.extend([
             LocalGet(1),
@@ -171,10 +231,19 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 LocalGet(3),
             ]);
         }
-        (TS, "<init>" | "setModel") => {
-            if key == "<init>" {
-                base_init!(DEFAULT);
-            }
+        (TS, "<init>") => {
+            base_init!(DEFAULT);
+            c.extend([
+                LocalGet(0),
+                if m.descriptor == "()V" {
+                    RefNull(NULL_REF)
+                } else {
+                    LocalGet(1)
+                },
+                call!(TS, "setModel", CTORS),
+            ]);
+        }
+        (TS, "setModel") => {
             let w = l.allocate(class, TW)?;
             let local = if m.descriptor == "()V" { 1 } else { 2 };
             locals.push(PAYLOAD);
@@ -247,8 +316,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ),
             ]);
             if get {
-                let nat = l.allocate(class, NATURAL)?;
-                c.extend([If(EMPTY), l.new_object(nat), Return, End, collator!()]);
+                c.extend([
+                    If(EMPTY),
+                    Call(l.initialize(class)),
+                    GlobalGet(natural_index!()),
+                    Return,
+                    End,
+                    collator!(),
+                ]);
             } else {
                 c.push(I32Eqz);
             }
@@ -610,259 +685,101 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         "(Ljava/util/List;)Ljava/util/List;"
                     )
                 );
+                c.extend([LocalGet(0), call!(SORTER, "fireSortOrderChanged", "()V")]);
+                read!("view", "[I");
                 c.extend([
-                    LocalGet(0),
-                    call!(SORTER, "fireSortOrderChanged", "()V"),
+                    RefIsNull,
+                    If(EMPTY),
                     LocalGet(0),
                     call!(DEFAULT, "sort", "()V"),
-                ]);
-            }
-        }
-        (DEFAULT, "compareRows") => {
-            // 3 keys, 4 index, 5 key, 6 column, 7 useToString, 8/9 values, 10 comparator, 11 result
-            locals.extend([
-                PAYLOAD, INT, PAYLOAD, INT, INT, PAYLOAD, PAYLOAD, PAYLOAD, INT,
-            ]);
-            read!("keys", LD);
-            c.extend([
-                LocalSet(3),
-                Block(EMPTY),
-                Loop(EMPTY),
-                LocalGet(4),
-                LocalGet(3),
-                call!(LIST_API, "size", "()I"),
-                I32GeU,
-                BrIf(1),
-                LocalGet(3),
-                LocalGet(4),
-                call!(LIST_API, "get", GET),
-                LocalTee(5),
-                call!(KEY, "getSortOrder", GET_ORDER),
-                order!("UNSORTED"),
-                RefEq,
-                BrIf(1),
-                LocalGet(5),
-                call!(KEY, "getColumn", "()I"),
-                LocalSet(6),
-                LocalGet(0),
-                LocalGet(6),
-                call!(DEFAULT, "useToString", "(I)Z"),
-                LocalSet(7),
-            ]);
-            for i in 1..=2 {
-                c.extend([LocalGet(7), If(EMPTY)]);
-                read!("wrapper", WD);
-                c.extend([
-                    LocalGet(i),
-                    LocalGet(6),
-                    call!(WRAP, "getStringValueAt", STRVAL),
-                    LocalSet(i + 7),
                     Else,
-                ]);
-                read!("wrapper", WD);
-                c.extend([
-                    LocalGet(i),
-                    LocalGet(6),
-                    call!(WRAP, "getValueAt", VALUE),
-                    LocalSet(i + 7),
+                    LocalGet(0),
+                    special!(DEFAULT, "sortExistingData", "()V"),
                     End,
                 ]);
             }
-            c.extend([
-                LocalGet(8),
-                RefIsNull,
-                LocalGet(9),
-                RefIsNull,
-                I32Or,
-                If(EMPTY),
-                LocalGet(9),
-                RefIsNull,
-                LocalGet(8),
-                RefIsNull,
-                I32Sub,
-                LocalSet(11),
-                Else,
-                LocalGet(0),
-                LocalGet(6),
-                call!(DEFAULT, "getComparator", GET_CMP),
-                LocalTee(10),
-                RefIsNull,
-                If(EMPTY),
-                collator!(),
-                LocalSet(10),
-                End,
-                LocalGet(10),
-                LocalGet(8),
-                LocalGet(9),
-                call!(CMP, "compare", COMPARE),
-                LocalSet(11),
-                End,
-                LocalGet(11),
-                If(EMPTY),
-                LocalGet(5),
-                call!(KEY, "getSortOrder", GET_ORDER),
-                order!("DESCENDING"),
-                RefEq,
-                If(EMPTY),
-                I32Const(0),
-                LocalGet(11),
-                I32Sub,
-                Return,
-                End,
-                LocalGet(11),
-                Return,
-                End,
-                LocalGet(4),
-                I32Const(1),
-                I32Add,
-                LocalSet(4),
-                Br(0),
-                End,
-                End,
-                I32Const(0),
-            ]);
         }
-        (DEFAULT, "sort") => {
-            // Immutable previous view for the event. The current mappings are published
-            // only after all filter and comparator callbacks return successfully.
-            locals.extend([
-                PAYLOAD, PAYLOAD, PAYLOAD, INT, INT, INT, PAYLOAD, PAYLOAD, PAYLOAD, INT, INT, INT,
-                INT, INT, INT, INT,
-            ]);
+        (DEFAULT, "sort" | "sortExistingData") => {
+            // The sorter may be observed through callbacks while the new
+            // mappings are under construction. Publish both only on success.
+            locals.extend([PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD]);
             let arr = l.classes.load("[I")?;
-            let ord = l.classes.load(ORDER)?;
-            c.push(Call(l.initialize(ord)));
+            let item = l.allocate(class, ITEM)?;
             read!("view", "[I");
             c.push(LocalSet(1));
-            read!("filter", FD);
-            c.push(LocalSet(2));
-            c.extend([LocalGet(2), RefIsNull, If(EMPTY), Block(EMPTY)]);
-            read!("keys", LD);
-            c.extend([call!(LIST_API, "size", "()I"), If(EMPTY)]);
-            read!("keys", LD);
-            c.extend([
-                I32Const(0),
-                call!(LIST_API, "get", GET),
-                call!(KEY, "getSortOrder", GET_ORDER),
-                order!("UNSORTED"),
-                RefEq,
-                I32Eqz,
-                BrIf(1),
-                End,
-                LocalGet(1),
-                RefIsNull,
-                If(EMPTY),
-                Return,
-                End,
-            ]);
-            put!("view", "[I", RefNull(NULL_REF));
-            put!("inverse", "[I", RefNull(NULL_REF));
-            c.extend([
-                LocalGet(0),
-                LocalGet(1),
-                call!(SORTER, "fireRowSorterChanged", "([I)V"),
-                Return,
-                End,
-                End,
-            ]);
-            let item = l.allocate(class, ITEM)?;
-            c.extend([
-                LocalGet(0),
-                call!(DEFAULT, "getModelRowCount", "()I"),
-                LocalTee(4),
-                l.new_array(arr),
-                LocalSet(7),
-                l.new_object(item),
-                LocalTee(3),
-                cast(item),
-            ]);
             read!("wrapper", WD);
+            c.push(LocalSet(2));
             c.extend([
-                store(item, slot(l, class, m, ITEM, "wrapper", WD)?),
-                Block(EMPTY),
-                Loop(EMPTY),
-                LocalGet(5),
-                LocalGet(4),
-                I32GeU,
-                BrIf(1),
-                Block(EMPTY),
-                LocalGet(2),
+                LocalGet(0),
+                call!(DEFAULT, "getRowFilter", "()Ljavax/swing/RowFilter;"),
+                LocalTee(3),
                 RefIsNull,
                 I32Eqz,
                 If(EMPTY),
-                LocalGet(3),
+                l.new_object(item),
+                LocalTee(4),
                 cast(item),
-                LocalGet(5),
-                store(item, slot(l, class, m, ITEM, "row", "I")?),
                 LocalGet(2),
+                store(item, slot(l, class, m, ITEM, "wrapper", WD)?),
+                LocalGet(4),
+                cast(item),
                 LocalGet(3),
-                call!(FILTER, "include", INCLUDE),
-                I32Eqz,
-                BrIf(1),
+                store(item, slot(l, class, m, ITEM, "filter", FD)?),
+            ]);
+            if key == "sortExistingData" {
+                c.extend([LocalGet(4), cast(item)]);
+                read!("inverse", "[I");
+                c.push(store(item, slot(l, class, m, ITEM, "inverse", "[I")?));
+            }
+            c.extend([
                 End,
-                LocalGet(7),
-                cast(arr),
-                LocalGet(6),
-                LocalGet(5),
-                ArraySet(arr),
-                LocalGet(6),
-                I32Const(1),
-                I32Add,
-                LocalSet(6),
-                End,
-                LocalGet(5),
-                I32Const(1),
-                I32Add,
-                LocalSet(5),
-                Br(0),
-                End,
-                End,
-                LocalGet(6),
-                l.new_array(arr),
-                LocalTee(8),
-                cast(arr),
-                I32Const(0),
-                LocalGet(7),
-                cast(arr),
-                I32Const(0),
-                LocalGet(6),
-                W::ArrayCopy {
-                    array_type_index_dst: arr,
-                    array_type_index_src: arr,
-                },
-                LocalGet(7),
-                LocalSet(9),
-                Block(EMPTY),
-                Loop(EMPTY),
-                LocalGet(8),
-                cast(arr),
-                LocalGet(9),
-                cast(arr),
-                LocalGet(10),
-                LocalGet(11),
-                LocalGet(12),
-                LocalGet(13),
-                LocalGet(16),
-                Call(l.import(Import::SwingSortStep)),
-                LocalSet(15),
-                LocalSet(14),
-                LocalSet(13),
-                LocalSet(12),
-                LocalSet(11),
-                LocalTee(10),
-                I32Eqz,
-                BrIf(1),
                 LocalGet(0),
-                LocalGet(14),
-                LocalGet(15),
-                special!(DEFAULT, "compareRows", "(II)I"),
-                LocalSet(16),
-                Br(0),
-                End,
+                LocalGet(2),
+                LocalGet(0),
+                call!(DEFAULT, "getSortKeys", "()Ljava/util/List;"),
+                LocalGet(4),
+                I32Const(0),
+                l.new_array(arr),
+                LocalGet(2),
+                call!(WRAP, "getRowCount", "()I"),
+                LocalGet(2),
+                call!(WRAP, "getColumnCount", "()I"),
+            ]);
+            for (ty, k, d) in [
+                (LIST_API, "size", "()I"),
+                (LIST_API, "get", GET),
+                (KEY, "getColumn", "()I"),
+                (DEFAULT, "keyOrder", KEY_ORDER),
+                (DEFAULT, "useToString", "(I)Z"),
+                (DEFAULT, "getComparator0", GET_CMP),
+                (ITEM, "includeRow", "(I)Z"),
+                (WRAP, "getStringValueAt", STRVAL),
+                (WRAP, "getValueAt", VALUE),
+                (CMP, "compare", COMPARE),
+            ] {
+                let target = method(ty, k, d);
+                let function = if matches!(k, "keyOrder" | "getComparator0") {
+                    l.special_call(class, &target, false)?.0
+                } else {
+                    l.virtual_call(class, &target, matches!(ty, LIST_API | CMP))?
+                        .0
+                };
+                c.push(RefFunc(function));
+            }
+            c.extend([
+                Call(l.import(Import::SwingSortRows)),
+                LocalSet(6),
+                LocalTee(5),
+                RefIsNull,
+                LocalGet(1),
+                RefIsNull,
+                I32And,
+                If(EMPTY),
+                Return,
                 End,
             ]);
-            put!("view", "[I", LocalGet(8));
-            put!("inverse", "[I", LocalGet(9));
+            put!("view", "[I", LocalGet(5));
+            put!("inverse", "[I", LocalGet(6));
             c.extend([
                 LocalGet(0),
                 LocalGet(1),

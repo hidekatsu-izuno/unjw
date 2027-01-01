@@ -188,6 +188,8 @@ pub(super) fn geometry<T: 'static>(
         }
     }
     let g = ListGeometry::new(widget, &sizes);
+    // Reuse the request slot for the delegate's most recent layout.
+    data.set(&mut c, 0, wasmtime::Val::I32(g.column_count()))?;
     let view = g.viewport(Dimension::new(ew, eh), (font > 0).then_some(font));
     let r = Rectangle::new(x, y, rw, rh);
     let axis = if axis == 1 {

@@ -27,6 +27,30 @@ reject() {
 echo '<web-app version="6.1"/>' >"$work/app/WEB-INF/web.xml"
 printf '%s\n' 'before' '#{param.name}' >"$work/app/index.jsp"
 reject 'deferred expression in JSP template text'
+cat >"$work/app/WEB-INF/web.xml" <<'XML'
+<web-app version="6.1"><jsp-config><jsp-property-group>
+<url-pattern>/index.jsp</url-pattern>
+<error-on-undeclared-namespace>true</error-on-undeclared-namespace>
+</jsp-property-group></jsp-config></web-app>
+XML
+printf '%s\n' '<%@ include file="WEB-INF/unknown.jspf" %>' >"$work/app/index.jsp"
+printf '%s\n' 'before' '<missing-tag:out/>' >"$work/app/WEB-INF/unknown.jspf"
+reject 'undeclared JSP namespace missing-tag'
+grep -Fq '/WEB-INF/unknown.jspf:2' "$work/log"
+printf '%s\n' '</missing:close>' >"$work/app/index.jsp"
+reject 'undeclared JSP namespace missing'
+# Only template tags belong to the strict namespace check.
+cat >"$work/app/index.jsp" <<'JSP'
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%-- <missing:comment/> --%>
+${'<missing:literal/>'}
+<c:out value="known"/>
+<a href="https://example.org" xml:lang="en">ok</a>
+JSP
+echo '<unbound:allowed/>' >"$work/app/default.jsp"
+package
+"$cli" wasm "$work/app.war" -o "$work/app.wasm"
+echo '<web-app version="6.1"/>' >"$work/app/WEB-INF/web.xml"
 # Fixed deferred sources must not pull the general EL parser and bean
 # introspection into a WAR. Compare like-for-like with the same CLI.
 cat > "$work/app/index.jsp" <<'JSP'
@@ -44,6 +68,14 @@ ordinary=$(wc -c < "$work/ordinary.wasm")
 deferred=$(wc -c < "$work/deferred.wasm")
 if (( deferred > ordinary + 1048576 )); then
     echo "Unexpected fixed JSTL loop overhead ($ordinary -> $deferred bytes)" >&2
+    exit 1
+fi
+sed -i 's/paramValues\.q/paramValues[param.key]/g; s/param\.q/param[param.key]/g' "$work/app/index.jsp"
+package
+"$cli" wasm --java-version 25 "$work/app.war" -o "$work/computed.wasm"
+computed=$(wc -c < "$work/computed.wasm")
+if (( computed > deferred + 1048576 )); then
+    echo "Unexpected computed JSTL key overhead ($deferred -> $computed bytes)" >&2
     exit 1
 fi
 for content in scriptless empty; do
