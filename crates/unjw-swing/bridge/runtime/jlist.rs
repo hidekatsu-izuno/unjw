@@ -169,7 +169,15 @@ pub(super) fn geometry<T: 'static>(
     widget.fixed_cell_width = fw;
     widget.fixed_cell_height = fh;
     let mut sizes = vec![];
-    if renderer.is_some() && (fw < 0 || fh < 0) {
+    if op <= 3 {
+        // BasicListUI passes the cached heights instead of a cell renderer.
+        if let Some(heights) = renderer {
+            let heights = heights.to_anyref().unwrap_rooted_array(&mut c)?;
+            for i in 0..heights.len(&c)?.min(n as u32) {
+                sizes.push(Dimension::new(fw, heights.get(&mut c, i)?.unwrap_i32()));
+            }
+        }
+    } else if renderer.is_some() && (fw < 0 || fh < 0) {
         let get = callback(get)?.typed::<(Object, i32), Object>(&c)?;
         let render =
             callback(render)?.typed::<(Object, Object, Object, i32, i32, i32), Object>(&c)?;

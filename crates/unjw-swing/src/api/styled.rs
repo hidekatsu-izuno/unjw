@@ -37,6 +37,11 @@ pub fn binding(name: &str) -> bool {
 pub(super) fn declare(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
     element_buffer::extend(f, name);
+    if name == DOC {
+        style_listeners::declare(f, name);
+        f.declare_method(PROTECTED | NATIVE, "insertUpdate", text::INSERT_UPDATE);
+        f.declare_method(PROTECTED | NATIVE, "removeUpdate", text::REMOVE_UPDATE);
+    }
     if name != DOC {
         f.super_class = Some(if name == RUN { LEAF } else { BRANCH }.into());
         if name != SECTION {

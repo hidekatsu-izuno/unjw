@@ -13,6 +13,7 @@ pub(super) fn methods(f: &mut Definition) {
 }
 pub(super) fn declare(f: &mut Definition) {
     f.access = 0;
+    f.declare_method(STATIC | NATIVE, "perform", actions::RUN);
     f.super_class = Some(action::ACTION.into());
     f.declare_field(PRIVATE | FINAL, "command", "I");
     f.declare_method(NATIVE, "<init>", INIT);

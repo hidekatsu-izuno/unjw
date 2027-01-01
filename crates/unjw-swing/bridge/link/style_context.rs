@@ -3,6 +3,8 @@
 use super::*;
 use unjw_swing::api::{
     attributes::{ADD, ALL, ATTR, BOOL, GET, MUT, NAMES, PARENT, SET, SIMPLE, STYLE, VALUE},
+    component_events::{LISTENER_TYPE, LISTENERS},
+    events::REGISTRY,
     style_context::{CONTEXT, CT, MAP, NAMED, NT, OPS, SMALL, STRING, *},
 };
 const E: BlockType = BlockType::Empty;
@@ -290,7 +292,22 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
         }
     } else if owner == NAMED && (k.contains("Listener") || k == "fireStateChanged") {
-        return super::listeners(l, class, m, c);
+        if k == "getListeners" {
+            get!("listenerList", LISTENER_TYPE);
+            c.extend([LocalGet(1), call!(REGISTRY, k, LISTENERS)]);
+        } else {
+            return super::event_dispatch::bind(
+                l,
+                class,
+                m,
+                c,
+                NAMED,
+                LISTENER,
+                EVENT,
+                true,
+                Some("changeEvent"),
+            );
+        }
     } else {
         let small = owner == SMALL;
         match k {
@@ -351,6 +368,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     }
                     put!("attributes", SET, LocalGet(3));
                 } else {
+                    locals.push(PAYLOAD);
+                    new!(REGISTRY, "()V", next);
+                    put!("listenerList", LISTENER_TYPE, LocalGet(next));
                     put!(
                         "attributes",
                         SET,
@@ -359,9 +379,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     );
                     if d == NAMED_INIT {
                         c.extend([
+                            LocalGet(2),
+                            RefIsNull,
+                            I32Eqz,
+                            If(E),
                             LocalGet(0),
                             LocalGet(2),
                             call!(NAMED, "setName", "(Ljava/lang/String;)V"),
+                            End,
                         ]);
                     }
                     if d != INNER {

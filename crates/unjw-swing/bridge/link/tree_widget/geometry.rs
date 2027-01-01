@@ -52,6 +52,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             &mut c,
         ),
         "setRowHeight" => {
+            super::super::properties::mark(l, class, m, &mut c)?;
             locals.push(INT);
             field(
                 class,

@@ -172,6 +172,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         (BASIC, "getFileView") => get!("fileView", VIEW_TYPE),
         (BASIC, "getAcceptAllFileFilter") => get!("acceptAllFileFilter", FILTER_TYPE),
         (BASIC, "ensureFileIsVisible" | "rescanCurrentDirectory") => {}
+        (METAL | SYNTH_IMPL, "rescanCurrentDirectory") => {
+            use unjw_swing::api::filechooser::widget::directory as dir;
+            c.extend([
+                LocalGet(0),
+                call!(BASIC, "getModel", dir::GET_MODEL),
+                call!(dir::MODEL, "validateFileCache", "()V"),
+            ]);
+        }
         _ => return defaults::bind(l, class, m),
     }
     c.push(End);

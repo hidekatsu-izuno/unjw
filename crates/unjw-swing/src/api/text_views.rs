@@ -4,6 +4,7 @@ pub mod delegates;
 pub mod flow;
 pub mod geometry;
 pub mod plain;
+pub mod themes;
 pub mod updates;
 pub mod wrapped;
 use super::*;
@@ -28,6 +29,7 @@ pub const SET_PAINTER: &str = "(Ljavax/swing/text/GlyphView$GlyphPainter;)V";
 pub const SPAN: &str = "(Ljavax/swing/text/GlyphView;IILjavax/swing/text/TabExpander;F)F";
 pub const METRIC: &str = "(Ljavax/swing/text/GlyphView;)F";
 pub const DRAW: &str = "(Ljavax/swing/text/GlyphView;Ljava/awt/Graphics;Ljava/awt/Shape;II)V";
+pub const GLYPH_VISUAL: &str = "(Ljavax/swing/text/GlyphView;ILjavax/swing/text/Position$Bias;Ljava/awt/Shape;I[Ljavax/swing/text/Position$Bias;)I";
 pub const GLYPH_MAP: &str = "(Ljavax/swing/text/GlyphView;ILjavax/swing/text/Position$Bias;Ljava/awt/Shape;)Ljava/awt/Shape;";
 pub const GLYPH_HIT: &str =
     "(Ljavax/swing/text/GlyphView;FFLjava/awt/Shape;[Ljavax/swing/text/Position$Bias;)I";
@@ -57,7 +59,8 @@ pub const KINDS: &[(&str, &str)] = &[
     ("icon", ICON),
 ];
 pub fn binding(n: &str) -> bool {
-    if n == updates::HANDLER
+    if themes::binding(n)
+        || n == updates::HANDLER
         || delegates::binding(n)
         || flow::binding(n)
         || plain::binding(n)
@@ -81,6 +84,9 @@ pub fn binding(n: &str) -> bool {
     )
 }
 pub(super) fn declare(f: &mut Definition, n: &str) {
+    if themes::binding(n) {
+        return themes::declare(f, n);
+    }
     if n == updates::HANDLER {
         return updates::declare(f, n);
     }
@@ -121,7 +127,10 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
         } else {
             f.super_class = Some(PAINTER.into());
         }
-        f.declare_method(a, "<init>", "()V");
+        f.declare_method(if abs { PROTECTED | NATIVE } else { a }, "<init>", "()V");
+        if abs {
+            f.declare_method(a, "getNextVisualPositionFrom", GLYPH_VISUAL);
+        }
         for (k, d) in [
             ("getSpan", SPAN),
             ("getHeight", METRIC),
@@ -212,6 +221,12 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
                 f.declare_field(PRIVATE, k, d);
             }
             f.declare_method(PROTECTED | NATIVE, "checkPainter", "()V");
+            f.declare_method(PROTECTED | FINAL | NATIVE, "clone", "()Ljava/lang/Object;");
+            f.declare_method(PRIVATE | NATIVE, "getBreakSpot", "(II)I");
+            f.declare_method(a, "getMinimumSpan", v::AXIS);
+            f.declare_method(a, "getBreakWeight", "(IFF)I");
+            f.declare_method(a, "breakView", "(IIFF)Ljavax/swing/text/View;");
+            f.declare_method(a, "getNextVisualPositionFrom", v::VISUAL);
             for (k, d) in [
                 ("getGlyphPainter", GET_PAINTER),
                 ("setGlyphPainter", SET_PAINTER),

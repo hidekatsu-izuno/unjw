@@ -2,6 +2,7 @@
 //! back into the application's document and formatter methods.
 use super::super::object::RootedGcExt;
 use super::*;
+mod mask_edit;
 use wasmtime::{EqRef, Func};
 type Object = Option<Rooted<EqRef>>;
 fn callback(f: Option<Func>) -> Result<Func> {
@@ -9,6 +10,11 @@ fn callback(f: Option<Func>) -> Result<Func> {
 }
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(abi::MODULE, Import::SwingMask.name(), mask::<T>)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::SwingMaskEdit.name(),
+        mask_edit::apply::<T>,
+    )?;
     linker.func_wrap(
         abi::MODULE,
         Import::SwingReadFormat.name(),

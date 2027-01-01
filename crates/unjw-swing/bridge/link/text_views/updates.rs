@@ -83,6 +83,56 @@ pub(super) fn bind<R: Read + Seek>(
             locals.push(PAYLOAD);
             let add = k == "installDefaults";
             let resource = l.classes.load("javax/swing/plaf/UIResource")?;
+            if add {
+                // A PlainView can be sized immediately after installation,
+                // before the first paint has supplied graphics metrics.
+                editor!();
+                c.extend([call!(AWT, "getFont", tv::FONT), LocalTee(1)]);
+                l.type_test(resource, &mut c);
+                c.extend([
+                    LocalGet(1),
+                    RefIsNull,
+                    I32Or,
+                    If(EMPTY),
+                    LocalGet(0),
+                    call!(n, "getPropertyPrefix", f::STRING),
+                    lit!(".font"),
+                    call!(STRING, "concat", "(Ljava/lang/String;)Ljava/lang/String;"),
+                    stat!(
+                        "javax/swing/UIManager",
+                        "getFont",
+                        "(Ljava/lang/Object;)Ljava/awt/Font;"
+                    ),
+                    LocalTee(1),
+                    RefIsNull,
+                    If(EMPTY),
+                ]);
+                let font = "javax/swing/plaf/FontUIResource";
+                let id = l.allocate(class, font)?;
+                let new_font = l
+                    .construct(
+                        class,
+                        &method(font, "<init>", "(Ljava/lang/String;II)V"),
+                        id,
+                        id,
+                    )?
+                    .context("text UI font")?;
+                c.extend([
+                    l.new_object(id),
+                    LocalTee(1),
+                    lit!("Dialog"),
+                    I32Const(0),
+                    I32Const(12),
+                    Call(new_font),
+                    End,
+                ]);
+                editor!();
+                c.extend([
+                    LocalGet(1),
+                    call!(AWT, "setFont", "(Ljava/awt/Font;)V"),
+                    End,
+                ]);
+            }
             for (getter, create, setter, read, write) in [
                 (
                     "getCaret",
@@ -100,11 +150,8 @@ pub(super) fn bind<R: Read + Seek>(
                 ),
             ] {
                 editor!();
-                c.extend([
-                    call!(text::TEXT_COMPONENT, getter, read),
-                    LocalTee(1),
-                    RefTestNonNull(HeapType::Concrete(resource)),
-                ]);
+                c.extend([call!(text::TEXT_COMPONENT, getter, read), LocalTee(1)]);
+                l.type_test(resource, &mut c);
                 if add {
                     c.extend([LocalGet(1), RefIsNull, I32Or]);
                 }

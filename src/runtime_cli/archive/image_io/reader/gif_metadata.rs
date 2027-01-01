@@ -1,6 +1,18 @@
 //! Detached GIF headers. Do not retain the compressed source or decode pixels.
 use super::*;
+mod merge;
 mod output;
+const DISPOSAL: [&str; 8] = [
+    "none",
+    "doNotDispose",
+    "restoreToBackgroundColor",
+    "restoreToPrevious",
+    "undefinedDisposalMethod4",
+    "undefinedDisposalMethod5",
+    "undefinedDisposalMethod6",
+    "undefinedDisposalMethod7",
+];
+
 use crate::runtime_cli::archive::http::char_array;
 pub(in crate::runtime_cli::archive::image_io) use output::Output;
 use std::borrow::Cow;
@@ -181,18 +193,8 @@ impl Header {
             t.palette(&self.palette, "ColorTableEntry");
         }
         let [flags, lo, hi, index] = self.control;
-        let disposal = [
-            "none",
-            "doNotDispose",
-            "restoreToBackgroundColor",
-            "restoreToPrevious",
-            "undefinedDisposalMethod4",
-            "undefinedDisposalMethod5",
-            "undefinedDisposalMethod6",
-            "undefinedDisposalMethod7",
-        ];
         t.start("GraphicControlExtension");
-        t.attr("disposalMethod", disposal[usize::from(flags >> 2 & 7)]);
+        t.attr("disposalMethod", DISPOSAL[usize::from(flags >> 2 & 7)]);
         t.flag("userInputFlag", flags & 2 != 0);
         t.flag("transparentColorFlag", flags & 1 != 0);
         t.attr("delayTime", u16::from_le_bytes([lo, hi]).to_string());
@@ -346,6 +348,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             Ok((Some(ExternRef::new(&mut c, Arc::new(header))?), interlaced))
         },
     )?;
+    merge::link(linker)?;
     linker.func_wrap(
         MODULE,
         Import::ImageGifOutput.name(),

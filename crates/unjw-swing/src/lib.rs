@@ -1,10 +1,12 @@
-//! Handwritten models based on java/swing/src/main/java in this repository.
+//! Handwritten port of this project’s former java/swing/src/main/java tree.
 #![forbid(unsafe_code)]
 pub mod accessible;
 pub mod action;
 pub mod api;
+pub mod assets;
 pub mod bindings;
 pub mod border;
+pub mod bundle_aliases;
 mod button;
 pub mod cells;
 pub mod choice;
@@ -27,13 +29,16 @@ mod layout;
 mod list;
 pub mod managers;
 pub mod menu;
+pub mod menu_layout;
 pub mod panes;
 pub mod plaf;
 pub mod printing;
 pub mod progress;
 mod range;
+pub mod scrollbar_ui;
 mod selection;
 pub mod size_sequence;
+pub mod slider_ui;
 mod sort;
 pub mod spinner;
 pub mod spring;

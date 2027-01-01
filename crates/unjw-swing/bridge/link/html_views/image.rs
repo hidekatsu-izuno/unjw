@@ -1,7 +1,6 @@
 use super::*;
 const URL: &str = "java/net/URL";
 const GET_URL: &str = "()Ljava/net/URL;";
-const IMAGE: &str = "()Ljava/awt/Image;";
 const TOOLKIT: &str = "java/awt/Toolkit";
 pub(super) fn bind<R: Read + Seek>(
     l: &mut Linker<R>,
@@ -168,80 +167,33 @@ pub(super) fn bind<R: Read + Seek>(
             }
             c.push(F32Const(1f32.into()));
         }
-        "getPreferredSpan" => {
+        "getPreferredSpan" if n == hv::HR => {
             axis!();
-            c.extend([LocalGet(1), I32Eqz, If(BlockType::Result(I))]);
-            if n == hv::HR {
-                c.extend([I32Const(1), Else]);
-                integer!("SIZE", 2);
-                c.extend([I32Const(6), I32Add]);
-            } else {
-                integer!("WIDTH", 38);
-                integer!("HSPACE", 0);
-                c.extend([I32Const(2), I32Mul, I32Add, Else]);
-                integer!("HEIGHT", 38);
-                integer!("VSPACE", 0);
-                c.extend([I32Const(2), I32Mul, I32Add]);
-            }
-            c.extend([End, F32ConvertI32S]);
+            c.extend([
+                LocalGet(1),
+                I32Eqz,
+                If(BlockType::Result(I)),
+                I32Const(1),
+                Else,
+            ]);
+            integer!("SIZE", 2);
+            c.extend([I32Const(6), I32Add, End, F32ConvertI32S]);
         }
         "breakView" => c.push(RefNull(NULL_REF)),
-        "paint" => {
-            locals.extend([PAYLOAD, PAYLOAD]);
+        "paint" if n == hv::HR => {
+            locals.push(PAYLOAD);
             c.extend([
                 LocalGet(2),
                 call!(SHAPE, "getBounds", GET_BOUNDS),
                 LocalSet(3),
+                LocalGet(1),
             ]);
-            if n == hv::HR {
-                c.push(LocalGet(1));
-                rect!(3, "x");
-                rect!(3, "y");
-                c.extend([I32Const(3), I32Add]);
-                rect!(3, "width");
-                integer!("SIZE", 2);
-                c.push(call!(G, "fillRect", "(IIII)V"));
-            } else {
-                c.extend([
-                    LocalGet(0),
-                    call!(n, "getImage", IMAGE),
-                    LocalTee(4),
-                    RefIsNull,
-                    If(E),
-                    LocalGet(0),
-                    call!(n, "getAltText", "()Ljava/lang/String;"),
-                    LocalTee(4),
-                    RefIsNull,
-                    If(E),
-                    Return,
-                    End,
-                    LocalGet(1),
-                    LocalGet(4),
-                ]);
-                rect!(3, "x");
-                rect!(3, "y");
-                c.extend([
-                    I32Const(14),
-                    I32Add,
-                    call!(G, "drawString", "(Ljava/lang/String;II)V"),
-                    Return,
-                    End,
-                    LocalGet(1),
-                    LocalGet(4),
-                ]);
-                for key in ["x", "y", "width", "height"] {
-                    rect!(3, key);
-                }
-                c.extend([
-                    RefNull(NULL_REF),
-                    call!(
-                        G,
-                        "drawImage",
-                        "(Ljava/awt/Image;IIIILjava/awt/image/ImageObserver;)Z"
-                    ),
-                    Drop,
-                ]);
-            }
+            rect!(3, "x");
+            rect!(3, "y");
+            c.extend([I32Const(3), I32Add]);
+            rect!(3, "width");
+            integer!("SIZE", 2);
+            c.push(call!(G, "fillRect", "(IIII)V"));
         }
         "modelToView" => {
             locals.push(PAYLOAD);

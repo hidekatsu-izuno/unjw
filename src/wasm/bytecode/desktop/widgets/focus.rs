@@ -30,7 +30,8 @@ pub(in crate::wasm::bytecode) enum Op {
     TraversalEnabled(bool),
     InCycle(bool),
     FocusableWindow,
-    Request(bool),
+    Request(bool, bool),
+    Cause,
     Move(bool),
     Ancestor,
     Down,
@@ -90,6 +91,14 @@ impl Op {
                 for i in 0..count {
                     put(class, 0, i, LocalGet(i + 1), c);
                 }
+            }
+            Self::Cause => {
+                field(class, 4, 0, c);
+                c.extend([RefIsNull, If(BlockType::Result(PAYLOAD))]);
+                enum_constant(FocusCause, "UNKNOWN", l, c);
+                c.push(Else);
+                field(class, 4, 0, c);
+                c.push(End);
             }
             Self::Displayable => field(component, hierarchy::PEER, 0, c),
             Self::Showing => {
@@ -237,7 +246,7 @@ impl Op {
                 ]);
                 return Ok(vec![PAYLOAD]);
             }
-            Self::Request(result) => {
+            Self::Request(result, with_cause) => {
                 if let Some(d) = l.browser {
                     c.extend([
                         LocalGet(0),
@@ -248,7 +257,12 @@ impl Op {
                     if result {
                         c.push(I32Const(0));
                     }
-                    c.extend([Return, End, LocalGet(0), LocalSet(1), Block(E), Loop(E)]);
+                    c.extend([Return, End]);
+                    // Keep the supplied cause until the browser confirms the transfer.
+                    if with_cause {
+                        c.extend([LocalGet(1), LocalSet(2)]);
+                    }
+                    c.extend([LocalGet(0), LocalSet(1), Block(E), Loop(E)]);
                     field(component, HIDDEN, 1, c);
                     field(component, DISABLED, 1, c);
                     c.extend([
@@ -276,6 +290,10 @@ impl Op {
                         If(E),
                         LocalGet(0),
                         GlobalSet(d.request_focus),
+                        LocalGet(0),
+                        GlobalSet(d.focus_target),
+                        if with_cause { LocalGet(2) } else { NIL },
+                        GlobalSet(d.focus_cause),
                         I32Const(0),
                         GlobalSet(d.restoring_focus),
                         I32Const(1),

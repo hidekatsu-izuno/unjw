@@ -40,18 +40,11 @@ fn local_swing_api_inventory() {
     // Old build artifacts can contain unresolved descriptors. Always use
     // the same --patch-module compilation as the behavioral comparisons.
     let work = tempfile::tempdir().unwrap();
-    let root = work.path();
-    let src = Path::new("java/swing/src/main/java");
-    let mut sources = vec![];
-    collect(src, "java", &mut sources).unwrap();
-    sources.sort();
+    let root = work.path().join("models");
     assert!(
-        std::process::Command::new("javac")
-            .arg("--patch-module")
-            .arg(format!("java.desktop={}", src.display()))
-            .args(["-proc:none", "-encoding", "UTF-8", "-d"])
-            .arg(root)
-            .args(sources)
+        std::process::Command::new("bash")
+            .arg("tests/compile-swing-reference.sh")
+            .arg(work.path())
             .status()
             .unwrap()
             .success()
@@ -78,7 +71,7 @@ fn local_swing_api_inventory() {
         let report = filter
             .as_ref()
             .is_some_and(|prefix| name.starts_with(prefix));
-        let Some(native) = declaration(name) else {
+        let Some(native) = declaration(name, 25) else {
             if report {
                 println!("missing class {name}");
             }
@@ -122,4 +115,6 @@ fn local_swing_api_inventory() {
         "Swing declarations: types {}/{} members {}/{}",
         total[0], total[1], total[2], total[3]
     );
+    assert_eq!(total[0], total[1], "missing Swing types");
+    assert_eq!(total[2], total[3], "missing Swing members");
 }

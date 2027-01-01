@@ -241,6 +241,7 @@ pub(super) fn bind<R: Read + Seek>(
                 ),
                 LocalSet(3),
             ]);
+            caption::property(l, class, &mut c, true)?;
             for s in ["accelerator", "mnemonic", "displayedMnemonic", "labelFor"] {
                 c.extend([
                     lit!(s),
@@ -270,7 +271,9 @@ pub(super) fn bind<R: Read + Seek>(
         }
         "stateChanged" | "mouseMoved" | "mouseClicked" | "menuKeyPressed" | "menuKeyReleased" => {}
         "menuKeyTyped" => {
-            locals.extend([PAYLOAD, PAYLOAD, PAYLOAD, I, PAYLOAD, PAYLOAD]);
+            locals.extend([
+                PAYLOAD, PAYLOAD, PAYLOAD, I, PAYLOAD, PAYLOAD, PAYLOAD, I, PAYLOAD,
+            ]);
             let lower = l.call(
                 class,
                 &method("java/lang/Character", "toLowerCase", "(C)C"),
@@ -305,6 +308,55 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalGet(5),
                 LocalGet(6),
                 ArraySet(arr),
+                LocalGet(6),
+                call!(POPUP, "getSubElements", GET_MENU),
+                LocalSet(8),
+                Block(E),
+                Loop(E),
+                LocalGet(9),
+                LocalGet(8),
+                cast(arr),
+                ArrayLen,
+                I32GeU,
+                BrIf(1),
+                LocalGet(8),
+                cast(arr),
+                LocalGet(9),
+                ArrayGet(arr),
+                LocalSet(10),
+                LocalGet(9),
+                I32Const(1),
+                I32Add,
+                LocalSet(9),
+                LocalGet(10),
+                RefIsNull,
+                BrIf(0),
+                LocalGet(10),
+                call!(ELEMENT, "getComponent", "()Ljava/awt/Component;"),
+                call!(AWT, "isVisible", "()Z"),
+                I32Eqz,
+                BrIf(0),
+                LocalGet(10),
+                call!(ELEMENT, "getComponent", "()Ljava/awt/Component;"),
+                call!(AWT, "isEnabled", "()Z"),
+                I32Eqz,
+                BrIf(0),
+                LocalGet(5),
+                I32Const(1),
+                I32Add,
+                LocalSet(5),
+            ]);
+            copy(l, &mut c, 7, 5, 4, 1)?;
+            c.extend([
+                LocalGet(4),
+                cast(arr),
+                LocalGet(5),
+                LocalGet(10),
+                ArraySet(arr),
+                LocalGet(4),
+                LocalSet(7),
+                End,
+                End,
                 LocalGet(1),
                 call!(KEY, "getMenuSelectionManager", DEFAULT),
                 LocalGet(7),

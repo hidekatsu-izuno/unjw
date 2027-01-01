@@ -1,4 +1,5 @@
 use super::*;
+pub mod navigation;
 pub const TREE: &str = "javax/swing/tree/DefaultTreeModel";
 pub const MUTABLE_NODE: &str = "javax/swing/tree/DefaultMutableTreeNode";
 pub const TREE_NODE: &str = "javax/swing/tree/TreeNode";
@@ -10,6 +11,13 @@ pub const NODE_ARG: &str = "(Ljavax/swing/tree/MutableTreeNode;)V";
 pub const INSERT: &str = "(Ljavax/swing/tree/MutableTreeNode;I)V";
 const MODEL: &str = "javax/swing/tree/TreeModel";
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    if navigation::binding(name) {
+        navigation::declare(f, name);
+        return true;
+    }
+    if matches!(name, MUTABLE_NODE | TREE) {
+        navigation::declare(f, name);
+    }
     let access = match name {
         MODEL | TREE_NODE | MUTABLE => {
             f.access |= ABSTRACT | INTERFACE;

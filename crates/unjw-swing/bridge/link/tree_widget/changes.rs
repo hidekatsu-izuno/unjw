@@ -109,7 +109,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.push(LocalGet(1));
         }
         "setModel" => {
-            locals.extend([PAYLOAD, PAYLOAD]);
+            locals.extend([PAYLOAD, PAYLOAD, PAYLOAD]);
             c.extend([LocalGet(0), tree!("clearSelection", "()V")]);
             get!("treeModel", TREE_MODEL);
             c.push(LocalSet(2));
@@ -124,6 +124,35 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 End,
                 End,
             ]);
+            field(
+                class,
+                read_slot(
+                    l,
+                    class,
+                    m,
+                    COMPONENT,
+                    "accessibleContext",
+                    unjw_swing::api::icon::CONTEXT,
+                )?,
+                0,
+                &mut c,
+            );
+            let ctx = l.classes.load(unjw_swing::api::tree_widget::access::ROOT)?;
+            c.extend([
+                LocalTee(4),
+                RefTestNonNull(HeapType::Concrete(ctx)),
+                If(EMPTY),
+            ]);
+            for (model, action) in [(2, "removeTreeModelListener"), (1, "addTreeModelListener")] {
+                present!(model);
+                c.extend([
+                    LocalGet(model),
+                    LocalGet(4),
+                    call!(TREE_API, action, MODEL_LISTEN),
+                    End,
+                ]);
+            }
+            c.push(End);
             put!("treeModel", TREE_MODEL, LocalGet(1));
             present!(1);
             c.extend([

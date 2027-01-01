@@ -224,17 +224,13 @@ pub(super) fn bind<R: Read + Seek>(
         ]),
         "width" => {
             let tabable = "javax/swing/text/TabableView";
+            c.extend([LocalGet(2), I32Eqz, LocalGet(0)]);
+            let tested = l.classes.load(tabable)?;
+            l.type_test(tested, &mut c);
+            c.extend([I32And, If(EMPTY), LocalGet(0), LocalGet(3), LocalGet(1)]);
+            let tested = l.classes.load(tv::TAB)?;
+            l.type_test(tested, &mut c);
             c.extend([
-                LocalGet(2),
-                I32Eqz,
-                LocalGet(0),
-                RefTestNonNull(HeapType::Concrete(l.classes.load(tabable)?)),
-                I32And,
-                If(EMPTY),
-                LocalGet(0),
-                LocalGet(3),
-                LocalGet(1),
-                RefTestNonNull(HeapType::Concrete(l.classes.load(tv::TAB)?)),
                 If(BlockType::Result(PAYLOAD)),
                 LocalGet(1),
                 Else,

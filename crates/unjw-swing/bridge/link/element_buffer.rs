@@ -151,6 +151,7 @@ c.extend([Call(l.initialize(ty)),l.new_object(ty),LocalTee($id),$($v,)*Call(init
             ]);
             put!("elements", ELEMENT_ARRAY, I32Const(0), l.new_array(arr));
         }
+        (DOC, "createRunRoot") => c.extend([LocalGet(0), call!(DOC, "createDefaultRoot", b::ROOT)]),
         (DOC, "createDefaultRoot") => {
             locals.extend([PAYLOAD, PAYLOAD, PAYLOAD]);
             let arr = l.classes.load(ELEMENT_ARRAY)?;

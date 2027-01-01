@@ -19,6 +19,7 @@ pub fn handles(owner: &str, name: &str) -> bool {
             ))
 }
 pub(in super::super) fn basic(f: &mut Definition) {
+    super::delegate::declare(f, BASIC);
     events::basic(f);
     f.declare_field(PRIVATE, "columnCount", "I");
     f.declare_field(PROTECTED, "list", LTYPE);

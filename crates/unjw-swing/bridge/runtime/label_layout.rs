@@ -29,14 +29,27 @@ pub(super) fn layout<T: 'static>(
     let height = required(height)?.typed::<Object, i32>(&caller)?;
     let advance = required(advance)?.typed::<(Object, i32), i32>(&caller)?;
     let prefix = required(prefix)?.typed::<(Object, i32), Object>(&caller)?;
-    let mut args = [0; 9];
+    let mut args = [0; 12];
     for (i, a) in args.iter_mut().enumerate() {
         *a = data
             .get(&mut caller, i as u32)?
             .i32()
             .ok_or_else(|| wasmtime::Error::msg("invalid label parameter"))?;
     }
-    let [va, ha, vt, ht, gap, orientation, has_icon, iw, ih] = args;
+    let [
+        va,
+        ha,
+        vt,
+        ht,
+        gap,
+        orientation,
+        has_icon,
+        iw,
+        ih,
+        html,
+        preferred,
+        wrapped_height,
+    ] = args;
     let units = super::super::http::units(&mut caller, &chars)?;
     let gap = if units.is_empty() || has_icon == 0 {
         0
@@ -67,7 +80,10 @@ pub(super) fn layout<T: 'static>(
     image.width = iw;
     image.height = ih;
     let mut t = Rectangle::default();
-    if !units.is_empty() {
+    if !units.is_empty() && html != 0 {
+        t.width = placement.available(view.width, iw).min(preferred);
+        t.height = wrapped_height;
+    } else if !units.is_empty() {
         let available = placement.available(view.width, iw);
         t.width = width.call(&mut caller, (fm, text))?;
         if t.width > available {

@@ -293,7 +293,7 @@ impl Method {
                 return Ok(vec![PAYLOAD]);
             }
             Self::Dimension(KIND) => {
-                attached::direct_type(class, code);
+                attached::validated_type(class, code);
                 raster::model::custom(class, linker, code);
                 attached::original_type(class, code);
                 // A coerced image still reports the type of its original raster.

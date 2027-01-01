@@ -4,11 +4,9 @@ use unjw_swing::api::{
     colorchooser::*,
     component::{COMPONENT, PANEL},
     laf::{GET_UI, MANAGER},
-    spinner::{CHANGE_DESC, CHANGE_EVENT},
 };
 use unjw_swing::colorchooser::{ChooserPanel, ColorChooserComponentFactory};
 const EMPTY: BlockType = BlockType::Empty;
-const LISTENER_TYPE: &str = "Ljavax/swing/event/ChangeListener;";
 const AWT: &str = "java/awt/Component";
 fn literal<R: Read + Seek>(l: &mut Linker<R>, text: &str) -> W<'static> {
     Call(l.string_literal(&text.encode_utf16().collect::<Vec<_>>()).1)
@@ -500,19 +498,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
                 put!("selectionModel", MODEL_TYPE, LocalGet(tmp));
             }
-            init!(RELAY, INSTALL, tmp, LocalGet(0));
-            put!("relay", LISTENER_TYPE, LocalGet(tmp));
-            get!("selectionModel", MODEL_TYPE);
-            c.extend([
-                LocalGet(tmp),
-                invoke!(API, "addChangeListener", CHANGE_DESC),
-            ]);
             put!(
                 "previewPanel",
                 "Ljavax/swing/JComponent;",
                 static_call!(FACTORY, "getPreviewPanel", GET_PREVIEW)
             );
-            sync_preview!(LocalGet(0), tmp, true);
             c.extend([I32Const(0), l.new_array(arr), LocalSet(tmp)]);
             put!("chooserPanels", PANELS, LocalGet(tmp));
             c.extend([LocalGet(0), invoke!(CHOOSER, "updateUI", "()V")]);
@@ -524,9 +514,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             LocalGet(0),
             static_call!(MANAGER, "getUI", GET_UI),
             invoke!(CHOOSER, "setUI", "(Ljavax/swing/plaf/ColorChooserUI;)V"),
-            LocalGet(0),
-            static_call!(FACTORY, "getDefaultChooserPanels", GET_PANELS),
-            invoke!(CHOOSER, "setChooserPanels", SET_PANELS),
         ]),
         (CHOOSER, "getSelectionModel") => get!("selectionModel", MODEL_TYPE),
         (CHOOSER, "getColor") => {
@@ -634,34 +621,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalSet(3),
                 ]);
                 put!(prop, ty, LocalGet(3));
-                for (arg, k) in [(2, "uninstallChooserPanel"), (1, "installChooserPanel")] {
-                    c.extend([
-                        LocalGet(arg),
-                        cast(arr),
-                        LocalGet(0),
-                        RefFunc(function!(PANEL_BASE, k, INSTALL)),
-                        Call(l.import(Import::SwingNotifyPanels)),
-                    ]);
-                }
             } else {
                 c.extend([LocalGet(1), LocalGet(2), RefEq, If(EMPTY), Return, End]);
                 put!(prop, ty, LocalGet(1));
-                if key == "setPreviewPanel" {
-                    locals.push(PAYLOAD);
-                    sync_preview!(LocalGet(0), 3, true);
-                }
-                if ty == MODEL_TYPE {
-                    for (arg, k) in [(2, "removeChangeListener"), (1, "addChangeListener")] {
-                        c.push(LocalGet(arg));
-                        get!("relay", LISTENER_TYPE);
-                        c.push(invoke!(API, k, CHANGE_DESC));
-                    }
-                    get!("relay", LISTENER_TYPE);
-                    c.extend([
-                        RefNull(NULL_REF),
-                        invoke!(RELAY, "stateChanged", CHANGE_EVENT),
-                    ]);
-                }
             }
             c.extend([
                 LocalGet(0),

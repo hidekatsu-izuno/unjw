@@ -40,6 +40,47 @@ pub(super) fn bind<R: Read + Seek>(
     match key {
         "isPaintingForPrint" => field(class, printing, 0, &mut c),
         "getComponentGraphics" => {
+            use unjw_swing::api::debug_graphics::{DEBUG, INIT};
+            let debug = l.allocate(class, DEBUG)?;
+            let init = l
+                .construct(class, &method(DEBUG, "<init>", INIT), debug, debug)?
+                .context("component debug graphics")?;
+            locals.push(PAYLOAD);
+            field(
+                class,
+                read_slot(
+                    l,
+                    class,
+                    m,
+                    COMPONENT,
+                    "ui",
+                    "Ljavax/swing/plaf/ComponentUI;",
+                )?,
+                0,
+                &mut c,
+            );
+            c.extend([
+                RefIsNull,
+                I32Eqz,
+                LocalGet(1),
+                RefTestNonNull(HeapType::Concrete(debug)),
+                I32Eqz,
+                I32And,
+                If(EMPTY),
+                LocalGet(0),
+                invoke!(COMPONENT, "shouldDebugGraphics", "()I"),
+                If(EMPTY),
+                Call(l.initialize(debug)),
+                l.new_object(debug),
+                LocalTee(2),
+                LocalGet(1),
+                LocalGet(0),
+                Call(init),
+                LocalGet(2),
+                LocalSet(1),
+                End,
+                End,
+            ]);
             for name in ["Color", "Font"] {
                 let key = if name == "Color" {
                     "getForeground"

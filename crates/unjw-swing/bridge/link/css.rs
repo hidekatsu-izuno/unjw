@@ -183,6 +183,8 @@ c.extend([l.new_object(id),LocalTee($i),$($a,)*Call(init)]);
                 symbols = spec::VALUES.iter().map(|&s| (s, "", false)).collect();
             }
             if k == "<clinit>" {
+                let context = l.classes.load(unjw_swing::api::style_context::CONTEXT)?;
+                c.push(Call(l.initialize(context)));
                 l.allocate(class, t)?;
                 locals.push(PAYLOAD);
             } else {

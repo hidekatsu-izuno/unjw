@@ -1,6 +1,7 @@
 //! Resolve equality and map paths through application callbacks. The Rust
 //! selection model operates on indices into the resulting distinct path pool.
 use super::*;
+mod extras;
 use unjw_swing::TreeSelectionEdit as Edit;
 use unjw_swing::api::{
     column::PROPS,
@@ -15,6 +16,9 @@ const PATH_SET_DESC: &str = "Ljava/util/Hashtable;";
 const POOL: &str = "java/util/ArrayList";
 const GET_REG: &str = "(Ljava/lang/Class;)[Ljava/util/EventListener;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if unjw_swing::api::tree_selection::extras::handles(&m.class, &m.name) {
+        return extras::bind(l, class, m);
+    }
     let key = m.name.as_str();
     let mut c = vec![];
     let mut locals = vec![];

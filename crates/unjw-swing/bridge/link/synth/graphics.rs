@@ -78,15 +78,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             if !paint {
                 c.push(I32Const(0));
             }
-            c.extend([
-                Return,
-                End,
-                LocalGet(0),
-                RefTestNonNull(HeapType::Concrete(l.classes.load(SYNTH_ICON)?)),
-                If(EMPTY),
-                LocalGet(0),
-                LocalGet(1),
-            ]);
+            c.extend([Return, End, LocalGet(0)]);
+            let tested = l.classes.load(SYNTH_ICON)?;
+            l.type_test(tested, &mut c);
+            c.extend([If(EMPTY), LocalGet(0), LocalGet(1)]);
             if paint {
                 c.extend((2..=6).map(LocalGet));
                 c.push(iface!(SYNTH_ICON, k, s::PAINT_BOUNDARY));
@@ -187,9 +182,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             let ctor = l
                 .construct(class, &method(g::WRAPPER, "<init>", g::INIT), ty, ty)?
                 .context("Synth icon measurement wrapper")?;
+            c.extend([LocalGet(4)]);
+            let tested = l.classes.load(SYNTH_ICON)?;
+            l.type_test(tested, &mut c);
             c.extend([
-                LocalGet(4),
-                RefTestNonNull(HeapType::Concrete(l.classes.load(SYNTH_ICON)?)),
                 If(EMPTY),
                 l.new_object(ty),
                 LocalTee(13),

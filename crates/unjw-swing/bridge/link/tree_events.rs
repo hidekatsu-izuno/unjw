@@ -40,64 +40,6 @@ pub(super) fn bind<R: Read + Seek>(
         };
     }
     match key {
-        "getPathToRoot" => {
-            let nodes = l.classes.load("[Ljavax/swing/tree/TreeNode;")?;
-            let root = slot(l, class, m, TREE, "root", "Ljavax/swing/tree/TreeNode;")?;
-            locals.extend([PAYLOAD, ValType::I32, PAYLOAD]);
-            c.extend([
-                LocalGet(1),
-                RefIsNull,
-                If(EMPTY),
-                RefNull(NULL_REF),
-                Return,
-                End,
-                LocalGet(1),
-                LocalSet(2),
-                Block(EMPTY),
-                Loop(EMPTY),
-                LocalGet(3),
-                I32Const(1),
-                I32Add,
-                LocalSet(3),
-                LocalGet(2),
-            ]);
-            field(class, root, 0, &mut c);
-            c.extend([
-                RefEq,
-                BrIf(1),
-                LocalGet(2),
-                invoke!(TREE_NODE, "getParent", PARENT),
-                LocalTee(2),
-                RefIsNull,
-                I32Eqz,
-                BrIf(0),
-                End,
-                End,
-                LocalGet(3),
-                l.new_array(nodes),
-                LocalSet(4),
-                Block(EMPTY),
-                Loop(EMPTY),
-                LocalGet(4),
-                cast(nodes),
-                LocalGet(3),
-                I32Const(1),
-                I32Sub,
-                LocalTee(3),
-                LocalGet(1),
-                ArraySet(nodes),
-                LocalGet(3),
-                I32Eqz,
-                BrIf(1),
-                LocalGet(1),
-                invoke!(TREE_NODE, "getParent", PARENT),
-                LocalSet(1),
-                Br(0),
-                End,
-                End,
-                LocalGet(4),
-            ]);
-        }
         "insertNodeInto" => {
             locals.push(PAYLOAD);
             c.extend([
@@ -322,7 +264,19 @@ pub(super) fn bind<R: Read + Seek>(
                 .find(|&&(name, _)| name == key)
                 .context("tree notification")?
                 .1;
-            let listeners = l.classes.load(TREE_ARRAY)?;
+            // EventListenerList builds the snapshot using reflection. It may
+            // share an array representation with other listener interfaces.
+            let reflect = "java/lang/reflect/Array";
+            let length = l.call(
+                class,
+                &method(reflect, "getLength", "(Ljava/lang/Object;)I"),
+                false,
+            )?;
+            let get = l.call(
+                class,
+                &method(reflect, "get", "(Ljava/lang/Object;I)Ljava/lang/Object;"),
+                false,
+            )?;
             let event = l.allocate(class, TREE_EVENT)?;
             let ctor = l
                 .construct(class, &method(TREE_EVENT, "<init>", FIRE), event, event)?
@@ -330,7 +284,7 @@ pub(super) fn bind<R: Read + Seek>(
             let notify = l
                 .virtual_call(class, &method(TREE_LISTENER, callback, CALLBACK), true)?
                 .0;
-            locals.extend([PAYLOAD, PAYLOAD, ValType::I32]);
+            locals.extend([PAYLOAD]);
             c.extend([
                 LocalGet(0),
                 invoke!(
@@ -339,36 +293,24 @@ pub(super) fn bind<R: Read + Seek>(
                     "()[Ljavax/swing/event/TreeModelListener;"
                 ),
                 LocalTee(5),
-                cast(listeners),
-                ArrayLen,
+                Call(length),
                 I32Eqz,
                 If(EMPTY),
                 Return,
                 End,
+                LocalGet(5),
                 l.new_object(event),
-                LocalTee(6),
+                LocalTee(5),
                 LocalGet(1),
                 LocalGet(2),
                 LocalGet(3),
                 LocalGet(4),
                 Call(ctor),
-                Loop(EMPTY),
                 LocalGet(5),
-                cast(listeners),
-                LocalGet(7),
-                ArrayGet(listeners),
-                LocalGet(6),
-                Call(notify),
-                LocalGet(7),
-                I32Const(1),
-                I32Add,
-                LocalTee(7),
-                LocalGet(5),
-                cast(listeners),
-                ArrayLen,
-                I32LtU,
-                BrIf(0),
-                End,
+                RefFunc(length),
+                RefFunc(get),
+                RefFunc(notify),
+                Call(l.import(Import::SwingMenuDispatch)),
             ]);
         }
     }

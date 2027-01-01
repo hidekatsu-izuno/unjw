@@ -150,6 +150,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
         }
         (TAG | ATTRIBUTE, "<clinit>") => {
+            let context = l.classes.load(unjw_swing::api::style_context::CONTEXT)?;
+            c.push(Call(l.initialize(context)));
             let tag = n == TAG;
             let count = names(tag).count();
             let (ty, arr, all) = if tag {

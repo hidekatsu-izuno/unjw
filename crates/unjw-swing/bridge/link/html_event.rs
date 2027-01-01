@@ -271,6 +271,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 I32Const(1),
                 GlobalGet(idx),
                 Call(init),
+                LocalGet(7),
+                call!(unjw_swing::api::undo::COMPOUND, "end", "()V"),
                 LocalGet(0),
                 LocalGet(7),
                 call!(text::BASE_DOC, "fireChangedUpdate", text::CALLBACK),

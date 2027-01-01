@@ -147,7 +147,7 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
         ] {
             f.declare_method(a, k, d);
         }
-        f.declare_field(PRIVATE, "listeners", "Ljava/lang/Object;");
+        f.declare_field(PROTECTED, "listenerList", component_events::LISTENER_TYPE);
         f.declare_field(
             PROTECTED | TRANSIENT,
             "changeEvent",

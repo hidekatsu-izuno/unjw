@@ -233,8 +233,10 @@ c.extend([l.new_object(id),LocalTee($local),$($a,)*Call(ctor)]);
         }
         "setPage" => {
             invalid!();
-            // 2 previous page, 3 fragment, 4 input, 5 new document, 6 connection.
-            locals.extend([PAYLOAD; 6]);
+            // 2 previous page, 3 fragment, 4 input, 5 new document, 6 connection,
+            // 7 worker or bounds, 8 external form, 9 fragment separator.
+            locals.extend([PAYLOAD; 7]);
+            locals.push(ValType::I32);
             c.extend([
                 LocalGet(0),
                 call!(PANE, "getPage", pg::GET_PAGE),
@@ -272,7 +274,37 @@ c.extend([l.new_object(id),LocalTee($local),$($a,)*Call(ctor)]);
                 LocalGet(2),
                 LocalGet(1),
                 call!(URL, "sameFile", "(Ljava/net/URL;)Z"),
+                If(BlockType::Result(ValType::I32)),
+                I32Const(0),
+                Else,
+            ]);
+            // Some URL handlers include the fragment in sameFile. A fragment
+            // change alone should scroll within the document without another
+            // stream request. Retain the entire query and escaped '#' bytes.
+            for url in [2, 1] {
+                c.extend([
+                    LocalGet(url),
+                    call!(URL, "toExternalForm", MIME),
+                    LocalTee(8),
+                    I32Const('#' as i32),
+                    call!("java/lang/String", "indexOf", "(I)I"),
+                    LocalTee(9),
+                    I32Const(0),
+                    I32LtS,
+                    If(BlockType::Result(PAYLOAD)),
+                    LocalGet(8),
+                    Else,
+                    LocalGet(8),
+                    I32Const(0),
+                    LocalGet(9),
+                    call!("java/lang/String", "substring", "(II)Ljava/lang/String;"),
+                    End,
+                ]);
+            }
+            c.extend([
+                call!("java/lang/String", "equals", "(Ljava/lang/Object;)Z"),
                 I32Eqz,
+                End,
                 End,
             ]);
             http::post_data(l, class, &mut c)?;

@@ -68,6 +68,7 @@ pub fn handles(n: &str, k: &str) -> bool {
     binding(n) || n == text::TEXT_COMPONENT && SHARED.iter().chain(INSTANCE).any(|p| p.0 == k)
 }
 pub(super) fn component(f: &mut Definition) {
+    super::accessor::component(f);
     f.declare_field(PRIVATE, "keymapSet", "Z");
     string_constant(f, PUBLIC, "FOCUS_ACCELERATOR_KEY", FOCUS);
     string_constant(f, PUBLIC, "DEFAULT_KEYMAP", "default");
@@ -145,7 +146,7 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
     } else {
         f.access |= FINAL;
         f.super_class = Some(table_component::DROP.into());
-        f.declare_method(PRIVATE | NATIVE, "<init>", DROP_INIT);
+        f.declare_method(NATIVE, "<init>", DROP_INIT);
         f.declare_field(PRIVATE | FINAL, "index", "I");
         f.declare_field(PRIVATE | FINAL, "bias", BIAS);
         f.declare_method(a, "getIndex", "()I");

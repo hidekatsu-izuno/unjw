@@ -1,4 +1,5 @@
 //! Basic menu lifecycle with overridable factories and replacement-safe UI maps.
+use super::button_ui::caption;
 use super::*;
 use unjw_swing::api::{
     UTILITIES,
@@ -17,6 +18,7 @@ use unjw_swing::api::{
 mod bar;
 mod events;
 mod keys;
+mod layout;
 mod paint;
 const AWT: &str = "java/awt/Component";
 const CONT: &str = "java/awt/Container";
@@ -42,6 +44,30 @@ fn global<R: Read + Seek>(l: &mut Linker<R>, class: u32, c: &mut Vec<W<'static>>
         &method(MENUS, "defaultManager", DEFAULT),
         false,
     )?));
+    Ok(())
+}
+fn clear_columns<R: Read + Seek>(
+    l: &mut Linker<R>,
+    class: u32,
+    c: &mut Vec<W<'static>>,
+    parent: u32,
+) -> Result<()> {
+    c.extend([
+        LocalGet(parent),
+        RefTestNonNull(HeapType::Concrete(l.classes.load(JC)?)),
+        If(E),
+        LocalGet(parent),
+        Call(l.call(
+            class,
+            &method(
+                unjw_swing::api::menu_layout::HELPER,
+                "clearUsedClientProperties",
+                button::UI_ARG,
+            ),
+            false,
+        )?),
+        End,
+    ]);
     Ok(())
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
@@ -159,6 +185,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(call!(BASE, &format!("{prefix}{step}"), d));
             }
             if !add {
+                locals.push(PAYLOAD);
+                c.extend([
+                    LocalGet(1),
+                    call!(AWT, "getParent", "()Ljava/awt/Container;"),
+                    LocalSet(2),
+                ]);
+                clear_columns(l, class, &mut c, 2)?;
                 put!("menuItem", ui::ITEM, RefNull(NULL_REF));
             }
         }
@@ -346,17 +379,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(End);
             }
         }
-        "installComponents" => {}
-        "uninstallComponents" => c.extend([
-            LocalGet(1),
-            lit!("html"),
-            RefNull(NULL_REF),
-            call!(
-                JC,
-                "putClientProperty",
-                "(Ljava/lang/Object;Ljava/lang/Object;)V"
-            ),
-        ]),
+        "installComponents" | "uninstallComponents" => {
+            caption::refresh(l, class, &mut c, 1, k == "installComponents")?
+        }
         "installListeners" | "uninstallListeners" => {
             if n == ui::MENU {
                 parent!();

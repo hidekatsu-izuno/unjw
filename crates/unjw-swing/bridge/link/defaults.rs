@@ -430,6 +430,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
             }
             "get" => {
+                locals.push(PAYLOAD);
                 let lazy = l.classes.load(LAZY)?;
                 let active = l.classes.load(ACTIVE)?;
                 c.extend([
@@ -448,6 +449,23 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     RefFunc(vf!(LAZY, "createValue", CREATE)),
                     RefFunc(vf!(ACTIVE, "createValue", CREATE)),
                     Call(l.import(Import::SwingDefaultValue)),
+                    LocalTee(next),
+                    RefIsNull,
+                    If(BlockType::Result(PAYLOAD)),
+                    LocalGet(0),
+                    LocalGet(1),
+                    if count == 2 {
+                        LocalGet(2)
+                    } else {
+                        RefNull(NULL_REF)
+                    },
+                    Call(
+                        l.special_call(class, &method(DEFAULTS, "lookupBundle", LOCALIZED), false)?
+                            .0,
+                    ),
+                    Else,
+                    LocalGet(next),
+                    End,
                 ]);
             }
             _ => {

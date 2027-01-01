@@ -6,7 +6,6 @@ use wasmtime::StructRef;
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(abi::MODULE, Import::SwingWidgetModel.name(), model::<T>)?;
     linker.func_wrap(abi::MODULE, Import::SwingWidgetEditor.name(), editor::<T>)?;
-    linker.func_wrap(abi::MODULE, Import::SwingWidgetCommit.name(), commit::<T>)?;
     Ok(())
 }
 fn field<T: 'static>(
@@ -81,8 +80,6 @@ fn editor<T: 'static>(
     custom_slot: i32,
     equals: Option<Func>,
     dismiss: Option<Func>,
-    remove: Option<Func>,
-    add: Option<Func>,
 ) -> Result<()> {
     let target = widget
         .ok_or_else(|| wasmtime::Error::msg("missing spinner"))?
@@ -102,34 +99,5 @@ fn editor<T: 'static>(
             .call(&mut caller, (old, widget))?;
     }
     target.set_payload_field(&mut caller, custom_slot as usize, Val::I32(1))?;
-    if old.is_some() {
-        callback(remove)?
-            .typed::<(Object, Object), ()>(&caller)?
-            .call(&mut caller, (widget, old))?;
-    }
-    callback(add)?
-        .typed::<(Object, Object), Object>(&caller)?
-        .call(&mut caller, (widget, new))?;
-    Ok(())
-}
-fn commit<T: 'static>(
-    mut caller: Caller<'_, T>,
-    widget: Object,
-    input: Object,
-    commit: Option<Func>,
-    get: Option<Func>,
-    set: Option<Func>,
-) -> Result<()> {
-    callback(commit)?
-        .typed::<Object, ()>(&caller)?
-        .call(&mut caller, input)?;
-    if widget.is_some() {
-        let value = callback(get)?
-            .typed::<Object, Object>(&caller)?
-            .call(&mut caller, input)?;
-        callback(set)?
-            .typed::<(Object, Object), ()>(&caller)?
-            .call(&mut caller, (widget, value))?;
-    }
     Ok(())
 }

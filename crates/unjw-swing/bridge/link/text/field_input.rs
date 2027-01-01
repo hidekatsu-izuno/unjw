@@ -67,24 +67,15 @@ pub(super) fn bind<R: Read + Seek>(
         ]),
         "fireActionPerformed" => {
             locals.extend([PAYLOAD, PAYLOAD]);
-            let id = l.allocate(class, EVENT)?;
-            let init = l
-                .construct(
-                    class,
-                    &method(EVENT, "<init>", "(Ljava/lang/Object;ILjava/lang/String;)V"),
-                    id,
-                    id,
-                )?
-                .context("field action event")?;
-            c.extend([l.new_object(id), LocalTee(1), LocalGet(0), I32Const(1001)]);
+            let mut command = vec![];
             field(
                 class,
                 slot(l, class, m, INPUT, "command", COMMAND)?,
                 0,
-                &mut c,
+                &mut command,
             );
             let reflect = "java/lang/reflect/Array";
-            c.extend([
+            command.extend([
                 LocalTee(2),
                 RefIsNull,
                 If(BlockType::Result(PAYLOAD)),
@@ -93,7 +84,9 @@ pub(super) fn bind<R: Read + Seek>(
                 Else,
                 LocalGet(2),
                 End,
-                Call(init),
+            ]);
+            super::super::action_event::create(l, class, &mut c, 0, 1, 2, command)?;
+            c.extend([
                 LocalGet(0),
                 call!(
                     INPUT,

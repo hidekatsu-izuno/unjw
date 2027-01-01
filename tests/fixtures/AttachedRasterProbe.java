@@ -26,7 +26,7 @@ public class AttachedRasterProbe {
         System.out.println(sub.getRGB(1, 0));
     }
 
-    static void layout(WritableRaster r) {
+    static void layout(WritableRaster r, boolean allowJdk8352407) {
         ColorModel model = new BufferedImage(1, 1, BufferedImage.TYPE_3BYTE_BGR).getColorModel();
         BufferedImage image = new BufferedImage(model, r, false, null);
         r.setPixel(0, 0, new int[]{17, 34, 51});
@@ -37,9 +37,14 @@ public class AttachedRasterProbe {
         java.awt.Graphics2D graphics;
         try {
             graphics = image.createGraphics();
-        } catch (RasterFormatException expected) {
-            System.out.println("invalid graphics layout");
-            return;
+        } catch (RasterFormatException ex) {
+            if (!allowJdk8352407) throw ex;
+            // Some JDKs require unused trailing padding in their 1x1
+            // graphics layout probe. Draw the reference into dense BGR.
+            BufferedImage dense = new BufferedImage(2, 1, BufferedImage.TYPE_3BYTE_BGR);
+            dense.setData(r);
+            r = dense.getRaster();
+            graphics = dense.createGraphics();
         }
         try {
             graphics.setColor(java.awt.Color.RED);
@@ -79,10 +84,11 @@ public class AttachedRasterProbe {
 
     public static void main(String[] args) {
         properties();
-        layout(Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 1, 3, null));
-        layout(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 2, 1, 3, null));
-        layout(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 2, 1, 6, 3, new int[]{2, 1, 0}, null));
-        layout(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 2, 1, 8, 4, new int[]{2, 1, 0}, null));
+        layout(Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 2, 1, 3, null), false);
+        layout(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 2, 1, 3, null), false);
+        layout(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 2, 1, 6, 3, new int[]{2, 1, 0}, null), false);
+        layout(Raster.createInterleavedRaster(DataBuffer.TYPE_BYTE, 2, 1, 8, 4, new int[]{2, 1, 0}, null),
+            args.length == 1 && "reference".equals(args[0]));
         for (int i = 1; i <= 13; i++) {
             check(i, false);
             check(i, true);

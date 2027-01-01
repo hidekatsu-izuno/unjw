@@ -71,12 +71,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             Call(l.call(class, &method(MANAGER, $key, $desc), false)?)
         };
     }
-    if matches!(owner, BASIC_SCROLL_BAR | METAL_SCROLL_BAR | SYNTH_SCROLL_BAR)
-        && key == "getPreferredSize"
+    if matches!(
+        owner,
+        BASIC_SCROLL_BAR | METAL_SCROLL_BAR | SYNTH_SCROLL_BAR
+    ) && key == "getPreferredSize"
     {
         return super::range_controls::bind(l, class, m);
     }
-    if owner==MENU_DRAG || (owner==BASIC_ITEM && matches!(key,"installUI"|"uninstallUI"|"createMenuDragMouseListener"|"doClick")){return super::basic_menu::bind(l,class,m);}
+    if owner == MENU_DRAG || (owner == BASIC_ITEM && key == "doClick") {
+        return super::basic_menu::bind(l, class, m);
+    }
     if owner == LABEL_ACTION
         || (owner == BASIC_LABEL
             && matches!(
@@ -185,6 +189,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             (GRAY, "createDisabledImage")
         };
         c.extend([
+            Call(l.initialize(id)),
             l.new_object(id),
             LocalTee(4),
             LocalGet(3),
@@ -609,15 +614,37 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 "(Ljava/beans/PropertyChangeListener;)V"
             ),
         ]);
-    } else if owner == BASIC_LABEL && key == "installComponents" {
-        c.extend([
-            LocalGet(1),
-            I32Const(1),
-            invoke!("javax/swing/JComponent", "setInheritsPopupMenu", "(Z)V"),
-        ]);
-    } else if owner == BASIC_LABEL && matches!(key, "uninstallDefaults" | "uninstallComponents") {
+    } else if owner == BASIC_LABEL && matches!(key, "installComponents" | "uninstallComponents") {
+        c.push(LocalGet(1));
+        if key == "installComponents" {
+            c.extend([
+                LocalGet(1),
+                invoke!("javax/swing/JLabel", "getText", "()Ljava/lang/String;"),
+            ]);
+        } else {
+            c.push(literal(l, ""));
+        }
+        c.push(Call(l.call(
+            class,
+            &method(
+                unjw_swing::api::basic_html::HTML,
+                "updateRenderer",
+                "(Ljavax/swing/JComponent;Ljava/lang/String;)V",
+            ),
+            false,
+        )?));
+        if key == "installComponents" {
+            c.extend([
+                LocalGet(1),
+                I32Const(1),
+                invoke!("javax/swing/JComponent", "setInheritsPopupMenu", "(Z)V"),
+            ]);
+        }
+    } else if owner == BASIC_LABEL && key == "uninstallDefaults" {
     } else if owner == UI {
         match key {
+            "createUI" => exceptions::throw_new_with_message(
+                l.exception(Builtin::Error),literal(l,"ComponentUI.createUI not implemented."),&mut c),
             "<init>" | "installUI" | "uninstallUI" | "paint" => {}
             "getBaseline" | "getBaselineResizeBehavior" => {
                 c.extend([LocalGet(1), RefIsNull, If(EMPTY)]);
@@ -743,12 +770,32 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 LocalGet(4),
                 If(EMPTY),
             ]);
-            allocate(l, class, synth, 3, &mut c)?;
+            if id == "InternalFrameUI" {
+                c.extend([
+                    LocalGet(1),
+                    Call(l.call(class, &method(synth, "createUI", GET_UI), false)?),
+                ]);
+            } else {
+                allocate(l, class, synth, 3, &mut c)?;
+            }
             c.push(Return);
             c.push(End);
-            if id=="ToolTipUI"{
-                c.extend([LocalGet(1), Call(l.call(class,&method(metal,"createUI",GET_UI),false)?)]);
-            }else{
+            if matches!(
+                id,
+                "InternalFrameUI"
+                    | "ToolTipUI"
+                    | "PanelUI"
+                    | "ViewportUI"
+                    | "ButtonUI"
+                    | "ToggleButtonUI"
+                    | "RadioButtonUI"
+                    | "CheckBoxUI"
+            ) {
+                c.extend([
+                    LocalGet(1),
+                    Call(l.call(class, &method(metal, "createUI", GET_UI), false)?),
+                ]);
+            } else {
                 allocate(l, class, metal, 3, &mut c)?;
             }
             c.extend([Return, End]);
@@ -838,6 +885,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     End,
                     LocalGet(0),
                     GlobalSet(look),
+                    RefNull(NULL_REF),
+                    Call(l.call(
+                        class,
+                        &method(
+                            unjw_swing::api::lookup::LOOKUP,
+                            "setDefaultLookup",
+                            unjw_swing::api::lookup::INSTALL,
+                        ),
+                        false,
+                    )?),
                     LocalGet(0),
                     RefIsNull,
                     I32Eqz,
@@ -949,10 +1006,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         manager!("get", unjw_swing::api::defaults::LOCALIZED),
                     ]);
                 } else {
-                    c.push(manager!(
-                        "get",
-                        unjw_swing::api::defaults::GET
-                    ));
+                    c.push(manager!("get", unjw_swing::api::defaults::GET));
                 }
                 c.extend([
                     LocalTee(args),
@@ -1112,6 +1166,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         allocate(l, class, DEFAULTS, 1, &mut c)?;
         c.push(store(class, cache));
         title_defaults(l, class, &mut locals, &mut c)?;
+        super::metal_buttons::defaults(l, class, &mut c)?;
         c.push(End);
         field(class, cache, 0, &mut c);
     } else if !matches!(key, "<init>" | "initialize" | "uninitialize") {
@@ -1144,7 +1199,7 @@ fn require_popup_arg<R: Read + Seek>(l: &mut Linker<R>, arg: u32, message: &str,
     c.push(End);
 }
 
-fn title_defaults<R: Read + Seek>(
+pub(super) fn title_defaults<R: Read + Seek>(
     l: &mut Linker<R>,
     class: u32,
     locals: &mut Vec<ValType>,
@@ -1202,6 +1257,8 @@ fn title_defaults<R: Read + Seek>(
     locals.extend([PAYLOAD, PAYLOAD]);
     let theme = unjw_swing::plaf::metal::OCEAN_THEME;
     for (key, metal, nimbus_color) in [
+        ("Panel.foreground", theme.black, 0x000000),
+        ("Panel.background", theme.secondary[2], 0xd6d9df),
         ("ToolTip.foreground", theme.black, 0x000000),
         ("ToolTip.background", theme.primary[2], 0xc8ddf2),
         ("Label.foreground", theme.black, 0x000000),
@@ -1238,6 +1295,11 @@ fn title_defaults<R: Read + Seek>(
         I32Const(12),
         Call(init_font),
         LocalGet(1),
+        literal(l, "Panel.font"),
+        LocalGet(2),
+        put.clone(),
+        Drop,
+        LocalGet(1),
         literal(l, "ToolTip.font"),
         LocalGet(2),
         put.clone(),
@@ -1245,16 +1307,40 @@ fn title_defaults<R: Read + Seek>(
     ]);
     let empty = unjw_swing::api::resources::EMPTY_UI;
     let empty_ty = l.allocate(class, empty)?;
-    let empty_init = l.construct(class, &method(empty, "<init>", "(IIII)V"), empty_ty, empty_ty)?
+    let empty_init = l
+        .construct(
+            class,
+            &method(empty, "<init>", "(IIII)V"),
+            empty_ty,
+            empty_ty,
+        )?
         .context("Nimbus tooltip margins")?;
     c.extend([
-        LocalGet(0), RefTestNonNull(HeapType::Concrete(nimbus)), If(EMPTY),
-        l.new_object(empty_ty), LocalTee(3),
-        I32Const(4), I32Const(4), I32Const(4), I32Const(4), Call(empty_init),
+        LocalGet(0),
+        RefTestNonNull(HeapType::Concrete(nimbus)),
+        If(EMPTY),
+        l.new_object(empty_ty),
+        LocalTee(3),
+        I32Const(4),
+        I32Const(4),
+        I32Const(4),
+        I32Const(4),
+        Call(empty_init),
         Else,
-        l.new_object(color), LocalTee(2), I32Const(theme.primary[0] as i32), Call(init_color),
-        l.new_object(border), LocalTee(3), LocalGet(2), Call(init_border), End,
-        LocalGet(1), literal(l, "ToolTip.border"), LocalGet(3), put.clone(), Drop,
+        l.new_object(color),
+        LocalTee(2),
+        I32Const(theme.primary[0] as i32),
+        Call(init_color),
+        l.new_object(border),
+        LocalTee(3),
+        LocalGet(2),
+        Call(init_border),
+        End,
+        LocalGet(1),
+        literal(l, "ToolTip.border"),
+        LocalGet(3),
+        put.clone(),
+        Drop,
     ]);
     c.extend([
         l.new_object(font),

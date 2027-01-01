@@ -1,5 +1,5 @@
-//! Selection snapshots are immutable. A clone can share its original array
-//! until either model is edited. Callbacks always see the committed state.
+//! A clone owns its interval state and a fresh listener registry.
+//! Callbacks always see the committed state.
 use super::*;
 const EMPTY: BlockType = BlockType::Empty;
 pub(super) fn bind<R: Read + Seek>(
@@ -45,7 +45,42 @@ pub(super) fn bind<R: Read + Seek>(
             }
         }
     } else if key == "fireValueChanged" {
-        if next == 3 {
+        if next == 2 {
+            let state = slot(l, class, m, SELECTION, "selection", "[I")?;
+            let array = l.classes.load("[I")?;
+            locals.extend([PAYLOAD, ValType::I32, ValType::I32]);
+            field(class, state, 0, &mut c);
+            c.push(LocalSet(2));
+            for (offset, dst) in [(5, 3), (6, 4)] {
+                c.extend([
+                    LocalGet(2),
+                    cast(array),
+                    I32Const(offset),
+                    ArrayGet(array),
+                    LocalSet(dst),
+                    LocalGet(2),
+                    cast(array),
+                    I32Const(offset),
+                    I32Const(-1),
+                    ArraySet(array),
+                ]);
+            }
+            let fire = l
+                .virtual_call(class, &method(SELECTION, key, "(IIZ)V"), false)?
+                .0;
+            c.extend([
+                LocalGet(4),
+                I32Const(0),
+                I32GeS,
+                If(EMPTY),
+                LocalGet(0),
+                LocalGet(3),
+                LocalGet(4),
+                LocalGet(1),
+                Call(fire),
+                End,
+            ]);
+        } else if next == 3 {
             let adjusting = l
                 .virtual_call(
                     class,
@@ -76,7 +111,7 @@ pub(super) fn bind<R: Read + Seek>(
                     false,
                 )?
                 .0;
-            let array = l.classes.load(SELECTION_ARRAY)?;
+            let array = model_events::snapshot_storage(l, SELECTION_ARRAY)?;
             let event = l.allocate(class, SELECTION_EVENT)?;
             let init = l
                 .construct(
@@ -132,13 +167,94 @@ pub(super) fn bind<R: Read + Seek>(
         }
     } else {
         let state = slot(l, class, m, SELECTION, "selection", "[I")?;
+        let array = l.classes.load("[I")?;
+        let notify = slot(l, class, m, SELECTION, "leadAnchorNotificationEnabled", "Z")?;
         if key == "clone" {
-            locals.push(PAYLOAD);
-            c.extend([l.new_object(class), LocalTee(1), cast(class)]);
+            locals.extend([PAYLOAD; 3]);
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method("java/lang/Object", "clone", "()Ljava/lang/Object;"),
+                        false,
+                    )?
+                    .0,
+                ),
+                LocalSet(1),
+            ]);
+            model_events::initialize(l, class, m, 1, &mut c)?;
             field(class, state, 0, &mut c);
-            c.extend([store(class, state), LocalGet(1)]);
+            c.extend([
+                LocalTee(2),
+                cast(array),
+                ArrayLen,
+                l.new_array(array),
+                LocalTee(3),
+                cast(array),
+                I32Const(0),
+                LocalGet(2),
+                cast(array),
+                I32Const(0),
+                LocalGet(2),
+                cast(array),
+                ArrayLen,
+                W::ArrayCopy {
+                    array_type_index_dst: array,
+                    array_type_index_src: array,
+                },
+                LocalGet(1),
+                cast(class),
+                LocalGet(3),
+                store(class, state),
+                LocalGet(1),
+                cast(class),
+            ]);
+            field(class, notify, 0, &mut c);
+            c.extend([store(class, notify), LocalGet(1)]);
+        } else if key == "setValueIsAdjusting" {
+            field(class, state, 0, &mut c);
+            let fire = l
+                .virtual_call(class, &method(SELECTION, "fireValueChanged", "(Z)V"), false)?
+                .0;
+            c.extend([
+                cast(array),
+                I32Const(3),
+                ArrayGet(array),
+                LocalGet(1),
+                I32Ne,
+                If(EMPTY),
+            ]);
+            field(class, state, 0, &mut c);
+            c.extend([
+                cast(array),
+                I32Const(3),
+                LocalGet(1),
+                ArraySet(array),
+                LocalGet(0),
+                LocalGet(1),
+                Call(fire),
+                End,
+            ]);
         } else {
-            let array = l.classes.load("[I")?;
+            if matches!(key, "<init>" | "setLeadAnchorNotificationEnabled") {
+                c.extend([
+                    LocalGet(0),
+                    cast(class),
+                    if key == "<init>" {
+                        I32Const(1)
+                    } else {
+                        LocalGet(1)
+                    },
+                    store(class, notify),
+                ]);
+            }
+            if key != "<init>" {
+                field(class, state, 0, &mut c);
+                c.extend([cast(array), I32Const(4)]);
+                field(class, notify, 0, &mut c);
+                c.push(ArraySet(array));
+            }
             let op = unjw_swing::SELECTION_METHODS
                 .iter()
                 .position(|&(name, _)| key == name)
@@ -191,7 +307,7 @@ pub(super) fn bind<R: Read + Seek>(
                     let fire = l
                         .virtual_call(
                             class,
-                            &method(SELECTION, "fireValueChanged", "(IIZ)V"),
+                            &method(SELECTION, "fireValueChanged", "(II)V"),
                             false,
                         )?
                         .0;
@@ -203,7 +319,6 @@ pub(super) fn bind<R: Read + Seek>(
                         LocalGet(0),
                         LocalGet(next + 2),
                         LocalGet(next + 3),
-                        LocalGet(next + 4),
                         Call(fire),
                         End,
                     ]);

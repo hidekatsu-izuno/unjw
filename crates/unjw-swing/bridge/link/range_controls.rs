@@ -301,7 +301,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 RefFunc(function!(BOUNDED, "setExtent", "(I)V")),
                 Call(l.import(Import::SwingRangeModel)),
             ]);
-            if scroll {
+            if scroll || widget == SLIDER {
                 c.extend([
                     LocalGet(0),
                     literal(l, "model"),
@@ -469,6 +469,29 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             invoke!(SCROLL, "getValueIsAdjusting", "()Z"),
             invoke!(BOUNDED, "setRangeProperties", "(IIIIZ)V"),
         ]),
+        "setMinimum" | "setMaximum" if widget == SLIDER => {
+            let (getter, prop) = if key == "setMinimum" {
+                ("getMinimum", "minimum")
+            } else {
+                ("getMaximum", "maximum")
+            };
+            locals.push(ValType::I32);
+            c.extend([
+                LocalGet(0),
+                invoke!(widget, "getModel", READ_RANGE),
+                invoke!(BOUNDED, getter, "()I"),
+                LocalSet(2),
+                LocalGet(0),
+                invoke!(widget, "getModel", READ_RANGE),
+                LocalGet(1),
+                invoke!(BOUNDED, key, desc),
+                LocalGet(0),
+                literal(l, prop),
+                LocalGet(2),
+                LocalGet(1),
+                invoke!(widget, "firePropertyChange", "(Ljava/lang/String;II)V"),
+            ]);
+        }
         "getValue"
         | "getMinimum"
         | "getMaximum"
@@ -532,7 +555,25 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             get!("progressString", "Ljava/lang/String;");
             c.push(End);
         }
-        "setString" => put!("progressString", "Ljava/lang/String;", LocalGet(1)),
+        "setString" => {
+            locals.push(PAYLOAD);
+            get!("progressString", "Ljava/lang/String;");
+            c.push(LocalSet(2));
+            put!("progressString", "Ljava/lang/String;", LocalGet(1));
+            c.extend([
+                LocalGet(0),
+                literal(l, "string"),
+                LocalGet(2),
+                LocalGet(1),
+                invoke!(
+                    COMPONENT,
+                    "firePropertyChange",
+                    "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"
+                ),
+                LocalGet(0),
+                invoke!(COMPONENT, "repaint", "()V"),
+            ]);
+        }
         "getUIClassID" => c.push(literal(l, ui_id(widget))),
         "getUI" => {
             let index = slot(
@@ -576,9 +617,45 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 if key == "setOrientation" {
                     super::component::validate_placement(l, 0, &mut c);
                 }
+                if bar || widget == SLIDER {
+                    locals.push(ValType::I32);
+                    get!(&prop, ty);
+                    c.push(LocalSet(2));
+                }
                 put!(&prop, ty, LocalGet(1));
+                if bar || widget == SLIDER {
+                    let name = match key {
+                        "setStringPainted" => "stringPainted",
+                        "setBorderPainted" => "borderPainted",
+                        _ => prop.as_str(),
+                    };
+                    c.extend([
+                        LocalGet(0),
+                        literal(l, name),
+                        LocalGet(2),
+                        LocalGet(1),
+                        invoke!(
+                            COMPONENT,
+                            "firePropertyChange",
+                            if ty == "Z" {
+                                "(Ljava/lang/String;ZZ)V"
+                            } else {
+                                "(Ljava/lang/String;II)V"
+                            }
+                        ),
+                    ]);
+                    if widget == SLIDER || matches!(key, "setStringPainted" | "setOrientation") {
+                        c.extend([LocalGet(0), invoke!(COMPONENT, "revalidate", "()V")]);
+                    }
+                    if key != "setIndeterminate" {
+                        c.extend([LocalGet(0), invoke!(COMPONENT, "repaint", "()V")]);
+                    }
+                }
             }
         }
+    }
+    if widget == SLIDER && key == "updateUI" {
+        c.extend([LocalGet(0), invoke!(widget, "updateLabelUIs", "()V")]);
     }
     c.push(End);
     Ok(Body::new(locals, c))

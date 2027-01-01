@@ -167,7 +167,10 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalSet(7),
                 LocalGet(8),
                 LocalGet(5),
-                RefTestNonNull(HeapType::Concrete(l.classes.load(tabable)?)),
+            ]);
+            let tested = l.classes.load(tabable)?;
+            l.type_test(tested, &mut c);
+            c.extend([
                 If(BlockType::Result(F)),
                 LocalGet(5),
                 LocalGet(1),

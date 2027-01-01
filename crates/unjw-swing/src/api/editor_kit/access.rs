@@ -122,8 +122,14 @@ pub(crate) fn kit(f: &mut Definition) {
     );
 }
 fn html(f: &mut Definition, n: &str) {
+    crate::api::html_component::extend(f);
     let a = PUBLIC | NATIVE;
-    f.super_class = Some(accessible::ACCESS_TEXT.into());
+    if n == CHILD {
+        f.access |= ABSTRACT;
+        f.super_class = Some("javax/accessibility/AccessibleContext".into());
+    } else {
+        f.super_class = Some(accessible::ACCESS_TEXT.into());
+    }
     f.interfaces.push("javax/accessibility/Accessible".into());
     f.declare_field(0, "pane", OWNER);
     if n == CHILD {

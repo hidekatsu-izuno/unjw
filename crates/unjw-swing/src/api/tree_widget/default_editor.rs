@@ -33,9 +33,11 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
             f.declare_method(a, "<init>", INIT_CONTAINER);
             f.declare_method(a, "EditorContainer", "()V");
             f.declare_method(a, "doLayout", "()V");
+            f.declare_method(a, "paint", "(Ljava/awt/Graphics;)V");
         } else {
             f.super_class = Some(text::INPUT.into());
             f.declare_field(PROTECTED, "border", BORDER);
+            f.declare_method(a, "getFont", "()Ljava/awt/Font;");
             f.declare_method(a, "<init>", INIT_TEXT);
             f.declare_method(a, "setBorder", "(Ljavax/swing/border/Border;)V");
             f.declare_method(a, "getBorder", "()Ljavax/swing/border/Border;");
@@ -63,6 +65,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         ("lastPath", path::PATH_TYPE),
         ("offset", "I"),
         ("lastRow", "I"),
+        ("timer", timer::TIMER_TYPE),
         ("editingIcon", component::ICON_TYPE),
     ] {
         f.declare_field(PROTECTED | TRANSIENT, k, ty);
@@ -90,6 +93,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     }
     for (k, d) in [
         ("setTree", SET_TREE),
+        ("startEditingTimer", "()V"),
         ("shouldStartEditingTimer", editor::ON_EVENT),
         ("canEditImmediately", editor::ON_EVENT),
         ("inHitRegion", "(II)Z"),
@@ -101,4 +105,5 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         f.declare_method(PROTECTED | NATIVE, k, d);
     }
     f.declare_method(PRIVATE | NATIVE, "cleanupAfterEditing", "()V");
+    f.declare_method(PRIVATE | NATIVE, "stopEditingTimer", "()V");
 }

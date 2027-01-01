@@ -1,5 +1,6 @@
 //! Tabbed pane entry points. Per-page data belongs to the pane, not its UI.
 use super::*;
+pub mod ui;
 use crate::choice::tabs::Field;
 pub const LAYOUT: &str = "javax/swing/plaf/basic/BasicTabbedPaneUI$TabbedPaneLayout";
 pub const LAYOUT_INIT: &str = "(Ljavax/swing/plaf/basic/BasicTabbedPaneUI;)V";
@@ -45,6 +46,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         return declare_page(f);
     }
     if name == LAYOUT {
+        ui::layout(f, false);
         f.interfaces.push("java/awt/LayoutManager".into());
         f.declare_field(FINAL, "delegate", BASIC_TYPE);
         for (k, d) in [
@@ -94,6 +96,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
     f.declare_field(PRIVATE, "tabState", STATE);
     f.declare_method(NATIVE, "accessiblePageAt", PAGE_GET);
+    f.declare_field(PRIVATE, "haveRegistered", "Z");
     f.declare_field(PROTECTED, "tabPlacement", "I");
     f.declare_field(PRIVATE, "tabLayoutPolicy", "I");
     for d in ["()V", "(I)V", "(II)V"] {

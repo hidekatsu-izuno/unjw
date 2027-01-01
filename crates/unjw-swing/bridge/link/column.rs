@@ -11,6 +11,9 @@ fn literal<R: Read + Seek>(l: &mut Linker<R>, s: &str) -> Op {
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let mut c = vec![];
     nonnull(0, l, &mut c);
+    if unjw_swing::api::views::renderer::handles(&m.class, &m.name) {
+        return super::views::renderer::bind(l, class, m);
+    }
     if m.class == COLUMNS {
         return model::bind(l, class, m, c);
     }

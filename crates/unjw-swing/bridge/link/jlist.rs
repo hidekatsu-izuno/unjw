@@ -111,7 +111,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if jl::input::events::handles(owner, key) {
         return super::list_ui::events::bind(l, class, m);
     }
-    if owner == jl::HANDLER {
+    if owner == jl::HANDLER || jl::delegate::binding(owner) {
         return super::list_ui::scroll(l, class, m, c);
     }
     if owner == BIAS {
@@ -233,7 +233,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         1
                     };
                     let id = l.allocate(class, BACKINGS[i])?;
-                    c.extend([l.new_object(id), LocalSet(next)]);
+                    // The anonymous models inherit their listener registry from
+                    // AbstractListModel. The UI subscribes during updateUI().
+                    let base = unjw_swing::api::list::BASE;
+                    let parent = l.classes.load(base)?;
+                    let init = l
+                        .construct(class, &method(base, "<init>", "()V"), parent, id)?
+                        .context("JList model base")?;
+                    c.extend([l.new_object(id), LocalTee(next), Call(init)]);
                     if i != 2 {
                         c.extend([
                             LocalGet(next),

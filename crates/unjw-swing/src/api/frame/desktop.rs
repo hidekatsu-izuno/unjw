@@ -1,4 +1,10 @@
+pub mod actions;
+pub mod icon;
 use super::*;
+pub const NESTED: &str = "javax/swing/JDesktopPane$EnclosingSelection";
+pub const PANE_REF: &str = "Ljavax/swing/JDesktopPane;";
+pub const INIT_NESTED: &str = "(Ljavax/swing/JDesktopPane;)V";
+pub const WEAK_REF: &str = "Ljava/lang/ref/WeakReference;";
 pub const HANDLER: &str = "javax/swing/plaf/basic/BasicDesktopPaneUI$Handler";
 pub const UI_CTOR: &str = "(Ljavax/swing/plaf/basic/BasicDesktopPaneUI;)V";
 pub const UI_TYPE: &str = "Ljavax/swing/plaf/basic/BasicDesktopPaneUI;";
@@ -47,7 +53,12 @@ pub const FRAME_METHODS: &[(&str, &str)] = &[
     ("setLayer", "(Ljava/lang/Integer;)V"),
 ];
 pub fn binding(n: &str) -> bool {
-    matches!(n, PANE | ICON | MANAGER | DEFAULT | BASIC | SYNTH | HANDLER)
+    icon::binding(n)
+        || actions::binding(n)
+        || matches!(
+            n,
+            NESTED | PANE | ICON | MANAGER | DEFAULT | BASIC | SYNTH | HANDLER
+        )
 }
 pub(super) fn frame(f: &mut Definition) {
     f.declare_field(PROTECTED, "desktopIcon", ICON_TYPE);
@@ -57,9 +68,36 @@ pub(super) fn frame(f: &mut Definition) {
     }
 }
 pub(super) fn declare(f: &mut Definition, n: &str) -> bool {
+    if icon::binding(n) {
+        icon::declare(f, n);
+        return true;
+    }
+    if actions::binding(n) {
+        actions::declare(f, n);
+        return true;
+    }
+    if matches!(n, BASIC | SYNTH) {
+        actions::declare(f, n);
+    }
     let a = PUBLIC | NATIVE;
     match n {
+        NESTED => {
+            f.access = FINAL;
+            f.interfaces
+                .push("java/beans/PropertyChangeListener".into());
+            f.declare_field(PRIVATE, "desktop", PANE_REF);
+            f.declare_method(NATIVE, "<init>", INIT_NESTED);
+            f.declare_method(a, "propertyChange", "(Ljava/beans/PropertyChangeEvent;)V");
+        }
         PANE => {
+            f.interfaces.push("javax/accessibility/Accessible".into());
+            f.declare_field(PRIVATE, "enclosingFrame", TYPE);
+            f.declare_field(PRIVATE, "enclosingSelection", PCL);
+            f.declare_field(PRIVATE, "suspendedSelection", WEAK_REF);
+            f.declare_method(NATIVE, "updateNestedSelection", "(Z)V");
+            f.declare_method(a, "addNotify", "()V");
+            f.declare_method(a, "removeNotify", "()V");
+            f.declare_method(PROTECTED | NATIVE, "paramString", "()Ljava/lang/String;");
             f.super_class = Some(layers::LAYERS.into());
             f.declare_field(PRIVATE, "selectedFrame", TYPE);
             f.declare_field(PRIVATE, "dragMode", "I");
@@ -168,6 +206,27 @@ pub(super) fn declare(f: &mut Definition, n: &str) -> bool {
             f.interfaces.push("javax/swing/DesktopManager".into());
             f.declare_field(PRIVATE, "outline", "Z");
             f.declare_field(PRIVATE, "pending", "Ljava/awt/Rectangle;");
+            for (k, d) in [
+                (
+                    "getBoundsForIconOf",
+                    "(Ljavax/swing/JInternalFrame;)Ljava/awt/Rectangle;",
+                ),
+                (
+                    "getPreviousBounds",
+                    "(Ljavax/swing/JInternalFrame;)Ljava/awt/Rectangle;",
+                ),
+                (
+                    "setPreviousBounds",
+                    "(Ljavax/swing/JInternalFrame;Ljava/awt/Rectangle;)V",
+                ),
+                ("wasIcon", "(Ljavax/swing/JInternalFrame;)Z"),
+                (
+                    "setWasIcon",
+                    "(Ljavax/swing/JInternalFrame;Ljava/lang/Boolean;)V",
+                ),
+            ] {
+                f.declare_method(PROTECTED | NATIVE, k, d);
+            }
             f.declare_method(PROTECTED | NATIVE, "removeIconFor", ARG);
             f.interfaces.push("java/io/Serializable".into());
             f.declare_method(a, "<init>", "()V");

@@ -17,6 +17,9 @@ use unjw_swing::api::{
     },
     laf,
 };
+mod directory;
+mod metal;
+mod pane;
 mod ui;
 const EMPTY: BlockType = BlockType::Empty;
 const INT: ValType = ValType::I32;
@@ -28,6 +31,15 @@ const DEL_FILTER: &str = "removeChoosableFileFilter";
 const HEADLESS: Builtin =
     Builtin::Desktop(crate::wasm::bytecode::desktop::Class::HeadlessException);
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if unjw_swing::api::filechooser::widget::pane::handles(&m.class, &m.name) {
+        return pane::bind(l, class, m);
+    }
+    if unjw_swing::api::filechooser::widget::metal::handles(&m.class, &m.name) {
+        return metal::bind(l, class, m);
+    }
+    if unjw_swing::api::filechooser::widget::directory::handles(&m.class, &m.name) {
+        return directory::bind(l, class, m);
+    }
     if m.class != CHOOSER {
         return ui::bind(l, class, m);
     }
@@ -779,15 +791,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
         }
         "fireActionPerformed" if d == ACTION_CMD => {
-            locals.push(PAYLOAD);
-            init!(
-                ACTION_EVENT,
-                "(Ljava/lang/Object;ILjava/lang/String;)V",
-                2,
-                LocalGet(0),
-                I32Const(1001),
-                LocalGet(1)
-            );
+            locals.extend([PAYLOAD, PAYLOAD]);
+            super::super::action_event::create(l, class, &mut c, 0, 2, 3, [LocalGet(1)])?;
             c.extend([
                 LocalGet(0),
                 LocalGet(2),

@@ -1,5 +1,6 @@
 //! Guest container and layout callbacks for JSplitPane.
 use super::*;
+mod ui;
 use unjw_swing::api::{component::COMPONENT, laf, split::*};
 const EMPTY: BlockType = BlockType::Empty;
 const AWT: &str = "java/awt/Component";
@@ -11,6 +12,9 @@ const SET_LAYOUT: &str = "(Ljava/awt/LayoutManager;)V";
 const BORDER: &str = "Ljavax/swing/border/Border;";
 const ORIENT: &str = "java/awt/ComponentOrientation";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if ui::handles(m) {
+        return ui::bind(l, class, m);
+    }
     let mut c = vec![];
     let mut locals = vec![];
     let key = m.name.as_str();
@@ -178,22 +182,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     call!(DIVIDER, "setBasicSplitPaneUI", SET_BASIC),
                 ]);
             }
-            "setBasicSplitPaneUI" => {
-                put!("splitPaneUI", BASIC_TYPE, LocalGet(1));
-                c.extend([
-                    LocalGet(0),
-                    cast(class),
-                    LocalGet(1),
-                    RefIsNull,
-                    If(BlockType::Result(PAYLOAD)),
-                    RefNull(NULL_REF),
-                    Else,
-                    LocalGet(1),
-                    call!(BASIC, "getSplitPane", GET_PANE),
-                    End,
-                    store(class, slot(l, class, m, DIVIDER, "splitPane", PANE_TYPE)?),
-                ]);
-            }
             "getBasicSplitPaneUI" => get!("splitPaneUI", BASIC_TYPE),
             "getDividerSize" => get!("dividerSize", "I"),
             "setDividerSize" => put!("dividerSize", "I", LocalGet(1)),
@@ -221,15 +209,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 init!(DIM, "(II)V", 1, LocalGet(2), LocalGet(3));
                 c.push(LocalGet(1));
             }
-            "propertyChange" => {
-                get!("splitPane", PANE_TYPE);
-                c.extend([RefIsNull, If(EMPTY), Return, End, LocalGet(0)]);
-                get!("splitPane", PANE_TYPE);
-                c.extend([
-                    call!(PANE, "getDividerSize", "()I"),
-                    call!(DIVIDER, "setDividerSize", "(I)V"),
-                ]);
-            }
             _ => unreachable!(),
         }
     } else if matches!(owner, BASIC | METAL | SYNTH | LAYOUT) {
@@ -246,19 +225,44 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             "getSplitPane" => get!("splitPane", PANE_TYPE),
             "getDivider" => get!("divider", DIV_TYPE),
-            "installUI" => {
-                locals.extend([PAYLOAD, PAYLOAD]);
-                put!("splitPane", PANE_TYPE, LocalGet(1));
-                let layout = l.allocate(class, LAYOUT)?;
+            "installUI" | "uninstallUI" => {
+                let install = key == "installUI";
+                if install {
+                    put!("splitPane", PANE_TYPE, LocalGet(1));
+                }
+                let hooks = if install {
+                    [
+                        "installDefaults",
+                        "installListeners",
+                        "installKeyboardActions",
+                    ]
+                } else {
+                    [
+                        "uninstallKeyboardActions",
+                        "uninstallListeners",
+                        "uninstallDefaults",
+                    ]
+                };
+                for hook in hooks {
+                    c.extend([LocalGet(0), call!(BASIC, hook, "()V")]);
+                }
+                put!("dividerKeyboardResize", "Z", I32Const(0));
+                put!("painted", "Z", I32Const(0));
+                if install {
+                    c.extend([
+                        LocalGet(0),
+                        I32Const(-1),
+                        call!(BASIC, "setLastDragLocation", "(I)V"),
+                    ]);
+                } else {
+                    put!("splitPane", PANE_TYPE, RefNull(NULL_REF));
+                }
+            }
+            "installDefaults" => {
+                locals.extend([PAYLOAD, PAYLOAD, PAYLOAD]);
+                get!("splitPane", PANE_TYPE);
                 c.extend([
-                    l.new_object(layout),
-                    LocalTee(2),
-                    cast(layout),
-                    LocalGet(0),
-                    store(layout, slot(l, class, m, LAYOUT, "ui", BASIC_TYPE)?),
-                    LocalGet(1),
-                    LocalGet(2),
-                    call!(CONT, "setLayout", SET_LAYOUT),
+                    LocalSet(1),
                     LocalGet(0),
                     call!(BASIC, "createDefaultDivider", GET_DIVIDER),
                     LocalSet(3),
@@ -273,13 +277,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(3),
                     lit!("divider"),
                     call!(CONT, "add", ADD),
-                    LocalGet(1),
-                    LocalGet(3),
-                    call!(
-                        AWT,
-                        "addPropertyChangeListener",
-                        "(Ljava/beans/PropertyChangeListener;)V"
-                    ),
+                    LocalGet(0),
+                    call!(BASIC, "syncDefaults", "()V"),
+                    LocalGet(0),
+                    call!(BASIC, "resetLayoutManager", "()V"),
+                    LocalGet(0),
+                    LocalGet(0),
+                    call!(BASIC, "createDefaultNonContinuousLayoutDivider", GET),
+                    call!(BASIC, "setNonContinuousLayoutDivider", PUT),
                 ]);
                 use unjw_swing::plaf::metal::OCEAN_THEME;
                 locals.push(PAYLOAD);
@@ -314,7 +319,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     End,
                 ]);
             }
-            "uninstallUI" => {
+            "uninstallDefaults" => {
+                locals.push(PAYLOAD);
+                get!("splitPane", PANE_TYPE);
+                c.push(LocalSet(1));
                 c.extend([
                     LocalGet(1),
                     call!(COMPONENT, "getBorder", "()Ljavax/swing/border/Border;"),
@@ -325,14 +333,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     call!(COMPONENT, "setBorder", "(Ljavax/swing/border/Border;)V"),
                     End,
                 ]);
-                c.push(LocalGet(1));
                 get!("divider", DIV_TYPE);
                 c.extend([
-                    call!(
-                        AWT,
-                        "removePropertyChangeListener",
-                        "(Ljava/beans/PropertyChangeListener;)V"
-                    ),
+                    RefNull(NULL_REF),
+                    call!(DIVIDER, "setBasicSplitPaneUI", SET_BASIC),
                     LocalGet(1),
                 ]);
                 get!("divider", DIV_TYPE);
@@ -343,7 +347,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     call!(CONT, "setLayout", SET_LAYOUT),
                 ]);
                 put!("divider", DIV_TYPE, RefNull(NULL_REF));
-                put!("splitPane", PANE_TYPE, RefNull(NULL_REF));
+                put!(
+                    "layoutManager",
+                    unjw_swing::api::split::ui::MANAGER,
+                    RefNull(NULL_REF)
+                );
+                c.extend([
+                    LocalGet(0),
+                    RefNull(NULL_REF),
+                    call!(BASIC, "setNonContinuousLayoutDivider", PUT),
+                ]);
             }
             "resetToPreferredSizes" => {
                 put!("reset", "Z", I32Const(1));
@@ -383,7 +396,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 init!(DIM, "(II)V", 2, I32Const(i32::MAX), I32Const(i32::MAX));
                 c.push(LocalGet(2));
             }
-            "finishedPaintingChildren" | "addLayoutComponent" | "removeLayoutComponent" => {}
+            "addLayoutComponent" | "removeLayoutComponent" => {
+                c.extend([LocalGet(0), call!(LAYOUT, "updateComponents", "()V")]);
+            }
             _ => {
                 let op = match key {
                     "getMinimumSize" | "minimumLayoutSize" => 0,
@@ -483,6 +498,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalSet(6),
                     LocalSet(5),
                 ]);
+                if op == 2 {
+                    c.extend([LocalGet(0), call!(LAYOUT, "syncSizes", "()V")]);
+                }
                 if op < 2 {
                     init!(DIM, "(II)V", 2, LocalGet(5), LocalGet(6));
                     c.push(LocalGet(2));

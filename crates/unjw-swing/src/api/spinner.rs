@@ -45,6 +45,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(a, "getListeners", GET_LISTENERS);
         }
         SPINNER_LIST => {
+            f.interfaces.push("java/io/Serializable".into());
             f.super_class = Some(ABSTRACT_SPINNER.into());
             f.declare_field(PRIVATE, "list", LIST_TYPE);
             f.declare_field(PRIVATE, "index", "I");
@@ -122,6 +123,7 @@ pub fn widget(name: &str) -> bool {
     matches!(
         name,
         WIDGET
+            | super::spinner_editor::DISABLED
             | DEFAULT_EDITOR
             | NUMBER_EDITOR
             | DATE_EDITOR
@@ -132,6 +134,10 @@ pub fn widget(name: &str) -> bool {
     )
 }
 fn widget_api(f: &mut Definition, name: &str) {
+    if name == super::spinner_editor::DISABLED {
+        return super::spinner_editor::disabled(f);
+    }
+    super::spinner_editor::extend(f, name);
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
     match name {
@@ -209,7 +215,6 @@ fn widget_api(f: &mut Definition, name: &str) {
             f.declare_method(a, "stateChanged", CHANGE_EVENT);
             if name == DEFAULT_EDITOR {
                 f.super_class = Some(component::PANEL.into());
-                f.declare_field(PRIVATE, "input", formatter::FIELD_TYPE);
                 f.declare_method(a, "getTextField", GET_INPUT);
                 f.declare_method(a, "getSpinner", READ_WIDGET);
                 f.declare_method(a, "dismiss", WIDGET_ARG);

@@ -1,4 +1,5 @@
 use super::*;
+pub mod extras;
 pub const CHOICE: &str = "javax/swing/tree/DefaultTreeSelectionModel";
 pub const CONTRACT: &str = "javax/swing/tree/TreeSelectionModel";
 pub const MAPPER: &str = "javax/swing/tree/RowMapper";
@@ -14,6 +15,12 @@ pub const PROP_DESC: &str = "Ljavax/swing/event/SwingPropertyChangeSupport;";
 pub const GET_PATHS: &str = "()[Ljavax/swing/tree/TreePath;";
 pub const GET_PATH: &str = "()Ljavax/swing/tree/TreePath;";
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    if matches!(name, CHOICE | extras::PLACE) {
+        extras::declare(f, name);
+        if name == extras::PLACE {
+            return true;
+        }
+    }
     if name == MAPPER {
         f.access |= INTERFACE | ABSTRACT;
         f.declare_method(PUBLIC | ABSTRACT, "getRowsForPaths", MAP_ROWS);

@@ -1,6 +1,7 @@
 //! DefaultTreeCellEditor owns the component container, delegates editing to
 //! the supplied TreeCellEditor and forwards selection and action callbacks.
 use super::*;
+mod interaction;
 use unjw_swing::api::{
     column::CELL,
     component::{ICON_TYPE, LABEL},
@@ -33,6 +34,13 @@ const REMOVE: &str = "(Ljava/awt/Component;)V";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let k = m.name.as_str();
     let owner = m.class.as_str();
+    if matches!(
+        k,
+        "isCellEditable" | "startEditingTimer" | "stopEditingTimer" | "paint"
+    ) || k == "getFont" && owner == TEXT_FIELD
+    {
+        return interaction::bind(l, class, m);
+    }
     let d = m.descriptor.as_str();
     let mut locals = vec![];
     let mut c = vec![];
@@ -359,6 +367,17 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 call!(TREE, "addTreeSelectionListener", LISTEN),
                 End,
             ]);
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(DEFAULT_EDITOR, "stopEditingTimer", "()V"),
+                        false,
+                    )?
+                    .0,
+                ),
+            ]);
         }
         "valueChanged" => {
             locals.extend([PAYLOAD, PAYLOAD]);
@@ -378,6 +397,17 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
             put!("lastPath", PATH_TYPE, LocalGet(3));
             c.push(End);
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(DEFAULT_EDITOR, "stopEditingTimer", "()V"),
+                        false,
+                    )?
+                    .0,
+                ),
+            ]);
         }
         "actionPerformed" => {
             locals.extend([PAYLOAD, PAYLOAD]);
@@ -552,28 +582,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
             put!("editingIcon", ICON_TYPE, LocalGet(8));
             put!("offset", "I", LocalGet(9));
-        }
-        "isCellEditable" => {
-            real!();
-            c.extend([
-                LocalGet(1),
-                call!(CELL, k, ON_EVENT),
-                I32Eqz,
-                If(EMPTY),
-                I32Const(0),
-                Return,
-                End,
-                LocalGet(0),
-                LocalGet(1),
-                own!("canEditImmediately", ON_EVENT),
-                If(EMPTY),
-                LocalGet(0),
-                own!("prepareForEditing", "()V"),
-                I32Const(1),
-                Return,
-                End,
-                I32Const(0),
-            ]);
         }
         "canEditImmediately" | "shouldStartEditingTimer" => {
             if k == "canEditImmediately" {

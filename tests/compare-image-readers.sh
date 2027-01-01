@@ -11,6 +11,9 @@ if [[ ${1:-} == --rendered ]]; then
 elif [[ ${1:-} == --destination-types ]]; then
     shift
     probe=ImageDestinationProbe
+elif [[ ${1:-} == --model-layout ]]; then
+    shift
+    probe=ImageModelLayoutProbe
 elif [[ ${1:-} == --sample-model ]]; then
     shift
     probe=ImageSampleModelProbe
@@ -20,6 +23,18 @@ elif [[ ${1:-} == --metadata-selection ]]; then
 elif [[ ${1:-} == --tiff-stream ]]; then
     shift
     probe=ImageTiffStreamProbe
+elif [[ ${1:-} == --gif-stream ]]; then
+    shift
+    probe=ImageGifStreamProbe
+elif [[ ${1:-} == --gif-custom ]]; then
+    shift
+    probe=ImageGifCustomProbe
+elif [[ ${1:-} == --gif-position ]]; then
+    shift
+    probe=ImageGifPositionProbe
+elif [[ ${1:-} == --gif-sort ]]; then
+    shift
+    probe=ImageGifSortProbe
 elif [[ ${1:-} == --gif-rewrite ]]; then
     shift
     probe=ImageGifRewriteProbe
@@ -60,7 +75,13 @@ elif [[ ${1:-} == --gray-key ]]; then
 fi
 if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 sources=("tests/fixtures/$probe.java")
-if [[ $probe == ImageGifRewriteProbe ]]; then
+if [[ $probe == ImageGifPositionProbe ]]; then
+    sources+=(tests/fixtures/ImageIoGifProbe.java)
+elif [[ $probe == ImageGifStreamProbe ]]; then
+    sources+=(tests/fixtures/Image{GifCustom,GifRewrite,GifMetadata,PartialWrite}Probe.java)
+elif [[ $probe == ImageGifSortProbe || $probe == ImageGifCustomProbe ]]; then
+    sources+=(tests/fixtures/Image{GifRewrite,GifMetadata,PartialWrite}Probe.java)
+elif [[ $probe == ImageGifRewriteProbe ]]; then
     sources+=(tests/fixtures/Image{GifMetadata,PartialWrite}Probe.java)
 elif [[ $probe == ImageMetadataSelectionProbe ]]; then
     sources+=(tests/fixtures/ImageMetadataProbe.java)
@@ -186,6 +207,23 @@ for java in "$@"; do
     "$java" -Djava.awt.headless=true -jar "$work/app.jar" "${reference_args[@]}" >"$work/expected"
     "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" -- "${formats[@]}" >"$work/actual"
+    if [[ $probe == ImageGifStreamProbe ]]; then
+        # With no frame hint, unjw avoids the JDK row loss for heights 2..4.
+        # Keep the default interlace check for the seven-row case.
+        sed '/^ImageDescriptor imageLeftPosition=0 imageTopPosition=0 imageWidth=4 imageHeight=2 interlaceFlag=TRUE$/s/TRUE$/FALSE/' \
+            "$work/expected" >"$work/normalized"
+        mv "$work/normalized" "$work/expected"
+    elif [[ $probe == ImageGifRewriteProbe ]]; then
+        # OpenJDK puts the local sort flag in a reserved bit (ISSUES_OpenJDK.md).
+        sed '/^frame=0 flags=[23]$/,/^pixel=/{
+            /^LocalColorTable /s/sortFlag=FALSE/sortFlag=TRUE/
+        }' "$work/expected" >"$work/normalized"
+        mv "$work/normalized" "$work/expected"
+    elif [[ $probe == ImageGifSortProbe ]]; then
+        sed -e 's/ TRUE 8 8 FALSE / TRUE 8 32 TRUE /' \
+            -e 's/ TRUE 8 8 absent / TRUE 8 0 absent /' "$work/expected" >"$work/normalized"
+        mv "$work/normalized" "$work/expected"
+    fi
     if [[ $probe == ImagePngWideProbe ]]; then
         # Raster rows include all parent samples. Report the first
         # differing component per case instead of printing the entire raster.

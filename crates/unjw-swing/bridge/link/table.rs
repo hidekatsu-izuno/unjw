@@ -3,6 +3,10 @@
 mod data;
 use super::*;
 use unjw_swing::TableEdit;
+use unjw_swing::api::{
+    component_events::{LISTENER_TYPE, LISTENERS},
+    events::REGISTRY,
+};
 const EMPTY: BlockType = BlockType::Empty;
 type Op = W<'static>;
 
@@ -64,7 +68,59 @@ pub(super) fn bind<R: Read + Seek>(
         }
     } else {
         match key {
-            "<init>" | "setValueAt" => {}
+            "<init>" => {
+                let registry = l.allocate(class, REGISTRY)?;
+                let init = l
+                    .construct(
+                        class,
+                        &method(REGISTRY, "<init>", "()V"),
+                        registry,
+                        registry,
+                    )?
+                    .context("table model listeners")?;
+                locals.push(PAYLOAD);
+                c.extend([
+                    l.new_object(registry),
+                    LocalTee(next),
+                    Call(init),
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(next),
+                    store(
+                        class,
+                        slot(l, class, m, TABLE_BASE, "listenerList", LISTENER_TYPE)?,
+                    ),
+                ]);
+            }
+            "getListeners" => {
+                field(
+                    class,
+                    read_slot(l, class, m, TABLE_BASE, "listenerList", LISTENER_TYPE)?,
+                    0,
+                    &mut c,
+                );
+                c.extend([
+                    LocalGet(1),
+                    Call(
+                        l.virtual_call(class, &method(REGISTRY, key, LISTENERS), false)?
+                            .0,
+                    ),
+                ]);
+            }
+            "getTableModelListeners" | "addTableModelListener" | "removeTableModelListener" => {
+                return super::event_dispatch::bind(
+                    l,
+                    class,
+                    m,
+                    c,
+                    TABLE_BASE,
+                    TABLE_LISTENER,
+                    TABLE_EVENT,
+                    false,
+                    None,
+                );
+            }
+            "setValueAt" => {}
             "getColumnName" => {
                 let chars = l.classes.load("[C")?;
                 c.extend([
@@ -136,52 +192,17 @@ pub(super) fn bind<R: Read + Seek>(
             "getColumnClass" => c.push(Call(l.class_mirror(OBJECT).1)),
             "isCellEditable" => c.push(I32Const(0)),
             "fireTableChanged" => {
-                let snapshot = l
-                    .virtual_call(
-                        class,
-                        &method(
-                            TABLE_BASE,
-                            "getTableModelListeners",
-                            "()[Ljavax/swing/event/TableModelListener;",
-                        ),
-                        false,
-                    )?
-                    .0;
-                let array = l.classes.load(TABLE_ARRAY)?;
-                let notify = l
-                    .virtual_call(
-                        class,
-                        &method(TABLE_LISTENER, "tableChanged", CHANGED),
-                        true,
-                    )?
-                    .0;
-                locals.extend([PAYLOAD, ValType::I32]);
-                c.extend([
-                    LocalGet(0),
-                    Call(snapshot),
-                    LocalSet(2),
-                    Block(EMPTY),
-                    Loop(EMPTY),
-                    LocalGet(3),
-                    LocalGet(2),
-                    cast(array),
-                    ArrayLen,
-                    I32GeU,
-                    BrIf(1),
-                    LocalGet(2),
-                    cast(array),
-                    LocalGet(3),
-                    ArrayGet(array),
-                    LocalGet(1),
-                    Call(notify),
-                    LocalGet(3),
-                    I32Const(1),
-                    I32Add,
-                    LocalSet(3),
-                    Br(0),
-                    End,
-                    End,
-                ]);
+                return super::event_dispatch::bind(
+                    l,
+                    class,
+                    m,
+                    c,
+                    TABLE_BASE,
+                    TABLE_LISTENER,
+                    TABLE_EVENT,
+                    false,
+                    None,
+                );
             }
             _ => {
                 let args = match key {

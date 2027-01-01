@@ -117,10 +117,13 @@ pub(super) fn bind<R: Read + Seek>(
             c.extend([
                 LocalGet(1),
                 RefTestNonNull(HeapType::Concrete(l.classes.load(POPUP)?)),
+                If(E),
+            ]);
+            clear_columns(l, class, &mut c, 1)?;
+            c.extend([
                 LocalGet(1),
                 call!(CONT, "getComponentCount", "()I"),
                 I32Eqz,
-                I32And,
                 If(E),
                 l.new_object(id),
                 LocalTee(2),
@@ -129,6 +132,7 @@ pub(super) fn bind<R: Read + Seek>(
                 Call(init),
                 LocalGet(2),
                 Return,
+                End,
                 End,
                 LocalGet(0),
                 LocalGet(1),

@@ -18,6 +18,7 @@ use editor::Op as Edit;
 mod container;
 use container::{Op as Tree, MOVE, DETACH};
 mod display;
+mod event_queue;
 mod events;
 mod hierarchy;
 pub(super) mod multicast;
@@ -262,7 +263,9 @@ pub(in crate::wasm::bytecode) enum Method {
     Ime(Ime),
     Keys(Keys),
     Later,
+    InvokeAndWait,
     DispatchThread,
+    EventContext(bool),
     Measure(measurement::Query),
     Constant(i32),
     Focus(Focus),
@@ -444,6 +447,8 @@ impl Method {
         (FocusEvent,"<init>","(Ljava/awt/Component;I)V") => Self::Focus(Focus::New(2)),
         (FocusEvent,"<init>","(Ljava/awt/Component;IZ)V") => Self::Focus(Focus::New(3)),
         (FocusEvent,"<init>","(Ljava/awt/Component;IZLjava/awt/Component;)V") => Self::Focus(Focus::New(4)),
+        (FocusEvent,"<init>","(Ljava/awt/Component;IZLjava/awt/Component;Ljava/awt/event/FocusEvent$Cause;)V") => Self::Focus(Focus::New(5)),
+        (FocusEvent,"getCause","()Ljava/awt/event/FocusEvent$Cause;") => Self::Focus(Focus::Cause),
         (FocusEvent,"isTemporary","()Z") => Self::Get(2),
         (FocusEvent,"getOppositeComponent","()Ljava/awt/Component;") => Self::Get(3),
         (Component,"addFocusListener","(Ljava/awt/event/FocusListener;)V") => Self::Listen(focus::LISTENERS),
@@ -465,8 +470,10 @@ impl Method {
         (Component,"hasFocus" | "isFocusOwner","()Z") => Self::Focus(Focus::Has),
         (Component,"isFocusable" | "isFocusTraversable","()Z") => Self::Focus(Focus::Focusable(false)),
         (Component,"setFocusable","(Z)V") => Self::Focus(Focus::Focusable(true)),
-        (Component,"requestFocusInWindow","()Z") => Self::Focus(Focus::Request(true)),
-        (Component,"requestFocus","()V") => Self::Focus(Focus::Request(false)),
+        (Component,"requestFocusInWindow","()Z") => Self::Focus(Focus::Request(true, false)),
+        (Component,"requestFocus","()V") => Self::Focus(Focus::Request(false, false)),
+        (Component,"requestFocusInWindow","(Ljava/awt/event/FocusEvent$Cause;)Z") => Self::Focus(Focus::Request(true, true)),
+        (Component,"requestFocus","(Ljava/awt/event/FocusEvent$Cause;)V") => Self::Focus(Focus::Request(false, true)),
         (Component,"transferFocus" | "nextFocus","()V") => Self::Focus(Focus::Move(false)),
         (Component,"transferFocusBackward","()V") => Self::Focus(Focus::Move(true)),
         (Component,"getFocusCycleRootAncestor","()Ljava/awt/Container;") => Self::Focus(Focus::Ancestor),
@@ -807,7 +814,10 @@ impl Method {
         (BorderLayout, "getLayoutComponent", "(Ljava/awt/Container;Ljava/lang/Object;)Ljava/awt/Component;") => Self::Border(border::Op::Lookup(true)),
         (BorderLayout, "layoutContainer", "(Ljava/awt/Container;)V") => Self::Border(border::Op::Arrange),
         (GridLayout | CardLayout | FlowLayout, "layoutContainer", "(Ljava/awt/Container;)V") => Self::LayoutBounds,
+        (EventQueue,"invokeAndWait","(Ljava/lang/Runnable;)V") => Self::InvokeAndWait,
         (EventQueue,"invokeLater","(Ljava/lang/Runnable;)V") => Self::Later,
+        (EventQueue,"getCurrentEvent","()Ljava/awt/AWTEvent;") => Self::EventContext(false),
+        (EventQueue,"getMostRecentEventTime","()J") => Self::EventContext(true),
         (EventQueue,"isDispatchThread","()Z") => Self::DispatchThread,
         (Container,"remove","(Ljava/awt/Component;)V") => Self::MenuOp(menu::Operation::Remove),
         (Container,"remove","(I)V") => Self::MenuOp(menu::Operation::RemoveIndex),
@@ -1128,6 +1138,8 @@ impl Method {
         (Component, "setMinimumSize", "(Ljava/awt/Dimension;)V") => Self::Property(Property::Set(MINIMUM, "minimumSize")),
         (Component, "getBaseline", "(II)I") => Self::Baseline,
         (Component, "getBaselineResizeBehavior", "()Ljava/awt/Component$BaselineResizeBehavior;") => Self::ResizeBehavior,
+        (FocusCause, "values", "()[Ljava/awt/event/FocusEvent$Cause;") => Self::WidgetEnum(class, false),
+        (FocusCause, "valueOf", "(Ljava/lang/String;)Ljava/awt/event/FocusEvent$Cause;") => Self::WidgetEnum(class, true),
         (WindowType, "values", "()[Ljava/awt/Window$Type;") => Self::WidgetEnum(class, false),
         (WindowType, "valueOf", "(Ljava/lang/String;)Ljava/awt/Window$Type;") => Self::WidgetEnum(class, true),
         (ModalityType, "values", "()[Ljava/awt/Dialog$ModalityType;") => Self::WidgetEnum(class, false),
@@ -1285,7 +1297,7 @@ impl Method {
             op.access()
         } else if matches!(self,Self::Tree(Tree::Insert) | Self::Bag(bag::Operation::Lookup | bag::Operation::Arrange | bag::Operation::Delegate("ArrangeGrid"))) {
             PROTECTED
-        } else if matches!(self, Self::Later | Self::DispatchThread | Self::Input(Input::Mask | Input::Text(_)) | Self::Focus(Focus::Manager | Focus::SetManager)) {
+        } else if matches!(self, Self::Later | Self::InvokeAndWait | Self::DispatchThread | Self::EventContext(_) | Self::Input(Input::Mask | Input::Text(_)) | Self::Focus(Focus::Manager | Focus::SetManager)) {
             PUBLIC | STATIC
         } else if matches!(self, Self::Abstract) {
             PUBLIC | ABSTRACT
@@ -1368,6 +1380,7 @@ impl Method {
                     ]);
                 }
             }
+            Self::EventContext(time) => event_queue::read(class, l, c, time)?,
             Self::DispatchThread => {
                 if let Some(d) = l.browser {
                     c.push(W::GlobalGet(d.dispatching));
@@ -1379,6 +1392,7 @@ impl Method {
                 }
             }
             Self::Later => return display::later(l, c),
+            Self::InvokeAndWait => return display::invoke_and_wait(l, c),
             Self::Control(op) => return op.emit(class, l, c),
             Self::Options(op) => return op.emit(class, l, c),
             Self::Empty => {}

@@ -85,63 +85,139 @@ const SYNTHETIC: u16 = 0x1000;
 const ANNOTATION: u16 = 0x2000;
 const ENUM: u16 = 0x4000;
 pub mod accessible;
+pub mod accessor;
 pub mod action;
+pub mod async_box;
 pub mod attributes;
+pub mod autoscroll;
+pub mod basic_borders;
+pub mod basic_html;
+pub mod basic_look;
 pub mod bounds;
+pub mod bundles;
 pub mod button;
+pub mod button_ui;
+pub mod cached_painter;
+pub mod caption;
 pub mod caret;
+pub mod chooser_extras;
+pub mod color_ui;
 pub mod colorchooser;
 pub mod column;
 pub mod combo;
 pub mod component;
 pub mod component_events;
 mod container_annotation;
+pub mod css;
+pub mod debug_graphics;
+pub mod default_views;
 pub mod defaults;
+pub mod description;
+pub mod desktop_property;
+pub mod document_roots;
+pub mod dtd;
 pub mod editor;
+pub mod editor_kit;
 pub mod element_attributes;
+pub mod element_buffer;
 pub mod element_cursor;
+pub mod element_edit;
+pub mod element_spec;
 pub mod events;
 pub mod filechooser;
 pub mod filter;
+pub mod focus;
 pub mod formatter;
 pub mod frame;
 pub mod group_layout;
 pub mod hierarchy;
 pub mod highlighter;
+pub mod html;
+pub mod html_actions;
+pub mod html_component;
+pub mod html_edit;
+pub mod html_event;
+pub mod html_hooks;
+pub mod html_info;
+pub mod html_iterator;
+pub mod html_kit;
+pub mod html_lookup;
+pub mod html_nodes;
+pub mod html_parser;
+pub mod html_reader;
+pub mod html_structure;
+pub mod html_table_access;
+pub mod html_views;
+pub mod html_writer;
+pub mod hyperlink;
 pub mod icon;
+pub mod icon_factory;
 mod interfaces;
+pub mod internal_support;
 pub mod jlist;
 pub mod keyboard;
 pub mod label_layout;
 pub mod laf;
 pub mod layer;
 pub mod layers;
+pub mod layout_queue;
+pub mod lazy_defaults;
 pub mod list;
 pub mod look_keys;
+pub mod lookup;
 pub mod maps;
 pub mod menu;
+pub mod menu_layout;
+pub mod menu_ui;
+pub mod metal_borders;
+pub mod metal_buttons;
+pub mod metal_theme;
+pub mod metal_toolbar;
+pub mod model_events;
+pub mod nimbus;
 pub mod option_pane;
+pub mod painting;
+pub mod panel_ui;
 pub mod path;
 pub mod progress;
+pub mod progress_ui;
 pub mod range_controls;
+pub mod raw_parser;
 pub mod renderer;
 pub mod repaint;
 pub mod resources;
 pub mod root;
 pub mod rows;
+pub mod rtf;
 pub mod scroll;
+pub mod scroll_delegates;
+pub mod scrollbar_ui;
 pub mod selection;
+pub mod separator_ui;
 pub mod size;
+pub mod slider_labels;
+pub mod slider_ui;
 pub mod sorter;
 pub mod spinner;
+pub mod spinner_editor;
+pub mod spinner_ui;
 pub mod split;
 pub mod spring;
 pub mod style;
-pub mod style_io;
 pub mod style_context;
+pub mod style_io;
+pub mod style_listeners;
 pub mod styled;
+pub mod styled_actions;
+pub mod synth;
+pub mod synth_buttons;
+pub mod synth_containers;
+pub mod synth_labels;
+pub mod synth_menus;
+pub mod synth_views;
 pub mod tabbed;
 pub mod table;
+pub mod table_access;
 pub mod table_component;
 pub mod table_edit;
 pub mod table_header;
@@ -151,54 +227,32 @@ pub mod table_renderers;
 pub mod table_sort;
 pub mod table_ui;
 pub mod text;
-pub mod timer;
-pub mod element_spec;
-pub mod editor_kit;
-pub mod text_views;
 pub mod text_actions;
-pub mod styled_actions;
-pub mod hyperlink;
-pub mod rtf;
-pub mod html;
-pub mod css;
-pub mod html_parser;
-pub mod html_edit;
-pub mod html_kit;
-pub mod html_structure;
-pub mod html_iterator;
-pub mod html_writer;
-pub mod html_lookup;
-pub mod html_event;
-pub mod html_views;
-pub mod layout_queue;
-pub mod focus;
-pub mod text_table;
-pub mod zone;
-pub mod async_box;
-pub mod dtd;
-pub mod text_utilities;
-pub mod raw_parser;
-pub mod html_actions;
-pub mod element_edit;
-pub mod html_reader;
+pub mod text_ime;
+pub mod text_io;
 pub mod text_keys;
-pub mod tree_cache;
-pub mod element_buffer;
-pub mod document_roots;
-pub mod table_access;
-pub mod button_ui;
+pub mod text_print;
+pub mod text_table;
+pub mod text_utilities;
+pub mod text_views;
+pub mod timer;
 pub mod tip_ui;
+pub mod toggle_focus;
 pub mod toolbar;
 pub mod tooltip;
+pub mod top_level;
 pub mod transfer;
 pub mod tree;
+pub mod tree_cache;
 pub mod tree_selection;
 pub mod tree_ui;
 pub mod tree_widget;
 pub mod undo;
+pub mod utility_events;
 pub mod viewport;
 pub mod views;
 pub mod worker;
+pub mod zone;
 
 pub const ACTION_API: &str = "javax/swing/Action";
 pub const SYNTH_ICON: &str = "javax/swing/plaf/synth/SynthIcon";
@@ -216,6 +270,30 @@ fn string_constant(f: &mut Definition, access: u16, key: &str, value: &str) {
     let index = f.literal(Literal::String(text));
     f.declare_field(access | STATIC | FINAL, key, "Ljava/lang/String;");
     f.fields.last_mut().unwrap().constant = Some(index);
+}
+
+/// The multi-resolution painter inherits an AWT type introduced in Java 9.
+/// CachedPainter uses its single-image path on earlier runtimes.
+pub fn available(name: &str, release: u16) -> bool {
+    name != cached_painter::MULTI || release >= 9
+}
+
+/// Reflection resolves all parameter types when inspecting a component.
+/// Java 8 has no FocusEvent.Cause, including for inherited overloads.
+pub fn definition_for(name: &str, release: u16) -> Option<Definition> {
+    if !available(name, release) {
+        return None;
+    }
+    let mut spec = definition(name)?;
+    if release < 9 && matches!(name, component::COMPONENT | component::SWITCH) {
+        spec.methods.retain(|m| {
+            !matches!(
+                m.descriptor.as_str(),
+                toggle_focus::REQUEST | toggle_focus::WINDOW
+            )
+        });
+    }
+    Some(spec)
 }
 
 pub fn definition(name: &str) -> Option<Definition> {
@@ -239,7 +317,6 @@ pub fn definition(name: &str) -> Option<Definition> {
                     f.declare_field(PRIVATE, "isAdjusting", "Z");
                     f.declare_method(PUBLIC | NATIVE, "<init>", "(IIII)V");
                 }
-                f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
                 f.declare_field(
                     PROTECTED | TRANSIENT,
                     "changeEvent",
@@ -333,6 +410,7 @@ pub fn definition(name: &str) -> Option<Definition> {
             f.interfaces.push("javax/swing/SwingConstants".into());
             for (key, desc) in [
                 ("isEventDispatchThread", "()Z"),
+                ("invokeAndWait", "(Ljava/lang/Runnable;)V"),
                 ("invokeLater", "(Ljava/lang/Runnable;)V"),
                 (
                     "isRectangleContainingRectangle",
@@ -374,6 +452,7 @@ pub fn definition(name: &str) -> Option<Definition> {
         _ if style_context::binding(name) => style_context::declare(&mut f, name),
         element_cursor::ITER => element_cursor::declare(&mut f),
         element_attributes::ERROR => element_attributes::declare(&mut f, name),
+        style_listeners::WATCH => style_listeners::declare(&mut f, name),
         _ if styled::binding(name) => styled::declare(&mut f, name),
         _ if caret::binding(name) => caret::declare(&mut f, name),
         _ if highlighter::declare(&mut f, name) => {}
@@ -386,7 +465,10 @@ pub fn definition(name: &str) -> Option<Definition> {
         _ if html::binding(name) => html::declare(&mut f, name),
         _ if css::binding(name) => css::declare(&mut f, name),
         _ if html_parser::binding(name) => html_parser::declare(&mut f, name),
-        _ if html_kit::binding(name) => html_kit::declare(&mut f, name),
+        _ if html_kit::binding(name) => {
+            html_kit::declare(&mut f, name);
+            html_hooks::extend(&mut f, name);
+        }
         _ if html_structure::binding(name) => html_structure::declare(&mut f, name),
         _ if html_iterator::binding(name) => html_iterator::declare(&mut f, name),
         _ if html_writer::binding(name) => html_writer::declare(&mut f, name),
@@ -403,11 +485,21 @@ pub fn definition(name: &str) -> Option<Definition> {
         _ if html_actions::binding(name) => html_actions::declare(&mut f, name),
         _ if element_edit::binding(name) => element_edit::declare(&mut f, name),
         _ if html_reader::binding(name) => html_reader::declare(&mut f, name),
+        _ if text_print::binding(name) => text_print::declare(&mut f, name),
+        text_ime::HANDLER => text_ime::declare(&mut f),
         _ if text_keys::binding(name) => text_keys::declare(&mut f, name),
         _ if tree_cache::binding(name) => tree_cache::declare(&mut f, name),
         _ if element_buffer::binding(name) => element_buffer::declare(&mut f, name),
         _ if document_roots::binding(name) => document_roots::declare(&mut f, name),
         _ if table_access::binding(name) => table_access::declare(&mut f, name),
+        _ if nimbus::binding(name) => nimbus::declare(&mut f, name),
+        autoscroll::AUTO => autoscroll::declare(&mut f),
+        _ if metal_borders::binding(name) => metal_borders::declare(&mut f, name),
+        _ if basic_borders::binding(name) => basic_borders::declare(&mut f, name),
+        _ if metal_toolbar::binding(name) => metal_toolbar::declare(&mut f, name),
+        debug_graphics::DEBUG => debug_graphics::declare(&mut f),
+        _ if synth::binding(name) => synth::declare(&mut f, name),
+        _ if menu_ui::binding(name) => menu_ui::declare(&mut f, name),
         _ if button_ui::binding(name) => button_ui::declare(&mut f, name),
         _ if tip_ui::binding(name) => tip_ui::declare(&mut f, name),
         _ if tooltip::binding(name) => tooltip::declare(&mut f, name),
@@ -420,6 +512,7 @@ pub fn definition(name: &str) -> Option<Definition> {
         _ if table_renderers::nested(name) => table_renderers::declare_nested(&mut f, name),
         _ if table_edit::nested(name) => table_edit::declare_nested(&mut f, name),
         _ if views::binding(name) => views::declare(&mut f, name),
+        _ if tabbed::ui::binding(name) => tabbed::ui::declare(&mut f, name),
         tabbed::PANE | tabbed::RELAY | tabbed::LAYOUT | tabbed::PAGE => {
             tabbed::declare(&mut f, name)
         }
@@ -446,6 +539,37 @@ pub fn definition(name: &str) -> Option<Definition> {
         _ if filechooser::declare(&mut f, name) => {}
         _ if filter::declare(&mut f, name) => {}
         _ if tree_selection::declare(&mut f, name) => {}
+        _ if synth_menus::binding(name) => synth_menus::declare(&mut f, name),
+        _ if basic_html::binding(name) => basic_html::declare(&mut f, name),
+        _ if default_views::binding(name) => default_views::extend(&mut f, name),
+        _ if metal_theme::binding(name) => metal_theme::extend(&mut f, name),
+        _ if icon_factory::binding(name) => icon_factory::declare(&mut f, name),
+        _ if synth_containers::binding(name) => synth_containers::declare(&mut f, name),
+        basic_look::AUDIO => basic_look::extend(&mut f, name),
+        _ if spinner_ui::binding(name) => spinner_ui::declare(&mut f, name),
+        _ if lazy_defaults::binding(name) => lazy_defaults::extend(&mut f, name),
+        model_events::LEGACY_BUTTON => model_events::legacy(&mut f),
+        _ if scrollbar_ui::binding(name) => scrollbar_ui::declare(&mut f, name),
+        _ if progress_ui::binding(name) => progress_ui::declare(&mut f, name),
+        _ if scroll_delegates::binding(name) => scroll_delegates::declare(&mut f, name),
+        _ if color_ui::binding(name) => color_ui::declare(&mut f, name),
+        _ if bundles::binding(name) => bundles::declare(&mut f, name),
+        _ if menu_layout::binding(name) => menu_layout::declare(&mut f, name),
+        _ if cached_painter::binding(name) => cached_painter::declare(&mut f, name),
+        _ if html_component::binding(name) => html_component::declare(&mut f, name),
+        _ if painting::binding(name) => painting::declare(&mut f, name),
+        _ if html_info::binding(name) => html_info::declare(&mut f, name),
+        _ if html_nodes::binding(name) => html_nodes::declare(&mut f, name),
+        _ if lookup::binding(name) => lookup::declare(&mut f, name),
+        _ if html_table_access::binding(name) => html_table_access::declare(&mut f, name),
+        _ if internal_support::binding(name) => internal_support::declare(&mut f, name),
+        _ if accessor::binding(name) => accessor::declare(&mut f, name),
+        _ if desktop_property::binding(name) => desktop_property::declare(&mut f, name),
+        _ if slider_ui::binding(name) => slider_ui::declare(&mut f, name),
+        _ if slider_labels::binding(name) => slider_labels::extend(&mut f, name),
+        _ if name == top_level::HAS_TRANSFER || top_level::binding(name) => {
+            top_level::declare(&mut f, name)
+        }
         _ if frame::declare(&mut f, name) => {}
         _ if rows::declare(&mut f, name) => {}
         _ if range_controls::declare(&mut f, name) => {}
@@ -573,7 +697,14 @@ pub fn definition(name: &str) -> Option<Definition> {
             ("DISCONTIGUOUS_TREE_SELECTION", 4),
         ],
         frame::desktop::PANE => &[("LIVE_DRAG_MODE", 0), ("OUTLINE_DRAG_MODE", 1)],
-        highlighter::VIEW => &[("BadBreakWeight",0),("GoodBreakWeight",1000),("ExcellentBreakWeight",2000),("ForcedBreakWeight",3000),("X_AXIS",0),("Y_AXIS",1)],
+        highlighter::VIEW => &[
+            ("BadBreakWeight", 0),
+            ("GoodBreakWeight", 1000),
+            ("ExcellentBreakWeight", 2000),
+            ("ForcedBreakWeight", 3000),
+            ("X_AXIS", 0),
+            ("Y_AXIS", 1),
+        ],
         frame::CLOSE => &[
             ("DO_NOTHING_ON_CLOSE", 0),
             ("HIDE_ON_CLOSE", 1),
@@ -668,6 +799,27 @@ pub fn definition(name: &str) -> Option<Definition> {
         table_access::accessor(&mut f);
     }
     accessible::context_accessor(&mut f, name);
+    if matches!(name, range_controls::SLIDER | range_controls::BAR) {
+        slider_labels::extend(&mut f, name);
+    }
+    description::extend(&mut f, name);
+    model_events::extend(&mut f, name);
+    toggle_focus::extend(&mut f, name);
+    caption::extend(&mut f, name);
+    if name == laf::BASIC {
+        basic_look::extend(&mut f, name);
+    }
+    if name == laf::METAL {
+        metal_theme::extend(&mut f, name);
+    }
+    if matches!(name, defaults::LAYERS | laf::DEFAULTS) {
+        default_views::extend(&mut f, name);
+    }
+    chooser_extras::extend(&mut f, name);
+    utility_events::extend(&mut f, name);
+    if matches!(name, laf::LAF | laf::INFO | laf::DEFAULTS) {
+        lazy_defaults::extend(&mut f, name);
+    }
     container_annotation::attach(&mut f, name);
     Some(f)
 }
@@ -685,7 +837,42 @@ pub fn binding(name: &str) -> bool {
         || filechooser::binding(name)
         || filter::binding(name)
         || matches!(name, ACTION_API | SYNTH_ICON)
+        || metal_borders::binding(name)
+        || basic_borders::binding(name)
+        || metal_toolbar::binding(name)
+        || name == autoscroll::AUTO
+        || name == tree_selection::extras::PLACE
         || name == tree_selection::CHOICE
+        || synth_menus::binding(name)
+        || basic_html::binding(name)
+        || default_views::binding(name)
+        || metal_theme::binding(name)
+        || icon_factory::binding(name)
+        || synth_containers::binding(name)
+        || name == basic_look::AUDIO
+        || spinner_ui::binding(name)
+        || lazy_defaults::binding(name)
+        || name == model_events::LEGACY_BUTTON
+        || scrollbar_ui::binding(name)
+        || progress_ui::binding(name)
+        || scroll_delegates::binding(name)
+        || color_ui::binding(name)
+        || bundles::binding(name)
+        || menu_layout::binding(name)
+        || cached_painter::binding(name)
+        || html_component::binding(name)
+        || painting::binding(name)
+        || html_info::binding(name)
+        || html_nodes::binding(name)
+        || lookup::binding(name)
+        || html_table_access::binding(name)
+        || internal_support::binding(name)
+        || accessor::binding(name)
+        || desktop_property::binding(name)
+        || slider_ui::binding(name)
+        || tabbed::ui::binding(name)
+        || slider_labels::binding(name)
+        || top_level::binding(name)
         || frame::binding(name)
         || rows::binding(name)
         || range_controls::binding(name)
@@ -707,6 +894,7 @@ pub fn binding(name: &str) -> bool {
         || style_context::binding(name)
         || name == element_cursor::ITER
         || element_attributes::binding(name)
+        || name == style_listeners::WATCH
         || styled::binding(name)
         || caret::binding(name)
         || highlighter::binding(name)
@@ -736,11 +924,16 @@ pub fn binding(name: &str) -> bool {
         || html_actions::binding(name)
         || element_edit::binding(name)
         || html_reader::binding(name)
+        || text_print::binding(name)
+        || name == text_ime::HANDLER
         || text_keys::binding(name)
         || tree_cache::binding(name)
         || element_buffer::binding(name)
         || document_roots::binding(name)
         || table_access::binding(name)
+        || nimbus::binding(name)
+        || synth::binding(name)
+        || menu_ui::binding(name)
         || button_ui::binding(name)
         || tip_ui::binding(name)
         || tooltip::binding(name)
@@ -770,6 +963,8 @@ pub fn binding(name: &str) -> bool {
                 | editor::UNSUPPORTED
                 | editor::CONTAINER_ANNOTATION
         )
+        || name == debug_graphics::DEBUG
+        || tree::navigation::binding(name)
         || column::binding(name)
         || events::binding(name)
         || undo::binding(name)

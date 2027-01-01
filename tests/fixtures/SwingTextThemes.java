@@ -32,6 +32,8 @@ public class SwingTextThemes {
     public static void main(String[] args) {
         JTextField field = new JTextField("demo");
         Element line = field.getDocument().getDefaultRootElement();
+        field.updateUI();
+        System.out.println(field.getUI() instanceof MetalTextFieldUI);
         System.out.println(MetalTextFieldUI.createUI(field) instanceof MetalTextFieldUI);
         System.out.println(new MetalTextFieldUI().create(line) instanceof FieldView);
         System.out.println(SynthTextAreaUI.createUI(null) instanceof SynthUI);

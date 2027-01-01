@@ -32,8 +32,8 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
     f.declare_method(a, "getUIClassID", MIME);
     f.declare_method(a, "replaceSelection", SINGLE);
     f.declare_method(PROTECTED | NATIVE, "createDefaultEditorKit", GET_KIT);
+    f.declare_method(PROTECTED | NATIVE, "paramString", MIME);
     if n == PANE {
-        f.declare_method(PROTECTED | NATIVE, "paramString", MIME);
         super::access::declare(f, n);
         super::page::declare(f);
         super::registry::declare(f);

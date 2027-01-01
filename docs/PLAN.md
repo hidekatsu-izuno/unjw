@@ -497,7 +497,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | --- | --- | --- |
 | <a id="todo-java-home"></a>[利用者ごとの `java.home` とランタイム標準設定](#scope-java-home) | 設計・実装・検証 | 署名時刻と `denyAfter` は Linux で検証済み。Windows・macOS の信頼経路と設定の保存先の実機確認、同梱前後の容量と起動コストの比較が残る。 |
 | <a id="todo-watch"></a>[ファイル監視](#scope-watch) | 実装・検証 | Windows・macOS 実機で修飾子、通知遅延、短時間の変更を検証する。Linux 上でポーリング単体の測定は完了。 |
-| <a id="todo-images"></a>[画像コーデック](#scope-images) | 実装 | 画像ファイルの読込・保存時のメタデータとパレットの保持（GIF の単一画像の再保存、TIFF のストリームのバイト順と標準ツリー変換は比較済み）、独自 SampleModel・ColorModel の組み合わせ。（確定済み非対応・現状維持：JPEG 読込パス指定・GIF 開始パス ≥ 1 は最終画像復号、PNG 一部バンド読込の Java 8 成功 / 11+ `IIOException` 版差維持、BMP 全バンド指定の正常保存、JPEG 2 成分出力の書込時拒否と 565 範囲外値の決定論的変換維持、TIFF アプリ独自タグセット復元対象外、BigTIFF 非対応。） |
+| <a id="todo-images"></a>[画像コーデック](#scope-images) | 実装 | 画像ファイルの読込・保存時のメタデータとパレットの保持（GIF の単一画像の再保存と独自の画像・ストリームメタデータ、TIFF のストリームのバイト順と標準ツリー変換は比較済み）、独自 SampleModel・ColorModel の組み合わせ（整数 RGB・バイト BGR の継承と PNG 再読込は比較済み）。（確定済み非対応・現状維持：JPEG 読込パス指定・GIF 開始パス ≥ 1 は最終画像復号、PNG 一部バンド読込の Java 8 成功 / 11+ `IIOException` 版差維持、BMP 全バンド指定の正常保存、JPEG 2 成分出力の書込時拒否と 565 範囲外値の決定論的変換維持、TIFF アプリ独自タグセット復元対象外、BigTIFF 非対応。） |
 
 <a id="scope-java-home"></a>
 ## 利用者ごとの `java.home` とランタイム標準設定
@@ -3707,6 +3707,8 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **実行時に生成する Wasm のシグナル処理**　[実行時のリンカー](../src/runtime_cli/archive/dynamic_classes.rs) はシグナル用の関数を要求する Wasm に限り、メインと同じ実行環境の登録状態を接続する。別のプロキシが OS のシグナルを個別に取得することはない。独自ローダーで発生した `limit-wait` のリンク失敗が解消した。Java 25 で単独実行時の受信、ブラウザーと Servlet の隔離を再確認した。
 
+**プロキシの例外に表示する独自ローダー名**　OpenJDK 11・17・21・25 では、`ClassLoader` の構築中に仮想メソッド `getName()` の結果を調べ、非 null の場合は 2 回目の結果を診断に使う。修正前の unjw はプロキシの可視性エラーのたびに再取得し、[生成失敗の比較](../tests/fixtures/ProxyLoaderNameProbe.java)と同じクラス列で Java 11 の呼び出し回数が 4 回になった。[コンストラクター](../src/wasm/bytecode/resource.rs)に保存用の参照を 1 個追加した。通常の `super.getName()` は元の引数を返す。Java 8 のプロキシ生成エラーでは引き続き `toString()` を使う。Java 9 以降の [生成拒否](../src/wasm/bytecode/proxy/rejection.rs)と[キャスト失敗](../src/wasm/bytecode/resource/class_type/cast_detail.rs)は、エラー時に保存済みの名前とローダー識別子から同じ処理で表示を組み立てる。[生成失敗とキャストの比較](../tests/compare-proxy-errors.sh)の `--loader-name` は OpenJDK 8・11・17・21・25、`--named-casts` は 11・17・21・25 と一致した（全 13 試験）。[上書きしたローダー](../tests/fixtures/ProxyOverrideCastProbe.java)では構築時の名前、構築後の名前、親に渡した名前をそれぞれ別にして照合する。
+
 **プロキシの戻り値とモジュール名**　[キャスト失敗時の比較](../tests/fixtures/ProxyCastProbe.java) は、アプリのオブジェクト、プリミティブ配列、プロキシ自身を 6 種類の戻り型に変換する。通常のローダーでは OpenJDK 8・11・17・21・25 の各 18 件と一致した。`tests/compare-proxy-errors.sh --casts` で再実行できる。[名前付きの独自ローダー](../tests/fixtures/ProxyNamedCastProbe.java) では別の Wasm にある `java.base` の参照が異なり、4 件で所属先を二度表示していた。[例外の詳細](../src/wasm/bytecode/resource/class_type/cast_detail.rs) を生成するとき、参照が異なる場合は定義ローダーの同一性とモジュール名で判定する。修正後は `--named-casts` の全 18 件が OpenJDK 25 と一致した。比較用に置き換えるのは指定したローダー自身の識別ハッシュだけとする。
 
 **動的に生成した Wasm のインポート**　アプリ本体と別のリンカーで読み込むプロキシやクラスにも `browser-exchange` を登録する。画面がある場合は同じ実行環境の画面を参照し、ない場合は従来の画面なしの戻り値を使う。[独自クラスローダーの試験](../tests/fixtures/ProxySignatureVisibilityProbe.java) を Java 25 で再実行し、画面なしでも署名の可視性と戻り値の互換性を検査できることを確認した。
@@ -5321,7 +5323,7 @@ return total;
 
 - ✅ [ColorConvertOp の標準色空間](../tests/compare-color-convert-op.sh) をヘッドレス OpenJDK 21・25 と比較した。sRGB、グレー、リニア RGB、CIEXYZ、アルファ付き画像、パレット入力、原点を移動したラスタ、ICC プロファイル配列のコピーと例外を確認した。任意の ICC 変換表、全階調の丸め一致は未完了。
 - ✅ [ColorConvertOp のパレット出力](../tests/compare-indexed-conversion.sh) と同一 ICC プロファイルでの背景合成を OpenJDK 21・25 と比較した。標準・独自パレット、二値画像、異なる出力寸法でのクリップ、透明・半透明の画素、出力色空間未指定時の例外を確認した。
-- ✅ [外部ラスタの矩形描画](../tests/compare-attached-raster.sh) を OpenJDK 21・25 と比較した。バンド分離・インターリーブ配置での塗りつぶしと半透明合成、および 1 画素の互換ラスタで画素ストライドがバッファ長を超える場合の例外を確認した。
+- ✅ [外部ラスタの矩形描画](../tests/compare-attached-raster.sh) を OpenJDK 21・25 と比較した。バンド分離・インターリーブ配置での塗りつぶしと半透明合成を検査する。1 画素の互換ラスタの末尾に未使用領域がなく OpenJDK が描画を拒否する場合（[JDK-8352407](ISSUES_OpenJDK.md)）は、参照側だけ同じ画素を隙間のない BGR 画像に移して描画する。unjw は元のラスタに描画し、各バンドの値を比較する。
 - ✅ [ICC_Profile のタグ編集](../tests/compare-icc-edit.sh) を OpenJDK 21・25 と比較した。ヘッダーのレンダリングインテント、白色点、著作権、階調カーブを変更し、再読込と組み込みプロファイルの版別の制約を確認した。任意のタグの検証、再構成したバイナリの完全一致は未完了。
 - ✅ [ColorConvertOp への ICC 編集内容の反映](../tests/compare-icc-operator.sh) を OpenJDK 21・25 と比較した。変換元・中間・変換先のプロファイルを保持し、フィルター実行ごとに変換に必要な行列と階調表を準備して各行で再利用する。同じ標準 ID を持つ編集済みコピー、出力画像の自動生成、原点を移動したラスタ、グレーを挟む変換、赤と青を入れ替えたプロファイルでの 8 ビット事前乗算成分とアルファ値の全 32,896 組を確認した。任意の機器プロファイルは未対応。
 - ✅ [編集後の ICC 行列と階調カーブ](../tests/compare-icc-transform.sh) を明示的に構築した ICC_ColorSpace、ComponentColorModel、DirectColorModel の変換に反映した。OpenJDK 21・25 と各 98 成分を比較し、画素は一致、浮動小数点の変換は 1/32768 単位で丸めた後の最大差が 1 だった。独自 ICC グレーを使うバイト型での書き込み例外と符号なし短整数型の画素も確認した。
@@ -5335,6 +5337,7 @@ return total;
 - ✅ [BufferedImage と標準ラスタの文字列表現](../tests/compare-image-description.sh) をヘッドレス OpenJDK 21・25 と比較した。標準 13 形式とサブ画像の座標、データ位置、画像のハッシュ値のオーバーライドを確認した。
 - ✅ [ColorModel と PackedColorModel の継承](../tests/compare-model-subclass.sh) をヘッドレス OpenJDK 21・25 と比較した。4 種のコンストラクタ、保護フィールド pixel_bits と transferType、色成分のオーバーライド、マスクとビット幅のコピー、正規化と不正な入力の例外を確認した。
 - ✅ [DirectColorModel のコンストラクタ 3 種](../tests/compare-direct-model.sh) をヘッドレス OpenJDK 21・25 と比較した。RGB 332、RGB 565、ARGB 4444、10 ビット RGB、赤と青の位置を入れ替えた配置、線形 RGB で、画素の変換、互換ラスタとサンプルモデルの生成、事前乗算の切り替えを確認した。非連続マスクや画素幅を超えるマスクも検査する。アプリ独自の RGB 色空間と高精度の線形 RGB 変換は未完了。
+- ✅ [アプリ独自の画像型の分類](../tests/fixtures/ImageModelLayoutProbe.java)（`tests/compare-image-readers.sh --model-layout`）を OpenJDK 8・11・17・21・25 と比較した。整数 RGB とバイト BGR のそれぞれで、色モデル、サンプルモデル、書込可能なラスタの各クラスを個別または同時に継承した計 16 通りを検査した。標準の配置と同じでもアプリ独自のクラスを含むと `TYPE_CUSTOM` とし、元画像と部分画像の型・画素、部分画像の PNG 再読込後の画素を照合した。
 - ✅ [既存のラスタを共有する BufferedImage](../tests/compare-attached-raster.sh) をヘッドレス OpenJDK 21・25 と比較した。標準 13 形式で事前乗算の有無、子ラスタとサブ画像の双方向の更新、文字列キーのプロパティのコピー、原点やレイアウトの不一致による例外を確認した。バンド別の配列、RGB 順、BGR 順、画素間に余白のある配置も比較した。
 - ✅ [アルファ値の事前乗算と解除](../tests/compare-color-coercion.sh) をヘッドレス OpenJDK 21・25 と比較した。標準 13 形式、子ラスタ、サブ画像、グレー・線形 RGB・sRGB の色変換先で画素を確認した。画像の型とラスタ、データバッファの参照を維持し、変換が必要な場合に色モデルを差し替える。
 - ✅ [パレットを指定した BufferedImage の生成](../tests/compare-index-palette.sh) をヘッドレス OpenJDK 21・25 と比較した。指定したパレットを保持し、バイナリ画像では色数に応じて 1・2・4 ビットを選択する。色数の上限と転送型の不一致も確認した。
@@ -6446,9 +6449,17 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **Swing の配置**　クラス定義は [unjw-swing の api](../crates/unjw-swing/src/api.rs)、動作の実装は同クレートの [src](../crates/unjw-swing/src/) に置く。VM 内部の型に依存する [bridge](../crates/unjw-swing/bridge/) は本体の `swing` feature でコンパイルする。橋渡し部分に残るイベント処理や UI の判定は順次クレート単体で実行できる形に移す。本体の [クラス変換処理](../src/java/classfile/swing.rs) は宣言を VM の形式に変換する。
 
+**移植の確認方法**　ローカル Java 版との宣言の照合と、動作の比較を分けて記録する。宣言数には内部クラスも含まれる。メソッドの宣言が揃っても、描画やイベントの順序が一致するかは[アプリの比較試験](../tests/compare-swing.sh)で確認する。[宣言の照合](../crates/unjw-swing/tests/declarations.rs)では、移植元の公開・保護された 995 型、13,084 メンバーがすべて一致した。直接の親クラス、参照版が宣言する各インターフェース、抽象クラスや final の指定も照合した。[リンク試験](../crates/unjw-swing/bridge/link/audit.rs)では Java 8 向けの 13,364 メソッドと Java 25 向けの 13,375 メソッドでフィールドと呼び出し先を解決し、生成した Wasm の検証にも成功した。Java 8 では複数解像度の画像を扱う Java 9 以降の内部クラスを登録せず、単一画像を使う。フォーカス移動の原因を引数に取る 4 つのオーバーロードも、引数型の `FocusEvent.Cause` を利用できる Java 9 以降で登録する。
+
+**アプリの比較結果**　移植元とのヘッドレス比較は 517 ケースを実行した。507 ケースは Java 8・25 の両方、残り 10 ケースは Java 25 のみが対象で、修正後の再比較を含め、延べ 1,024 件の出力が一致した。全体を比較した後、差があったケースと関連ケースを修正ごとに再実行した。`--shared-groups` は Java バージョンごとに Wasm を共有し、各グループを別プロセスで実行する。
+
+**テキストとモデルの比較**　Java 8・25 で[入力メソッド](../tests/fixtures/SwingTextIme.java)、[エディターのページ読み込み](../tests/fixtures/SwingEditorPages.java)、[改行位置の計算](../tests/fixtures/SwingGlyphBreaks.java)、[テキスト変更の通知](../tests/fixtures/SwingAccessibleTextEvents.java)を比較した。[表](../tests/fixtures/SwingTableModelRegistry.java)と[ツリー](../tests/fixtures/SwingTreeModelRegistry.java)ではモデルに登録されたリスナーを確認した。
+
+**外観の切り替え**　Java 8・25 で Nimbus の[配色](../tests/fixtures/SwingNimbusPalette.java)と[初期化・終了処理](../tests/fixtures/SwingNimbusLifecycle.java)、[リソースバンドルの切り替え](../tests/fixtures/SwingBundleDefaults.java)、[既定値の重ね合わせ](../tests/fixtures/SwingDefaultLayers.java)を比較した。
+
 **Swing の Rust API**　モデル、イベント、レイアウト計算、取り消し履歴のほか、スタイル付き文書、HTML・CSS・RTF の読み書き、表とテキストの印刷範囲計算を部分的に移植した。Metal と Synth のファイル選択画面では一覧・詳細表示と選択処理を共有する。Synth のスタイル XML の一部を解釈し、Nimbus の状態別の描画には移植元のパスとグラデーションを使う。部品ごとの Nimbus 設定、キー入力、ボタングループ、アクセシビリティの一部を Rust API で扱える。[直接比較](../crates/unjw-swing/tests/reference.rs) ではボタンの選択、支援技術向けの操作と値、段落を結合する削除と取り消し、スタイル付き文書のキャレット位置、アイコンのコピーをローカル Java 版と照合する。コンボボックスとテキスト欄の描画は Metal と Nimbus の切り替えに対応する。ファイル一覧とページの非同期読み込みはホストの実行機構を使い、イベント処理スレッドで結果を反映する。描画範囲のテストと画面出力の一致検証は別に扱う。AWT との接続、各 UI の動作、文書形式の互換性には未実装部分がある。
 
-**HTML 表示**　Rust 版のラベルとボタンは、エディターと同じ処理で HTML から表示用の文字列を取り出す。改行、単語の折り返し、文字色、下線と取り消し線に対応する。太字と斜体の計測・描画はホストが担当する。ホストが提供する画像を HTML の幅と高さに合わせて配置する。Java アプリへの接続は未完了。
+**HTML 表示**　Rust 版のラベルとボタンは、エディターと同じ処理で HTML から表示用の文字列を取り出す。改行、単語の折り返し、文字色、下線と取り消し線に対応する。太字と斜体の計測・描画はホストが担当する。ホストが提供する画像を HTML の幅と高さに合わせて配置する。Java アプリからは[ラベル](../tests/fixtures/SwingHtmlLabels.java)と[ボタン](../tests/fixtures/SwingHtmlButtons.java)の HTML 表示を比較した。
 
 **入力と編集**　Rust 版ではフォーカスを移す前に移動元の入力検証を行う。テキスト部品は文書の変更に合わせて選択範囲とハイライトを更新し、ホストのタイマー通知でキャレットを点滅させる。書式付き入力欄のマスク、スピナーの候補補完・数値・日付編集、メニューのキー操作にも一部対応した。表の列ごとに指定したセル描画は列を移動しても維持する。
 
@@ -6466,9 +6477,13 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **非同期処理**　[SwingWorker](../tests/fixtures/SwingWorkerRun.java) の結果取得、キャンセル、例外伝達を Java 8・25 で比較した。[イベント通知](../tests/fixtures/SwingWorkerEvents.java) は AWT キューで処理する。参照実装の通知間隔を厳密には再現していない。
 
-**文書の属性と編集**　[属性と親の参照](../tests/fixtures/SwingAttributes.java)、[名前付きスタイル](../tests/fixtures/SwingStyleContext.java)、[要素の走査](../tests/fixtures/SwingElementIterator.java)、[編集フィルター](../tests/fixtures/SwingDocumentFilter.java)、[書き込み中の属性変更](../tests/fixtures/SwingElementAttributes.java)を比較対象に加えた。[書式付き文書](../tests/fixtures/SwingStyledDocument.java)の段落分割、文字書式、論理スタイル、改行をまたぐ削除を Java 8・25 で照合した。[書式変更の取り消しと再適用](../tests/fixtures/SwingStyledHistory.java)も Java 8・25 で照合した。スタイルの直列化、属性セットの弱参照による管理、変更を受けなかった要素の同一性保持は残っている。
+**文書の属性と編集**　[属性と親の参照](../tests/fixtures/SwingAttributes.java)、[名前付きスタイル](../tests/fixtures/SwingStyleContext.java)、[要素の走査](../tests/fixtures/SwingElementIterator.java)、[編集フィルター](../tests/fixtures/SwingDocumentFilter.java)、[書き込み中の属性変更](../tests/fixtures/SwingElementAttributes.java)を比較対象に加えた。[書式付き文書](../tests/fixtures/SwingStyledDocument.java)の段落分割、文字書式、論理スタイル、改行をまたぐ削除を Java 8・25 で照合した。[書式変更の取り消しと再適用](../tests/fixtures/SwingStyledHistory.java)も Java 8・25 で照合した。[スタイル属性の直列化と復元](../tests/fixtures/SwingStyleStreams.java)も確認した。属性セットの弱参照による管理と、変更を受けなかった要素の同一性保持には課題がある。
 
-**テキストエディター**　[EditorKit](../tests/fixtures/SwingEditorKit.java)、[書式操作](../tests/fixtures/SwingStyledActions.java)、[JTextPane](../tests/fixtures/SwingTextPane.java)、[リンク通知](../tests/fixtures/SwingHyperlink.java)を Java 8・25 で照合した。HTML の解析、要素ツリー、CSS、RTF は移植中。ページの読み込みや編集時の HTML 要素の更新、書き出した文書の再読み込みは引き続き検証する。
+**テキストエディター**　[EditorKit](../tests/fixtures/SwingEditorKit.java)、[書式操作](../tests/fixtures/SwingStyledActions.java)、[JTextPane](../tests/fixtures/SwingTextPane.java)、[リンク通知](../tests/fixtures/SwingHyperlink.java)を Java 8・25 で照合した。[HTML の挿入](../tests/fixtures/SwingHtmlInsert.java)、[タグの処理](../tests/fixtures/SwingHtmlTagActions.java)、[書き出しと再読み込み](../tests/fixtures/SwingHtmlRoundTrip.java)も両設定で一致した。ページ内リンクへの移動で再読み込みが発生するケース、CSS と RTF の未対応部分は引き続き検証する。
+
+**文書の変更通知**　[PlainDocument の更新フック](../tests/fixtures/SwingPlainHooks.java)、[変更イベント](../tests/fixtures/SwingDocumentEvent.java)、[スタイルの変更通知](../tests/fixtures/SwingStyleListeners.java)、[文書構造の出力](../tests/fixtures/SwingDocumentDump.java)を Java 8・25 で照合した。
+
+**文書と UI の更新**　[スタイル付き要素の作成と複製](../tests/fixtures/SwingElementBuffer.java)、[改行設定や文書差し替えに伴うビューの更新](../tests/fixtures/SwingTextUIUpdates.java)、[非同期ページの読み込み](../tests/fixtures/SwingEditorAsyncPage.java) を Java 8・25 で比較した。ヘッドレス実行ではページ読み込み完了時にもイベントキューを処理し、アプリが完了通知を待っている間に文書を反映する。ブラウザーでは従来どおりイベントループに処理を渡す。
 
 **テキストの表示と配列**　[折り返しの描画](../tests/fixtures/SwingWrappedViewPaint.java)、[非同期レイアウト](../tests/fixtures/SwingAsyncBox.java)、[表示範囲の分割](../tests/fixtures/SwingZoneView.java)、[表のレイアウト](../tests/fixtures/SwingTextTable.java)を Java 8・25 で照合した。Swing を有効にした場合、WebAssembly 上の構造が同じインターフェースにも個別の型を割り当てる。[配列の要素型と不正な代入](../tests/fixtures/SwingArrayTypes.java)、[編集後の位置の追従](../tests/fixtures/SwingPositions.java)を両バージョンで確認した。
 
@@ -6496,7 +6511,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **メニュー**　[メニューバー](../tests/fixtures/SwingMenuBar.java) の選択モデルと余白の通知、[チェックボックスとラジオボタン](../tests/fixtures/SwingMenuToggle.java) の選択状態、[ポップアップ内の項目](../tests/fixtures/SwingPopupItems.java) の挿入・削除を Java 8・25 で比較した。通常の部品も位置の計算に含め、メニューの選択経路には `MenuElement` を実装する部品だけを含める。　[キー入力](../tests/fixtures/SwingMenuKeys.java)、[マウス入力](../tests/fixtures/SwingMenuMouse.java)、[選択状態の通知](../tests/fixtures/SwingMenuState.java)、[アクションからの項目生成](../tests/fixtures/SwingMenuFactory.java)、[ポップアップの再配置](../tests/fixtures/SwingMenuPack.java) も両バージョンで比較した。[モデル交換](../tests/fixtures/SwingMenuListeners.java) では、初期モデルに残るリスナーと、交換後のモデルから取り外すリスナーを区別する。
 
-**リスト表示**　Java 8・25 で `JList` の[配列・ベクターと選択操作](../tests/fixtures/SwingListWidget.java)、[セル位置と折り返し](../tests/fixtures/SwingListGeometry.java)、[レンダラー](../tests/fixtures/SwingListRenderer.java)、[モデル変更時の選択通知](../tests/fixtures/SwingListEvents.java)、[支援技術からの項目参照と選択](../tests/fixtures/SwingAccessibleList.java)を比較した。リスト全体の描画とドラッグ操作は未完了。
+**リスト表示**　Java 8・25 で `JList` の[配列・ベクターと選択操作](../tests/fixtures/SwingListWidget.java)、[セル位置と折り返し](../tests/fixtures/SwingListGeometry.java)、[レンダラー](../tests/fixtures/SwingListRenderer.java)、[モデル変更時の選択通知](../tests/fixtures/SwingListEvents.java)、[支援技術からの項目参照と選択](../tests/fixtures/SwingAccessibleList.java)を比較した。[セルの描画順と画素](../tests/fixtures/SwingListUIPaint.java)、[マウス操作による選択](../tests/fixtures/SwingListMouse.java)も比較した。
 
 **グループ配置**　`GroupLayout` の[自動余白](../tests/fixtures/SwingGroupGaps.java)と[ベースライン配置](../tests/fixtures/SwingGroupBaseline.java)を Java 8・25 で比較した。[サイズの連動と部品交換](../tests/fixtures/SwingGroups.java)では、再検証に伴ってサイズが再計算される時点も比較する。
 
@@ -6538,31 +6553,31 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **補助 UI**　`plaf.multi` の `MultiLookAndFeel` で 43 個の UI 識別子を 30 種類のクラスに対応付けた。Java 8 と 25 で[補助 UI の登録・解除、配列の複製](../tests/fixtures/SwingMulti.java)と、[パネル、コンボボックスのコールバック順と戻り値](../tests/fixtures/SwingDispatch.java)を比較した。独自 UI への呼び出しと各部品自体の移植状況は別に確認する。
 
-**外観の既定値**　Java 8 と 25 で [UIDefaults](../tests/fixtures/SwingUIDefaults.java) の型別取得、遅延生成と毎回生成する値、変更通知、[UIManager](../tests/fixtures/SwingManagerDefaults.java) の外観の登録と切り替え、[キー割り当て](../tests/fixtures/SwingLookKeys.java)を比較した。[名前による外観の生成](../tests/fixtures/SwingCreateLook.java)は Java 25 で確認した。[アプリの上書きと外観の既定値](../tests/fixtures/SwingDefaultLayers.java)の優先順位、[明示的に設定した部品の属性](../tests/fixtures/SwingInstallProperty.java)の保持も Java 8 と 25 で比較した。複数の層にまたがるキーの列挙、アプリ独自のリソースバンドルは未完了。
+**外観の既定値**　Java 8 と 25 で [UIDefaults](../tests/fixtures/SwingUIDefaults.java) の型別取得、遅延生成と毎回生成する値、変更通知、[UIManager](../tests/fixtures/SwingManagerDefaults.java) の外観の登録と切り替え、[キー割り当て](../tests/fixtures/SwingLookKeys.java)を比較した。[名前による外観の生成](../tests/fixtures/SwingCreateLook.java)は Java 25 で確認した。[アプリの上書きと外観の既定値](../tests/fixtures/SwingDefaultLayers.java)の優先順位、[明示的に設定した部品の属性](../tests/fixtures/SwingInstallProperty.java)の保持も Java 8 と 25 で比較した。[複数の層にまたがるキーの列挙](../tests/fixtures/SwingDefaultViews.java)と[アプリ独自のリソースバンドル](../tests/fixtures/SwingBundleAliases.java)も比較した。
 
-**コンボボックス**　Java 8 と 25 で [選択とモデルの更新](../tests/fixtures/SwingComboWidget.java)、[編集とイベントの順序](../tests/fixtures/SwingComboEvents.java)、[キー入力と Metal・Nimbus の切り替え](../tests/fixtures/SwingComboUI.java)を比較した。[ポップアップのリスト](../tests/fixtures/SwingComboPopup.java)ではモデルと描画部品の交換、マウスボタンを離したときの選択確定、UI 解除後のリストを確認した。画面上での表示位置、ドラッグと自動スクロールは未検証。
+**コンボボックス**　Java 8 と 25 で [選択とモデルの更新](../tests/fixtures/SwingComboWidget.java)、[編集とイベントの順序](../tests/fixtures/SwingComboEvents.java)、[キー入力と Metal・Nimbus の切り替え](../tests/fixtures/SwingComboUI.java)を比較した。[ポップアップのリスト](../tests/fixtures/SwingComboPopup.java)ではモデルと描画部品の交換、マウスボタンを離したときの選択確定、UI 解除後のリストを確認した。[ポップアップでのドラッグと自動スクロール](../tests/fixtures/SwingComboPopupDrag.java)を比較した。実画面での表示位置は未検証。
 
 **キーイベントとフォーカス**　Java 8 と 25 で [キーを押したときと離したときのイベント処理順](../tests/fixtures/SwingKeyEvents.java)、[コンボボックスの編集欄への転送](../tests/fixtures/SwingComboKeys.java)、[フォーカスの既定の移動先](../tests/fixtures/SwingFocusTargets.java)を比較した。ウィンドウを表示した状態でのフォーカス移動は未検証。
 
 **ツールバー**　Java 8 と 25 で [基本属性と Metal・Nimbus の切り替え](../tests/fixtures/SwingToolBar.java)、[子の検索と区切り線の回転](../tests/fixtures/SwingToolBarChildren.java)、[配置軸の変更とアプリ指定のレイアウト](../tests/fixtures/SwingToolBarLayout.java)、[アクションから作ったボタンの表示・通知](../tests/fixtures/SwingToolBarAction.java)を比較した。Java アプリでのドラッグ、フローティング表示、独自のアクション変更リスナーは未完了。
 
-**タブ付きペイン**　Java 8 と 25 で [タブの追加・削除と選択](../tests/fixtures/SwingTabbedPane.java)、[タブごとの属性](../tests/fixtures/SwingTabProperties.java)を比較した。[タブの折り返しと向き別の配置](../tests/fixtures/SwingTabLayout.java)、[アクセシビリティ](../tests/fixtures/SwingTabAccess.java)でのページの名前、選択値、挿入後の同一性も Java 8 と 25 で比較した。[ツールチップ](../tests/fixtures/SwingTabTips.java)では、タブに説明のない場合とタブの外側にマウスがある場合の違いを確認した。タブ見出しの描画、スクロールボタン、アクセシビリティでのアイコン取得は未完了。
+**タブ付きペイン**　Java 8 と 25 で [タブの追加・削除と選択](../tests/fixtures/SwingTabbedPane.java)、[タブごとの属性](../tests/fixtures/SwingTabProperties.java)を比較した。[タブの折り返しと向き別の配置](../tests/fixtures/SwingTabLayout.java)、[アクセシビリティ](../tests/fixtures/SwingTabAccess.java)でのページの名前、選択値、挿入後の同一性も Java 8 と 25 で比較した。[ツールチップ](../tests/fixtures/SwingTabTips.java)では、タブに説明のない場合とタブの外側にマウスがある場合の違いを確認した。[タブの描画](../tests/fixtures/SwingTabPaint.java)と[スクロールボタンの生成](../tests/fixtures/SwingBasicTabs.java)を比較した。
 
-**分割と配置**　Java 8 と 25 で `JSplitPane` の[分割位置とサイズ変更](../tests/fixtures/SwingSplit.java)、[境界線の描画](../tests/fixtures/SwingSplitBorder.java)、`GroupLayout` の[サイズの連動](../tests/fixtures/SwingGroups.java)を比較した。分割バーのドラッグとワンタッチ操作は未実装。
+**分割と配置**　Java 8 と 25 で `JSplitPane` の[分割位置とサイズ変更](../tests/fixtures/SwingSplit.java)、[境界線の描画](../tests/fixtures/SwingSplitBorder.java)、`GroupLayout` の[サイズの連動](../tests/fixtures/SwingGroups.java)を比較した。[分割バーのドラッグ](../tests/fixtures/SwingSplitDrag.java)と[ワンタッチ操作](../tests/fixtures/SwingSplitButtons.java)も比較した。
 
 **タブ位置**　[TabSet と TabStop](../tests/fixtures/SwingTabs.java) の位置検索、重複位置、等価性とハッシュ値を Java 8 と 25 で比較した。
 
 **パネルとツールチップ**　[Java 8 と 25 の比較試験](../tests/fixtures/SwingPanel.java)で `JPanel` のレイアウト、二重バッファー、`JSeparator` の向きと例外、`JToolTip` の対象と文字列を確認した。独自 UI の設定と解除、Metal と Nimbus の切り替えも確認した。
 
-**Java アプリからの利用**　`ComboBoxUI` などの抽象 UI クラスに対するアプリ側の継承を[比較対象](../tests/fixtures/SwingDelegates.java)に加えた。`Action` と `SynthIcon` の既定メソッドからアプリ側の実装を呼び出す動作を [Java 25 の比較試験](../tests/fixtures/SwingCallbacks.java) で確認した。`SizeSequence` の位置・添字の変換とサイズの更新、挿入、削除を [比較試験](../tests/fixtures/SwingSizeSequence.java) で確認した。Java アプリからは範囲、単一・複数選択、リスト、コンボボックス、表、ツリーの各モデルの一部を呼び出せる。レイアウトのサイズ計算、矩形演算、色やフォントなどの UI リソース、空の境界線にも対応する。[比較試験](../tests/compare-swing.sh) ではアプリだけを unjw に渡し、リストと表の変更通知、行の移動、ツリーの経路と変更通知、レイアウトと矩形演算などを確認する。ボタンとラベルの基本操作、ボタンのモデル交換と通知、Metal・Nimbus の選択、補助 UI の登録と解除、4 言語の文字列取得にも対応した。`PlainDocument` の UTF-16 編集と変更通知、編集に追従する `Position`、既定のルートと各行の `Element`、`Segment` の走査、テキスト欄の選択と置換、`JTextArea` の行位置取得、`JPasswordField` の文字配列取得を実装した。`UndoManager` で文書の変更を取り消し・再実行できる。編集通知、履歴の上限、履歴の破棄、`CompoundEdit` による編集のグループ化にも対応する。`StateEdit` での状態復元、列の移動と選択、メニューの選択経路、イベントリスナーの型別取得にも対応した。`DocumentEvent` から行要素の差分を取得できる。`RowFilter` は正規表現、数値、日付、複数条件の組み合わせに対応する。`TableRowSorter` は複数列を使った安定ソートと表示行・モデル行の相互変換に対応した。内部フレームのアイコン化と終了イベントは画面表示なしで検証する。CLI では `swing` 有効時に `main` が戻った後で `invokeLater` の処理を登録順に実行する。[宣言の検査](../src/java/classfile/swing/inventory.rs)でローカル版の公開・保護メンバーと照合し、動作は別途 Java アプリで比較する。独立したイベント処理スレッド、取り消し時の位置と行要素の完全な復元、イベントディスパッチスレッド上でのキャレットの追従、コンポーネントの多く、描画、ウィンドウ、Synth の XML 読み込み、アクセシビリティなどの移植は未完了。移植後は比較試験に限って Java を使う。
+**Java アプリからの利用**　`ComboBoxUI` などの抽象 UI クラスに対するアプリ側の継承を[比較対象](../tests/fixtures/SwingDelegates.java)に加えた。`Action` と `SynthIcon` の既定メソッドからアプリ側の実装を呼び出す動作を [Java 25 の比較試験](../tests/fixtures/SwingCallbacks.java) で確認した。`SizeSequence` の位置・添字の変換とサイズの更新、挿入、削除を [比較試験](../tests/fixtures/SwingSizeSequence.java) で確認した。Java アプリからは範囲、単一・複数選択、リスト、コンボボックス、表、ツリーの各モデルの一部を呼び出せる。レイアウトのサイズ計算、矩形演算、色やフォントなどの UI リソース、空の境界線にも対応する。[比較試験](../tests/compare-swing.sh) ではアプリだけを unjw に渡し、リストと表の変更通知、行の移動、ツリーの経路と変更通知、レイアウトと矩形演算などを確認する。ボタンとラベルの基本操作、ボタンのモデル交換と通知、Metal・Nimbus の選択、補助 UI の登録と解除、4 言語の文字列取得にも対応した。`PlainDocument` の UTF-16 編集と変更通知、編集に追従する `Position`、既定のルートと各行の `Element`、`Segment` の走査、テキスト欄の選択と置換、`JTextArea` の行位置取得、`JPasswordField` の文字配列取得を実装した。`UndoManager` で文書の変更を取り消し・再実行できる。編集通知、履歴の上限、履歴の破棄、`CompoundEdit` による編集のグループ化にも対応する。`StateEdit` での状態復元、列の移動と選択、メニューの選択経路、イベントリスナーの型別取得にも対応した。`DocumentEvent` から行要素の差分を取得できる。`RowFilter` は正規表現、数値、日付、複数条件の組み合わせに対応する。`TableRowSorter` は複数列を使った安定ソートと表示行・モデル行の相互変換に対応した。内部フレームのアイコン化と終了イベントは画面表示なしで検証する。CLI では `swing` 有効時に `main` が戻った後で `invokeLater` の処理を登録順に実行する。[宣言の検査](../src/java/classfile/swing/inventory.rs)でローカル版の公開・保護メンバーと照合し、動作は別途 Java アプリで比較する。[Synth のスタイル読み込み](../tests/fixtures/SwingSynthLoad.java)と[アクセシビリティの変更通知](../tests/fixtures/SwingAccessibleTextEvents.java)も比較した。実ウィンドウの表示、イベントのタイミング、取り消し時の要素の同一性はヘッドレス比較だけでは保証できない。Swing の実装用 Java モジュールは廃止し、Java は比較試験に限って使う。
 
-**比較用 Java ライブラリ**　`java/swing/src/main/java` のリスト、コンボボックス、範囲、選択、テーブル、ツリーのモデルとイベントを独立 JAR にまとめ、アプリの依存として明示されたときにリンクする。[Java 25 の比較試験](../tests/compare-optional-java.sh)でリスト・コンボボックス・範囲変更通知・表の更新通知・ツリー操作を確認した。モデル限定版は `swing-models`、L&F を含む版は `swing` でビルドし、片方だけをリンクする。
+**比較用 Java 版**　[比較試験](../tests/compare-optional-java.sh)は、移植元の `java/swing` を[履歴から一時ディレクトリへ展開](../tests/extract-swing-reference.sh)する。参照版はホスト JVM だけで使う。ゲスト用アプリには Swing の実装を同梱せず、Rust 側の `swing` feature を有効にして実行する。
 
-**Swing と AWT の境界**　Swing から AWT を利用する際は公開 API だけを使う。再描画は `EventQueue` と `Graphics2D`、内部ダイアログの待機は `SecondaryLoop`、文字組みは `Font` と `java.text.Bidi` を使う。AWT の peer、JDK 内部の描画処理、OS のシェルには直接アクセスしない。Swing 内で共有する処理は `javax.swing.internal` に置く。`com/sun/java`、`com/sun/swing`、`sun/swing` はソースと配布 JAR から除き、[依存検査](../tests/fixtures/OptionalSwingDependencies.java)で外部参照が公開 API に収まることを確認する。
+**Swing と AWT の境界**　Swing から AWT を利用する際は公開 API だけを使う。再描画は `EventQueue` と `Graphics2D`、内部ダイアログの待機は `SecondaryLoop`、文字組みは `Font` と `java.text.Bidi` を使う。AWT の peer、JDK 内部の描画処理、OS のシェルには直接アクセスしない。Swing 内で共有する処理は `javax.swing.internal` に置く。`com/sun/java`、`com/sun/swing`、`sun/swing` には依存しない。参照版についても[依存検査](../tests/fixtures/OptionalSwingDependencies.java)で外部参照が公開 API に収まることを確認する。
 
-**Swing の外観**　`UIManager` の既定の選択肢は Metal と Nimbus の 2 種類とする。Metal が使う Basic と Nimbus が使う Synth は基盤として残す。Java SE の標準パッケージ `javax.swing.plaf.multi` は、既定の UI と補助の UI を組み合わせるために同梱する。Motif、Windows、Aqua、GTK の外観は同梱しない。[外観の比較試験](../tests/fixtures/OptionalSwingLaf.java)で JAR の収録内容、両方の外観への切り替え、補助の外観を追加・解除したときのボタンの UI を確認する。
+**Swing の外観**　`UIManager` の既定の選択肢は Metal と Nimbus の 2 種類とする。Metal が使う Basic と Nimbus が使う Synth は基盤として残す。Java SE の標準パッケージ `javax.swing.plaf.multi` は、既定の UI と補助の UI を組み合わせるために同梱する。Motif、Windows、Aqua、GTK の外観は同梱しない。[外観の比較試験](../tests/fixtures/OptionalSwingLaf.java)で比較用 JAR の収録内容、両方の外観への切り替え、補助の外観を追加・解除したときのボタンの UI を確認する。
 
-**検証範囲**　[API の検査](../tests/fixtures/OptionalSwingDependencies.java)では、OpenJDK 25 の `javax.swing` 以下の公開パッケージを基準に、フル版 JAR に `public`・`protected` の型、フィールド、コンストラクター、メソッドの欠落がないか確認する。OpenJDK 25 での比較時は `java.desktop` に生成 JAR を適用する。ホストの `AWTKeyStroke` と `Component` から Swing へのコールバックは[試験用ランチャー](../tests/fixtures/swing-host/SwingHost.java)に隔離し、配布 JAR には含めない。Wasm ではモデルとイベントを中心に検証する。Wasm での Swing 描画やウィンドウは未対応。
+**検証範囲**　[API の検査](../tests/fixtures/OptionalSwingDependencies.java)では、OpenJDK 25 の標準パッケージを基準に、参照版の公開・保護された 926 型と 12,219 メンバーを照合する。参照版の内部パッケージを含めた Rust 版の照合とは集計範囲が異なる。ホストの `AWTKeyStroke` と `Component` から Swing へのコールバックは[試験用ランチャー](../tests/fixtures/swing-host/SwingHost.java)に隔離する。Rust 版では Java 8 と 25 の両方で[画像・音声・文字コード表の読み込み](../tests/fixtures/SwingPackageAssets.java)と[デスクトップの既定値](../tests/fixtures/SwingDesktopDefaults.java)を比較した。ダイアログや実際のキー入力を仮想画面で確認する試験はホスト JVM 側で実行する。
 
 **✅ ヘッドレス Applet**　`java.beans.AppletInitializer` と `java.applet` のインターフェイスを維持し、ヘッドレス時の `Applet` 生成は `HeadlessException` とする。[HeadlessAppletProbe](../tests/fixtures/HeadlessAppletProbe.java) で直接生成、サブクラス、リフレクション、`Beans.instantiate` の例外と初期化コールバックの有無をOpenJDK 8・11・17・21・25 と比較した。
 
@@ -6628,9 +6643,19 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **✅ ImageReader の形式指定**　[独自リーダーの比較試験](../tests/fixtures/ImageMetadataSelectionProbe.java)（`--metadata-selection`）を同じ 5 版で実施した。`getStreamMetadata` と `getImageMetadata` の既定実装では形式名とノード名集合の null を先に拒否する。通常の取得メソッドを呼び、標準・固有・追加形式のいずれかに一致すれば同じメタデータを返す。ノード名で結果を切り詰めない。未対応の形式、またはメタデータがない場合は null を返す。
 
-**✅ 読み取った GIF メタデータを単一画像の保存に使用**　[再保存の比較](../tests/fixtures/ImageGifRewriteProbe.java)（`--gif-rewrite`）で OpenJDK 8・11・17・21・25 と照合した。組み込みリーダーから得たストリーム情報と画像情報を片方だけ、または両方を指定して保存できる。全体色表と局所色表が一致すれば局所色表を省く。表示位置、遅延、透過、描画後の処理、テキスト、アプリケーション拡張、コメントを引き継ぐ。コメントは元のバイト列のまま保持し、書き込み時に 255 バイトごとに分割する。拡張、色表、画素での出力失敗について例外と原因を確認した。独自のメタデータ実装から取得する項目は下記のインターレース指定に限る。
+**✅ 読み取った GIF メタデータを単一画像の保存に使用**　[再保存の比較](../tests/fixtures/ImageGifRewriteProbe.java)（`--gif-rewrite`）で OpenJDK 8・11・17・21・25 と照合した。組み込みリーダーから得たストリーム情報と画像情報を片方だけ、または両方を指定して保存できる。全体色表と局所色表が一致すれば局所色表を省く。元の局所色表を出力する場合は GIF89a に従って `sortFlag` を保持する（[OpenJDK との差異](ISSUES_OpenJDK.md#gif-の局所色表の並び順が再保存で失われる)、`--gif-sort`）。表示位置、遅延、透過、描画後の処理、テキスト、アプリケーション拡張、コメントを引き継ぐ。コメントは元のバイト列のまま保持し、書き込み時に 255 バイトごとに分割する。拡張、色表、画素での出力失敗について例外と原因を確認した。
 
-**✅ GIF のインターレース指定の継承**　`ImageWriter.write` の書込パラメーターが `null` または `MODE_COPY_FROM_METADATA` のとき、`IIOImage` の画像メタデータからインターレース指定を取得する。ネイティブ形式と追加形式にある `javax_imageio_gif_image_1.0` の `ImageDescriptor.interlaceFlag` を優先し、標準形式では `Compression/NumProgressiveScans` が 1 を超える場合に有効にする。明示した `MODE_DISABLED` と `MODE_DEFAULT` はメタデータに優先する。[GIF の比較](../tests/fixtures/ImageIoGifProbe.java)では OpenJDK 8・11・17・21・25 ごとに、不正な走査回数・範囲外の幅・メタデータなしを含む 36 通りで出力ファイルのフラグと書込パラメーターが変更されないことを確認した。ほかのメタデータとパレットの保持は[残課題](#todo-images)。
+**✅ アプリ独自の GIF メタデータから表示位置を継承**　`ImageWriter.write` はネイティブ形式（追加形式を含む）の `ImageDescriptor` から `imageLeftPosition` と `imageTopPosition`、標準形式の `Dimension` から `HorizontalPixelOffset` と `VerticalPixelOffset` を取得する。ツリーは一度だけ取得し、走査方式とともに文書順で処理する。座標の空文字は 65535 として出力する。数値以外や範囲外の値では、それまでに読み取った指定を残してメタデータの取込みを止め、画像を保存する。[表示位置の比較](../tests/fixtures/ImageGifPositionProbe.java)（`tests/compare-image-readers.sh --gif-position`）で OpenJDK 8・11・17・21・25 の各 52 通りについて、座標、画像寸法、記述子の位置、インターレースを確認した。
+
+**✅ 独自の GIF 画像メタデータから色表と拡張ブロックを取込み**　`IIOImage` に渡されたネイティブ形式の局所色表、描画制御、プレーンテキスト、アプリケーション拡張、コメントを取り込む。標準形式は `Chroma/Palette`、`Transparency/TransparentIndex`、非圧縮で文字コードを認識できる `Text/TextEntry` に対応する。色表は完成後に反映し、途中で不正な色成分が見つかれば、そこまでに確定した項目を残す。局所色表がなければ画像側の色表を使い、インデックスカラーの透過指定も画像から取得する。組み込みリーダーのメタデータは従来どおりツリーを構築せず再利用する。
+
+[独自ツリーの比較](../tests/fixtures/ImageGifCustomProbe.java)（`tests/compare-image-readers.sh --gif-custom`）では逆順の色番号、色表の省略、不正な色成分、510 バイトのコメント、バイナリの拡張データを含む 6 ケースで再読込したツリーと画素を OpenJDK 8・11・17・21・25 と照合した。
+
+**✅ 独自の GIF ストリームメタデータを単一画像の保存に使用**　`ImageWriter.write` の第1引数から GIF のバージョン、論理画面の幅と高さ、色解像度、画素の縦横比、全体色表、背景色番号、並び順を取り込む。ネイティブ形式（追加形式を含む）と標準形式を画像メタデータと共通の処理で読み取る。未指定の幅・高さは出力画像の対応する寸法で補う。標準形式の色表が GIF で表せない長さのときは、全体色表と局所色表のいずれも `IOException` を返す。
+
+[ストリーム比較](../tests/fixtures/ImageGifStreamProbe.java)（`tests/compare-image-readers.sh --gif-stream`）では OpenJDK 8・11・17・21・25 ごとに、14 種類のストリーム設定と画像メタデータの有無、高さ 2・7 を組み合わせた 56 通りと、局所色表の長さエラー 2 通りを検証した。ヘッダー、再読込後のツリーと画素、例外の型とメッセージを比較した。画像ごとの指定がない高さ 2 の出力では、[OpenJDK の行欠落](ISSUES_OpenJDK.md#gif-のインターレース読み込み)を避けるため、従来どおり順次形式を使う。
+
+**✅ GIF のインターレース指定の継承**　`ImageWriter.write` の書込パラメーターが `null` または `MODE_COPY_FROM_METADATA` のとき、`IIOImage` の画像メタデータからインターレース指定を取得する。ネイティブ形式と追加形式にある `javax_imageio_gif_image_1.0` の `ImageDescriptor.interlaceFlag` を優先し、標準形式では `Compression/NumProgressiveScans` が 1 を超える場合に有効にする。明示した `MODE_DISABLED` と `MODE_DEFAULT` はメタデータに優先する。[GIF の比較](../tests/fixtures/ImageIoGifProbe.java)では OpenJDK 8・11・17・21・25 ごとに、不正な走査回数・範囲外の幅・メタデータなしを含む 36 通りで出力ファイルのフラグと書込パラメーターが変更されないことを確認した。
 
 **✅ GIF・TIFF の独自パレット**　GIF はフレームの局所色表を全体色表より優先し、透明色の番号も保持する。8 色の表は 16 色、32・64・128 色の表は 256 色に拡張し、余った項目を黒で埋める。保存時は色番号を直接 LZW に渡す。TIFF は 1・2・4・8 ビットの色番号を保持し、色表の各成分を 16 ビットから 8 ビットへ変換する。書込では各値を 257 倍して RGB 別に並べる。[比較テスト](../tests/compare-image-indexed.sh) の `--gif` は OpenJDK 8・11・17・21・25 で 16 ファイル、`--tiff` は 11・17・21・25 で 4 ファイルを使い、部分画像を相互に読み書きして色表と色番号の一致を確認した。両形式でバンド 0 を指定した間引き出力も比較した。Java 25 では [TIFF の比較](../tests/compare-image-tiff.sh) で 1・2・4・8 ビットの独自パレットを持つストリップとタイルも照合した。
 

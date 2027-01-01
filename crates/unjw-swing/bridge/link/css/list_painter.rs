@@ -193,6 +193,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 call!(spec::SHEET, "getBase", "()Ljava/net/URL;"),
                 LocalGet(3),
                 Call(ctor),
+                Call(l.initialize(image)),
                 l.new_object(image),
                 LocalTee(5),
                 LocalGet(4),

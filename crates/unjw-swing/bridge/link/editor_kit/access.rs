@@ -158,18 +158,20 @@ c.extend([l.new_object(id),LocalTee($idx),$($arg,)*Call(init)]);
         }
         match k {
             "<init>" => {
-                let parent = l.classes.load(ACCESS_TEXT)?;
+                let (base, descriptor) = if n == CHILD {
+                    ("javax/accessibility/AccessibleContext", "()V")
+                } else {
+                    (ACCESS_TEXT, "(Ljavax/swing/text/JTextComponent;)V")
+                };
+                let parent = l.classes.load(base)?;
                 let init = l
-                    .construct(
-                        class,
-                        &method(ACCESS_TEXT, k, "(Ljavax/swing/text/JTextComponent;)V"),
-                        parent,
-                        class,
-                    )?
+                    .construct(class, &method(base, k, descriptor), parent, class)?
                     .context("HTML accessibility")?;
+                c.push(LocalGet(0));
+                if n != CHILD {
+                    c.push(LocalGet(1));
+                }
                 c.extend([
-                    LocalGet(0),
-                    LocalGet(1),
                     Call(init),
                     LocalGet(0),
                     cast(class),
@@ -343,10 +345,24 @@ c.extend([l.new_object(id),LocalTee($idx),$($arg,)*Call(init)]);
                             c.extend([LocalGet(1), LocalGet(5), I32Eq]);
                         }
                         c.push(If(E));
-                        editor!();
-                        c.push(LocalSet(4));
-                        new!(CHILD, CHILD_INIT, 6, LocalGet(4), LocalGet(3), LocalGet(5));
-                        c.extend([LocalGet(6), Return, End]);
+                        for (tag, ty) in [
+                            ("img", unjw_swing::api::html_nodes::ICON),
+                            ("table", unjw_swing::api::html_table_access::TABLE),
+                            ("", unjw_swing::api::html_nodes::TEXT),
+                        ] {
+                            if !tag.is_empty() {
+                                tag!(tag);
+                                c.push(If(E));
+                            }
+                            editor!();
+                            c.push(LocalSet(4));
+                            new!(ty, CHILD_INIT, 6, LocalGet(4), LocalGet(3), LocalGet(5));
+                            c.extend([LocalGet(6), Return]);
+                            if !tag.is_empty() {
+                                c.push(End);
+                            }
+                        }
+                        c.push(End);
                     }
                     c.extend([
                         LocalGet(5),

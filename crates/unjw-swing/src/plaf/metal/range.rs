@@ -1,4 +1,5 @@
 use super::*;
+mod scroll;
 use crate::{
     controls::{JProgressBar, JScrollBar, JSlider, Orientation},
     graphics::Icon,
@@ -137,42 +138,17 @@ impl ComponentUI<JScrollBar> for MetalScrollBarUI {
             }
             .paint(g, r, enabled, false)
         }
-        g.fill(t.secondary[2], layout.track);
-        g.stroke(t.secondary[0], layout.track, 1., 0);
-        let thumb = layout.thumb;
-        if !enabled || thumb.width <= 0 || thumb.height <= 0 {
-            return;
-        }
-        if t == OCEAN_THEME {
-            MetalUtils::draw_gradient(
-                g,
-                thumb,
-                h,
-                [0.3, 0.],
-                [0xffdde8f3, t.white, t.secondary[1]],
-            );
-            let x = thumb.x + thumb.width / 2;
-            let y = thumb.y + thumb.height / 2;
-            if thumb.width.min(thumb.height) > 8 {
-                for i in [-2, 0, 2] {
-                    if h {
-                        g.line(t.primary[0], x + i, y - 3, x + i, y + 3)
-                    } else {
-                        g.line(t.primary[0], x - 3, y + i, x + 3, y + i)
-                    }
-                }
-            }
-        } else {
-            g.fill(t.primary[2], thumb);
-            MetalBumps {
-                size: Dimension::new(thumb.width - 6, thumb.height - 6),
-                top: t.white,
-                shadow: t.primary[0],
-                background: None,
-            }
-            .paint_icon(None, g, thumb.x + 3, thumb.y + 3)
-        }
-        g.stroke(t.primary[0], thumb, 1., 0)
+        let r = layout.thumb;
+        let shadow = if h { r.x + r.width } else { r.y + r.height };
+        self.paint_track(
+            g,
+            layout.track,
+            h,
+            c.component.right_to_left,
+            enabled,
+            Some(shadow),
+        );
+        self.paint_thumb(g, r, h, c.component.right_to_left, enabled);
     }
     fn preferred_size(&self, c: &JScrollBar) -> Option<Dimension> {
         Some(Self::preferred_dimensions(

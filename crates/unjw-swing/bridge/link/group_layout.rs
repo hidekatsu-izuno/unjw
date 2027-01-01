@@ -15,12 +15,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let args = l.signature(d)?.params.len() as u32;
     let layout = m.class == LAYOUT;
     let receiver = if layout { LAYOUT } else { GROUP };
-    let state = args + 1;
+    let state = args + 1 + u32::from(key == "toString");
     let data = state + 1;
     let obj = state + 2;
     let tmp = state + 3;
     let result = state + 4;
     let mut locals = vec![PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32];
+    if key == "toString" {
+        locals.insert(0, PAYLOAD);
+    }
     let mut c = vec![];
     let arrays = l.classes.load(OBJECTS)?;
     let ints = l.classes.load("[I")?;
@@ -110,7 +113,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         c.extend([
             LocalGet(0),
             cast(base),
-            I32Const(7),
+            I32Const(9),
             l.new_array(arrays),
             LocalTee(state),
             store(base, index),
@@ -381,6 +384,19 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         } else if key == "setLayoutStyle" {
             put!(state, 5, LocalGet(1));
         } else if key != "addLayoutComponent" {
+            if key == "toString" {
+                get!(0);
+                c.push(LocalSet(1));
+                let chars = l.classes.load("[C")?;
+                c.extend([
+                    LocalGet(state),
+                    cast(arrays),
+                    I32Const(7),
+                    I32Const(0),
+                    l.new_array(chars),
+                    ArraySet(arrays),
+                ]);
+            }
             get!(0);
             c.extend([LocalGet(1), RefEq, I32Eqz]);
             guard!("GroupLayout can only be used with one Container at a time");
@@ -392,6 +408,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     "preferredLayoutSize" => 1,
                     "maximumLayoutSize" => 2,
                     "layoutContainer" => 3,
+                    "toString" => 4,
                     _ => bail!("unknown GroupLayout method {key}"),
                 };
                 let inset = "java/awt/Insets";
@@ -483,6 +500,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     RefFunc(vf!(AWT, "setBounds", "(IIII)V")),
                     RefFunc(vf!(style::STYLE, "getPreferredGap", style::GAP)),
                     RefFunc(vf!(style::STYLE, "getContainerGap", style::CONTAINER)),
+                    RefFunc(vf!(AWT, "getName", "()Ljava/lang/String;")),
+                    RefFunc(vf!("java/lang/String", "toCharArray", "()[C")),
                     Call(l.import(Import::SwingGroupLayout)),
                     LocalSet(result),
                     LocalSet(result + 2),
@@ -493,7 +512,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 locals.extend([ValType::I32; 2]);
                 throw(Builtin::IllegalStateException, l, &mut c);
                 c.push(End);
-                if op != 3 {
+                if op == 4 {
+                    get!(7);
+                    c.push(Call(l.call(
+                        class,
+                        &method("java/lang/String", "valueOf", "([C)Ljava/lang/String;"),
+                        false,
+                    )?));
+                    put!(state, 7, RefNull(NULL_REF));
+                } else if op != 3 {
                     let id = l.allocate(class, DIM)?;
                     let init = l
                         .construct(class, &method(DIM, "<init>", "(II)V"), id, id)?

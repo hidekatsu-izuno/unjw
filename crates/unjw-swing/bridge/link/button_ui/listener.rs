@@ -77,6 +77,7 @@ pub(super) fn bind<R: Read + Seek>(
                 call!(PROP, "getPropertyName", ui::PREFIX),
                 LocalSet(3),
             ]);
+            caption::property(l, class, &mut c, false)?;
             for (p, method) in [
                 ("mnemonic", "updateMnemonicBinding"),
                 ("contentAreaFilled", "checkOpacity"),

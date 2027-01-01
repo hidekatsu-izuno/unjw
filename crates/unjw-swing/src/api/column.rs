@@ -54,6 +54,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
     };
     match name {
         COLUMN => {
+            super::views::renderer::declare(f, name);
             for (k, v) in [
                 ("COLUMN_WIDTH_PROPERTY", "columWidth"),
                 ("HEADER_VALUE_PROPERTY", "headerValue"),

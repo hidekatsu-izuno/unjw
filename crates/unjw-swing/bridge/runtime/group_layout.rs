@@ -393,6 +393,8 @@ pub(super) fn layout<T: 'static>(
     bounds: Option<Func>,
     pair: Option<Func>,
     edge: Option<Func>,
+    get_name: Option<Func>,
+    to_chars: Option<Func>,
 ) -> Result<(i32, i32, i32)> {
     let [top, left, bottom, right, width, height, w, h, op, ltr] = numbers(&mut c, data)?;
     let outer = Insets {
@@ -532,11 +534,44 @@ pub(super) fn layout<T: 'static>(
         ]);
         model.resolve_padding_for(&mut host, &specs, ltr != 0, available)?;
     }
+    if op == 4 {
+        use super::super::http::{char_array, units};
+        let name = callback(get_name)?.typed::<Object, Object>(&host.c)?;
+        let chars = callback(to_chars)?.typed::<Object, Object>(&host.c)?;
+        let mut names = Vec::new();
+        for &object in &host.components {
+            let value = if let Some(text) = name.call(&mut host.c, Some(object))? {
+                let a = required(chars.call(&mut host.c, Some(text))?)?
+                    .unwrap_rooted_array(&mut host.c)?;
+                Some(String::from_utf16_lossy(&units(&mut host.c, &a)?))
+            } else {
+                None
+            };
+            names.push(value);
+        }
+        let available = if let Some(last) = child(&mut host.c, manager, 8)? {
+            let [t, l, b, r, w, h, _, _, _, _] = numbers(&mut host.c, last)?;
+            Some([
+                w.wrapping_sub(l).wrapping_sub(r),
+                h.wrapping_sub(t).wrapping_sub(b),
+            ])
+        } else {
+            None
+        };
+        let Ok(text) = model.description(&names, available) else {
+            return Ok((0, 0, 1));
+        };
+        let seed = record(&mut host.c, manager, 7)?;
+        let out = char_array(&mut host.c, &seed, text.encode_utf16())?;
+        manager.set(&mut host.c, 7, value(reference(out)))?;
+        return Ok((0, 0, 0));
+    }
     flags.set(&mut host.c, 3, Val::I32(1))?;
     if op == 3 {
         let Ok(positions) = model.layout(Dimension::new(width, height), outer, ltr != 0) else {
             return Ok((0, 0, 1));
         };
+        manager.set(&mut host.c, 8, value(reference(data)))?;
         for (id, r) in positions {
             bounds.call(
                 &mut host.c,

@@ -1,10 +1,12 @@
 use super::*;
 pub mod content;
 pub mod filter;
+pub mod locked_event;
 pub const TAB_STOP: &str = "javax/swing/text/TabStop";
 pub const TAB_SET: &str = "javax/swing/text/TabSet";
 pub const TAB_ARRAY: &str = "[Ljavax/swing/text/TabStop;";
 pub const GET_TAB: &str = "(I)Ljavax/swing/text/TabStop;";
+pub const DUMP_ELEMENT: &str = "(Ljava/io/PrintStream;I)V";
 pub const DOC: &str = "javax/swing/text/Document";
 pub const BASE_DOC: &str = "javax/swing/text/AbstractDocument";
 pub const PLAIN: &str = "javax/swing/text/PlainDocument";
@@ -17,6 +19,10 @@ pub const DOC_EVENT: &str = "javax/swing/event/DocumentEvent";
 pub const EVENT_IMPL: &str = "javax/swing/text/AbstractDocument$DefaultDocumentEvent";
 pub const EVENT_KIND: &str = "javax/swing/event/DocumentEvent$EventType";
 pub const KIND_DESC: &str = "Ljavax/swing/event/DocumentEvent$EventType;";
+pub const INSERT_UPDATE: &str =
+    "(Ljavax/swing/text/AbstractDocument$DefaultDocumentEvent;Ljavax/swing/text/AttributeSet;)V";
+pub const REMOVE_UPDATE: &str = "(Ljavax/swing/text/AbstractDocument$DefaultDocumentEvent;)V";
+pub const UPDATE_LINES: &str = "(Ljavax/swing/text/AbstractDocument$DefaultDocumentEvent;Z)V";
 pub const CALLBACK: &str = "(Ljavax/swing/event/DocumentEvent;)V";
 pub const EVENT_INIT: &str =
     "(Ljavax/swing/text/AbstractDocument;IILjavax/swing/event/DocumentEvent$EventType;)V";
@@ -43,7 +49,7 @@ pub const CREATE_POS: &str = "(I)Ljavax/swing/text/Position;";
 pub const GET_ROOT: &str = "()Ljavax/swing/text/Element;";
 pub const GET_LINE: &str = "(I)Ljavax/swing/text/Element;";
 pub fn binding(name: &str) -> bool {
-    if content::binding(name) || filter::binding(name) {
+    if name == locked_event::WRAPPER || content::binding(name) || filter::binding(name) {
         return true;
     }
     matches!(
@@ -67,6 +73,10 @@ pub fn binding(name: &str) -> bool {
     )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    if name == locked_event::WRAPPER {
+        locked_event::declare(f);
+        return true;
+    }
     content::document::declare(f, name);
     if content::binding(name) {
         content::declare(f, name);
@@ -208,9 +218,12 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             if name == EVENT_IMPL {
                 f.super_class = Some(undo::COMPOUND.into());
                 f.interfaces.push(DOC_EVENT.into());
+                f.declare_method(a, "toString", "()Ljava/lang/String;");
+                f.declare_method(a, "addEdit", undo::ADD_EDIT);
                 f.declare_field(0, "savedRuns", ELEMENT_ARRAY);
                 f.declare_field(0, "change", "[C");
                 f.declare_field(0, "lines", OBJ);
+                f.declare_field(TRANSIENT, "pendingUnits", "[C");
                 for k in ["undo", "redo"] {
                     f.declare_method(a, k, "()V");
                 }
@@ -246,6 +259,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
         }
         ELEMENT | ABSTRACT_ELEMENT | BRANCH | LEAF => {
             if name == ABSTRACT_ELEMENT {
+                f.declare_method(a, "dump", DUMP_ELEMENT);
                 f.access |= ABSTRACT;
                 f.interfaces
                     .extend([ELEMENT.into(), "java/io/Serializable".into()]);
@@ -289,6 +303,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         DOC | BASE_DOC => {
+            if name == BASE_DOC {
+                f.declare_field(TRANSIENT, "replacementEnd", "Ljava/util/ArrayList;");
+            }
             if name == DOC {
                 string_constant(f, PUBLIC, "StreamDescriptionProperty", "stream");
                 string_constant(f, PUBLIC, "TitleProperty", "title");
@@ -302,7 +319,6 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.interfaces
                     .extend([DOC.into(), "java/io/Serializable".into()]);
                 f.declare_field(PRIVATE, "units", "[C");
-                f.declare_field(PRIVATE | TRANSIENT, "undoListeners", "Ljava/lang/Object;");
                 f.declare_method(
                     a,
                     "getUndoableEditListeners",
@@ -317,10 +333,19 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_method(PUBLIC | NATIVE, "setAsynchronousLoadPriority", "(I)V");
                 f.declare_method(NATIVE, "unjwInsert", crate::api::styled::REINSERT);
                 f.declare_method(NATIVE, "unjwRemove", crate::api::styled::DELETE);
-                f.declare_field(PRIVATE | TRANSIENT, "root", OBJ);
+                f.declare_field(TRANSIENT, "root", OBJ);
                 f.declare_method(a, "getParagraphElement", GET_LINE);
-                f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
+                f.declare_field(
+                    PROTECTED,
+                    "listenerList",
+                    "Ljavax/swing/event/EventListenerList;",
+                );
                 document_roots::document(f);
+                f.declare_method(a, "dump", "(Ljava/io/PrintStream;)V");
+                f.declare_method(FINAL | NATIVE, "updatePlainLines", UPDATE_LINES);
+                f.declare_method(PROTECTED | NATIVE, "insertUpdate", INSERT_UPDATE);
+                f.declare_method(PROTECTED | NATIVE, "removeUpdate", REMOVE_UPDATE);
+                f.declare_method(PROTECTED | NATIVE, "postRemoveUpdate", REMOVE_UPDATE);
                 f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
                 f.declare_method(
                     a,
@@ -372,6 +397,15 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         PLAIN => {
+            f.declare_method(
+                PROTECTED | NATIVE,
+                "createDefaultRoot",
+                element_buffer::ROOT,
+            );
+            f.declare_method(PROTECTED | NATIVE, "insertUpdate", INSERT_UPDATE);
+            f.declare_method(PROTECTED | NATIVE, "removeUpdate", REMOVE_UPDATE);
+            f.declare_method(a, "getDefaultRootElement", GET_ROOT);
+            f.declare_method(a, "getParagraphElement", GET_LINE);
             f.declare_method(a, "insertString", INSERT_TEXT);
             f.declare_method(FINAL | NATIVE, "filterNewlines", filter::NEWLINES);
             f.super_class = Some(BASE_DOC.into());
@@ -442,7 +476,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_field(PRIVATE, "editable", "Z");
             super::caret::component(f);
             super::text_actions::component(f, name);
-            f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
+            super::text_io::component(f);
+            super::text_ime::component(f);
+            super::text_print::component(f);
+            f.declare_method(PUBLIC | NATIVE, "<init>", "()V");
             for (key, desc) in [
                 ("setDocument", SET_DOC),
                 ("getDocument", GET_DOC),
@@ -467,6 +504,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         AREA | INPUT | PASSWORD => {
+            f.declare_method(PROTECTED | NATIVE, "paramString", "()Ljava/lang/String;");
             f.super_class = Some(
                 if name == PASSWORD {
                     INPUT
@@ -497,6 +535,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_method(a, "<init>", desc);
             }
             if name == INPUT {
+                f.interfaces.push("javax/swing/SwingConstants".into());
                 super::text_actions::component(f, name);
                 super::component::declare_action(f);
                 f.declare_field(PRIVATE, "command", "Ljava/lang/String;");
@@ -537,6 +576,13 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             if name == PASSWORD {
                 f.declare_method(a, "getPassword", "()[C");
                 f.declare_field(PRIVATE, "echo", "C");
+                f.declare_field(PRIVATE, "echoSet", "Z");
+                for k in ["copy", "cut", "updateUI"] {
+                    f.declare_method(a, k, "()V");
+                }
+                f.declare_method(a, "setText", "(Ljava/lang/String;)V");
+                f.declare_method(a, "getText", "()Ljava/lang/String;");
+                f.declare_method(a, "getText", READ);
                 f.declare_method(a, "getEchoChar", "()C");
                 f.declare_method(a, "setEchoChar", "(C)V");
                 f.declare_method(a, "echoCharIsSet", "()Z");

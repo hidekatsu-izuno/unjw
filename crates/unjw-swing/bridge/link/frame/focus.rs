@@ -55,11 +55,18 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 End,
             ]);
             put!("rootPane", PANE, 1);
+            locals.push(ValType::I32);
             c.extend([
                 LocalGet(1),
                 RefIsNull,
                 I32Eqz,
                 If(EMPTY),
+                LocalGet(0),
+                call!(FRAME, "isRootPaneCheckingEnabled", "()Z"),
+                LocalSet(3),
+                LocalGet(0),
+                I32Const(0),
+                call!(FRAME, "setRootPaneCheckingEnabled", "(Z)V"),
                 LocalGet(0),
                 LocalGet(1),
                 Call(
@@ -67,6 +74,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         .1,
                 ),
                 call!(CONT, "add", "(Ljava/awt/Component;Ljava/lang/Object;)V"),
+                LocalGet(0),
+                LocalGet(3),
+                call!(FRAME, "setRootPaneCheckingEnabled", "(Z)V"),
                 End,
                 LocalGet(0),
                 Call(

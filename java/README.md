@@ -7,7 +7,7 @@ tools/low-load mvn -f java/pom.xml clean verify
 tools/low-load mvn -f java/pom.xml -pl openjdk,jakartaeetcl,others test
 ```
 
-The reactor builds `swing/target/unjw-swing.jar`. The `openjdk`, `jakartaeetcl` and `others` modules
+The `openjdk`, `jakartaeetcl` and `others` modules
 bind test compilation and JUnit Jupiter execution to the Maven test lifecycle.
 These test modules do not produce library JARs.
 
@@ -30,12 +30,11 @@ tools/low-load mvn -f java/pom.xml -pl openjdk clean test \
 | Module | License and notices |
 | --- | --- |
 | others | [Apache License 2.0](others/LICENSE) |
-| swing | [LICENSE](swing/LICENSE), [additional information](swing/ADDITIONAL_LICENSE_INFO) |
+| Swing (Rust) | [LICENSE](../crates/unjw-swing/LICENSE), [additional information](../crates/unjw-swing/ADDITIONAL_LICENSE_INFO) |
 | openjdk | [LICENSE](openjdk/LICENSE), [additional information](openjdk/ADDITIONAL_LICENSE_INFO), [assembly exception](openjdk/ASSEMBLY_EXCEPTION), [Apache 2.0](openjdk/LICENSE-APACHE-2.0) |
 | jakartaeetcl | [LICENSE](jakartaeetcl/LICENSE), [NOTICE](jakartaeetcl/NOTICE), [Apache 2.0](jakartaeetcl/LICENSE-APACHE-2.0) |
 
-Consult each file’s header for the applicable terms. The library JARs
-include their module’s license and additional notices under `META-INF`.
+Consult each file’s header for the applicable terms.
 
 ## Java compatibility tests
 
@@ -94,10 +93,9 @@ The default selection includes the concurrency and java.time TCKs, API
 tests and compiler cases. Tests registering global time zone providers
 run in separate JVMs.
 
-When running the compiler cases on unjw, expose the Swing JAR to the guest
-and pass its guest path with `-Dcompiler.classpath=/tmp/unjw-swing.jar`.
-The compiler adds this path to the fixture classpath so it can resolve
-`javax.swing.JComponent`. JDK 25 supplies Swing through `java.desktop`.
+Compiler cases that resolve `javax.swing.JComponent` use the JDK 25
+`java.desktop` module on the host. Enable the `swing` feature for guest
+execution. The Maven reactor builds test modules only.
 
 The Jakarta module uses GlassFish Embedded 8.0.0. The JSON Patch servlet
 test deploys a temporary web application and checks its HTTP response over
@@ -131,62 +129,32 @@ Bytecode fixtures under `openjdk/src/test/resources/test/hotspot` require
 asmtools and the companion Java classes. The test modules contain selected
 support sources. Some groups still require additional libraries or resources.
 
-## Optional Java libraries
+## Optional Rust libraries
 
-These libraries are built separately from the Rust runtime. They use Java
-APIs and have no private Wasm imports. Build the selected libraries from the checkout
-root with a JDK that supports the selected release targets.
+For external JMX over RMI, see [unjw-remote-rmi](../crates/unjw-remote-rmi/).
+For Swing, build [unjw-swing](../crates/unjw-swing/) with the CLI.
 
 ```sh
-tools/low-load bash java/build.sh swing
+tools/low-load cargo build --offline --locked --features swing --bin unjw
+tools/low-load bash tests/compare-swing.sh OptionalSwing
 ```
 
-| Argument | Output | Class file target |
-| --- | --- | --- |
-| `swing` | `target/java/unjw-swing.jar` | JDK 25 |
-| `swing-models` | `target/java/unjw-swing-models.jar` | Java 8 |
+Metal is the default look and feel. Nimbus is the other installed choice.
+Basic, Synth and the standard `javax.swing.plaf.multi` classes support these
+delegates and auxiliary UIs. Application jars contain only application code.
 
-Use the selected JAR on the compilation class path. For an application JAR,
-put the dependency beside it and add its relative path to the manifest.
-For a WAR, put it in `WEB-INF/lib/`. The default Wasm build links the
-dependency into the application. No dependency JAR is needed at runtime.
+## Swing comparison sources
 
-For external JMX over RMI, see the [optional Rust crate](../crates/unjw-remote-rmi/).
+The [reference script](../tests/extract-swing-reference.sh) extracts the
+project's former Java module from Git history into the test directory.
+Comparisons need a checkout containing commit `83139b2fd4adccea1b69c1ea91f163a533d64f78d42f788fb7145fd051021eea`
+and JDK 25. The host runs the reference as a `java.desktop` patch with a
+[test launcher](../tests/fixtures/swing-host/SwingHost.java) for AWT
+callbacks. The [dependency check](../tests/fixtures/OptionalSwingDependencies.java)
+checks the reference against publicly exported APIs. The Rust build and
+the guest use neither the patch nor the launcher.
 
-## Swing
-
-The [optional Rust crate](../crates/unjw-swing/) implements a subset of
-the models in Rust. Java bindings cover parts of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, plain text editing and undo, column selection and movement, menu selection paths, and Metal and Nimbus selection. Swing painting is still pending. Applications using APIs outside that subset still use the JAR builds below.
-
-Choose one Swing JAR. Both contain the list, combo box, bounded range,
-selection, table and tree models and events.
-
-* `swing-models` builds the subset in [swing-models.list](swing/swing-models.list)
-  for applications that only need those classes.
-* `swing` includes Swing components and the Metal and Nimbus look and feels.
-  Basic and Synth supply their base classes. The standard `javax.swing.plaf.multi`
-  package combines the current UI with auxiliary UIs registered through
-  `UIManager.addAuxiliaryLookAndFeel`. Metal and Nimbus are the only installed
-  choices, with Metal as the default. The JAR excludes Motif, Windows, Aqua and GTK.
-
-Build the full library with JDK 25. The compiler patches `java.desktop`
-because that module owns `javax.swing`. Swing uses public AWT APIs and keeps
-its own helpers in `javax.swing.internal`. The [dependency check](../tests/fixtures/OptionalSwingDependencies.java)
-checks the compiled JAR against unqualified JDK exports before running the
-comparison. It also checks the full JAR for missing public and protected
-Swing types and members against the unpatched JDK. The JAR contains no `sun.*` or `com.sun.*` packages.
-
-The [comparison script](../tests/compare-optional-java.sh) patches the host
-module with the JAR and a [test launcher](../tests/fixtures/swing-host/SwingHost.java).
-OpenJDK 25's AWT requires callbacks for key stroke creation and component
-serialization. The launcher registers them only for the host tests. Running
-the full JAR as a standalone patch to OpenJDK is unsupported.
-
-Repaint requests use the AWT event queue and Swing double buffering.
-File choosers use Java files, symbolic links and look and feel icons. Native
-shell folders, embedded native frames, private touch metadata and per-window
-accelerated buffers are outside this implementation. Wasm testing covers
-the model subset. Swing drawing and windows on Wasm remain unsupported.
+### Reference provenance
 
 Sources are from OpenJDK 25.0.2 `java.desktop` in `lib/src.zip`. Icons,
 sounds and text resources come from the same JDK's `java.desktop.jmod`.
@@ -209,15 +177,15 @@ and [filtered selection after row insertion](https://bugs.openjdk.org/browse/JDK
 Other fixes restore property change notifications for [component alignment](https://bugs.openjdk.org/browse/JDK-8156844)
 and [tab icons](https://bugs.openjdk.org/browse/JDK-8156778), preserve [text area tab width](https://bugs.openjdk.org/browse/JDK-6482679)
 when a document changes, and reject [invalid spinner list entries](https://bugs.openjdk.org/browse/JDK-6471791).
-The Swing JAR also fixes [row width after table updates](https://bugs.openjdk.org/browse/JDK-6220071),
+The reference also fixes [row width after table updates](https://bugs.openjdk.org/browse/JDK-6220071),
 [default editor kit installation](https://bugs.openjdk.org/browse/JDK-4406437),
 and [alphabetic HTML list markers](https://bugs.openjdk.org/browse/JDK-6512801).
 The [headless regression tests](../tests/fixtures/OptionalSwingRegressions.java)
-run against the full Swing JAR.
+run against the temporary reference JAR.
 
 The model subset omits `java.io.Serial` annotations for Java 8. UIManager
 omits OS-specific look and feel registration and selection. Source files
-retain their original headers. See [LICENSE](swing/LICENSE) for GPLv2 with
+retain their original headers. See [LICENSE](../crates/unjw-swing/LICENSE) for GPLv2 with
 the Classpath Exception.
 
 ## Verification

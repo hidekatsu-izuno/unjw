@@ -114,6 +114,7 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
         ("setParent", v::SET_PARENT),
         ("modelToView", ONE_VIEW),
         ("viewToModel", v::TO_MODEL),
+        ("getNextVisualPositionFrom", v::VISUAL),
         ("paint", PAINT),
     ] {
         f.declare_method(a, k, d);

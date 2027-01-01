@@ -616,6 +616,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(LocalSet(2));
                 put!(name, "I", LocalGet(1));
                 if key == "setRowHeight" {
+                    super::properties::mark(l, class, m, &mut c)?;
                     put!("rowModel", MODEL, RefNull(NULL_REF));
                 }
                 resize!();

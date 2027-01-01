@@ -18,7 +18,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let k = m.name.as_str();
     let mut c = vec![];
     let mut locals = vec![];
-    if !matches!(k, "query" | "scroll" | "path") {
+    if !matches!(k, "perform" | "query" | "scroll" | "path") {
         nonnull(0, l, &mut c);
     }
     macro_rules! vf {
@@ -264,7 +264,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             l.type_test(ty, &mut c);
             c.extend([I32Eqz, If(EMPTY), Return, End, LocalGet(2)]);
             command!();
+            c.push(Call(static_fn!(ACTIONS, "perform", ui::actions::RUN)));
+        }
+        "perform" => {
             c.extend([
+                LocalGet(0),
+                LocalGet(1),
                 RefFunc(static_fn!(ACTIONS, "query", spec::QUERY)),
                 RefFunc(static_fn!(ACTIONS, "path", spec::PATH_AT)),
             ]);

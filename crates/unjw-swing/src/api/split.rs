@@ -1,4 +1,5 @@
 use super::*;
+pub mod ui;
 pub const FRAME: &str = "javax/swing/plaf/basic/BasicBorders$SplitPaneBorder";
 pub const COLOR_TYPE: &str = "Ljava/awt/Color;";
 pub const FRAME_INIT: &str = "(Ljava/awt/Color;Ljava/awt/Color;)V";
@@ -57,13 +58,17 @@ pub const PROPS: [(&str, &str, &str, &str); 7] = [
     ),
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(
-        name,
-        FRAME | PANE | DIVIDER | METAL_DIVIDER | SYNTH_DIVIDER | LAYOUT
-    )
+    ui::binding(name)
+        || matches!(
+            name,
+            FRAME | PANE | DIVIDER | METAL_DIVIDER | SYNTH_DIVIDER | LAYOUT
+        )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
+    if ui::binding(name) {
+        return ui::declare(f, name);
+    }
     if name == FRAME {
         f.interfaces.extend([
             "javax/swing/border/Border".into(),
@@ -87,7 +92,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         return;
     }
     if name == LAYOUT {
-        f.interfaces.push("java/awt/LayoutManager".into());
+        ui::layout(f);
         f.declare_field(0, "ui", BASIC_TYPE);
         for (k, d) in [
             (
@@ -115,9 +120,11 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
             f.super_class = Some(DIVIDER.into());
             return;
         }
+        ui::divider(f);
         f.super_class = Some("java/awt/Container".into());
         f.interfaces
             .push("java/beans/PropertyChangeListener".into());
+        f.interfaces.push("javax/accessibility/Accessible".into());
         f.declare_field(PROTECTED, "splitPaneUI", BASIC_TYPE);
         f.declare_field(PROTECTED, "splitPane", PANE_TYPE);
         f.declare_field(PROTECTED, "dividerSize", "I");
@@ -226,6 +233,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
 }
 pub(super) fn declare_ui(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
+    ui::extend(f, name);
     f.declare_method(a, "createDefaultDivider", GET_DIVIDER);
     if name != BASIC {
         return;

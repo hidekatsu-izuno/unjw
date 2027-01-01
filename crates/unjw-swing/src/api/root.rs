@@ -1,6 +1,8 @@
 use super::*;
 pub const ROOT: &str = "javax/swing/JRootPane";
 pub const ROOT_LAYOUT: &str = "javax/swing/JRootPane$RootLayout";
+pub const ROUTE_MENUS: &str =
+    "(Ljava/awt/Component;Ljava/awt/event/KeyEvent;Ljavax/swing/KeyStroke;Z)Z";
 pub const MENU: &str = "javax/swing/JMenuBar";
 pub const GET_ROOT: &str = "()Ljavax/swing/JRootPane;";
 pub const FIND_ROOT: &str = "(Ljava/awt/Component;)Ljavax/swing/JRootPane;";
@@ -69,6 +71,11 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     f.declare_method(access, "setUI", &format!("(Ljavax/swing/plaf/{ui};)V"));
     f.declare_method(access, "updateUI", "()V");
     if name == MENU {
+        f.declare_field(PRIVATE | STATIC, "registeredBars", "Ljava/util/Vector;");
+        f.declare_field(PRIVATE, "registrationRoot", "Ljava/awt/Container;");
+        f.declare_method(STATIC | NATIVE, "routeMenus", ROUTE_MENUS);
+        f.declare_method(access, "addNotify", "()V");
+        f.declare_method(access, "removeNotify", "()V");
         f.declare_method(PROTECTED | NATIVE, "processKeyBinding", keyboard::BINDING);
         f.interfaces.push(menu::MENU.into());
         f.declare_field(

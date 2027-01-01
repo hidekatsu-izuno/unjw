@@ -174,6 +174,11 @@ pub(super) fn constants(builtin: Builtin, release: u16) -> Option<&'static [&'st
         Builtin::Opcodes(kind) => Some(super::opcodes::constants(kind)),
         Builtin::Xpath(super::xpath::Class::ResultType)=>Some(super::xpath::NAMES),
         Builtin::Desktop(super::desktop::Class::NumericRange) => Some(crate::wasm::archive_runtime::numeric::NAMES),
+        Builtin::Desktop(super::desktop::Class::FocusCause) if release >= 9 => Some(&[
+            "UNKNOWN", "MOUSE_EVENT", "TRAVERSAL", "TRAVERSAL_UP", "TRAVERSAL_DOWN",
+            "TRAVERSAL_FORWARD", "TRAVERSAL_BACKWARD", "ROLLBACK", "UNEXPECTED",
+            "ACTIVATION", "CLEAR_GLOBAL_FOCUS_OWNER",
+        ]),
         Builtin::Desktop(super::desktop::Class::WindowType) => Some(&["NORMAL", "UTILITY", "POPUP"]),
         Builtin::Desktop(super::desktop::Class::ModalityType) => Some(&["MODELESS", "DOCUMENT_MODAL", "APPLICATION_MODAL", "TOOLKIT_MODAL"]),
         Builtin::Desktop(super::desktop::Class::ModalExclusionType) => Some(&["NO_EXCLUDE", "APPLICATION_EXCLUDE", "TOOLKIT_EXCLUDE"]),

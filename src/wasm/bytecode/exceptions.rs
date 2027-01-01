@@ -1186,6 +1186,7 @@ impl Builtin {
             Self::BeanValidation(_) => return 17,
             Self::Foreign(_) | Self::Language(language::Class::SegmentVarHandle | language::Class::AdaptedVarHandle) => return 22,
             Self::Compiler(class) => return class.since(),
+            Self::Desktop(desktop::Class::FocusCause) => return 9,
             Self::Desktop(desktop::Class::MultiResolutionImage | desktop::Class::AbstractMultiResolutionImage | desktop::Class::BaseMultiResolutionImage) => return 9,
             Self::Desktop(class) if class.name().starts_with("javax/imageio/plugins/tiff/") => return 9,
             Self::Http(http::Class::UnixAddress) => return 16,

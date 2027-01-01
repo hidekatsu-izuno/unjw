@@ -7,6 +7,7 @@ use unjw_swing::api::{
     style_io as io,
 };
 const E: BlockType = BlockType::Empty;
+const TABLE: &str = "java/util/Hashtable";
 const HASH: &str = "java/util/HashMap";
 const PUT: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
 const OUT: &str = "java/io/ObjectOutputStream";
@@ -54,7 +55,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     descriptor: $sig.into(),
                 },
                 true,
-                k == "<clinit>" && $owner == CONTEXT,
+                k == "initializeStaticAttributes" && $owner == CONTEXT,
             )?
             .index
         };
@@ -64,15 +65,35 @@ let ty=l.allocate(class,$ty)?;
 let init=l.construct(class,&method($ty,"<init>",$sig),ty,ty)?.context("style serialization")?;
 c.extend([Call(l.initialize(ty)),l.new_object(ty),LocalTee($id),$($v,)*Call(init)]);
 }}}
-    if !matches!(k, "<clinit>" | "getStaticAttribute") {
+    if !matches!(k, "initializeStaticAttributes" | "getStaticAttribute") {
         nonnull(0, l, &mut c);
     }
+    if matches!(
+        k,
+        "registerStaticAttributeKey" | "getStaticAttribute" | "writeAttributeObject"
+    ) {
+        c.extend([
+            GlobalGet(global!(CONTEXT, "freezeKeyMap", io::TABLE)),
+            RefIsNull,
+            If(E),
+            stat!("initializeStaticAttributes", "()V"),
+            End,
+        ]);
+    }
     match k {
-        "<clinit>" => {
+        "initializeStaticAttributes" => {
+            c.extend([
+                GlobalGet(global!(CONTEXT, "freezeKeyMap", io::TABLE)),
+                RefIsNull,
+                I32Eqz,
+                If(E),
+                Return,
+                End,
+            ]);
             locals.push(PAYLOAD);
             for key in ["freezeKeyMap", "thawKeyMap"] {
-                new!(HASH, "()V", 0);
-                c.extend([LocalGet(0), GlobalSet(global!(CONTEXT, key, MAP))]);
+                new!(TABLE, "()V", 0);
+                c.extend([LocalGet(0), GlobalSet(global!(CONTEXT, key, io::TABLE))]);
             }
             let style = l.classes.load(a::STYLE)?;
             c.push(Call(l.initialize(style)));
@@ -104,10 +125,10 @@ c.extend([Call(l.initialize(ty)),l.new_object(ty),LocalTee($id),$($v,)*Call(init
             ]);
             for (key, a, b) in [("freezeKeyMap", 0, 1), ("thawKeyMap", 1, 0)] {
                 c.extend([
-                    GlobalGet(global!(CONTEXT, key, MAP)),
+                    GlobalGet(global!(CONTEXT, key, io::TABLE)),
                     LocalGet(a),
                     LocalGet(b),
-                    call!(HASH, "put", PUT),
+                    call!(TABLE, "put", PUT),
                     Drop,
                 ]);
             }
@@ -119,9 +140,9 @@ c.extend([Call(l.initialize(ty)),l.new_object(ty),LocalTee($id),$($v,)*Call(init
             RefNull(NULL_REF),
             Return,
             End,
-            GlobalGet(global!(CONTEXT, "thawKeyMap", MAP)),
+            GlobalGet(global!(CONTEXT, "thawKeyMap", io::TABLE)),
             LocalGet(0),
-            call!(HASH, "get", a::GET),
+            call!(TABLE, "get", a::GET),
         ]),
         "readAttributes" => c.extend([
             LocalGet(1),
@@ -221,9 +242,9 @@ c.extend([Call(l.initialize(ty)),l.new_object(ty),LocalTee($id),$($v,)*Call(init
                 LocalGet(1),
                 LocalSet(3),
                 Else,
-                GlobalGet(global!(CONTEXT, "freezeKeyMap", MAP)),
+                GlobalGet(global!(CONTEXT, "freezeKeyMap", io::TABLE)),
                 LocalGet(1),
-                call!(HASH, "get", a::GET),
+                call!(TABLE, "get", a::GET),
                 LocalTee(3),
                 RefIsNull,
                 If(E),

@@ -1,4 +1,5 @@
 use super::*;
+pub mod drag;
 pub const LIST_HANDLER: &str = "javax/swing/plaf/basic/BasicListUI$ListTransferHandler";
 pub const LIST_INSTALL: &str = "(Ljavax/swing/JList;Z)V";
 pub const TABLE_HANDLER: &str = "javax/swing/plaf/basic/BasicTableUI$TableTransferHandler";
@@ -7,9 +8,12 @@ pub const INSTALL: &str = "(Ljavax/swing/JTable;Z)V";
 pub const TEXT_INIT: &str = "(Ljava/lang/String;Ljava/lang/String;)V";
 pub const FLAVOR_ID: &str = "(Ljava/awt/datatransfer/DataFlavor;)I";
 pub fn owns(name: &str) -> bool {
-    matches!(name, BASIC | TABLE_HANDLER | LIST_HANDLER)
+    drag::binding(name) || matches!(name, BASIC | TABLE_HANDLER | LIST_HANDLER)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if drag::binding(name) {
+        return drag::declare(f, name);
+    }
     f.access = 0;
     f.interfaces.push("javax/swing/plaf/UIResource".into());
     if matches!(name, TABLE_HANDLER | LIST_HANDLER) {

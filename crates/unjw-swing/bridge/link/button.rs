@@ -193,7 +193,7 @@ pub(super) fn bind<R: Read + Seek>(
             )?
             .0,
         );
-        let array = l.classes.load(array)?;
+        let array = model_events::snapshot_storage(l, array)?;
         let notify = l.virtual_call(class, &method(ty, callback, desc), true)?.0;
         locals.extend([PAYLOAD, ValType::I32]);
         c.extend([
@@ -444,39 +444,11 @@ pub(super) fn bind<R: Read + Seek>(
                         ]);
                     }
                     if property == 4 {
-                        let event = "java/awt/event/ActionEvent";
-                        let id = l.allocate(class, event)?;
-                        let init = l
-                            .construct(
-                                class,
-                                &method(
-                                    event,
-                                    "<init>",
-                                    "(Ljava/lang/Object;ILjava/lang/String;JI)V",
-                                ),
-                                id,
-                                id,
-                            )?
-                            .context("action event")?;
-                        let now = l.call(
-                            class,
-                            &method("java/lang/System", "currentTimeMillis", "()J"),
-                            false,
-                        )?;
+                        locals.push(PAYLOAD);
+                        c.extend([LocalGet(4), I32Const(3), I32Eq, If(EMPTY)]);
+                        let command = invoke!(BUTTON, "getActionCommand", "()Ljava/lang/String;");
+                        super::action_event::create(l, class, &mut c, 0, 5, 6, [LocalGet(0), command])?;
                         c.extend([
-                            LocalGet(4),
-                            I32Const(3),
-                            I32Eq,
-                            If(EMPTY),
-                            l.new_object(id),
-                            LocalTee(5),
-                            LocalGet(0),
-                            I32Const(1001),
-                            LocalGet(0),
-                            invoke!(BUTTON, "getActionCommand", "()Ljava/lang/String;"),
-                            Call(now),
-                            I32Const(0),
-                            Call(init),
                             LocalGet(0),
                             LocalGet(5),
                             invoke!(BUTTON, "fireActionPerformed", ACTION_DESC),

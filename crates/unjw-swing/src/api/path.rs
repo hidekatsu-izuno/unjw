@@ -101,7 +101,7 @@ pub(super) fn model(f: &mut Definition, access: u16) {
     if access & NATIVE == 0 {
         return;
     }
-    f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
+    f.declare_field(PROTECTED, "listenerList", component_events::LISTENER_TYPE);
     for (key, desc) in [
         (
             "getTreeModelListeners",

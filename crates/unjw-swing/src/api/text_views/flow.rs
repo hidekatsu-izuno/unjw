@@ -57,6 +57,16 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
             }
         }
         PARAGRAPH => {
+            f.declare_method(a, "changedUpdate", v::UPDATE);
+            f.declare_method(PRIVATE | NATIVE, "findEdgeSpan", geometry::EDGE);
+            f.declare_method(
+                p,
+                "calculateMinorAxisRequirements",
+                text_table::REQUIREMENTS,
+            );
+            f.declare_method(p, "getNextNorthSouthVisualPositionFrom", v::VISUAL);
+            f.declare_method(p, "getClosestPositionTo", geometry::CLOSEST);
+            f.declare_method(p, "flipEastAndWestAtEnds", geometry::FLIP);
             for (k, d) in [
                 ("createRow", v::PARENT),
                 ("getLayoutView", v::CHILD),

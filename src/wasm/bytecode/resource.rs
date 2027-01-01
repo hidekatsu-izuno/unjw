@@ -1479,6 +1479,8 @@ struct PlatformResource {
 }
 
 enum PlatformSource {
+    #[cfg(feature = "swing")]
+    Asset(&'static str, &'static [u8]),
     Class(PlatformType, Option<Result<Vec<u8>>>),
     Descriptor(&'static ModuleDescriptor),
 }
@@ -1493,6 +1495,8 @@ fn prepare_classes<'a>(sources: impl Iterator<Item = &'a mut PlatformSource>) {
     let mut classes: Vec<_> = sources
         .filter_map(|source| match source {
             PlatformSource::Class(class, bytes) => Some((class, bytes)),
+            #[cfg(feature = "swing")]
+            PlatformSource::Asset(..) => None,
             PlatformSource::Descriptor(_) => None,
         })
         .collect();
@@ -1529,6 +1533,15 @@ impl PlatformResource {
                 let bytes = prepared
                     .unwrap_or_else(|| write_platform_class(class.declaration(), release))?;
                 Ok((address, bytes, class.module, name))
+            }
+            #[cfg(feature = "swing")]
+            PlatformSource::Asset(name, bytes) => {
+                let address = if let Some(module) = self.module {
+                    format!("jrt:/{}/{name}", module.name)
+                } else {
+                    format!("jar:unjw:/runtime!/{name}")
+                };
+                Ok((address, bytes.to_vec(), "java.desktop", name))
             }
             PlatformSource::Descriptor(descriptor) => Ok((
                 format!("jrt:/{}/module-info.class", descriptor.name),
@@ -1727,6 +1740,20 @@ impl Table {
                         loader,
                         application,
                         source: PlatformSource::Class(class, None),
+                    });
+                }
+            }
+        }
+        #[cfg(feature = "swing")]
+        {
+            let module = platform::module_named(release, "java.desktop");
+            if module.is_none_or(|m| modules.contains_key(&linker.classes.module_id(m.name))) {
+                for &(name, bytes) in unjw_swing::assets::FILES {
+                    resources.entry(name.encode_utf16().collect()).or_default().1.push(PlatformResource {
+                        module,
+                        loader: module.map_or(0, |m| m.loader),
+                        application: false,
+                        source: PlatformSource::Asset(name, bytes),
                     });
                 }
             }
@@ -1950,10 +1977,12 @@ impl Table {
                     modules.get_mut(&id).expect("resolved module").push(row);
                 }
                 let loader = resource.loader;
+                // Only class and module declarations can be rebuilt from a platform key.
+                let declaration = matches!(resource.source, PlatformSource::Class(..) | PlatformSource::Descriptor(_));
                 let (address, bytes, module, name) = resource.read(release)?;
                 matches.push(data.append(
                     &mut linker.resources,
-                    Some((release, module, name)),
+                    declaration.then_some((release, module, name)),
                     ResourceBody::Data(bytes),
                     1,
                     address,

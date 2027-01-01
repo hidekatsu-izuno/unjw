@@ -142,6 +142,35 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 invoke!(EVENT, "getPropertyName", "()Ljava/lang/String;"),
                 LocalSet(2),
             ]);
+            locals.push(PAYLOAD);
+            for (i, key) in ["text", "font", "foreground", "graphicsConfiguration"]
+                .into_iter()
+                .enumerate()
+            {
+                c.extend([literal!(key), LocalGet(2), RefEq]);
+                if i != 0 {
+                    c.push(I32Or);
+                }
+            }
+            c.extend([
+                If(EMPTY),
+                LocalGet(1),
+                invoke!(EVENT, "getSource", "()Ljava/lang/Object;"),
+                LocalTee(3),
+                LocalGet(3),
+                invoke!("javax/swing/JLabel", "getText", "()Ljava/lang/String;"),
+                Call(l.call(
+                    class,
+                    &method(
+                        unjw_swing::api::basic_html::HTML,
+                        "updateRenderer",
+                        "(Ljavax/swing/JComponent;Ljava/lang/String;)V",
+                    ),
+                    false,
+                )?),
+                Return,
+                End,
+            ]);
             for key in ["labelFor", "displayedMnemonic"] {
                 c.extend([literal!(key), LocalGet(2), RefEq]);
             }

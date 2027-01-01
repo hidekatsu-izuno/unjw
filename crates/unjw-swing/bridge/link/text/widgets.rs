@@ -81,6 +81,81 @@ pub(super) fn bind<R: Read + Seek>(
         return super::field_input::bind(l, class, m, c);
     }
     match key {
+        "paramString" => {
+            let parent = if name == PASSWORD {
+                INPUT
+            } else {
+                TEXT_COMPONENT
+            };
+            let concat = invoke!(STRING, "concat", "(Ljava/lang/String;)Ljava/lang/String;");
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(class, &method(parent, key, &m.descriptor), false)?
+                        .0,
+                ),
+            ]);
+            let props: &[(&str, &str, &str)] = match name {
+                PASSWORD => &[("echoChar", "echo", "C")],
+                INPUT => &[
+                    ("columns", "Columns", "I"),
+                    ("columnWidth", "columnWidth", "I"),
+                    ("command", "command", "Ljava/lang/String;"),
+                    ("horizontalAlignment", "alignment", "I"),
+                ],
+                _ => &[
+                    ("columns", "Columns", "I"),
+                    ("columWidth", "columnWidth", "I"),
+                    ("rows", "Rows", "I"),
+                    ("rowHeight", "rowHeight", "I"),
+                    ("word", "WrapStyleWord", "Z"),
+                    ("wrap", "LineWrap", "Z"),
+                ],
+            };
+            for &(label, prop, ty) in props {
+                c.extend([literal(l, &format!(",{label}=")), concat.clone()]);
+                field(class, read_slot(l, class, m, name, prop, ty)?, 0, &mut c);
+                match prop {
+                    "alignment" => {
+                        locals.push(ValType::I32);
+                        c.extend([LocalSet(2), literal(l, "")]);
+                        for (value, word) in [
+                            (2, "LEFT"),
+                            (0, "CENTER"),
+                            (4, "RIGHT"),
+                            (10, "LEADING"),
+                            (11, "TRAILING"),
+                        ] {
+                            c.extend([
+                                literal(l, word),
+                                LocalGet(2),
+                                I32Const(value),
+                                I32Ne,
+                                TypedSelect(PAYLOAD),
+                            ]);
+                        }
+                    }
+                    "command" => {
+                        locals.push(PAYLOAD);
+                        c.extend([
+                            LocalTee(1),
+                            RefIsNull,
+                            If(BlockType::Result(PAYLOAD)),
+                            literal(l, ""),
+                            Else,
+                            LocalGet(1),
+                            End,
+                        ]);
+                    }
+                    _ => c.push(Call(l.call(
+                        class,
+                        &method(STRING, "valueOf", &format!("({ty})Ljava/lang/String;")),
+                        false,
+                    )?)),
+                }
+                c.push(concat.clone());
+            }
+        }
         "<init>" if name == TEXT_COMPONENT => {
             let parent = "javax/swing/JComponent";
             let id = l.classes.load(parent)?;
@@ -106,6 +181,12 @@ pub(super) fn bind<R: Read + Seek>(
                     )?
                     .0,
                 ),
+                // Install both map wrappers so typed events can reach the
+                // default editor action before the first explicit UI update.
+                LocalGet(0),
+                LocalGet(0),
+                invoke!(TEXT_COMPONENT, "getKeymap", "()Ljavax/swing/text/Keymap;"),
+                invoke!(TEXT_COMPONENT, "setKeymap", "(Ljavax/swing/text/Keymap;)V"),
             ]);
         }
         "<init>" => {
@@ -325,6 +406,14 @@ pub(super) fn bind<R: Read + Seek>(
                     c.extend([I32Eqz, I32Eqz]);
                 }
             } else {
+                if name == PASSWORD {
+                    c.extend([
+                        LocalGet(0),
+                        cast(class),
+                        I32Const(1),
+                        store(class, slot(l, class, m, PASSWORD, "echoSet", "Z")?),
+                    ]);
+                }
                 if name == INPUT {
                     c.extend([
                         I32Const(1),
@@ -447,6 +536,14 @@ pub(super) fn bind<R: Read + Seek>(
                         unjw_swing::api::caret::DOC_CHANGE
                     ),
                     LocalGet(0),
+                    LocalGet(next),
+                    LocalGet(1),
+                    invoke!(
+                        TEXT_COMPONENT,
+                        "imeDocumentChanged",
+                        unjw_swing::api::text_ime::DOC_CHANGE
+                    ),
+                    LocalGet(0),
                     literal(l, "document"),
                     LocalGet(next),
                     LocalGet(1),
@@ -455,6 +552,31 @@ pub(super) fn bind<R: Read + Seek>(
                         "firePropertyChange",
                         "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V"
                     ),
+                ]);
+                use unjw_swing::api::{accessible::ACCESS_TEXT, component::COMPONENT};
+                locals.push(PAYLOAD);
+                let jc = l.classes.load(COMPONENT)?;
+                field(
+                    jc,
+                    read_slot(
+                        l,
+                        class,
+                        m,
+                        COMPONENT,
+                        "accessibleContext",
+                        "Ljavax/accessibility/AccessibleContext;",
+                    )?,
+                    0,
+                    &mut c,
+                );
+                c.extend([
+                    LocalTee(next + 1),
+                    RefTestNonNull(HeapType::Concrete(l.classes.load(ACCESS_TEXT)?)),
+                    If(EMPTY),
+                    LocalGet(next + 1),
+                    LocalGet(1),
+                    invoke!(ACCESS_TEXT, "trackDocument", SET_DOC),
+                    End,
                 ]);
             }
         }

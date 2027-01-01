@@ -14,6 +14,7 @@ pub(super) fn edited<R: Read + Seek>(
     locals: &mut Vec<ValType>,
     c: &mut Vec<Op>,
 ) -> Result<u32> {
+    let hook = m.name == "updatePlainLines";
     let root = tmp + locals.len() as u32;
     let new_bounds = root + 1;
     let new_children = root + 2;
@@ -92,20 +93,8 @@ pub(super) fn edited<R: Read + Seek>(
     };
     // Initialize the old line map on the first observed edit, even when the
     // listener did not query the document before registering.
-    field(class, slot(l, class, m, BASE_DOC, "listeners", OBJ)?, 0, c);
-    field(
-        class,
-        slot(l, class, m, BASE_DOC, "undoListeners", OBJ)?,
-        0,
-        c,
-    );
+    listeners::count(l, class, m, false, c)?;
     c.extend([
-        RefIsNull,
-        LocalSet(cursor),
-        RefIsNull,
-        LocalGet(cursor),
-        I32And,
-        I32Eqz,
         If(EMPTY),
         LocalGet(0),
         Call(
@@ -133,12 +122,19 @@ pub(super) fn edited<R: Read + Seek>(
     field(branch, children, root, c);
     c.extend([
         cast(objects),
-        LocalGet(1),
-        if insert {
+        LocalGet(if hook { 5 } else { 1 }),
+        if hook {
+            LocalGet(2)
+        } else if insert {
             LocalGet(tmp + 1)
         } else {
             I32Const(0)
         },
+    ]);
+    if hook {
+        c.extend([LocalGet(4), I32Mul]);
+    }
+    c.extend([
         Call(l.import(Import::SwingLines)),
         LocalSet(added),
         LocalSet(removed),
@@ -163,14 +159,10 @@ pub(super) fn edited<R: Read + Seek>(
         slot(l, class, m, LINE_CHANGE, "removed", ELEMENT_ARRAY)?,
         l.new_array(array),
     );
-    c.extend([
-        End,
-        End,
-        LocalGet(0),
-        cast(class),
-        LocalGet(tmp),
-        store(class, units),
-    ]);
+    c.extend([End, End]);
+    if !hook {
+        c.extend([LocalGet(0), cast(class), LocalGet(tmp), store(class, units)]);
+    }
     c.extend([
         LocalGet(root),
         RefIsNull,
@@ -187,6 +179,67 @@ pub(super) fn edited<R: Read + Seek>(
         LocalGet(added),
         If(EMPTY),
     ]);
+    if hook {
+        // Removal happens before the content positions have moved. Use the
+        // original end offset for the merged leaf and let Content adjust it.
+        let factory = l
+            .virtual_call(
+                class,
+                &method(
+                    BASE_DOC,
+                    "createLeafElement",
+                    unjw_swing::api::element_buffer::MAKE_LEAF,
+                ),
+                false,
+            )?
+            .0;
+        c.extend([
+            I32Const(0),
+            LocalSet(cursor),
+            Block(EMPTY),
+            Loop(EMPTY),
+            LocalGet(cursor),
+            LocalGet(added),
+            I32GeU,
+            BrIf(1),
+            LocalGet(new_children),
+            cast(objects),
+            LocalGet(index),
+            LocalGet(cursor),
+            I32Add,
+            LocalGet(0),
+            LocalGet(root),
+            RefNull(NULL_REF),
+        ]);
+        for delta in [0, 1] {
+            c.extend([
+                LocalGet(new_bounds),
+                cast(ints),
+                LocalGet(index),
+                LocalGet(cursor),
+                I32Add,
+                I32Const(delta),
+                I32Add,
+                ArrayGet(ints),
+            ]);
+        }
+        c.extend([
+            LocalGet(2),
+            I32Eqz,
+            LocalGet(4),
+            I32Mul,
+            I32Add,
+            Call(factory),
+            ArraySet(objects),
+            LocalGet(cursor),
+            I32Const(1),
+            I32Add,
+            LocalSet(cursor),
+            Br(0),
+            End,
+            End,
+        ]);
+    }
     collect(
         c,
         added,

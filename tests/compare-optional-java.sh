@@ -9,14 +9,6 @@ cleanup() {
 }
 trap cleanup EXIT
 cli=target/debug/unjw
-make_app() {
-    local name=$1 lib=$2
-    cp "target/java/unjw-$lib.jar" "$work/"
-    shift 2
-    javac --release 11 -cp "$work/unjw-$lib.jar" -d "$work/$name" "tests/fixtures/$name.java" "$@"
-    printf 'Main-Class: %s\nClass-Path: unjw-%s.jar\n\n' "$name" "$lib" >"$work/manifest"
-    jar cfm "$work/$name.jar" "$work/manifest" -C "$work/$name" .
-}
 client() {
     : > "$work/port"
     "$@" >"$work/port" &
@@ -54,14 +46,15 @@ if [[ ${1:-swing} == remote-rmi || ${1:-swing} == all || ${1:-swing} == remote-r
     tls=tls client "$cli" run "$work/server.wasm" -- tls
 fi
 if [[ ${1:-all} != remote-rmi ]]; then
-    bash java/build.sh swing swing-models
-    swing=target/java/unjw-swing.jar
+    bash tests/compile-swing-reference.sh "$work"
+    swing="$work/reference.jar"
+    jar cf "$swing" -C "$work/models" .
+    mkdir "$work/subset"
+    bash tests/compile-swing-reference.sh "$work/subset" models
     javac -d "$work/laf" tests/fixtures/{OptionalSwingDependencies,OptionalSwingLaf,OptionalSwingListeners,OptionalSwingDialogs,OptionalSwingKeys,OptionalSwingRegressions}.java
     jdeps -verbose:class -filter:none "$swing" | java -cp "$work/laf" OptionalSwingDependencies "$swing"
-    javac --patch-module java.desktop="$swing:tests/fixtures/swing-host" \
-        -d "$work/host" tests/fixtures/swing-host/SwingHost.java
     host=(--patch-module java.desktop="$swing:$work/host" -cp "$work/laf" javax.swing.SwingHost)
-    java -Djava.awt.headless=true --patch-module java.desktop=target/java/unjw-swing-models.jar \
+    java -Djava.awt.headless=true --patch-module "java.desktop=$work/subset/models" \
         -cp "$work/laf" OptionalSwingListeners
     java -Djava.awt.headless=true "${host[@]}" OptionalSwingListeners
     java -Djava.awt.headless=true "${host[@]}" OptionalSwingLaf "$swing"
@@ -74,10 +67,10 @@ if [[ ${1:-all} != remote-rmi ]]; then
         timeout 90s xvfb-run -a java -Djava.awt.headless=false "${host[@]}" OptionalSwingDialogs
         timeout 90s xvfb-run -a java -Djava.awt.headless=false "${host[@]}" OptionalSwingKeys
     fi
-    make_app OptionalSwing swing-models
-    java -jar "$work/OptionalSwing.jar" >"$work/reference"
+    javac --release 11 -d "$work/app" tests/fixtures/OptionalSwing.java
+    jar cfe "$work/OptionalSwing.jar" OptionalSwing -C "$work/app" .
+    java --patch-module "java.desktop=$work/subset/models" -jar "$work/OptionalSwing.jar" >"$work/reference"
     "$cli" wasm --java-version 25 "$work/OptionalSwing.jar" -o "$work/swing.wasm"
-    mv "$work/unjw-swing-models.jar" "$work/unused.jar"
     "$cli" run "$work/swing.wasm" >"$work/guest"
     diff -u "$work/reference" "$work/guest"
     echo 'PASS Swing models'

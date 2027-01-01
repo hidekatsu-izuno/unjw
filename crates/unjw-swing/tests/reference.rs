@@ -34,13 +34,13 @@ fn reference(main: &str, work: &Path) -> String {
 fn compare_models() {
     let work = std::env::temp_dir().join(format!("unjw-swing-models-{}", std::process::id()));
     std::fs::create_dir(&work).unwrap();
-    let java = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../java");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert!(
-        Command::new("javac")
-            .current_dir(java)
-            .args(["--release", "8", "-Xlint:-options", "-d"])
-            .arg(work.join("models"))
-            .arg("@swing/swing-models.list")
+        Command::new("bash")
+            .current_dir(root)
+            .arg("tests/compile-swing-reference.sh")
+            .arg(&work)
+            .arg("models")
             .status()
             .unwrap()
             .success()

@@ -1,4 +1,5 @@
 use super::*;
+mod paint;
 use unjw_swing::api::{
     component::LABEL,
     laf::MANAGER,
@@ -12,6 +13,10 @@ const ICON_SET: &str = "(Ljavax/swing/Icon;)V";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let k = m.name.as_str();
     let owner = m.class.as_str();
+    if owner == LABEL_RENDERER && unjw_swing::api::tree_widget::renderer::paint::handles(k) {
+        return paint::bind(l, class, m);
+    }
+
     let mut locals = vec![];
     let mut c = vec![];
     nonnull(0, l, &mut c);
@@ -120,11 +125,48 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             c.extend([
                 LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(LABEL_RENDERER, "updatePaintDefaults", "()V"),
+                        false,
+                    )?
+                    .0,
+                ),
+                LocalGet(0),
                 lit!("Tree.cellRenderer"),
                 call!(AWT, "setName", "(Ljava/lang/String;)V"),
             ]);
         }
         "getTreeCellRendererComponent" => {
+            locals.extend([PAYLOAD, INT]);
+            let location = unjw_swing::api::table_component::TREE;
+            c.extend([
+                Block(EMPTY),
+                LocalGet(1),
+                call!(
+                    TREE,
+                    "getDropLocation",
+                    "()Ljavax/swing/JTree$DropLocation;"
+                ),
+                LocalTee(8),
+                RefIsNull,
+                BrIf(0),
+                LocalGet(8),
+                call!(location, "getChildIndex", "()I"),
+                I32Const(-1),
+                I32Ne,
+                BrIf(0),
+                LocalGet(1),
+                LocalGet(8),
+                call!(location, "getPath", GET_PATH),
+                call!(TREE, "getRowForPath", ROW),
+                LocalGet(6),
+                I32Eq,
+                LocalSet(9),
+                End,
+            ]);
+            put!("isDropCell", "Z", LocalGet(9));
             for i in 0..=7 {
                 c.push(LocalGet(i));
             }
@@ -150,6 +192,20 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
         }
         "configureCell" => {
+            locals.push(PAYLOAD);
+            get!("isDropCell", "Z");
+            c.push(If(EMPTY));
+            lookup!("Tree.dropCellForeground", COLOR);
+            c.extend([
+                LocalTee(2),
+                RefIsNull,
+                If(EMPTY),
+                LocalGet(0),
+                call!(LABEL_RENDERER, "getTextSelectionColor", COLOR_GET),
+                LocalSet(2),
+                End,
+                End,
+            ]);
             c.extend([
                 LocalGet(0),
                 LocalGet(2),
@@ -165,6 +221,25 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 LocalGet(3),
                 call!(LABEL, "setIcon", ICON_SET),
                 Else,
+                Call(l.call(
+                    class,
+                    &method(MANAGER, "getLookAndFeel", unjw_swing::api::laf::GET_LAF),
+                    false,
+                )?),
+                LocalGet(1),
+                LocalGet(3),
+                call!(
+                    unjw_swing::api::laf::LAF,
+                    "getDisabledIcon",
+                    unjw_swing::api::laf::DISABLED_ICON
+                ),
+                LocalTee(5),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(5),
+                LocalSet(3),
+                End,
                 LocalGet(0),
                 LocalGet(3),
                 call!(LABEL, "setDisabledIcon", ICON_SET),

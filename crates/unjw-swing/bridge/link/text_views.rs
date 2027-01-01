@@ -133,6 +133,24 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if k != "createUI" {
         nonnull(0, l, &mut c);
     }
+    if (matches!(n, tv::delegates::AREA | tv::delegates::PASSWORD) || tv::themes::binding(n))
+        && matches!(
+            k,
+            "installDefaults" | "uninstallDefaults" | "getMinimumSize" | "getPreferredSize"
+        )
+    {
+        return theme_defaults::bind(l, class, m, c);
+    }
+    if matches!(
+        n,
+        tv::delegates::EDITOR | tv::delegates::RICH | tv::themes::RICH
+    ) && matches!(k, "installUI" | "uninstallUI" | "propertyChange")
+    {
+        return editor_display::bind(l, class, m, c);
+    }
+    if tv::themes::binding(n) {
+        return themes::bind(l, class, m, c);
+    }
     if n == tv::updates::HANDLER
         || matches!(n, tv::delegates::AREA | tv::flow::BASIC_UI)
             && matches!(
@@ -209,6 +227,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             make!(tv::LABEL);
         }
+        (tv::GLYPH | tv::PAINTER, "getNextVisualPositionFrom") => {
+            return glyph_navigation::bind(l, class, m, c);
+        }
+        (
+            tv::GLYPH,
+            "clone" | "getMinimumSpan" | "breakView" | "getBreakWeight" | "getBreakSpot",
+        ) => return glyph_breaks::bind(l, class, m, c),
         (tv::PAINTER | tv::PLAIN, _) => return painter::bind(l, class, m, c),
         (_, "<init>") => {
             let parent = match n {
@@ -290,6 +315,28 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             | "getPartialSize"
             | "findOffsetToCharactersInString",
         ) => return paragraph::bind(l, class, m, c),
+        (
+            tv::COMPOSITE,
+            "getNextVisualPositionFrom"
+            | "getNextEastWestVisualPositionFrom"
+            | "getNextNorthSouthVisualPositionFrom",
+        )
+        | (tv::BOX_VIEW | tv::COMPOSITE, "flipEastAndWestAtEnds") => {
+            return composite_navigation::bind(l, class, m, c);
+        }
+        (tv::COMPOSITE, "modelToView" | "viewToModel") => {
+            return composite_coordinates::bind(l, class, m, c);
+        }
+        (
+            tv::PARAGRAPH,
+            "getClosestPositionTo"
+            | "getNextNorthSouthVisualPositionFrom"
+            | "flipEastAndWestAtEnds",
+        ) => return paragraph_navigation::bind(l, class, m, c),
+        (tv::BOX_VIEW, "forwardUpdate")
+        | (tv::PARAGRAPH, "findEdgeSpan" | "calculateMinorAxisRequirements" | "changedUpdate") => {
+            return paragraph_measure::bind(l, class, m, c);
+        }
         (tv::BOX_VIEW | tv::COMPOSITE | tv::PARAGRAPH | tv::FLOW, _) => {
             return boxes::bind(l, class, m, c);
         }
@@ -524,14 +571,23 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
 mod async_box;
 mod box_layout;
 mod boxes;
+mod composite_coordinates;
+mod composite_navigation;
 mod delegates;
+mod editor_display;
 mod embedded;
 mod flow;
 mod geometry;
 mod glyph;
+mod glyph_breaks;
+mod glyph_navigation;
 mod painter;
 mod paragraph;
+mod paragraph_measure;
+mod paragraph_navigation;
 mod plain;
+mod theme_defaults;
+mod themes;
 mod updates;
 mod wrapped;
 mod zone;

@@ -1088,6 +1088,14 @@ OpenJDK 8u514・11.0.33.1・17.0.21.1・21.0.2・25.0.2 で次の二つの現象
 
 2 の再現には上記クラスを `javac --release 8` でコンパイルし、引数 `diagnostic png bmp gif wbmp jpeg tiff` を指定する。Java 8 は末尾の `tiff` を省く。unjw では原点と格納位置を補正して画素を維持し、[比較テスト](../tests/compare-image-readers.sh) の `--rendered` では、表示領域を原点ゼロにコピーした画像を参照に使う。
 
+## GIF の局所色表の並び順が再保存で失われる
+
+[再現コード](../tests/fixtures/ImageGifSortProbe.java) では、全体色表を白黒、局所色表を赤と青にした 1×1 の GIF を読み、両方のメタデータを指定して保存する。[GIF89a 第18節・第20節](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) では、並び順を表すビットは全体色表が `0x08`、局所色表が `0x20` である。
+
+OpenJDK 8・11・17・21・25 は局所色表の `sortFlag=TRUE` を画像記述子の予約ビット `0x08` に書く。同じリーダーで読み直すと `FALSE` になる。全体色表のフラグと赤の画素は変わらない。入力の予約ビットだけを立てた場合は並び順の指定として扱われない。
+
+unjw は元の局所色表を出力するときだけ `0x20` を引き継ぎ、予約ビットをゼロにする。比較は `tests/compare-image-readers.sh --gif-sort` で行う。
+
 ## GIF のインターレース読み込み
 
 [再現コード](../tests/fixtures/OpenJdkImageIssues.java) はメモリ上で GIF を書き出して読み直す。

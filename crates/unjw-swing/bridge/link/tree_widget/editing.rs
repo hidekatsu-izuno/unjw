@@ -61,6 +61,28 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             Call(l.string_literal(&$s.encode_utf16().collect::<Vec<_>>()).1)
         };
     }
+    macro_rules! publish_editor {
+        ($id:expr,$component:expr,$path:expr,$row:expr) => {{
+            use unjw_swing::api::tree_ui;
+            let basic = l.classes.load(tree_ui::BASIC)?;
+            locals.push(PAYLOAD);
+            c.extend([LocalGet(0), tree!("getUI", tree_ui::GET_UI), LocalTee($id)]);
+            l.type_test(basic, &mut c);
+            c.extend([
+                If(EMPTY),
+                LocalGet($id),
+                $component,
+                $path,
+                $row,
+                call!(
+                    tree_ui::BASIC,
+                    "$tree$editorChanged",
+                    tree_ui::editor::CHANGED
+                ),
+                End,
+            ]);
+        }};
+    }
     macro_rules! complete {
         () => {
             c.extend([
@@ -256,6 +278,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 Drop,
             ]);
             put!("editingPath", PATH_TYPE, LocalGet(2));
+            publish_editor!(5, LocalGet(3), LocalGet(2), LocalGet(4));
             c.extend([
                 LocalGet(3),
                 LocalGet(0),
@@ -285,6 +308,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
             put!("editingComponent", COMP, RefNull(NULL_REF));
             put!("editingPath", PATH_TYPE, RefNull(NULL_REF));
+            publish_editor!(6, RefNull(NULL_REF), RefNull(NULL_REF), I32Const(-1));
             c.extend([
                 LocalGet(2),
                 I32Const(Finish::Cancel as i32),

@@ -1,4 +1,5 @@
 use super::*;
+pub mod paint;
 pub const LABEL_RENDERER: &str = "javax/swing/tree/DefaultTreeCellRenderer";
 pub const RENDERER_API: &str = "javax/swing/tree/TreeCellRenderer";
 pub const RENDERER_TYPE: &str = "Ljavax/swing/tree/TreeCellRenderer;";
@@ -64,6 +65,7 @@ pub(super) fn tree(f: &mut Definition) {
     f.declare_method(PUBLIC | NATIVE, "setCellRenderer", SET_RENDERER);
 }
 pub(super) fn label(f: &mut Definition) {
+    paint::declare(f);
     let a = PUBLIC | NATIVE;
     f.super_class = Some(component::LABEL.into());
     f.interfaces.push(RENDERER_API.into());

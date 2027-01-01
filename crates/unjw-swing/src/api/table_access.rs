@@ -214,6 +214,10 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
             f.declare_method(a, k, table::CHANGED);
         }
     }
+    table_methods(f);
+}
+pub(super) fn table_methods(f: &mut Definition) {
+    let a = PUBLIC | NATIVE;
     for (k, d) in [
         ("getAccessibleCaption", GET_ACCESS),
         (

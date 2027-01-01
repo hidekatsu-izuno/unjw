@@ -33,6 +33,33 @@ pub struct AccessibleTable {
     pub columns: usize,
 }
 impl AccessibleTable {
+    /// Place an element in the first available slot of a row, skipping cells
+    /// continued from an earlier row. Both parser nodes and live elements use
+    /// the same sparse representation, even for very wide COLSPAN values.
+    pub fn place(
+        &mut self,
+        node: usize,
+        row: usize,
+        mut col: usize,
+        height: usize,
+        width: usize,
+        header: bool,
+    ) -> Option<usize> {
+        while let Some(previous) = self.at(row, col) {
+            col = previous.columns.end;
+        }
+        let right = col.checked_add(width.max(1))?;
+        let bottom = row.checked_add(height.max(1))?;
+        self.cells.push(AccessibleCell {
+            node,
+            rows: row..bottom,
+            columns: col..right,
+            header,
+        });
+        self.columns = self.columns.max(right);
+        Some(right)
+    }
+
     pub fn at(&self, row: usize, col: usize) -> Option<&AccessibleCell> {
         self.cells
             .iter()
@@ -105,19 +132,14 @@ impl<'a> AccessibleHTML<'a> {
                 Node::Start(t, a) if matches!(t.0.as_str(), "td" | "th") => {
                     table.rows = table.rows.max(1);
                     let row = table.rows - 1;
-                    while let Some(previous) = table.at(row, col) {
-                        col = previous.columns.end
-                    }
-                    let right = col.checked_add(span(a, "colspan"))?;
-                    let bottom = row.checked_add(span(a, "rowspan"))?;
-                    table.cells.push(AccessibleCell {
-                        node: i,
-                        rows: row..bottom,
-                        columns: col..right,
-                        header: t.0 == "th",
-                    });
-                    table.columns = table.columns.max(right);
-                    col = right
+                    col = table.place(
+                        i,
+                        row,
+                        col,
+                        span(a, "rowspan"),
+                        span(a, "colspan"),
+                        t.0 == "th",
+                    )?;
                 }
                 _ => {}
             }

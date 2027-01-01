@@ -99,6 +99,7 @@ pub(in super::super) fn bind<R: Read + Seek>(
                 ]);
             }
             locals.push(PAYLOAD);
+            super::super::listeners::initialize(l, class, m, tmp, &mut c)?;
             let map = l.allocate(class, "java/util/Hashtable")?;
             let init = l
                 .construct(
@@ -158,6 +159,7 @@ pub(in super::super) fn bind<R: Read + Seek>(
                     store(class, slot(l, class, m, BASE_DOC, "units", "[C")?),
                 ]);
             }
+            super::super::plain::initialize(l, class, &mut c)?;
         }
         "getContent" => {
             c.extend([

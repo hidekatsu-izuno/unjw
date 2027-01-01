@@ -1,9 +1,17 @@
 //! Bind BasicTreeUI's renderer and layout hooks to the tree's live model.
+mod actions;
+mod appearance;
 mod clipboard;
+mod editor;
 mod keys;
+mod layout;
+mod legs;
+mod listeners;
+mod metal;
 mod mouse;
 mod repost;
 mod search;
+mod state;
 use super::*;
 use unjw_swing::api::{
     component::{COMPONENT, ICON_TYPE},
@@ -29,6 +37,30 @@ const OBJ: &str = "()Ljava/lang/Object;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let owner = m.class.as_str();
     let k = m.name.as_str();
+    if owner == ui::metal::LISTENER || owner == ui::METAL && k != "createUI" {
+        return metal::bind(l, class, m);
+    }
+    if ui::actions::accepts(owner) {
+        return actions::bind(l, class, m);
+    }
+    if owner == ui::BASIC && ui::appearance::handles(k) {
+        return appearance::bind(l, class, m);
+    }
+    if ui::layout::handles(owner, k) {
+        return layout::bind(l, class, m);
+    }
+    if owner == ui::BASIC && ui::legs::handles(k) {
+        return legs::bind(l, class, m);
+    }
+    if ui::listeners::handles(owner, k) {
+        return listeners::bind(l, class, m);
+    }
+    if ui::editor::handles(owner, k) {
+        return editor::bind(l, class, m);
+    }
+    if ui::state::handles(owner, k) {
+        return state::bind(l, class, m);
+    }
     if ui::search::handles(owner, k) {
         return search::bind(l, class, m);
     }
@@ -148,48 +180,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     .0,
                 ),
             ]);
-            // SynthTreeUI defaults to root handles unless the application
-            // explicitly chose a value. BasicTreeUI only applies a set key.
-            locals.push(PAYLOAD);
-            get!("showsRootHandlesSet", "Z");
-            c.extend([I32Eqz, LocalGet(1)]);
-            let basic = l.classes.load(ui::BASIC)?;
-            l.type_test(basic, &mut c);
-            c.extend([
-                I32And,
-                If(EMPTY),
-                lit!("Tree.showsRootHandles"),
-                Call(l.call(
-                    class,
-                    &method(
-                        look::MANAGER,
-                        "get",
-                        "(Ljava/lang/Object;)Ljava/lang/Object;",
-                    ),
-                    false,
-                )?),
-                LocalTee(2),
-                RefIsNull,
-                If(EMPTY),
-                LocalGet(1),
-            ]);
-            let synth = l.classes.load(ui::SYNTH)?;
-            l.type_test(synth, &mut c);
-            c.extend([
-                If(EMPTY),
-                LocalGet(0),
-                I32Const(1),
-                call!(TREE, "setShowsRootHandles", "(Z)V"),
-                End,
-                Else,
-                LocalGet(0),
-                LocalGet(2),
-                call!("java/lang/Boolean", "booleanValue", "()Z"),
-                call!(TREE, "setShowsRootHandles", "(Z)V"),
-                End,
-            ]);
-            put!("showsRootHandlesSet", "Z", I32Const(0));
-            c.extend([End, End]);
+            c.push(End);
         }
         "updateUI" => {
             locals.push(PAYLOAD);
@@ -266,22 +257,26 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.extend([LocalGet(0), Call(ctor)]);
         }
         "installUI" => {
-            locals.push(PAYLOAD);
+            nonnull(1, l, &mut c);
             put!("tree", TREE_TYPE, LocalGet(1));
-            c.extend([LocalGet(0), call!(ui::BASIC, "installDefaults", "()V")]);
-            init!(cell::PANE, "()V", 2);
-            put!("rendererPane", ui::PANE_TYPE, LocalGet(2));
             c.extend([
-                LocalGet(1),
-                LocalGet(2),
-                call!(
-                    CONTAINER,
-                    "add",
-                    "(Ljava/awt/Component;)Ljava/awt/Component;"
+                LocalGet(0),
+                call!(ui::BASIC, "prepareForUIInstall", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "installDefaults", "()V"),
+                LocalGet(0),
+                Call(
+                    l.special_call(class, &method(ui::BASIC, "initLegs", "()V"), false)?
+                        .0,
                 ),
-                Drop,
+                LocalGet(0),
+                call!(ui::BASIC, "installKeyboardActions", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "installComponents", "()V"),
                 LocalGet(0),
                 call!(ui::BASIC, "installListeners", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "completeUIInstall", "()V"),
                 LocalGet(1),
                 I32Const(1),
                 Call(l.call(
@@ -289,14 +284,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     &method(ui::clipboard::HANDLER, "install", ui::clipboard::INSTALL),
                     false,
                 )?),
-                LocalGet(0),
-                call!(ui::BASIC, "installKeyboardActions", "()V"),
             ]);
         }
         "uninstallUI" => {
             c.extend([
                 LocalGet(0),
-                call!(ui::BASIC, "uninstallKeyboardActions", "()V"),
+                call!(ui::BASIC, "completeEditing", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "prepareForUIUninstall", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "uninstallDefaults", "()V"),
                 LocalGet(0),
                 call!(ui::BASIC, "uninstallListeners", "()V"),
                 LocalGet(1),
@@ -306,13 +303,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     &method(ui::clipboard::HANDLER, "install", ui::clipboard::INSTALL),
                     false,
                 )?),
+                LocalGet(0),
+                call!(ui::BASIC, "uninstallKeyboardActions", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "uninstallComponents", "()V"),
+                LocalGet(0),
+                call!(ui::BASIC, "completeUIUninstall", "()V"),
             ]);
-            c.extend([LocalGet(0), call!(ui::BASIC, "uninstallDefaults", "()V")]);
-            tree!();
-            get!("rendererPane", ui::PANE_TYPE);
-            c.push(call!(CONTAINER, "remove", "(Ljava/awt/Component;)V"));
-            put!("rendererPane", ui::PANE_TYPE, RefNull(NULL_REF));
-            put!("tree", TREE_TYPE, RefNull(NULL_REF));
         }
         "getLeftChildIndent" => get!("leftChildIndent", "I"),
         "getRightChildIndent" => get!("rightChildIndent", "I"),
@@ -330,16 +327,42 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 I32Add,
                 store(class, slot(l, class, m, owner, "totalChildIndent", "I")?),
             ]);
+            get!("treeState", ui::state::CACHE_TYPE);
+            c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
+            get!("treeState", ui::state::CACHE_TYPE);
+            c.extend([
+                call!(unjw_swing::api::tree_cache::CACHE, "invalidateSizes", "()V"),
+                End,
+            ]);
+            tree!();
+            c.extend([
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(0),
+                call!(ui::BASIC, "updateSize", "()V"),
+                End,
+            ]);
         }
         "getRowX" => {
+            c.extend([LocalGet(0), call!(ui::BASIC, "updateDepthOffset", "()V")]);
             get!("totalChildIndent", "I");
             c.push(LocalGet(2));
-            tree!();
-            c.extend([call!(TREE, "getShowsRootHandles", "()Z"), I32Add]);
-            tree!();
-            c.extend([call!(TREE, "isRootVisible", "()Z"), I32Eqz, I32Sub, I32Mul]);
+            get!("depthOffset", "I");
+            c.extend([I32Add, I32Mul]);
         }
         "installDefaults" => {
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(ui::BASIC, "installLineDefaults", "()V"),
+                        false,
+                    )?
+                    .0,
+                ),
+            ]);
             let synth = l.classes.load(ui::SYNTH)?;
             for (key, metal, nimbus) in [
                 ("setLeftChildIndent", 7, 12),
@@ -371,6 +394,44 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     false,
                 )?),
             ]);
+            locals.push(PAYLOAD);
+            c.push(LocalGet(0));
+            l.type_test(synth, &mut c);
+            c.extend([I32Eqz, If(EMPTY)]);
+            for name in ["rowHeight", "scrollsOnExpand", "showsRootHandles"] {
+                c.extend([
+                    lit!(&format!("Tree.{name}")),
+                    Call(l.call(
+                        class,
+                        &method(
+                            look::MANAGER,
+                            "get",
+                            "(Ljava/lang/Object;)Ljava/lang/Object;",
+                        ),
+                        false,
+                    )?),
+                    LocalTee(1),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                ]);
+                tree!();
+                c.extend([
+                    lit!(name),
+                    LocalGet(1),
+                    Call(l.call(
+                        class,
+                        &method(
+                            look::LAF,
+                            "installProperty",
+                            "(Ljavax/swing/JComponent;Ljava/lang/String;Ljava/lang/Object;)V",
+                        ),
+                        false,
+                    )?),
+                    End,
+                ]);
+            }
+            c.push(End);
             for (key, set) in [
                 ("Tree.expandedIcon", "setExpandedIcon"),
                 ("Tree.collapsedIcon", "setCollapsedIcon"),
@@ -481,6 +542,17 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         "getMinimumSize" => {
             locals.push(PAYLOAD);
+            c.extend([
+                LocalGet(0),
+                call!(ui::BASIC, "getPreferredMinSize", ui::appearance::READ_SIZE),
+                LocalTee(n),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(n),
+                Return,
+                End,
+            ]);
             init!(DIM, "(II)V", n, I32Const(0), I32Const(0));
             c.push(LocalGet(n));
         }
@@ -499,7 +571,56 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 "(Ljavax/swing/JComponent;Z)Ljava/awt/Dimension;"
             ),
         ]),
-        "paint" | "getPreferredSize" => {
+        "getPreferredSize" => {
+            locals.extend([PAYLOAD, PAYLOAD, PAYLOAD, INT, INT]);
+            get!("validCachedPreferredSize", "Z");
+            c.extend([
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(0),
+                call!(ui::BASIC, "updateCachedPreferredSize", "()V"),
+                End,
+                LocalGet(0),
+                call!(ui::BASIC, "getPreferredMinSize", ui::appearance::READ_SIZE),
+                LocalSet(3),
+            ]);
+            get!("preferredSize", ui::appearance::SIZE_TYPE);
+            c.push(LocalSet(4));
+            tree!();
+            c.extend([
+                RefIsNull,
+                LocalGet(4),
+                RefIsNull,
+                I32Or,
+                If(EMPTY),
+                LocalGet(3),
+                RefIsNull,
+                If(EMPTY),
+            ]);
+            init!(DIM, "(II)V", 3, I32Const(0), I32Const(0));
+            c.extend([End, LocalGet(3), Return, End]);
+            let dim = l.classes.load(DIM)?;
+            for (id, key) in [(6, "width"), (7, "height")] {
+                field(dim, read_slot(l, class, m, DIM, key, "I")?, 4, &mut c);
+                c.extend([
+                    LocalSet(id),
+                    LocalGet(3),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(id),
+                ]);
+                field(dim, read_slot(l, class, m, DIM, key, "I")?, 3, &mut c);
+                c.extend([
+                    Call(l.call(class, &method("java/lang/Math", "max", "(II)I"), false)?),
+                    LocalSet(id),
+                    End,
+                ]);
+            }
+            init!(DIM, "(II)V", 5, LocalGet(6), LocalGet(7));
+            c.push(LocalGet(5));
+        }
+        "paint" | "measureTree" => {
             locals.extend([PAYLOAD, INT, INT, PAYLOAD]);
             let ints = l.classes.load("[I")?;
             tree!();
@@ -509,6 +630,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(LocalGet(n + 3));
             }
             c.extend([Return, End, I32Const(4), l.new_array(ints), LocalSet(n)]);
+            if k == "paint" {
+                get!("drawingCache", ui::legs::CACHE);
+                c.push(call!("java/util/Hashtable", "clear", "()V"));
+            }
             for (i, name) in ["x", "y", "width", "height"].into_iter().enumerate() {
                 c.extend([
                     LocalGet(n),
@@ -548,8 +673,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 LocalSet(n + 1),
             ]);
             if k == "paint" {
+                c.extend([
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(ui::BASIC, "paintDropLine", ui::appearance::PAINT_DROP),
+                ]);
                 get!("rendererPane", ui::PANE_TYPE);
                 c.push(call!(CONTAINER, "removeAll", "()V"));
+                get!("drawingCache", ui::legs::CACHE);
+                c.push(call!("java/util/Hashtable", "clear", "()V"));
             } else {
                 init!(DIM, "(II)V", n + 3, LocalGet(n + 1), LocalGet(n + 2));
                 c.push(LocalGet(n + 3));
@@ -640,6 +772,22 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
             c.extend([
                 LocalGet(0),
+                LocalGet(1),
+                LocalGet(2),
+                LocalGet(9),
+                LocalGet(3),
+                LocalGet(4),
+                LocalGet(5),
+                LocalGet(6),
+                LocalGet(7),
+                LocalGet(8),
+                Call(
+                    l.special_call(class, &method(ui::BASIC, "paintLegs", ui::ROW_PAINT), false)?
+                        .0,
+                ),
+            ]);
+            c.extend([
+                LocalGet(0),
                 LocalGet(4),
                 LocalGet(5),
                 LocalGet(6),
@@ -715,10 +863,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 If(EMPTY),
                 Return,
                 End,
-                LocalGet(10),
+                LocalGet(0),
             ]);
             tree!();
-            c.push(LocalGet(1));
+            c.extend([LocalGet(1), LocalGet(10)]);
             rect!("x");
             tree!();
             c.extend([
@@ -744,11 +892,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 I32Add,
                 End,
                 I32Add,
-                LocalGet(10),
-                call!(ICON, "getIconWidth", "()I"),
-                I32Const(2),
-                I32DivS,
-                I32Sub,
             ]);
             rect!("y");
             rect!("height");
@@ -756,16 +899,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 I32Const(2),
                 I32DivS,
                 I32Add,
-                LocalGet(10),
-                call!(ICON, "getIconHeight", "()I"),
-                I32Const(2),
-                I32DivS,
-                I32Sub,
-                call!(
-                    ICON,
-                    "paintIcon",
-                    "(Ljava/awt/Component;Ljava/awt/Graphics;II)V"
-                ),
+                call!(ui::BASIC, "drawCentered", ui::appearance::CENTER),
             ]);
         }
         "paintRow" => {

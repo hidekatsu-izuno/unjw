@@ -449,7 +449,7 @@ pub(super) fn route<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef
     ];
     route_from_component(l, class, 0, 1, &mut c)?;
     c.push(End);
-    Ok(Body::new(vec![ValType::I32], c))
+    Ok(Body::new(vec![ValType::I32, PAYLOAD, PAYLOAD], c))
 }
 
 fn route_from_component<R: Read + Seek>(
@@ -459,7 +459,11 @@ fn route_from_component<R: Read + Seek>(
     id: u32,
     c: &mut Vec<W<'static>>,
 ) -> Result<()> {
-    use unjw_swing::api::action::STROKE;
+    use unjw_swing::api::{
+        action::STROKE,
+        root::{MENU, ROUTE_MENUS},
+    };
+    c.push(LocalTee(id + 1));
     macro_rules! event {
         ($key:expr,$desc:expr) => {
             Call(l.virtual_call(class, &method(EVENT, $key, $desc), false)?.0)
@@ -495,6 +499,7 @@ fn route_from_component<R: Read + Seek>(
             false,
         )?),
         End,
+        LocalTee(id + 2),
         RefFunc(l.call(
             class,
             &method(UTILITIES, "isSwingComponent", CHECK_COMPONENT),
@@ -517,6 +522,17 @@ fn route_from_component<R: Read + Seek>(
             .0,
         ),
         Call(l.import(Import::SwingRouteKey)),
+        If(BlockType::Result(ValType::I32)),
+        I32Const(1),
+        Else,
+        LocalGet(id + 1),
+        LocalGet(event),
+        LocalGet(id + 2),
+        LocalGet(id),
+        I32Const(401),
+        I32Eq,
+        Call(l.call(class, &method(MENU, "routeMenus", ROUTE_MENUS), false)?),
+        End,
     ]);
     Ok(())
 }
@@ -572,7 +588,7 @@ pub(super) fn dispatch<R: Read + Seek>(
             }
         }
         (COMPONENT, "routeComponentKey") => {
-            locals.push(ValType::I32);
+            locals.extend([ValType::I32, PAYLOAD, PAYLOAD]);
             c.push(LocalGet(0));
             route_from_component(l, class, 1, 2, &mut c)?;
         }

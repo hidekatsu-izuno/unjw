@@ -1,11 +1,15 @@
-# Swing models for unjw
+# Swing for unjw
 
 Enable `swing` to use the Rust API through `unjw::swing`. Default builds
 exclude this crate. The implementation is handwritten from the
-[local Swing tree](../../java/swing/src/main/java). Building it requires
+project’s former `java/swing/src/main/java` tree. Building it requires
 neither a JDK nor generated class files.
 
 ## Code layout
+
+* [resources/](resources/) holds the package assets and Rust lookup tables.
+  [assets.rs](src/assets.rs) maps the original icon, sound and text resource
+  names to their bytes for class loader lookups.
 
 * [src/](src/) contains the Rust implementations. [src/api/](src/api/)
   defines the Swing class hierarchy, members, constants and annotations.
@@ -143,7 +147,7 @@ Java applications can use the following operations without a Swing JAR.
   Custom string constructors and locale-specific numeric editing still
   need work.
 * `JTree` accepts an application model, builds the sample tree or loads children lazily from arrays, vectors and hash tables. Paths
-  map to visible rows as branches open and close. Applications can listen
+  Paths map to visible rows as branches open and close. Applications can listen
   for expansion events, supply a selection model and edit node values.
   The table and tree delegates use guest renderers and expose keyboard
   actions. Painting and input support is partial, including drag gestures.
@@ -171,6 +175,9 @@ Java applications can use the following operations without a Swing JAR.
   text range. Rebuilding the tree can replace unaffected elements. Direct
   text edits may leave the stored events out of date. HTML parsing, CSS,
   page loading and RTF round trips remain partially implemented.
+  In headless mode an asynchronous page load drains queued UI events
+  when installing its document and notifying page listeners. This lets
+  a caller wait for the page event before returning from main.
 * Text views support wrapping, table layout and asynchronous zone layout.
   The VM distinguishes arrays of Swing interfaces with identical storage
   layouts, including `Position[]` and `CaretListener[]`.
@@ -198,11 +205,11 @@ Java applications can use the following operations without a Swing JAR.
   layout. Window blitting, backing stores and wheel input remain unverified.
 * `JList` uses application models and renderers to compute cell bounds,
   wrap rows or columns, track selection across model changes and expose
-  accessible children. Painting the entire list and drag support remain open.
+  accessible children. Tests cover list painting and mouse selection.
 * `JComboBox` supports model replacement, selection and editing events,
   key selection and switching between Metal and Nimbus. The popup list tracks
   model and renderer replacement. Tests cover mouse release and uninstall.
-  Screen placement, dragging and autoscroll remain unverified.
+  Tests simulate dragging and autoscroll. Screen placement remains unverified.
 * `JToolBar` supports action buttons, component lookup, margins and rollover.
   Orientation changes update the default layout and rotate toolbar separators.
   Java applications still need floating windows, drag handling and custom
@@ -210,10 +217,9 @@ Java applications can use the following operations without a Swing JAR.
 * `JTabbedPane` supports insertion, removal, selection and per-tab properties.
   A tab with no tooltip suppresses the pane tooltip over that tab.
   Tests cover wrapped layouts and accessible page identity, names and
-  selection. Header painting, scroll buttons and accessible icons remain open.
+  selection. Tests also cover tab painting and scroll button creation.
 * `JSplitPane` lays out both panes and the divider, applies resize weights
-  and paints the Metal border. Divider dragging and one-touch controls
-  remain open.
+  and paints the Metal border. Tests exercise divider dragging and one-touch controls.
 * `TabSet` and `TabStop` support tab lookup, comparison and hashing.
 * `GroupLayout` calculates spring sizes, baselines and preferred gaps with
   the host's insets and layout style. The comparison covers both orientations.
@@ -334,8 +340,8 @@ Java applications can use the following operations without a Swing JAR.
   Basic, Metal and Synth bundles. Tests cover typed defaults, change listeners,
   lazy and active values, and input maps created from key and action pairs.
   Application settings take precedence over look and feel defaults. Removing
-  an override exposes the underlying value. Combined key enumeration and
-  application resource bundles remain open.
+  an override exposes the underlying value. Tests exercise combined key enumeration
+  and application resource bundles.
 * `MultiLookAndFeel` maps 43 UI IDs to 30 delegate classes. Applications
   can register auxiliary delegates for buttons, labels, panels, separators,
   spinners, progress bars, sliders, scroll bars, popup menus and tooltips. The protected delegate vector is live and `getUIs` returns
@@ -359,14 +365,18 @@ The compiler supplies declarations when the application has no definition of
 its own. Rust computes model transitions and remaps table cells. The Wasm
 adapter keeps object references in the guest heap and invokes Java listeners.
 Enable the feature both when converting an application and when running it.
-The bindings cover a subset of the Java APIs. Selecting a UI class does
-not paint the component. The complete Metal and Nimbus painters, Synth XML
-loading, windows, most widgets, accessibility and keyboard handling are
-still pending. The caret model covers operations outside the event dispatch
-thread. It clamps positions on access and does not yet track every
-intermediate change in an externally edited document. Button action events currently use the system clock and
-zero input modifiers. Applications requiring missing APIs still need the
-separate Java library.
+The declaration inventory covers all 995 public and protected types and
+13,084 members in the project reference, including internal packages.
+Behavioral coverage varies by class. Window peers, event timing, document
+identity across undo operations and pixel-level compatibility require
+separate checks.
+
+[Action context](../../tests/fixtures/SwingActionContext.java) exercises
+mouse modifiers and timestamps on the AWT dispatch thread.
+[Combo box reentry](../../tests/fixtures/SwingComboReentry.java) checks
+that listener exceptions clear the recursion guard.
+[Input methods](../../tests/fixtures/SwingImeDispatch.java) exercise typed
+keys and keymap actions for committed text.
 
 ```sh
 tools/low-load cargo build --offline --locked --bin unjw --features swing
@@ -375,17 +385,45 @@ tools/low-load bash tests/compare-swing.sh
 tools/low-load bash tests/compare-swing.sh --batch SwingStyleContext SwingStyledDocument
 tools/low-load bash tests/compare-swing.sh --batch SwingTextContent SwingDefaultCaret SwingNavigationFilter SwingCaretEvents SwingHighlighter
 tools/low-load bash tests/compare-swing.sh SwingSorter SwingFilter
+# Link once per Java release, keep separate processes for each group.
+tools/low-load bash tests/compare-swing.sh --shared-groups SwingActionContext SwingImeDispatch 'SwingComboReentry SwingComboEvents'
+
 # Share one JVM per release for independent Java 8-compatible fixtures.
 tools/low-load bash tests/compare-swing.sh --batch SwingTableKeys SwingTreeKeys
+tools/low-load cargo test --offline --locked --manifest-path crates/unjw-swing/Cargo.toml --target-dir target --test declarations -- --ignored --nocapture
 tools/low-load cargo test --offline --locked --features swing --lib local_swing_api_inventory -- --ignored --nocapture
+tools/low-load cargo test --offline --locked --features swing --lib local_swing_link_audit -- --ignored --nocapture
 tools/low-load cargo test --offline --manifest-path crates/unjw-swing/Cargo.toml --target-dir target -- --include-ignored
 ```
 
-The CLI comparison uses JDK 25 to compile the local Swing sources as a
+For expensive UI comparisons, `--shared-groups` shares a Wasm module and a
+temporary AOT cache across independent runs. A group containing a Java 25
+fixture runs only on 25. In this mode each guest receives an empty private
+`/tmp` directory and no host commands. Use `--groups` for applications
+that need access to checkout files or independent linking.
+
+[Comparison scripts](../../tests/extract-swing-reference.sh) extract the
+former Java module from commit `83139b2fd4adccea1b69c1ea91f163a533d64f78d42f788fb7145fd051021eea`
+into a temporary directory. Only reference tests need that Git history.
+The CLI comparison uses JDK 25 to compile these sources as a
 reference and passes only application classes to unjw. It tests Java 8
 and 25, with newer APIs such as sized file icons and selected indices tested only on 25.
 
-The inventory compiles the checkout with javac 25 and counts public and
+The crate inventory checks declarations without compiling the VM. The
+second inventory also checks how the VM converts each class definition.
+The link audit asks the linker to resolve individual native methods, so
+one inaccessible field cannot hide unrelated failures. Set `UNJW_SWING_AUDIT`
+to a class prefix to focus the audit. Set `UNJW_SWING_AUDIT_WASM=1` to
+link those methods as entry points after resolution succeeds and
+`UNJW_VALIDATE_ALL_BODIES=1` to report all invalid Wasm functions in tests.
+The full audit resolved 13,364 methods for Java 8 and 13,375 for Java 25
+and validated both Wasm modules. Java 8 uses a single cached image and
+omits the private painter class that extends AbstractMultiResolutionImage.
+The four overloads that accept FocusEvent.Cause require Java 9 or later.
+Application comparisons check the behavior of the resulting code.
+
+The crate inventory also compares direct superclasses, required interfaces
+and class modifiers. Each inventory compiles the reference with javac 25 and counts public and
 protected declarations by owner, name, descriptor, visibility and static
 modifier. Set `UNJW_SWING_DETAILS` to a class name prefix such as
 `javax/swing/undo/` to list gaps. The counts do not measure behavior,
@@ -393,7 +431,7 @@ inherited methods or full binary compatibility.
 
 The ignored Rust comparisons require javac and java. The model comparison
 patches java.desktop with the local model sources for OptionalSwing and
-SwingRange. The component comparison uses JDK 25 to compile the full checkout
+SwingRange. The component comparison uses JDK 25 to compile the full reference
 and runs SwingDirect through the comparison-only SwingHost launcher. It checks
 button groups, accessible actions and values, styled text, positions and undo
 against the direct Rust API.

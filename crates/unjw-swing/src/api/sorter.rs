@@ -12,6 +12,15 @@ pub const SORT_INIT: &str = "(Ljavax/swing/RowSorter;Ljavax/swing/event/RowSorte
 pub const ORDER_INIT: &str = "(Ljavax/swing/RowSorter;)V";
 pub fn constants(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
+        "javax/swing/plaf/nimbus/AbstractRegionPainter$PaintContext$CacheMode" => {
+            &["NO_CACHING", "FIXED_SIZES", "NINE_SQUARE_SCALE"]
+        }
+        "javax/swing/internal/plaf/synth/Paint9Painter$PaintType" => {
+            &["CENTER", "TILE", "PAINT9_STRETCH", "PAINT9_TILE"]
+        }
+        "javax/swing/plaf/nimbus/Effect$EffectType" => &["UNDER", "BLENDED", "OVER"],
+        super::painting::SECTION => &["LEADING", "MIDDLE", "TRAILING"],
+        super::default_views::KIND => &["KEYS", "ELEMENTS"],
         ORDER => &["ASCENDING", "DESCENDING", "UNSORTED"],
         SORT_TYPE => &["SORT_ORDER_CHANGED", "SORTED"],
         "javax/swing/RowFilter$ComparisonType" => &["BEFORE", "AFTER", "EQUAL", "NOT_EQUAL"],

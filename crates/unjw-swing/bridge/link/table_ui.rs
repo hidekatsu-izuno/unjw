@@ -462,10 +462,24 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.extend([
                     LocalGet(1),
                     call!(TABLE, "setIntercellSpacing", "(Ljava/awt/Dimension;)V"),
+                    LocalGet(0),
                 ]);
+                table!();
+                c.push(base!(
+                    SYNTH,
+                    "updateStyle",
+                    unjw_swing::api::button_ui::UI_ARG
+                ));
             }
         }
         (SYNTH, "uninstallDefaults") => {
+            c.push(LocalGet(0));
+            table!();
+            c.push(base!(
+                SYNTH,
+                "clearStyle",
+                unjw_swing::api::button_ui::UI_ARG
+            ));
             c.extend([LocalGet(0), base!(BASIC, "uninstallDefaults", "()V")]);
             for (field_name, setter) in [
                 ("showHorizLines", "setShowHorizontalLines"),

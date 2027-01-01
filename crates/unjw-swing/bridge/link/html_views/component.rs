@@ -252,6 +252,63 @@ pub(super) fn bind<R: Read + Seek>(
             c.push(LocalSet(2));
             html!("TYPE");
             c.push(LocalSet(3));
+            c.extend([
+                lit!("image"),
+                LocalGet(3),
+                call!(STR, "equalsIgnoreCase", "(Ljava/lang/String;)Z"),
+                If(E),
+            ]);
+            // Resolve relative URLs with the same base and error handling as ImageView.
+            create!(
+                hv::IMG,
+                tv::INIT_VIEW,
+                1,
+                LocalGet(0),
+                call!(VIEW, "getElement", v::GET_ELEMENT)
+            );
+            c.extend([
+                LocalGet(1),
+                call!(hv::IMG, "getImageURL", "()Ljava/net/URL;"),
+                LocalTee(2),
+                RefIsNull,
+                If(E),
+            ]);
+            html!("SRC");
+            c.push(LocalSet(2));
+            create!("javax/swing/JButton", STRING_CTOR, 1, LocalGet(2));
+            c.push(Else);
+            create!("javax/swing/ImageIcon", "(Ljava/net/URL;)V", 3, LocalGet(2));
+            create!(
+                "javax/swing/JButton",
+                "(Ljavax/swing/Icon;)V",
+                1,
+                LocalGet(3)
+            );
+            c.push(End);
+            model!(
+                "javax/swing/AbstractButton",
+                "setModel",
+                "(Ljavax/swing/ButtonModel;)V"
+            );
+            c.extend([LocalGet(4), RefIsNull, I32Eqz, If(E)]);
+            create!(
+                hv::form_mouse::LISTENER,
+                hv::form_mouse::INIT,
+                3,
+                LocalGet(0)
+            );
+            c.extend([
+                LocalGet(1),
+                LocalGet(3),
+                call!(
+                    "java/awt/Component",
+                    "addMouseListener",
+                    "(Ljava/awt/event/MouseListener;)V"
+                ),
+                End,
+            ]);
+            finish!();
+            c.push(End);
             for (kind, control, default) in [
                 ("submit", "javax/swing/JButton", "Submit Query"),
                 ("reset", "javax/swing/JButton", "Reset"),

@@ -1,9 +1,10 @@
 //! Pass immutable GIF reader headers directly to the encoder. Only custom
-//! metadata needs a guest DOM traversal to read the interlace hint.
+//! metadata needs a guest DOM traversal to merge native and standard fields.
 use super::*;
-use crate::wasm::bytecode::{boxing::Primitive, exceptions};
+use crate::wasm::bytecode::exceptions;
 
 const NATIVE: &str = "javax_imageio_gif_image_1.0";
+const STREAM_NATIVE: &str = "javax_imageio_gif_stream_1.0";
 const STANDARD: &str = "javax_imageio_1.0";
 const STRING: &str = "()Ljava/lang/String;";
 const NODE: &str = "()Lorg/w3c/dom/Node;";
@@ -14,6 +15,13 @@ pub(super) const MODE: u32 = 6;
 const ITEM: u32 = 7;
 const FORMAT: u32 = 8;
 const INDEX: u32 = 9;
+const DEPTH: u32 = 10;
+const COUNT: u32 = 11;
+const CHILD: u32 = 12;
+const PARENT: u32 = 13;
+const GROUP: u32 = 14;
+const STATE: u32 = 15;
+const STREAM: u32 = 16;
 
 pub(super) fn hint<R: Read + Seek>(
     class: u32,
@@ -23,10 +31,12 @@ pub(super) fn hint<R: Read + Seek>(
     let meta = Builtin::by_name("javax/imageio/metadata/IIOMetadata").unwrap();
     let node = Builtin::by_name("org/w3c/dom/Node").unwrap();
 
+    let stream = l.builtin_instance(Builtin::Desktop(GifStreamMetadata));
     let strings = l.classes.load("[Ljava/lang/String;")?;
     let name = virtual_call(node, "getNodeName", STRING, l)?;
     let first = virtual_call(node, "getFirstChild", NODE, l)?;
     let next = virtual_call(node, "getNextSibling", NODE, l)?;
+    let attributes = virtual_call(node, "getAttributes", "()Lorg/w3c/dom/NamedNodeMap;", l)?;
     b.extend([
         W::I32Const(3),
         W::LocalSet(MODE),
@@ -80,6 +90,23 @@ pub(super) fn hint<R: Read + Seek>(
         W::End,
         W::End,
         W::End,
+        // Merge a custom stream first, then the frame, using one DOM walker.
+        // Immutable stream snapshots already have a host header in field 7.
+        W::LocalGet(1),
+        W::RefIsNull,
+        W::LocalGet(1),
+        W::RefTestNonNull(HeapType::Concrete(stream)),
+        W::I32Or,
+        W::I32Eqz,
+        W::LocalSet(STREAM),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(STREAM),
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        W::LocalSet(META),
+        literal(STREAM_NATIVE, l),
+        W::LocalSet(FORMAT),
+        W::Else,
         W::LocalGet(2),
         W::Call(virtual_call(
             Builtin::ImageSpi(Spi::IIOImage),
@@ -89,7 +116,7 @@ pub(super) fn hint<R: Read + Seek>(
         )?),
         W::LocalTee(META),
         W::RefIsNull,
-        W::BrIf(0),
+        W::BrIf(2),
         W::LocalGet(3),
         W::RefIsNull,
         W::If(BlockType::Empty),
@@ -115,13 +142,16 @@ pub(super) fn hint<R: Read + Seek>(
     field(gif, 8, META, b);
     b.extend([
         W::LocalSet(MODE),
-        W::Br(1),
+        W::Br(3),
         W::End,
-        // GIFWritableImageMetadata starts with interlacing disabled.
-        W::I32Const(0),
-        W::LocalSet(MODE),
         literal(NATIVE, l),
         W::LocalSet(FORMAT),
+        W::End,
+        W::I32Const(0),
+        W::LocalSet(INDEX),
+        W::RefNull(RefType::EXTERNREF.heap_type),
+        W::LocalSet(STATE),
+        W::Block(BlockType::Empty),
         W::Block(BlockType::Empty),
         W::LocalGet(FORMAT),
         W::LocalGet(META),
@@ -197,158 +227,258 @@ pub(super) fn hint<R: Read + Seek>(
         W::I32Eqz,
         W::BrIf(0),
         W::LocalGet(FORMAT),
-        literal(NATIVE, l),
+        literal(STANDARD, l),
         W::Call(l.string_equals()),
+        W::I32Eqz,
+        W::LocalGet(STREAM),
+        W::I32Const(1),
+        W::I32Shl,
+        W::I32Or,
+        W::I32Const(l.classes.target_release() as i32),
+        W::Call(l.import(Import::ImageGifStart)),
+        W::LocalSet(STATE),
+        W::LocalGet(ITEM),
+        W::Call(first),
+        W::LocalSet(META),
+        W::I32Const(1),
+        W::LocalSet(DEPTH),
+    ]);
+    // The GIF native and standard trees have at most three relevant levels.
+    // Traverse iteratively so neither guest nor host recurses on application nodes.
+    let map = Builtin::by_name("org/w3c/dom/NamedNodeMap").unwrap();
+    let length = virtual_call(map, "getLength", "()I", l)?;
+    let item = virtual_call(map, "item", "(I)Lorg/w3c/dom/Node;", l)?;
+    let value = virtual_call(node, "getNodeValue", STRING, l)?;
+    let metadata_node = Builtin::by_name("javax/imageio/metadata/IIOMetadataNode").unwrap();
+    let ty = l.classes.load_builtin(metadata_node);
+    let user = virtual_call(metadata_node, "getUserObject", "()Ljava/lang/Object;", l)?;
+    let bytes = l.classes.load("[B")?;
+    b.extend([
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(META),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::LocalGet(DEPTH),
+        W::I32Const(1),
+        W::I32Eq,
+        W::BrIf(2),
+        W::LocalGet(DEPTH),
+        W::I32Const(1),
+        W::I32Sub,
+        W::LocalTee(DEPTH),
+        W::I32Const(1),
+        W::I32Eq,
+        W::If(BlockType::Result(PAYLOAD)),
+        W::LocalGet(PARENT),
+        W::Else,
+        W::LocalGet(GROUP),
+        W::End,
+        W::Call(next),
+        W::LocalSet(META),
+        W::Br(1),
+        W::End,
+        W::LocalGet(META),
+        W::Call(attributes),
+        W::LocalTee(ITEM),
+        W::RefIsNull,
+        W::If(BlockType::Result(ValType::I32)),
+        W::I32Const(0),
+        W::Else,
+        W::LocalGet(ITEM),
+        W::Call(length),
+        W::End,
+        // No GIF element has more than nine attributes. Reject impossible
+        // array sizes before computing the name/value pair count.
+        W::LocalTee(COUNT),
+        W::I32Const(i32::MAX / 2),
+        W::I32GtU,
+        W::BrIf(1),
+        W::LocalGet(COUNT),
+        W::I32Const(2),
+        W::I32Mul,
+        W::I32Const(1),
+        W::I32Add,
+        W::ArrayNewDefault(strings),
+        W::LocalTee(FORMAT),
+        cast(strings),
+        W::I32Const(0),
+        W::LocalGet(META),
+        W::Call(name),
+        W::ArraySet(strings),
+        W::I32Const(0),
+        W::LocalSet(INDEX),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(INDEX),
+        W::LocalGet(COUNT),
+        W::I32GeU,
+        W::BrIf(1),
+        W::LocalGet(ITEM),
+        W::LocalGet(INDEX),
+        W::Call(item),
+        W::LocalTee(CHILD),
+        W::RefIsNull,
+        W::BrIf(3),
+    ]);
+    for (offset, getter) in [(1, name), (2, value)] {
+        b.extend([
+            W::LocalGet(FORMAT),
+            cast(strings),
+            W::LocalGet(INDEX),
+            W::I32Const(2),
+            W::I32Mul,
+            W::I32Const(offset),
+            W::I32Add,
+            W::LocalGet(CHILD),
+            W::Call(getter),
+            W::ArraySet(strings),
+        ]);
+    }
+    b.extend([
+        W::LocalGet(INDEX),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(INDEX),
+        W::Br(0),
+        W::End,
+        W::End,
+        W::LocalGet(STATE),
+        W::RefAsNonNull,
+        W::LocalGet(DEPTH),
+        W::LocalGet(FORMAT),
+        cast(strings),
+        W::LocalGet(FORMAT),
+        cast(strings),
+        W::I32Const(0),
+        W::ArrayGet(strings),
+        literal("ApplicationExtension", l),
+        W::Call(l.string_equals()),
+        W::LocalGet(META),
+        W::RefTestNonNull(HeapType::Concrete(ty)),
+        W::I32And,
+        W::If(BlockType::Result(ValType::Ref(RefType::ARRAYREF))),
+        W::LocalGet(META),
+        W::Call(user),
+        W::LocalTee(CHILD),
+        W::RefTestNonNull(HeapType::Concrete(bytes)),
+        W::If(BlockType::Result(ValType::Ref(RefType::ARRAYREF))),
+        W::LocalGet(CHILD),
+        cast(bytes),
+        W::Else,
+        W::RefNull(RefType::ARRAYREF.heap_type),
+        W::End,
+        W::Else,
+        W::RefNull(RefType::ARRAYREF.heap_type),
+        W::End,
+        W::Call(l.import(Import::ImageGifMerge)),
+        W::LocalTee(INDEX),
+        W::I32Const(0),
+        W::I32LtS,
+        W::BrIf(1),
+        W::LocalGet(INDEX),
+        W::I32Const(1),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::LocalGet(DEPTH),
+        W::I32Const(1),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::LocalGet(META),
+        W::LocalSet(PARENT),
+        W::Else,
+        W::LocalGet(META),
+        W::LocalSet(GROUP),
+        W::End,
+        W::LocalGet(DEPTH),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(DEPTH),
+        W::LocalGet(META),
+        W::Call(first),
+        W::LocalSet(META),
+        W::Else,
+        W::LocalGet(INDEX),
+        W::I32Const(2),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::RefNull(NULL_REF),
+        W::LocalSet(META),
+        W::Else,
+        W::LocalGet(META),
+        W::Call(next),
+        W::LocalSet(META),
+        W::End,
+        W::End,
+        W::Br(0),
+        W::End,
+        W::End,
+        W::End,
+        // Skip an unrecognized stream format, keeping the normal defaults.
+        W::LocalGet(STREAM),
+        W::LocalGet(STATE),
+        W::RefIsNull,
+        W::I32And,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(STREAM),
+        W::Br(1),
+        W::End,
+        W::LocalGet(STATE),
+        W::Call(l.import(Import::ImageGifFinish)),
+        W::LocalSet(INDEX),
+        W::LocalSet(STATE),
+        W::LocalGet(INDEX),
+        W::I32Const(0),
+        W::I32LtS,
         W::If(BlockType::Empty),
     ]);
-    for (path, attr) in [
-        (&["ImageDescriptor"][..], "interlaceFlag"),
-        (&["Compression", "NumProgressiveScans"][..], "value"),
-    ] {
-        for tag in path {
-            b.extend([
-                W::LocalGet(ITEM),
-                W::Call(first),
-                W::LocalSet(ITEM),
-                W::Block(BlockType::Empty),
-                W::Loop(BlockType::Empty),
-                W::LocalGet(ITEM),
-                W::RefIsNull,
-                W::BrIf(3),
-                literal(tag, l),
-                W::LocalGet(ITEM),
-                W::Call(name),
-                W::Call(l.string_equals()),
-                W::BrIf(1),
-                W::LocalGet(ITEM),
-                W::Call(next),
-                W::LocalSet(ITEM),
-                W::Br(0),
-                W::End,
-                W::End,
-            ]);
-        }
-        b.extend([
-            W::LocalGet(ITEM),
-            W::Call(virtual_call(
-                node,
-                "getAttributes",
-                "()Lorg/w3c/dom/NamedNodeMap;",
+    exceptions::throw_new_with_detail(
+        l.exception(Builtin::IOException),
+        [
+            literal("Bad palette length: ", l),
+            W::I32Const(0),
+            W::LocalGet(INDEX),
+            W::I32Sub,
+            W::Call(static_call(
+                class,
+                Builtin::Wrapper(crate::wasm::bytecode::boxing::Primitive::Int),
+                "toString",
+                "(I)Ljava/lang/String;",
                 l,
             )?),
-            W::LocalSet(ITEM),
-        ]);
-        if attr == "interlaceFlag" {
-            // The native merger reads the four required fields before the flag.
-            for (key, min) in [
-                ("imageLeftPosition", 0),
-                ("imageTopPosition", 0),
-                ("imageWidth", 1),
-                ("imageHeight", 1),
-            ] {
-                attribute(key, l, b)?;
-                b.extend([W::LocalGet(FORMAT), W::RefIsNull, W::BrIf(1)]);
-                number(class, l, b)?;
-                b.extend([
-                    W::LocalGet(INDEX),
-                    W::I32Const(min),
-                    W::I32Sub,
-                    W::I32Const(65535 - min),
-                    W::I32GtU,
-                    W::BrIf(1),
-                ]);
-            }
-            attribute(attr, l, b)?;
-            b.extend([
-                literal("TRUE", l),
-                W::LocalGet(FORMAT),
-                W::Call(l.string_equals()),
-                literal("true", l),
-                W::LocalGet(FORMAT),
-                W::Call(l.string_equals()),
-                W::I32Or,
-                W::LocalSet(MODE),
-                W::Else,
-            ]);
-        } else {
-            attribute(attr, l, b)?;
-            // An absent or empty value defaults to four scans.
-            b.extend([
-                W::LocalGet(FORMAT),
-                W::RefIsNull,
-                literal("", l),
-                W::LocalGet(FORMAT),
-                W::Call(l.string_equals()),
-                W::I32Or,
-                W::If(BlockType::Empty),
-                W::I32Const(1),
-                W::LocalSet(MODE),
-                W::Br(2),
-                W::End,
-            ]);
-            number(class, l, b)?;
-            b.extend([
-                W::LocalGet(INDEX),
-                W::I32Const(1),
-                W::I32GtS,
-                W::LocalSet(MODE),
-                W::End,
-            ]);
-        }
-    }
-    b.push(W::End);
-    Ok(())
-}
-
-// Once the format is selected, reuse its local for the current attribute value.
-fn attribute<R: Read + Seek>(key: &str, l: &mut Linker<R>, b: &mut Vec<W<'static>>) -> Result<()> {
-    let map = Builtin::by_name("org/w3c/dom/NamedNodeMap").unwrap();
-    let node = Builtin::by_name("org/w3c/dom/Node").unwrap();
+            literal("!", l),
+            W::Call(l.concatenate_strings(3)),
+        ],
+        b,
+    );
     b.extend([
-        W::LocalGet(ITEM),
-        literal(key, l),
-        W::Call(virtual_call(
-            map,
-            "getNamedItem",
-            "(Ljava/lang/String;)Lorg/w3c/dom/Node;",
-            l,
-        )?),
-        W::LocalTee(FORMAT),
-        W::RefIsNull,
-        W::I32Eqz,
-        W::If(BlockType::Empty),
-        W::LocalGet(FORMAT),
-        W::Call(virtual_call(node, "getNodeValue", STRING, l)?),
-        W::LocalSet(FORMAT),
         W::End,
-    ]);
-    Ok(())
-}
-
-// A malformed integer stops the metadata merge. It must not abort the write.
-fn number<R: Read + Seek>(class: u32, l: &mut Linker<R>, b: &mut Vec<W<'static>>) -> Result<()> {
-    b.push(W::Block(BlockType::Empty));
-    exceptions::open_catch(b);
-    b.extend([
-        W::LocalGet(FORMAT),
-        W::Call(static_call(
-            class,
-            Builtin::Wrapper(Primitive::Int),
-            "parseInt",
-            "(Ljava/lang/String;)I",
-            l,
-        )?),
-        W::LocalSet(INDEX),
-        W::Br(2),
-    ]);
-    exceptions::close_catch(b);
-    b.push(W::LocalTee(FORMAT));
-    let invalid = l.classes.load_builtin(Builtin::NumberFormatException);
-    l.type_test(invalid, b);
-    b.extend([
-        W::BrIf(2),
-        W::LocalGet(FORMAT),
-        W::Throw(exceptions::TAG),
+        W::LocalGet(STREAM),
+        W::If(BlockType::Empty),
+        W::StructNewDefault(stream),
+        W::LocalTee(1),
+        cast(stream),
+        W::LocalGet(STATE),
+        W::StructSet {
+            struct_type_index: stream,
+            field_index: 7,
+        },
+        W::I32Const(0),
+        W::LocalSet(STREAM),
+        W::Br(1),
+        W::End,
+        W::StructNewDefault(l.builtin_instance(Builtin::Desktop(GifImageMetadata))),
+        W::LocalTee(5),
+        cast(gif),
+        W::LocalGet(STATE),
+        W::LocalGet(INDEX),
+        W::LocalSet(MODE),
+        W::StructSet {
+            struct_type_index: gif,
+            field_index: 7,
+        },
+        W::End,
         W::End,
     ]);
     Ok(())

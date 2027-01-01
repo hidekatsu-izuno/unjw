@@ -41,6 +41,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     f.declare_method(PUBLIC | STATIC | NATIVE, "createUI", laf::GET_UI);
     f.declare_method(PROTECTED | NATIVE, "installDefaults", "()V");
     if name == SYNTH {
+        super::synth_views::extend(f, name);
         f.declare_method(PROTECTED | NATIVE, "uninstallDefaults", "()V");
         f.declare_field(PRIVATE, "showHorizLines", "Z");
         f.declare_field(PRIVATE, "showVertLines", "Z");

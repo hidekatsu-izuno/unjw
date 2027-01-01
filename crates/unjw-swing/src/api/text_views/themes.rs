@@ -40,8 +40,18 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
         f.declare_method(a, "propertyChange", updates::PROPERTY);
         return;
     }
+    if n == RICH {
+        f.declare_method(a, "installUI", "(Ljavax/swing/JComponent;)V");
+        f.declare_method(p, "propertyChange", updates::PROPERTY);
+    }
     if matches!(n, AREA | FIELD | EDITOR) {
         f.interfaces.push(SYNTH_UI.into());
+        if n == EDITOR {
+            f.declare_field(PRIVATE, "localTrue", "Ljava/lang/Boolean;");
+        }
+        f.declare_method(p, "installDefaults", "()V");
+        f.declare_method(p, "uninstallDefaults", "()V");
+        f.declare_method(p, "propertyChange", updates::PROPERTY);
         f.declare_method(p, "paint", PAINT_CONTEXT);
         f.declare_method(p, "paintBackground", delegates::GRAPHICS);
     } else {
@@ -51,6 +61,7 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
     f.declare_method(a, "getContext", GET_CONTEXT);
     f.declare_method(a, "paintBorder", PAINT_BOUNDARY);
     if n == PASSWORD {
+        f.declare_method(p, "installDefaults", "()V");
         f.declare_method(a, "create", CREATE);
     }
 }

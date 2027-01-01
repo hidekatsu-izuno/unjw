@@ -1,9 +1,11 @@
+pub mod access;
 pub mod changes;
 pub mod default_editor;
 pub mod dynamic;
 pub mod editing;
 pub mod geometry;
 pub mod renderer;
+pub mod support;
 use super::*;
 use tree_selection::{FIRE, GET_PATH, GET_PATHS, MAP_ROWS, MAPPER, PATH_LISTENER};
 pub const EXPAND_VETO: &str = "javax/swing/tree/ExpandVetoException";
@@ -33,8 +35,16 @@ pub fn binding(name: &str) -> bool {
         name,
         dynamic::DYNAMIC | EXPAND_VETO | ADAPTER | changes::HANDLER | renderer::LABEL_RENDERER
     ) || default_editor::binding(name)
+        || support::binding(name)
+        || access::binding(name)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if access::binding(name) {
+        return access::declare(f, name);
+    }
+    if support::binding(name) {
+        return support::declare(f, name);
+    }
     if name == dynamic::DYNAMIC {
         return dynamic::node(f);
     }
@@ -76,6 +86,8 @@ pub(super) fn tree(f: &mut Definition) {
     editing::tree(f);
     renderer::tree(f);
     geometry::tree(f);
+    support::tree(f);
+    table_access::accessor(f);
     let a = PUBLIC | NATIVE;
     f.declare_field(PRIVATE, "adapter", ADAPTER_TYPE);
     f.declare_field(PRIVATE, "expandedState", STATE_TYPE);

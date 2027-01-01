@@ -1,4 +1,5 @@
 //! GroupLayout resolves independent horizontal and vertical spring trees.
+mod description;
 pub mod edit;
 pub mod sizes;
 use crate::{LayoutChild, Rectangle, SizeRequirements, border::Insets, panes::Dimension};
@@ -129,10 +130,24 @@ pub enum Alignment {
     Center,
     Baseline,
 }
+#[derive(Debug, Clone)]
+pub enum GapOrigin {
+    Preferred,
+    Automatic {
+        user: bool,
+        pairs: Vec<(usize, usize)>,
+    },
+    Container {
+        wrapper: bool,
+        leading: bool,
+        components: Vec<usize>,
+    },
+}
 #[derive(Clone)]
 pub enum Group {
     Component(usize),
     Gap([i32; 3]),
+    ResolvedGap([i32; 3], GapOrigin),
     /// Index of a gap to resolve using GroupLayout::resolve_padding.
     Padding(usize),
     Sequential(Vec<Group>),
@@ -347,6 +362,8 @@ pub enum BaselineResize {
     Other,
 }
 struct Measured {
+    gap: bool,
+    gap_origin: Option<GapOrigin>,
     resize: BaselineResize,
     descent: i32,
     top: bool,
@@ -366,6 +383,12 @@ impl Measured {
     ) -> Result<Self, LayoutError> {
         use LayoutError::*;
         let mut m = Self {
+            gap: matches!(group, Group::Gap(_) | Group::ResolvedGap(..)),
+            gap_origin: if let Group::ResolvedGap(_, origin) = group {
+                Some(origin.clone())
+            } else {
+                None
+            },
             sizes: [0; 3],
             id: None,
             alignment: None,
@@ -392,7 +415,7 @@ impl Measured {
                 }
             }
             Group::Padding(_) => return Err(InvalidGap),
-            Group::Gap(sizes) => {
+            Group::Gap(sizes) | Group::ResolvedGap(sizes, _) => {
                 if sizes[0] < 0 || sizes[0] > sizes[1] || sizes[1] > sizes[2] {
                     return Err(InvalidGap);
                 }
@@ -623,7 +646,7 @@ impl Group {
         match self {
             Self::Component(id) => f(*id),
             Self::Aligned(_, child) | Self::Anchored { group: child, .. } => child.visit(f),
-            Self::Gap(_) | Self::Padding(_) => (),
+            Self::Gap(_) | Self::ResolvedGap(..) | Self::Padding(_) => (),
             Self::Sequential(children) | Self::Parallel { children, .. } => {
                 for child in children {
                     child.visit(f)
@@ -666,7 +689,7 @@ impl Group {
                     edges.occupied = true;
                 }
             }
-            Self::Gap(_) | Self::Padding(_) => edges.occupied = true,
+            Self::Gap(_) | Self::ResolvedGap(..) | Self::Padding(_) => edges.occupied = true,
             Self::Aligned(_, child) | Self::Anchored { group: child, .. } => {
                 return child.insert_gaps(layout, siblings, horizontal);
             }

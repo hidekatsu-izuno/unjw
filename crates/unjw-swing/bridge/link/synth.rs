@@ -84,11 +84,38 @@ macro_rules! ops {
         }
     };
 }
+pub(super) use ops;
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let n = m.class.as_str();
     let k = m.name.as_str();
+    if matches!(n, s::image::IMAGE | s::image::DELEGATE | s::image::LAZY) {
+        return image::bind(l, class, m);
+    }
     if matches!(n, s::GRAPHICS | s::graphics::WRAPPER) {
         return graphics::bind(l, class, m);
+    }
+    if matches!(n, s::default_style::ASSOC | s::default_style::INFO)
+        || n == s::DEFAULT
+            && match k {
+                "<init>" => !matches!(m.descriptor.as_str(), s::XML | "()V"),
+                "getColorForState" => m.descriptor != s::GET_COLOR,
+                "getFontForState" => m.descriptor != s::GET_FONT,
+                "getPainter" | "get" | "getInsets" | "isOpaque" | "synthValue" => false,
+                _ => true,
+            }
+    {
+        return default_style::bind(l, class, m);
+    }
+    if k == "synthValue"
+        || n == s::LOADED
+        || n == laf::SYNTH
+            && !matches!(
+                k,
+                "getStyleFactory" | "getStyle" | "setStyleFactory" | "getRegion"
+            )
+        || n == s::DEFAULT && !(k == "<init>" && m.descriptor == "()V")
+    {
+        return loaded::bind(l, class, m);
     }
     let mut c = vec![];
     let mut locals = vec![];
@@ -277,5 +304,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     c.push(End);
     Ok(Body::new(locals, c))
 }
+mod default_style;
 mod graphics;
+mod image;
+mod loaded;
 mod style;

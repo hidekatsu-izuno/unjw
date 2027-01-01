@@ -7,6 +7,7 @@ mod events;
 mod internal;
 mod layout;
 mod messages;
+mod synth;
 mod ui;
 const E: BlockType = BlockType::Empty;
 const AWT: &str = "java/awt/Component";
@@ -21,6 +22,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let owner = m.class.as_str();
     let key = m.name.as_str();
     let d = m.descriptor.as_str();
+    if (owner == spec::SYNTH && !matches!(key, "<init>" | "createUI"))
+        || (owner == spec::BASIC && key == "addMessageComponents")
+    {
+        return synth::bind(l, class, m);
+    }
     if spec::events::binding(owner) {
         return events::bind(l, class, m);
     }

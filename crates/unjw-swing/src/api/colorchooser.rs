@@ -54,7 +54,7 @@ pub const ENABLED: &str = "javax/swing/colorchooser/AbstractColorChooserPanel$En
 pub const ENABLED_INIT: &str = "(Ljavax/swing/colorchooser/AbstractColorChooserPanel;)V";
 pub const PANEL_TYPE: &str = "Ljavax/swing/colorchooser/AbstractColorChooserPanel;";
 pub const PROPERTY_LISTENER: &str = "Ljava/beans/PropertyChangeListener;";
-pub const RELAY: &str = "javax/swing/JColorChooser$ModelListener";
+pub const RELAY: &str = "javax/swing/plaf/basic/BasicColorChooserUI$Handler";
 pub const PANELS: &str = "[Ljavax/swing/colorchooser/AbstractColorChooserPanel;";
 pub const GET_PANELS: &str = "()[Ljavax/swing/colorchooser/AbstractColorChooserPanel;";
 pub const SET_PANELS: &str = "([Ljavax/swing/colorchooser/AbstractColorChooserPanel;)V";
@@ -113,7 +113,6 @@ fn panels(f: &mut Definition, name: &str) {
                 string_constant(f, PUBLIC, prop, value);
                 f.declare_field(PRIVATE, value, ty);
             }
-            f.declare_field(PRIVATE, "relay", "Ljavax/swing/event/ChangeListener;");
             f.declare_field(PRIVATE, "dragEnabled", "Z");
             for desc in ["()V", SET_MODEL, SET_COLOR] {
                 f.declare_method(a, "<init>", desc);

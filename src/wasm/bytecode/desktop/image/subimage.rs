@@ -46,7 +46,26 @@ pub(super) fn emit<R: Read + Seek>(
         W::Call(virtual_call(image, "isAlphaPremultiplied", "()Z", linker)?),
     ]);
     read(class, attached::PROPS, code);
-    code.extend([W::Call(init), W::LocalGet(CHILD), W::Return, W::End]);
+    code.push(W::Call(init));
+    // createWritableChild may return a generic writable view of a custom
+    // raster. Keep its original classification even when the masks match.
+    read(class, attached::ORIGINAL, code);
+    code.extend([
+        W::I32Const(attached::CUSTOM_TYPE),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::LocalGet(CHILD),
+        W::RefCastNonNull(HeapType::Concrete(ty)),
+        W::I32Const(attached::CUSTOM_TYPE),
+        W::StructSet {
+            struct_type_index: ty,
+            field_index: attached::ORIGINAL,
+        },
+        W::End,
+        W::LocalGet(CHILD),
+        W::Return,
+        W::End,
+    ]);
     storage_offset(class, X, Y, code);
     code.push(W::LocalSet(BASE));
     raster::ensure_view(class, FORMAT, linker, code);

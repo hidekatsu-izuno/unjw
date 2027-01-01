@@ -99,6 +99,25 @@ pub(in super::super) fn bind<R: Read + Seek>(
     match k {
         "installListeners" | "uninstallListeners" => {
             let add = k == "installListeners";
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(
+                            BASIC,
+                            if add {
+                                "installModelListeners"
+                            } else {
+                                "uninstallModelListeners"
+                            },
+                            "()V",
+                        ),
+                        false,
+                    )?
+                    .0,
+                ),
+            ]);
             locals.extend([PAYLOAD, PAYLOAD]);
             get!(BASIC, 0, "list", LTYPE);
             c.push(LocalSet(1));

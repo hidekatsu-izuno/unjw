@@ -1,13 +1,12 @@
 //! JComboBox and the editor/renderer installed by the local delegates.
 use super::*;
+pub mod popup;
+pub mod synth;
+pub mod ui;
 pub const HANDLER: &str = "javax/swing/plaf/basic/BasicComboPopup$Handler";
 pub const HANDLER_TYPE: &str = "Ljavax/swing/plaf/basic/BasicComboPopup$Handler;";
 pub const POPUP_OWNER: &str = "Ljavax/swing/plaf/basic/BasicComboPopup;";
 pub const HANDLER_CTOR: &str = "(Ljavax/swing/plaf/basic/BasicComboPopup;)V";
-pub const POPUP_LISTENERS: [(&str, &str); 2] = [
-    ("PropertyChange", "(Ljava/beans/PropertyChangeListener;)V"),
-    ("Item", "(Ljava/awt/event/ItemListener;)V"),
-];
 pub const POPUP: &str = "javax/swing/plaf/basic/BasicComboPopup";
 pub const POPUP_API: &str = "javax/swing/plaf/basic/ComboPopup";
 pub const POPUP_TYPE: &str = "Ljavax/swing/plaf/basic/ComboPopup;";
@@ -44,6 +43,8 @@ pub const RENDERER: &str = "javax/swing/plaf/basic/BasicComboBoxRenderer";
 pub const RENDER_RESOURCE: &str = "javax/swing/plaf/basic/BasicComboBoxRenderer$UIResource";
 pub const BASIC_EDITOR: &str = "javax/swing/plaf/basic/BasicComboBoxEditor";
 pub const BASIC_RESOURCE: &str = "javax/swing/plaf/basic/BasicComboBoxEditor$UIResource";
+pub const METAL_INPUT: &str = "javax/swing/plaf/metal/MetalComboBoxEditor$1";
+pub const METAL_BORDER: &str = "javax/swing/plaf/metal/MetalComboBoxEditor$EditorBorder";
 pub const METAL_EDITOR: &str = "javax/swing/plaf/metal/MetalComboBoxEditor";
 pub const METAL_RESOURCE: &str = "javax/swing/plaf/metal/MetalComboBoxEditor$UIResource";
 pub const MD: &str = "Ljavax/swing/ComboBoxModel;";
@@ -69,22 +70,39 @@ pub const PROPS: [(&str, &str, &str); 9] = [
     ("PrototypeDisplayValue", "prototypeDisplayValue", OBJ),
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(
-        name,
-        BOX | ANCESTOR_HANDLER
-            | POPUP
-            | HANDLER
-            | RELAY
-            | DEFAULT_MANAGER
-            | RENDERER
-            | RENDER_RESOURCE
-            | BASIC_EDITOR
-            | BASIC_RESOURCE
-            | METAL_EDITOR
-            | METAL_RESOURCE
-    )
+    synth::binding(name)
+        || ui::binding(name)
+        || popup::binding(name)
+        || matches!(
+            name,
+            BOX | ANCESTOR_HANDLER
+                | POPUP
+                | HANDLER
+                | RELAY
+                | DEFAULT_MANAGER
+                | RENDERER
+                | RENDER_RESOURCE
+                | BASIC_EDITOR
+                | BASIC_RESOURCE
+                | METAL_INPUT
+                | METAL_BORDER
+                | METAL_EDITOR
+                | METAL_RESOURCE
+        )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if synth::binding(name) {
+        return synth::declare(f, name);
+    }
+    if ui::binding(name) {
+        return ui::declare(f, name);
+    }
+    if popup::binding(name) {
+        return popup::declare(f, name);
+    }
+    if name == POPUP {
+        popup::declare(f, name);
+    }
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
     if name == ANCESTOR_HANDLER {
@@ -177,11 +195,42 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
             }
             RENDERER => {
                 f.super_class = Some(component::LABEL.into());
-                f.interfaces.push("javax/swing/ListCellRenderer".into());
+                f.declare_field(
+                    PROTECTED | STATIC,
+                    "noFocusBorder",
+                    "Ljavax/swing/border/Border;",
+                );
+                f.declare_method(STATIC | NATIVE, "<clinit>", "()V");
+                f.declare_method(a, "getPreferredSize", "()Ljava/awt/Dimension;");
+                f.interfaces.extend([
+                    "javax/swing/ListCellRenderer".into(),
+                    "java/io/Serializable".into(),
+                ]);
                 f.declare_method(a, "getListCellRendererComponent", jlist::RENDER);
             }
             RENDER_RESOURCE => f.super_class = Some(RENDERER.into()),
-            BASIC_RESOURCE | METAL_EDITOR => f.super_class = Some(BASIC_EDITOR.into()),
+            BASIC_RESOURCE => f.super_class = Some(BASIC_EDITOR.into()),
+            METAL_INPUT => {
+                f.super_class = Some(text::INPUT.into());
+                f.declare_method(a, "setText", "(Ljava/lang/String;)V");
+                for key in ["getPreferredSize", "getMinimumSize"] {
+                    f.declare_method(a, key, "()Ljava/awt/Dimension;");
+                }
+            }
+            METAL_BORDER => {
+                f.super_class = Some(resources::ABSTRACT_BORDER.into());
+                f.declare_method(a, "paintBorder", resources::PAINT_EDGE);
+                f.declare_method(a, "getBorderInsets", resources::FILL_INSETS);
+            }
+            METAL_EDITOR => {
+                f.super_class = Some(BASIC_EDITOR.into());
+                f.declare_field(
+                    PROTECTED | STATIC,
+                    "editorBorderInsets",
+                    "Ljava/awt/Insets;",
+                );
+                f.declare_method(STATIC | NATIVE, "<clinit>", "()V");
+            }
             METAL_RESOURCE => f.super_class = Some(METAL_EDITOR.into()),
             BASIC_EDITOR => {
                 f.interfaces

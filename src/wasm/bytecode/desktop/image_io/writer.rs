@@ -188,6 +188,13 @@ pub(super) fn write<R: Read + Seek>(
         PAYLOAD,
         PAYLOAD,
         ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        ValType::Ref(RefType::EXTERNREF),
+        ValType::I32,
     ])
 }
 

@@ -11,9 +11,9 @@ jar cfe "$work/$probe.jar" "$probe" -C "$work/classes" .
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$java" -Djava.awt.headless=true -jar "$work/$probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
-    "$cli" run --allow-dir "" "$work/$probe.wasm" >"$work/actual"
+    "$java" -Djava.awt.headless=true -jar "$work/$probe.jar" reference >"$work/expected"
+    "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" run "$work/$probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $version)"
 done

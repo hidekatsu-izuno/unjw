@@ -44,8 +44,9 @@ pub(super) fn names<R: Read + Seek>(
         call!(STRING, "equals", "(Ljava/lang/Object;)Z"),
         I32Or,
         If(EMPTY),
-        lit!("user.home"),
-        stat!("java/lang/System", "getProperty", CONCAT),
+    ]);
+    home_path(l, class, c)?;
+    c.extend([
         LocalGet(6),
         I32Const(1),
         call!(STRING, "substring", "(I)Ljava/lang/String;"),

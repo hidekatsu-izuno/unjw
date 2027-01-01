@@ -354,11 +354,16 @@ c.extend([LocalGet(0),$($arg,)* Call(init)]);
             }
             put!("css", SS, LocalGet(if next == 3 { 2 } else { 1 }));
             put!("preservesUnknownTags", "Z", I32Const(1));
-            c.extend([
+            put!(
+                "htmlRoot",
+                unjw_swing::api::element_cursor::NODE,
                 LocalGet(0),
-                RefNull(NULL_REF),
-                call!(DOC, "buildTree", BUILD),
-            ]);
+                call!(
+                    DOC,
+                    "createDefaultRoot",
+                    unjw_swing::api::element_buffer::ROOT
+                )
+            );
         }
         (DOC, "getStyleSheet") => get!("css", SS),
         (DOC, "getBase") => get!("base", URL),

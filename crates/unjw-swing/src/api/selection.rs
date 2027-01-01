@@ -20,7 +20,6 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                     "java/io/Serializable".into(),
                     "java/lang/Cloneable".into(),
                 ]);
-                f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
                 f.declare_field(PRIVATE, "selection", "[I");
                 f.declare_method(
                     access,

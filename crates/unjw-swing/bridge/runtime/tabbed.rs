@@ -4,6 +4,7 @@ use super::super::object::RootedGcExt;
 use super::*;
 use unjw_swing::choice::tabs::{Field, Operation, TabRuntime};
 use wasmtime::{EqRef, Func, TypedFunc};
+mod measured;
 type Node = Rooted<EqRef>;
 type Object = Option<Node>;
 type Array = Rooted<ArrayRef>;
@@ -308,21 +309,29 @@ pub(super) fn layout<T: 'static>(
             obj.payload_field(c, dh as usize)?.unwrap_i32(),
         ))
     };
+    // Archives built before UI delegate sizing passed only the header.
+    let measured = if data.len(&c)? == 33 + (count as u32) * (if op <= 3 { 5 } else { 1 }) {
+        Some(measured::read(&mut c, data, count)?)
+    } else {
+        None
+    };
     let mut tabs = Vec::new();
     for i in 0..count {
         let mut tab = TabMeasure::default();
-        if let Some(v) = header.call(&mut c, (pane, i))? {
-            let size = pref.call(&mut c, Some(v))?;
-            tab.header = Some(measure(&mut c, size)?);
-        } else {
-            if let Some(s) = title.call(&mut c, (pane, i))? {
-                tab.title_width = width.call(&mut c, (metrics, Some(s)))?;
-            }
-            if let Some(v) = icon.call(&mut c, (pane, i))? {
-                tab.icon = Some(Dimension::new(
-                    iw.call(&mut c, Some(v))?,
-                    ih.call(&mut c, Some(v))?,
-                ));
+        if measured.is_none() {
+            if let Some(v) = header.call(&mut c, (pane, i))? {
+                let size = pref.call(&mut c, Some(v))?;
+                tab.header = Some(measure(&mut c, size)?);
+            } else {
+                if let Some(s) = title.call(&mut c, (pane, i))? {
+                    tab.title_width = width.call(&mut c, (metrics, Some(s)))?;
+                }
+                if let Some(v) = icon.call(&mut c, (pane, i))? {
+                    tab.icon = Some(Dimension::new(
+                        iw.call(&mut c, Some(v))?,
+                        ih.call(&mut c, Some(v))?,
+                    ));
+                }
             }
         }
         if matches!(op, 4 | 5)
@@ -333,7 +342,35 @@ pub(super) fn layout<T: 'static>(
         }
         tabs.push(tab);
     }
-    let bounds = layout.calculate(&tabs, op == 5);
+    let (bounds, starts, max) = layout.calculate_measured(&tabs, op == 5, measured.as_ref());
+    if op <= 3 {
+        let selected_run = starts
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| **s <= selected)
+            .max_by_key(|(_, s)| **s)
+            .map_or(-1, |(i, _)| i as i32);
+        let mut pos = 18;
+        let mut write = |v| -> Result<()> {
+            data.set(&mut c, pos, Val::I32(v))?;
+            pos += 1;
+            Ok(())
+        };
+        for v in [bounds.runs as i32, max.width, max.height, selected_run] {
+            write(v)?;
+        }
+        for (i, r) in bounds.tabs.iter().enumerate() {
+            for v in [
+                starts.get(i).copied().unwrap_or(0),
+                r.x,
+                r.y,
+                r.width,
+                r.height,
+            ] {
+                write(v)?;
+            }
+        }
+    }
     match op {
         0 => Ok((bounds.runs as i32, 0, 0, 0)),
         1 => Ok((bounds.index_at(x, y), 0, 0, 0)),

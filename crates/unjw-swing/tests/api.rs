@@ -103,3 +103,32 @@ fn consumed_press_still_pairs_with_release() {
         ]
     );
 }
+
+#[test]
+fn focus_cause_overloads_require_java_9() {
+    for owner in ["javax/swing/JComponent", "javax/swing/JToggleButton"] {
+        for (release, count) in [(8, 0), (9, 2), (25, 2)] {
+            let spec = api::definition_for(owner, release).unwrap();
+            assert_eq!(
+                spec.methods
+                    .iter()
+                    .filter(|m| m.descriptor.contains("FocusEvent$Cause"))
+                    .count(),
+                count,
+                "{owner} on Java {release}"
+            );
+        }
+    }
+}
+
+#[test]
+fn multi_resolution_painter_requires_its_awt_superclass() {
+    use api::cached_painter::{MULTI, PAINTER};
+    assert!(api::available(PAINTER, 8));
+    assert!(!api::available(MULTI, 8));
+    assert!(api::available(MULTI, 9));
+    assert_eq!(
+        api::definition(MULTI).unwrap().super_class.as_deref(),
+        Some("java/awt/image/AbstractMultiResolutionImage")
+    );
+}

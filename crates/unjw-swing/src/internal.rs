@@ -1,4 +1,5 @@
 //! Implementation helpers shared by the Rust UI delegates.
+pub mod painting;
 use crate::{
     Rectangle,
     border::Graphics,

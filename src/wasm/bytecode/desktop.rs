@@ -236,6 +236,7 @@ pub(super) enum Class {
     KeyboardFocusManager,
     DefaultKeyboardFocusManager,
     FocusEvent,
+    FocusCause,
     MouseListener,
     MouseMotionListener,
     MouseAdapter,
@@ -627,6 +628,7 @@ impl Class {
         Self::KeyboardFocusManager,
         Self::DefaultKeyboardFocusManager,
         Self::FocusEvent,
+        Self::FocusCause,
         Self::MouseListener,
         Self::MouseMotionListener,
         Self::MouseAdapter,
@@ -1037,6 +1039,7 @@ impl Class {
             Self::KeyboardFocusManager => "java/awt/KeyboardFocusManager",
             Self::DefaultKeyboardFocusManager => "java/awt/DefaultKeyboardFocusManager",
             Self::FocusEvent => "java/awt/event/FocusEvent",
+            Self::FocusCause => "java/awt/event/FocusEvent$Cause",
             Self::MouseListener => "java/awt/event/MouseListener",
             Self::MouseMotionListener => "java/awt/event/MouseMotionListener",
             Self::MouseAdapter => "java/awt/event/MouseAdapter",
@@ -1284,7 +1287,7 @@ impl Class {
         match self {
             Self::ImageGraphicAttribute | Self::ShapeGraphicAttribute => Builtin::Desktop(Self::GraphicAttribute),
             Self::PageColorType | Self::PageMediaType | Self::PageOrientationRequestedType | Self::PageOriginType | Self::PagePrintQualityType => Builtin::Desktop(Self::AttributeValue),
-            Self::WindowType | Self::ModalityType | Self::ModalExclusionType | Self::WindowTranslucency | Self::NumericRange | Self::BaselineResizeBehavior | Self::GradientCycle | Self::GradientSpace => Builtin::Enum,
+            Self::FocusCause | Self::WindowType | Self::ModalityType | Self::ModalExclusionType | Self::WindowTranslucency | Self::NumericRange | Self::BaselineResizeBehavior | Self::GradientCycle | Self::GradientSpace => Builtin::Enum,
             Self::LinearGradientPaint | Self::RadialGradientPaint => Builtin::Desktop(Self::MultipleGradientPaint),
             Self::SystemColor => Builtin::Desktop(Self::Color),
             Self::BrowserFontMetrics | Self::FontDesignMetrics => Builtin::Desktop(Self::FontMetrics),
@@ -1407,7 +1410,7 @@ impl Class {
                 ValType::I32], // last focused owned window ID
             Self::Frame => &[PAYLOAD], // maximizedBounds
             Self::ContainerEvent => &[PAYLOAD],
-            Self::FocusEvent => &[ValType::I32, PAYLOAD],
+            Self::FocusEvent => &[ValType::I32, PAYLOAD, PAYLOAD],
             Self::AWTKeyStroke => &[ValType::I32; 4],
             Self::KeyboardFocusManager => &[PAYLOAD; 12], // policy, key sets, bindings, properties, key handlers
             Self::DefaultKeyboardFocusManager => &[ValType::I32], // consume next typed event
@@ -1645,7 +1648,7 @@ impl Class {
         if self == Self::LightweightDispatcher { return 0; }
         if self == Self::MediaEntry { return FINAL; }
         if self == Self::AttributeValue { return ABSTRACT; }
-        if matches!(self, Self::WindowType | Self::ModalityType | Self::ModalExclusionType | Self::WindowTranslucency | Self::NumericRange | Self::BaselineResizeBehavior | Self::GradientCycle | Self::GradientSpace) {
+        if matches!(self, Self::FocusCause | Self::WindowType | Self::ModalityType | Self::ModalExclusionType | Self::WindowTranslucency | Self::NumericRange | Self::BaselineResizeBehavior | Self::GradientCycle | Self::GradientSpace) {
             return PUBLIC | FINAL | crate::java::classfile::ENUM;
         }
         if matches!(self, Self::MultiContext | Self::GradientContext | Self::TextureContext | Self::ColorPaintContext) { return FINAL; }

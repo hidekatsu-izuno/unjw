@@ -1,6 +1,7 @@
 //! Nimbus color offsets and painter coordinate decoding.
 mod dispatch;
 mod painters;
+pub mod selectors;
 pub use dispatch::*;
 pub use painters::*;
 mod effects;

@@ -144,12 +144,7 @@ pub(super) fn bind<R: Read + Seek>(
         field(class, target, 0, &mut c);
         c.push(LocalSet(2));
         match key {
-            "stateChanged" => c.extend([
-                LocalGet(2),
-                invoke!(ABSTRACT_BUTTON, "syncMnemonic", "()V"),
-                LocalGet(2),
-                invoke!(ABSTRACT_BUTTON, "fireStateChanged", "()V"),
-            ]),
+            "stateChanged" => super::model_events::button_change(l, class, &mut c)?,
             "itemStateChanged" => {
                 let event = "java/awt/event/ItemEvent";
                 let id = l.allocate(class, event)?;
@@ -653,6 +648,15 @@ pub(super) fn bind<R: Read + Seek>(
                     ] {
                         c.extend([LocalGet(0), I32Const(v), invoke!(ABSTRACT_BUTTON, k, d)]);
                     }
+                    super::properties::release(
+                        l,
+                        class,
+                        m,
+                        &mut c,
+                        ABSTRACT_BUTTON,
+                        "setBorderPainted",
+                        "(Z)V",
+                    )?;
                     c.extend([LocalGet(0), invoke!(owner, "updateUI", "()V")]);
                 } else {
                     c.extend([

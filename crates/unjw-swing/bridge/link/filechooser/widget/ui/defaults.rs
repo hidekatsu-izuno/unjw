@@ -219,7 +219,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
             put!("accessoryPanel", PANEL, LocalGet(2));
             put!("chooser", CHOOSER_TYPE, LocalGet(1));
-            c.extend([LocalGet(0), call!(BASIC, "clearIconCache", "()V")]);
+            c.extend([
+                LocalGet(0),
+                call!(BASIC, "clearIconCache", "()V"),
+                LocalGet(0),
+                call!(BASIC, "createModel", "()V"),
+            ]);
             for key in ["installDefaults", "installComponents", "installListeners"] {
                 hook!(key);
             }
@@ -273,6 +278,22 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 call!(CHOOSER, method_name, CHANGE_ARG),
                 End,
             ]);
+            use unjw_swing::api::filechooser::widget::directory as dir;
+            c.extend([
+                LocalGet(0),
+                call!(BASIC, "getModel", dir::GET_MODEL),
+                LocalTee(2),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(1),
+                LocalGet(2),
+                call!(CHOOSER, method_name, CHANGE_ARG),
+            ]);
+            if k == "uninstallListeners" {
+                c.extend([LocalGet(2), call!(dir::MODEL, "invalidateFileCache", "()V")]);
+            }
+            c.push(End);
         }
         (BASIC, "installDefaults" | "uninstallDefaults") => {
             let prefix = k.trim_end_matches("Defaults");

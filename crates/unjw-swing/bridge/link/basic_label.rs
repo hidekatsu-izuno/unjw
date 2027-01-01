@@ -1,6 +1,10 @@
 //! Adapters for application overrides of BasicLabelUI and AWT graphics methods.
 use super::*;
 use unjw_swing::api::{
+    basic_html,
+    highlighter::{VIEW, view::CHILD},
+};
+use unjw_swing::api::{
     component::{COMPONENT, LABEL},
     label_layout::WITH_COMPONENT,
     laf::{BASIC_LABEL, LABEL_DRAW, LABEL_LAYOUT, METAL_LABEL, UI},
@@ -154,11 +158,56 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(Call(l.import(Import::SwingUnderline)));
             }
         }
-        "getMinimumSize" | "getMaximumSize" => c.extend([
-            LocalGet(0),
-            LocalGet(1),
-            invoke!(BASIC_LABEL, "getPreferredSize", &m.descriptor),
-        ]),
+        "getMinimumSize" | "getMaximumSize" => {
+            locals.extend([PAYLOAD; 2]);
+            let dim = l.classes.load(DIM)?;
+            c.extend([
+                LocalGet(0),
+                LocalGet(1),
+                invoke!(BASIC_LABEL, "getPreferredSize", &m.descriptor),
+                LocalSet(2),
+                LocalGet(1),
+                Call(
+                    l.string_literal(&"html".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+                invoke!(
+                    COMPONENT,
+                    "getClientProperty",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;"
+                ),
+                LocalTee(3),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(2),
+                cast(dim),
+            ]);
+            read!(DIM, 2, "width");
+            c.extend([
+                F32ConvertI32S,
+                LocalGet(3),
+                I32Const(0),
+                invoke!(
+                    VIEW,
+                    if name == "getMinimumSize" {
+                        "getMinimumSpan"
+                    } else {
+                        "getMaximumSpan"
+                    },
+                    "(I)F"
+                ),
+                LocalGet(3),
+                I32Const(0),
+                invoke!(VIEW, "getPreferredSpan", "(I)F"),
+                F32Sub,
+                F32Add,
+                I32TruncSatF32S,
+                store(dim, slot(l, class, m, DIM, "width", "I")?),
+                End,
+                LocalGet(2),
+            ]);
+        }
         "getBaselineResizeBehavior" => {
             let kind =
                 Builtin::Desktop(crate::wasm::bytecode::desktop::Class::BaselineResizeBehavior);
@@ -231,6 +280,21 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ] = std::array::from_fn(|i| start + i as u32);
             locals.extend([PAYLOAD; 10]);
             locals.extend([ValType::I32; 4]);
+            let html = h + 1;
+            locals.push(PAYLOAD);
+            c.extend([
+                LocalGet(label),
+                Call(
+                    l.string_literal(&"html".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+                invoke!(
+                    COMPONENT,
+                    "getClientProperty",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;"
+                ),
+                LocalSet(html),
+            ]);
             if name == "getBaseline" {
                 c.extend([
                     LocalGet(0),
@@ -358,6 +422,59 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ),
                 LocalSet(fm),
             ]);
+            if sizing {
+                c.extend([
+                    LocalGet(html),
+                    RefTestNonNull(HeapType::Concrete(l.classes.load(basic_html::RENDERER)?)),
+                    If(EMPTY),
+                    LocalGet(label),
+                    invoke!(AWT, "getWidth", "()I"),
+                    LocalGet(dx),
+                    I32Sub,
+                    LocalSet(w),
+                    LocalGet(icon),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(label),
+                    invoke!(LABEL, "getHorizontalTextPosition", "()I"),
+                    If(EMPTY),
+                    LocalGet(w),
+                    LocalGet(icon),
+                    invoke!(ICON, "getIconWidth", "()I"),
+                    LocalGet(label),
+                    invoke!(LABEL, "getIconTextGap", "()I"),
+                    I32Add,
+                    I32Sub,
+                    LocalSet(w),
+                    End,
+                    End,
+                    LocalGet(w),
+                    I32Const(0),
+                    I32GtS,
+                    If(EMPTY),
+                    LocalGet(html),
+                    I32Const(0),
+                    invoke!(VIEW, "getView", CHILD),
+                    LocalGet(w),
+                    F32ConvertI32S,
+                    LocalGet(html),
+                    I32Const(0),
+                    invoke!(VIEW, "getPreferredSpan", "(I)F"),
+                    F32Min,
+                    LocalGet(label),
+                    invoke!(AWT, "getHeight", "()I"),
+                    LocalGet(dy),
+                    I32Sub,
+                    F32ConvertI32S,
+                    I32Const(0),
+                    F32ConvertI32S,
+                    F32Max,
+                    invoke!(VIEW, "setSize", "(FF)V"),
+                    End,
+                    End,
+                ]);
+            }
             make!(RECT, view, "()V", []);
             make!(RECT, image, "()V", []);
             make!(RECT, caption, "()V", []);
@@ -406,6 +523,40 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(LocalGet(result));
             } else if painting {
                 c.extend([
+                    LocalGet(html),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(icon),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(icon),
+                    LocalGet(label),
+                    LocalGet(1),
+                ]);
+                read!(RECT, image, "x");
+                read!(RECT, image, "y");
+                c.extend([
+                    invoke!(
+                        ICON,
+                        "paintIcon",
+                        "(Ljava/awt/Component;Ljava/awt/Graphics;II)V"
+                    ),
+                    End,
+                    LocalGet(text),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(html),
+                    LocalGet(1),
+                    LocalGet(caption),
+                    invoke!(VIEW, "paint", unjw_swing::api::text_views::PAINT),
+                    End,
+                    Return,
+                    End,
+                ]);
+                c.extend([
                     LocalGet(0),
                     LocalGet(label),
                     LocalGet(1),
@@ -441,6 +592,26 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
                 c.push(Call(l.import(Import::SwingLabelPaint)));
             } else {
+                c.extend([LocalGet(html), RefIsNull, I32Eqz, If(EMPTY), LocalGet(html)]);
+                read!(RECT, caption, "width");
+                read!(RECT, caption, "height");
+                c.extend([
+                    Call(l.call(
+                        class,
+                        &method(basic_html::HTML, "getHTMLBaseline", basic_html::BASELINE),
+                        false,
+                    )?),
+                    LocalTee(h),
+                    I32Const(0),
+                    I32LtS,
+                    If(EMPTY),
+                    LocalGet(h),
+                    Return,
+                    End,
+                    LocalGet(h),
+                ]);
+                read!(RECT, caption, "y");
+                c.extend([I32Add, Return, End]);
                 read!(RECT, caption, "y");
                 c.extend([LocalGet(fm), invoke!(METRICS, "getAscent", "()I"), I32Add]);
             }

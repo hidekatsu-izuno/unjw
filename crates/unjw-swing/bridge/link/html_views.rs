@@ -115,6 +115,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let n = m.class.as_str();
     let k = m.name.as_str();
     let d = m.descriptor.as_str();
+    if n == hv::form_mouse::LISTENER {
+        return form_mouse::bind(l, class, m);
+    }
+    if hv::styled::handles(n, k) {
+        return styled::bind(l, class, m);
+    }
     if hv::table::binding(n) {
         return table::bind(l, class, m);
     }
@@ -152,11 +158,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             call!(VIEW, "getDocument", GET_DOC),
             call!(kit::DOC, k, kit::GET_SS),
         ]),
-        (_, "getAttributes") => c.extend([
-            LocalGet(0),
-            call!(VIEW, "getElement", v::GET_ELEMENT),
-            call!(ELEMENT, k, tv::ATTR),
-        ]),
         (hv::INLINE, "setPropertiesFromAttributes") => {
             locals.push(PAYLOAD);
             c.extend([LocalGet(0), direct!(tv::LABEL, k, d)]);
@@ -166,7 +167,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ("Superscript", "VERTICAL_ALIGN", "sup"),
                 ("Subscript", "VERTICAL_ALIGN", "sub"),
             ] {
-                attr!(css::KEY, property, css::KEY_TYPE);
+                c.extend([LocalGet(0), call!(VIEW, "getAttributes", tv::ATTR)]);
+                key!(css::KEY, property, css::KEY_TYPE);
+                c.push(call!(a::ATTR, "getAttribute", a::GET));
                 c.extend([
                     LocalTee(1),
                     RefIsNull,
@@ -188,22 +191,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 store(class, slot(l, class, m, n, "nowrap", "Z")?),
             ]);
         }
-        (hv::PARA, "setPropertiesFromAttributes") => {
-            c.extend([LocalGet(0), direct!(tv::PARAGRAPH, k, d)])
-        }
-        (hv::BLOCK | hv::IMG, "setPropertiesFromAttributes") => {}
-        (hv::INLINE, "changedUpdate") => c.extend([
-            LocalGet(0),
-            LocalGet(1),
-            LocalGet(2),
-            LocalGet(3),
-            direct!(tv::LABEL, k, d),
-            LocalGet(0),
-            RefNull(NULL_REF),
-            I32Const(1),
-            I32Const(1),
-            call!(VIEW, "preferenceChanged", v::CHANGED),
-        ]),
         (hv::INLINE | hv::BR | hv::HR, "getBreakWeight") => {
             if n == hv::INLINE {
                 get!("nowrap", "Z");
@@ -327,4 +314,6 @@ mod component;
 mod factory;
 mod image;
 
+mod form_mouse;
+mod styled;
 mod table;

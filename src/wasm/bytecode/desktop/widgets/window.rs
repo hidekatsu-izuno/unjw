@@ -1024,6 +1024,10 @@ pub(super) fn release_focus<R: Read + Seek>(
         If(E),
         NIL,
         GlobalSet(d.request_focus),
+        NIL,
+        GlobalSet(d.focus_target),
+        NIL,
+        GlobalSet(d.focus_cause),
         End,
     ]);
     root(component, d.focus, node, c);

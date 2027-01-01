@@ -3183,6 +3183,9 @@ mod import_table {
         ImagePngTextValue => "image-png-text-value" : [EXTERN_REF, I32, I32, I32, ARRAY_REF] -> [ARRAY_REF],
         ImagePngColors => "image-png-metadata-colors" : [EXTERN_REF, ARRAY_REF] -> [NULLABLE_ARRAY],
         ImageGifHeader => "image-gif-header" : [EXTERN_REF, I32, I32] -> [EXTERN, I32],
+        ImageGifStart => "image-gif-start" : [I32, I32] -> [EXTERN_REF],
+        ImageGifMerge => "image-gif-merge" : [EXTERN_REF, I32, ARRAY_REF, NULLABLE_ARRAY] -> [I32],
+        ImageGifFinish => "image-gif-finish" : [EXTERN] -> [EXTERN_REF, I32],
         ImageGifOutput => "image-gif-output" : [EXTERN, EXTERN] -> [EXTERN_REF],
         ImageGifTree => "image-gif-tree" : [EXTERN_REF, I32] -> [EXTERN_REF, I32],
         ImageMetadataStep => "image-metadata-step" : [EXTERN_REF, I32, ARRAY_REF, ARRAY_REF] -> [I32, NULLABLE_ARRAY, NULLABLE_ARRAY],
@@ -3995,6 +3998,8 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingHtmlContent => "swing-html-content" : [ARRAY_REF, I32, I32] -> [ARRAY_REF, I32],
         #[cfg(feature = "swing")]
+        SwingHtmlGrid => "swing-html-grid" : [EQ, EQ, EQ, ARRAY_REF, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
+        SwingBundleAliases => "swing-bundle-aliases" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         SwingHtmlTree => "swing-html-tree" : [EQ, EQ, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
         #[cfg(feature = "swing")]
         SwingWriterBreak => "swing-writer-break" : [ARRAY_REF, I32, I32, I32, I32, I32] -> [I32, I32, I32],
@@ -4020,12 +4025,30 @@ mod import_table {
         SwingTextFlowRow => "swing-text-flow-row" : [EQ, EQ, EQ, I32, I32, I32, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
         SwingBidiElements => "swing-bidi-elements" : [EQ, ARRAY_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ],
+        SwingSliderGeometry => "swing-slider-geometry" : [ARRAY_REF,I32,I32,I32,I32] -> [I32],
+        SwingScrollGeometry => "swing-scroll-geometry" : [ARRAY_REF] -> [],
+        SwingScrollDrag => "swing-scroll-drag" : [I32,I32,I32,I32,I32,I32] -> [I32],
+        SwingMetalScroll => "swing-metal-scroll" : [EQ, I32, I32, I32, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        SwingMenuLayout => "swing-menu-layout" : [ARRAY_REF] -> [],
+        SwingMetalBorder => "swing-metal-border" : [EQ, I32, I32, I32, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        SwingFactoryIcon => "swing-factory-icon" : [EQ, I32, I32, I32, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        SwingMetalInsets => "swing-metal-insets" : [I32, I32] -> [I32, I32, I32, I32],
+        SwingBasicBorder => "swing-basic-border" : [EQ, I32, I32, I32, I32, I32, EQ, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        SwingTreeLeg => "swing-tree-leg" : [I32,I32,I32,I32,I32,I32,I32,I32,I32,I32,I32,I32] -> [I32,I32,I32],
+        SwingNimbusPrefix => "swing-nimbus-prefix" : [EQ, EQ, ARRAY_REF, Ref(RefType::FUNCREF)] -> [EQ],
+        SwingNimbusPixels => "swing-nimbus-pixels" : [I32,I32,I32,I32,I32,I32,F32,ARRAY_REF] -> [],
+        SwingNimbusOverride => "swing-nimbus-override" : [EQ, EQ, ARRAY_REF, ARRAY_REF, NULLABLE_ARRAY, I32, Ref(RefType::FUNCREF)] -> [EQ],
+        SwingNimbusCoordinate => "swing-nimbus-coordinate" : [I32, I32, I32, I32, I32, F32, F32, F32] -> [F32],
+        SwingNimbusDerive => "swing-nimbus-derive" : [I32, I32, F32, F32, F32, I32] -> [I32],
+        SwingNimbusBlend => "swing-nimbus-blend" : [I32, I32, F32] -> [I32],
+        SwingSynthValue => "swing-synth-value" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32, NULLABLE_ARRAY, I32, EQ, Ref(RefType::FUNCREF)] -> [EQ],
+        SwingSynthImage => "swing-synth-image" : [ARRAY_REF, EQ, EQ, Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
         SwingListGeometry => "swing-list-geometry" : [ARRAY_REF, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32, I32, I32],
         #[cfg(feature = "swing")]
         SwingGroupEdit => "swing-group-edit" : [ARRAY_REF, ARRAY_REF, EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32],
         #[cfg(feature = "swing")]
-        SwingGroupLayout => "swing-group-layout" : [ARRAY_REF, ARRAY_REF, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32, I32],
+        SwingGroupLayout => "swing-group-layout" : [ARRAY_REF, ARRAY_REF, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32, I32],
         #[cfg(feature = "swing")]
         SwingSpringLayout => "swing-spring-layout" : [EQ, EQ, EQ, EQ, ARRAY_REF, ARRAY_REF, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [I32, I32],
         #[cfg(feature = "swing")]
@@ -4085,9 +4108,8 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingWidgetModel => "swing-widget-model" : [EQ, EQ, EQ, EQ, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
-        SwingWidgetEditor => "swing-widget-editor" : [EQ, EQ, EQ, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
+        SwingWidgetEditor => "swing-widget-editor" : [EQ, EQ, EQ, I32, I32, I32, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
-        SwingWidgetCommit => "swing-widget-commit" : [EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
         SwingAdjustment => "swing-adjustment" : [ARRAY_REF, EQ, Ref(RefType::FUNCREF)] -> [],
         #[cfg(feature = "swing")]
@@ -4135,6 +4157,7 @@ mod import_table {
         #[cfg(feature = "swing")]
         SwingStrokeBounds => "swing-stroke-bounds" : [I32, I32, I32, I32, F32] -> [F32, F32, F32, F32],
         #[cfg(feature = "swing")]
+        SwingMaskEdit => "swing-mask-edit" : [ARRAY_REF, ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, I32, I32, I32, I32] -> [ARRAY_REF, I32],
         SwingMask => "swing-mask" : [I32, ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY, I32, I32] -> [ARRAY_REF, I32],
         #[cfg(feature = "swing")]
         SwingReadFormat => "swing-read-format" : [EQ, EQ, EQ, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), Ref(RefType::FUNCREF)] -> [EQ, I32],
@@ -5230,7 +5253,7 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
-        let swing = 277 * usize::from(cfg!(feature = "swing"));
+        let swing = 297 * usize::from(cfg!(feature = "swing"));
         assert_eq!(
             Import::ALL.iter().filter(|i| i.name().starts_with("swing-")).count(),
             swing,
@@ -5238,7 +5261,7 @@ mod tests {
         let optional = 7 * usize::from(cfg!(feature = "native-access"))
             + usize::from(cfg!(feature = "remote-rmi"))
             + swing;
-        assert_eq!(Import::ALL.len(), 1723 + optional);
+        assert_eq!(Import::ALL.len(), 1726 + optional);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {
             let name = import.name();

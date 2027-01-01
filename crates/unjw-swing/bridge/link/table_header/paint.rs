@@ -1,6 +1,7 @@
 //! UI delegates retain the application's live components and graphics.
 //! Layout, clipping and traversal are handled in table_view::header::paint.
 use super::*;
+mod arrow;
 use unjw_swing::api::{renderer, resources, sorter, table_header::paint as ui, table_sort};
 const G: &str = "java/awt/Graphics";
 const CONTAINER: &str = "java/awt/Container";
@@ -9,6 +10,9 @@ const GET_BG: &str = "()Ljava/awt/Color;";
 const GET_CELL: &str = "(I)Ljava/awt/Component;";
 const RENDERER_PANE: &str = "Ljavax/swing/CellRendererPane;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if ui::arrow::binding(&m.class) || m.class == HEADER_RENDERER && m.name == "paintComponent" {
+        return arrow::bind(l, class, m);
+    }
     let mut c = vec![];
     let mut locals = vec![];
     let owner = m.class.as_str();
@@ -157,6 +161,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 LocalGet(0),
                 call!(BASIC, "installDefaults", "()V"),
                 LocalGet(0),
+                call!(BASIC, "installListeners", "()V"),
+                LocalGet(0),
                 call!(BASIC, "installKeyboardActions", "()V"),
             ]);
         }
@@ -164,6 +170,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             c.extend([
                 LocalGet(0),
                 call!(BASIC, "uninstallDefaults", "()V"),
+                LocalGet(0),
+                call!(BASIC, "uninstallListeners", "()V"),
                 LocalGet(0),
                 call!(BASIC, "uninstallKeyboardActions", "()V"),
             ]);
@@ -175,6 +183,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         (BASIC, "uninstallDefaults") => {}
         (SYNTH, "uninstallDefaults") => {
+            c.push(LocalGet(0));
+            header!();
+            c.push(base!(
+                SYNTH,
+                "clearStyle",
+                unjw_swing::api::button_ui::UI_ARG
+            ));
             header!();
             c.push(call!(HEADER, "getDefaultRenderer", GET_RENDERER));
             res!();
@@ -226,6 +241,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     false,
                 )?),
             ]);
+            if owner == SYNTH {
+                c.push(LocalGet(0));
+                header!();
+                c.push(base!(
+                    SYNTH,
+                    "updateStyle",
+                    unjw_swing::api::button_ui::UI_ARG
+                ));
+            }
         }
         (BASIC, "getHeaderRenderer") => {
             locals.extend([PAYLOAD, PAYLOAD]);
@@ -655,6 +679,20 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(0),
                     LocalGet(9),
                     call!(LABEL, "setIcon", "(Ljavax/swing/Icon;)V"),
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(9),
+                    store(
+                        class,
+                        slot(
+                            l,
+                            class,
+                            m,
+                            HEADER_RENDERER,
+                            "sortArrow",
+                            "Ljavax/swing/Icon;",
+                        )?,
+                    ),
                     LocalGet(0),
                     LocalGet(4),
                     If(BlockType::Result(PAYLOAD)),

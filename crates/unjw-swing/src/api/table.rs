@@ -21,9 +21,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.access |= ABSTRACT;
             f.interfaces
                 .extend([MODEL.into(), "java/io/Serializable".into()]);
-            f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
+            f.declare_field(PROTECTED, "listenerList", component_events::LISTENER_TYPE);
+            f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
             for (key, desc) in [
-                ("<init>", "()V"),
                 (
                     "getTableModelListeners",
                     "()[Ljavax/swing/event/TableModelListener;",
@@ -45,6 +45,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         TABLE => {
+            f.interfaces.push("java/io/Serializable".into());
             f.super_class = Some(TABLE_BASE.into());
             for key in ["dataVector", "columnIdentifiers"] {
                 f.declare_field(PROTECTED, key, "Ljava/util/Vector;");

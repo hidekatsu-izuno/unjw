@@ -399,6 +399,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
         for field in ["printing", "printingAll"] {
             f.declare_field(PRIVATE, field, "Z");
         }
+        super::debug_graphics::component(f);
+        super::autoscroll::component(f);
+        f.interfaces.push(super::top_level::HAS_TRANSFER.into());
+        f.declare_method(PROTECTED | NATIVE, "paramString", "()Ljava/lang/String;");
         f.declare_method(access | FINAL, "isPaintingForPrint", "()Z");
         f.declare_method(
             PROTECTED | NATIVE,

@@ -2,8 +2,8 @@
 use super::*;
 use unjw_swing::api::Literal;
 
-pub(crate) fn declaration(name: &str) -> Option<ClassFile> {
-    let spec = unjw_swing::api::definition(name)?;
+pub(crate) fn declaration(name: &str, release: u16) -> Option<ClassFile> {
+    let spec = unjw_swing::api::definition_for(name, release)?;
     let mut file = ClassFile::native_declaration(name);
     file.access = spec.access;
     file.super_class = spec.super_class;

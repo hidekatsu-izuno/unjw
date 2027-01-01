@@ -1,4 +1,6 @@
 //! Desktop hierarchy and UI bindings. The runtime walks live guest containers.
+mod actions;
+mod icon;
 use super::*;
 use unjw_swing::api::{frame::desktop::*, laf as look, layers::LAYERS};
 const COMP: &str = "java/awt/Component";
@@ -13,6 +15,16 @@ const CHECK: &str = "setComponentOrderCheckingEnabled";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let n = m.class.as_str();
     let k = m.name.as_str();
+    if desk::icon::binding(n) {
+        return icon::bind(l, class, m);
+    }
+    if desk::actions::binding(n)
+        || n == BASIC
+            && (desk::actions::HOOKS.contains(&k) || matches!(k, "paint" | "perform" | "transform"))
+        || n == SYNTH && matches!(k, "installDesktopManager" | "uninstallDesktopManager")
+    {
+        return actions::bind(l, class, m);
+    }
     let d = m.descriptor.as_str();
     let mut c = vec![];
     let mut locals = vec![];
@@ -146,7 +158,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     call!(PANE, "updateUI", "()V"),
                 ]);
             } else if n == ICON {
-                put!("internalFrame", TYPE, LocalGet(1));
+                c.extend([
+                    LocalGet(0),
+                    I32Const(0),
+                    call!(ICON, "setVisible", "(Z)V"),
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(ICON, "setInternalFrame", ARG),
+                    LocalGet(0),
+                    call!(ICON, "updateUI", "()V"),
+                ]);
             }
         }
         (PANE, "getUIClassID") => c.push(lit!("DesktopPaneUI")),
@@ -296,12 +317,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 "installDefaults",
                 "installDesktopManager",
                 "installListeners",
+                "installKeyboardActions",
             ] {
                 c.extend([LocalGet(0), call!(BASIC, op, "()V")]);
             }
         }
         (BASIC, "uninstallUI") => {
             for op in [
+                "uninstallKeyboardActions",
                 "uninstallListeners",
                 "uninstallDesktopManager",
                 "uninstallDefaults",
@@ -545,6 +568,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 End,
             ]);
         }
+        (
+            MANAGER,
+            "getBoundsForIconOf" | "getPreviousBounds" | "setPreviousBounds" | "wasIcon"
+            | "setWasIcon",
+        ) => return placement::bind(l, class, m),
         (MANAGER, _) => return manager::bind(l, class, m),
         _ => bail!("unknown desktop method {m:?}"),
     }
@@ -552,3 +580,4 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     Ok(Body::new(locals, c))
 }
 mod manager;
+mod placement;

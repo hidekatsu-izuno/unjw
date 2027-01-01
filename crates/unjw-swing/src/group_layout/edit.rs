@@ -157,6 +157,7 @@ pub trait Padding {
     ) -> Result<i32, Self::Error>;
     fn edge(&mut self, a: usize, direction: i32) -> Result<i32, Self::Error>;
 }
+use super::GapOrigin;
 pub fn padded_span(minimum: i32, pref: i32, max: i32, explicit: bool) -> Group {
     let limit = minimum.max(max);
     let preferred = if explicit {
@@ -164,7 +165,10 @@ pub fn padded_span(minimum: i32, pref: i32, max: i32, explicit: bool) -> Group {
     } else {
         pref.max(minimum)
     };
-    Group::Gap([minimum, preferred, limit.max(preferred)])
+    Group::ResolvedGap(
+        [minimum, preferred, limit.max(preferred)],
+        GapOrigin::Preferred,
+    )
 }
 pub struct GapSpec<T> {
     pub placement: Option<T>,
@@ -238,11 +242,25 @@ impl GroupLayout {
             if self.auto_create_container_gaps {
                 let mut seq = vec![];
                 if !edges.start.is_empty() {
-                    seq.push(Group::fixed_gap(visitor.edge(&edges.start, true)?));
+                    seq.push(Group::ResolvedGap(
+                        [visitor.edge(&edges.start, true)?; 3],
+                        GapOrigin::Container {
+                            wrapper: true,
+                            leading: true,
+                            components: edges.start,
+                        },
+                    ));
                 }
                 seq.push(root);
                 if !edges.end.is_empty() {
-                    seq.push(Group::fixed_gap(visitor.edge(&edges.end, false)?));
+                    seq.push(Group::ResolvedGap(
+                        [visitor.edge(&edges.end, false)?; 3],
+                        GapOrigin::Container {
+                            wrapper: true,
+                            leading: false,
+                            components: edges.end,
+                        },
+                    ));
                 }
                 root = Group::Sequential(seq);
             }
@@ -306,6 +324,20 @@ impl<P: Padding> Spacing<'_, P> {
         }
         Ok(gap)
     }
+    fn origin(&self, left: &[usize], right: &[usize], user: bool) -> GapOrigin {
+        let mut pairs = vec![];
+        for &a in left {
+            if let Some(k) = self.siblings.get(&a) {
+                pairs.extend(
+                    right
+                        .iter()
+                        .filter(|b| self.siblings.get(b) == Some(k))
+                        .map(|&b| (a, b)),
+                );
+            }
+        }
+        GapOrigin::Automatic { user, pairs }
+    }
     fn resolve(&mut self, g: &mut Group) -> Result<Edges, P::Error> {
         let mut e = Edges::default();
         match g {
@@ -316,7 +348,7 @@ impl<P: Padding> Spacing<'_, P> {
                     e.occupied = true;
                 }
             }
-            Group::Gap(_) | Group::Padding(_) => e.occupied = true,
+            Group::Gap(_) | Group::ResolvedGap(..) | Group::Padding(_) => e.occupied = true,
             Group::Aligned(_, g) | Group::Anchored { group: g, .. } => return self.resolve(g),
             Group::Parallel { children, .. } => {
                 for child in children {
@@ -343,14 +375,33 @@ impl<P: Padding> Spacing<'_, P> {
                             } else {
                                 self.edge(&e.end, false)?
                             };
-                            children.push(padded_span(gap, spec.pref, spec.max, false));
+                            let mut padding = padded_span(gap, spec.pref, spec.max, false);
+                            if let Group::ResolvedGap(_, origin) = &mut padding {
+                                *origin = if spec.placement.is_some() {
+                                    self.origin(&e.end, &v.start, true)
+                                } else {
+                                    GapOrigin::Container {
+                                        wrapper: false,
+                                        leading: !e.occupied,
+                                        components: if e.occupied {
+                                            e.end.clone()
+                                        } else {
+                                            v.start.clone()
+                                        },
+                                    }
+                                };
+                            }
+                            children.push(padding);
                             e.occupied = true;
                         } else if !e.occupied {
                             e.start = v.start;
                         } else if self.layout.auto_create_gaps {
                             let gap = self.pair(&e.end, &v.start, None)?;
                             if gap > 0 {
-                                children.push(Group::fixed_gap(gap));
+                                children.push(Group::ResolvedGap(
+                                    [gap; 3],
+                                    self.origin(&e.end, &v.start, false),
+                                ));
                             }
                         }
                         e.end = v.end;
@@ -364,7 +415,19 @@ impl<P: Padding> Spacing<'_, P> {
                     } else {
                         0
                     };
-                    children.push(padded_span(gap, spec.pref, spec.max, false));
+                    let mut padding = padded_span(gap, spec.pref, spec.max, false);
+                    if let Group::ResolvedGap(_, origin) = &mut padding {
+                        *origin = if spec.placement.is_some() {
+                            self.origin(&e.end, &[], true)
+                        } else {
+                            GapOrigin::Container {
+                                wrapper: false,
+                                leading: false,
+                                components: e.end.clone(),
+                            }
+                        };
+                    }
+                    children.push(padding);
                     e.end.clear();
                 }
             }

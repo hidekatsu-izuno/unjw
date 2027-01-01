@@ -39,8 +39,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.access |= ABSTRACT;
             f.interfaces
                 .extend([MODEL.into(), "java/io/Serializable".into()]);
-            f.declare_field(PRIVATE | TRANSIENT, "listeners", "Ljava/lang/Object;");
-            f.declare_method(access, "<init>", "()V");
+            f.declare_method(PROTECTED | NATIVE, "<init>", "()V");
             f.declare_method(
                 access,
                 "getListDataListeners",

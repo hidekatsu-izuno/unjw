@@ -197,12 +197,13 @@ c.extend([l.new_object(id),LocalTee(next),$($arg,)* Call(init),LocalGet(next)]);
                 special!(TEXT_COMPONENT, "setDocument", SET_DOC),
             ]);
         }
+        "paramString" if rich => c.extend([LocalGet(0), special!(PANE, k, d)]),
         "paramString" => {
             // The component debug suffix uses the fields directly, avoiding
             // the default-kit initialization done by getEditorKit().
             locals.push(PAYLOAD);
             let concat = call!(STR, "concat", "(Ljava/lang/String;)Ljava/lang/String;");
-            c.push(lit!(""));
+            c.extend([LocalGet(0), special!(TEXT_COMPONENT, k, d)]);
             for (key, ty, prefix) in [
                 ("kit", KIT_TYPE, ",kit="),
                 ("typeHandlers", HANDLERS_MAP, ",typeHandlers="),

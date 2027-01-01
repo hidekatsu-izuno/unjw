@@ -1,5 +1,6 @@
 //! Accessible contexts whose component and container services come from AWT.
 use super::{component::*, renderer::PANE, *};
+pub mod text_ops;
 pub const AWT_CONTEXT: &str = "java/awt/Container$AccessibleAWTContainer";
 pub const BASE_CONTEXT: &str = "javax/swing/JComponent$AccessibleJComponent";
 pub const CONTEXT_GET: &str = "()Ljavax/accessibility/AccessibleContext;";
@@ -14,7 +15,28 @@ pub const ACCESS_TEXT: &str = "javax/swing/text/JTextComponent$AccessibleJTextCo
 pub const ACCESS_FIELD: &str = "javax/swing/JTextField$AccessibleJTextField";
 pub const ACCESS_AREA: &str = "javax/swing/JTextArea$AccessibleJTextArea";
 pub const ACCESS_PASSWORD: &str = "javax/swing/JPasswordField$AccessibleJPasswordField";
-pub const BINDINGS: [(&str, &str, &str); 37] = [
+pub const BINDINGS: [(&str, &str, &str); 42] = [
+    (
+        chooser_extras::COLOR,
+        "javax/swing/JColorChooser$AccessibleJColorChooser",
+        "COLOR_CHOOSER",
+    ),
+    (
+        chooser_extras::FILE,
+        "javax/swing/JFileChooser$AccessibleJFileChooser",
+        "FILE_CHOOSER",
+    ),
+    (spinner::WIDGET, spinner_editor::ACCESS, "SPIN_BOX"),
+    (
+        range_controls::BAR,
+        "javax/swing/JProgressBar$AccessibleJProgressBar",
+        "PROGRESS_BAR",
+    ),
+    (
+        range_controls::SLIDER,
+        "javax/swing/JSlider$AccessibleJSlider",
+        "SLIDER",
+    ),
     (layer::LAYER, "javax/swing/JLayer$1", "PANEL"),
     (
         frame::desktop::PANE,
@@ -126,8 +148,10 @@ pub const BINDINGS: [(&str, &str, &str); 37] = [
     ),
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(name, FOCUS_HANDLER | CHILD_HANDLER | LABEL_KEY | BUTTON_KEY)
-        || BINDINGS.iter().any(|(_, context, _)| name == *context)
+    matches!(
+        name,
+        text_ops::NOTIFY | FOCUS_HANDLER | CHILD_HANDLER | LABEL_KEY | BUTTON_KEY
+    ) || BINDINGS.iter().any(|(_, context, _)| name == *context)
 }
 pub(super) fn context_accessor(f: &mut Definition, name: &str) {
     if matches!(name, COMPONENT | PANE) {
@@ -140,6 +164,10 @@ pub(super) fn context_accessor(f: &mut Definition, name: &str) {
     }
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    if name == text_ops::NOTIFY {
+        text_ops::notification(f);
+        return true;
+    }
     if matches!(name, LABEL_KEY | BUTTON_KEY) {
         key_binding(f, name == BUTTON_KEY);
         return true;
@@ -207,6 +235,28 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             );
         }
     }
+    if owner == range_controls::SLIDER {
+        f.interfaces.extend([
+            "javax/accessibility/AccessibleAction".into(),
+            "javax/swing/event/ChangeListener".into(),
+        ]);
+        f.declare_field(PRIVATE, "oldModelValue", "I");
+        for (key, desc) in [
+            (
+                "getAccessibleAction",
+                "()Ljavax/accessibility/AccessibleAction;",
+            ),
+            ("getAccessibleActionCount", "()I"),
+            ("getAccessibleActionDescription", "(I)Ljava/lang/String;"),
+            ("doAccessibleAction", "(I)Z"),
+            ("stateChanged", "(Ljavax/swing/event/ChangeEvent;)V"),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, desc);
+        }
+    }
+    if owner == spinner::WIDGET {
+        spinner_editor::extend(f, name);
+    }
     if owner == combo::BOX {
         f.interfaces
             .push("javax/accessibility/AccessibleAction".into());
@@ -262,7 +312,33 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             "(Ljavax/swing/JScrollBar;)V",
         );
     }
-    if matches!(owner, range_controls::SCROLL | split::PANE) {
+    if owner == root::MENU {
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "getAccessibleStateSet",
+            "()Ljavax/accessibility/AccessibleStateSet;",
+        );
+    }
+    if owner == root::ROOT {
+        f.declare_method(PUBLIC | NATIVE, "getAccessibleChildrenCount", "()I");
+        f.declare_method(
+            PUBLIC | NATIVE,
+            "getAccessibleChild",
+            "(I)Ljavax/accessibility/Accessible;",
+        );
+    }
+    if owner == frame::FRAME {
+        f.declare_method(PUBLIC | NATIVE, "getAccessibleName", STRING_GET);
+    }
+    if matches!(
+        owner,
+        range_controls::SCROLL
+            | range_controls::BAR
+            | range_controls::SLIDER
+            | split::PANE
+            | frame::FRAME
+            | frame::desktop::ICON
+    ) {
         f.interfaces
             .push("javax/accessibility/AccessibleValue".into());
         for (k, d) in [
@@ -279,12 +355,16 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             ("getMinimumAccessibleValue", "()Ljava/lang/Number;"),
             ("getMaximumAccessibleValue", "()Ljava/lang/Number;"),
         ] {
+            if k == "getAccessibleStateSet" && matches!(owner, frame::FRAME | frame::desktop::ICON)
+            {
+                continue;
+            }
             f.declare_method(PUBLIC | NATIVE, k, d);
         }
     }
     let access = if matches!(
         owner,
-        SWITCH | scroll::PANE | tabbed::PANE | jlist::WIDGET | text::TEXT_COMPONENT
+        SWITCH | scroll::PANE | tabbed::PANE | jlist::WIDGET | text::TEXT_COMPONENT | combo::BOX
     ) {
         PUBLIC
     } else {
@@ -375,7 +455,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
         return true;
     }
     f.declare_method(PUBLIC | NATIVE, "getAccessibleRole", ROLE_GET);
-    if matches!(owner, text::TEXT_COMPONENT | text::INPUT | text::AREA) {
+    if matches!(
+        owner,
+        text::TEXT_COMPONENT | text::INPUT | text::AREA | toolbar::BAR
+    ) {
         f.declare_method(
             PUBLIC | NATIVE,
             "getAccessibleStateSet",
@@ -405,7 +488,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(a, key, "(II)Ljavax/accessibility/AccessibleTextSequence;");
         }
         if owner == text::TEXT_COMPONENT {
+            text_ops::declare(f);
             f.interfaces.extend([
+                "javax/accessibility/AccessibleText".into(),
                 "javax/accessibility/AccessibleEditableText".into(),
                 "javax/accessibility/AccessibleExtendedText".into(),
             ]);

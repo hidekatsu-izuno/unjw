@@ -242,7 +242,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 "concat",
                 "(Ljava/lang/String;)Ljava/lang/String;"
             );
-            c.push(lit!(""));
+            c.extend([LocalGet(0), parent!()]);
             for (name, getter) in [
                 ("caretColor", "getCaretColor"),
                 ("disabledTextColor", "getDisabledTextColor"),

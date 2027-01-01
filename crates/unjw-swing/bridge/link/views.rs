@@ -1,5 +1,8 @@
 //! Resolve guest model calls and preserve guest component identity.
 use super::*;
+pub(super) mod interaction;
+pub(super) mod printing;
+pub(super) mod renderer;
 use unjw_swing::api::{
     column::{COL_ARG, COL_GET, COLUMN, COLUMN_MODEL, COLUMNS},
     column::{RENDERER, SELECT_TY},
@@ -24,6 +27,17 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let owner = m.class.as_str();
     let key = m.name.as_str();
     let d = m.descriptor.as_str();
+    if owner == unjw_swing::api::views::printing::PRINTABLE
+        || owner == TABLE && matches!(key, "print" | "getPrintable")
+    {
+        return printing::bind(l, class, m);
+    }
+    if owner == TABLE && matches!(key, "processKeyBinding" | "paramString") {
+        return interaction::bind(l, class, m);
+    }
+    if unjw_swing::api::views::renderer::handles(owner, key) {
+        return renderer::bind(l, class, m);
+    }
     if owner == TREE && key == "<init>" && unjw_swing::api::tree_widget::dynamic::constructor(d) {
         return super::tree_widget::dynamic::bind(l, class, m);
     }
@@ -315,15 +329,22 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
                 DEFAULT_RENDERER => {
                     locals.push(PAYLOAD);
-                    init!(
-                        unjw_swing::api::resources::EMPTY_BORDER,
-                        "(IIII)V",
-                        1,
-                        I32Const(1),
-                        I32Const(1),
-                        I32Const(1),
-                        I32Const(1)
-                    );
+                    c.extend([
+                        LocalGet(0),
+                        Call(
+                            l.special_call(
+                                class,
+                                &method(
+                                    DEFAULT_RENDERER,
+                                    "getNoFocusBorder",
+                                    unjw_swing::api::views::renderer::GET_BORDER,
+                                ),
+                                false,
+                            )?
+                            .0,
+                        ),
+                        LocalSet(1),
+                    ]);
                     c.extend([
                         LocalGet(0),
                         I32Const(1),
@@ -409,69 +430,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 COLOR,
                 LocalGet(1)
             );
-        }
-        "getTableCellRendererComponent" => {
-            locals.push(PAYLOAD);
-            c.extend([
-                LocalGet(1),
-                RefIsNull,
-                If(EMPTY),
-                LocalGet(0),
-                Return,
-                End,
-                LocalGet(0),
-                LocalGet(1),
-                call!(
-                    AWT,
-                    "getComponentOrientation",
-                    "()Ljava/awt/ComponentOrientation;"
-                ),
-                call!(
-                    AWT,
-                    "setComponentOrientation",
-                    "(Ljava/awt/ComponentOrientation;)V"
-                ),
-            ]);
-            for k in ["Foreground", "Background"] {
-                c.extend([
-                    LocalGet(0),
-                    LocalGet(3),
-                    If(BlockType::Result(PAYLOAD)),
-                    LocalGet(1),
-                    call!(TABLE, &format!("getSelection{k}"), "()Ljava/awt/Color;"),
-                    Else,
-                ]);
-                get!(&format!("unselected{k}"), COLOR);
-                c.extend([
-                    LocalTee(n),
-                    RefIsNull,
-                    If(BlockType::Result(PAYLOAD)),
-                    LocalGet(1),
-                    call!(AWT, &format!("get{k}"), "()Ljava/awt/Color;"),
-                    Else,
-                    LocalGet(n),
-                    End,
-                    End,
-                    Call(
-                        l.special_call(
-                            class,
-                            &method(LABEL, &format!("set{k}"), "(Ljava/awt/Color;)V"),
-                            false,
-                        )?
-                        .0,
-                    ),
-                ]);
-            }
-            c.extend([
-                LocalGet(0),
-                LocalGet(1),
-                call!(AWT, "getFont", "()Ljava/awt/Font;"),
-                call!(AWT, "setFont", "(Ljava/awt/Font;)V"),
-                LocalGet(0),
-                LocalGet(2),
-                call!(DEFAULT_RENDERER, "setValue", "(Ljava/lang/Object;)V"),
-                LocalGet(0),
-            ]);
         }
         "isEditable" => get!("editable", "Z"),
         "isRootVisible" => get!("rootVisible", "Z"),

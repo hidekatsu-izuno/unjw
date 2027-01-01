@@ -4,6 +4,7 @@ use crate::text::html::{Attributes, Tag};
 pub mod format;
 mod presentation;
 pub const HTML_NUMBER: i32 = 9;
+pub const VIEW_LENGTH: i32 = 10;
 pub const PRESENTATION: i32 = 4;
 pub const DECLARATION: i32 = 0;
 pub const RULE: i32 = 1;
@@ -118,6 +119,7 @@ pub fn number(text: &str, mode: i32, base: i32, points: f32) -> i32 {
     sheet.base_size = base;
     match mode {
         HTML_NUMBER => text.parse::<i32>().unwrap_or(base),
+        VIEW_LENGTH => CSS::length(text, base as f32, points, false).map_or(-1, |n| n as i32),
         BOX_LENGTH | BORDER_LENGTH => {
             let value = match (mode, text) {
                 (BORDER_LENGTH, "thin") => 1.,

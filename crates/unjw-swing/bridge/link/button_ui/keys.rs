@@ -144,9 +144,9 @@ pub(super) fn bind<R: Read + Seek>(
             I32Const(1),
         ]),
         "actionPerformed" => {
-            // 2 source, 3 model, 4 elements, 5 current, 6 first, 7 previous/last, 8 next, 9 found, 10 direction.
+            // 2 source, 3 model, 4 elements, 5 current, 6 first, 7 previous, 8 next, 9 found, 10 direction, 11 last visible enabled button.
             locals.extend([
-                PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, I, I,
+                PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, I, I, PAYLOAD,
             ]);
             c.extend([
                 LocalGet(1),
@@ -196,6 +196,8 @@ pub(super) fn bind<R: Read + Seek>(
             ]);
             traverse!();
             c.extend([
+                LocalGet(5),
+                LocalSet(11),
                 LocalGet(6),
                 RefIsNull,
                 If(E),
@@ -250,7 +252,7 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalGet(7),
                 LocalSet(8),
                 Else,
-                LocalGet(5),
+                LocalGet(11),
                 LocalSet(8),
                 End,
                 End,

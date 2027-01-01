@@ -82,7 +82,7 @@ pub(super) fn bind<R: Read + Seek>(
                 false,
             )?
             .0;
-        let array = l.classes.load(DATA_ARRAY)?;
+        let array = model_events::snapshot_storage(l, DATA_ARRAY)?;
         let event = l.allocate(class, DATA)?;
         let init = l
             .construct(class, &method(DATA, "<init>", EVENT_CTOR), event, event)?

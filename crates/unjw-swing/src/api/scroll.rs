@@ -178,6 +178,7 @@ pub const FACTORIES: [(&str, &str); 4] = [
     ("spPropertyChangeListener", "createPropertyChangeListener"),
 ];
 pub(super) fn ui(f: &mut Definition) {
+    f.interfaces.push("javax/swing/ScrollPaneConstants".into());
     f.declare_field(PROTECTED, "scrollpane", PANE_TYPE);
     f.declare_field(0, "handler", HANDLER_TYPE);
     f.declare_field(0, "syncState", "[I");

@@ -115,6 +115,27 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 End,
                 End,
             ]);
+            // The delegate listens to the historical *DisplayPolicy names.
+            // JScrollPane's current *Policy setters fire different events.
+            for (prop, hook) in [
+                ("verticalScrollBarDisplayPolicy", "updateScrollBarDisplayPolicy"),
+                ("horizontalScrollBarDisplayPolicy", "updateScrollBarDisplayPolicy"),
+                ("viewport", "updateViewport"),
+                ("columnHeader", "updateColumnHeader"),
+                ("rowHeader", "updateRowHeader"),
+            ] {
+                c.extend([
+                    Call(l.string_literal(&prop.encode_utf16().collect::<Vec<_>>()).1),
+                    LocalGet(3),
+                    RefEq,
+                    If(EMPTY),
+                    LocalGet(2),
+                    LocalGet(1),
+                    call!(BASIC, hook, "(Ljava/beans/PropertyChangeEvent;)V"),
+                    Return,
+                    End,
+                ]);
+            }
             for (i, prop) in [
                 "viewport",
                 "verticalScrollBar",
@@ -123,6 +144,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]
             .into_iter()
             .enumerate()
+            .skip(1)
             {
                 c.extend([
                     Call(l.string_literal(&prop.encode_utf16().collect::<Vec<_>>()).1),
@@ -163,6 +185,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             "installUI" => {
                 set!("scrollpane", PANE_TYPE, LocalGet(1));
+                c.extend([
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(BASIC, "installDefaults", SYNC),
+                ]);
                 let border = l.allocate(class, SCROLL_BORDER)?;
                 let ctor = l
                     .construct(
@@ -183,9 +210,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     RefIsNull,
                     LocalGet(2),
                 ]);
-                let resource = l
-                    .classes
-                    .load(unjw_swing::api::resources::RESOURCE)?;
+                let resource = l.classes.load(unjw_swing::api::resources::RESOURCE)?;
                 l.type_test(resource, &mut c);
                 c.extend([
                     I32Or,
@@ -229,6 +254,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(0),
                     LocalGet(1),
                     call!(BASIC, "installListeners", SYNC),
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(BASIC, "installKeyboardActions", SYNC),
+                    LocalGet(0),
+                    metal!(),
+                    If(EMPTY),
+                    LocalGet(0),
+                    call!(BASIC, "refreshScrollBars", "()V"),
+                    End,
                 ]);
             }
             "uninstallUI" => {
@@ -236,6 +270,12 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(0),
                     LocalGet(1),
                     call!(BASIC, "uninstallListeners", "(Ljavax/swing/JComponent;)V"),
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(BASIC, "uninstallDefaults", SYNC),
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(BASIC, "uninstallKeyboardActions", SYNC),
                 ]);
                 c.extend([
                     LocalGet(1),
@@ -251,6 +291,33 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             "installListeners" | "uninstallListeners" => {
                 let add = key == "installListeners";
+                use unjw_swing::api::scroll_delegates as a;
+                if add {
+                    c.extend([
+                        LocalGet(0),
+                        cast(class),
+                        LocalGet(0),
+                        call!(BASIC, "createMouseWheelListener", a::MAKE_WHEEL),
+                        store(
+                            class,
+                            slot(l, class, m, BASIC, "mouseScrollListener", a::WHEEL_T)?,
+                        ),
+                    ]);
+                }
+                c.push(LocalGet(1));
+                read!("mouseScrollListener", a::WHEEL_T);
+                c.push(call!(
+                    AWT,
+                    if add {
+                        "addMouseWheelListener"
+                    } else {
+                        "removeMouseWheelListener"
+                    },
+                    "(Ljava/awt/event/MouseWheelListener;)V"
+                ));
+                if !add {
+                    set!("mouseScrollListener", a::WHEEL_T, RefNull(NULL_REF));
+                }
                 let id = l.allocate(class, HANDLER)?;
                 let delegate = slot(l, class, m, HANDLER, "delegate", UI_TYPE)?;
                 if add {

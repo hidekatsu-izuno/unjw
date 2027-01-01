@@ -5,7 +5,10 @@ use super::*;
 use W::*;
 mod accessible;
 mod action;
+mod action_event;
 mod ancestor;
+#[cfg(test)]
+mod audit;
 mod basic_label;
 mod basic_menu;
 mod bounds;
@@ -27,58 +30,136 @@ mod maps;
 mod root;
 use unjw_swing::api::button::*;
 use unjw_swing::api::component::ABSTRACT_BUTTON;
+mod accessor;
 mod attributes;
+mod autoscroll;
+mod basic_borders;
+mod basic_html;
+mod basic_look;
+mod bundle_aliases;
+mod bundles;
+mod button_ui;
+mod cached_painter;
+mod caption;
 mod caret;
 mod cell_editor;
+mod chooser_extras;
+mod color_ui;
 mod colorchooser;
 mod column;
 mod combo;
+mod component_description;
 mod constraints;
+mod css;
+mod debug_graphics;
+mod default_views;
+mod description;
+mod desktop_property;
+mod document_roots;
+mod dtd;
+mod editor_kit;
 mod element_attributes;
+mod element_buffer;
 mod element_cursor;
+mod element_edit;
+mod element_spec;
 mod events;
 mod filechooser;
 mod filter;
+mod focus;
 mod formatter;
 mod frame;
 mod geometry;
 mod group_layout;
 mod hierarchy;
 mod highlighter;
+mod html;
+mod html_actions;
+mod html_component;
+mod html_edit;
+mod html_event;
+mod html_hooks;
+mod html_info;
+mod html_iterator;
+mod html_kit;
+mod html_lookup;
+mod html_nodes;
+mod html_parser;
+mod html_reader;
+mod html_structure;
+mod html_table_access;
+mod html_views;
+mod html_writer;
+mod hyperlink;
 mod icon;
+mod icon_factory;
+mod internal_support;
 mod jlist;
 mod laf;
 mod layer;
+mod layout_queue;
+mod lazy_defaults;
 mod list;
 mod list_access;
 mod list_ui;
+mod lookup;
 mod menu;
 mod menu_access;
 mod menu_item;
+mod menu_layout;
+mod menu_registration;
+mod menu_ui;
+mod metal_borders;
+mod metal_buttons;
+mod metal_theme;
+mod metal_toolbar;
+mod model_events;
+mod nimbus;
 mod option_pane;
+mod painting;
+mod panel_ui;
 mod path;
 mod popup_menu;
 mod progress;
+mod progress_ui;
 mod properties;
 mod range_controls;
+mod raw_parser;
 mod renderer;
 mod repaint;
 mod resources;
 mod rows;
+mod rtf;
 mod scroll;
+mod scroll_delegates;
 mod scroll_ui;
+mod scrollbar_ui;
+mod separator_ui;
+mod slider_labels;
+mod slider_ui;
 mod sorter;
 mod spinner;
+mod spinner_editor;
+mod spinner_ui;
 mod split;
 mod spring;
 mod spring_layout;
 mod style;
-mod style_io;
 mod style_context;
+mod style_io;
+mod style_listeners;
 mod styled;
+mod styled_actions;
 mod submenu;
+mod synth;
+mod synth_buttons;
+mod synth_containers;
+mod synth_labels;
+mod synth_menus;
+mod synth_views;
 mod tab_access;
 mod tabbed;
+mod table_access;
 mod table_component;
 mod table_edit;
 mod table_header;
@@ -89,47 +170,26 @@ mod table_sort;
 mod table_ui;
 mod text;
 mod text_access;
-mod timer;
-mod element_spec;
-mod editor_kit;
-mod text_views;
 mod text_actions;
-mod styled_actions;
-mod hyperlink;
-mod rtf;
-mod html;
-mod css;
-mod html_parser;
-mod html_edit;
-mod html_kit;
-mod html_structure;
-mod html_iterator;
-mod html_writer;
-mod html_lookup;
-mod html_event;
-mod html_views;
-mod layout_queue;
-mod focus;
-mod text_table;
-mod dtd;
-mod text_utilities;
-mod raw_parser;
-mod html_actions;
-mod element_edit;
-mod html_reader;
+mod text_ime;
+mod text_io;
 mod text_keys;
-mod tree_cache;
-mod element_buffer;
-mod document_roots;
-mod table_access;
-mod button_ui;
+mod text_print;
+mod text_table;
+mod text_utilities;
+mod text_views;
+mod timer;
 mod tip_ui;
+mod toggle_focus;
 mod toolbar;
 mod tooltip;
+mod top_level;
 mod transfer;
+mod tree_cache;
 mod tree_selection;
 mod tree_ui;
 mod tree_widget;
+mod utility_events;
 mod view_array;
 mod viewport;
 mod views;
@@ -138,7 +198,6 @@ mod worker;
 use unjw_swing::api::undo::*;
 mod tree_events;
 use unjw_swing::api::path::{PATH, TREE_ARRAY, TREE_EVENT, TREE_HELPER, TREE_LISTENER};
-use unjw_swing::api::text::{BASE_DOC, DOC_ARRAY, DOC_LISTENER, DOC_NODE};
 mod selection;
 mod size;
 use unjw_swing::api::selection::*;
@@ -207,6 +266,9 @@ fn slot<R: Read + Seek>(
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     {
+        if unjw_swing::api::accessor::handles(&m.class, &m.name) {
+            return accessor::bind(l, class, m);
+        }
         use unjw_swing::api::{combo::BOX as KEY_COMBO, component::COMPONENT as KEY_COMPONENT};
         if matches!(
             (m.class.as_str(), m.name.as_str()),
@@ -221,8 +283,148 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         ) {
             return keyboard::dispatch(l, class, m);
         }
+        if m.name == "paramString" && unjw_swing::api::description::binding(&m.class) {
+            return description::bind(l, class, m);
+        }
+        if unjw_swing::api::separator_ui::handles(&m.class, &m.name) {
+            return separator_ui::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::root::MENU
+            && matches!(m.name.as_str(), "addNotify" | "removeNotify" | "routeMenus")
+        {
+            return menu_registration::bind(l, class, m);
+        }
+        if unjw_swing::api::toggle_focus::handles(&m.class, &m.name, &m.descriptor) {
+            return toggle_focus::bind(l, class, m);
+        }
+        if unjw_swing::api::synth_views::handles(&m.class, &m.name) {
+            return synth_views::bind(l, class, m);
+        }
+        if unjw_swing::api::synth_labels::handles(&m.class, &m.name) {
+            return synth_labels::bind(l, class, m);
+        }
+        if unjw_swing::api::synth_buttons::handles(&m.class, &m.name) {
+            return synth_buttons::bind(l, class, m);
+        }
+        if unjw_swing::api::synth_menus::handles(&m.class, &m.name) {
+            return synth_menus::bind(l, class, m);
+        }
+        if unjw_swing::api::spinner_ui::handles(&m.class) {
+            return spinner_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::lazy_defaults::handles(&m.class, &m.name) {
+            return lazy_defaults::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::model_events::LEGACY_BUTTON {
+            return model_events::legacy(l, class, m);
+        }
+        if unjw_swing::api::basic_html::binding(&m.class) {
+            return basic_html::bind(l, class, m);
+        }
+        if unjw_swing::api::default_views::handles(&m.class, &m.name) {
+            return default_views::bind(l, class, m);
+        }
+        if unjw_swing::api::metal_theme::handles(&m.class, &m.name) {
+            return metal_theme::bind(l, class, m);
+        }
+        if unjw_swing::api::icon_factory::binding(&m.class) {
+            return icon_factory::bind(l, class, m);
+        }
+        if unjw_swing::api::synth_containers::handles(&m.class, &m.name) {
+            return synth_containers::bind(l, class, m);
+        }
+        if unjw_swing::api::basic_look::handles(&m.class, &m.name) {
+            return basic_look::bind(l, class, m);
+        }
+        if unjw_swing::api::caption::handles(&m.class, &m.name) {
+            return caption::bind(l, class, m);
+        }
+        if unjw_swing::api::utility_events::handles(&m.class, &m.name) {
+            return utility_events::bind(l, class, m);
+        }
+        if unjw_swing::api::chooser_extras::handles(&m.class, &m.name) {
+            return chooser_extras::bind(l, class, m);
+        }
+        if unjw_swing::api::scrollbar_ui::handles(&m.class, &m.name) {
+            return scrollbar_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::progress_ui::handles(&m.class) {
+            return progress_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::scroll_delegates::handles(&m.class, &m.name) {
+            return scroll_delegates::bind(l, class, m);
+        }
+        if unjw_swing::api::color_ui::handles(&m.class, &m.name) {
+            return color_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::bundles::binding(&m.class) {
+            return bundles::bind(l, class, m);
+        }
+        if unjw_swing::api::menu_layout::binding(&m.class) {
+            return menu_layout::bind(l, class, m);
+        }
+        if unjw_swing::api::cached_painter::binding(&m.class) {
+            return cached_painter::bind(l, class, m);
+        }
+        if unjw_swing::api::html_component::handles(&m.class, &m.name, &m.descriptor) {
+            return html_component::bind(l, class, m);
+        }
+        if unjw_swing::api::painting::binding(&m.class) {
+            return painting::bind(l, class, m);
+        }
+        if unjw_swing::api::html_info::handles(&m.class, &m.name, &m.descriptor) {
+            return html_info::bind(l, class, m);
+        }
+        if unjw_swing::api::html_nodes::binding(&m.class) {
+            return html_nodes::bind(l, class, m);
+        }
+        if unjw_swing::api::lookup::binding(&m.class) {
+            return lookup::bind(l, class, m);
+        }
+        if unjw_swing::api::html_table_access::binding(&m.class) {
+            return html_table_access::bind(l, class, m);
+        }
+        if unjw_swing::api::internal_support::binding(&m.class) {
+            return internal_support::bind(l, class, m);
+        }
+        if unjw_swing::api::desktop_property::binding(&m.class) {
+            return desktop_property::bind(l, class, m);
+        }
+        if unjw_swing::api::slider_ui::handles(&m.class) {
+            return slider_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::slider_labels::handles(&m.class, &m.name) {
+            return slider_labels::bind(l, class, m);
+        }
+        if unjw_swing::api::panel_ui::handles(&m.class, &m.name) {
+            return panel_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::top_level::binding(&m.class) {
+            return top_level::bind(l, class, m);
+        }
         if unjw_swing::api::editor::binding(&m.class) {
             return cell_editor::bind(l, class, m);
+        }
+        if unjw_swing::api::metal_borders::binding(&m.class) {
+            return metal_borders::bind(l, class, m);
+        }
+        if unjw_swing::api::basic_borders::binding(&m.class) {
+            return basic_borders::bind(l, class, m);
+        }
+        if unjw_swing::api::metal_toolbar::handles(&m.class, &m.name) {
+            return metal_toolbar::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::component::COMPONENT && m.name == "paramString" {
+            return component_description::bind(l, class, m);
+        }
+        if unjw_swing::api::autoscroll::handles(&m.class, &m.name) {
+            return autoscroll::bind(l, class, m);
+        }
+        if unjw_swing::api::debug_graphics::handles(&m.class, &m.name) {
+            return debug_graphics::bind(l, class, m);
+        }
+        if m.class == unjw_swing::api::tree::MUTABLE_NODE && m.name == "<clinit>" {
+            return tree::bind(l, class, m, vec![]);
         }
         if unjw_swing::api::tree_widget::binding(&m.class) {
             return tree_widget::bind(l, class, m);
@@ -248,11 +450,21 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         if unjw_swing::api::text_table::binding(&m.class) {
             return text_table::bind(l, class, m);
         }
-        if unjw_swing::api::async_box::binding(&m.class) || unjw_swing::api::zone::binding(&m.class) {
+        if unjw_swing::api::async_box::binding(&m.class) || unjw_swing::api::zone::binding(&m.class)
+        {
             return text_views::bind(l, class, m);
         }
         if unjw_swing::api::dtd::binding(&m.class) {
             return dtd::bind(l, class, m);
+        }
+        if unjw_swing::api::text_print::handles(&m.class, &m.name, &m.descriptor) {
+            return text_print::bind(l, class, m);
+        }
+        if unjw_swing::api::text_ime::handles(&m.class, &m.name) {
+            return text_ime::bind(l, class, m);
+        }
+        if unjw_swing::api::text_io::handles(&m.class, &m.name) {
+            return text_io::bind(l, class, m);
         }
         if unjw_swing::api::text_utilities::binding(&m.class, &m.name) {
             return text_utilities::bind(l, class, m);
@@ -281,6 +493,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         if m.class == unjw_swing::api::element_cursor::ITER {
             return element_cursor::bind(l, class, m);
         }
+        if unjw_swing::api::html_hooks::handles(&m.class, &m.name) {
+            return html_hooks::bind(l, class, m);
+        }
         if unjw_swing::api::html_structure::handles(&m.class, &m.name) {
             return html_structure::bind(l, class, m);
         }
@@ -299,6 +514,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         if unjw_swing::api::element_buffer::handles(&m.class, &m.name) {
             return element_buffer::bind(l, class, m);
         }
+        if unjw_swing::api::style_listeners::handles(&m.class, &m.name) {
+            return style_listeners::bind(l, class, m);
+        }
         if unjw_swing::api::styled::binding(&m.class) {
             return styled::bind(l, class, m);
         }
@@ -315,7 +533,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             return element_spec::bind(l, class, m);
         }
         if unjw_swing::api::hyperlink::handles(&m.class, &m.name) {
-            return hyperlink::bind(l,class,m);
+            return hyperlink::bind(l, class, m);
         }
         if unjw_swing::api::editor_kit::binding(&m.class) {
             return editor_kit::bind(l, class, m);
@@ -323,7 +541,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         if unjw_swing::api::text_views::binding(&m.class) {
             return text_views::bind(l, class, m);
         }
-        if unjw_swing::api::text_actions::handles(&m.class,&m.name) {
+        if unjw_swing::api::text_actions::handles(&m.class, &m.name) {
             return text_actions::bind(l, class, m);
         }
         if unjw_swing::api::styled_actions::binding(&m.class) {
@@ -355,6 +573,18 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         if unjw_swing::api::table_access::handles(&m.class, &m.name) {
             return table_access::bind(l, class, m);
+        }
+        if unjw_swing::api::nimbus::handles(&m.class, &m.name) {
+            return nimbus::bind(l, class, m);
+        }
+        if unjw_swing::api::synth::handles(&m.class, &m.name) {
+            return synth::bind(l, class, m);
+        }
+        if unjw_swing::api::menu_ui::handles(&m.class, &m.name) {
+            return menu_ui::bind(l, class, m);
+        }
+        if unjw_swing::api::metal_buttons::handles(&m.class, &m.name) {
+            return metal_buttons::bind(l, class, m);
         }
         if unjw_swing::api::button_ui::handles(&m.class, &m.name) {
             return button_ui::bind(l, class, m);
@@ -655,7 +885,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if unjw_swing::api::frame::binding(&m.class) {
         return frame::bind(l, class, m);
     }
-    if m.class == unjw_swing::api::tree_selection::CHOICE {
+    if m.class == unjw_swing::api::tree_selection::CHOICE
+        || m.class == unjw_swing::api::tree_selection::extras::PLACE
+    {
         return tree_selection::bind(l, class, m);
     }
     if unjw_swing::api::formatter::binding(&m.class) {
@@ -680,12 +912,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return menu::bind(l, class, m);
     }
     if m.class == unjw_swing::api::UTILITIES
-        && matches!(m.name.as_str(), "invokeLater" | "isEventDispatchThread")
+        && matches!(
+            m.name.as_str(),
+            "invokeLater" | "invokeAndWait" | "isEventDispatchThread"
+        )
     {
         let mut c = vec![];
-        let key = if m.name == "invokeLater" {
+        let key = if m.name != "isEventDispatchThread" {
             c.push(LocalGet(0));
-            "invokeLater"
+            m.name.as_str()
         } else {
             "isDispatchThread"
         };
@@ -725,15 +960,13 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return button_action::bind(l, class, m, code);
     }
     if unjw_swing::api::undo::binding(&m.class) || unjw_swing::api::text::binding(&m.class) {
-        if m.class == BASE_DOC && m.name.contains("Listener") {
-            let mut c = vec![];
-            nonnull(0, l, &mut c);
-            return listeners(l, class, m, c);
-        }
         return text::bind(l, class, m);
     }
     {
         use unjw_swing::api::tabbed as tabs;
+        if tabs::ui::handles(&m.class, &m.name, &m.descriptor) {
+            return tabbed::ui::bind(l, class, m);
+        }
         if m.class == tabs::LAYOUT
             || (m.class == tabs::BASIC && !matches!(m.name.as_str(), "<init>" | "createUI"))
         {
@@ -744,8 +977,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         use unjw_swing::api::split as sp;
         if sp::binding(&m.class)
-            || (matches!(m.class.as_str(), sp::BASIC | sp::METAL | sp::SYNTH)
-                && !matches!(m.name.as_str(), "<init>" | "createUI"))
+            || (matches!(m.class.as_str(), sp::BASIC | sp::METAL | sp::SYNTH) && m.name != "<init>")
         {
             return split::bind(l, class, m);
         }
@@ -759,8 +991,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     {
         use unjw_swing::api::combo as cb;
         if cb::binding(&m.class)
-            || (matches!(m.class.as_str(), cb::BASIC | cb::METAL)
-                && !matches!(m.name.as_str(), "<init>" | "createUI"))
+            || (matches!(m.class.as_str(), cb::BASIC | cb::METAL) && m.name != "<init>")
         {
             return combo::bind(l, class, m);
         }
@@ -768,8 +999,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if unjw_swing::api::jlist::binding(&m.class) {
         return jlist::bind(l, class, m);
     }
-    if m.class == unjw_swing::api::jlist::BASIC && !matches!(m.name.as_str(), "<init>" | "createUI")
-    {
+    if m.class == unjw_swing::api::jlist::BASIC && m.name != "<init>" {
         return list_ui::scroll(l, class, m, vec![]);
     }
     if unjw_swing::api::style::binding(&m.class)
@@ -869,6 +1099,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return component::bind(l, class, m, code);
     }
     nonnull(0, l, &mut code);
+    let model = unjw_swing::api::model_events::registry(&m.class);
+    if m.name == "<init>" && (model || matches!(m.class.as_str(), LIST | COMBO | TOGGLE)) {
+        model_events::initialize(l, class, m, 0, &mut code)?;
+    }
+    if model
+        && (m.name.contains("Listener")
+            || matches!(m.name.as_str(), "fireStateChanged" | "toString"))
+    {
+        return model_events::bind(l, class, m, code);
+    }
     if unjw_swing::api::component::binding(&m.class) {
         if m.class == unjw_swing::api::component::ACTION_RELAY
             || (m.class == ABSTRACT_BUTTON
@@ -914,10 +1154,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     if matches!(m.class.as_str(), PATH | TREE_EVENT) {
         return path::bind(l, class, m, code);
     }
-    if m.class == tree::TREE && m.name.contains("Listener") {
-        return listeners(l, class, m, code);
-    }
-    if matches!(m.class.as_str(), tree::MUTABLE_NODE | tree::TREE) {
+    if matches!(m.class.as_str(), tree::MUTABLE_NODE | tree::TREE)
+        || unjw_swing::api::tree::navigation::binding(&m.class)
+    {
         return tree::bind(l, class, m, code);
     }
     if matches!(m.class.as_str(), LIST | COMBO | DATA)
@@ -926,9 +1165,6 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         return list::bind(l, class, m, code);
     }
     if matches!(m.class.as_str(), TABLE | TABLE_BASE | TABLE_EVENT) {
-        if m.class == TABLE_BASE && m.name.contains("Listener") {
-            return listeners(l, class, m, code);
-        }
         return table::bind(l, class, m, code);
     }
     if m.class == EVENT {
@@ -1077,39 +1313,13 @@ fn listeners<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
-    let (head_name, button_type) = if m.name.contains("UndoableEditListener") {
-        ("undoListeners", Some((UNDO_LISTENER, UNDO_ARRAY)))
-    } else if m.name.contains("ActionListener") {
+    let (head_name, button_type) = if m.name.contains("ActionListener") {
         ("actions", Some((ACTION_LISTENER, ACTION_ARRAY)))
     } else if m.name.contains("ItemListener") {
         ("items", Some((ITEM_LISTENER, ITEM_ARRAY)))
     } else {
         ("listeners", None)
     };
-    if m.class == BASE_DOC && m.name == "getListeners" {
-        let ty = l.classes.load(UNDO_LISTENER)?;
-        let getter = l
-            .virtual_call(
-                class,
-                &method(
-                    BASE_DOC,
-                    "getUndoableEditListeners",
-                    "()[Ljavax/swing/event/UndoableEditListener;",
-                ),
-                false,
-            )?
-            .0;
-        c.extend([
-            LocalGet(1),
-            Call(l.class_mirror(ty).1),
-            RefEq,
-            If(BlockType::Empty),
-            LocalGet(0),
-            Call(getter),
-            Return,
-            End,
-        ]);
-    }
     if matches!(m.class.as_str(), BUTTON | ABSTRACT_BUTTON) && m.name == "getListeners" {
         for (ty, array, key) in [
             (ACTION_LISTENER, ACTION_ARRAY, "getActionListeners"),
@@ -1158,9 +1368,7 @@ fn listeners<R: Read + Seek>(
         ]);
     }
     let head = slot(l, class, m, &m.class, head_name, "Ljava/lang/Object;")?;
-    let helper = if m.class == BASE_DOC || m.class == unjw_swing::api::style_context::NAMED {
-        DOC_NODE
-    } else if m.class == tree::TREE {
+    let helper = if m.class == tree::TREE {
         TREE_HELPER
     } else if m.class == TABLE_BASE {
         TABLE_NODE
@@ -1307,8 +1515,6 @@ fn listeners<R: Read + Seek>(
                 pair
             } else if m.class == BASE {
                 (DATA_LISTENER, DATA_ARRAY)
-            } else if m.class == BASE_DOC {
-                (DOC_LISTENER, DOC_ARRAY)
             } else if m.class == TABLE_BASE {
                 (TABLE_LISTENER, TABLE_ARRAY)
             } else if m.class == SELECTION {

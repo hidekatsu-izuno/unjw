@@ -119,7 +119,7 @@ pub const GET_DEFAULTS: &str = "()Ljavax/swing/UIDefaults;";
 pub const GET_LAF: &str = "()Ljavax/swing/LookAndFeel;";
 pub const SET_LAF: &str = "(Ljavax/swing/LookAndFeel;)V";
 pub const GET_TEXT: &str = "()Ljava/lang/String;";
-pub const UI_CLASSES: [(&str, &str, &str); 35] = [
+pub const UI_CLASSES: [(&str, &str, &str); 43] = [
     (
         "ButtonUI",
         "javax/swing/plaf/metal/MetalButtonUI",
@@ -251,6 +251,14 @@ pub const UI_CLASSES: [(&str, &str, &str); 35] = [
     ("OptionPaneUI", super::option_pane::BASIC, super::option_pane::SYNTH),
     ("FileChooserUI", super::filechooser::widget::METAL, super::filechooser::widget::SYNTH_IMPL),
     ("DesktopPaneUI", super::frame::desktop::BASIC, super::frame::desktop::SYNTH),
+    ("TextFieldUI",super::text_views::themes::METAL,super::text_views::themes::FIELD),
+    ("TextAreaUI",super::text_views::delegates::AREA,super::text_views::themes::AREA),
+    ("PasswordFieldUI",super::text_views::delegates::PASSWORD,super::text_views::themes::PASSWORD),
+    ("FormattedTextFieldUI",super::text_views::delegates::FORMATTED,super::text_views::themes::FORMATTED),
+    ("EditorPaneUI",super::text_views::delegates::EDITOR,super::text_views::themes::EDITOR),
+    ("TextPaneUI",super::text_views::delegates::RICH,super::text_views::themes::RICH),
+    ("InternalFrameUI",super::frame::internal::METAL,super::frame::internal::SYNTH),
+    ("DesktopIconUI",super::frame::desktop::icon::METAL,super::frame::desktop::icon::SYNTH),
 ];
 pub fn ui_parent(name: &str) -> Option<&'static str> {
     const B: &str = "javax/swing/plaf/basic/BasicButtonUI";
@@ -258,6 +266,7 @@ pub fn ui_parent(name: &str) -> Option<&'static str> {
     const R: &str = "javax/swing/plaf/basic/BasicRadioButtonUI";
     const L: &str = "javax/swing/plaf/basic/BasicLabelUI";
     Some(match name {
+        super::separator_ui::POPUP => super::separator_ui::BASIC,
         super::option_pane::BASIC => super::option_pane::UI,
         super::option_pane::SYNTH => super::option_pane::BASIC,
         super::tip_ui::BASIC => super::tip_ui::UI,
@@ -334,7 +343,7 @@ pub fn ui_parent(name: &str) -> Option<&'static str> {
             "javax/swing/plaf/basic/BasicScrollPaneUI"
         }
         "javax/swing/plaf/basic/BasicViewportUI" => "javax/swing/plaf/ViewportUI",
-        "javax/swing/plaf/synth/SynthViewportUI" => "javax/swing/plaf/basic/BasicViewportUI",
+        "javax/swing/plaf/synth/SynthViewportUI" => "javax/swing/plaf/ViewportUI",
         "javax/swing/plaf/basic/BasicPanelUI" => "javax/swing/plaf/PanelUI",
         "javax/swing/plaf/synth/SynthPanelUI" => "javax/swing/plaf/basic/BasicPanelUI",
         "javax/swing/plaf/basic/BasicSeparatorUI" | "javax/swing/plaf/synth/SynthSeparatorUI" => {
@@ -411,6 +420,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(PROTECTED | NATIVE, "getPopup", GET_HEAVY);
         }
         MANAGER => {
+            f.interfaces.push("java/io/Serializable".into());
             f.declare_field(PRIVATE | STATIC, "combined", "Ljavax/swing/UIDefaults;");
             f.declare_field(PRIVATE | STATIC, "tables", super::defaults::TABLES);
             super::defaults::declare(f, true);
@@ -444,6 +454,8 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             }
         }
         LAF | BASIC | SYNTH | METAL | NIMBUS | MULTI => {
+            if name == SYNTH { super::synth::extend_laf(f); }
+            if name == NIMBUS { super::nimbus::extend_laf(f); }
             if matches!(name, LAF | BASIC) {
                 f.access |= ABSTRACT;
             }
@@ -458,7 +470,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 );
             }
             f.declare_method(
-                if name == LAF { PROTECTED | NATIVE } else { a },
+                if matches!(name,LAF|BASIC) { PROTECTED | NATIVE } else { a },
                 "<init>",
                 "()V",
             );
@@ -568,6 +580,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             ) {
                 super::split::declare_ui(f, name);
             }
+            super::tabbed::ui::extend(f,name);
             if name == super::tabbed::BASIC {
                 f.declare_field(PROTECTED, "tabPane", super::tabbed::OWNER);
                 for &(key, d) in delegate_methods(super::tabbed::UI).unwrap() {
@@ -582,6 +595,8 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                     "()Ljava/awt/LayoutManager;",
                 );
             }
+            if matches!(name,super::combo::BASIC|super::combo::METAL){super::combo::ui::declare(f,name);}
+            if name == super::combo::SYNTH {super::combo::synth::declare(f,name);}
             if name == super::combo::BASIC {
                 f.declare_field(PROTECTED, "comboBox", super::combo::BOX_TYPE);
                 f.declare_field(PROTECTED, "popup", super::combo::POPUP_TYPE);
@@ -615,6 +630,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                     "createEditor",
                     "()Ljavax/swing/ComboBoxEditor;",
                 );
+            }
+            if name == super::jlist::SYNTH {
+                super::synth_views::extend(f,name);
             }
             if name == super::jlist::BASIC {
                 super::jlist::input::basic(f);
@@ -680,6 +698,21 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 f.declare_field(PROTECTED, "defaultTextShiftOffset", "I");
             }
             super::button_ui::extend(f, name);
+            super::metal_buttons::extend(f,name);
+            super::metal_toolbar::extend(f,name);
+            super::separator_ui::extend(f,name);
+            super::panel_ui::extend(f,name);
+            super::scrollbar_ui::extend(f,name);
+            super::progress_ui::extend(f,name);
+            super::scroll_delegates::extend(f,name);
+            super::color_ui::extend(f,name);
+            super::slider_ui::extend(f,name);
+            super::spinner_ui::extend(f,name);
+            super::synth_buttons::extend(f,name);
+            super::synth_containers::extend(f,name);
+            super::synth_labels::extend(f,name);
+            super::synth_menus::extend(f,name);
+            super::menu_ui::extend(f,name);
             if name == "javax/swing/plaf/basic/BasicPopupMenuUI" {
                 f.declare_method(a, "isPopupTrigger", "(Ljava/awt/event/MouseEvent;)Z");
             }
@@ -700,6 +733,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 }
             }
             if name == UI {
+                f.declare_method(a | STATIC, "createUI", GET_UI);
                 f.declare_method(a, "getBaseline", "(Ljavax/swing/JComponent;II)I");
                 f.declare_method(
                     a,
@@ -990,5 +1024,5 @@ pub const DISABLED_ICON: &str = "(Ljavax/swing/JComponent;Ljavax/swing/Icon;)Lja
 pub const BASIC_ITEM: &str = "javax/swing/plaf/basic/BasicMenuItemUI";
 pub const MENU_DRAG: &str = "javax/swing/plaf/basic/BasicMenuItemUI$Handler";
 pub const CREATE_MENU_DRAG: &str =
-    "(Ljavax/swing/JMenuItem;)Ljavax/swing/event/MenuDragMouseListener;";
+    "(Ljavax/swing/JComponent;)Ljavax/swing/event/MenuDragMouseListener;";
 pub const DRAG_INIT: &str = "(Ljavax/swing/plaf/basic/BasicMenuItemUI;Ljavax/swing/JMenuItem;)V";

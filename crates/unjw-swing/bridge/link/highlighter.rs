@@ -20,7 +20,7 @@ const RECT: &str = "java/awt/Rectangle";
 const RECT_TYPE: &str = "Ljava/awt/Rectangle;";
 const SHAPE: &str = "java/awt/Shape";
 const GRAPHICS: &str = "java/awt/Graphics";
-const COLOR_TYPE: &str = "java/awt/Color";
+const COLOR_TYPE: &str = "javax/swing/plaf/ColorUIResource";
 const CHANGE: &str = "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V";
 const MAP_POS: &str = "(Ljavax/swing/text/JTextComponent;I)Ljava/awt/Rectangle;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {

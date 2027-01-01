@@ -1,6 +1,7 @@
 //! Java references live in a per-pane state array. Tab order can differ
 //! from AWT child order, especially for null pages and inserted tabs.
 use super::*;
+pub(super) mod ui;
 use unjw_swing::api::{
     component::COMPONENT,
     laf,
@@ -22,6 +23,28 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let args = l.signature(d)?.params.len() as u32;
     let next = args + 1;
     nonnull(0, l, &mut c);
+    macro_rules! register_tip {
+        ($tip:expr) => {{
+            use unjw_swing::api::tooltip::{MANAGER, SHARED};
+            let done = slot(l, class, m, PANE, "haveRegistered", "Z")?;
+            field(class, done, 0, &mut c);
+            c.extend([
+                LocalGet($tip),
+                RefIsNull,
+                I32Or,
+                I32Eqz,
+                If(EMPTY),
+                Call(l.call(class, &method(MANAGER, "sharedInstance", SHARED), false)?),
+                LocalGet(0),
+                call!(MANAGER, "registerComponent", "(Ljavax/swing/JComponent;)V"),
+                LocalGet(0),
+                cast(class),
+                I32Const(1),
+                store(class, done),
+                End,
+            ]);
+        }};
+    }
     macro_rules! vf {
         ($t:expr,$k:expr,$s:expr) => {
             l.virtual_call(class, &method($t, $k, $s), $t == TAB_MODEL)?
@@ -507,6 +530,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     ]);
                 }
                 edit!(Operation::Insert, LocalGet(5), LocalGet(6), LocalGet(3));
+                register_tip!(4);
             }
             "addTab" => {
                 c.extend([
@@ -810,7 +834,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                             }
                             _ => {}
                         }
-                        if f != PageField::ToolTipText {
+                        if f == PageField::ToolTipText {
+                            register_tip!(2);
+                        } else {
                             c.extend([LocalGet(0), call!(PANE, "refreshTabs", "()V")]);
                         }
                     } else {
@@ -931,6 +957,16 @@ pub(super) fn layout<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRe
         "addLayoutComponent" | "removeLayoutComponent" => {}
         "installUI" | "uninstallUI" => {
             let installing = key == "installUI";
+            if !installing {
+                for k in [
+                    "uninstallKeyboardActions",
+                    "uninstallListeners",
+                    "uninstallDefaults",
+                    "uninstallComponents",
+                ] {
+                    c.extend([LocalGet(0), call!(BASIC, k, "()V")]);
+                }
+            }
             c.extend([
                 LocalGet(0),
                 cast(class),
@@ -970,6 +1006,14 @@ pub(super) fn layout<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRe
                     I32Const(12)
                 );
                 c.extend([call!(AWT, "setFont", "(Ljava/awt/Font;)V"), End]);
+                for k in [
+                    "installComponents",
+                    "installDefaults",
+                    "installListeners",
+                    "installKeyboardActions",
+                ] {
+                    c.extend([LocalGet(0), call!(BASIC, k, "()V")]);
+                }
             }
         }
         "createLayoutManager" => {
@@ -1015,20 +1059,19 @@ pub(super) fn layout<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRe
             }
             c.extend([
                 LocalSet(ui),
-                I32Const(18),
+                I32Const(33),
+                LocalGet(1),
+                call!(PANE, "getTabCount", "()I"),
+                I32Const(if op <= 3 { 5 } else { 1 }),
+                I32Mul,
+                I32Add,
                 l.new_array(ints),
                 LocalSet(data),
                 LocalGet(1),
                 call!(CONT, "getInsets", "()Ljava/awt/Insets;"),
                 LocalSet(insets),
-                LocalGet(1),
-                LocalGet(1),
-                call!(AWT, "getFont", "()Ljava/awt/Font;"),
-                call!(
-                    COMPONENT,
-                    "getFontMetrics",
-                    "(Ljava/awt/Font;)Ljava/awt/FontMetrics;"
-                ),
+                LocalGet(ui),
+                call!(BASIC, "getFontMetrics", unjw_swing::api::tabbed::ui::FONT),
                 LocalSet(metrics),
             ]);
             macro_rules! num{($n:expr,$($v:expr),+)=>{c.extend([LocalGet(data),cast(ints),I32Const($n),$($v,)+ArraySet(ints)])};}
@@ -1084,6 +1127,12 @@ pub(super) fn layout<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRe
             for (i, k) in [(16, "width"), (17, "height")] {
                 num!(i, I32Const(read_slot(l, class, m, dim, k, "I")? as i32));
             }
+            c.extend([
+                LocalGet(ui),
+                LocalGet(data),
+                LocalGet(metrics),
+                call!(BASIC, "measureLayout", "([ILjava/awt/FontMetrics;)V"),
+            ]);
             c.extend([LocalGet(1), LocalGet(metrics), LocalGet(data), cast(ints)]);
             let icon = "javax/swing/Icon";
             for (t, k, d) in [
@@ -1109,6 +1158,13 @@ pub(super) fn layout<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRe
                 LocalSet(start + 1),
                 LocalSet(start),
             ]);
+            if op <= 3 {
+                c.extend([
+                    LocalGet(ui),
+                    LocalGet(data),
+                    call!(BASIC, "applyLayout", "([I)V"),
+                ]);
+            }
             match op {
                 0 | 1 => c.push(LocalGet(start)),
                 2 => init!(

@@ -7,6 +7,8 @@ use crate::wasm::{archive_runtime::Import, bytecode::arrays::ARRAY_HEAP};
 pub(in crate::wasm::bytecode) struct Display {
     pub focus: u32,
     pub request_focus: u32,
+    pub focus_cause: u32,
+    pub focus_target: u32,
     pub restoring_focus: u32,
     pub auto_focus_window: u32,
     pub browser_activation: u32,
@@ -24,6 +26,7 @@ pub(in crate::wasm::bytecode) struct Display {
     pub measuring: u32,
     pub rendering: u32,
     pub dispatching: u32,
+    pub(super) events: event_queue::Context,
     pub group_id: u32,
     head: u32,
     tail: u32,
@@ -41,6 +44,8 @@ impl Display {
         Self {
             focus: l.global(Value::Ref(class)),
             request_focus: l.global(Value::Ref(class)),
+            focus_cause: l.global(Value::Ref(crate::wasm::bytecode::classes::OBJECT)),
+            focus_target: l.global(Value::Ref(class)),
             restoring_focus: l.global(Value::Int),
             auto_focus_window: l.global(Value::Ref(class)),
             browser_activation: l.global(Value::Ref(class)),
@@ -58,6 +63,7 @@ impl Display {
             measuring: l.global(Value::Int),
             rendering: l.global(Value::Int),
             dispatching: l.global(Value::Int),
+            events: event_queue::Context::new(l),
             group_id: l.global(Value::Int),
             head: l.global(Value::Ref(crate::wasm::bytecode::classes::OBJECT)),
             tail: l.global(Value::Ref(crate::wasm::bytecode::classes::OBJECT)),
@@ -1297,6 +1303,7 @@ pub(in crate::wasm::bytecode) struct HeadlessEvents {
     head: u32,
     tail: u32,
     pub dispatching: u32,
+    pub(super) events: event_queue::Context,
     link: u32,
     run: u32,
 }
@@ -1312,6 +1319,7 @@ impl HeadlessEvents {
             head: l.global(object),
             tail: l.global(object),
             dispatching: l.global(Value::Int),
+            events: event_queue::Context::new(l),
             link: l.builtin_instance(LINK),
             run: virtual_call(RUNNABLE, "run", "()V", l)?,
         };
@@ -1321,7 +1329,7 @@ impl HeadlessEvents {
 
     pub(in crate::wasm::bytecode) fn finish(self, tmp: u32, c: &mut Vec<W<'static>>) {
         c.extend([W::I32Const(1), W::GlobalSet(self.dispatching)]);
-        drain_events(self.head, self.tail, self.link, self.run, tmp, c);
+        drain_events(self.events, self.head, self.tail, self.link, self.run, tmp, None, c);
         c.extend([W::I32Const(0), W::GlobalSet(self.dispatching)]);
     }
 }
@@ -1377,11 +1385,48 @@ fn drain<R: Read + Seek>(
 ) -> Result<()> {
     let link = l.classes.load_builtin(LINK);
     let run = virtual_call(RUNNABLE, "run", "()V", l)?;
-    drain_events(d.head, d.tail, link, run, tmp, c);
+    drain_events(d.events, d.head, d.tail, link, run, tmp, None, c);
     Ok(())
 }
 
-fn drain_events(head: u32, tail: u32, link: u32, run: u32, tmp: u32, c: &mut Vec<W<'static>>) {
+// A synchronous AWT request goes after the work already in the queue.
+// Events posted by those callbacks belong after the synchronous request.
+pub(super) fn invoke_and_wait<R: Read + Seek>(
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    let (head, tail, active, events) = if let Some(d) = l.browser {
+        (d.head, d.tail, d.dispatching, d.events)
+    } else {
+        #[cfg(feature = "swing")]
+        {
+            let events = HeadlessEvents::get(l)?;
+            (events.head, events.tail, events.dispatching, events.events)
+        }
+        #[cfg(not(feature = "swing"))]
+        {
+            c.extend(exceptions::throw_new(l.exception(Builtin::UnsupportedOperationException)));
+            return Ok(vec![]);
+        }
+    };
+    let link = l.builtin_instance(LINK);
+    let run = virtual_call(RUNNABLE, "run", "()V", l)?;
+    c.extend([W::GlobalGet(active), W::If(BlockType::Empty)]);
+    let detail = l.string_literal(&"Cannot call invokeAndWait from the event dispatcher thread".encode_utf16().collect::<Vec<_>>()).1;
+    exceptions::throw_new_with_message(l.exception(Builtin::Error), W::Call(detail), c);
+    c.extend([W::End, W::I32Const(1), W::GlobalSet(active), W::GlobalGet(tail), W::LocalSet(2)]);
+    exceptions::open_catch(c);
+    drain_events(events, head, tail, link, run, 1, Some(2), c);
+    events.clear(c);
+    c.extend([W::LocalGet(0), W::Call(run), W::I32Const(0), W::GlobalSet(active), W::Return]);
+    exceptions::close_catch(c);
+    c.extend([W::LocalSet(1), W::I32Const(0), W::GlobalSet(active)]);
+    c.extend(exceptions::new_throwable(l.exception(Builtin::InvocationTargetException), W::LocalGet(1), NIL, true));
+    c.push(W::Throw(exceptions::TAG));
+    Ok(vec![PAYLOAD, PAYLOAD])
+}
+
+fn drain_events(events: event_queue::Context, head: u32, tail: u32, link: u32, run: u32, tmp: u32, stop: Option<u32>, c: &mut Vec<W<'static>>) {
     c.extend([
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
@@ -1400,9 +1445,13 @@ fn drain_events(head: u32, tail: u32, link: u32, run: u32, tmp: u32, c: &mut Vec
         W::GlobalSet(tail),
         W::End,
     ]);
+    events.clear(c);
     field(link, 0, tmp, c);
+    c.push(W::Call(run));
+    if let Some(stop) = stop {
+        c.extend([W::LocalGet(tmp), W::LocalGet(stop), W::RefEq, W::BrIf(1)]);
+    }
     c.extend([
-        W::Call(run),
         W::Br(0),
         W::End,
         W::End,

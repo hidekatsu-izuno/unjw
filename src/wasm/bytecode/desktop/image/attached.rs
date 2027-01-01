@@ -19,6 +19,7 @@ const GET: &str = "(Ljava/lang/Object;)Ljava/lang/Object;";
 const E: BlockType = BlockType::Empty;
 pub(super) const PROPS: u32 = 9;
 pub(super) const ORIGINAL: u32 = 10;
+pub(super) const CUSTOM_TYPE: i32 = -2;
 
 pub(super) fn initialize<R: Read + Seek>(
     class: u32,
@@ -125,14 +126,106 @@ pub(super) fn initialize<R: Read + Seek>(
     end(INDEX, c);
     write(class, PROPS, [LocalGet(COPY)], c);
     c.push(End);
+    // Like BufferedImage.isStandard, classify application-defined models
+    // at construction. Do not create a lazy sample model just for this check.
+    let loader = virtual_call(
+        Builtin::Class,
+        "getClassLoader",
+        "()Ljava/lang/ClassLoader;",
+        l,
+    )?;
+    let class_of = l.object_class_function();
+    for slot in [1, 2] {
+        c.extend([LocalGet(slot), Call(class_of), Call(loader), RefIsNull]);
+    }
+    c.push(I32And);
+    read_at(raster, 2, raster::model::MODEL, c);
+    c.extend([
+        LocalTee(KEY),
+        RefIsNull,
+        If(BlockType::Result(ValType::I32)),
+        I32Const(1),
+        Else,
+        LocalGet(KEY),
+        Call(class_of),
+        Call(loader),
+        RefIsNull,
+        End,
+        I32And,
+        If(E),
+    ]);
+    classify_single(class, KEY, l, c)?;
     classify_layout(class, raster, l, c)?;
     classify_direct(class, l, c)?;
+    c.push(Else);
+    write(class, ORIGINAL, [I32Const(CUSTOM_TYPE)], c);
+    c.push(End);
     c.extend([
         LocalGet(0),
         LocalGet(3),
         Call(virtual_call(IMAGE, "coerceData", "(Z)V", l)?),
     ]);
     Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, ValType::I32])
+}
+
+// A one-band PixelInterleavedSampleModel can use generic raster storage
+// even when the public image type is standard. Keep packed palettes on
+// the raster path so their bit depth still determines TYPE_BYTE_BINARY.
+fn classify_single<R: Read + Seek>(
+    class: u32,
+    sm: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let pixel = l
+        .classes
+        .load_builtin(Builtin::Desktop(PixelInterleavedSampleModel));
+    let component = Builtin::Desktop(ComponentSampleModel);
+    c.extend([Block(E), LocalGet(sm), RefIsNull, BrIf(0)]);
+    read(class, ORIGINAL, c);
+    c.extend([I32Const(-1), I32Eq, If(E)]);
+    c.extend([
+        LocalGet(sm),
+        RefTestNonNull(HeapType::Concrete(pixel)),
+        I32Eqz,
+        BrIf(1),
+        LocalGet(1),
+        Call(virtual_call(CM, "getPixelSize", "()I", l)?),
+        I32Const(8),
+        I32GtU,
+        LocalGet(1),
+        Call(virtual_call(CM, "getTransferType", "()I", l)?),
+        I32Or,
+        If(E),
+    ]);
+    write(class, ORIGINAL, [I32Const(CUSTOM_TYPE)], c);
+    c.extend([Br(2), End]);
+    write(class, ORIGINAL, [I32Const(palette::INDEXED)], c);
+    c.push(Else);
+    read(class, ORIGINAL, c);
+    c.extend([
+        I32Const(gray::BYTE_GRAY),
+        I32Sub,
+        I32Const(1),
+        I32GtU,
+        BrIf(1),
+        LocalGet(sm),
+        RefTestNonNull(HeapType::Concrete(pixel)),
+        I32Eqz,
+        If(E),
+    ]);
+    write(class, ORIGINAL, [I32Const(CUSTOM_TYPE)], c);
+    c.extend([Br(2), End, End]);
+    c.extend([
+        LocalGet(sm),
+        Call(virtual_call(component, "getPixelStride", "()I", l)?),
+        I32Const(1),
+        I32Ne,
+        If(E),
+    ]);
+    write(class, ORIGINAL, [I32Const(CUSTOM_TYPE)], c);
+    c.extend([End, End]);
+    Ok(())
 }
 
 // Explicit SampleModels can describe the same colors with different strides
@@ -164,7 +257,7 @@ fn classify_layout<R: Read + Seek>(
         BrIf(0),
     ]);
     // Default to TYPE_CUSTOM until every BGR/ABGR constraint is met.
-    write(class, ORIGINAL, [I32Const(-2)], c);
+    write(class, ORIGINAL, [I32Const(CUSTOM_TYPE)], c);
     c.extend([
         LocalGet(2),
         Call(virtual_call(
@@ -264,16 +357,43 @@ fn classify_direct<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) 
     Ok(())
 }
 
-pub(super) fn direct_type(class: u32, c: &mut Code) {
+pub(super) fn validated_type(class: u32, c: &mut Code) {
+    // A standard packed model can be supplied explicitly. Its explicit
+    // stride does not change the mask layout validated by DirectColorModel.
     read(class, KIND, c);
-    c.extend([I32Const(color_model::CUSTOM_DIRECT), I32Eq, If(E)]);
+    c.extend([I32Const(color_model::CUSTOM_DIRECT), I32Eq]);
+    read(class, ORIGINAL, c);
+    c.extend([
+        I32Const(PACKED_RGB),
+        I32Sub,
+        I32Const(PACKED_BGR - PACKED_RGB),
+        I32LeU,
+        I32Or,
+    ]);
+    read(class, ORIGINAL, c);
+    c.extend([
+        I32Const(SHORT_RGB_565),
+        I32Sub,
+        I32Const(gray::SHORT_GRAY - SHORT_RGB_565),
+        I32LeU,
+        I32Or,
+    ]);
+    read(class, ORIGINAL, c);
+    c.extend([I32Const(palette::INDEXED), I32Eq, I32Or, If(E)]);
     original_type(class, c);
     c.push(End);
 }
 
 pub(super) fn original_type(class: u32, c: &mut Code) {
     read(class, ORIGINAL, c);
-    c.extend([I32Const(-2), I32Eq, If(E), I32Const(0), Return, End]);
+    c.extend([
+        I32Const(CUSTOM_TYPE),
+        I32Eq,
+        If(E),
+        I32Const(0),
+        Return,
+        End,
+    ]);
     read(class, ORIGINAL, c);
     c.extend([I32Const(0), I32GtS, If(E)]);
     read(class, ORIGINAL, c);
@@ -390,7 +510,7 @@ pub(in crate::wasm::bytecode::desktop) fn check_graphics_layout<R: Read + Seek>(
 ) -> Result<()> {
     let image = l.classes.load_builtin(IMAGE);
     read(image, ORIGINAL, c);
-    c.extend([I32Const(-2), I32Eq, If(E)]);
+    c.extend([I32Const(CUSTOM_TYPE), I32Eq, If(E)]);
     read(image, raster::VIEW, c);
     c.extend([
         I32Const(1),

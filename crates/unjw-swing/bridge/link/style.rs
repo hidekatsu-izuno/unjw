@@ -8,6 +8,9 @@ use unjw_swing::api::{
 const EMPTY: BlockType = BlockType::Empty;
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     let key = m.name.as_str();
+    if m.class == DEFAULT && !matches!(key, "<init>" | "getPreferredGap" | "getContainerGap") {
+        return super::lookup::style::bind(l, class, m);
+    }
     let mut locals = vec![];
     let mut c = vec![];
     macro_rules! call {
@@ -50,6 +53,14 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 End,
             ]);
         }
+        "getLayoutStyle" if m.class != METAL => {
+            nonnull(0, l, &mut c);
+            let ty = l.classes.load(DEFAULT)?;
+            c.extend([
+                Call(l.initialize(ty)),
+                Call(l.call(class, &method(DEFAULT, "getInstance", GET), false)?),
+            ]);
+        }
         "getLayoutStyle" => {
             nonnull(0, l, &mut c);
             let metal = m.class == METAL;
@@ -89,6 +100,37 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
             throw(Builtin::IllegalArgumentException, l, &mut c);
             c.push(End);
+            if m.class == DEFAULT && pair {
+                c.extend([
+                    LocalGet(3),
+                    call!("java/lang/Enum", "ordinal", "()I"),
+                    I32Const(2),
+                    I32Eq,
+                    LocalGet(position),
+                    I32Const(3),
+                    I32Eq,
+                    LocalGet(position),
+                    I32Const(7),
+                    I32Eq,
+                    I32Or,
+                    I32And,
+                    If(EMPTY),
+                    LocalGet(0),
+                    LocalGet(1),
+                    LocalGet(position),
+                    call!(DEFAULT, "getIndent", unjw_swing::api::lookup::GAP),
+                    LocalTee(result),
+                    I32Const(0),
+                    I32GtS,
+                    If(EMPTY),
+                    LocalGet(result),
+                    Return,
+                    End,
+                    I32Const(6),
+                    Return,
+                    End,
+                ]);
+            }
             let ints = l.classes.load("[I")?;
             c.extend([I32Const(20), l.new_array(ints), LocalSet(next)]);
             for source in 1..=if pair { 2 } else { 1 } {

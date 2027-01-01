@@ -1,4 +1,6 @@
 //! HTMLEditorKit's standard view classes and element-name mappings.
+pub mod form_mouse;
+pub mod styled;
 pub mod table;
 use super::*;
 use highlighter::{ONE_VIEW, VIEW, view as v};
@@ -65,12 +67,19 @@ pub fn parent(n: &str) -> Option<&'static str> {
     })
 }
 pub fn binding(n: &str) -> bool {
-    table::binding(n) || parent(n).is_some()
+    n == form_mouse::LISTENER || n == styled::ALT || table::binding(n) || parent(n).is_some()
 }
 pub fn axis(n: &str) -> bool {
     matches!(n, BLOCK | NOFRAMES | FRAMESET | tv::BOX_VIEW)
 }
 pub(super) fn declare(f: &mut Definition, n: &str) {
+    if n == form_mouse::LISTENER {
+        return form_mouse::declare(f);
+    }
+    styled::declare(f, n);
+    if n == styled::ALT {
+        return;
+    }
     if table::binding(n) {
         return table::declare(f, n);
     }

@@ -10,6 +10,9 @@ pub fn binding(name: &str) -> bool {
     matches!(name, STYLE | DEFAULT | METAL_STYLE)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if name == DEFAULT {
+        super::lookup::style(f);
+    }
     if name == STYLE {
         f.access |= ABSTRACT;
         f.declare_field(PRIVATE | STATIC, "override", STYLE_TYPE);

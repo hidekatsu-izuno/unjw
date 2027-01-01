@@ -201,8 +201,38 @@ pub(in super::super) fn bind<R: Read + Seek>(
                 ]);
             }
         }
-        "modelToView" | "viewToModel" | "damageRange" | "getNextVisualPositionFrom" => {
-            let convert = k == "modelToView";
+        "getToolTipText" => {
+            locals.push(PAYLOAD);
+            get!("painted", "Z");
+            c.extend([I32Eqz, If(EMPTY), RefNull(NULL_REF), Return, End]);
+            visible!();
+            c.extend([
+                LocalTee(3),
+                RefIsNull,
+                If(EMPTY),
+                RefNull(NULL_REF),
+                Return,
+                End,
+            ]);
+            root!();
+            let point = "java/awt/Point";
+            let ty = l.classes.load(point)?;
+            for key in ["x", "y"] {
+                field(ty, read_slot(l, class, m, point, key, "I")?, 2, &mut c);
+                c.push(F32ConvertI32S);
+            }
+            c.extend([
+                LocalGet(3),
+                call!(VIEW, k, "(FFLjava/awt/Shape;)Ljava/lang/String;"),
+            ]);
+        }
+        "modelToView"
+        | "viewToModel"
+        | "modelToView2D"
+        | "viewToModel2D"
+        | "damageRange"
+        | "getNextVisualPositionFrom" => {
+            let convert = k.starts_with("modelToView");
             let damage = k == "damageRange";
             let visual = k == "getNextVisualPositionFrom";
             let bias = d.contains("Position$Bias;");
@@ -240,7 +270,7 @@ pub(in super::super) fn bind<R: Read + Seek>(
                     bias!("Forward");
                 }
                 c.extend([
-                    call!(VIEW, k, ONE_VIEW),
+                    call!(VIEW, "modelToView", ONE_VIEW),
                     LocalTee(idx),
                     RefIsNull,
                     If(EMPTY),
@@ -248,7 +278,11 @@ pub(in super::super) fn bind<R: Read + Seek>(
                     Return,
                     End,
                     LocalGet(idx),
-                    call!(SHAPE, "getBounds", BOUNDS),
+                    if k == "modelToView2D" {
+                        call!(SHAPE, "getBounds2D", "()Ljava/awt/geom/Rectangle2D;")
+                    } else {
+                        call!(SHAPE, "getBounds", BOUNDS)
+                    },
                 ]);
             } else if damage {
                 c.push(LocalGet(2));
@@ -290,11 +324,21 @@ pub(in super::super) fn bind<R: Read + Seek>(
                     call!(VIEW, k, v::VISUAL),
                 ]);
             } else {
-                let point = "java/awt/Point";
-                let ty = l.classes.load(point)?;
-                for key in ["x", "y"] {
-                    field(ty, read_slot(l, class, m, point, key, "I")?, 2, &mut c);
-                    c.push(F32ConvertI32S);
+                if k == "viewToModel2D" {
+                    for key in ["getX", "getY"] {
+                        c.extend([
+                            LocalGet(2),
+                            call!("java/awt/geom/Point2D", key, "()D"),
+                            F32DemoteF64,
+                        ]);
+                    }
+                } else {
+                    let point = "java/awt/Point";
+                    let ty = l.classes.load(point)?;
+                    for key in ["x", "y"] {
+                        field(ty, read_slot(l, class, m, point, key, "I")?, 2, &mut c);
+                        c.push(F32ConvertI32S);
+                    }
                 }
                 c.push(LocalGet(idx));
                 if bias {
@@ -303,7 +347,7 @@ pub(in super::super) fn bind<R: Read + Seek>(
                     let ty = l.classes.load(v::BIASES)?;
                     c.extend([I32Const(1), l.new_array(ty)]);
                 }
-                c.push(call!(VIEW, k, v::TO_MODEL));
+                c.push(call!(VIEW, "viewToModel", v::TO_MODEL));
             }
         }
         _ => bail!("text display {m:?}"),

@@ -196,6 +196,7 @@ impl Op {
                 return Ok(vec![PAYLOAD]);
             }
             Self::Component => {
+                event_queue::record(class, l, c)?;
                 c.extend([
                     LocalGet(1),
                     RefTestNonNull(HeapType::Concrete(key)),

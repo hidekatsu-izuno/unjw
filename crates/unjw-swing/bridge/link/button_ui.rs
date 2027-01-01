@@ -10,6 +10,7 @@ use unjw_swing::api::{
     },
     laf::{LAF, MANAGER},
 };
+pub(super) mod caption;
 mod keys;
 mod listener;
 mod paint;
@@ -203,6 +204,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             for step in steps {
                 c.extend([LocalGet(0), LocalGet(1), call!(UI, step, BUTTON_ARG)]);
             }
+            caption::refresh(l, class, &mut c, 1, install)?;
         }
         "installDefaults" | "uninstallDefaults" if n == ui::RADIO => {
             c.extend([

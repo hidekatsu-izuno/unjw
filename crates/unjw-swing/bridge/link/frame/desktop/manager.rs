@@ -298,6 +298,42 @@ pub(super) fn bind<Rd: Read + Seek>(l: &mut Linker<Rd>, class: u32, m: &MethodRe
         "openFrame" | "deiconifyFrame" | "iconifyFrame" => {
             let iconify = k == "iconifyFrame";
             locals.extend([PAYLOAD, PAYLOAD]);
+            if iconify {
+                c.extend([
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(MANAGER, "wasIcon", "(Ljavax/swing/JInternalFrame;)Z"),
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(1),
+                    call!(FRAME, "getDesktopIcon", GET_ICON),
+                    LocalTee(2),
+                    LocalGet(0),
+                    LocalGet(1),
+                    call!(
+                        MANAGER,
+                        "getBoundsForIconOf",
+                        "(Ljavax/swing/JInternalFrame;)Ljava/awt/Rectangle;"
+                    ),
+                    call!(COMP, "setBounds", "(Ljava/awt/Rectangle;)V"),
+                    LocalGet(2),
+                    call!(ICON, "revalidate", "()V"),
+                    LocalGet(0),
+                    LocalGet(1),
+                    I32Const(1),
+                    Call(l.call(
+                        class,
+                        &method("java/lang/Boolean", "valueOf", "(Z)Ljava/lang/Boolean;"),
+                        false,
+                    )?),
+                    call!(
+                        MANAGER,
+                        "setWasIcon",
+                        "(Ljavax/swing/JInternalFrame;Ljava/lang/Boolean;)V"
+                    ),
+                    End,
+                ]);
+            }
             if k != "openFrame" {
                 c.extend([
                     LocalGet(1),

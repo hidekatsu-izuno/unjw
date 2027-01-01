@@ -1,5 +1,7 @@
 use super::super::object::{Payload, RootedGcExt};
 mod keys;
+mod legs;
+pub(super) use legs::segment;
 mod mouse;
 mod search;
 mod transfer;

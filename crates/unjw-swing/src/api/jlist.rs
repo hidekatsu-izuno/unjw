@@ -1,4 +1,5 @@
 use super::*;
+pub mod delegate;
 pub mod input;
 pub const WIDGET: &str = "javax/swing/JList";
 pub const LTYPE: &str = "Ljavax/swing/JList;";
@@ -43,21 +44,26 @@ pub const HANDLER: &str = "javax/swing/plaf/basic/BasicListUI$Handler";
 pub const HANDLER_TYPE: &str = "Ljavax/swing/plaf/basic/BasicListUI$Handler;";
 pub const BIAS: &str = "javax/swing/text/Position$Bias";
 pub fn binding(name: &str) -> bool {
-    matches!(
-        name,
-        WIDGET
-            | HANDLER
-            | input::events::FOCUS
-            | input::events::MOUSE
-            | input::ACTIONS
-            | CHILD
-            | RELAY
-            | RENDERER
-            | RESOURCE
-            | BIAS
-    ) || BACKINGS.contains(&name)
+    delegate::binding(name)
+        || matches!(
+            name,
+            WIDGET
+                | HANDLER
+                | input::events::FOCUS
+                | input::events::MOUSE
+                | input::ACTIONS
+                | CHILD
+                | RELAY
+                | RENDERER
+                | RESOURCE
+                | BIAS
+        )
+        || BACKINGS.contains(&name)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if delegate::binding(name) {
+        return delegate::declare(f, name);
+    }
     let a = PUBLIC | NATIVE;
     if name == input::ACTIONS {
         return input::action(f);
@@ -120,7 +126,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     }
     if name == RENDERER {
         f.super_class = Some(component::LABEL.into());
-        f.interfaces.push("javax/swing/ListCellRenderer".into());
+        f.interfaces.extend([
+            "javax/swing/ListCellRenderer".into(),
+            "java/io/Serializable".into(),
+        ]);
         f.declare_field(
             PROTECTED | STATIC,
             "noFocusBorder",

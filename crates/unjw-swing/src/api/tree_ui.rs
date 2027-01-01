@@ -1,8 +1,16 @@
+pub mod actions;
+pub mod appearance;
 pub mod clipboard;
+pub mod editor;
 pub mod keys;
+pub mod layout;
+pub mod legs;
+pub mod listeners;
+pub mod metal;
 pub mod mouse;
 pub mod repost;
 pub mod search;
+pub mod state;
 use super::*;
 pub const UI: &str = "javax/swing/plaf/TreeUI";
 pub const BASIC: &str = "javax/swing/plaf/basic/BasicTreeUI";
@@ -19,11 +27,22 @@ pub const ROW_PAINT: &str = "(Ljava/awt/Graphics;Ljava/awt/Rectangle;Ljava/awt/I
 pub const CONTROL: &str = "(Ljavax/swing/tree/TreePath;IZZZ)Z";
 pub const PANE_TYPE: &str = "Ljavax/swing/CellRendererPane;";
 pub fn binding(name: &str) -> bool {
+    if super::synth_views::cells::binding(name) {
+        return true;
+    }
+    if actions::accepts(name) || state::binding(name) {
+        return true;
+    }
     matches!(
         name,
         BASIC
             | METAL
+            | metal::LISTENER
             | SYNTH
+            | layout::NODE
+            | listeners::FOCUS
+            | listeners::MOVE
+            | editor::HANDLER
             | keys::ACTIONS
             | mouse::HANDLER
             | clipboard::HANDLER
@@ -42,6 +61,7 @@ pub fn tree_descriptor(d: &str) -> String {
 }
 pub(super) fn tree(f: &mut Definition) {
     let a = PUBLIC | NATIVE;
+    editor::tree(f);
     search::tree(f);
     f.declare_method(
         a | FINAL | SYNTHETIC,
@@ -57,7 +77,7 @@ pub(super) fn tree(f: &mut Definition) {
     f.declare_method(a, "setUI", SET_UI);
     f.declare_method(a, "updateUI", "()V");
     f.declare_field(PRIVATE, "updateInProgress", "Z");
-    f.declare_field(PRIVATE, "showsRootHandlesSet", "Z");
+
     for &(k, d) in methods() {
         f.declare_method(
             a | SYNTHETIC | FINAL,
@@ -67,6 +87,24 @@ pub(super) fn tree(f: &mut Definition) {
     }
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if super::synth_views::cells::binding(name) {
+        return super::synth_views::cells::declare(f, name);
+    }
+    if actions::accepts(name) {
+        return actions::declare(f, name);
+    }
+    if name == layout::NODE {
+        return layout::declare(f, name);
+    }
+    if matches!(name, listeners::FOCUS | listeners::MOVE) {
+        return listeners::declare(f, name);
+    }
+    if name == editor::HANDLER {
+        return editor::declare(f, name);
+    }
+    if state::binding(name) {
+        return state::declare(f, name);
+    }
     if name == repost::HANDLER {
         return repost::handler(f);
     }
@@ -82,12 +120,27 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     if name == keys::ACTIONS {
         return keys::declare(f);
     }
+    if name == metal::LISTENER {
+        return metal::declare(f, name);
+    }
     laf::declare(f, name);
+    if name == METAL {
+        metal::declare(f, name);
+    }
     let a = PUBLIC | NATIVE;
     f.declare_method(a | STATIC, "createUI", laf::GET_UI);
+    if name == SYNTH {
+        super::synth_views::extend(f, name);
+    }
     if name != BASIC {
         return;
     }
+    appearance::declare(f);
+    layout::declare(f, name);
+    legs::declare(f);
+    listeners::declare(f, name);
+    editor::declare(f, name);
+    state::declare(f, name);
     search::basic(f);
     f.declare_method(PRIVATE | NATIVE, "forwardToEditor", mouse::CALLBACK);
     mouse::basic(f);

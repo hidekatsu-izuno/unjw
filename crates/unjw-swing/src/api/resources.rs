@@ -143,6 +143,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
             f.declare_method(native, "getBorderInsets", FILL_INSETS);
         }
         EMPTY_BORDER => {
+            f.interfaces.push("java/io/Serializable".into());
             f.super_class = Some(ABSTRACT_BORDER.into());
             for side in SIDES {
                 f.declare_field(PROTECTED, side, "I");

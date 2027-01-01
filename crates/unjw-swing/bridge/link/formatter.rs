@@ -1,5 +1,6 @@
 //! Map guest fields and virtual formatter callbacks to the native editor.
 use super::*;
+mod edit;
 use unjw_swing::api::{
     formatter::*,
     text::{INPUT, TEXT_COMPONENT},
@@ -16,6 +17,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let mut c = Vec::new();
     let mut locals = vec![];
     nonnull(0, l, &mut c);
+    if unjw_swing::api::formatter::edit::handles(name, key) {
+        return edit::bind(l, class, m, c);
+    }
     macro_rules! index {
         ($prop:expr,$ty:expr) => {
             slot(l, class, m, name, $prop, $ty)?
@@ -58,7 +62,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }};
     }
     match (name, key) {
-        (FACTORY | FORMATTER, "<init>") | (FORMATTER, "uninstall") => {}
+        (FACTORY | FORMATTER, "<init>") => {}
         (DEFAULT_FACTORY, "<init>") => {
             for (i, &key) in FORMATS[..args as usize].iter().enumerate() {
                 put!(key, FORMAT_TYPE, LocalGet(i as u32 + 1));
@@ -421,6 +425,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 End,
             ]);
             put!("field", FIELD_TYPE, LocalGet(1));
+            locals.push(PAYLOAD);
+            edit::start(&mut c);
             c.extend([LocalGet(0), LocalGet(1)]);
             callbacks!(
                 (FORMATTED, "getValue", "()Ljava/lang/Object;"),
@@ -430,6 +436,19 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 (TEXT_COMPONENT, "setText", WRITE)
             );
             c.push(Call(l.import(Import::SwingFormatValue)));
+            edit::parse_error(l, 2, &mut c)?;
+            c.extend([
+                LocalGet(1),
+                Call(l.string_literal(&[]).1),
+                invoke!(TEXT_COMPONENT, "setText", WRITE),
+                LocalGet(0),
+                I32Const(0),
+                invoke!(FORMATTER, "setEditValid", "(Z)V"),
+                End,
+                LocalGet(0),
+                I32Const(1),
+                invoke!(FORMATTER, "configureField", "(Z)V"),
+            ]);
         }
         (FORMATTED, "<init>") => {
             let parent = l.classes.load(INPUT)?;
@@ -596,6 +615,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
                 put!("FormatterFactory", FACTORY_TYPE, LocalGet(3));
                 c.push(End);
+                locals.push(PAYLOAD);
+                get!("Value", VALUE);
+                c.push(LocalSet(4));
                 put!("Value", VALUE, LocalGet(1));
             } else {
                 put!("FormatterFactory", FACTORY_TYPE, LocalGet(1));
@@ -610,8 +632,28 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 (FORMATTED, "setFormatter", SET_FORMAT)
             );
             c.push(Call(l.import(Import::SwingRefreshFormat)));
+            put!("edited", "Z", I32Const(0));
+            if key == "setValue" {
+                c.extend([
+                    LocalGet(0),
+                    Call(
+                        l.string_literal(&"value".encode_utf16().collect::<Vec<_>>())
+                            .1,
+                    ),
+                    LocalGet(4),
+                    LocalGet(1),
+                    invoke!(
+                        "java/awt/Component",
+                        "firePropertyChange",
+                        unjw_swing::api::action::FIRE
+                    ),
+                ]);
+            }
         }
         (FORMATTED, "commitEdit") => {
+            locals.push(PAYLOAD);
+            get!("Value", VALUE);
+            c.push(LocalSet(1));
             c.extend([
                 LocalGet(0),
                 LocalGet(0),
@@ -624,6 +666,21 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 (FORMATTER, "stringToValue", PARSE)
             );
             c.push(Call(l.import(Import::SwingCommitFormat)));
+            put!("edited", "Z", I32Const(0));
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.string_literal(&"value".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+                LocalGet(1),
+            ]);
+            get!("Value", VALUE);
+            c.push(invoke!(
+                "java/awt/Component",
+                "firePropertyChange",
+                unjw_swing::api::action::FIRE
+            ));
         }
         _ => bail!("unknown formatted input method {m:?}"),
     }

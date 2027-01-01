@@ -2,6 +2,7 @@
 //! positions and hit testing are calculated by table_view::header in Rust.
 use super::*;
 mod keys;
+mod mouse;
 mod paint;
 use unjw_swing::api::{
     column::{COL_ARG, COL_GET, COLUMN, COLUMN_MODEL, COLUMNS, RENDERER},
@@ -23,6 +24,12 @@ const OBJECT_CHANGE: &str = "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Obj
 const COLUMNS_LISTENER: &str = "(Ljavax/swing/event/TableColumnModelListener;)V";
 const PARENT: &str = "()Ljava/awt/Container;";
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if m.class == HEADER && m.name == "paramString" {
+        return super::views::interaction::bind(l, class, m);
+    }
+    if spec::mouse::handles(&m.class, &m.name) {
+        return mouse::bind(l, class, m);
+    }
     if m.class == spec::paint::ACTIONS
         || (m.class == BASIC
             && matches!(

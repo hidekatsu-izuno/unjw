@@ -94,6 +94,9 @@ impl MetalTheme {
         }
     }
     pub fn install_component_defaults(self, d: &mut UIDefaults) {
+        d.put("Tree.hash", Some(Value::Color(self.primary[2])));
+        d.put("Tree.rowHeight", Some(Value::Integer(0)));
+        d.put("Tree.line", Some(Value::Color(self.primary[2])));
         use FontRole::*;
         let contrast = self == HIGH_CONTRAST_THEME;
         let selected = self.menu_selected_foreground();

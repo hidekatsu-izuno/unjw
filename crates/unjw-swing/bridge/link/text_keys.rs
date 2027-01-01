@@ -773,12 +773,10 @@ c.extend([Call(l.initialize(ty)),l.new_object(ty),LocalTee($id),$($v,)*Call(init
                             Return,
                             End,
                             LocalGet(1),
-                            RefTestNonNull(HeapType::Concrete(l.classes.load(ACT)?)),
-                            If(E),
-                            LocalGet(1),
-                            Return,
-                            End,
                         ]);
+                        let action = l.classes.load(ACT)?;
+                        l.type_test(action, &mut c);
+                        c.extend([If(E), LocalGet(1), Return, End]);
                     }
                     c.push(RefNull(NULL_REF));
                 }

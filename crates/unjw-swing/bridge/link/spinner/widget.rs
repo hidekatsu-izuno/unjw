@@ -59,6 +59,17 @@ pub(super) fn bind<R: Read + Seek>(
         c.extend([l.new_object(id),LocalTee($local),$($arg,)*Call(init)]);
     }};}
     match (owner, key) {
+        (unjw_swing::api::spinner_editor::DISABLED, k) => match k {
+            "getValue" => c.push(RefNull(NULL_REF)),
+            "isEnabled" => c.push(I32Const(0)),
+            "<init>"
+            | "putValue"
+            | "setEnabled"
+            | "actionPerformed"
+            | "addPropertyChangeListener"
+            | "removePropertyChangeListener" => {}
+            _ => bail!("unexpected disabled spinner action {m:?}"),
+        },
         (WIDGET, "<init>") if desc == "()V" => {
             locals.push(PAYLOAD);
             allocate!(SPINNER_NUMBER, "()V", 1,);
@@ -112,7 +123,8 @@ pub(super) fn bind<R: Read + Seek>(
             reject(l, "null model", &mut c);
             c.push(LocalGet(0));
             get!("model", MODEL_TYPE);
-            c.push(LocalGet(1));
+            locals.push(PAYLOAD);
+            c.extend([LocalTee(2), LocalGet(1)]);
             get!("relay", RELAY_TYPE);
             get!("custom", "Z");
             c.extend([
@@ -127,13 +139,36 @@ pub(super) fn bind<R: Read + Seek>(
                 (WIDGET, "setEditor", WRITE_EDITOR)
             );
             c.push(Call(l.import(Import::SwingWidgetModel)));
+            c.extend([
+                LocalGet(2),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(0),
+                literal(l, "model"),
+                LocalGet(2),
+            ]);
+            get!("model", MODEL_TYPE);
+            c.extend([
+                invoke!(
+                    "java/awt/Component",
+                    "firePropertyChange",
+                    unjw_swing::api::action::FIRE
+                ),
+                LocalGet(0),
+                invoke!(COMPONENT, "revalidate", "()V"),
+                LocalGet(0),
+                invoke!(COMPONENT, "repaint", "()V"),
+                End,
+            ]);
         }
         (WIDGET, "setEditor") => {
             c.extend([LocalGet(1), RefIsNull]);
             reject(l, "null editor", &mut c);
             c.push(LocalGet(0));
             get!("editor", INPUT_TYPE);
-            c.push(LocalGet(1));
+            locals.push(PAYLOAD);
+            c.extend([LocalTee(2), LocalGet(1)]);
             get!("editor", INPUT_TYPE);
             c.extend([
                 RefTestNonNull(HeapType::Concrete(l.classes.load(DEFAULT_EDITOR)?)),
@@ -142,11 +177,31 @@ pub(super) fn bind<R: Read + Seek>(
             ]);
             callbacks!(
                 ("java/lang/Object", "equals", "(Ljava/lang/Object;)Z"),
-                (DEFAULT_EDITOR, "dismiss", WIDGET_ARG),
-                (CONTAINER, "remove", "(Ljava/awt/Component;)V"),
-                (CONTAINER, "add", ADD)
+                (DEFAULT_EDITOR, "dismiss", WIDGET_ARG)
             );
             c.push(Call(l.import(Import::SwingWidgetEditor)));
+            c.extend([
+                LocalGet(2),
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(0),
+                literal(l, "editor"),
+                LocalGet(2),
+            ]);
+            get!("editor", INPUT_TYPE);
+            c.extend([
+                invoke!(
+                    "java/awt/Component",
+                    "firePropertyChange",
+                    unjw_swing::api::action::FIRE
+                ),
+                LocalGet(0),
+                invoke!(COMPONENT, "revalidate", "()V"),
+                LocalGet(0),
+                invoke!(COMPONENT, "repaint", "()V"),
+                End,
+            ]);
         }
         (WIDGET, "createEditor") => {
             locals.push(PAYLOAD);
@@ -227,7 +282,7 @@ pub(super) fn bind<R: Read + Seek>(
             ]);
 
             allocate!(FORMATTED, "()V", 2,);
-            put!("input", FIELD_TYPE, LocalGet(2));
+            locals.push(PAYLOAD);
             c.extend([
                 LocalGet(2),
                 literal(l, "Spinner.formattedTextField"),
@@ -250,21 +305,34 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalGet(0),
                 invoke!(WIDGET, "addChangeListener", CHANGE_DESC),
             ]);
+            super::super::spinner_editor::install(l, class, m, &mut c)?;
         }
-        (DEFAULT_EDITOR, "getTextField") => get!("input", FIELD_TYPE),
+        (DEFAULT_EDITOR, "getTextField") => c.extend([
+            LocalGet(0),
+            I32Const(0),
+            invoke!(CONTAINER, "getComponent", "(I)Ljava/awt/Component;"),
+        ]),
         (DEFAULT_EDITOR, "getSpinner") => {
             let widget = l.classes.load(WIDGET)?;
             locals.push(PAYLOAD);
             c.extend([
                 LocalGet(0),
+                LocalSet(1),
+                Loop(EMPTY),
+                LocalGet(1),
                 invoke!("java/awt/Component", "getParent", "()Ljava/awt/Container;"),
                 LocalTee(1),
-                RefTestNonNull(HeapType::Concrete(widget)),
-                If(BlockType::Result(PAYLOAD)),
-                LocalGet(1),
-                Else,
+                RefIsNull,
+                If(EMPTY),
                 RefNull(NULL_REF),
+                Return,
                 End,
+                LocalGet(1),
+                RefTestNonNull(HeapType::Concrete(widget)),
+                I32Eqz,
+                BrIf(0),
+                End,
+                LocalGet(1),
             ]);
         }
         (DEFAULT_EDITOR, "dismiss") => c.extend([
@@ -280,19 +348,13 @@ pub(super) fn bind<R: Read + Seek>(
             invoke!(WIDGET, "getValue", "()Ljava/lang/Object;"),
             invoke!(FORMATTED, "setValue", "(Ljava/lang/Object;)V"),
         ]),
-        (DEFAULT_EDITOR, "commitEdit") => {
-            c.extend([
-                LocalGet(0),
-                invoke!(DEFAULT_EDITOR, "getSpinner", READ_WIDGET),
-                LocalGet(0),
-                invoke!(DEFAULT_EDITOR, "getTextField", GET_INPUT),
-            ]);
-            callbacks!(
-                (FORMATTED, "commitEdit", "()V"),
-                (FORMATTED, "getValue", "()Ljava/lang/Object;"),
-                (WIDGET, "setValue", "(Ljava/lang/Object;)V")
-            );
-            c.push(Call(l.import(Import::SwingWidgetCommit)));
+        (DEFAULT_EDITOR, "commitEdit") => c.extend([
+            LocalGet(0),
+            invoke!(DEFAULT_EDITOR, "getTextField", GET_INPUT),
+            invoke!(FORMATTED, "commitEdit", "()V"),
+        ]),
+        (DEFAULT_EDITOR, _) | (NUMBER_EDITOR, "setComponentOrientation") => {
+            return super::super::spinner_editor::bind(l, class, m, c);
         }
         (LIST_EDITOR | NUMBER_EDITOR | DATE_EDITOR, "<init>") => {
             c.extend([

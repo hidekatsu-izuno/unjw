@@ -4,9 +4,14 @@ use super::*;
 use unjw_swing::TextOperation;
 use unjw_swing::api::text::*;
 mod content;
+mod dump;
 mod elements;
 mod field_input;
 mod filter;
+mod listeners;
+mod locked_edit;
+mod password;
+mod plain;
 mod segment;
 mod state;
 mod tabs;
@@ -68,6 +73,9 @@ pub(super) fn bad_location<R: Read + Seek>(
     Ok(())
 }
 pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
+    if m.class == locked_event::WRAPPER {
+        return locked_edit::bind(l, class, m);
+    }
     let key = m.name.as_str();
     let next = l.signature(&m.descriptor)?.params.len() as u32 + 1;
     let mut locals = vec![];
@@ -114,6 +122,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         {
             return content::document::bind(l, class, m, c);
         }
+        ABSTRACT_ELEMENT | BASE_DOC if key == "dump" => return dump::bind(l, class, m, c),
         BRANCH | LEAF | ABSTRACT_ELEMENT => return elements::bind(l, class, m, c),
         BASE_DOC
             if matches!(
@@ -127,6 +136,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             return elements::bind(l, class, m, c);
         }
         SEGMENT => return segment::bind(l, class, m, c),
+        PASSWORD if matches!(key, "setText" | "getText" | "copy" | "cut" | "updateUI") => {
+            return password::bind(l, class, m, c);
+        }
         TEXT_COMPONENT | AREA | INPUT | PASSWORD => return widgets::bind(l, class, m, c),
         BAD => {
             let offset = slot(l, class, m, BAD, "offs", "I")?;
@@ -183,6 +195,29 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             };
             field(class, slot(l, class, m, LINE_CHANGE, prop, ty)?, 0, &mut c);
         }
+        EVENT_IMPL if key == "addEdit" => {
+            c.extend([
+                LocalGet(0),
+                LocalGet(1),
+                Call(
+                    l.special_call(class, &method(COMPOUND, key, ADD_EDIT), false)?
+                        .0,
+                ),
+            ]);
+        }
+        EVENT_IMPL if key == "toString" => {
+            field(
+                class,
+                read_slot(l, class, m, COMPOUND, "edits", EDITS)?,
+                0,
+                &mut c,
+            );
+            c.push(invoke!(
+                "java/util/Vector",
+                "toString",
+                "()Ljava/lang/String;"
+            ));
+        }
         EVENT_IMPL if key == "getChange" => {
             let id = l.classes.load(LINE_CHANGE)?;
             locals.push(PAYLOAD);
@@ -206,15 +241,59 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 2,
                 &mut c,
             );
+            c.extend([LocalGet(1), RefEq, If(EMPTY), LocalGet(2), Return, End, End]);
+            // Also search edits supplied by document subclasses. Small events
+            // return the first match. Large events index the latest change.
+            locals.extend([PAYLOAD, ValType::I32, ValType::I32, PAYLOAD]);
+            field(
+                class,
+                read_slot(l, class, m, COMPOUND, "edits", EDITS)?,
+                0,
+                &mut c,
+            );
+            let change = l.classes.load(ELEMENT_CHANGE)?;
             c.extend([
+                LocalTee(3),
+                invoke!("java/util/Vector", "size", "()I"),
+                LocalSet(5),
+                Block(EMPTY),
+                Loop(EMPTY),
+                LocalGet(4),
+                LocalGet(5),
+                I32GeU,
+                BrIf(1),
+                LocalGet(3),
+                LocalGet(4),
+                invoke!("java/util/Vector", "elementAt", "(I)Ljava/lang/Object;"),
+                LocalTee(2),
+            ]);
+            l.type_test(change, &mut c);
+            c.extend([
+                If(EMPTY),
                 LocalGet(1),
-                RefEq,
+                LocalGet(2),
+                Call(
+                    l.virtual_call(class, &method(ELEMENT_CHANGE, "getElement", GET_ROOT), true)?
+                        .0,
+                ),
+                invoke!("java/lang/Object", "equals", "(Ljava/lang/Object;)Z"),
                 If(EMPTY),
                 LocalGet(2),
-                Return,
+                LocalSet(6),
+                LocalGet(5),
+                I32Const(12),
+                I32LtS,
+                BrIf(3),
                 End,
                 End,
-                RefNull(NULL_REF),
+                LocalGet(4),
+                I32Const(1),
+                I32Add,
+                LocalSet(4),
+                Br(0),
+                End,
+                End,
+                LocalGet(6),
             ]);
         }
         EVENT_IMPL => {
@@ -223,12 +302,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 let init = l
                     .construct(class, &method(COMPOUND, "<init>", "()V"), parent, class)?
                     .context("compound edit")?;
-                c.extend([
-                    LocalGet(0),
-                    Call(init),
-                    LocalGet(0),
-                    invoke!(COMPOUND, "end", "()V"),
-                ]);
+                c.extend([LocalGet(0), Call(init)]);
             }
             for (i, (name, ty, getter)) in [
                 ("document", "Ljavax/swing/text/Document;", "getDocument"),
@@ -251,6 +325,16 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     field(class, idx, 0, &mut c);
                 }
             }
+        }
+        BASE_DOC if key.contains("Listener") => return listeners::bind(l, class, m, c),
+        PLAIN if key != "<init>" => return plain::bind(l, class, m, c),
+        BASE_DOC
+            if matches!(
+                key,
+                "updatePlainLines" | "insertUpdate" | "removeUpdate" | "postRemoveUpdate"
+            ) =>
+        {
+            return plain::bind(l, class, m, c);
         }
         PLAIN => {
             let base = l.classes.load(BASE_DOC)?;
@@ -281,6 +365,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     "putProperty",
                     "(Ljava/lang/Object;Ljava/lang/Object;)V"
                 ),
+                LocalGet(0),
+                cast(class),
+                LocalGet(0),
+                invoke!(
+                    PLAIN,
+                    "createDefaultRoot",
+                    unjw_swing::api::element_buffer::ROOT
+                ),
+                store(class, slot(l, class, m, BASE_DOC, "root", OBJ)?),
             ]);
         }
         BASE_DOC => {
@@ -348,12 +441,25 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         Drop,
                         End,
                     ]);
+                    plain::property_update(l, class, &mut c)?;
                 }
                 "fireInsertUpdate"
                 | "fireRemoveUpdate"
                 | "fireChangedUpdate"
                 | "fireUndoableEditUpdate" => {
                     let undo = key == "fireUndoableEditUpdate";
+                    if undo {
+                        c.extend([
+                            LocalGet(0),
+                            LocalGet(1),
+                            Call(l.call(
+                                class,
+                                &method(locked_event::WRAPPER, "wrap", locked_event::WRAP),
+                                false,
+                            )?),
+                            LocalSet(1),
+                        ]);
+                    }
                     let (listener, array, getter, desc) = if undo {
                         (
                             UNDO_LISTENER,
@@ -386,7 +492,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                             ),
                         ]);
                     }
-                    let listeners = l.classes.load(array)?;
+                    l.classes.load(array)?;
+                    let listeners = l
+                        .classes
+                        .reference_array()
+                        .context("document listener array")?;
                     locals.extend([PAYLOAD, ValType::I32]);
                     c.extend([
                         LocalGet(0),
@@ -484,11 +594,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     c.extend([LocalGet(next + 1), I32Eqz, If(EMPTY), Return, End]);
                     if record {
                         locals.push(PAYLOAD);
-                        let head = slot(l, class, m, BASE_DOC, "undoListeners", OBJ)?;
-                        field(class, head, 0, &mut c);
+                        listeners::count(l, class, m, true, &mut c)?;
                         c.extend([
-                            RefIsNull,
-                            I32Eqz,
                             If(EMPTY),
                             LocalGet(next + 1),
                             l.new_array(chars),
@@ -519,50 +626,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     // changed the content through this edit in undo.rs.
                     let storage_edit = next + locals.len() as u32;
                     locals.push(PAYLOAD);
-                    if record {
-                        content::document::edit(l, class, m, insert, storage_edit, &mut c)?;
-                    }
-                    let lines = elements::edited(l, class, m, next, insert, &mut locals, &mut c)?;
-                    // Complete the styled element tree before application listeners run.
-                    use unjw_swing::api::styled;
-                    let ty = l.classes.load(styled::DOC)?;
-                    let saved = next + locals.len() as u32;
-                    locals.push(PAYLOAD);
-                    c.extend([
-                        LocalGet(0),
-                        RefTestNonNull(HeapType::Concrete(ty)),
-                        If(EMPTY),
-                    ]);
-                    if replay {
-                        // The original event owns the detached tree, including
-                        // attributes that cannot be inferred from the characters.
-                        c.extend([
-                            LocalGet(0),
-                            LocalGet(3),
-                            invoke!(styled::DOC, "swapRuns", styled::SWAP),
-                        ]);
-                    } else {
-                        c.extend([
-                            LocalGet(0),
-                            invoke!(styled::DOC, "snapshot", styled::SNAPSHOT),
-                            LocalSet(saved),
-                            LocalGet(0),
-                            I32Const(if insert { 1 } else { 2 }),
-                            LocalGet(1),
-                            LocalGet(next + 1),
-                            if insert {
-                                LocalGet(3)
-                            } else {
-                                RefNull(NULL_REF)
-                            },
-                            I32Const(0),
-                            LocalGet(next),
-                            invoke!(styled::DOC, "updateRuns", styled::INSERT),
-                        ]);
-                    }
-                    c.push(End);
-                    c.extend([LocalGet(0), invoke!(BASE_DOC, "refreshBidi", "()V")]);
                     let event_lines = slot(l, class, m, EVENT_IMPL, "lines", OBJ)?;
+                    let pending = slot(l, class, m, EVENT_IMPL, "pendingUnits", "[C")?;
                     c.extend([
                         Call(l.initialize(kind)),
                         l.new_object(event),
@@ -572,11 +637,95 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         LocalGet(next + 1),
                         GlobalGet(index),
                         Call(ctor),
+                    ]);
+                    use unjw_swing::api::styled;
+                    let ty = l.classes.load(styled::DOC)?;
+                    let saved = next + locals.len() as u32;
+                    locals.push(PAYLOAD);
+                    // removeUpdate runs before the content changes. Keep the
+                    // previous paragraph tree for the undo event.
+                    if record {
+                        c.extend([
+                            LocalGet(0),
+                            RefTestNonNull(HeapType::Concrete(ty)),
+                            If(EMPTY),
+                            LocalGet(0),
+                            invoke!(styled::DOC, "snapshot", styled::SNAPSHOT),
+                            LocalSet(saved),
+                            End,
+                        ]);
+                    }
+                    if record {
+                        c.extend([
+                            LocalGet(next + 2),
+                            cast(event),
+                            LocalGet(next),
+                            store(event, pending),
+                        ]);
+                        if !insert {
+                            c.extend([
+                                LocalGet(0),
+                                LocalGet(next + 2),
+                                invoke!(BASE_DOC, "removeUpdate", REMOVE_UPDATE),
+                            ]);
+                        }
+                        content::document::edit(l, class, m, insert, storage_edit, &mut c)?;
+                    }
+                    if record {
+                        c.extend([
+                            LocalGet(0),
+                            RefTestNonNull(HeapType::Concrete(l.classes.load(PLAIN)?)),
+                            If(EMPTY),
+                            LocalGet(0),
+                            cast(class),
+                            LocalGet(next),
+                            store(class, units),
+                            Else,
+                        ]);
+                    }
+                    let lines = elements::edited(l, class, m, next, insert, &mut locals, &mut c)?;
+                    c.extend([
                         LocalGet(next + 2),
                         cast(event),
                         LocalGet(lines),
                         store(event, event_lines),
                     ]);
+                    if record {
+                        c.push(End);
+                    }
+                    if replay {
+                        c.extend([
+                            LocalGet(0),
+                            RefTestNonNull(HeapType::Concrete(ty)),
+                            If(EMPTY),
+                            LocalGet(0),
+                            LocalGet(3),
+                            invoke!(styled::DOC, "swapRuns", styled::SWAP),
+                            End,
+                        ]);
+                    }
+                    if record {
+                        if insert {
+                            plain::layout(l, class, next, &mut c)?;
+                        }
+                        c.extend([LocalGet(0), LocalGet(next + 2)]);
+                        if insert {
+                            c.extend([
+                                LocalGet(3),
+                                invoke!(BASE_DOC, "insertUpdate", INSERT_UPDATE),
+                            ]);
+                        } else {
+                            c.push(invoke!(BASE_DOC, "postRemoveUpdate", REMOVE_UPDATE));
+                        }
+                        c.extend([
+                            LocalGet(next + 2),
+                            cast(event),
+                            RefNull(NULL_REF),
+                            store(event, pending),
+                        ]);
+                    } else {
+                        c.extend([LocalGet(0), invoke!(BASE_DOC, "refreshBidi", "()V")]);
+                    }
                     if key == "handleElementSpecs" {
                         c.extend([
                             LocalGet(0),
@@ -592,6 +741,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         ]);
                     }
                     c.extend([
+                        LocalGet(next + 2),
+                        invoke!(COMPOUND, "end", "()V"),
                         LocalGet(0),
                         LocalGet(next + 2),
                         invoke!(BASE_DOC, fire, CALLBACK),

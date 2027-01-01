@@ -1,6 +1,8 @@
 //! Synth context, region, and style contracts shared by UI delegates.
 use super::*;
+pub mod default_style;
 pub mod graphics;
+pub mod image;
 pub use text_views::themes::{CONTEXT, PAINT_BOUNDARY};
 pub const ORIENT: &str = "(Ljavax/swing/plaf/synth/SynthContext;Ljava/awt/Graphics;IIIII)V";
 pub const TAB: &str = "(Ljavax/swing/plaf/synth/SynthContext;Ljava/awt/Graphics;IIIIII)V";
@@ -102,12 +104,18 @@ pub fn binding(n: &str) -> bool {
     matches!(
         n,
         CONTEXT
+            | default_style::ASSOC
+            | default_style::INFO
+            | LOADED
             | STYLE
             | DEFAULT
             | PAINTER
             | REGION
             | COLOR
             | GRAPHICS
+            | image::IMAGE
+            | image::LAZY
+            | image::DELEGATE
             | graphics::WRAPPER
             | FACTORY
     )
@@ -116,6 +124,8 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
     match n {
+        image::IMAGE | image::LAZY | image::DELEGATE => image::declare(f, n),
+        default_style::ASSOC | default_style::INFO => default_style::declare(f, n),
         REGION | COLOR => {
             let region = n == REGION;
             for &(key, _) in if region { REGIONS } else { COLORS } {
@@ -196,9 +206,17 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
             }
             f.declare_method(a, "paintTreeCellFocus", PAINT_BOUNDARY);
         }
+        LOADED => {
+            f.access &= !PUBLIC;
+            f.super_class = Some(FACTORY.into());
+            f.declare_field(PRIVATE, "xml", "[C");
+            f.declare_field(PRIVATE, "resourceBase", image::CLASS);
+            f.declare_method(NATIVE, "<init>", XML);
+            f.declare_method(a, "getStyle", STYLE_FOR);
+        }
         FACTORY => {
             f.access |= ABSTRACT;
-            f.declare_method(p, "<init>", "()V");
+            f.declare_method(a, "<init>", "()V");
             f.declare_method(PUBLIC | ABSTRACT, "getStyle", STYLE_FOR);
         }
         GRAPHICS | graphics::WRAPPER => graphics::declare(f, n),
@@ -249,6 +267,19 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
                 }
             } else {
                 f.super_class = Some(STYLE.into());
+                default_style::declare(f, n);
+                f.declare_method(a, "<init>", XML);
+                f.declare_method(a, "getPainter", GET_PAINTER);
+                f.declare_field(PRIVATE, "xml", "[C");
+                f.declare_field(PRIVATE, "resourceBase", image::CLASS);
+                f.declare_method(PRIVATE | STATIC | NATIVE, "synthValue", EMIT);
+                f.declare_method(a, "get", READ);
+                f.declare_method(a, "isOpaque", "(Ljavax/swing/plaf/synth/SynthContext;)Z");
+                f.declare_method(
+                    a,
+                    "getInsets",
+                    "(Ljavax/swing/plaf/synth/SynthContext;Ljava/awt/Insets;)Ljava/awt/Insets;",
+                );
             }
             for (k, d) in [
                 ("getColorForState", GET_COLOR),
@@ -260,16 +291,51 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
         _ => unreachable!(),
     }
 }
+pub const LOADED: &str = "javax/swing/plaf/synth/DefaultSynthStyleFactory";
+pub const XML: &str = "([CLjava/lang/Class;)V";
+pub const EMIT: &str = "(I[CIIIILjavax/swing/UIDefaults;Ljava/lang/Object;)Ljava/lang/Object;";
+pub const UPDATE: &str = "(Ljava/awt/Component;)V";
 pub const FACTORY_REF: &str = "Ljavax/swing/plaf/synth/SynthStyleFactory;";
 pub fn handles(n: &str, k: &str) -> bool {
     binding(n)
         || n == laf::SYNTH
             && matches!(
                 k,
-                "getRegion" | "getStyle" | "getStyleFactory" | "setStyleFactory"
+                "getRegion"
+                    | "getStyle"
+                    | "getStyleFactory"
+                    | "setStyleFactory"
+                    | "updateStyles"
+                    | "createUI"
+                    | "initialize"
+                    | "uninitialize"
+                    | "getDefaults"
+                    | "load"
+                    | "synthValue"
+                    | "shouldUpdateStyleOnAncestorChanged"
+                    | "shouldUpdateStyleOnEvent"
             )
 }
 pub(super) fn extend_laf(f: &mut Definition) {
+    f.declare_field(PRIVATE, "xml", "[C");
+    f.declare_field(PRIVATE, "resourceBase", image::CLASS);
+    f.declare_method(PRIVATE | STATIC | NATIVE, "synthValue", EMIT);
+    f.declare_method(PUBLIC | STATIC | NATIVE, "createUI", laf::GET_UI);
+    f.declare_method(PUBLIC | STATIC | NATIVE, "updateStyles", UPDATE);
+    f.declare_method(PUBLIC | NATIVE, "initialize", "()V");
+    f.declare_method(PUBLIC | NATIVE, "uninitialize", "()V");
+    f.declare_method(PUBLIC | NATIVE, "getDefaults", laf::GET_DEFAULTS);
+    f.declare_method(
+        PUBLIC | NATIVE,
+        "load",
+        "(Ljava/io/InputStream;Ljava/lang/Class;)V",
+    );
+    f.declare_method(PUBLIC | NATIVE, "shouldUpdateStyleOnAncestorChanged", "()Z");
+    f.declare_method(
+        PROTECTED | NATIVE,
+        "shouldUpdateStyleOnEvent",
+        "(Ljava/beans/PropertyChangeEvent;)Z",
+    );
     f.declare_field(PRIVATE | STATIC, "styleFactory", FACTORY_REF);
     f.declare_field(PRIVATE | STATIC, "fallbackStyle", STYLE_REF);
     for (k, d) in [

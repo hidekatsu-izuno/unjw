@@ -6,6 +6,10 @@ use unjw_swing::api::{
     laf,
     text::{DOC, GET_DOC, INSERT_TEXT, PASSWORD, TEXT_COMPONENT},
 };
+mod bounds;
+mod events;
+mod extra;
+pub(super) use events::notify;
 const EMPTY: BlockType = BlockType::Empty;
 const STATE: &str = "javax/accessibility/AccessibleState";
 const SEQUENCE: &str = "javax/accessibility/AccessibleTextSequence";
@@ -49,6 +53,14 @@ pub(super) fn bind<R: Read + Seek>(
                 call!(TEXT_COMPONENT, "getDocument", GET_DOC),
             ])
         };
+    }
+    if unjw_swing::api::accessible::text_ops::EXTRA.contains(&(key, desc))
+        || matches!(
+            key,
+            "trackDocument" | "snapshot" | "flushRemoval" | "textChanged"
+        )
+    {
+        return extra::bind(l, class, m, c, next);
     }
     match key {
         "getAccessibleStateSet" => {

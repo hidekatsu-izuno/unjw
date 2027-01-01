@@ -1,7 +1,10 @@
 //! Measurement callbacks for the list UI and public renderer.
 use super::*;
+mod delegate;
 pub(super) mod events;
 pub(super) mod input;
+mod layout;
+mod paint;
 use unjw_swing::api::{
     component::{COMPONENT, LABEL},
     jlist::{self as jl, MODEL_API, READ_MODEL, RENDER, WIDGET},
@@ -20,6 +23,11 @@ pub(super) fn scroll<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<W<'static>>,
 ) -> Result<Body> {
+    if jl::delegate::handles(&m.class, &m.name)
+        && !matches!(m.name.as_str(), "installDefaults" | "uninstallDefaults")
+    {
+        return delegate::bind(l, class, m);
+    }
     if jl::input::events::handles(&m.class, &m.name) {
         return events::bind(l, class, m);
     }
@@ -63,7 +71,7 @@ pub(super) fn scroll<R: Read + Seek>(
     if ui {
         nonnull(0, l, &mut c);
     }
-    let subscribe = "(Ljavax/swing/event/ListDataListener;)V";
+
     if m.class == jl::HANDLER {
         field(
             class,
@@ -101,33 +109,6 @@ pub(super) fn scroll<R: Read + Seek>(
                 Return,
                 End,
             ]);
-            c.extend([
-                Call(
-                    l.string_literal(&"model".encode_utf16().collect::<Vec<_>>())
-                        .1,
-                ),
-                LocalGet(1),
-                call!(event, "getPropertyName", "()Ljava/lang/String;"),
-                call!("java/lang/String", "equals", "(Ljava/lang/Object;)Z"),
-                I32Eqz,
-                If(EMPTY),
-                Return,
-                End,
-            ]);
-            for (k, prefix) in [("getOldValue", "remove"), ("getNewValue", "add")] {
-                c.extend([
-                    LocalGet(1),
-                    call!(event, k, "()Ljava/lang/Object;"),
-                    LocalTee(model),
-                    RefIsNull,
-                    I32Eqz,
-                    If(EMPTY),
-                    LocalGet(model),
-                    LocalGet(0),
-                    call!(MODEL_API, &format!("{prefix}ListDataListener"), subscribe),
-                    End,
-                ]);
-            }
         } else if name != "contentsChanged" {
             let event = "javax/swing/event/ListDataEvent";
             c.extend([
@@ -235,6 +216,50 @@ pub(super) fn scroll<R: Read + Seek>(
             field(class, handler, 0, &mut c);
             c.push(LocalSet(temp));
         }
+
+        use unjw_swing::api::renderer::{CONTAINER, PANE};
+        let pane = slot(l, class, m, jl::BASIC, "rendererPane", jl::delegate::PANE)?;
+        if add {
+            let pane_class = l.allocate(class, PANE)?;
+            let ctor = l
+                .construct(
+                    class,
+                    &method(PANE, "<init>", "()V"),
+                    pane_class,
+                    pane_class,
+                )?
+                .context("list renderer pane")?;
+            c.extend([
+                l.new_object(pane_class),
+                LocalTee(data),
+                Call(ctor),
+                LocalGet(0),
+                cast(class),
+                LocalGet(data),
+                store(class, pane),
+                LocalGet(1),
+                LocalGet(data),
+                call!(
+                    CONTAINER,
+                    "add",
+                    "(Ljava/awt/Component;)Ljava/awt/Component;"
+                ),
+                Drop,
+            ]);
+            for (key, value) in [
+                ("cellWidth", -1),
+                ("cellHeight", -1),
+                ("updateLayoutStateNeeded", 1),
+            ] {
+                c.extend([
+                    LocalGet(0),
+                    cast(class),
+                    I32Const(value),
+                    store(class, slot(l, class, m, jl::BASIC, key, "I")?),
+                ]);
+            }
+            c.extend([LocalGet(0), call!(jl::BASIC, "installDefaults", "()V")]);
+        }
         c.extend([
             LocalGet(0),
             call!(
@@ -247,21 +272,8 @@ pub(super) fn scroll<R: Read + Seek>(
                 "()V"
             ),
         ]);
-        let prefix = if add { "add" } else { "remove" };
-        c.extend([
-            LocalGet(1),
-            call!(WIDGET, "getModel", READ_MODEL),
-            LocalGet(temp),
-            call!(MODEL_API, &format!("{prefix}ListDataListener"), subscribe),
-            LocalGet(1),
-            LocalGet(temp),
-            call!(
-                AWT,
-                &format!("{prefix}PropertyChangeListener"),
-                "(Ljava/beans/PropertyChangeListener;)V"
-            ),
-        ]);
         if !add {
+            c.extend([LocalGet(0), call!(jl::BASIC, "uninstallDefaults", "()V")]);
             c.extend([
                 LocalGet(temp),
                 cast(id),
@@ -286,6 +298,27 @@ pub(super) fn scroll<R: Read + Seek>(
             ),
         ]);
         if !add {
+            for key in ["cellWidth", "cellHeight"] {
+                c.extend([
+                    LocalGet(0),
+                    cast(class),
+                    I32Const(-1),
+                    store(class, slot(l, class, m, jl::BASIC, key, "I")?),
+                ]);
+            }
+            c.push(LocalGet(1));
+            field(class, pane, 0, &mut c);
+            c.extend([
+                call!(CONTAINER, "remove", "(Ljava/awt/Component;)V"),
+                LocalGet(0),
+                cast(class),
+                RefNull(NULL_REF),
+                store(class, pane),
+                LocalGet(0),
+                cast(class),
+                RefNull(NULL_REF),
+                store(class, slot(l, class, m, jl::BASIC, "cellHeights", "[I")?),
+            ]);
             c.extend([
                 LocalGet(0),
                 cast(class),
@@ -293,6 +326,18 @@ pub(super) fn scroll<R: Read + Seek>(
                 store(class, list_slot),
             ]);
         }
+
+        c.push(End);
+        return Ok(Body::new(locals, c));
+    }
+    if matches!(name, "installDefaults" | "uninstallDefaults") {
+        field(
+            class,
+            read_slot(l, class, m, jl::BASIC, "list", jl::LTYPE)?,
+            0,
+            &mut c,
+        );
+        c.push(LocalSet(1));
         let id = l.allocate(class, jl::RESOURCE)?;
         let init = l
             .construct(class, &method(jl::RESOURCE, "<init>", "()V"), id, id)?
@@ -303,7 +348,7 @@ pub(super) fn scroll<R: Read + Seek>(
             LocalTee(temp),
             RefTestNonNull(HeapType::Concrete(id)),
         ]);
-        if name == "installUI" {
+        if name == "installDefaults" {
             c.extend([
                 LocalGet(temp),
                 RefIsNull,
@@ -322,7 +367,7 @@ pub(super) fn scroll<R: Read + Seek>(
             call!(WIDGET, "setCellRenderer", &format!("({RENDERER_TYPE})V")),
             End,
         ]);
-        if name == "installUI" {
+        if name == "installDefaults" {
             c.extend([
                 LocalGet(1),
                 I32Const(1),
@@ -372,6 +417,12 @@ pub(super) fn scroll<R: Read + Seek>(
         "getScrollableTracksViewportHeight" => 10,
         _ => bail!("unknown list geometry {name}"),
     };
+    if ui {
+        c.extend([
+            LocalGet(0),
+            call!(jl::BASIC, "maybeUpdateLayoutState", "()V"),
+        ]);
+    }
     let ints = l.classes.load("[I")?;
     macro_rules! num{($i:expr,$($v:expr),+)=>{c.extend([LocalGet(data),cast(ints),I32Const($i),$($v,)+ArraySet(ints)])};}
     macro_rules! fields {
@@ -409,6 +460,25 @@ pub(super) fn scroll<R: Read + Seek>(
     .enumerate()
     {
         num!(i as i32 + 2, LocalGet(list), call!(WIDGET, k, "()I"));
+    }
+    if ui {
+        for (index, key) in [(4, "cellWidth"), (5, "cellHeight")] {
+            c.extend([LocalGet(data), cast(ints), I32Const(index)]);
+            field(
+                class,
+                read_slot(l, class, m, jl::BASIC, key, "I")?,
+                0,
+                &mut c,
+            );
+            c.push(ArraySet(ints));
+        }
+        field(
+            class,
+            read_slot(l, class, m, jl::BASIC, "cellHeights", "[I")?,
+            0,
+            &mut c,
+        );
+        c.push(LocalSet(renderer));
     }
     num!(
         8,

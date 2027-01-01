@@ -3,6 +3,7 @@ use super::*;
 pub mod events;
 pub mod layout;
 pub mod messages;
+pub mod synth;
 pub const LINE: &str = "(Ljava/awt/Container;[CII)V";
 pub const BURST: &str = "(Ljava/awt/Container;Ljava/lang/String;I)V";
 use crate::windows::{MessageType, OptionType};
@@ -145,10 +146,12 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
             laf::declare(f, name);
             f.declare_method(a | STATIC, "createUI", laf::GET_UI);
             if name == SYNTH {
+                synth::declare(f);
                 return;
             }
+            f.declare_method(PROTECTED | NATIVE, "addMessageComponents", synth::APPEND);
             f.declare_method(PROTECTED | NATIVE, "burstStringInto", BURST);
-            f.declare_method(NATIVE, "appendText", BURST);
+            f.declare_method(PROTECTED | FINAL | NATIVE, "appendText", BURST);
             f.declare_method(NATIVE, "appendLine", LINE);
             number(f, "MinimumWidth", 262);
             number(f, "MinimumHeight", 90);

@@ -8,9 +8,10 @@ use unjw_swing::api::{
         ABSTRACT_BUTTON, CHECK, CHECK_ITEM, COMPONENT, LABEL, MENU_ITEM, POPUP_MENU, PUSH, RADIO,
         RADIO_ITEM, SWITCH, TIP,
     },
+    frame,
     icon::CONTEXT,
     menu::SUBMENU,
-    range_controls::SCROLL,
+    range_controls::{BAR as PROGRESS, BOUNDED, READ_RANGE, SCROLL, SLIDER},
     renderer::PANE,
     resources::{COMPOUND_BORDER, TITLED},
     root::MENU as BAR,
@@ -26,6 +27,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let mut c = vec![];
     let mut locals = vec![];
     nonnull(0, l, &mut c);
+    if m.class == text_ops::NOTIFY {
+        return super::text_access::notify(l, class, m, c);
+    }
     if matches!(m.class.as_str(), LABEL_KEY | BUTTON_KEY) {
         return key_binding(l, class, m, c);
     }
@@ -38,6 +42,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         .context("accessible component")?;
     let name = m.name.as_str();
     let desc = m.descriptor.as_str();
+    if m.class == unjw_swing::api::spinner_editor::ACCESS && name != "getAccessibleRole" {
+        return super::spinner_editor::accessible(l, class, m, c);
+    }
     if matches!(owner, SUBMENU | BAR)
         && (name.contains("AccessibleSelection")
             || name == "isAccessibleChildSelected"
@@ -127,7 +134,15 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 l,
                 class,
                 m,
-                if owner == PANE { PANE } else { COMPONENT },
+                if matches!(
+                    owner,
+                    PANE | unjw_swing::api::chooser_extras::FILE
+                        | unjw_swing::api::chooser_extras::COLOR
+                ) {
+                    owner
+                } else {
+                    COMPONENT
+                },
                 "accessibleContext",
                 CONTEXT,
             )?;
@@ -178,6 +193,53 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             };
             if let Some(init) = l.construct(class, &method(base, "<init>", desc), parent, class)? {
                 c.extend([LocalGet(0), LocalGet(1), Call(init)]);
+            }
+            if owner == SLIDER {
+                c.extend([
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(1),
+                    invoke!(SLIDER, "getModel", READ_RANGE),
+                    Call(
+                        l.virtual_call(class, &method(BOUNDED, "getValue", "()I"), true)?
+                            .0,
+                    ),
+                    store(class, slot(l, class, m, context, "oldModelValue", "I")?),
+                    LocalGet(1),
+                    LocalGet(0),
+                    invoke!(
+                        SLIDER,
+                        "addChangeListener",
+                        "(Ljavax/swing/event/ChangeListener;)V"
+                    ),
+                ]);
+            }
+            if owner == text::TEXT_COMPONENT {
+                locals.push(PAYLOAD);
+                c.extend([
+                    LocalGet(1),
+                    invoke!(text::TEXT_COMPONENT, "getDocument", text::GET_DOC),
+                    LocalTee(2),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(0),
+                    LocalGet(2),
+                    invoke!(ACCESS_TEXT, "trackDocument", text::SET_DOC),
+                    End,
+                    LocalGet(1),
+                    LocalGet(0),
+                    invoke!(
+                        text::TEXT_COMPONENT,
+                        "addCaretListener",
+                        "(Ljavax/swing/event/CaretListener;)V"
+                    ),
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(0),
+                    invoke!(ACCESS_TEXT, "getCaretPosition", "()I"),
+                    store(class, slot(l, class, m, ACCESS_TEXT, "caretPos", "I")?),
+                ]);
             }
             if owner == scroll::PANE {
                 locals.push(PAYLOAD);
@@ -670,6 +732,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
             ));
         }
+        "getAccessibleStateSet" if owner == BAR => c.extend([
+            LocalGet(0),
+            Call(l.special_call(class, &method(base, name, desc), false)?.0),
+        ]),
         "getAccessibleStateSet" if owner == combo::BOX => {
             locals.push(PAYLOAD);
             c.extend([
@@ -731,8 +797,155 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 c.push(Drop);
             }
         }
+        "getCurrentAccessibleValue"
+        | "setCurrentAccessibleValue"
+        | "getMinimumAccessibleValue"
+        | "getMaximumAccessibleValue"
+            if matches!(owner, frame::FRAME | frame::desktop::ICON) =>
+        {
+            let set = name.starts_with("set");
+            if set {
+                c.extend([LocalGet(1), RefIsNull, If(EMPTY), I32Const(0), Return, End]);
+            }
+            if owner == frame::FRAME {
+                if set {
+                    component!();
+                    c.extend([
+                        LocalGet(1),
+                        invoke!("java/lang/Number", "intValue", "()I"),
+                        invoke!(owner, "setLayer", "(I)V"),
+                        I32Const(1),
+                    ]);
+                } else {
+                    match name {
+                        "getMinimumAccessibleValue" => c.push(I32Const(i32::MIN)),
+                        "getMaximumAccessibleValue" => c.push(I32Const(i32::MAX)),
+                        _ => {
+                            component!();
+                            c.push(invoke!(owner, "getLayer", "()I"));
+                        }
+                    }
+                    c.push(Call(l.call(
+                        class,
+                        &method("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+                        false,
+                    )?));
+                }
+            } else {
+                const VALUE: &str = "javax/accessibility/AccessibleValue";
+                let v = if set { 2 } else { 1 };
+                locals.push(PAYLOAD);
+                component!();
+                c.extend([
+                    invoke!(owner, "getInternalFrame", frame::desktop::GET),
+                    invoke!(
+                        frame::FRAME,
+                        "getAccessibleContext",
+                        "()Ljavax/accessibility/AccessibleContext;"
+                    ),
+                ]);
+                if name.contains("Current") {
+                    c.push(invoke!(
+                        CTX,
+                        "getAccessibleValue",
+                        "()Ljavax/accessibility/AccessibleValue;"
+                    ));
+                }
+                c.push(LocalTee(v));
+                let value = l.classes.load(VALUE)?;
+                l.type_test(value, &mut c);
+                c.extend([If(EMPTY), LocalGet(v)]);
+                if set {
+                    c.push(LocalGet(1));
+                }
+                c.extend([
+                    Call(l.virtual_call(class, &method(VALUE, name, desc), true)?.0),
+                    Return,
+                    End,
+                    if set { I32Const(0) } else { RefNull(NULL_REF) },
+                ]);
+            }
+        }
         "getAccessibleAction" | "getAccessibleValue" => c.push(LocalGet(0)),
-        "getAccessibleActionCount" => c.push(I32Const(1)),
+        "stateChanged" if owner == SLIDER => {
+            nonnull(1, l, &mut c);
+            locals.push(ValType::I32);
+            component!();
+            let index = slot(l, class, m, context, "oldModelValue", "I")?;
+            let boxed = Call(l.call(
+                class,
+                &method("java/lang/Integer", "valueOf", "(I)Ljava/lang/Integer;"),
+                false,
+            )?);
+            c.extend([
+                invoke!(SLIDER, "getModel", READ_RANGE),
+                Call(
+                    l.virtual_call(class, &method(BOUNDED, "getValue", "()I"), true)?
+                        .0,
+                ),
+                LocalSet(2),
+                LocalGet(0),
+                Call(
+                    l.string_literal(&"AccessibleValue".encode_utf16().collect::<Vec<_>>())
+                        .1,
+                ),
+            ]);
+            field(class, index, 0, &mut c);
+            c.extend([
+                boxed.clone(),
+                LocalGet(2),
+                boxed,
+                invoke!(CTX, "firePropertyChange", unjw_swing::api::action::FIRE),
+                LocalGet(0),
+                cast(class),
+                LocalGet(2),
+                store(class, index),
+            ]);
+        }
+        "getAccessibleActionCount" => c.push(I32Const(if owner == SLIDER { 2 } else { 1 })),
+        "getAccessibleActionDescription" if owner == SLIDER => {
+            for (i, text) in ["increment", "decrement"].into_iter().enumerate() {
+                c.extend([
+                    LocalGet(1),
+                    I32Const(i as i32),
+                    I32Eq,
+                    If(EMPTY),
+                    Call(l.string_literal(&text.encode_utf16().collect::<Vec<_>>()).1),
+                    Return,
+                    End,
+                ]);
+            }
+            c.push(RefNull(NULL_REF));
+        }
+        "doAccessibleAction" if owner == SLIDER => {
+            c.extend([
+                LocalGet(1),
+                I32Const(1),
+                I32GtU,
+                If(EMPTY),
+                I32Const(0),
+                Return,
+                End,
+            ]);
+            component!();
+            field(
+                class,
+                read_slot(l, class, m, context, "oldModelValue", "I")?,
+                0,
+                &mut c,
+            );
+            c.extend([
+                LocalGet(1),
+                If(BlockType::Result(ValType::I32)),
+                I32Const(-1),
+                Else,
+                I32Const(1),
+                End,
+                I32Add,
+                invoke!(SLIDER, "setValue", "(I)V"),
+                I32Const(1),
+            ]);
+        }
         "getAccessibleActionDescription" => {
             c.extend([
                 LocalGet(1),
@@ -920,7 +1133,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
             }
         }
-        "getAccessibleStateSet" if matches!(owner, SCROLL | SPLIT) => {
+        "getAccessibleStateSet" if matches!(owner, SCROLL | SPLIT | PROGRESS | SLIDER) => {
             locals.push(PAYLOAD);
             c.extend([
                 LocalGet(0),
@@ -936,12 +1149,19 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     continue;
                 }
                 component!();
-                c.push(invoke!(
-                    owner,
-                    k,
-                    if state == "BUSY" { "()Z" } else { "()I" }
-                ));
-                if (state == "HORIZONTAL" && owner == SCROLL)
+                if state == "BUSY" && owner == PROGRESS {
+                    c.extend([
+                        invoke!(owner, "getModel", READ_RANGE),
+                        Call(l.virtual_call(class, &method(BOUNDED, k, "()Z"), true)?.0),
+                    ]);
+                } else {
+                    c.push(invoke!(
+                        owner,
+                        k,
+                        if state == "BUSY" { "()Z" } else { "()I" }
+                    ));
+                }
+                if (state == "HORIZONTAL" && owner != SPLIT)
                     || (state == "VERTICAL" && owner == SPLIT)
                 {
                     c.push(I32Eqz);
@@ -960,7 +1180,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             }
             c.push(LocalGet(1));
         }
-        "setCurrentAccessibleValue" if matches!(owner, SCROLL | SPLIT) => {
+        "setCurrentAccessibleValue" if matches!(owner, SCROLL | SPLIT | PROGRESS | SLIDER) => {
             c.extend([LocalGet(1), RefIsNull, If(EMPTY), I32Const(0), Return, End]);
             component!();
             c.extend([
@@ -979,15 +1199,11 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ]);
         }
         "getMinimumAccessibleValue" | "getMaximumAccessibleValue" | "getCurrentAccessibleValue"
-            if matches!(owner, SCROLL | SPLIT) =>
+            if matches!(owner, SCROLL | SPLIT | PROGRESS | SLIDER) =>
         {
             component!();
             if owner == SPLIT && name != "getCurrentAccessibleValue" {
-                c.push(invoke!(
-                    SPLIT,
-                    "getUI",
-                    unjw_swing::api::split::READ_UI
-                ));
+                c.push(invoke!(SPLIT, "getUI", unjw_swing::api::split::READ_UI));
                 component!();
                 c.push(invoke!(
                     unjw_swing::api::split::UI,
@@ -1011,7 +1227,18 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ));
                 if name == "getMaximumAccessibleValue" {
                     component!();
-                    c.extend([invoke!(SCROLL, "getVisibleAmount", "()I"), I32Sub]);
+                    if owner == SCROLL {
+                        c.push(invoke!(SCROLL, "getVisibleAmount", "()I"));
+                    } else {
+                        c.extend([
+                            invoke!(owner, "getModel", READ_RANGE),
+                            Call(
+                                l.virtual_call(class, &method(BOUNDED, "getExtent", "()I"), true)?
+                                    .0,
+                            ),
+                        ]);
+                    }
+                    c.push(I32Sub);
                 }
             }
             c.push(Call(l.call(
@@ -1334,6 +1561,10 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
                 present!();
                 if name == "getAccessibleName" {
+                    if owner == frame::FRAME {
+                        component!();
+                        c.extend([invoke!(frame::FRAME, "getTitle", STRING_GET), Return]);
+                    }
                     if owner == ABSTRACT_BUTTON {
                         component!();
                         c.push(invoke!(ABSTRACT_BUTTON, "getText", STRING_GET));
@@ -1553,11 +1784,7 @@ fn handler<R: Read + Seek>(
         Call(
             l.virtual_call(
                 class,
-                &method(
-                    CTX,
-                    "firePropertyChange",
-                    unjw_swing::api::action::FIRE,
-                ),
+                &method(CTX, "firePropertyChange", unjw_swing::api::action::FIRE),
                 false,
             )?
             .0,

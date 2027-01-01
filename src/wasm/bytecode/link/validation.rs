@@ -14,6 +14,28 @@ pub(super) fn module<R>(
     tasks: &[Task],
     classes: &Classes<R>,
 ) -> Result<()> {
+    #[cfg(test)]
+    if std::env::var_os("UNJW_VALIDATE_ALL_BODIES").is_some() {
+        // For large binding audits, report each independent type error in
+        // one pass. Keep normal validation and its first-error diagnostic.
+        let mut parser = Parser::new(0);
+        parser.set_features(features);
+        let mut validator = Validator::new_with_features(features);
+        let mut allocations = wasmparser::FuncValidatorAllocations::default();
+        let mut failures = 0;
+        for payload in parser.parse_all(bytes) {
+            if let wasmparser::ValidPayload::Func(func, body) = validator.payload(&payload?)? {
+                let mut check = func.into_validator(allocations);
+                if let Err(error) = check.validate(&body) {
+                    let label = context(bytes, error.offset(), imports, targets, tasks, classes);
+                    eprintln!("{label}: {error}");
+                    failures += 1;
+                }
+                allocations = check.into_allocations();
+            }
+        }
+        anyhow::ensure!(failures == 0, "{failures} invalid function bodies");
+    }
     Validator::new_with_features(features)
         .validate_all(bytes)
         .map(drop)

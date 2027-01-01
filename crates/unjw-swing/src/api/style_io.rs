@@ -1,5 +1,6 @@
 //! StyleContext attribute persistence and the static attribute key registry.
 use super::*;
+pub const TABLE: &str = "Ljava/util/Hashtable;";
 pub const READ: &str = "(Ljava/io/ObjectInputStream;Ljavax/swing/text/MutableAttributeSet;)V";
 pub const WRITE: &str = "(Ljava/io/ObjectOutputStream;Ljavax/swing/text/AttributeSet;)V";
 pub const REGISTER: &str = "(Ljava/lang/Object;)V";
@@ -21,14 +22,18 @@ pub fn handles(n: &str, k: &str) -> bool {
                     | "writeAttributes"
                     | "toString"
                     | "writeAttributeObject"
-                    | "<clinit>"
+                    | "initializeStaticAttributes"
             ))
 }
 pub(super) fn extend(f: &mut Definition) {
     for k in ["freezeKeyMap", "thawKeyMap"] {
-        f.declare_field(STATIC | PRIVATE, k, style_context::MAP);
+        f.declare_field(STATIC | PRIVATE, k, TABLE);
     }
-    f.declare_method(STATIC | NATIVE, "<clinit>", "()V");
+    f.declare_method(
+        PRIVATE | STATIC | SYNCHRONIZED | NATIVE,
+        "initializeStaticAttributes",
+        "()V",
+    );
     f.declare_method(STATIC | PRIVATE | NATIVE, "writeAttributeObject", OBJECT);
     for &(k, d) in METHODS {
         f.declare_method(PUBLIC | STATIC | NATIVE, k, d);

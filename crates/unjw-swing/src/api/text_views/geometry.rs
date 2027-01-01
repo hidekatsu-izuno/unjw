@@ -1,5 +1,9 @@
 //! Insets and allocation hooks shared by CompositeView and BoxView.
 use super::*;
+pub const FLIP: &str = "(ILjavax/swing/text/Position$Bias;)Z";
+pub const EDGE: &str = "(Ljavax/swing/text/View;IIII)F";
+pub const CLOSEST: &str =
+    "(ILjavax/swing/text/Position$Bias;Ljava/awt/Shape;I[Ljavax/swing/text/Position$Bias;II)I";
 pub const INSIDE: &str = "(Ljava/awt/Shape;)Ljava/awt/Rectangle;";
 pub const AT: &str = "(ILjava/awt/Rectangle;)Ljavax/swing/text/View;";
 pub const CHILD: &str = "(ILjava/awt/Rectangle;)V";
@@ -14,7 +18,22 @@ pub const INSETS: [(&str, &str, &str); 4] = [
 ];
 pub(super) fn declare(f: &mut Definition, n: &str) {
     let p = PROTECTED | NATIVE;
+    f.declare_method(p, "flipEastAndWestAtEnds", FLIP);
     if n == COMPOSITE {
+        for (key, d) in [
+            ("modelToView", ONE_VIEW),
+            ("modelToView", highlighter::MODEL_VIEW),
+            ("viewToModel", v::TO_MODEL),
+            ("getNextVisualPositionFrom", v::VISUAL),
+        ] {
+            f.declare_method(PUBLIC | NATIVE, key, d);
+        }
+        for key in [
+            "getNextNorthSouthVisualPositionFrom",
+            "getNextEastWestVisualPositionFrom",
+        ] {
+            f.declare_method(p, key, v::VISUAL);
+        }
         for (field, key, _) in INSETS {
             f.declare_field(PRIVATE, field, "S");
             f.declare_method(p, key, "()S");
@@ -30,6 +49,7 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
         }
         f.declare_method(PUBLIC | NATIVE, "getChildAllocation", v::ALLOC);
     } else {
+        f.declare_method(p, "forwardUpdate", v::FORWARD);
         f.declare_field(PRIVATE, "validAxes", "I");
         f.declare_method(PUBLIC | NATIVE, "layoutChanged", "(I)V");
         for (k, d) in [

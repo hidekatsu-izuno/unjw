@@ -12,6 +12,9 @@ pub(super) fn bind<R: Read + Seek>(
 ) -> Result<Body> {
     let n = m.class.as_str();
     let k = m.name.as_str();
+    if n == ASYNC && k == "getNextVisualPositionFrom" {
+        return super::composite_navigation::bind(l, class, m, c);
+    }
     let mut locals = vec![];
     ops!(l, class, m, n, c);
     macro_rules! new {($owner:expr,$sig:expr,$idx:expr $(,$v:expr)*)=>{{

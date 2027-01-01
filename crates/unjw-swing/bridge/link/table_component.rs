@@ -93,6 +93,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
             ] {
                 c.extend([LocalGet(0), I32Const(v), call!(TABLE, k, d)]);
             }
+            super::properties::release(l, class, m, &mut c, TABLE, "setRowHeight", "(I)V")?;
             c.extend([
                 LocalGet(0),
                 RefNull(NULL_REF),

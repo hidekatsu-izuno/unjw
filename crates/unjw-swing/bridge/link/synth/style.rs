@@ -76,10 +76,10 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalGet(2),
                 call!(s::STYLE, "get", s::READ),
                 LocalTee(id),
-                RefTestNonNull(HeapType::Concrete(ty)),
-                If(EMPTY),
-                LocalGet(id),
             ]);
+            let tested = ty;
+            l.type_test(tested, &mut c);
+            c.extend([If(EMPTY), LocalGet(id)]);
             match k {
                 "getInt" => c.push(call!("java/lang/Number", "intValue", "()I")),
                 "getBoolean" => c.push(call!("java/lang/Boolean", "booleanValue", "()Z")),
@@ -141,7 +141,10 @@ pub(super) fn bind<R: Read + Seek>(
                     LocalGet(2),
                     RefIsNull,
                     LocalGet(2),
-                    RefTestNonNull(HeapType::Concrete(resource)),
+                ]);
+                let tested = resource;
+                l.type_test(tested, &mut c);
+                c.extend([
                     I32Or,
                     I32And,
                     If(EMPTY),
@@ -158,6 +161,58 @@ pub(super) fn bind<R: Read + Seek>(
             locals.extend([PAYLOAD, ValType::I32]);
             c.extend([LocalGet(2), call!(s::COLOR, "getID", "()I"), LocalSet(4)]);
             if n == s::STYLE {
+                use unjw_swing::api::text::TEXT_COMPONENT;
+                use unjw_swing::plaf::synth::SynthConstants;
+                c.extend([
+                    LocalGet(1),
+                    call!(s::CONTEXT, "getComponentState", "()I"),
+                    I32Const(SynthConstants::DISABLED as i32),
+                    I32And,
+                    If(EMPTY),
+                ]);
+                component!();
+                let editor = l.classes.load(TEXT_COMPONENT)?;
+                c.extend([RefTestNonNull(HeapType::Concrete(editor)), If(EMPTY)]);
+                component!();
+                c.extend([
+                    call!(TEXT_COMPONENT, "getDisabledTextColor", "()Ljava/awt/Color;"),
+                    LocalTee(3),
+                    RefIsNull,
+                    LocalGet(3),
+                ]);
+                l.type_test(resource, &mut c);
+                c.extend([I32Or, LocalSet(4), RefNull(NULL_REF), LocalSet(3), Else]);
+                component!();
+                c.push(RefTestNonNull(HeapType::Concrete(
+                    l.classes.load("javax/swing/JLabel")?,
+                )));
+                component!();
+                c.extend([
+                    RefTestNonNull(HeapType::Concrete(l.classes.load("javax/swing/JMenuItem")?)),
+                    I32Or,
+                    LocalGet(4),
+                    I32Const(0),
+                    I32Eq,
+                    LocalGet(4),
+                    I32Const(2),
+                    I32Eq,
+                    I32Or,
+                    I32And,
+                    LocalSet(4),
+                    End,
+                    LocalGet(4),
+                    If(EMPTY),
+                    LocalGet(0),
+                    LocalGet(1),
+                    LocalGet(2),
+                    call!(n, "getColorForState", s::GET_COLOR),
+                    Return,
+                    End,
+                    LocalGet(2),
+                    call!(s::COLOR, "getID", "()I"),
+                    LocalSet(4),
+                    End,
+                ]);
                 subregion!();
                 c.extend([I32Eqz, If(EMPTY)]);
             }
@@ -171,12 +226,10 @@ pub(super) fn bind<R: Read + Seek>(
                 c.extend([call!(AWT, key, "()Ljava/awt/Color;"), LocalSet(3), End]);
             }
             if n == s::STYLE {
+                c.extend([End, LocalGet(3), RefIsNull, LocalGet(3)]);
+                let tested = resource;
+                l.type_test(tested, &mut c);
                 c.extend([
-                    End,
-                    LocalGet(3),
-                    RefIsNull,
-                    LocalGet(3),
-                    RefTestNonNull(HeapType::Concrete(resource)),
                     I32Or,
                     If(EMPTY),
                     LocalGet(0),
@@ -221,7 +274,10 @@ pub(super) fn bind<R: Read + Seek>(
                 c.extend([
                     LocalGet(2),
                     call!(COMPONENT, "getBorder", "()Ljavax/swing/border/Border;"),
-                    RefTestNonNull(HeapType::Concrete(resource)),
+                ]);
+                let tested = resource;
+                l.type_test(tested, &mut c);
+                c.extend([
                     If(EMPTY),
                     LocalGet(2),
                     RefNull(NULL_REF),
@@ -240,13 +296,10 @@ pub(super) fn bind<R: Read + Seek>(
                         LocalTee(3),
                         RefIsNull,
                         LocalGet(3),
-                        RefTestNonNull(HeapType::Concrete(resource)),
-                        I32Or,
-                        If(EMPTY),
-                        LocalGet(2),
-                        LocalGet(0),
-                        LocalGet(1),
                     ]);
+                    let tested = resource;
+                    l.type_test(tested, &mut c);
+                    c.extend([I32Or, If(EMPTY), LocalGet(2), LocalGet(0), LocalGet(1)]);
                     if let Some(name) = color {
                         constant!(name);
                         c.push(call!(n, "getColorForState", s::GET_COLOR));

@@ -82,6 +82,14 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
     f.declare_method(a, "<init>", "()V");
     f.declare_method(a | STATIC, "createUI", laf::GET_UI);
     f.declare_method(PROTECTED | NATIVE, "getPropertyPrefix", flow::STRING);
+    if matches!(n, AREA | PASSWORD) {
+        f.declare_method(PROTECTED | NATIVE, "installDefaults", "()V");
+    }
+    if n == AREA {
+        for k in ["getMinimumSize", "getPreferredSize"] {
+            f.declare_method(a, k, "(Ljavax/swing/JComponent;)Ljava/awt/Dimension;");
+        }
+    }
     if matches!(n, FIELD | AREA | PASSWORD) {
         f.declare_method(a, "create", CREATE);
     }
@@ -93,7 +101,12 @@ pub(super) fn declare(f: &mut Definition, n: &str) {
             "(Ljavax/swing/JComponent;)Ljava/awt/Component$BaselineResizeBehavior;",
         );
     }
+    if matches!(n, EDITOR | RICH) {
+        f.declare_method(a, "installUI", "(Ljavax/swing/JComponent;)V");
+        f.declare_method(PROTECTED | NATIVE, "propertyChange", updates::PROPERTY);
+    }
     if n == EDITOR {
+        f.declare_method(a, "uninstallUI", "(Ljavax/swing/JComponent;)V");
         f.declare_method(a, "getEditorKit", flow::KIT);
     }
 }
@@ -101,6 +114,23 @@ pub const DRAW: &str = "(Ljava/awt/Graphics;Ljavax/swing/JComponent;)V";
 pub const GRAPHICS: &str = "(Ljava/awt/Graphics;)V";
 pub fn extend_basic(f: &mut Definition) {
     f.declare_field(PRIVATE, "painted", "Z");
+    for (k, d) in [
+        (
+            "getToolTipText",
+            "(Ljavax/swing/text/JTextComponent;Ljava/awt/Point;)Ljava/lang/String;",
+        ),
+        (
+            "modelToView2D",
+            "(Ljavax/swing/text/JTextComponent;ILjavax/swing/text/Position$Bias;)Ljava/awt/geom/Rectangle2D;",
+        ),
+        (
+            "viewToModel2D",
+            "(Ljavax/swing/text/JTextComponent;Ljava/awt/geom/Point2D;[Ljavax/swing/text/Position$Bias;)I",
+        ),
+    ] {
+        f.declare_method(PUBLIC | NATIVE, k, d);
+    }
+
     for &(k, d) in laf::delegate_methods(laf::TEXT_DELEGATE).unwrap() {
         if !matches!(k, "getEditorKit" | "getRootView") {
             f.declare_method(PUBLIC | NATIVE, k, d);

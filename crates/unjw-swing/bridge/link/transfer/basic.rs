@@ -1,6 +1,7 @@
 //! The shared UI handlers copy selected table cells and list items. BasicTransferable
 //! exposes fresh flavor arrays and creates a new reader for each request.
 use super::*;
+mod drag;
 use unjw_swing::{
     api::{
         jlist::WIDGET,
@@ -18,6 +19,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     let mut c = vec![];
     let mut locals = vec![];
     let owner = m.class.as_str();
+    if unjw_swing::api::transfer::basic::drag::binding(owner) {
+        return drag::bind(l, class, m);
+    }
     let key = m.name.as_str();
     if !matches!(key, "install" | "formats" | "flavorId") {
         nonnull(0, l, &mut c);

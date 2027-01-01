@@ -1,5 +1,6 @@
 //! Table header declarations and the methods on JTable which own its header.
 use super::*;
+pub mod mouse;
 pub mod paint;
 pub const HEADER: &str = "javax/swing/table/JTableHeader";
 pub const UI: &str = "javax/swing/plaf/TableHeaderUI";
@@ -32,7 +33,7 @@ pub const PROPERTIES: [(&str, &str, &str); 8] = [
     ("DefaultRenderer", "defaultRenderer", RENDERER_TYPE),
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(name, HEADER | HEADER_RENDERER) || paint::binding(name)
+    matches!(name, HEADER | HEADER_RENDERER) || paint::binding(name) || mouse::binding(name)
 }
 const TABLE_METHODS: [(&str, &str, u16); 6] = [
     ("getTableHeader", GET_HEADER, PUBLIC),
@@ -67,12 +68,19 @@ pub(super) fn table(f: &mut Definition) {
     }
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
+    if mouse::binding(name) {
+        return mouse::extend(f, name);
+    }
+    if matches!(name, BASIC | SYNTH) {
+        mouse::extend(f, name);
+    }
     if paint::binding(name) {
         return paint::declare(f, name);
     }
     let a = PUBLIC | NATIVE;
     f.declare_method(a, "<init>", "()V");
     if name == HEADER_RENDERER {
+        paint::arrow::declare(f, name);
         f.declare_field(PRIVATE, "horizontalTextPositionSet", "Z");
         f.declare_method(a, "getTableCellRendererComponent", views::RENDER);
         f.declare_method(a, "setHorizontalTextPosition", "(I)V");
@@ -81,6 +89,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         f.interfaces.push("javax/swing/plaf/UIResource".into());
         return;
     }
+    f.declare_method(PROTECTED | NATIVE, "paramString", "()Ljava/lang/String;");
     f.declare_method(a, "getPreferredSize", "()Ljava/awt/Dimension;");
     f.super_class = Some(component::COMPONENT.into());
     f.interfaces

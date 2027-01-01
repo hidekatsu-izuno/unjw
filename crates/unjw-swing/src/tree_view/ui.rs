@@ -1,5 +1,6 @@
 //! Rows are clipped vertically as the disclosure icon can extend left of a cell.
 pub mod keys;
+pub mod legs;
 pub mod mouse;
 pub mod repost;
 pub mod search;

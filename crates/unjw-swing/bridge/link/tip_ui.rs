@@ -114,7 +114,21 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ]);
                 tip!(if add { LocalGet(1) } else { RefNull(NULL_REF) });
             } else {
-                for suffix in ["Defaults", "Listeners"] {
+                for suffix in ["Defaults", "Components", "Listeners"] {
+                    if suffix == "Components" {
+                        c.push(LocalGet(1));
+                        if add {
+                            c.extend([LocalGet(1), call!(TIP, "getTipText", TEXT)]);
+                        } else {
+                            c.push(lit!(""));
+                        }
+                        c.push(stat!(
+                            unjw_swing::api::basic_html::HTML,
+                            "updateRenderer",
+                            "(Ljavax/swing/JComponent;Ljava/lang/String;)V"
+                        ));
+                        continue;
+                    }
                     let prefix = if add { "install" } else { "uninstall" };
                     c.extend([
                         LocalGet(0),
@@ -144,6 +158,40 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
         }
         "propertyChange" => {
             let evt = "java/beans/PropertyChangeEvent";
+            locals.extend([PAYLOAD; 2]);
+            c.extend([
+                LocalGet(1),
+                call!(evt, "getPropertyName", TEXT),
+                LocalSet(2),
+            ]);
+            for (i, prop) in ["tiptext", "foreground", "font", "graphicsConfiguration"]
+                .into_iter()
+                .enumerate()
+            {
+                c.extend([
+                    lit!(prop),
+                    LocalGet(2),
+                    call!(STR, "equals", "(Ljava/lang/Object;)Z"),
+                ]);
+                if i != 0 {
+                    c.push(I32Or);
+                }
+            }
+            c.extend([
+                If(EMPTY),
+                LocalGet(1),
+                call!(evt, "getSource", "()Ljava/lang/Object;"),
+                LocalTee(3),
+                LocalGet(3),
+                call!(TIP, "getTipText", TEXT),
+                stat!(
+                    unjw_swing::api::basic_html::HTML,
+                    "updateRenderer",
+                    "(Ljavax/swing/JComponent;Ljava/lang/String;)V"
+                ),
+                Return,
+                End,
+            ]);
             c.extend([
                 lit!("component"),
                 LocalGet(1),
@@ -268,7 +316,18 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 ),
                 LocalSet(5),
             ]);
-            let pad = if owner == SYNTH { 0 } else { 3 };
+            let pad = 3;
+            locals.push(PAYLOAD);
+            c.extend([
+                LocalGet(widget),
+                lit!("html"),
+                call!(
+                    COMPONENT,
+                    "getClientProperty",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;"
+                ),
+                LocalSet(7),
+            ]);
             if paint {
                 c.extend([
                     LocalGet(4),
@@ -284,6 +343,44 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(2),
                     call!(AWT, "getFont", FONT),
                     call!(G, "setFont", "(Ljava/awt/Font;)V"),
+                    LocalGet(7),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                ]);
+                let rect = "java/awt/Rectangle";
+                let id = l.allocate(class, rect)?;
+                let ctor = l
+                    .construct(class, &method(rect, "<init>", "(IIII)V"), id, id)?
+                    .context("tooltip html bounds")?;
+                c.extend([l.new_object(id), LocalTee(6)]);
+                inset!(3, "left");
+                c.extend([I32Const(pad), I32Add]);
+                inset!(3, "top");
+                for (a, b, op) in [
+                    ("left", "right", "getWidth"),
+                    ("top", "bottom", "getHeight"),
+                ] {
+                    c.extend([LocalGet(widget), call!(AWT, op, "()I")]);
+                    inset!(3, a);
+                    inset!(3, b);
+                    c.extend([I32Add, I32Sub]);
+                    if a == "left" {
+                        c.extend([I32Const(2 * pad), I32Sub]);
+                    }
+                }
+                c.extend([
+                    Call(ctor),
+                    LocalGet(7),
+                    LocalGet(1),
+                    LocalGet(6),
+                    call!(
+                        unjw_swing::api::highlighter::VIEW,
+                        "paint",
+                        unjw_swing::api::text_views::PAINT
+                    ),
+                    Return,
+                    End,
                     LocalGet(1),
                     LocalGet(4),
                 ]);
@@ -313,6 +410,9 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         If(BlockType::Result(ValType::I32)),
                         I32Const(0),
                         Else,
+                        LocalGet(7),
+                        RefIsNull,
+                        If(BlockType::Result(ValType::I32)),
                         LocalGet(5),
                     ]);
                     if first == "left" {
@@ -325,7 +425,21 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     } else {
                         c.push(call!(METRICS, "getHeight", "()I"));
                     }
-                    c.extend([End, I32Add]);
+                    c.extend([
+                        Else,
+                        LocalGet(7),
+                        I32Const(if first == "left" { 0 } else { 1 }),
+                        call!(
+                            unjw_swing::api::highlighter::VIEW,
+                            "getPreferredSpan",
+                            "(I)F"
+                        ),
+                        I32TruncSatF32S,
+                    ]);
+                    if first == "left" {
+                        c.extend([I32Const(2 * pad), I32Add]);
+                    }
+                    c.extend([End, End, I32Add]);
                 }
                 c.extend([Call(init), LocalGet(6)]);
             }

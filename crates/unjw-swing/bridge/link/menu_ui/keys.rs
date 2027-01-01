@@ -166,25 +166,30 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalGet(3),
                 call!(STROKE, "getModifiers", "()I"),
                 LocalTee(5),
-                I32Const(512),
+                I32Const(512 | 8192),
                 I32And,
                 If(E),
-                LocalGet(2),
-                LocalGet(3),
-                call!(STROKE, "getKeyCode", "()I"),
-                LocalGet(5),
-                I32Const(8224),
-                I32Xor,
-                LocalGet(3),
-                call!(STROKE, "isOnKeyRelease", "()Z"),
-                stat!(STROKE, "getKeyStroke", KEY),
-                lit!("doClick"),
-                call!(INPUT, "put", PUT),
-                End,
-                End,
-                LocalGet(4),
-                If(E),
             ]);
+            // Either Alt key may report the AltGraph modifier. Bind both
+            // normalized strokes while retaining any other modifiers.
+            for mask in [512, 512 | 8192] {
+                c.extend([
+                    LocalGet(2),
+                    LocalGet(3),
+                    call!(STROKE, "getKeyCode", "()I"),
+                    LocalGet(5),
+                    I32Const(!(8192 | 32)),
+                    I32And,
+                    I32Const(mask),
+                    I32Or,
+                    LocalGet(3),
+                    call!(STROKE, "isOnKeyRelease", "()Z"),
+                    stat!(STROKE, "getKeyStroke", KEY),
+                    lit!("doClick"),
+                    call!(INPUT, "put", PUT),
+                ]);
+            }
+            c.extend([End, End, LocalGet(4), If(E)]);
             for mask in [8, 40] {
                 c.extend([
                     LocalGet(2),
@@ -266,8 +271,7 @@ pub(super) fn bind<R: Read + Seek>(
             c.extend([
                 call!(MENUS, "clearSelectedPath", "()V"),
                 LocalGet(3),
-                I32Const(0),
-                call!(B, "doClick", "(I)V"),
+                call!(B, "doClick", "()V"),
                 Return,
                 End,
                 LocalGet(2),

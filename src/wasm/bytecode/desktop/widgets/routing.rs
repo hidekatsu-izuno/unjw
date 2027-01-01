@@ -105,6 +105,7 @@ impl Op {
             return menu_process(kind, l, c);
         }
         if matches!(self, Self::MenuDispatch) {
+            event_queue::record(class, l, c)?;
             return menu_dispatch(l, c);
         }
         let owner = l.classes.load_builtin(COMPONENT);

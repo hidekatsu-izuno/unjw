@@ -1,7 +1,13 @@
 //! The VM keeps the tree's object references and dispatches TreeNode methods,
 //! including methods implemented by application subclasses.
 use super::*;
+mod navigation;
 pub(super) use unjw_swing::api::tree::*;
+use unjw_swing::api::{
+    component_events::{LISTENER_TYPE, LISTENERS},
+    events::REGISTRY,
+    path::{TREE_EVENT, TREE_LISTENER},
+};
 const VECTOR: &str = "java/util/Vector";
 const EMPTY: BlockType = BlockType::Empty;
 type Op = W<'static>;
@@ -11,6 +17,9 @@ pub(super) fn bind<R: Read + Seek>(
     m: &MethodRef,
     mut c: Vec<Op>,
 ) -> Result<Body> {
+    if unjw_swing::api::tree::navigation::handles(&m.class, &m.name) {
+        return navigation::bind(l, class, m, c);
+    }
     let key = m.name.as_str();
     let mut locals = vec![];
     let next = l.signature(&m.descriptor)?.params.len() as u32 + 1;
@@ -39,10 +48,47 @@ pub(super) fn bind<R: Read + Seek>(
         let asks = slot(l, class, m, TREE, "asksAllowsChildren", "Z")?;
         match key {
             "<init>" => {
+                let registry = l.allocate(class, REGISTRY)?;
+                let init = l
+                    .construct(
+                        class,
+                        &method(REGISTRY, "<init>", "()V"),
+                        registry,
+                        registry,
+                    )?
+                    .context("tree model listeners")?;
+                locals.push(PAYLOAD);
+                c.extend([l.new_object(registry), LocalTee(next), Call(init)]);
+                c.extend(assign(
+                    slot(l, class, m, TREE, "listenerList", LISTENER_TYPE)?,
+                    LocalGet(next),
+                ));
                 c.extend(assign(root, LocalGet(1)));
                 if next == 3 {
                     c.extend(assign(asks, LocalGet(2)));
                 }
+            }
+            "getListeners" => {
+                field(
+                    class,
+                    read_slot(l, class, m, TREE, "listenerList", LISTENER_TYPE)?,
+                    0,
+                    &mut c,
+                );
+                c.extend([LocalGet(1), invoke!(REGISTRY, key, LISTENERS)]);
+            }
+            "getTreeModelListeners" | "addTreeModelListener" | "removeTreeModelListener" => {
+                return super::event_dispatch::bind(
+                    l,
+                    class,
+                    m,
+                    c,
+                    TREE,
+                    TREE_LISTENER,
+                    TREE_EVENT,
+                    false,
+                    None,
+                );
             }
             "getRoot" => field(class, root, 0, &mut c),
             "asksAllowsChildren" => field(class, asks, 0, &mut c),

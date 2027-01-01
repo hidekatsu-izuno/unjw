@@ -170,6 +170,9 @@ impl BasicLookAndFeel {
                 );
             }
         }
+        d.put("Tree.hash", Some(Value::Color(0xff808080)));
+        d.put("Tree.paintLines", Some(Value::Boolean(true)));
+        d.put("Tree.lineTypeDashed", Some(Value::Boolean(false)));
         for (key, n) in [
             ("ScrollBar.width", 16),
             ("SplitPane.dividerSize", 7),

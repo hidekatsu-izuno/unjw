@@ -1,3 +1,4 @@
+mod raster_output;
 use super::*;
 use crate::{
     Rectangle,

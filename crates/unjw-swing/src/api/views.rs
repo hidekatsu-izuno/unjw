@@ -1,4 +1,6 @@
 use super::*;
+pub mod printing;
+pub mod renderer;
 pub const ARRAY_MODEL: &str = "javax/swing/JTable$1";
 pub const ARRAY_CTOR: &str = "([[Ljava/lang/Object;[Ljava/lang/Object;)V";
 pub const TABLE: &str = "javax/swing/JTable";
@@ -22,11 +24,23 @@ pub const SET_RENDERER: &str = "(Ljava/lang/Class;Ljavax/swing/table/TableCellRe
 pub fn binding(name: &str) -> bool {
     matches!(
         name,
-        TABLE | TREE | DEFAULT_RENDERER | RESOURCE | ARRAY_MODEL
+        TABLE
+            | TREE
+            | DEFAULT_RENDERER
+            | RESOURCE
+            | ARRAY_MODEL
+            | renderer::COLUMN_HEADER
+            | printing::PRINTABLE
     )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
+    if name == printing::PRINTABLE {
+        return printing::declare(f, name);
+    }
+    if name == renderer::COLUMN_HEADER {
+        return renderer::declare(f, name);
+    }
     if name == ARRAY_MODEL {
         f.access = FINAL;
         f.super_class = Some(table::TABLE_BASE.into());
@@ -52,8 +66,10 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         return;
     }
     if name == DEFAULT_RENDERER {
+        renderer::declare(f, name);
         f.super_class = Some(component::LABEL.into());
-        f.interfaces.push(column::RENDERER.into());
+        f.interfaces
+            .extend([column::RENDERER.into(), "java/io/Serializable".into()]);
         for name in ["Foreground", "Background"] {
             f.declare_field(PRIVATE, &format!("unselected{name}"), "Ljava/awt/Color;");
             f.declare_method(a, &format!("set{name}"), "(Ljava/awt/Color;)V");
@@ -87,6 +103,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
             f.declare_method(a, k, d);
         }
     } else {
+        f.declare_method(PROTECTED | NATIVE, "processKeyBinding", keyboard::BINDING);
+        f.declare_method(PROTECTED | NATIVE, "paramString", "()Ljava/lang/String;");
+        printing::declare(f, name);
         table_methods(f);
         f.declare_method(PRIVATE | STATIC | NATIVE, "newColumn", NEW_COLUMN);
         f.declare_field(PROTECTED, "dataModel", MODEL);

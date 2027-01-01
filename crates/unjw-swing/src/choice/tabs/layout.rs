@@ -1,6 +1,8 @@
 //! Tab runs are ordered from the content edge outwards. Metal deliberately
 //! leaves the selected run in place and does not stretch the outer run.
 use crate::{Rectangle, border::Insets, choice::Placement, panes::Dimension};
+mod measured;
+pub use measured::Measurements;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TabMeasure {
@@ -65,6 +67,23 @@ fn wrap(sizes: &[i32], limit: i32, scroll: bool) -> Vec<std::ops::Range<usize>> 
 
 impl TabLayout {
     pub fn calculate(&self, tabs: &[TabMeasure], minimum: bool) -> TabBounds {
+        self.calculate_with_runs(tabs, minimum).0
+    }
+    /// Preserve the run order for UI subclasses that inspect tabRuns.
+    pub fn calculate_with_runs(
+        &self,
+        tabs: &[TabMeasure],
+        minimum: bool,
+    ) -> (TabBounds, Vec<i32>, Dimension) {
+        self.calculate_measured(tabs, minimum, None)
+    }
+    pub fn calculate_measured(
+        &self,
+        tabs: &[TabMeasure],
+        minimum: bool,
+        measurements: Option<&Measurements>,
+    ) -> (TabBounds, Vec<i32>, Dimension) {
+        let measured = measurements.filter(|m| m.spans.len() == tabs.len());
         use Placement::*;
         let horizontal = matches!(self.placement, Top | Bottom);
         let [t, l, b, r] = if self.metal {
@@ -80,6 +99,10 @@ impl TabLayout {
             Left => [l, t, r, b],
             Right => [l, b, r, t],
         };
+        let [top, left, bottom, right] = measured.map_or([top, left, bottom, right], |m| {
+            let i = m.area;
+            [i.top, i.left, i.bottom, i.right]
+        });
         let border = self.border;
         let [ct, cl, cb, cr] = if self.nimbus {
             [0; 4]
@@ -88,11 +111,29 @@ impl TabLayout {
         } else {
             [2, 2, 3, 3]
         };
+        let [ct, cl, cb, cr] = measured.map_or([ct, cl, cb, cr], |m| {
+            let i = m.content;
+            [i.top, i.left, i.bottom, i.right]
+        });
         let mut max = Dimension::default();
         let mut content = Dimension::default();
         let mut spans = Vec::with_capacity(tabs.len());
         let mut tall = false;
-        for tab in tabs {
+        for (idx, tab) in tabs.iter().enumerate() {
+            content.width = content.width.max(tab.content.width);
+            content.height = content.height.max(tab.content.height);
+            if let Some(m) = measured {
+                let span = m.spans[idx];
+                spans.push(span);
+                if horizontal {
+                    max.width = max.width.max(span);
+                    max.height = m.cross;
+                } else {
+                    max.width = m.cross;
+                    max.height = max.height.max(span);
+                }
+                continue;
+            }
             let icon = tab.icon.unwrap_or_default();
             tall |= icon.height > self.font_height;
             let mut d = tab.header.unwrap_or_else(|| {
@@ -113,8 +154,6 @@ impl TabLayout {
             d.height = d.height.saturating_add(if self.nimbus { 7 } else { 3 });
             max.width = max.width.max(d.width);
             max.height = max.height.max(d.height);
-            content.width = content.width.max(tab.content.width);
-            content.height = content.height.max(tab.content.height);
             spans.push(if horizontal { d.width } else { d.height });
         }
         if tall && self.metal {
@@ -122,7 +161,9 @@ impl TabLayout {
         }
         let axis = if horizontal { max.width } else { max.height };
         let cross = if horizontal { max.height } else { max.width };
-        let overlap = if self.metal {
+        let overlap = if let Some(m) = measured {
+            m.overlay
+        } else if self.metal {
             if horizontal {
                 0
             } else {
@@ -133,7 +174,7 @@ impl TabLayout {
         } else {
             2
         };
-        let step = cross - overlap;
+        let step = cross.wrapping_sub(overlap);
         let width = self
             .size
             .width
@@ -145,9 +186,9 @@ impl TabLayout {
             .wrapping_sub(border.top)
             .wrapping_sub(border.bottom);
         let (total, pad) = if horizontal {
-            (width, left + right)
+            (width, left.wrapping_add(right))
         } else {
-            (height, top + bottom)
+            (height, top.wrapping_add(bottom))
         };
         let extent = |n: usize| {
             if n == 0 {
@@ -157,9 +198,9 @@ impl TabLayout {
                     .saturating_mul(step)
                     .saturating_add(overlap)
                     .saturating_add(if horizontal {
-                        top + bottom
+                        top.wrapping_add(bottom)
                     } else {
-                        left + right
+                        left.wrapping_add(right)
                     })
             }
         };
@@ -182,13 +223,13 @@ impl TabLayout {
                 .width
                 .wrapping_add(border.left)
                 .wrapping_add(border.right)
-                .wrapping_add(cl + cr)
+                .wrapping_add(cl.wrapping_add(cr))
                 .wrapping_add(if horizontal { 0 } else { extra }),
             content
                 .height
                 .wrapping_add(border.top)
                 .wrapping_add(border.bottom)
-                .wrapping_add(ct + cb)
+                .wrapping_add(ct.wrapping_add(cb))
                 .wrapping_add(if horizontal { extra } else { 0 }),
         );
         let limit = total.saturating_sub(pad);
@@ -283,6 +324,10 @@ impl TabLayout {
                 cursor = cursor.saturating_add(span);
             }
         }
+        if let Some(m) = measured {
+            m.pad(self, &mut rects);
+            m.apply_overlap(self, &mut rects, &runs);
+        }
         let area = extent(runs.len());
         let content = Rectangle::new(
             border
@@ -294,18 +339,22 @@ impl TabLayout {
                 .wrapping_add(ct)
                 .wrapping_add(if self.placement == Top { area } else { 0 }),
             width
-                .wrapping_sub(cl + cr)
+                .wrapping_sub(cl.wrapping_add(cr))
                 .wrapping_sub(if horizontal { 0 } else { area }),
             height
-                .wrapping_sub(ct + cb)
+                .wrapping_sub(ct.wrapping_add(cb))
                 .wrapping_sub(if horizontal { area } else { 0 }),
         );
-        TabBounds {
-            tabs: rects,
-            content,
-            runs: runs.len(),
-            preferred,
-        }
+        (
+            TabBounds {
+                tabs: rects,
+                content,
+                runs: runs.len(),
+                preferred,
+            },
+            runs.iter().map(|r| r.start as i32).collect(),
+            max,
+        )
     }
 }
 

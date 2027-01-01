@@ -36,7 +36,7 @@ pub fn handles(n: &str, k: &str) -> bool {
                 | "writeUnlock"
                 | "render"
         ),
-        ABSTRACT_ELEMENT => !matches!(k, "getDocument" | "getParentElement"),
+        ABSTRACT_ELEMENT => !matches!(k, "dump" | "getDocument" | "getParentElement"),
         LEAF | BRANCH => matches!(k, "getAllowsChildren" | "children"),
         _ => false,
     }

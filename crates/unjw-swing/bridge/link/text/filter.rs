@@ -224,6 +224,54 @@ pub(super) fn bind<R: Read + Seek>(
                 LocalSet(next),
                 LocalGet(0),
                 invoke!(BASE_DOC, "writeLock", "()V"),
+            ]);
+            let mut end_slot = 0;
+            if key == "replace" {
+                // Only a nonempty replacement can pair removal and insertion.
+                locals.extend([PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD]);
+                end_slot = slot(
+                    l,
+                    class,
+                    m,
+                    BASE_DOC,
+                    "replacementEnd",
+                    "Ljava/util/ArrayList;",
+                )?;
+                field(class, end_slot, 0, &mut c);
+                let id = l.allocate(class, "java/util/ArrayList")?;
+                let init = l
+                    .construct(
+                        class,
+                        &method("java/util/ArrayList", "<init>", "()V"),
+                        id,
+                        id,
+                    )?
+                    .context("replace listeners")?;
+                c.extend([
+                    LocalSet(next + 1),
+                    LocalGet(2),
+                    I32Const(0),
+                    I32GtS,
+                    LocalGet(3),
+                    RefIsNull,
+                    I32Eqz,
+                    I32And,
+                    If(EMPTY),
+                    LocalGet(3),
+                    invoke!(STRING, "length", "()I"),
+                    If(EMPTY),
+                    l.new_object(id),
+                    LocalTee(next + 2),
+                    Call(init),
+                    End,
+                    End,
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(next + 2),
+                    store(class, end_slot),
+                ]);
+            }
+            c.extend([
                 Block(EMPTY),
                 Block(BlockType::Result(PAYLOAD)),
                 TryTable(
@@ -292,19 +340,75 @@ pub(super) fn bind<R: Read + Seek>(
             }
             // Both the normal and exceptional path release exactly one write lock.
             let unlock = invoke!(BASE_DOC, "writeUnlock", "()V");
-            c.extend([
-                End,
-                Br(2),
-                End,
-                Unreachable,
-                End,
-                LocalGet(0),
-                unlock.clone(),
-                Throw(exceptions::TAG),
-                End,
-                LocalGet(0),
-                unlock,
-            ]);
+            c.extend([End, Br(2), End, Unreachable, End]);
+            if key == "replace" {
+                use unjw_swing::api::accessible::ACCESS_TEXT;
+                // Restore nested state before callbacks, even if the filter threw.
+                c.extend([
+                    LocalSet(next + 4),
+                    End,
+                    LocalGet(0),
+                    cast(class),
+                    LocalGet(next + 1),
+                    store(class, end_slot),
+                    Block(EMPTY),
+                    Block(BlockType::Result(PAYLOAD)),
+                    TryTable(
+                        EMPTY,
+                        std::borrow::Cow::Borrowed(&[wasm_encoder::Catch::One {
+                            tag: exceptions::TAG,
+                            label: 0,
+                        }]),
+                    ),
+                    LocalGet(next + 2),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    Block(EMPTY),
+                    Loop(EMPTY),
+                    LocalGet(next + 3),
+                    LocalGet(next + 2),
+                    invoke!("java/util/ArrayList", "size", "()I"),
+                    I32GeU,
+                    BrIf(1),
+                    LocalGet(next + 2),
+                    LocalGet(next + 3),
+                    invoke!("java/util/ArrayList", "get", "(I)Ljava/lang/Object;"),
+                    invoke!(ACCESS_TEXT, "flushRemoval", "()V"),
+                    LocalGet(next + 3),
+                    I32Const(1),
+                    I32Add,
+                    LocalSet(next + 3),
+                    Br(0),
+                    End,
+                    End,
+                    End,
+                    Br(2),
+                    End,
+                    Unreachable,
+                    End,
+                    LocalSet(next + 4),
+                    End,
+                    LocalGet(0),
+                    unlock,
+                    LocalGet(next + 4),
+                    RefIsNull,
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(next + 4),
+                    Throw(exceptions::TAG),
+                    End,
+                ]);
+            } else {
+                c.extend([
+                    LocalGet(0),
+                    unlock.clone(),
+                    Throw(exceptions::TAG),
+                    End,
+                    LocalGet(0),
+                    unlock,
+                ]);
+            }
         }
         _ => unreachable!(),
     }

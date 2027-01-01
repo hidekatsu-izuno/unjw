@@ -1,5 +1,6 @@
 //! Table header delegates and renderer-specific callbacks.
 use super::*;
+pub mod arrow;
 pub const ACTIONS: &str = "javax/swing/plaf/basic/BasicTableHeaderUI$Actions";
 pub const KEY_CTOR: &str = "(Ljava/lang/String;I)V";
 pub const SYNTH_RENDERER: &str = "javax/swing/plaf/synth/SynthTableHeaderUI$HeaderRenderer";
@@ -13,9 +14,12 @@ pub const RENDER_COLUMN: &str = "(I)Ljava/awt/Component;";
 pub const TITLE: &str = "(Ljavax/swing/table/TableColumn;)Z";
 pub const SORT_ORDER: &str = "(Ljavax/swing/JTable;I)Ljavax/swing/SortOrder;";
 pub fn binding(name: &str) -> bool {
-    matches!(name, BASIC | SYNTH | SYNTH_RENDERER | ACTIONS)
+    arrow::binding(name) || matches!(name, BASIC | SYNTH | SYNTH_RENDERER | ACTIONS)
 }
 pub(in super::super) fn declare(f: &mut Definition, name: &str) {
+    if arrow::binding(name) {
+        return arrow::declare(f, name);
+    }
     let a = PUBLIC | NATIVE;
     if name == ACTIONS {
         f.super_class = Some(action::ACTION.into());
@@ -35,6 +39,7 @@ pub(in super::super) fn declare(f: &mut Definition, name: &str) {
     f.declare_method(PROTECTED | NATIVE, "installDefaults", "()V");
     f.declare_method(PROTECTED | NATIVE, "uninstallDefaults", "()V");
     if name == SYNTH {
+        super::super::synth_views::extend(f, name);
         f.declare_field(PRIVATE, "prevRenderer", RENDERER_TYPE);
         return;
     }

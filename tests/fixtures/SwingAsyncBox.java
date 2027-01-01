@@ -48,7 +48,31 @@ public class SwingAsyncBox extends AsyncBoxView {
         System.out.println(a.getParent() == null);
         dump();
     }
+    static class Moving extends Fixed {
+        Moving(Element e, int n) { super(e,n); }
+        public int getNextVisualPositionFrom(int pos, Position.Bias b, java.awt.Shape box,
+                                             int direction, Position.Bias[] out) {
+            out[0] = Position.Bias.Backward;
+            System.out.println(size + "/" + pos + "/" + (b == Position.Bias.Forward) + "/" + (box != null));
+            return size == 5 ? -1 : 0;
+        }
+    }
+    void navigation() throws Exception {
+        Position.Bias[] out = new Position.Bias[1];
+        java.awt.Rectangle box = new java.awt.Rectangle(50, 20);
+        System.out.println(getNextVisualPositionFrom(-1, Position.Bias.Forward, box, EAST, out));
+        try {
+            getNextVisualPositionFrom(1, Position.Bias.Forward, box, WEST, out);
+        } catch (BadLocationException e) { System.out.println(e.offsetRequested()); }
+        Element e = getElement().getElement(0);
+        replace(0, 0, new View[]{new Moving(e,5), new Moving(e,8)});
+        queue.drain();
+        for (int dir : new int[]{EAST, WEST}) {
+            System.out.println(getNextVisualPositionFrom(-1, Position.Bias.Forward, box, dir, out));
+        }
+    }
     public static void main(String[] args) throws Exception {
         new SwingAsyncBox(new DefaultStyledDocument().getDefaultRootElement()).test();
+        new SwingAsyncBox(new DefaultStyledDocument().getDefaultRootElement()).navigation();
     }
 }

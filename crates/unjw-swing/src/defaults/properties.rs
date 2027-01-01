@@ -42,7 +42,7 @@ impl Property {
 }
 
 use Kind::*;
-pub const PROPERTIES: [Property; 11] = [
+pub const PROPERTIES: [Property; 15] = [
     Property {
         name: "opaque",
         owner: COMPONENT,
@@ -98,6 +98,26 @@ pub const PROPERTIES: [Property; 11] = [
         owner: PASSWORD,
         kind: Character,
     },
+    Property {
+        name: "rowHeight",
+        owner: "javax/swing/JTable",
+        kind: Number,
+    },
+    Property {
+        name: "rowHeight",
+        owner: "javax/swing/JTree",
+        kind: Number,
+    },
+    Property {
+        name: "scrollsOnExpand",
+        owner: "javax/swing/JTree",
+        kind: Boolean,
+    },
+    Property {
+        name: "showsRootHandles",
+        owner: "javax/swing/JTree",
+        kind: Boolean,
+    },
 ];
 
 pub fn setter_bits(owner: &str, name: &str, desc: &str) -> i32 {
@@ -124,6 +144,22 @@ pub fn install(name: &[u16], explicit: i32, available: i32) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tree_and_table_install_row_height_independently() {
+        let table = setter_bits("javax/swing/JTable", "setRowHeight", "(I)V");
+        let tree = setter_bits("javax/swing/JTree", "setRowHeight", "(I)V");
+        let row: Vec<_> = "rowHeight".encode_utf16().collect();
+        assert_ne!(table, 0);
+        assert_ne!(tree, 0);
+        assert_eq!(table & tree, 0);
+        assert_eq!(install(&row, tree, table), table);
+        assert_eq!(install(&row, tree, tree), 0);
+        assert_eq!(install(&row, 0, 0), -1);
+        assert_eq!(
+            setter_bits("javax/swing/JTable", "setRowHeight", "(II)V"),
+            0
+        );
+    }
     #[test]
     fn application_ownership_is_independent_of_value_and_other_properties() {
         let opaque = setter_bits(COMPONENT, "setOpaque", "(Z)V");

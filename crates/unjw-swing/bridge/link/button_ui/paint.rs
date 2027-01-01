@@ -68,37 +68,52 @@ pub(super) fn bind<R: Read + Seek>(
     match k {
         "paintFocus" | "paintButtonPressed" => {}
         "paintIcon" => {
-            locals.extend([PAYLOAD, PAYLOAD, I]);
-            c.extend([
-                LocalGet(2),
-                call!(B, "getIcon", GET_ICON),
-                LocalTee(4),
-                RefIsNull,
-                If(E),
-                Return,
-                End,
-            ]);
+            locals.extend([PAYLOAD, PAYLOAD, I, PAYLOAD]);
             let toggle = n == ui::TOGGLE;
-            model!("isSelected");
-            c.push(If(E));
-            icon!("getSelectedIcon");
-            c.push(End);
+            if !toggle {
+                c.extend([
+                    LocalGet(2),
+                    call!(B, "getIcon", GET_ICON),
+                    LocalTee(4),
+                    RefIsNull,
+                    If(E),
+                    Return,
+                    End,
+                ]);
+                model!("isSelected");
+                c.push(If(E));
+                icon!("getSelectedIcon");
+                c.extend([LocalGet(5), LocalSet(7), End]);
+            }
             model!("isEnabled");
             c.extend([I32Eqz, If(E)]);
             model!("isSelected");
             c.push(If(E));
             icon!("getDisabledSelectedIcon");
+            if !toggle {
+                c.extend([
+                    LocalGet(5),
+                    RefIsNull,
+                    LocalGet(7),
+                    RefIsNull,
+                    I32And,
+                    If(E),
+                ]);
+                icon!("getDisabledIcon");
+                c.push(End);
+            }
             c.push(Else);
             icon!("getDisabledIcon");
             c.extend([End, Else]);
             model!("isPressed");
             model!("isArmed");
             c.extend([I32And, If(E)]);
-            if toggle {
-                icon!("getSelectedIcon");
-            }
             icon!("getPressedIcon");
-            if !toggle {
+            if toggle {
+                c.extend([LocalGet(5), RefIsNull, If(E)]);
+                icon!("getSelectedIcon");
+                c.push(End);
+            } else {
                 c.extend([
                     LocalGet(5),
                     RefIsNull,
@@ -118,9 +133,39 @@ pub(super) fn bind<R: Read + Seek>(
             model!("isSelected");
             c.push(If(E));
             icon!("getRolloverSelectedIcon");
+            if toggle {
+                c.extend([LocalGet(5), RefIsNull, If(E)]);
+                icon!("getSelectedIcon");
+                c.push(End);
+            } else {
+                c.extend([
+                    LocalGet(5),
+                    RefIsNull,
+                    LocalGet(7),
+                    RefIsNull,
+                    I32And,
+                    If(E),
+                ]);
+                icon!("getRolloverIcon");
+                c.push(End);
+            }
             c.push(Else);
             icon!("getRolloverIcon");
-            c.extend([End, End, End, End, LocalGet(4), LocalGet(2), LocalGet(1)]);
+            c.push(End);
+            if toggle {
+                c.push(Else);
+                model!("isSelected");
+                c.push(If(E));
+                icon!("getSelectedIcon");
+                c.push(End);
+            }
+            c.extend([End, End, End]);
+            if toggle {
+                c.extend([LocalGet(4), RefIsNull, If(E)]);
+                icon!("getIcon");
+                c.push(End);
+            }
+            c.extend([LocalGet(4), LocalGet(2), LocalGet(1)]);
             for key in ["x", "y"] {
                 read!(RECT, 3, key);
                 c.extend([LocalGet(6), I32Add]);
@@ -201,11 +246,10 @@ pub(super) fn bind<R: Read + Seek>(
             }
             c.push(End);
         }
-        "getMinimumSize" | "getMaximumSize" => c.extend([
-            LocalGet(0),
-            LocalGet(1),
-            call!(UI, "getPreferredSize", ui::SIZE),
-        ]),
+        "getMinimumSize" | "getMaximumSize" => {
+            locals.extend([PAYLOAD; 2]);
+            caption::size(l, class, m, &mut c, false)?;
+        }
         "getBaselineResizeBehavior" => {
             locals.push(I);
             let kind =
@@ -220,6 +264,15 @@ pub(super) fn bind<R: Read + Seek>(
                 ),
                 Drop,
                 Call(l.initialize(id)),
+            ]);
+            caption::view(l, class, &mut c, 1)?;
+            c.extend([
+                RefIsNull,
+                I32Eqz,
+                If(E),
+                GlobalGet(l.object_constant(kind, "OTHER").index),
+                Return,
+                End,
                 LocalGet(1),
                 call!(B, "getVerticalAlignment", "()I"),
                 LocalSet(2),
@@ -411,6 +464,7 @@ pub(super) fn bind<R: Read + Seek>(
                 new!(DIM, result, "(II)V", LocalGet(dx), LocalGet(dy));
                 c.push(LocalGet(result));
             } else if !paint {
+                caption::baseline(l, class, m, &mut c, caption, result, dy)?;
                 read!(RECT, caption, "y");
                 c.extend([LocalGet(fm), call!(METRICS, "getAscent", "()I"), I32Add]);
             } else {
@@ -492,12 +546,16 @@ pub(super) fn bind<R: Read + Seek>(
                     call!(STR, "isEmpty", "()Z"),
                     I32Eqz,
                     If(E),
+                ]);
+                caption::paint(l, class, &mut c, b, caption, result)?;
+                c.extend([
                     LocalGet(0),
                     LocalGet(1),
                     LocalGet(b),
                     LocalGet(caption),
                     LocalGet(text),
                     call!(UI, "paintText", ui::BUTTON_TEXT),
+                    End,
                     End,
                     End,
                     LocalGet(b),

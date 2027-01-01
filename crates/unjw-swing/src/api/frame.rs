@@ -1,4 +1,6 @@
 pub mod desktop;
+pub mod internal;
+pub mod window;
 use super::*;
 pub const FRAME: &str = "javax/swing/JInternalFrame";
 pub const EVENT_CLASS: &str = "javax/swing/event/InternalFrameEvent";
@@ -49,9 +51,18 @@ pub const FOCUS_METHODS: &[(&str, &str)] = &[
     ("getFocusCycleRootAncestor", "()Ljava/awt/Container;"),
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(name, FRAME | ADAPTER | EVENT_CLASS) || desktop::binding(name)
+    matches!(name, FRAME | ADAPTER | EVENT_CLASS)
+        || desktop::binding(name)
+        || internal::binding(name)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    if internal::binding(name) {
+        internal::declare(f, name);
+        return true;
+    }
+    if matches!(name, FRAME | desktop::ICON) {
+        window::extend(f, name);
+    }
     let a = PUBLIC | NATIVE;
     match name {
         CLOSE => f.access |= INTERFACE | ABSTRACT,

@@ -119,6 +119,6 @@ macro_rules! bundles {
         ]
     };
 }
-const BASIC: [&str; 4] = bundles!("basic");
-const METAL: [&str; 4] = bundles!("metal");
-const SYNTH: [&str; 4] = bundles!("synth");
+pub(crate) const BASIC: [&str; 4] = bundles!("basic");
+pub(crate) const METAL: [&str; 4] = bundles!("metal");
+pub(crate) const SYNTH: [&str; 4] = bundles!("synth");

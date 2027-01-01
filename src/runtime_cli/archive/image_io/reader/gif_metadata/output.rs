@@ -58,6 +58,14 @@ impl Output {
             let version: &[u8; 3] = m.version.as_bytes().try_into().ok()?;
             prefix[3..6].copy_from_slice(version);
             prefix[6..13].copy_from_slice(&m.descriptor[..7]);
+            for (dst, src) in prefix[6..10]
+                .chunks_exact_mut(2)
+                .zip(descriptor[5..9].chunks_exact(2))
+            {
+                if dst == [0, 0] {
+                    dst.copy_from_slice(src);
+                }
+            }
         } else {
             prefix[10] = 0x70;
         }
@@ -106,6 +114,10 @@ impl Output {
         descriptor[9] |= size_bits(local)?;
         if local != global {
             descriptor[9] |= 0x80;
+            // GIF89a §20: only the original local palette carries its sort flag.
+            if let Some(m) = image.filter(|m| !m.palette.is_empty()) {
+                descriptor[9] |= m.descriptor[8] & 0x20;
+            }
         }
         prefix.extend_from_slice(&descriptor);
         if local != global {

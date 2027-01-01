@@ -1,6 +1,7 @@
 //! Public GroupLayout API. Covariant group builders also expose their bridge methods.
 use super::*;
 pub const LAYOUT: &str = "javax/swing/GroupLayout";
+const SPRING: &str = "javax/swing/GroupLayout$Spring";
 pub const GROUP: &str = "javax/swing/GroupLayout$Group";
 pub const SEQ: &str = "javax/swing/GroupLayout$SequentialGroup";
 pub const PAR: &str = "javax/swing/GroupLayout$ParallelGroup";
@@ -17,10 +18,15 @@ pub const FLAGS: [&str; 3] = [
     "AutoCreateContainerGaps",
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(name, LAYOUT | GROUP | SEQ | PAR | BASE)
+    matches!(name, LAYOUT | SPRING | GROUP | SEQ | PAR | BASE)
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
     let a = PUBLIC | NATIVE;
+    if name == SPRING {
+        // The Rust layout engine stores spring sizes and parent relationships.
+        f.access = ABSTRACT;
+        return;
+    }
     if name == BASE {
         f.super_class = Some(PAR.into());
         f.access |= FINAL;
@@ -32,6 +38,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
     if name != LAYOUT {
         if name == GROUP {
             f.access |= ABSTRACT;
+            f.super_class = Some(SPRING.into());
         } else {
             f.super_class = Some(GROUP.into());
         }
@@ -79,6 +86,7 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         }
         return;
     }
+    f.declare_method(a, "toString", "()Ljava/lang/String;");
     f.interfaces.push("java/awt/LayoutManager2".into());
     for (key, value) in [("DEFAULT_SIZE", -1), ("PREFERRED_SIZE", -2)] {
         let idx = f.literal(Literal::Integer(value));

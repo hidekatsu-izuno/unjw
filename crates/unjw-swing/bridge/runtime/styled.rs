@@ -60,7 +60,7 @@ pub(super) fn update<T: 'static>(
             || runs.is_empty()
             || start < 0
             || len < 0
-            || start > total && matches!(op, 1 | 2)
+            || op == 1 && (start > total || len > total - start)
         {
             return Ok(());
         }

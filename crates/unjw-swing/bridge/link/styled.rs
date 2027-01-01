@@ -159,7 +159,7 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     "section",
                     NODE,
                     LocalGet(0),
-                    call!(DOC, "createDefaultRoot", buffer::ROOT)
+                    call!(DOC, "createRunRoot", buffer::ROOT)
                 );
                 let ty = l.allocate(class, buffer::BUFFER)?;
                 let init = l
@@ -410,6 +410,54 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                 }
                 c.push(LocalGet(7));
             }
+            "insertUpdate" | "removeUpdate" => {
+                // Insertions receive the updated UTF-16 snapshot on their
+                // event. Removal is delegated to the overridable element buffer.
+                let parent = Call(l.special_call(class, &method(BASE_DOC, k, d), false)?.0);
+                if k == "insertUpdate" {
+                    let event = l.classes.load(EVENT_IMPL)?;
+                    locals.push(PAYLOAD);
+                    field(
+                        event,
+                        read_slot(l, class, m, EVENT_IMPL, "pendingUnits", "[C")?,
+                        1,
+                        &mut c,
+                    );
+                    c.extend([
+                        LocalTee(3),
+                        RefIsNull,
+                        I32Eqz,
+                        If(E),
+                        LocalGet(0),
+                        I32Const(1),
+                        LocalGet(1),
+                        call!(EVENT_IMPL, "getOffset", "()I"),
+                        LocalGet(1),
+                        call!(EVENT_IMPL, "getLength", "()I"),
+                        LocalGet(2),
+                        I32Const(0),
+                        LocalGet(3),
+                        call!(DOC, "updateRuns", INSERT),
+                        End,
+                        LocalGet(0),
+                        LocalGet(1),
+                        LocalGet(2),
+                        parent,
+                    ]);
+                } else {
+                    use unjw_swing::api::element_buffer as b;
+                    c.extend([LocalGet(0), LocalGet(1), parent]);
+                    get!("buffer", b::BUFFER_REF);
+                    c.extend([
+                        LocalGet(1),
+                        call!(EVENT_IMPL, "getOffset", "()I"),
+                        LocalGet(1),
+                        call!(EVENT_IMPL, "getLength", "()I"),
+                        LocalGet(1),
+                        call!(b::BUFFER, "remove", b::CHANGE),
+                    ]);
+                }
+            }
             "updateRuns" => {
                 let chars = l.classes.load("[C")?;
                 c.push(LocalGet(0));
@@ -583,6 +631,8 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                     LocalGet(2),
                     GlobalGet(idx),
                     Call(init),
+                    LocalGet(4),
+                    call!(unjw_swing::api::undo::COMPOUND, "end", "()V"),
                     LocalGet(0),
                     LocalGet(4),
                     call!(BASE_DOC, "fireChangedUpdate", CALLBACK),

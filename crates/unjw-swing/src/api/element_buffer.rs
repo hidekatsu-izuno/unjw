@@ -31,7 +31,12 @@ pub fn handles(n: &str, k: &str) -> bool {
         || n == DOC
             && matches!(
                 k,
-                "createDefaultRoot" | "insert" | "create" | "insertSpecs" | "applyElementSpecs"
+                "createDefaultRoot"
+                    | "createRunRoot"
+                    | "insert"
+                    | "create"
+                    | "insertSpecs"
+                    | "applyElementSpecs"
             )
 }
 pub(super) fn extend(f: &mut Definition, n: &str) {
@@ -47,6 +52,7 @@ pub(super) fn extend(f: &mut Definition, n: &str) {
         f.declare_method(FINAL | NATIVE, "applyElementSpecs", INSERT);
         f.declare_field(PROTECTED, "buffer", BUFFER_REF);
         f.declare_method(p, "createDefaultRoot", ROOT);
+        f.declare_method(p | 0x1000, "createRunRoot", ROOT);
         f.declare_method(p, "insert", INSERT_SPECS);
         f.declare_method(p, "create", FROM_SPECS);
         f.declare_method(FINAL | NATIVE, "insertSpecs", INSERT_SPECS);

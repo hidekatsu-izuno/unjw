@@ -117,6 +117,25 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
                         &method(
                             BASIC,
                             if add {
+                                "installTreeHandlers"
+                            } else {
+                                "uninstallTreeHandlers"
+                            },
+                            "()V",
+                        ),
+                        false,
+                    )?
+                    .0,
+                ),
+            ]);
+            c.extend([
+                LocalGet(0),
+                Call(
+                    l.special_call(
+                        class,
+                        &method(
+                            BASIC,
+                            if add {
                                 "installSearch"
                             } else {
                                 "uninstallSearch"

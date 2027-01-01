@@ -1694,7 +1694,10 @@ impl<R: Read + Seek> Classes<R> {
                 candidates.extend(names);
             }
         }
+        #[cfg(feature = "swing")]
+        candidates.extend(unjw_swing::api::bundles::names());
         candidates.sort_unstable();
+        candidates.dedup();
         candidates
     }
 
@@ -2607,7 +2610,7 @@ impl<R: Read + Seek> Classes<R> {
         let selected = sources.candidates(class);
         #[cfg(feature = "swing")]
         if selected.is_empty() && class.starts_with("javax/swing/")
-            && let Some(declaration) = crate::java::classfile::swing::declaration(class)
+            && let Some(declaration) = crate::java::classfile::swing::declaration(class, self.target.release())
         {
             return Ok(declaration);
         }

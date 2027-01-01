@@ -1,10 +1,12 @@
 //! JTree model, row mapper and listener callbacks.
+mod access;
 mod changes;
 mod default_editor;
 pub(super) mod dynamic;
 mod editing;
 mod geometry;
 mod renderer;
+mod support;
 use super::*;
 use unjw_swing::api::{
     component::COMPONENT,
@@ -49,6 +51,12 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
     let owner = m.class.as_str();
     let k = m.name.as_str();
     use unjw_swing::api::tree_widget as spec;
+    if spec::access::binding(owner) || owner == TREE && k == "getAccessibleContext" {
+        return access::bind(l, class, m);
+    }
+    if spec::support::handles(owner, k) {
+        return support::bind(l, class, m);
+    }
     if owner == spec::dynamic::DYNAMIC || k == "createTreeModel" {
         return dynamic::bind(l, class, m);
     }
@@ -244,11 +252,6 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
                     LocalGet(2),
                     LocalGet(3),
                     tree!("setLeadSelectionPath", PATH_ARG),
-                    LocalGet(2),
-                    LocalGet(1),
-                    LocalGet(2),
-                    call!(TREE_CHOICE, "cloneWithSource", GET),
-                    tree!("fireValueChanged", FIRE),
                 ]);
             }
             _ => bail!("unknown JTree adapter {m:?}"),
@@ -289,15 +292,31 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
         "setSelectionModel" => {
             locals.push(PAYLOAD);
             c.extend([LocalGet(1), RefIsNull, If(EMPTY)]);
-            init!(CHOICE, "()V", 1);
-            c.push(End);
+            c.extend([
+                Call(l.call(
+                    class,
+                    &method(
+                        spec::support::EMPTY_MODEL,
+                        "sharedInstance",
+                        spec::support::INSTANCE,
+                    ),
+                    false,
+                )?),
+                LocalSet(1),
+                End,
+            ]);
             get!("selectionModel", SELECTION_TYPE);
             c.extend([LocalTee(2), LocalGet(1), RefEq, If(EMPTY), Return, End]);
             present!(2);
             c.push(LocalGet(2));
             get!("adapter", ADAPTER_TYPE);
+            c.extend([call!(CONTRACT, "removeTreeSelectionListener", LISTEN)]);
+            get!("selectionRedirector", spec::support::REDIRECT_TYPE);
+            c.extend([RefIsNull, I32Eqz, If(EMPTY), LocalGet(2)]);
+            get!("selectionRedirector", spec::support::REDIRECT_TYPE);
             c.extend([
                 call!(CONTRACT, "removeTreeSelectionListener", LISTEN),
+                End,
                 LocalGet(2),
                 RefNull(NULL_REF),
                 call!(CONTRACT, "setRowMapper", SET_MAPPER),
@@ -308,8 +327,13 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
             get!("adapter", ADAPTER_TYPE);
             c.extend([call!(CONTRACT, "setRowMapper", SET_MAPPER), LocalGet(1)]);
             get!("adapter", ADAPTER_TYPE);
+            c.extend([call!(CONTRACT, "addTreeSelectionListener", LISTEN)]);
+            get!("selectionRedirector", spec::support::REDIRECT_TYPE);
+            c.extend([RefIsNull, I32Eqz, If(EMPTY), LocalGet(1)]);
+            get!("selectionRedirector", spec::support::REDIRECT_TYPE);
             c.extend([
                 call!(CONTRACT, "addTreeSelectionListener", LISTEN),
+                End,
                 LocalGet(0),
                 lit!("selectionModel"),
                 LocalGet(2),
@@ -580,15 +604,15 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
         "getLeadSelectionPath" => get!("leadPath", PATH_TYPE),
         "getAnchorSelectionPath" => get!("anchorPath", PATH_TYPE),
         "setLeadSelectionPath" | "setAnchorSelectionPath" => {
-            let (field, prop) = if k == "setLeadSelectionPath" {
+            let (slot_name, prop) = if k == "setLeadSelectionPath" {
                 ("leadPath", "leadSelectionPath")
             } else {
                 ("anchorPath", "anchorSelectionPath")
             };
             locals.push(PAYLOAD);
-            get!(field, PATH_TYPE);
+            get!(slot_name, PATH_TYPE);
             c.push(LocalSet(2));
-            put!(field, PATH_TYPE, LocalGet(1));
+            put!(slot_name, PATH_TYPE, LocalGet(1));
             c.extend([
                 LocalGet(0),
                 lit!(prop),
@@ -596,6 +620,36 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
                 LocalGet(1),
                 call!(COMPONENT, "firePropertyChange", PROPERTY),
             ]);
+            if k == "setLeadSelectionPath" {
+                locals.push(PAYLOAD);
+                field(
+                    class,
+                    read_slot(
+                        l,
+                        class,
+                        m,
+                        COMPONENT,
+                        "accessibleContext",
+                        unjw_swing::api::icon::CONTEXT,
+                    )?,
+                    0,
+                    &mut c,
+                );
+                c.extend([
+                    LocalTee(3),
+                    RefTestNonNull(HeapType::Concrete(l.classes.load(spec::access::ROOT)?)),
+                    If(EMPTY),
+                    LocalGet(3),
+                    LocalGet(2),
+                    LocalGet(1),
+                    call!(
+                        spec::access::ROOT,
+                        "fireActiveDescendantPropertyChange",
+                        spec::access::ACTIVE
+                    ),
+                    End,
+                ]);
+            }
         }
         "getLeadSelectionRow" => c.extend([
             LocalGet(0),
@@ -843,9 +897,7 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
             if k.starts_with("set") {
                 locals.push(INT);
                 c.push(LocalSet(2));
-                if name == "showsRootHandles" {
-                    put!("showsRootHandlesSet", "Z", I32Const(1));
-                }
+                super::properties::mark(l, class, m, &mut c)?;
                 put!(name, ty, LocalGet(1));
                 c.extend([
                     LocalGet(0),
@@ -864,6 +916,31 @@ fn implementation<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) 
                 ]);
                 if name == "rootVisible" {
                     reset!();
+                }
+                if matches!(name, "rootVisible" | "showsRootHandles" | "visibleRowCount") {
+                    locals.push(PAYLOAD);
+                    field(
+                        class,
+                        read_slot(
+                            l,
+                            class,
+                            m,
+                            COMPONENT,
+                            "accessibleContext",
+                            unjw_swing::api::icon::CONTEXT,
+                        )?,
+                        0,
+                        &mut c,
+                    );
+                    let ctx = l.classes.load(spec::access::ROOT)?;
+                    c.extend([
+                        LocalTee(3),
+                        RefTestNonNull(HeapType::Concrete(ctx)),
+                        If(EMPTY),
+                        LocalGet(3),
+                        call!(spec::access::ROOT, "fireVisibleDataPropertyChange", "()V"),
+                        End,
+                    ]);
                 }
             }
         }

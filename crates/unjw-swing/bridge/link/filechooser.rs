@@ -173,6 +173,24 @@ pub(super) fn bind<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef)
     Ok(Body::new(locals, c))
 }
 
+// A guest without a configured home uses its own working directory.
+fn home_path<R: Read + Seek>(l: &mut Linker<R>, class: u32, c: &mut Vec<W<'static>>) -> Result<()> {
+    let property = l.call(
+        class,
+        &method(
+            "java/lang/System",
+            "getProperty",
+            "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+        ),
+        false,
+    )?;
+    for s in ["user.home", "user.dir", "."] {
+        c.push(Call(l.string_literal(&s.encode_utf16().collect::<Vec<_>>()).1));
+    }
+    c.extend([Call(property), Call(property)]);
+    Ok(())
+}
+
 fn system<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Result<Body> {
     const S: &str = "java/lang/String";
     const PATH: &str = "java/nio/file/Path";
@@ -586,16 +604,11 @@ fn system<R: Read + Seek>(l: &mut Linker<R>, class: u32, m: &MethodRef) -> Resul
         "getDefaultDirectory" => {
             c.extend([LocalGet(0), call!(SYSTEM, "getHomeDirectory", GET_FILE)])
         }
-        "getHomeDirectory" => c.extend([
-            LocalGet(0),
-            literal!("user.home"),
-            Call(static_fn!(
-                "java/lang/System",
-                "getProperty",
-                "(Ljava/lang/String;)Ljava/lang/String;"
-            )),
-            call!(SYSTEM, "createFileObject", FROM_PATH),
-        ]),
+        "getHomeDirectory" => {
+            c.push(LocalGet(0));
+            home_path(l, class, &mut c)?;
+            c.push(call!(SYSTEM, "createFileObject", FROM_PATH));
+        }
         "getChooserComboBoxFiles" => c.extend([LocalGet(0), call!(SYSTEM, "getRoots", GET_FILES)]),
         "getChooserShortcutPanelFiles" => {
             locals.push(PAYLOAD);

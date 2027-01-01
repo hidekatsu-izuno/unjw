@@ -1,6 +1,7 @@
 //! Keep Java callbacks and edit references in the guest. Rust chooses which
 //! entries survive when the cursor branches or the history limit changes.
 use super::*;
+mod lock;
 const VECTOR: &str = "java/util/Vector";
 
 fn fail<R: Read + Seek>(
@@ -311,24 +312,44 @@ pub(super) fn bind<R: Read + Seek>(
         if key == "isSignificant" {
             c.push(I32Const(1));
         } else {
-            c.extend([LocalGet(0), parent!(COMPOUND)]);
             use unjw_swing::api::styled;
-            get!("savedRuns", ELEMENT_ARRAY);
-            c.extend([RefIsNull, I32Eqz, If(EMPTY)]);
-            get!("change", "[C");
-            c.extend([RefIsNull, If(EMPTY)]);
-            get!("document", "Ljavax/swing/text/Document;");
-            c.extend([LocalGet(0), call!(styled::DOC, "swapRuns", styled::SWAP)]);
+            // Direct calls on a document edit also require a write lock. The
+            // manager's outer lock, when present, is reentrant.
+            let unlock = call!(BASE_DOC, "writeUnlock", "()V");
+            locals.push(PAYLOAD);
             get!("document", "Ljavax/swing/text/Document;");
             c.extend([
+                LocalTee(1),
+                call!(BASE_DOC, "writeLock", "()V"),
+                Block(EMPTY),
+            ]);
+            exceptions::open_catch(&mut c);
+            c.extend([LocalGet(0), parent!(COMPOUND)]);
+            get!("change", "[C");
+            c.extend([RefIsNull, If(EMPTY)]);
+            // HTML paragraphs store AttributeUndoableEdits in the compound
+            // edit. Only the styled run implementation needs a snapshot swap.
+            get!("type", KIND_DESC);
+            c.extend([
+                GlobalGet(event_type(l, class, m, "CHANGE")?),
+                RefEq,
+                If(EMPTY),
+            ]);
+            get!("savedRuns", ELEMENT_ARRAY);
+            c.extend([
+                RefIsNull,
+                I32Eqz,
+                If(EMPTY),
+                LocalGet(1),
+                LocalGet(0),
+                call!(styled::DOC, "swapRuns", styled::SWAP),
+                End,
+                LocalGet(1),
                 LocalGet(0),
                 call!(BASE_DOC, "fireChangedUpdate", CALLBACK),
-                Return,
                 End,
-                End,
+                Else,
             ]);
-            get!("change", "[C");
-            c.extend([RefIsNull, If(EMPTY), Return, End]);
             get!("contentEdit", EDIT_TYPE);
             c.push(call!(EDIT, key, "()V"));
             let insert = event_type(l, class, m, "INSERT")?;
@@ -357,6 +378,16 @@ pub(super) fn bind<R: Read + Seek>(
                     ]);
                 }
             }
+            c.extend([End, Br(2)]);
+            exceptions::close_catch(&mut c);
+            c.extend([
+                LocalGet(1),
+                unlock.clone(),
+                Throw(TAG),
+                End,
+                LocalGet(1),
+                unlock,
+            ]);
         }
     } else {
         let manager = name == HISTORY;
@@ -688,12 +719,9 @@ pub(super) fn bind<R: Read + Seek>(
                     ]);
                 } else {
                     fail(l, class, redo, 2, &mut c)?;
-                    c.extend([
-                        End,
-                        LocalGet(0),
-                        LocalGet(1),
-                        call!(HISTORY, if redo { "redoTo" } else { "undoTo" }, POST_EDIT),
-                    ]);
+                    c.push(End);
+                    locals.push(PAYLOAD);
+                    lock::apply(l, class, redo, &mut c)?;
                 }
             }
             "undoTo" | "redoTo" => {

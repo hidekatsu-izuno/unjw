@@ -94,9 +94,19 @@ impl MetalBorders {
             g.stroke(color, Insets::uniform(offset).interior(r), 1., 0)
         };
         if !state.enabled {
-            stroke(g, 0, shadow);
-            if default {
-                stroke(g, 1, shadow)
+            let disabled = if t == OCEAN_THEME { 0xff999999 } else { shadow };
+            if toolbar && t == OCEAN_THEME {
+                g.stroke(
+                    0xffcccccc,
+                    Rect::new(r.x, r.y, r.width - 1, r.height - 1),
+                    1.,
+                    0,
+                );
+            } else {
+                stroke(g, 0, disabled);
+                if default {
+                    stroke(g, 1, disabled)
+                }
             }
             return;
         }
@@ -105,13 +115,17 @@ impl MetalBorders {
             if toggle && !state.armed {
                 stroke(g, 0, dark)
             } else if toolbar {
-                g.fill(t.white, Rect::new(x + 1, y + h - 1, w - 1, 1));
-                g.fill(t.white, Rect::new(x + w - 1, y + 1, 1, h - 1));
+                if state.pressed || state.selected || state.rollover {
+                    g.fill(t.white, Rect::new(x + 1, y + h - 1, w - 1, 1));
+                    g.fill(t.white, Rect::new(x + w - 1, y + 1, 1, h - 1));
+                } else {
+                    g.stroke(t.white, Rect::new(x + 1, y + 1, w - 1, h - 1), 1., 0);
+                }
                 g.stroke(
                     if state.pressed || state.selected || state.rollover {
                         dark
                     } else {
-                        shadow
+                        0xff999999
                     },
                     Rect::new(x, y, w - 1, h - 1),
                     1.,
@@ -224,9 +238,7 @@ impl Border for MetalBorders {
                 enabled: true,
                 editable: true,
             } => MetalUtils::draw_flush_3d_border(g, t, r),
-            Flush { .. } | TextField { .. } => {
-                g.stroke(shadow, Rect::new(x, y, w - 1, h - 1), 1., 0)
-            }
+            Flush { .. } | TextField { .. } => g.stroke(shadow, r, 1., 0),
             Button {
                 state,
                 default,
@@ -282,14 +294,18 @@ impl Border for MetalBorders {
                     MetalBumps {
                         size,
                         top: t.white,
-                        shadow,
-                        background: None,
+                        shadow: dark,
+                        background: Some(control),
                     }
                     .paint_icon(
                         None,
                         g,
-                        if horizontal && rtl { u - 13 } else { x + 2 },
-                        y + 2,
+                        if horizontal && rtl { u - 11 } else { x + 2 },
+                        if horizontal && t == OCEAN_THEME {
+                            y + 1
+                        } else {
+                            y + 2
+                        },
                     )
                 }
                 if horizontal && t == OCEAN_THEME {
@@ -331,15 +347,17 @@ impl Border for MetalBorders {
                     }
                 }
             }
-            Palette => g.stroke(t.primary[0], r, 1., 0),
-            OptionDialog { color } => {
-                for i in 0..3 {
-                    g.stroke(
-                        color.unwrap_or(t.primary[0]),
-                        Insets::uniform(i).interior(r),
-                        1.,
-                        0,
-                    )
+            Palette | OptionDialog { .. } => {
+                let (color, depth) = match self.kind {
+                    OptionDialog { color } => (color.unwrap_or(t.primary[0]), 2),
+                    _ => (t.primary[0], 1),
+                };
+                g.line(color, x + 1, y, u - 1, y);
+                g.line(color, x, y + 1, x, v - 1);
+                g.line(color, u, y + 1, u, v - 1);
+                g.line(color, x + 1, v, u - 1, v);
+                for i in 1..=depth {
+                    g.stroke(color, Insets::uniform(i).interior(r), 1., 0);
                 }
             }
         }

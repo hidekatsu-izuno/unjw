@@ -1,5 +1,6 @@
 //! Formatted input and application-defined formatters.
 use super::*;
+pub mod edit;
 pub const MASK: &str = "javax/swing/text/MaskFormatter";
 pub const FORMATTED: &str = "javax/swing/JFormattedTextField";
 pub const FORMATTER: &str = "javax/swing/JFormattedTextField$AbstractFormatter";
@@ -25,20 +26,25 @@ pub const FORMATS: [&str; 4] = [
     "NullFormatter",
 ];
 pub fn binding(name: &str) -> bool {
-    matches!(
-        name,
-        FORMATTED
-            | FORMATTER
-            | FACTORY
-            | DEFAULT_FACTORY
-            | DEFAULT_FORMAT
-            | MASK
-            | INTERNATIONAL
-            | NUMERIC
-            | CALENDAR_FMT
-    )
+    edit::binding(name)
+        || matches!(
+            name,
+            FORMATTED
+                | FORMATTER
+                | FACTORY
+                | DEFAULT_FACTORY
+                | DEFAULT_FORMAT
+                | MASK
+                | INTERNATIONAL
+                | NUMERIC
+                | CALENDAR_FMT
+        )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
+    edit::extend(f, name);
+    if edit::binding(name) {
+        return true;
+    }
     let a = PUBLIC | NATIVE;
     let p = PROTECTED | NATIVE;
     match name {
@@ -129,7 +135,8 @@ pub(super) fn declare(f: &mut Definition, name: &str) -> bool {
                 PUBLIC | ABSTRACT
             } else {
                 f.super_class = Some(FORMATTER.into());
-                f.interfaces.push("java/lang/Cloneable".into());
+                f.interfaces
+                    .extend(["java/lang/Cloneable".into(), "java/io/Serializable".into()]);
                 f.declare_method(a, "<init>", "()V");
                 f.declare_field(PRIVATE, "ValueClass", "Ljava/lang/Class;");
                 f.declare_method(a, "getValueClass", READ_CLASS);

@@ -2,6 +2,9 @@
 use super::*;
 pub mod actions;
 pub mod defaults;
+pub mod directory;
+pub mod metal;
+pub mod pane;
 pub const CHOOSER: &str = "javax/swing/JFileChooser";
 pub const UI: &str = "javax/swing/plaf/FileChooserUI";
 pub const BASIC: &str = "javax/swing/plaf/basic/BasicFileChooserUI";
@@ -167,14 +170,21 @@ pub const PROPS: &[(&str, &str, &str, &str, &str)] = &[
 ];
 pub const CHANGED: &str = "ChoosableFileFilterChangedProperty";
 pub fn binding(name: &str) -> bool {
-    actions::binding(name)
+    pane::binding(name)
+        || metal::binding(name)
+        || directory::binding(name)
+        || actions::binding(name)
         || matches!(
             name,
             CHOOSER | BASIC | METAL | SYNTH | SYNTH_IMPL | ALL | BASIC_VIEW
         )
 }
 pub(super) fn declare(f: &mut Definition, name: &str) {
-    if actions::declare(f, name) {
+    if pane::declare(f, name)
+        || metal::declare(f, name)
+        || directory::declare(f, name)
+        || actions::declare(f, name)
+    {
         return;
     }
     defaults::declare(f, name);
@@ -211,6 +221,9 @@ pub(super) fn declare(f: &mut Definition, name: &str) {
         f.declare_method(a, "<init>", CHOOSER_ARG);
         f.declare_method(a | SYNTHETIC, "<init>", "()V");
         f.declare_method(a | STATIC, "createUI", laf::GET_UI);
+        if matches!(name, METAL | SYNTH_IMPL) {
+            f.declare_method(a, "rescanCurrentDirectory", CHOOSER_ARG);
+        }
         if name == BASIC {
             f.declare_field(PRIVATE, "chooser", CHOOSER_TYPE);
             f.declare_field(PRIVATE, "acceptAllFileFilter", FILTER_TYPE);
