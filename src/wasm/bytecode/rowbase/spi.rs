@@ -111,6 +111,24 @@ pub(super) fn emit<R: Read + Seek>(
             "getRowSetWriter" => field(class, 3, 0, c),
             _ => unreachable!(),
         },
+        XmlReader | XmlWriter => match name {
+            "<init>" | "readData" => {}
+            "writeData" => c.push(W::I32Const(0)),
+            "readXML" | "writeXML" => {
+                let (method, signature) = if kind == XmlReader {
+                    ("readXml", "(Ljava/io/Reader;)V")
+                } else {
+                    ("writeXml", "(Ljava/io/Writer;)V")
+                };
+                nonnull(1, l, c);
+                c.extend([
+                    W::LocalGet(1),
+                    W::LocalGet(2),
+                    W::Call(virtual_call(contract("javax/sql/rowset/WebRowSet"), method, signature, l)?),
+                ]);
+            }
+            _ => unreachable!(),
+        },
         Reader | Writer => fail(UNSUPPORTED, "No connected RowSet data source", l, c),
         _ => unreachable!(),
     }
@@ -288,6 +306,69 @@ fn provider<R: Read + Seek>(xml: bool, l: &mut Linker<R>, c: &mut Vec<W<'static>
         l.builtin_instance(Builtin::RowBase(ProviderImpl)),
     ));
 }
+// Consume the configured naming context once, after the built-in providers
+// have been installed. Binding names need not match the provider IDs.
+fn discover<R: Read + Seek>(
+    g: Globals,
+    put: u32,
+    cursor: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let value = cursor + 1;
+    let enumeration = contract("javax/naming/NamingEnumeration");
+    let provider = Builtin::RowBase(Provider);
+    c.extend([
+        W::Block(BlockType::Empty),
+        W::GlobalGet(g.jndi),
+        W::RefIsNull,
+        W::BrIf(0),
+    ]);
+    exceptions::open_catch(c);
+    c.extend([
+        W::GlobalGet(g.jndi),
+        NIL,
+        W::GlobalSet(g.jndi),
+        literal("", l),
+        W::Call(virtual_call(contract("javax/naming/Context"), "listBindings",
+            "(Ljava/lang/String;)Ljavax/naming/NamingEnumeration;", l)?),
+        W::LocalSet(cursor),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(cursor),
+        W::Call(virtual_call(enumeration, "hasMore", "()Z", l)?),
+        W::I32Eqz,
+        W::BrIf(1),
+        W::LocalGet(cursor),
+        W::Call(virtual_call(enumeration, "next", "()Ljava/lang/Object;", l)?),
+        W::Call(virtual_call(contract("javax/naming/Binding"), "getObject", "()Ljava/lang/Object;", l)?),
+        W::LocalTee(value),
+    ]);
+    let ty = l.classes.load_builtin(provider);
+    l.type_test(ty, c);
+    c.extend([
+        W::If(BlockType::Empty),
+        W::GlobalGet(g.registry),
+        W::LocalGet(value),
+        W::Call(virtual_call(provider, "getProviderID", "()Ljava/lang/String;", l)?),
+        W::LocalGet(value),
+        W::Call(put),
+        W::Drop,
+        W::End,
+        W::Br(0),
+        W::End,
+        W::End,
+        W::LocalGet(cursor),
+        W::Call(virtual_call(enumeration, "close", "()V", l)?),
+        W::Br(2),
+    ]);
+    exceptions::close_catch(c);
+    c.push(W::Drop);
+    fail(FACTORY_ERROR, "Could not load JNDI providers", l, c);
+    c.push(W::End);
+    Ok(())
+}
+
 fn factory<R: Read + Seek>(
     name: &str,
     desc: &str,
@@ -385,6 +466,10 @@ fn factory<R: Read + Seek>(
         c.extend([W::Call(put), W::Drop])
     }
     c.push(W::End);
+    let discover_providers = matches!(name, "getInstance" | "getRegisteredProviders");
+    if discover_providers {
+        discover(g, put, local, l, c)?;
+    }
     match name {
         "getRegisteredProviders" => {
             c.extend([
@@ -474,5 +559,5 @@ fn factory<R: Read + Seek>(
         }
         _ => unreachable!(),
     }
-    Ok(vec![PAYLOAD])
+    Ok(vec![PAYLOAD; if discover_providers { 2 } else { 1 }])
 }

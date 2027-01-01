@@ -1,5 +1,5 @@
 // Export the OpenJDK Ziggurat constants for java.util.random.RandomGenerator.
-// java --add-opens java.base/jdk.internal.util.random=ALL-UNNAMED build/RandomTables.java > src/runtime_data/random-layers.bin
+// java --add-opens java.base/jdk.internal.util.random=ALL-UNNAMED tools/RandomTables.java > src/runtime_data/random-layers.bin
 import java.io.DataOutputStream;
 import java.lang.reflect.Field;
 

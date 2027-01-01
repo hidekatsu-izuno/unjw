@@ -67,6 +67,8 @@ pub(super) enum Class {
     ResolverImpl,
     Reader,
     Writer,
+    XmlReader,
+    XmlWriter,
 }
 impl Class {
     pub(super) const ALL: &[Self] = &[
@@ -79,6 +81,8 @@ impl Class {
         ResolverImpl,
         Reader,
         Writer,
+        XmlReader,
+        XmlWriter,
     ];
     pub(super) fn name(self) -> &'static str {
         match self {
@@ -91,6 +95,8 @@ impl Class {
             ResolverImpl => "unjw/internal/SyncResolver",
             Reader => "unjw/internal/RowSetReader",
             Writer => "unjw/internal/RowSetWriter",
+            XmlReader => "com/sun/rowset/internal/WebRowSetXmlReader",
+            XmlWriter => "com/sun/rowset/internal/WebRowSetXmlWriter",
         }
     }
     pub(super) fn parent(self) -> Builtin {
@@ -117,6 +123,8 @@ impl Class {
             ResolverImpl => vec![contract("javax/sql/rowset/spi/SyncResolver")],
             Reader => vec![contract("javax/sql/RowSetReader")],
             Writer => vec![contract("javax/sql/RowSetWriter")],
+            XmlReader => vec![contract("javax/sql/rowset/spi/XmlReader"), Builtin::Serializable],
+            XmlWriter => vec![contract("javax/sql/rowset/spi/XmlWriter"), Builtin::Serializable],
             _ => vec![],
         }
     }

@@ -209,6 +209,16 @@ pub(super) fn entries(owner: Class) -> &'static [(&'static str, &'static str)] {
             ("setSyncResolver", "(Ljavax/sql/rowset/spi/SyncResolver;)V"),
         ],
         ResolverImpl => resolver_entries(),
+        XmlReader => &[
+            ("<init>", "()V"),
+            ("readData", "(Ljavax/sql/RowSetInternal;)V"),
+            ("readXML", "(Ljavax/sql/rowset/WebRowSet;Ljava/io/Reader;)V"),
+        ],
+        XmlWriter => &[
+            ("<init>", "()V"),
+            ("writeData", "(Ljavax/sql/RowSetInternal;)Z"),
+            ("writeXML", "(Ljavax/sql/rowset/WebRowSet;Ljava/io/Writer;)V"),
+        ],
         Reader => &[("readData", "(Ljavax/sql/RowSetInternal;)V")],
         Writer => &[("writeData", "(Ljavax/sql/RowSetInternal;)Z")],
     }

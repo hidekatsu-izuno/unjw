@@ -3099,7 +3099,7 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **✅ DecimalFormat の多倍長数値を比較済み** [十進数の書式化](../src/runtime_cli/archive/message_format/number.rs) は `BigInteger`・`BigDecimal` の係数とスケールを直接使い、丸め判定を `BigDecimal.setScale` と共有する。[比較テスト](../tests/fixtures/DecimalExactProbe.java) は 2⁵³ 超の整数、全8種の丸め、負数、桁上がり、指数・パーセント・パーミル、最大桁数を含み、OpenJDK 8・11・17・21・25 と一致した。`bash tests/compare-runtime.sh --number-format` で再現できる。新しい Wasm の数値書式化には `decimal-format-position` を提供するランタイムが必要。旧 Wasm 用の `decimal-format-exact` も残す。
 
-**✅ 数値書式のフィールド位置とコンパクト表記を比較済み** [FieldPosition](../tests/fixtures/DecimalPositionProbe.java) は整数・小数・指数・区切り・符号・通貨等の位置を、既存のバッファを含め UTF-16 単位で返す。[CompactNumberFormat](../tests/fixtures/CompactNumberProbe.java) は `NumberFormat.getCompactNumberInstance` で生成し、短縮形と長形式、7ロケール、多倍長数値、解析位置、負のゼロ、末尾のゼロを比較した。[OpenJDK のデータ抽出](../build/CompactPatterns.java) で重複を除いた6,482組を832行にまとめ、[ランタイム](../src/runtime_cli/archive/message_format/number/compact.rs) で選択された行だけを解析する。`bash tests/compare-runtime.sh --number-format` の Java 8・11 各7件、17・21・25 各9件が各 OpenJDK と一致した。
+**✅ 数値書式のフィールド位置とコンパクト表記を比較済み** [FieldPosition](../tests/fixtures/DecimalPositionProbe.java) は整数・小数・指数・区切り・符号・通貨等の位置を、既存のバッファを含め UTF-16 単位で返す。[CompactNumberFormat](../tests/fixtures/CompactNumberProbe.java) は `NumberFormat.getCompactNumberInstance` で生成し、短縮形と長形式、7ロケール、多倍長数値、解析位置、負のゼロ、末尾のゼロを比較した。[OpenJDK のデータ抽出](../tools/CompactPatterns.java) で重複を除いた6,482組を832行にまとめ、[ランタイム](../src/runtime_cli/archive/message_format/number/compact.rs) で選択された行だけを解析する。`bash tests/compare-runtime.sh --number-format` の Java 8・11 各7件、17・21・25 各9件が各 OpenJDK と一致した。
 
 **コンパクト数値の独自書式と丸め境界** [CompactPatternProbe](../tests/fixtures/CompactPatternProbe.java) は `CompactNumberFormat` の3引数・4引数コンストラクターを使い、空配列、基底の十進書式、負数の接頭辞と接尾辞、引用した数字、複数形、解析位置、不正な書式と null を比較する。アプリから受け取った配列は構築時に解析し、結果を複製間で共有する。アプリの書式はランタイムの永続キャッシュに登録しない。
 
@@ -4098,7 +4098,7 @@ Java 25 向けに変換した上記3ケースを含む Wasm を同じ開発用 C
 
 **✅ RandomGenerator の委譲を実装・比較済み** [比較テスト](../tests/compare-random-wrapper.sh) で Java 17・21・25 の `isDeprecated()`、Java 21・25 の `Random.from()` を照合。既存の Random と派生クラスの同一性、独自ジェネレーターへの範囲指定・バイト配列・乱数ストリームの委譲、再シード時の例外を確認した。ガウス分布と指数分布も独自実装に委譲する。ラッパーの直列化時は親クラスがシードの取得に失敗し、OpenJDK 21・25 と同じ NullPointerException とメッセージを返す。失敗前の部分出力は未比較。
 
-**✅ 乱数の分布生成を比較済み** [既定メソッドの比較](../tests/fixtures/RandomDistributionProbe.java) で Java 17・21・25 の独自生成器、Random、SplittableRandom ごとに正規分布、平均と標準偏差指定の正規分布、指数分布を各 32,768 回生成し、結果のビット列から計算したハッシュと次の乱数が一致した。独自生成器では nextLong の呼び出し回数も一致した。[Ziggurat 法の表](../build/RandomTables.java) は3版で同一の 12,800 バイトをランタイム側に一つ置く。途中の状態は Wasm のローカル変数に保持する。
+**✅ 乱数の分布生成を比較済み** [既定メソッドの比較](../tests/fixtures/RandomDistributionProbe.java) で Java 17・21・25 の独自生成器、Random、SplittableRandom ごとに正規分布、平均と標準偏差指定の正規分布、指数分布を各 32,768 回生成し、結果のビット列から計算したハッシュと次の乱数が一致した。独自生成器では nextLong の呼び出し回数も一致した。[Ziggurat 法の表](../tools/RandomTables.java) は3版で同一の 12,800 バイトをランタイム側に一つ置く。途中の状態は Wasm のローカル変数に保持する。
 
 **✅ 乱数生成器の公開メソッドと等間隔の値の生成を比較済み** `bash tests/compare-random-wrapper.sh --methods` で RandomGenerator、RandomGeneratorFactory、入れ子の5インターフェースの公開メソッド名と引数・戻り値を照合する。Java 17・21 は各92件、25 は93件で一致した。Java 22 で追加された `equiDoubles` は区間を先に検査し、消費時に `nextLong(bound)` を使って等間隔の候補から選ぶ。[Java 25 の比較](../tests/fixtures/EquiDoublesProbe.java) で端点の開閉、空区間、符号付きゼロ、非正規化数、最大有限値、乱数を消費する順序を確認した。
 
