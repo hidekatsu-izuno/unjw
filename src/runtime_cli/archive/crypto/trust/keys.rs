@@ -258,6 +258,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let name = identity.algorithm();
                 return char_array(&mut caller, &template, name.encode_utf16());
             }
+            #[cfg(any(windows, target_os = "macos"))]
+            if super::super::signature::keys::GeneratedRsa::get(&caller, &key)?.is_some() {
+                return char_array(&mut caller, &template, "RSA".encode_utf16());
+            }
             let key = object::<PKey<Private>, _>(&caller, &key)?;
             let name = super::super::signature::keys::key_name(key.id());
             char_array(&mut caller, &template, name.encode_utf16())
@@ -271,6 +275,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             if let Ok(_) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key) {
                 // Defensive fallback for a direct host call. Java returns null before encoding.
                 return bytes_array(&mut caller, &template, &[]);
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(rsa) = super::super::signature::keys::GeneratedRsa::get(&caller, &key)? {
+                let Some(encoded) = rsa.pkcs8() else { return bytes_array(&mut caller, &template, &[]) };
+                return bytes_array(&mut caller, &template, &encoded);
             }
             let key = object::<PKey<Private>, _>(&caller, &key)?;
             let encoding = Zeroizing::new(key.private_key_to_pkcs8()?);

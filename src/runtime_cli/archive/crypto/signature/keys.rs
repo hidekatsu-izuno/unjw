@@ -15,6 +15,10 @@ mod components;
 #[cfg(any(windows, target_os = "macos"))]
 mod rsa_public;
 #[cfg(any(windows, target_os = "macos"))]
+mod rsa_generated;
+#[cfg(any(windows, target_os = "macos"))]
+pub(in crate::runtime_cli::archive::crypto) use rsa_generated::GeneratedRsa;
+#[cfg(any(windows, target_os = "macos"))]
 pub(in crate::runtime_cli::archive::crypto) use rsa_public::RsaPublic;
 mod dh;
 mod dsa;
@@ -170,15 +174,11 @@ impl Algorithm {
             #[cfg(not(any(windows, target_os = "macos")))]
             Self::Rsa => PKey::from_rsa(Rsa::generate(size)?),
             #[cfg(any(windows, target_os = "macos"))]
-            Self::Rsa | Self::RsaPss => {
+            Self::RsaPss => {
                 let pair = unjw_crypto::rsa::generate(size)
                     .ok_or_else(|| std::io::Error::other("RSA key generation unavailable"))?;
-                if self == Self::RsaPss {
-                    let key = unjw_crypto::java_keys::pss_pkcs8(&pair.private);
-                    PKey::private_key_from_pkcs8(&key)
-                } else {
-                    PKey::from_rsa(Rsa::private_key_from_der(&pair.private)?)
-                }
+                let key = unjw_crypto::java_keys::pss_pkcs8(&pair.private);
+                PKey::private_key_from_pkcs8(&key)
             }
             #[cfg(not(any(windows, target_os = "macos")))]
             Self::RsaPss => {
@@ -439,8 +439,17 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::AsymmetricGenerate.name(),
         |mut caller: Caller<'_, T>, algorithm: i32, config: i32, release: i32| {
-            let keys = Algorithm::from_index(algorithm)?
-                .generate(config as u32, release)
+            let algorithm = Algorithm::from_index(algorithm)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            if algorithm == Algorithm::Rsa {
+                let size = if config == 0 { algorithm.default_config(release) } else { config as u32 };
+                let Some((private, public)) = GeneratedRsa::pair(size) else { return Ok((None, None)) };
+                return Ok((
+                    Some(ExternRef::new(&mut caller, private)?),
+                    Some(ExternRef::new(&mut caller, public)?),
+                ));
+            }
+            let keys = algorithm.generate(config as u32, release)
                 .and_then(|private| {
                     let public = PKey::public_key_from_der(&private.public_key_to_der()?)?;
                     Ok((private, public))

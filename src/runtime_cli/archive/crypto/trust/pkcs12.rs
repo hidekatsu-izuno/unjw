@@ -30,7 +30,7 @@ mod native;
 mod store;
 pub(super) use metadata::Metadata;
 #[cfg(any(windows, target_os = "macos"))]
-pub(super) use native::{encode, protect};
+pub(super) use native::{encode, protect, protect_pkcs8};
 #[cfg(not(any(windows, target_os = "macos")))]
 pub(super) use store::{encode, protect};
 

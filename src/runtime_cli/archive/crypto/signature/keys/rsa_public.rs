@@ -41,8 +41,12 @@ impl RsaPublic {
         crate::runtime_cli::archive::host_ref_opt(caller, handle)
     }
 
+    pub(super) fn component_bytes(&self, index: i32) -> Option<&[u8]> {
+        self.encoded.get(self.components.get(index as usize)?.clone())
+    }
+
     pub(super) fn component(&self, index: i32) -> Option<num_bigint::BigInt> {
-        let bytes = &self.encoded[self.components.get(index as usize)?.clone()];
+        let bytes = self.component_bytes(index)?;
         Some(num_bigint::BigInt::from_bytes_be(
             num_bigint::Sign::Plus,
             bytes,

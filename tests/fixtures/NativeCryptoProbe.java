@@ -158,6 +158,21 @@ public class NativeCryptoProbe {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         KeyPair rsa = generator.generateKeyPair();
+        java.security.interfaces.RSAPrivateCrtKey generated =
+                (java.security.interfaces.RSAPrivateCrtKey) rsa.getPrivate();
+        java.security.interfaces.RSAPrivateCrtKey imported = (java.security.interfaces.RSAPrivateCrtKey)
+                java.security.KeyFactory.getInstance("RSA").generatePrivate(
+                        new java.security.spec.PKCS8EncodedKeySpec(generated.getEncoded()));
+        if (!generated.getModulus().equals(imported.getModulus()) ||
+                !generated.getPublicExponent().equals(imported.getPublicExponent()) ||
+                !generated.getPrivateExponent().equals(imported.getPrivateExponent()) ||
+                !generated.getPrimeP().equals(imported.getPrimeP()) ||
+                !generated.getPrimeQ().equals(imported.getPrimeQ()) ||
+                !generated.getPrimeExponentP().equals(imported.getPrimeExponentP()) ||
+                !generated.getPrimeExponentQ().equals(imported.getPrimeExponentQ()) ||
+                !generated.getCrtCoefficient().equals(imported.getCrtCoefficient())) {
+            throw new AssertionError("RSA PKCS8 round trip");
+        }
         for (String name : new String[]{"SHA256withRSA", "RSASSA-PSS"}) {
             Signature signer = Signature.getInstance(name);
             if (name.equals("RSASSA-PSS")) {

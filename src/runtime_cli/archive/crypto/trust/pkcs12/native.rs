@@ -14,7 +14,13 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn protect(
     password: Option<&str>,
 ) -> Result<ProtectedKey, ErrorStack> {
     let clear = Zeroizing::new(key.private_key_to_pkcs8()?);
-    let encrypted = unjw_crypto::pbes2::encrypt(&clear, password.unwrap_or_default().as_bytes())
+    protect_pkcs8(&clear, password)
+}
+
+pub(in crate::runtime_cli::archive::crypto::trust) fn protect_pkcs8(
+    clear: &[u8], password: Option<&str>,
+) -> Result<ProtectedKey, ErrorStack> {
+    let encrypted = unjw_crypto::pbes2::encrypt(clear, password.unwrap_or_default().as_bytes())
         .ok_or_else(ErrorStack::get)?;
     Ok(ProtectedKey::Shrouded(ProtectedKey::shrouded_bag(
         &encrypted,

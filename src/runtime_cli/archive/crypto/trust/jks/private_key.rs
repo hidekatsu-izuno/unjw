@@ -51,8 +51,15 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn protect(
     key: &PKey<Private>,
     password: &[u16],
 ) -> Result<Vec<u8>, Failure> {
+    let data = Zeroizing::new(key.private_key_to_pkcs8().map_err(|_| Failure::Format)?);
+    protect_pkcs8(data, password)
+}
+
+pub(in crate::runtime_cli::archive::crypto::trust) fn protect_pkcs8(
+    mut data: Zeroizing<Vec<u8>>,
+    password: &[u16],
+) -> Result<Vec<u8>, Failure> {
     let password = password_bytes(password);
-    let mut data = Zeroizing::new(key.private_key_to_pkcs8().map_err(|_| Failure::Format)?);
     let mut salt = [0; DIGEST];
     rand_bytes(&mut salt).map_err(|_| Failure::Format)?;
     let integrity = hash(&password, &data)?;

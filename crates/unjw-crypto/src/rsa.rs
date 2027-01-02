@@ -47,6 +47,23 @@ pub fn public_components(mut der: &[u8]) -> Option<(&[u8], &[u8])> {
     (fields.is_empty() && der.is_empty() && platform::accepts_public(original)).then_some((n, e))
 }
 
+/// Read a component of an OS-generated, two-prime PKCS #1 private key.
+/// Component order is n, e, d, p, q, dP, dQ, qInv. No private bytes are copied.
+pub fn generated_component(mut key: &[u8], index: usize) -> Option<&[u8]> {
+    let mut fields = canonical_field(&mut key, 0x30)?;
+    if !key.is_empty() || canonical_field(&mut fields, 2)? != [0] {
+        return None;
+    }
+    let mut result = None;
+    for i in 0..8 {
+        let value = positive(&mut fields)?;
+        if i == index {
+            result = Some(value);
+        }
+    }
+    fields.is_empty().then_some(result).flatten()
+}
+
 pub struct Pair {
     pub private: Zeroizing<Vec<u8>>,
     pub public: Vec<u8>,

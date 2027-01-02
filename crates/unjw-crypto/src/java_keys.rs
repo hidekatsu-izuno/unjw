@@ -256,6 +256,14 @@ mod tests {
     #[test]
     fn xml_keys_round_trip() {
         let pair = rsa::generate(2048).unwrap();
+        let (n, e) = rsa::public_components(&pair.public).unwrap();
+        assert_eq!(rsa::generated_component(&pair.private, 0), Some(n));
+        assert_eq!(rsa::generated_component(&pair.private, 1), Some(e));
+        for i in 2..8 {
+            assert!(rsa::generated_component(&pair.private, i).is_some());
+        }
+        assert!(rsa::generated_component(&pair.private, 8).is_none());
+        assert!(rsa::generated_component(&pair.private[1..], 0).is_none());
         let check = |kind: Kind, sk: &[u8], pk: &[u8], name: &str| {
             let secret = kind.pkcs8(sk).unwrap();
             let spki = kind.spki(pk).unwrap();

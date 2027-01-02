@@ -28,6 +28,8 @@ pub(super) enum Contents {
 }
 
 pub(super) use private_key::{protect, recover, valid_key};
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) use private_key::protect_pkcs8;
 
 pub(super) fn matches(bytes: &[u8]) -> bool {
     bytes.starts_with(&MAGIC.to_be_bytes())

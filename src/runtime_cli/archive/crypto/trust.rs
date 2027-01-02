@@ -260,6 +260,16 @@ fn protect_entry<T>(
     is_jks: bool,
 ) -> Result<Option<ProtectedKey>> {
     let key = if let Some(key) = key {
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(rsa) = super::signature::keys::GeneratedRsa::get(caller, &key)? {
+            let Some(bytes) = rsa.pkcs8() else { return Ok(None) };
+            if is_jks {
+                return Ok(password.and_then(|pw| jks::protect_pkcs8(bytes, pw).ok())
+                    .map(|data| ProtectedKey::Jks(Zeroizing::new(data))));
+            }
+            let password = password.map(|units| Zeroizing::new(String::from_utf16_lossy(units)));
+            return Ok(pkcs12::protect_pkcs8(&bytes, password.as_deref().map(String::as_str)).ok());
+        }
         let Ok(private) = object::<PKey<Private>, _>(caller, &key) else { return Ok(None) };
         private.clone()
     } else if let Some(encoded) = encoded {

@@ -177,6 +177,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 if object::<crate::runtime_cli::signing::Identity, _>(&caller, &handle).is_ok() {
                     return Ok(unjw::wasm::archive_runtime::crypto::OPAQUE_SIGNING_KEY);
                 }
+                #[cfg(any(windows, target_os = "macos"))]
+                if GeneratedRsa::get(&caller, &handle)?.is_some() { return Ok(Algorithm::Rsa as i32); }
                 private_kind(object::<PKey<Private>, _>(&caller, &handle)?)
             } else {
                 #[cfg(any(windows, target_os = "macos"))]
@@ -190,6 +192,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::SecurityKeyComponent.name(),
         |mut caller: Caller<'_, T>, handle: Handle, private: i32, index: i32| {
             let component = if private != 0 {
+                #[cfg(any(windows, target_os = "macos"))]
+                if let Some(key) = GeneratedRsa::get(&caller, &handle)? {
+                    return key.component(index).map(|n| ExternRef::new(&mut caller, n)).transpose();
+                }
                 private_component(object::<PKey<Private>, _>(&caller, &handle)?, index)?
             } else {
                 #[cfg(any(windows, target_os = "macos"))]
@@ -212,6 +218,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          index: i32,
          template: GuestArray| {
             let bytes = if private != 0 {
+                #[cfg(any(windows, target_os = "macos"))]
+                if GeneratedRsa::get(&caller, &handle)?.is_some() { return Ok(None); }
                 let key = object::<PKey<Private>, _>(&caller, &handle)?;
                 match (index, curve_name(key.id())) {
                     (0, Some(_)) => key.raw_private_key()?,
