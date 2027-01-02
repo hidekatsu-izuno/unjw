@@ -177,3 +177,95 @@ fn extension_criticality_and_value() {
     }
     assert!(Extension::find(&[0x30, 9, 6, 1, 42, 1, 1, 1, 4, 1, 123], &[42]).is_none());
 }
+
+/// The extension list in a CertificateList or one revokedCertificates entry.
+/// Empty means absent, while malformed fields fail the entire lookup.
+pub fn crl_extensions(mut der: &[u8], entry: bool) -> Option<&[u8]> {
+    let mut outer = canonical_field(&mut der, 0x30)?;
+    if !der.is_empty() {
+        return None;
+    }
+    let mut fields = if entry {
+        canonical_field(&mut outer, 2)?;
+        outer
+    } else {
+        let mut tbs = canonical_field(&mut outer, 0x30)?;
+        if tbs.first() == Some(&2) {
+            canonical_field(&mut tbs, 2)?;
+        }
+        canonical_field(&mut tbs, 0x30)?;
+        canonical_field(&mut tbs, 0x30)?;
+        tbs
+    };
+    let time = |input: &mut &[u8]| {
+        let tag = *input.first()?;
+        if !matches!(tag, 0x17 | 0x18) {
+            return None;
+        }
+        canonical_field(input, tag).map(|_| ())
+    };
+    time(&mut fields)?;
+    if !entry {
+        if matches!(fields.first(), Some(0x17 | 0x18)) {
+            time(&mut fields)?;
+        }
+        if fields.first() == Some(&0x30) {
+            canonical_field(&mut fields, 0x30)?;
+        }
+        if fields.is_empty() {
+            return Some(&[]);
+        }
+        let wrapper = canonical_field(&mut fields, 0xa0)?;
+        if !fields.is_empty() || wrapper.is_empty() {
+            return None;
+        }
+        fields = wrapper;
+    }
+    if fields.is_empty() {
+        return Some(&[]);
+    }
+    let extensions = canonical_field(&mut fields, 0x30)?;
+    (fields.is_empty() && !extensions.is_empty()).then_some(extensions)
+}
+
+/// Direct, complete CRLs cannot contain deltaCRLIndicator, issuingDistributionPoint
+/// or a critical extension for which this validator has no handler.
+pub fn complete_crl(der: &[u8]) -> bool {
+    let Some(mut list) = crl_extensions(der, false) else {
+        return false;
+    };
+    while !list.is_empty() {
+        let Some(ext) = Extension::next(&mut list) else {
+            return false;
+        };
+        if ext.critical || matches!(ext.oid, [85, 29, 27 | 28]) {
+            return false;
+        }
+    }
+    true
+}
+
+#[test]
+fn crl_extension_boundaries() {
+    fn make(id: u8, critical: bool) -> Vec<u8> {
+        let mut fields = vec![2, 1, 1, 48, 0, 48, 0, 23, 0, 24, 0, 48, 0];
+        let mut ext = vec![6, 3, 85, 29, id];
+        if critical {
+            ext.extend([1, 1, 255]);
+        }
+        ext.extend([4, 3, 2, 1, 1]);
+        fields.extend(der(0xa0, &der(48, &der(48, &ext))));
+        der(48, &der(48, &fields))
+    }
+    let valid = make(20, false);
+    assert!(complete_crl(&valid));
+    assert!(!complete_crl(&make(20, true)));
+    assert!(!complete_crl(&make(27, false)));
+    assert!(!complete_crl(&make(28, false)));
+    assert!(!complete_crl(&valid[..valid.len() - 1]));
+    assert!(complete_crl(&der(48, &der(48, &[48, 0, 48, 0, 23, 0]))));
+    assert_eq!(
+        crl_extensions(&[48, 5, 2, 1, 1, 23, 0], true),
+        Some([].as_slice())
+    );
+}

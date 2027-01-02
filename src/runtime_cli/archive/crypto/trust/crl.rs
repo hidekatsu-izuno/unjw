@@ -15,20 +15,7 @@ fn body(der: &[u8]) -> Option<&[u8]> {
 }
 
 fn extensions(der: &[u8], entry: bool) -> Option<&[u8]> {
-    let mut tbs = body(der)?;
-    if entry {
-        next_element(&mut tbs)?;
-        next_element(&mut tbs)?;
-        return body(tbs);
-    }
-    tbs = body(tbs)?;
-    while !tbs.is_empty() {
-        let (tag, value) = next_element(&mut tbs)?;
-        if tag == 0xa0 {
-            return body(value);
-        }
-    }
-    None
+    unjw_crypto::der::crl_extensions(der, entry).filter(|list| !list.is_empty())
 }
 
 fn extension<'a>(der: &'a [u8], entry: bool, oid: &str) -> Option<&'a [u8]> {

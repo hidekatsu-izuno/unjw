@@ -268,14 +268,17 @@ fn current_direct_crl(
     if millis.saturating_add(SKEW_MS) < time_millis(epoch, crl.last_update())?
         || millis.saturating_sub(SKEW_MS) > time_millis(epoch, end)?
         || !crl.issuer_name().try_cmp(name)?.is_eq()
-        || !complete_crl(crl)
     {
+        return Ok(false);
+    }
+    let encoded = crl.to_der()?;
+    if !unjw_crypto::der::complete_crl(&encoded) {
         return Ok(false);
     }
     #[cfg(any(windows, target_os = "macos"))]
     {
         // The native signature allowlist excludes MD2 and MD5.
-        Ok(unjw_crypto::certificate::verify_crl(&crl.to_der()?, &key.public_key_to_der()?)
+        Ok(unjw_crypto::certificate::verify_crl(&encoded, &key.public_key_to_der()?)
             == Some(true))
     }
     #[cfg(not(any(windows, target_os = "macos")))]
@@ -286,26 +289,5 @@ fn current_direct_crl(
             .signature_algorithms()
             .is_some_and(|algorithm| matches!(algorithm.digest, Nid::MD2 | Nid::MD5));
         Ok(!weak_signature && crl.verify(key).unwrap_or(false))
-    }
-}
-
-fn complete_crl(crl: &X509CrlRef) -> bool {
-    // SAFETY: extension pointers are borrowed during inspection of a live CRL.
-    unsafe {
-        (0..ffi::X509_CRL_get_ext_count(crl.as_ptr())).all(|index| {
-            let extension = ffi::X509_CRL_get_ext(crl.as_ptr(), index);
-            if extension.is_null() {
-                return false;
-            }
-            let oid = ffi::X509_EXTENSION_get_object(extension);
-            if oid.is_null() {
-                return false;
-            }
-            let nid = ffi::OBJ_obj2nid(oid);
-            !matches!(
-                nid,
-                ffi::NID_issuing_distribution_point | ffi::NID_delta_crl
-            ) && ffi::X509_EXTENSION_get_critical(extension) == 0
-        })
     }
 }
