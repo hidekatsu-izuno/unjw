@@ -227,7 +227,8 @@ impl Metadata {
         while !attrs.is_empty() {
             let mut attr = field(&mut attrs, 0x30).ok_or_else(ErrorStack::get)?;
             let oid = field(&mut attr, 6).ok_or_else(ErrorStack::get)?;
-            let name = oid_string(oid).map_err(|_| ErrorStack::get())?;
+            let name = super::super::cert_algorithm::checked_oid(oid, oid.len())
+                .ok_or_else(ErrorStack::get)?;
             let encoded = attr;
             let mut values = field(&mut attr, 0x31).ok_or_else(ErrorStack::get)?;
             if !attr.is_empty() || values.is_empty() {
