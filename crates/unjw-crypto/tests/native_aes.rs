@@ -150,3 +150,68 @@ fn common_crypto_streams() {
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn authenticated_gcm() {
+    use unjw_crypto::aes::gcm::Gcm;
+    let key = [0; 16];
+    let iv = [0; 12];
+    assert!(matches!(Gcm::new(true, 11, 16), Err(jce::PARAMETERS)));
+    assert!(matches!(Gcm::new(true, 12, 12), Err(jce::PARAMETERS)));
+    let mut enc = Gcm::new(true, 12, 16).unwrap();
+    assert!(
+        enc.transfer(&key, &iv, jce::UPDATE, &[0; 8], 0)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        enc.transfer(&key, &iv, jce::AAD, b"x", 0).unwrap_err(),
+        jce::STATE
+    );
+    assert_eq!(
+        enc.transfer(&key, &iv, jce::FINAL, &[0; 8], 31)
+            .unwrap_err(),
+        jce::BUFFER
+    );
+    let ciphertext = enc.transfer(&key, &iv, jce::FINAL, &[0; 8], 32).unwrap();
+    assert_eq!(
+        ciphertext.as_slice(),
+        [
+            0x03, 0x88, 0xda, 0xce, 0x60, 0xb6, 0xa3, 0x92, 0xf3, 0x28, 0xc2, 0xb9, 0x71, 0xb2,
+            0xfe, 0x78, 0xab, 0x6e, 0x47, 0xd4, 0x2c, 0xec, 0x13, 0xbd, 0xf5, 0x3a, 0x67, 0xb2,
+            0x12, 0x57, 0xbd, 0xdf
+        ]
+    );
+    assert_eq!(
+        enc.transfer(&key, &iv, jce::FINAL, &[], 16).unwrap_err(),
+        jce::STATE
+    );
+    let mut dec = Gcm::new(false, 12, 16).unwrap();
+    assert!(
+        dec.transfer(&key, &iv, jce::UPDATE, &ciphertext[..20], 0)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        dec.transfer(&key, &iv, jce::FINAL, &ciphertext[20..], 16)
+            .unwrap()
+            .as_slice(),
+        [0; 16]
+    );
+    dec.transfer(&key, &iv, jce::AAD, b"different", 0).unwrap();
+    assert_eq!(
+        dec.transfer(&key, &iv, jce::FINAL, &ciphertext, 16)
+            .unwrap_err(),
+        jce::BAD_TAG
+    );
+    let empty = Gcm::new(true, 12, 16)
+        .unwrap()
+        .transfer(&key, &iv, jce::FINAL, &[], 16)
+        .unwrap();
+    assert!(
+        dec.transfer(&key, &iv, jce::FINAL, &empty, 0)
+            .unwrap()
+            .is_empty()
+    );
+}

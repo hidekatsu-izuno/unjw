@@ -8,7 +8,6 @@ use crate::runtime_cli::entropy::rand_bytes;
 use openssl::{
     cipher::{Cipher, CipherRef},
     cipher_ctx::{CipherCtx, CipherCtxRef},
-    sha::sha256,
 };
 
 use super::*;
@@ -164,6 +163,8 @@ struct Configuration {
     blocks: Option<unjw_crypto::aes::Blocks>,
     #[cfg(target_os = "macos")]
     stream: Option<unjw_crypto::aes::stream::Stream>,
+    #[cfg(target_os = "macos")]
+    gcm: Option<unjw_crypto::aes::gcm::Gcm>,
 }
 
 impl Configuration {
@@ -349,7 +350,7 @@ impl State {
             }
         };
         #[cfg(target_os = "macos")]
-        let native = native || stream_mode.is_some();
+        let native = native || stream_mode.is_some() || transformation.mode == Mode::Gcm;
         let implementation = if native {
             if !matches!(key.len(), 16 | 24 | 32)
                 || transformation.key_size.is_some_and(|size| size != key.len())
@@ -388,7 +389,17 @@ impl State {
             (true, 96 | 104 | 112 | 120 | 128) => (tag_bits / 8) as usize,
             _ => return Err(jce::PARAMETERS),
         };
-        let fingerprint = (auth && encrypt).then(|| Zeroizing::new(sha256(&key)));
+        let fingerprint = if auth && encrypt {
+            let (_, mut digest) = Digest::open(jca::HASH, "SHA256", |_| None).ok_or(jce::PROVIDER)?;
+            if digest.update(&key) != jca::OK {
+                return Err(jce::PROVIDER);
+            }
+            let bytes = Zeroizing::new(digest.finish().1.ok_or(jce::PROVIDER)?);
+            let hash: [u8; 32] = bytes.as_slice().try_into().map_err(|_| jce::PROVIDER)?;
+            Some(Zeroizing::new(hash))
+        } else {
+            None
+        };
         if let Some(current) = &fingerprint
             && self
                 .last_gcm_encryption
@@ -417,7 +428,15 @@ impl State {
         } else {
             None
         };
+        #[cfg(target_os = "macos")]
+        let gcm = if auth {
+            Some(unjw_crypto::aes::gcm::Gcm::new(encrypt, iv.len(), tag_size)?)
+        } else {
+            None
+        };
         let config = Configuration {
+            #[cfg(target_os = "macos")]
+            gcm,
             #[cfg(target_os = "macos")]
             stream,
             #[cfg(any(windows, target_os = "macos"))]
@@ -464,6 +483,8 @@ impl State {
                 let buffered = config.blocks.as_ref().map_or(buffered, |blocks| blocks.buffered());
                 #[cfg(target_os = "macos")]
                 let buffered = config.stream.as_ref().map_or(buffered, |stream| stream.buffered());
+                #[cfg(target_os = "macos")]
+                let buffered = config.gcm.as_ref().map_or(buffered, |gcm| gcm.buffered());
                 self.transformation
                     .output_size(config, buffered + input as usize)
             }
@@ -497,6 +518,10 @@ impl State {
                 return Err(jce::ALGORITHM);
             }
             return stream.transfer(&config.key, input, action != jce::UPDATE, capacity, nio);
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(gcm) = &mut config.gcm {
+            return gcm.transfer(&config.key, &config.iv, action, input, capacity);
         }
         let unit = self.transformation.unit();
         let active = self.active.as_mut().ok_or(jce::STATE)?;
@@ -688,10 +713,17 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             // including when the Java input and output ranges overlap.
             let transfer = |bytes: &[u8]| {
                 let mut state = state.lock_unpoisoned();
+                #[cfg(target_os = "macos")]
+                let apple_clear = state.config.as_ref().and_then(|config| {
+                    let buffered = config.gcm.as_ref()?.buffered();
+                    (buffered + bytes.len()).checked_sub(config.tag_size)
+                });
                 let result = state.transfer(action, bytes, capacity, nio != 0);
                 // On a failed final, buffered still counts only prior updates.
                 // The tail may already include this input, so do not count it twice.
                 let clear = match (&result, &state.active, &state.config) {
+                    #[cfg(target_os = "macos")]
+                    (Err(jce::BAD_TAG), None, Some(_)) if action == jce::FINAL => apple_clear,
                     (Err(jce::BAD_TAG), Some(active), Some(config)) if action == jce::FINAL => {
                         (active.buffered + bytes.len()).checked_sub(config.tag_size)
                     }
