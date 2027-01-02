@@ -65,6 +65,18 @@ impl Kind {
     }
 }
 
+/// RFC 4055 permits an unrestricted PSS key with absent parameters.
+/// Retain the PSS identifier so this key cannot be used for PKCS #1 v1.5.
+pub fn pss_pkcs8(private: &[u8]) -> Zeroizing<Vec<u8>> {
+    let mut oid = Vec::new();
+    append(6, crate::certificate::PSS, &mut oid);
+    let mut body = Zeroizing::new(Vec::with_capacity(private.len() + 64));
+    body.extend([2, 1, 0]);
+    append(0x30, &oid, &mut body);
+    append(4, private, &mut body);
+    Zeroizing::new(der(0x30, &body))
+}
+
 fn algorithm(input: &mut &[u8]) -> Option<Kind> {
     let mut alg = field(input, 0x30)?;
     match field(&mut alg, 6)? {

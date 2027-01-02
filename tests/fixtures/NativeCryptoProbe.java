@@ -60,6 +60,22 @@ public class NativeCryptoProbe {
             if (signer.verify(signed)) throw new AssertionError(name);
             System.out.println(name + " verified");
         }
+        generator = KeyPairGenerator.getInstance("RSASSA-PSS");
+        generator.initialize(2048);
+        KeyPair pssKey = generator.generateKeyPair();
+        if (!"RSASSA-PSS".equals(pssKey.getPublic().getAlgorithm())
+                || !"RSASSA-PSS".equals(pssKey.getPrivate().getAlgorithm())) {
+            throw new AssertionError("PSS key lost its algorithm");
+        }
+        Signature pss = Signature.getInstance("RSASSA-PSS");
+        pss.setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1));
+        pss.initSign(pssKey.getPrivate());
+        pss.update(data);
+        byte[] signedPss = pss.sign();
+        pss.initVerify(pssKey.getPublic());
+        pss.update(data);
+        if (!pss.verify(signedPss)) throw new AssertionError("PSS-specific key");
+        System.out.println("PSS key verified");
         generator = KeyPairGenerator.getInstance("EC");
         for (int bits : new int[]{256, 384, 521}) {
             generator.initialize(bits);

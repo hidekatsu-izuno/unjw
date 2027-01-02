@@ -1,4 +1,4 @@
-//! OpenSSL asymmetric key generation and standard encodings.
+//! Asymmetric key generation and standard Java key encodings.
 
 use openssl::{
     dsa::Dsa,
@@ -159,11 +159,17 @@ impl Algorithm {
             #[cfg(not(any(windows, target_os = "macos")))]
             Self::Rsa => PKey::from_rsa(Rsa::generate(size)?),
             #[cfg(any(windows, target_os = "macos"))]
-            Self::Rsa => {
+            Self::Rsa | Self::RsaPss => {
                 let pair = unjw_crypto::rsa::generate(size)
                     .ok_or_else(|| std::io::Error::other("RSA key generation unavailable"))?;
-                PKey::from_rsa(Rsa::private_key_from_der(&pair.private)?)
+                if self == Self::RsaPss {
+                    let key = unjw_crypto::java_keys::pss_pkcs8(&pair.private);
+                    PKey::private_key_from_pkcs8(&key)
+                } else {
+                    PKey::from_rsa(Rsa::private_key_from_der(&pair.private)?)
+                }
             }
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::RsaPss => {
                 let mut ctx = PkeyCtx::new_id(Id::RSA_PSS)?;
                 ctx.keygen_init()?;
