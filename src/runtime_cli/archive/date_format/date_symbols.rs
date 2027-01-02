@@ -39,37 +39,6 @@ fn strings<T>(c: &mut Caller<'_, T>, row: Val) -> Result<Labels> {
     Ok(labels)
 }
 
-fn translate(pattern: &[u16], local: &[u16], apply: bool) -> std::result::Result<Vec<u16>, String> {
-    let canonical: Vec<_> = "GyMdkHmsSEDFwWahKzZYuXL".encode_utf16().collect();
-    let (from, to) = if apply {
-        (local, canonical.as_slice())
-    } else {
-        (canonical.as_slice(), local)
-    };
-    let mut quoted = false;
-    let mut result = Vec::with_capacity(pattern.len());
-    for &unit in pattern {
-        if unit == 39 {
-            quoted = !quoted;
-        }
-        if !quoted && matches!(unit,65..=90|97..=122) {
-            let Some(index) = from.iter().position(|&u| u == unit) else {
-                return Err(format!(
-                    "Illegal pattern character '{}'",
-                    char::from(unit as u8)
-                ));
-            };
-            result.push(to.get(index).copied().unwrap_or(unit));
-        } else {
-            result.push(unit);
-        }
-    }
-    if quoted {
-        return Err("Unfinished quote".into());
-    }
-    Ok(result)
-}
-
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     use super::Handle;
     linker.func_wrap(
@@ -80,7 +49,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          local: GuestArray,
          apply: i32|
          -> Result<(GuestArray, i32)> {
-            let (result, status) = match translate(
+            let (result, status) = match unjw_i18n::translate_pattern(
                 &units(&mut caller, &pattern)?,
                 &units(&mut caller, &local)?,
                 apply != 0,

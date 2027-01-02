@@ -1,9 +1,10 @@
 //! Java algorithm metadata for a certificate's signed AlgorithmIdentifier.
 
+pub(super) use unjw_crypto::algorithm;
 use openssl::{bn::BigNum, x509::X509};
 use wasmtime::{Caller, Linker, Result};
 
-use super::{GuestArray, Handle, Import, abi, bytes_array, cert_path::next_element, object};
+use super::{GuestArray, Handle, Import, abi, bytes_array, object};
 use crate::runtime_cli::archive::http::char_array;
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
@@ -36,20 +37,6 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         },
     )?;
     Ok(())
-}
-
-pub(super) fn algorithm(mut encoded: &[u8]) -> Option<(&[u8], &[u8])> {
-    let (0x30, mut body) = next_element(&mut encoded)? else {
-        return None;
-    };
-    next_element(&mut body)?;
-    let (0x30, mut signature) = next_element(&mut body)? else {
-        return None;
-    };
-    let (0x06, oid) = next_element(&mut signature)? else {
-        return None;
-    };
-    Some((oid, signature))
 }
 
 // Callers have already removed the DER tag and length. Reject redundant

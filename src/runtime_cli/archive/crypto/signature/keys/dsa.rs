@@ -126,9 +126,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::DsaConfigure.name(),
         |mut caller: Caller<'_, T>, p: Handle, q: Handle, g: Handle| {
             let configured = configure(
-                object(&caller, &p)?,
-                object(&caller, &q)?,
-                object(&caller, &g)?,
+                &provider_integer(&caller, &p)?,
+                &provider_integer(&caller, &q)?,
+                &provider_integer(&caller, &g)?,
             );
             configured
                 .map(|params| ExternRef::new(&mut caller, params))
@@ -160,9 +160,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 return Ok((None, None, None));
             };
             Ok((
-                Some(ExternRef::new(&mut caller, domain.p().to_owned()?)?),
-                Some(ExternRef::new(&mut caller, domain.q().to_owned()?)?),
-                Some(ExternRef::new(&mut caller, domain.g().to_owned()?)?),
+                Some(ExternRef::new(&mut caller, java_integer(domain.p()))?),
+                Some(ExternRef::new(&mut caller, java_integer(domain.q()))?),
+                Some(ExternRef::new(&mut caller, java_integer(domain.g()))?),
             ))
         },
     )?;
@@ -171,9 +171,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::DsaParameterDer.name(),
         |mut caller: Caller<'_, T>, p: Handle, q: Handle, g: Handle, template: GuestArray| {
             encode(
-                object(&caller, &p)?,
-                object(&caller, &q)?,
-                object(&caller, &g)?,
+                &provider_integer(&caller, &p)?,
+                &provider_integer(&caller, &q)?,
+                &provider_integer(&caller, &g)?,
             )
             .map(|bytes| bytes_array(&mut caller, &template, &bytes))
             .transpose()
@@ -185,9 +185,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |mut caller: Caller<'_, T>, p: Handle, q: Handle, g: Handle, template: GuestArray| {
             let text = format!(
                 "\n\tp: {}\n\tq: {}\n\tg: {}\n",
-                parameter_hex(object(&caller, &p)?),
-                parameter_hex(object(&caller, &q)?),
-                parameter_hex(object(&caller, &g)?)
+                parameter_hex(&provider_integer(&caller, &p)?),
+                parameter_hex(&provider_integer(&caller, &q)?),
+                parameter_hex(&provider_integer(&caller, &g)?)
             );
             char_array(&mut caller, &template, text.encode_utf16())
         },

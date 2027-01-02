@@ -564,3 +564,23 @@ fn require_parameters<R: Read + Seek>(
     );
     code.push(W::End);
 }
+
+pub(super) fn require_native_default<R: Read + Seek>(
+    local: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let ty = linker.classes.load_builtin(SECURE);
+    code.extend([
+        W::LocalGet(local), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty),
+        W::LocalGet(local), W::Call(linker.object_class_function()),
+        W::Call(linker.class_mirror(ty).1), W::RefEq,
+    ]);
+    field(ty, SPI, local, code);
+    code.extend([W::RefIsNull, W::I32And, W::Call(concat::word("NativePRNG", linker))]);
+    field(ty, ALGORITHM, local, code);
+    code.extend([W::Call(linker.string_equals()), W::I32And, W::I32Eqz]);
+    fail_if(Builtin::Crypto(KeyManagement), linker, code);
+    code.push(W::End);
+    Ok(())
+}

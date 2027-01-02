@@ -84,20 +84,28 @@ pub(super) fn instance<R: Read + Seek>(
             },
             false,
         )?;
-        code.extend([
-            W::StructNewDefault(service),
-            W::LocalTee(2),
-            W::LocalGet(INSTANCE),
-            W::Call(word("KeyStore", linker)),
-            W::Call(word("PKCS12", linker)),
-            W::Call(word("sun.security.pkcs12.PKCS12KeyStore", linker)),
-            W::RefNull(NULL_REF),
-            W::RefNull(NULL_REF),
-            W::Call(constructor),
-            W::LocalGet(INSTANCE),
-            W::LocalGet(2),
-            W::Call(put),
-        ]);
+        for (kind, algorithm, implementation) in [
+            ("KeyStore", "PKCS12", "sun.security.pkcs12.PKCS12KeyStore"),
+            ("KeyManagerFactory", "SunX509", "sun.security.ssl.KeyManagerFactoryImpl$SunX509"),
+            ("KeyManagerFactory", "NewSunX509", "sun.security.ssl.KeyManagerFactoryImpl$X509"),
+            ("TrustManagerFactory", "PKIX", "sun.security.ssl.TrustManagerFactoryImpl$PKIXFactory"),
+            ("SSLContext", "TLS", "sun.security.ssl.SSLContextImpl$TLSContext"),
+        ] {
+            code.extend([
+                W::StructNewDefault(service),
+                W::LocalTee(2),
+                W::LocalGet(INSTANCE),
+                W::Call(word(kind, linker)),
+                W::Call(word(algorithm, linker)),
+                W::Call(word(implementation, linker)),
+                W::RefNull(NULL_REF),
+                W::RefNull(NULL_REF),
+                W::Call(constructor),
+                W::LocalGet(INSTANCE),
+                W::LocalGet(2),
+                W::Call(put),
+            ]);
+        }
     }
     code.extend([
         W::LocalGet(INSTANCE),

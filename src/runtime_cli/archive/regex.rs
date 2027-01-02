@@ -2,14 +2,13 @@
 
 #![forbid(unsafe_code)]
 
-mod ascii;
+use unjw_regex::{ascii, engine};
 pub(super) mod dfa;
-mod engine;
 #[cfg(test)]
 mod input_memory;
 mod scanner;
 
-use unjw::java::regex::{canonical, classes, parse};
+use unjw::java::regex::canonical;
 
 use regex::bytes::{CaptureLocations, Regex};
 use std::{
@@ -31,7 +30,6 @@ use wasmtime::{
 use super::{
     http::{GuestArray, char_array, char_array_from_slice, units},
     object::{Payload, PayloadAllocator},
-    string_case::point_at,
 };
 use engine::{Bounds, EndState, Program, Text};
 

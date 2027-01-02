@@ -1,7 +1,7 @@
 //! The store-local WasmGC registry for Java foreign callbacks.
 
 use wasm_encoder::{
-    BlockType, CodeSection, ComponentBuilder, ConstExpr, ExportKind, ExportSection, FieldType,
+    BlockType, CodeSection, ConstExpr, ExportKind, ExportSection, FieldType,
     Function, FunctionSection, GlobalSection, GlobalType, HeapType, Instruction as W, Module,
     RefType, StorageType, TypeSection, ValType,
 };
@@ -33,7 +33,8 @@ const ENTRY_REF: ValType = ValType::Ref(RefType {
     heap_type: HeapType::Concrete(ENTRY),
 });
 
-pub(super) fn component_instance(builder: &mut ComponentBuilder) -> u32 {
+#[cfg(feature = "compiler")]
+pub(super) fn component_instance(builder: &mut wasm_encoder::ComponentBuilder) -> u32 {
     let module = builder.core_module_raw(None, &registry());
     builder.core_instantiate(None, module, [])
 }

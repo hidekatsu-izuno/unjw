@@ -31,7 +31,7 @@ pub(super) fn emit<R: Read + Seek>(
     exceptions::open_catch(code);
     find_parameter_type(class, linker, code)?;
     // Internal engine types are deliberately hidden from Class.forName.
-    // Resolve only the platform provider's own registered agreement services.
+    native_engines(class, linker, code)?;
     native_agreement(class, linker, code);
     implementation_type(class, linker, code)?;
     let old = linker.classes.target_release() < 11;
@@ -55,6 +55,36 @@ pub(super) fn emit<R: Read + Seek>(
         PAYLOAD,
         PAYLOAD,
     ])
+}
+
+fn native_engines<R: Read + Seek>(
+    class: u32, l: &mut Linker<R>, c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use crypto::Class::*;
+    use W::*;
+    for (provider, kind, api, spi) in [
+        (Class::SunProvider,"KeyStore",KeyStore,PlatformKeyStore),
+        (Class::SunJsse,"KeyStore",KeyStore,PlatformKeyStore),
+        (Class::SunJsse,"KeyManagerFactory",KeyFactory,PlatformKeyManager),
+        (Class::SunJsse,"TrustManagerFactory",TrustFactory,PlatformTrustManager),
+        (Class::SunJsse,"SSLContext",SslContext,PlatformTls),
+    ] {
+        field(class, PROVIDER, 0, c);
+        c.push(RefTestNonNull(HeapType::Concrete(l.classes.load_builtin(provider.builtin()))));
+        field(class, TYPE, 0, c);
+        c.extend([Call(word(kind,l)), Call(l.string_equals()), I32And]);
+        if api == KeyStore {
+            field(class, ALGORITHM, 0, c);
+            c.extend([Call(word("PKCS12",l)), Call(l.string_equals()), I32And]);
+        }
+        c.push(If(BlockType::Empty));
+        field(class, ALGORITHM, 0, c);
+        field(class, PROVIDER, 0, c);
+        let desc = format!("(Ljava/lang/String;Ljava/security/Provider;)L{};",api.name());
+        c.extend([Call(static_call(class,Builtin::Crypto(api),"getInstance",&desc,l)?),
+            StructNew(l.builtin_instance(Builtin::Crypto(spi))),Return,End]);
+    }
+    Ok(())
 }
 
 fn native_agreement<R: Read + Seek>(

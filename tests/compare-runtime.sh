@@ -3260,6 +3260,11 @@ if [[ ${1:-} == --byte-input ]]; then
     exit 0
 fi
 
+if [[ ${1:-} == --big-integer-arithmetic ]]; then
+    release=8 compare_probe BigIntegerArithmeticProbe
+    exit 0
+fi
+
 if [[ ${1:-} == --integer-prime ]]; then
     release=8 compare_probe IntegerPrimeProbe
     exit 0

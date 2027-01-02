@@ -79,6 +79,7 @@ tools/low-load cargo test --offline --locked -p unjw-image -p unjw-awt -p unjw-j
 tools/low-load cargo test --offline --locked --bin unjw -- host_abi_tests guest_array_tests http_io::tests cmyk_guest_results command_host_dependencies
 tools/low-load cargo test --offline --locked --features swing,native-access,remote-rmi --bin unjw -- host_abi_tests command_host_dependencies cmyk_guest_results
 tools/low-load cargo build --offline --locked --bin unjw
+tools/low-load bash tests/check-host-dependencies.sh
 tools/low-load --test cli bash tests/check-host-abi.sh
 tools/low-load bash tests/check-host-abi.sh native
 ```
@@ -87,7 +88,7 @@ tools/low-load bash tests/check-host-abi.sh native
 
 [グループ別テスト](../src/runtime_cli/archive/services.rs) は各組の登録名を宣言と比較し、全別名を一つずつ選択する。native でも組ごとに import だけを持つ Wasm のリンクを検証する。システム側では終了コードの処理を有効・無効にした両方で、各登録名を単独で要求する。
 
-容量を調査するときだけ、Linux で `tools/measure-native-size groups` を実行する。標準入力を使う一つのプログラムを、全組を有効にした対照と実際の選択結果でリンクする。[比較処理](../tests/native-group-size.py) はリンクマップに残る登録関数を組ごとに照合する。共通の下位関数は別の組から使われる場合がある。機能ごとの追加削減量は `hello`、`resources`、`file`、`zip`、`awt`、`jdbc`、`icc`、`base64`、`midi`、`sampled` を個別に指定して測る。
+容量を調査するときだけ、Linux で `tools/measure-native-size groups` を実行する。標準入力を使う一つのプログラムを、全組を有効にした対照と実際の選択結果でリンクする。[比較処理](../tests/native-group-size.py) はリンクマップに残る登録関数を組ごとに照合する。共通の下位関数は別の組から使われる場合がある。機能ごとの追加削減量は `hello`、`tcp`、`digest`、`tools`、`resources`、`file`、`zip`、`awt`、`jdbc`、`icc`、`base64`、`midi`、`sampled` を個別に指定して測る。
 
 追加機能を含めた全登録の容量調査では、測定に使う CLI の機能を切り替え、最後に標準構成へ戻す。
 

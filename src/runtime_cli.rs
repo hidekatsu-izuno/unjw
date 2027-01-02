@@ -23,34 +23,37 @@ mod compute;
 mod container_metrics;
 mod core_host;
 mod datagrams;
-mod entropy;
+use unjw_crypto::entropy;
 mod file_channel;
 mod file_locks;
 mod finalization;
 mod heap;
 mod host_calls;
 mod host_text;
-mod http_fields;
+use unjw_http::fields as http_fields;
 mod http_host;
-mod http_io;
+mod http_io {
+    pub(super) use unjw_host_wasmtime::{GuestBytes, bytes_array};
+    pub(super) type BodyFrames = unjw_http::io::BodyFrames<wasmtime_wasi_http::WasiBody>;
+}
 mod http_tls;
-mod http_upgrade;
+use unjw_http::upgrade as http_upgrade;
 pub mod native;
 mod native_memory;
 mod network;
 mod otlp;
-mod servlet_connection;
+use unjw_servlet::connection as servlet_connection;
 mod servlet_host;
-mod servlet_path;
-mod servlet_realm;
-mod servlet_routing;
-mod servlet_tls;
-mod servlet_transport;
+use unjw_servlet::path as servlet_path;
+use unjw_servlet::realm as servlet_realm;
+use unjw_servlet::routing as servlet_routing;
+use unjw_servlet::tls as servlet_tls;
+use unjw_servlet::transport as servlet_transport;
 mod signals;
 mod split;
 mod terminal_echo;
 mod timezone;
-mod tls;
+use unjw_tls as tls;
 mod unix_filesystem;
 mod zip_stream;
 
@@ -61,7 +64,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use unjw_host_wasmtime::current_time_millis;
 
 use unjw::java::{
     JavaVersion,
@@ -86,13 +89,6 @@ pub(crate) use unjw_host_wasmtime::MutexExt;
 
 pub(crate) fn lock_unpoisoned<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock_unpoisoned()
-}
-
-fn current_time_millis() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or_else(
-        |before| -(before.duration().as_millis() as i64),
-        |after| after.as_millis() as i64,
-    )
 }
 
 pub fn is_assertion_switch(option: &str) -> bool {

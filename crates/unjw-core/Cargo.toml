@@ -11,7 +11,7 @@ path = "../../src/engine.rs"
 
 [features]
 default = ["compiler"]
-compiler = ["wasmtime/cranelift"]
+compiler = ["wasmtime/cranelift", "dep:wasm-compose", "dep:wit-parser", "dep:wit-component"]
 native-runtime = []
 portable-scheduler = []
 native-access = ["dep:unjw-native-access", "unjw-host-abi/native-access"]
@@ -39,6 +39,7 @@ jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
 jiff-tzdb = "1"
 lz4_flex = "0.14.2"
 memchr = "2"
+num-bigint = "0.5"
 openssl = "0.10"
 openssl-sys = "0.9"
 quick-xml = { version = "0.42", default-features = false }
@@ -56,10 +57,10 @@ unjw-swing = { path = "../unjw-swing", optional = true }
 url = "2.5"
 wasm-encoder = { version = "0.264", features = ["wasmparser"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }
-wasm-compose = "0.264"
+wasm-compose = { optional = true, version = "0.264" }
 wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
-wit-component = "0.264"
-wit-parser = "0.264"
+wit-component = { optional = true, version = "0.264" }
+wit-parser = { optional = true, version = "0.264" }
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 zlib-rs = { version = "=0.6.9", default-features = false, features = ["std", "__internal-api"] }
 

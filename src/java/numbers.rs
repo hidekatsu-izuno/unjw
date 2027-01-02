@@ -86,8 +86,17 @@ fn error_message(original: &[u16], trimmed: &[u16], release: i32) -> Vec<u16> {
     message
 }
 
-use openssl::bn::BigNum;
-pub fn decimal(text: &str) -> Option<BigNum> {
+pub use num_bigint::BigInt;
+use num_bigint::Sign;
+
+pub fn decimal(text: &str) -> Option<BigInt> {
+    if text.is_ascii() {
+        let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        return BigInt::parse_bytes(text.as_bytes(), 10);
+    }
     parse_big_integer(&text.encode_utf16().collect::<Vec<_>>(), 10)
 }
 
@@ -118,7 +127,7 @@ pub fn digit(unit: u16, radix: u32) -> Option<u32> {
     (value < radix).then_some(value)
 }
 
-pub fn parse_big_integer(input: &[u16], radix: i32) -> Option<BigNum> {
+pub fn parse_big_integer(input: &[u16], radix: i32) -> Option<BigInt> {
     let radix = u32::try_from(radix)
         .ok()
         .filter(|radix| (2..=36).contains(radix))?;
@@ -132,22 +141,13 @@ pub fn parse_big_integer(input: &[u16], radix: i32) -> Option<BigNum> {
     if digits.is_empty() {
         return None;
     }
-    let mut result = BigNum::new().ok()?;
-    let mut chunk = 0u32;
-    let mut scale = 1u32;
-    for &unit in digits {
-        if let Some(next) = scale.checked_mul(radix) {
-            scale = next;
-        } else {
-            result.mul_word(scale).ok()?;
-            result.add_word(chunk).ok()?;
-            scale = radix;
-            chunk = 0;
-        }
-        chunk = chunk * radix + digit(unit, radix)?;
-    }
-    result.mul_word(scale).ok()?;
-    result.add_word(chunk).ok()?;
-    result.set_negative(negative);
-    Some(result)
+    let digits = digits
+        .iter()
+        .map(|&unit| digit(unit, radix).map(|d| d as u8))
+        .collect::<Option<Vec<_>>>()?;
+    BigInt::from_radix_be(
+        if negative { Sign::Minus } else { Sign::Plus },
+        &digits,
+        radix,
+    )
 }

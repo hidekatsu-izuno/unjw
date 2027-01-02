@@ -2454,7 +2454,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 | 秘密鍵 | 通常の Java の一時鍵は永続化しない。OS の鍵を明示的に指定した場合は [NCrypt と鍵ストレージプロバイダー](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-and-retrieval) を使い、エクスポート不可の鍵はハンドルのまま操作する。 |
 | 証明書・信頼 | [既存の Crypt32 経路](../src/runtime_cli/tls/platform/windows.rs) と [証明書チェーン検証](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain) を利用する。OS の信頼ストアを既定とし、Java 側の明示指定を優先する。不要な外部取得、別ストアへの再試行、`SSL_CERT_FILE`・`SSL_CERT_DIR` の自動採用を行わない。 |
 | TLS | [Schannel と SSPI](https://learn.microsoft.com/en-us/windows/win32/secauthn/secure-channel) を [JSSE](../src/runtime_cli/tls.rs)、[HTTP](../src/runtime_cli/http_tls.rs)、[Servlet](../src/runtime_cli/servlet_tls.rs)、RMI で共有する。クライアント・サーバー、相互認証、SNI、ALPN、セッション再開、終了通知、`SSLEngine` の部分入出力と非同期 I/O を検査する。Java の制約と OS のポリシーをともに満たす場合だけ接続する。 |
-| 汎用多倍長演算 | [BigInteger](../src/runtime_cli/archive/big_integer.rs) と [BigDecimal](../src/runtime_cli/archive/big_decimal.rs) の OpenSSL BIGNUM 依存を切り離す。Java の数値演算は共通の Rust 実装を候補とし、速度・ピークメモリ・バイナリサイズを測定して採否を判断する。 |
+| 汎用多倍長演算 | [BigInteger](../src/runtime_cli/archive/big_integer.rs) と [BigDecimal](../src/runtime_cli/archive/big_decimal.rs) の係数は全 OS で Rust の `num_bigint::BigInt` を共有する。鍵・証明書を扱う OpenSSL プロバイダーとの境界で必要な場合だけ BIGNUM に変換する。速度・ピークメモリ・バイナリサイズの比較は別途行う。 |
 
 **乱数生成の移行状況**　[共通の乱数取得処理](../src/runtime_cli/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。非 Windows は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。Windows のビルドと実機検証、非 Windows の回帰確認は未完了。
 
@@ -2462,7 +2462,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 1. [依存定義](../Cargo.toml)、[ビルドスクリプト](../build.rs) と直接・推移依存をターゲット別に棚卸しする。ホストが Linux のクロスビルドでもターゲットに応じて選択する。共通 API から OpenSSL 固有の型を除き、既存の `windows-sys` を優先してハンドルの解放と鍵バッファーの消去を共通化する。
 2. 乱数・ハッシュから移す。[JAR 署名](../src/java/jar_signing.rs)、[リソース索引](../src/wasm/archive_runtime/resources/index.rs)、クラス生成、シリアライズ UID、一時ファイル、セッション ID、WebSocket、XML 署名にも適用する。OS 間で同じ入力の識別子と署名検証結果を比較する。
-3. 鍵・証明書・TLS と多倍長演算を移す。対応する Windows 版ごとに利用可能な機能を確認し、要求された機能を提供できないプロバイダーは該当 Java API の例外で失敗させる。弱い方式への変更や検証省略は行わない。既存の Java 機能が失われる場合は切り替え前に差分と代替案を提示して確認する。
+3. 鍵・証明書・TLS を移す。対応する Windows 版ごとに利用可能な機能を確認し、要求された機能を提供できないプロバイダーは該当 Java API の例外で失敗させる。弱い方式への変更や検証省略は行わない。既存の Java 機能が失われる場合は切り替え前に差分と代替案を提示して確認する。
 4. Windows 用の依存グラフから `openssl`、`openssl-sys`、`tokio-openssl`、`openssl-src` を除く。OpenSSL のヘッダー・ライブラリ・DLL がない Windows 環境でビルドし、依存グラフ、リンク結果、実行時ロードを検査する。ビルド時の外部コマンドやテスト用証明書の準備にも OpenSSL を要求しない。
 5. Windows 実機で OpenJDK 8・11・17・21・25 と比較する。正常系に加えて未対応プロバイダー、信頼されない証明書、ホスト名不一致、期限切れ、署名不一致、明示ストア、通信制限、反復実行時のハンドル解放を検査する。非 Windows 版の回帰も確認する。クロスコンパイルだけでは完了扱いにしない。
 
@@ -2472,9 +2472,9 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 `XMLSignatureFactory` は fastxml ベースの DOM に XML 署名を追加し、既存の署名を検証する。埋め込み署名の変換、同一文書内の参照、包括的・排他的正規化を扱い、参照のダイジェストと署名値は OpenSSL で処理する。`KeyInfo` は RSA・EC・DSA の公開鍵のほか、`X509Data` の証明書チェーン、CRL、サブジェクト名、SKI、発行者名とシリアル番号を元の順序で読み書きする。検証鍵は Java が渡した鍵または `KeySelector` で選ぶ。外部 URI、`KeyInfo` の拡張要素、追加の変換は実装途上。[DOM 署名ランタイム](../crates/unjw-xml/src/dom/signature.rs) · [XML Signature Syntax and Processing](https://www.w3.org/TR/xmldsig-core/)
 
-証明書のシリアル番号は OpenSSL BIGNUM に保持し、Java 側に `BigInteger` として渡す。`BigInteger` は文字列・符号付きバイト列との変換、整数演算、剰余演算、ビット演算、整数平方根を扱う。`X500Principal` は文字列の識別名と DER を読み込み、CRL は DER と PEM から読み込み、発行者と失効の有無を照会できる。[BigInteger ランタイム](../src/runtime_cli/archive/big_integer.rs) · [CRL ランタイム](../src/runtime_cli/archive/crypto/trust.rs)
+証明書のシリアル番号は Java 側に渡す時点で Rust の `BigInt` に変換する。`BigInteger` は文字列・符号付きバイト列との変換、整数演算、剰余演算、ビット演算、整数平方根を扱う。`X500Principal` は文字列の識別名と DER を読み込み、CRL は DER と PEM から読み込み、発行者と失効の有無を照会できる。[BigInteger ランタイム](../src/runtime_cli/archive/big_integer.rs) · [CRL ランタイム](../src/runtime_cli/archive/crypto/trust.rs)
 
-**✅ 実装済み** [BigInteger のバイト列変換](../src/runtime_cli/archive/big_integer.rs) は、符号と絶対値を別々に渡す場合と、2の補数で非負の値を渡す場合に、WasmGC 配列の指定範囲を直接 OpenSSL に渡す。負の2の補数だけを作業配列にコピーして絶対値へ変換する。ビット演算の結果など Rust 側が所有する配列はそのまま再利用する。2の補数への変換では末尾のゼロを飛ばし、最下位の非ゼロバイトを符号反転して上位のバイトを反転する。
+**BigInteger のバイト列変換と演算**　[変換処理](../src/runtime_cli/archive/big_integer.rs) は WasmGC 配列の指定範囲を借用し、符号と絶対値を別々に受け取る場合は `from_bytes_be`、2 の補数は `from_signed_bytes_be` を用いる。ビット演算は整数上で行い、`toByteArray()` で符号付きバイト列に変換する。[比較試験](../tests/fixtures/BigIntegerArithmeticProbe.java) は `tests/compare-runtime.sh --big-integer-arithmetic` で実行する。
 
 `Cipher` は OpenSSL EVP で AES の ECB・CBC・CTR・CFB・CFB8・OFB・GCM を処理する。ECB と CBC は PKCS#5 パディングに対応する。バイト配列と NIO バッファーを使った分割処理、IV と GCM パラメーターの指定、秘密鍵のラップとアンラップを扱う。`AlgorithmParameters` で AES と GCM のパラメーターを ASN.1 DER に変換し、読み直したパラメーターを `Cipher.init` に渡せる。GCM の復号はタグの検証に成功してから出力を書き込み、同じインスタンスでの暗号化用の鍵と IV の再利用を拒否する。その他の暗号方式と JCE のプロバイダー API は実装途上。[Cipher ランタイム](../src/runtime_cli/archive/crypto/cipher.rs) · [Java Cipher](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/crypto/Cipher.html)
 
@@ -3381,7 +3381,7 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 **✅ 完了** [`TimeUnit` と `ChronoUnit` の相互変換](../tests/fixtures/TimeUnitChronoProbe.java) は Java 11・17・21・25 で全7単位の往復、`Duration.of` との組み合わせ、未対応の単位と null の例外メッセージを OpenJDK と照合した。
 
-**✅ BigInteger の乱数生成と素数判定**　[比較テスト](../tests/fixtures/IntegerPrimeProbe.java) で乱数を受け取るコンストラクター 2 種、probablePrime、isProbablePrime、nextProbablePrime を OpenJDK 8・11・17・21・25 と照合した。最大 1024 ビットまでの生成値、乱数の呼び出し回数と次の出力、例外を確認した。100 ビット以上の生成時の追加判定と、素数判定・次の素数の検索には OpenSSL を使う。確率的な判定結果は OpenJDK と異なる場合がある。
+**✅ BigInteger の乱数生成と素数判定**　[比較テスト](../tests/fixtures/IntegerPrimeProbe.java) で乱数を受け取るコンストラクター 2 種、probablePrime、isProbablePrime、nextProbablePrime を OpenJDK 8・11・17・21・25 と照合した。最大 1024 ビットまでの生成値、乱数の呼び出し回数と次の出力、例外を確認した。100 ビット以上の生成時の追加判定と、素数判定・次の素数の検索には Rust の Miller–Rabin 判定を使う。追加判定の乱数は [共通の乱数取得処理](../crates/unjw-crypto/src/entropy.rs) から取得し、呼び出し元の Java Random を進めない。確率的な判定結果は OpenJDK と異なる場合がある。
 
 **✅ BigDecimal の MathContext 対応**　[比較テスト](../tests/fixtures/DecimalContextProbe.java) で Java 8・11・17・21・25 のコンストラクター、四則演算、商と余り、符号操作、負の指数を含む累乗、ulp を確認した。精度 0・1・3・9・34 と全 8 丸めモードを組み合わせ、スケール差が 10 億の加減算も比較した。[平方根](../tests/fixtures/DecimalSqrtProbe.java) は Java 11・17・21・25、[BigInteger.parallelMultiply](../tests/fixtures/IntegerParallelProductProbe.java) は Java 21・25 で照合した。乗算は既存の OpenSSL BIGNUM 実装を使用し、並列実行は行わない。再検証は `bash tests/compare-runtime.sh --decimal-context`。
 
@@ -8894,7 +8894,7 @@ UTF-8 定数だけを使う小さな Java メソッドを個別にコンパイ�
 
 ### 1. 何を省くと速くなるか
 
-[現在の表現](../src/wasm/bytecode/crypto.rs) は OpenSSL の多倍長整数を指す `externref` と符号付きの `i32` の scale。[Wasm の生成処理](../src/wasm/bytecode/crypto/big_decimal.rs) では `scale()` は既にフィールド読み出しで済む。変更前の `sum.add(BigDecimal.valueOf(cents, 2))` は毎回、整数の生成と加算で2回 Rust を呼び、入力と結果の WasmGC オブジェクトを作る。[Rust の binary](../src/runtime_cli/archive/big_decimal.rs) では両辺の scale が同じでも `scale_up(value, 0)` で両方の整数を複製していた。
+[現在の表現](../src/wasm/bytecode/crypto.rs) は Rust の `BigInt` を指す `externref` と符号付きの `i32` の scale。[Wasm の生成処理](../src/wasm/bytecode/crypto/big_decimal.rs) では `scale()` は既にフィールド読み出しで済む。変更前の `sum.add(BigDecimal.valueOf(cents, 2))` は毎回、整数の生成と加算で2回 Rust を呼び、入力と結果の WasmGC オブジェクトを作る。[Rust の binary](../src/runtime_cli/archive/big_decimal.rs) では両辺の scale が同じでも `scale_up(value, 0)` で両方の整数を複製していた。
 
 リポジトリ外で同じ Java のループを5通りに変換して比較した。正負の明細1,024件、初期値は `0.00`。単純合算と、各明細に `1.07` を掛けて `setScale(2, HALF_EVEN)` してから合算する場合を測った。どちらも最後に `scaleByPowerOfTen(2).longValueExact()` で最小通貨単位の合計を返す。
 
@@ -9669,6 +9669,32 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 `groups` の対照はアーカイブ 188 組とシステム 28 組。ほかの行と対照が異なるため、削減量は合算できない。57-8 の記録との比較では Hello は 15,681,608 → 13,619,088 バイト、SQL 日時は 31,177,944 → 25,128,720 バイト。両方とも再編前に保存した Wasm と再編後の生成物がバイト単位で一致し、旧 Wasm の CLI と native の出力は Java と一致した。
 
 標準構成の 216 組で最終リンクを照合した。`swing,native-access,remote-rmi` を有効にした 218 組では登録と ABI を検証した。Java 25 との比較では FileStore、ファイルロック、ZIP・ZipFS の 8 ケースが一致した。FileStore の公開先が空の場合は `--allow-dir ""` を明示して検査する。FileSystemPath13Probe では [JDK-8394638](ISSUES_OpenJDK.md) に関する 1 行だけが異なる。URI のスキームに一致したプロバイダーが `UnsupportedOperationException` を投げた場合、Java 25 は次のプロバイダーを試し、unjw は例外を呼び出し元へ返す。パス指定での再試行は一致した。
+
+### 57-11 TCP と HTTP
+
+- [unjw-net](../crates/unjw-net) にアドレス解決、インターフェース列挙、接続許可の判定を、[unjw-http](../crates/unjw-http) にヘッダー、本文フレーム、プロトコル切り替えを移した。双方は相手の crate と Wasmtime に依存しない。[実行環境](../src/runtime_cli/network/policy.rs) が WASI ソケットと HTTP の接続先に共通の許可設定を適用する。
+- アドレスとインターフェースの登録を HTTP クライアントから独立させた。ソケット、REST サーバー、TLS エンジンも個別に選ぶ。
+
+### 57-12 暗号と TLS
+
+- [unjw-crypto](../crates/unjw-crypto) にダイジェスト、HMAC、乱数源、DER の処理を移した。XML 固有のアルゴリズム名は呼び出し元で解決する。[unjw-tls](../crates/unjw-tls) が通信と暗号の両方を使い、証明書の検証やセッションの管理を行う。
+- MessageDigest と乱数を個別に登録する。ダイジェストだけの入力で TLS とソケットが選ばれないことを検査する。
+
+### 57-13 Servlet と Jakarta の任意仕様
+
+- [unjw-servlet](../crates/unjw-servlet) に要求の接続情報、パス、ルーティング、認証、Cookie、通信を、[unjw-rest](../crates/unjw-rest) に Cache-Control、Cookie、要求のメディア選択、SSE を移した。JSON-P は従来の [unjw-json](../crates/unjw-json) に置く。これらは互いの crate を必要としない。
+- REST の URI 変換、multipart、ヘッダー、SSE を Java SE の URI や HTTP と別に登録する。EL、REST、ログの設定読み込みも個別に選択する。CDI の要求スコープ、Servlet と共用する multipart、スタンドアロン REST の起動など、実行中の状態に直接触れる処理はホストで接続する。
+- この分割は native の登録関数の選択と最終リンクに適用する。通常の CLI は動的に読み込むアプリケーションのために各仕様を引き続きビルドする。
+
+### 57-14 国際化・日時・正規表現
+
+- [unjw-i18n](../crates/unjw-i18n) は Locale、言語タグ、リソースバンドルの候補順、書式パターンの変換を扱う。[unjw-time](../crates/unjw-time) は Instant、LocalDate、ZonedDateTime と暦の演算を扱う。既定のタイムゾーンやロケールの設定は実行環境から渡す。
+- [unjw-regex](../crates/unjw-regex) に正規表現エンジンと ASCII の処理を移した。ゲストのオブジェクトにアクセスする登録関数はホストに置く。
+
+### 57-15 コンパイラと実行環境
+
+- コンポーネントの生成、WIT の解析と合成、WAT の読み込みをコンパイラ構成に限定した。[依存関係の検査](../tests/check-host-dependencies.sh) で native 実行用の通常依存に Cranelift のコード生成や WIT の合成が入らないことを確認する。
+- 実行時に Java アプリケーションが呼ぶ javax.tools と Javadoc は [unjw-tools](../crates/unjw-tools) に移した。ファイル管理、モジュール、オプション照会、コンパイル、文書生成を個別に登録する。Java ソースの解析・コンパイル本体は共用する。ファイルアクセスと起動モジュールの情報はホストが提供する。
 
 ### 機能ごとの完了条件
 

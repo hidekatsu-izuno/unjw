@@ -1021,6 +1021,7 @@ async fn shutdown_signal() -> std::io::Result<()> {
     tokio::signal::ctrl_c().await
 }
 
+#[cfg(feature = "compiler")]
 struct Deployment {
     store: Store<HostState>,
     proxy: Proxy,
@@ -1029,6 +1030,7 @@ struct Deployment {
     _temporary: ServletDirectory,
 }
 
+#[cfg(feature = "compiler")]
 fn link_session_services(linker: &mut Linker<HostState>) -> Result<()> {
     let mut root = linker.root();
     root.func_wrap("unjw-servlet-wall-millis", |mut store, ()| {
@@ -1090,6 +1092,7 @@ impl Drop for ServletDirectory {
     }
 }
 
+#[cfg(feature = "compiler")]
 impl Deployment {
     async fn instantiate_with_realm(
         bytes: &[u8],
@@ -1163,6 +1166,7 @@ impl Deployment {
     }
 }
 
+#[cfg(feature = "compiler")]
 fn lifecycle_hook(
     instance: &Instance,
     store: &mut Store<HostState>,
@@ -1175,6 +1179,7 @@ fn lifecycle_hook(
         .map_err(|error| error.context(format!("loading Servlet lifecycle export {name}")))?)
 }
 
+#[cfg(feature = "compiler")]
 async fn handle<B>(deployment: Arc<Mutex<Deployment>>, request: Request<B>) -> Response<WasiBody>
 where
     B: Body<Data = Bytes> + Send + 'static,

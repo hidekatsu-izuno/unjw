@@ -105,6 +105,7 @@ pub(super) enum Op {
     CertificateType(bool),
     Encode(Import),
     CrlRevoked,
+    EncodedPrincipal { crl: bool, issuer: bool },
     CrlIssuer,
     SerialNumber,
     PrincipalEqual,
@@ -171,14 +172,15 @@ impl Op {
         (X509CrlImpl, "isRevoked", "(Ljava/security/cert/Certificate;)Z") => Self::CrlRevoked,
         (X509Crl, "getEncoded", "()[B") => Self::Abstract,
         (X509CrlImpl, "getEncoded", "()[B") => Self::Encode(Import::CrlEncode),
-        (X509Crl | X509CrlImpl, "getIssuerX500Principal", "()Ljavax/security/auth/x500/X500Principal;") => Self::CrlIssuer,
+        (X509Crl, "getIssuerX500Principal", "()Ljavax/security/auth/x500/X500Principal;") => Self::EncodedPrincipal { crl: true, issuer: true },
+        (X509CrlImpl, "getIssuerX500Principal", "()Ljavax/security/auth/x500/X500Principal;") => Self::CrlIssuer,
 
         (Certificate | X509Certificate, "getEncoded", "()[B") => Self::Abstract,
         (Certificate | CertificateImpl, "equals", "(Ljava/lang/Object;)Z") => Self::CertificateEqual,
         (Certificate, "hashCode", "()I") => Self::CertificateHash,
         (CertificateImpl, "getEncoded", "()[B") => Self::Encode(Import::CertificateEncode),
         (CertificateImpl, "hashCode", "()I") => Self::Hash(false),
-        (X509Certificate, "getSubjectX500Principal" | "getIssuerX500Principal", "()Ljavax/security/auth/x500/X500Principal;") => Self::Abstract,
+        (X509Certificate, "getSubjectX500Principal" | "getIssuerX500Principal", "()Ljavax/security/auth/x500/X500Principal;") => Self::EncodedPrincipal { crl: false, issuer: name == "getIssuerX500Principal" },
         (X509Certificate, "getBasicConstraints", "()I") => Self::Abstract,
         (CertificateImpl, "getBasicConstraints", "()I") => Self::BasicConstraints,
         (X509Certificate, "getIssuerDN" | "getSubjectDN", "()Ljava/security/Principal;") => Self::Abstract,
@@ -602,6 +604,34 @@ impl Op {
                     W::Call(linker.import(Import::CertificateSerial)),
                     W::StructNew(instance(BigInteger, linker)),
                 ]);
+            }
+            Self::EncodedPrincipal { crl, issuer } => {
+                // Subclasses need only implement getEncoded(). Decode with the
+                // same X.509 reader as CertificateFactory, without assuming a
+                // native handle in the user-defined object.
+                use crate::wasm::bytecode::{collections, documents::virtual_call};
+                let api = Builtin::Crypto(if crl { X509Crl } else { X509Certificate });
+                let (stream, init) = collections::constructor(
+                    class, Builtin::ByteArrayInputStream, "([B)V", linker,
+                )?;
+                code.extend([
+                    W::StructNewDefault(stream), W::LocalTee(1), W::LocalGet(0),
+                    W::Call(virtual_call(api, "getEncoded", "()[B", linker)?), W::Call(init),
+                ]);
+                locals.push(PAYLOAD);
+                locals.extend(super::factory_native::one(crl, linker, code)?);
+                let decoded = instance(if crl { X509CrlImpl } else { CertificateImpl }, linker);
+                code.extend([
+                    W::StructGet { struct_type_index: decoded, field_index: 0 },
+                    W::RefAsNonNull,
+                ]);
+                if crl {
+                    code.push(W::Call(linker.import(Import::CrlIssuer)));
+                } else {
+                    code.extend([W::I32Const(i32::from(issuer)),
+                        W::Call(linker.import(Import::CertificatePrincipal))]);
+                }
+                code.push(W::StructNew(instance(X500Principal, linker)));
             }
             Self::CrlIssuer => {
                 native(class, code);
@@ -1075,8 +1105,9 @@ pub(super) fn initialize_context<R: Read + Seek>(
     const KEYS: u32 = 7;
     const IDENTITIES: u32 = 8;
     let unsupported = Builtin::Crypto(KeyManagement);
-    code.extend([W::LocalGet(3), W::RefIsNull, W::I32Eqz]);
-    fail_if(unsupported, linker, code);
+    // OpenSSL owns TLS randomness. Accept the platform default but never
+    // silently substitute it for an application-supplied RNG implementation.
+    super::random::require_native_default(3, linker, code)?;
     first_manager(
         1,
         KEYS,

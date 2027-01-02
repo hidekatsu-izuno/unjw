@@ -10,8 +10,11 @@ pub(in crate::wasm) use descriptor::{
 mod fragments;
 pub(super) mod initializers;
 pub(in crate::wasm) use initializers::{BinaryInitializer, WebSocketArchive};
+#[cfg(feature = "compiler")]
 pub(super) mod request;
+#[cfg(feature = "compiler")]
 pub(super) mod response;
+#[cfg(feature = "compiler")]
 pub(super) mod runtime;
 
 fn java_identifier(name: &str) -> bool {

@@ -22,16 +22,54 @@ pub(super) fn check<R: Read + Seek>(
     caller: u32,
     certs: u32,
     names: u32,
+    base: u32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
     let enabled = virtual_call(PARAMS, "isRevocationEnabled", "()Z", linker)?;
+    // An explicit PKIXRevocationChecker applies even when automatic
+    // revocation checking is disabled. Only the provider checker is handled
+    // here. Custom implementations still receive ordinary checker callbacks.
+    let (list, index, explicit) = (base, base + 5, base + 6);
+    let provider = linker.classes.load_builtin(Builtin::Crypto(Class::ProviderRevocationChecker));
+    let option = Builtin::Crypto(Class::PkixRevocationOption);
+    let option_ty = linker.classes.load_builtin(option);
+    let contains = virtual_call(SET, "contains", "(Ljava/lang/Object;)Z", linker)?;
     code.extend([
-        W::LocalGet(STATUS),
-        W::I32Eqz,
         W::LocalGet(2),
-        W::Call(enabled),
-        W::I32And,
+        W::Call(virtual_call(PARAMS, "getCertPathCheckers", "()Ljava/util/List;", linker)?),
+        W::LocalTee(list),
+        W::Call(virtual_call(LIST, "size", "()I", linker)?),
+        W::LocalSet(index),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(index), W::I32Eqz, W::BrIf(1),
+        W::LocalGet(list), W::LocalGet(index), W::I32Const(1), W::I32Sub, W::LocalTee(index),
+        W::Call(virtual_call(LIST, "get", "(I)Ljava/lang/Object;", linker)?),
+        W::LocalTee(VALUE),
+        W::RefTestNonNull(HeapType::Concrete(provider)),
+        W::If(BlockType::Empty),
+        W::LocalGet(explicit),
+    ]);
+    super::super::fail_if(PARAMETERS_ERROR, linker, code);
+    code.extend([
+        W::I32Const(1), W::LocalSet(explicit),
+        // Never substitute a local CRL when the caller requires OCSP only.
+        W::Call(linker.initialize(option_ty)),
+        W::LocalGet(VALUE),
+        W::Call(virtual_call(Builtin::Crypto(Class::PkixRevocationChecker),
+            "getOptions", "()Ljava/util/Set;", linker)?),
+        W::LocalTee(VALUE),
+        W::GlobalGet(linker.object_constant(option, "NO_FALLBACK").index), W::Call(contains),
+        W::LocalGet(VALUE),
+        W::GlobalGet(linker.object_constant(option, "PREFER_CRLS").index), W::Call(contains),
+        W::I32Eqz, W::I32And, W::LocalGet(STATUS), W::I32Eqz, W::I32And,
+        W::If(BlockType::Empty),
+        W::I32Const(status::REVOCATION_UNKNOWN), W::LocalSet(STATUS),
+        W::I32Const(-1), W::LocalSet(INVALID_INDEX), W::End,
+        W::End, W::Br(0), W::End, W::End,
+        W::LocalGet(STATUS), W::I32Eqz,
+        W::LocalGet(2), W::Call(enabled), W::LocalGet(explicit), W::I32Or, W::I32And,
         W::If(BlockType::Empty),
     ]);
     let array = collect(caller, linker, code)?;

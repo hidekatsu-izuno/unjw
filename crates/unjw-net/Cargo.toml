@@ -1,0 +1,17 @@
+[package]
+name = "unjw-net"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+tokio = { version = "1", features = ["net"] }
+socket2 = { version = "0.6", features = ["all"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1.1", features = ["event", "fs", "net", "param", "process", "termios", "thread", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }

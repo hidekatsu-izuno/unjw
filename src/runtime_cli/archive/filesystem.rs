@@ -62,7 +62,7 @@ impl unjw_fs::Context for Runtime {
     }
 }
 
-pub(super) fn link_config<T: 'static>(
+pub(super) fn link_rest_config<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut Runtime,
 ) -> Result<()> {
@@ -81,6 +81,13 @@ pub(super) fn link_config<T: 'static>(
                 .transpose()
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_el_config<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::ElConfiguration.name(),
@@ -101,6 +108,13 @@ pub(super) fn link_config<T: 'static>(
             }
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_logging_config<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::LoggingConfiguration.name(),

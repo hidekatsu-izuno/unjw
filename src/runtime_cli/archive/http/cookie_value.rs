@@ -1,12 +1,11 @@
 //! Parsing and value semantics of java.net.HttpCookie.
 
-use crate::runtime_cli::archive::object::RootedGcExt as _;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use unjw::wasm::archive_runtime::{self as abi, Import, cookie::*};
 use wasmtime::{Caller, Linker, Result, Val, error::Context};
 
-use super::{GuestArray, array, array_field, string_storage, string, struct_like, structure};
+use super::{GuestArray, array, array_field, string, struct_like, structure};
 use crate::runtime_cli::archive::{
     Runtime,
     big_integer::digit,
@@ -15,6 +14,7 @@ use crate::runtime_cli::archive::{
     object::Payload as _,
 };
 
+pub(super) use unjw_host_wasmtime::fields::{new_string,read_string,string_field};
 pub(super) use crate::runtime_cli::archive::Object;
 type Outcome = (i32, Option<GuestArray>, Option<Object>);
 
@@ -178,42 +178,6 @@ pub(super) fn now() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as i64
-}
-
-pub(super) fn new_string<T>(
-    caller: &mut Caller<'_, T>,
-    witness: &Object,
-    chars: &GuestArray,
-    value: &str,
-) -> Result<Object> {
-    let chars = string_storage(caller, chars, value.encode_utf16())?;
-    struct_like(caller, witness, &[Val::AnyRef(Some(chars.into()))])
-}
-
-pub(super) fn read_string<T>(
-    caller: &mut Caller<'_, T>,
-    reference: Option<Object>,
-) -> Result<Option<String>> {
-    if let Some(reference) = reference {
-        let chars = array_field(&mut *caller, &reference, 0)?;
-        string(caller, &chars).map(Some)
-    } else {
-        Ok(None)
-    }
-}
-
-pub(super) fn string_field<T>(
-    caller: &mut Caller<'_, T>,
-    object: &Object,
-    field: u32,
-) -> Result<Option<Object>> {
-    super::reference_field(&mut *caller, object, field)?
-        .map(|value| {
-            value
-                .rooted_struct(&mut *caller)?
-                .context("invalid HttpCookie string")
-        })
-        .transpose()
 }
 
 pub(super) fn read_cookie<T>(caller: &mut Caller<'_, T>, object: &Object) -> Result<Cookie> {

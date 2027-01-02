@@ -6,7 +6,7 @@ use crate::runtime_cli::archive::object::Payload as _;
 
 mod alpn;
 mod cipher;
-mod der;
+use unjw_crypto::{Digest, der, hash_name, status};
 pub(in crate::runtime_cli) mod engine;
 mod key_selection;
 mod random;
@@ -14,10 +14,11 @@ pub(super) mod session;
 mod settings;
 pub(super) mod signature;
 mod verification;
+pub(super) use engine::link as link_engine;
+pub(super) use random::link as link_random;
 pub(super) use settings::{packet_size, server_names};
 pub(super) mod socket;
 mod trust;
-pub(in crate::runtime_cli) use trust::pss_hashes;
 pub(super) use trust::principal::validate_dn;
 
 use std::sync::{Arc, Mutex};
@@ -25,7 +26,7 @@ use std::sync::{Arc, Mutex};
 use unjw::wasm::archive_runtime::{self as abi, Import, crypto as jca};
 use openssl::{
     error::ErrorStack,
-    hash::{Hasher, MessageDigest},
+    hash::MessageDigest,
     md::{Md, MdRef},
     md_ctx::MdCtx,
     pkey::{PKey, Private},
@@ -43,6 +44,22 @@ use crate::runtime_cli::{
 };
 
 use crate::runtime_cli::archive::Handle;
+
+// Only the crypto provider uses BIGNUM. All guest BigInteger handles share
+// the same representation, including key components and certificate serials.
+fn java_integer(n: &openssl::bn::BigNumRef) -> num_bigint::BigInt {
+    use num_bigint::{BigInt, Sign};
+    let sign = if n.is_negative() { Sign::Minus } else { Sign::Plus };
+    BigInt::from_bytes_be(sign, &zeroize::Zeroizing::new(n.to_vec()))
+}
+
+fn provider_integer<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<openssl::bn::BigNum> {
+    let n = super::big_integer::value(caller, handle)?;
+    let bytes = zeroize::Zeroizing::new(n.magnitude().to_bytes_be());
+    let mut result = openssl::bn::BigNum::from_slice(&bytes)?;
+    result.set_negative(n.sign() == num_bigint::Sign::Minus);
+    Ok(result)
+}
 
 pub(super) fn strings<T>(
     caller: &mut Caller<'_, T>,
@@ -67,124 +84,6 @@ pub(super) fn strings<T>(
             string(caller, &units).map(Some)
         })
         .collect()
-}
-
-enum Digest {
-    Hash(MessageDigest, Hasher),
-    Mac(&'static MdRef, Option<Hmac>),
-}
-
-struct Hmac {
-    key: PKey<Private>,
-    context: MdCtx,
-}
-
-impl Digest {
-    fn open(family: i32, algorithm: &str) -> Option<(i32, Self)> {
-        let name = match family {
-            jca::HASH => hash_name(&algorithm.to_ascii_uppercase())?,
-            jca::HMAC => {
-                let algorithm = algorithm.to_ascii_uppercase();
-                hash_name(algorithm.strip_prefix("HMAC")?)?
-            }
-            jca::XML_DIGEST => xml_hash_name(algorithm)?,
-            _ => return None,
-        };
-        let md = MessageDigest::from_name(name)?;
-        // Probe the actual platform provider, which may disable individual algorithms.
-        let hash = Hasher::new(md).ok()?;
-        let digest = if family == jca::HMAC {
-            let md = Md::from_nid(md.type_())?;
-            Hmac::new(md, PKey::hmac(&[0]).ok()?).ok()?;
-            Self::Mac(md, None)
-        } else {
-            Self::Hash(md, hash)
-        };
-        Some((md.size() as i32, digest))
-    }
-
-    fn init(&mut self, key: &[u8]) -> i32 {
-        let Self::Mac(md, state) = self else {
-            return jca::FAILED;
-        };
-        // HMAC zero-pads short keys to a full block. Use one zero byte for
-        // the empty key so providers that require a key buffer can accept it.
-        let key = if key.is_empty() { &[0] } else { key };
-        match PKey::hmac(key).and_then(|key| Hmac::new(md, key)) {
-            Ok(mac) => {
-                *state = Some(mac);
-                jca::OK
-            }
-            Err(_) => jca::INVALID_KEY,
-        }
-    }
-
-    fn update(&mut self, input: &[u8]) -> i32 {
-        match self {
-            Self::Hash(_, hash) => status(hash.update(input)),
-            Self::Mac(_, Some(mac)) => status(mac.context.digest_sign_update(input)),
-            Self::Mac(_, None) => jca::UNINITIALIZED,
-        }
-    }
-
-    fn finish(&mut self) -> (i32, Option<Vec<u8>>) {
-        let result = match self {
-            Self::Hash(_, hash) => hash.finish().map(|bytes| bytes.to_vec()),
-            Self::Mac(md, Some(mac)) => mac.finish(md),
-            Self::Mac(_, None) => return (jca::UNINITIALIZED, None),
-        };
-        match result {
-            Ok(data) => (jca::OK, Some(data)),
-            Err(_) => (jca::FAILED, None),
-        }
-    }
-
-    fn reset(&mut self) -> i32 {
-        match self {
-            Self::Hash(md, hash) => status(Hasher::new(*md).map(|fresh| *hash = fresh)),
-            Self::Mac(md, Some(mac)) => status(mac.reset(md)),
-            Self::Mac(_, None) => jca::OK,
-        }
-    }
-}
-
-impl Hmac {
-    fn new(md: &MdRef, key: PKey<Private>) -> std::result::Result<Self, ErrorStack> {
-        let mut context = MdCtx::new()?;
-        context.digest_sign_init(Some(md), &key)?;
-        Ok(Self { key, context })
-    }
-
-    fn finish(&mut self, md: &MdRef) -> std::result::Result<Vec<u8>, ErrorStack> {
-        let mut output = Vec::with_capacity(md.size());
-        self.context.digest_sign_final_to_vec(&mut output)?;
-        self.reset(md)?;
-        Ok(output)
-    }
-
-    fn reset(&mut self, md: &MdRef) -> std::result::Result<(), ErrorStack> {
-        *self = Self::new(md, self.key.clone())?;
-        Ok(())
-    }
-}
-
-fn hash_name(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "MD2" => "MD2",
-        "MD5" => "MD5",
-        "SHA" | "SHA1" | "SHA-1" => "SHA1",
-        "SHA224" | "SHA-224" => "SHA224",
-        "SHA256" | "SHA-256" => "SHA256",
-        "SHA384" | "SHA-384" => "SHA384",
-        "SHA512" | "SHA-512" => "SHA512",
-        "SHA512/224" | "SHA-512/224" => "SHA512-224",
-        "SHA512/256" | "SHA-512/256" => "SHA512-256",
-        "SHA3-224" => "SHA3-224",
-        "SHA3-256" => "SHA3-256",
-        "SHA3-384" => "SHA3-384",
-        "SHA3-512" => "SHA3-512",
-        _ => return None,
-    })
 }
 
 use unjw_xml::xml_hash_name;
@@ -222,13 +121,6 @@ struct Tls {
     context: Option<Arc<SslContext>>,
     sessions: tls::SessionContexts,
     prefer_local_cipher_order: bool,
-}
-
-fn status<E>(result: std::result::Result<(), E>) -> i32 {
-    match result {
-        Ok(()) => jca::OK,
-        Err(_) => jca::FAILED,
-    }
 }
 
 fn state<S: Send + 'static, T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Arc<Mutex<S>>> {
@@ -411,16 +303,13 @@ fn read_bytes<T>(
     })
 }
 
-pub(super) fn link<T: 'static>(
-    linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut super::Runtime,
-) -> Result<()> {
+pub(super) fn link_digest<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::DigestOpen.name(),
         |mut caller: Caller<'_, T>, family: i32, algorithm: GuestArray| {
             let algorithm = string(&mut caller, &algorithm)?;
-            let Some((length, digest)) = Digest::open(family, &algorithm) else {
+            let Some((length, digest)) = Digest::open(family, &algorithm, xml_hash_name) else {
                 return Ok((0, None));
             };
             let handle = ExternRef::new(&mut caller, Arc::new(Mutex::new(digest)))?;
@@ -489,6 +378,13 @@ pub(super) fn link<T: 'static>(
             Ok(status)
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::TlsOpenConfigured.name(),
@@ -585,11 +481,9 @@ pub(super) fn link<T: 'static>(
     trust::link(linker, runtime)?;
     session::link(linker, runtime)?;
     cipher::link(linker)?;
-    random::link(linker)?;
     signature::link(linker)?;
     alpn::link(linker)?;
     key_selection::link(linker)?;
     verification::link(linker)?;
-    socket::link(linker, runtime)?;
-    engine::link(linker)
+    Ok(())
 }

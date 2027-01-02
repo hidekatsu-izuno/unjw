@@ -11,7 +11,7 @@ path = "../../src/host_runtime.rs"
 
 [features]
 default = ["compiler"]
-compiler = ["unjw/compiler", "wasmtime/cranelift"]
+compiler = ["unjw/compiler", "unjw-tools/cli", "wasmtime/cranelift", "dep:wasm-encoder", "dep:wat"]
 native-runtime = ["unjw/native-runtime"]
 native-access = ["unjw/native-access", "dep:unjw-native-access", "unjw-host-abi/native-access"]
 remote-rmi = ["unjw/remote-rmi", "dep:unjw-remote-rmi", "unjw-host-abi/remote-rmi"]
@@ -46,6 +46,9 @@ png = "0.18"
 libm = "0.2.16"
 lz4_flex = "0.14.2"
 memchr = "2"
+num-bigint = "0.5"
+num-integer = "0.1"
+num-traits = "0.2"
 openssl = "0.10"
 openssl-sys = "0.9"
 rayon-core = "1.13"
@@ -62,6 +65,16 @@ unicode-bidi = "0.3.18"
 unicode-general-category = "1"
 unjw-awt = { path = "../unjw-awt" }
 unjw-image = { path = "../unjw-image" }
+unjw-net = { path = "../unjw-net" }
+unjw-http = { path = "../unjw-http" }
+unjw-crypto = { path = "../unjw-crypto" }
+unjw-tls = { path = "../unjw-tls" }
+unjw-servlet = { path = "../unjw-servlet" }
+unjw-i18n = { path = "../unjw-i18n" }
+unjw-time = { path = "../unjw-time" }
+unjw-regex = { path = "../unjw-regex" }
+unjw-tools = { path = "../unjw-tools" }
+unjw-rest = { path = "../unjw-rest" }
 unjw-fs = { path = "../unjw-fs" }
 unjw-zip = { path = "../unjw-zip" }
 unjw-jdbc = { path = "../unjw-jdbc" }
@@ -75,9 +88,9 @@ unjw-native-access = { path = "../unjw-native-access", optional = true }
 unjw-remote-rmi = { path = "../unjw-remote-rmi", optional = true }
 unjw-swing = { path = "../unjw-swing", optional = true }
 url = "2.5"
-wasm-encoder = { version = "0.264", features = ["wasmparser"] }
+wasm-encoder = { optional = true, version = "0.264", features = ["wasmparser"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }
-wat = "1.264"
+wat = { optional = true, version = "1.264" }
 wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
 wasmtime-wasi = { version = "52.0.1", default-features = false, features = ["p1", "p2"] }
 wasmtime-wasi-http = { version = "52.0.1", default-features = false, features = ["p2"] }
@@ -95,4 +108,6 @@ rustix = { version = "1.1", features = ["event", "fs", "net", "param", "process"
 windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }
 
 [dev-dependencies]
+wat = "1.264"
+unjw-tls = { path = "../unjw-tls", features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }

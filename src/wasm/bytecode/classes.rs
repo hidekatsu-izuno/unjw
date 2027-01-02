@@ -1160,6 +1160,9 @@ impl<R: Read + Seek> Classes<R> {
             if package(from) != package(target_name)
                 || !self.same_defining_loader(from, target_name)
             {
+                if std::env::var_os("UNJW_TRACE_OPTIMIZATIONS").is_some() && target_name == "unjw/internal/OpenSslCertificate" {
+                    eprintln!("{}", std::backtrace::Backtrace::force_capture());
+                }
                 let from_module = self
                     .archive_module_of(from)
                     .map(|unit| self.archive_modules()[&unit].name.as_str());

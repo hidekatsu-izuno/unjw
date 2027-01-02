@@ -108,7 +108,7 @@ fn encode<T>(
     Ok(Some(out))
 }
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(in crate::runtime_cli::archive) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::RestMultipart.name(),

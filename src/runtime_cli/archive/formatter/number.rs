@@ -1,5 +1,6 @@
 use super::{Failure, Flags, Spec, Style, abi, justify, reserve};
 use crate::runtime_cli::archive::big_integer;
+use num_traits::Signed;
 
 pub(super) fn integer(
     spec: &Spec,

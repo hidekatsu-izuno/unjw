@@ -103,6 +103,51 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         ),
         service!(
             [
+                InetAddressCreate,
+                InetAddressLocalHostName,
+                InetAddressLookupAll,
+                InetAddressLookupEntry,
+                InetAddressReachable,
+                InetAddressReverseName,
+                InetAddressText,
+                InetResolverLookup,
+                InetResolverPolicy,
+                InetResolverReverse,
+                NetworkInterfaceProperty,
+                NetworkInterfaceSnapshot
+            ],
+            |l, r, _, _| http::link_network(l, r)
+        ),
+        service!(
+            [
+                RestCacheParse,
+                RestCacheText
+            ],
+            |l, _, _, _| unjw_rest::cache::link(l)
+        ),
+        service!(
+            [
+                RestCookieParse,
+                RestCookieText,
+                RestRequestValues
+            ],
+            |l, _, _, _| unjw_rest::cookie::link(l)
+        ),
+        service!(
+            [
+                RestEvents,
+                RestRetry
+            ],
+            |l, _, _, _| unjw_rest::events::link(l)
+        ),
+        service!(
+            [
+                RestMultipart
+            ],
+            |l, _, _, _| http::rest_multipart::link(l)
+        ),
+        service!(
+            [
                 AbortHttpResponse,
                 AbortWebSocket,
                 AcceptHttpPush,
@@ -152,20 +197,8 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 HttpUrlSocksProxy,
                 HttpUrlTunnelChallenge,
                 IncludeHttpExceptionDetails,
-                InetAddressCreate,
-                InetAddressLocalHostName,
-                InetAddressLookupAll,
-                InetAddressLookupEntry,
-                InetAddressReachable,
-                InetAddressReverseName,
-                InetAddressText,
-                InetResolverLookup,
-                InetResolverPolicy,
-                InetResolverReverse,
                 InitializeHttpHeaders,
                 InterruptHttp,
-                NetworkInterfaceProperty,
-                NetworkInterfaceSnapshot,
                 NewHttpCookieStore,
                 NewHttpHeaders,
                 NewHttpUrlAuthCache,
@@ -183,14 +216,6 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 ReplyWebSocketClose,
                 RequestHttpResponse,
                 RequestWebSocketFrames,
-                RestCacheParse,
-                RestCacheText,
-                RestCookieParse,
-                RestCookieText,
-                RestEvents,
-                RestMultipart,
-                RestRequestValues,
-                RestRetry,
                 SendHttpWithClient,
                 SetHttpRequestHeader,
                 SetWebSocketIdle,
@@ -445,8 +470,13 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         ),
         service!(
             [
+                RestUriTransform
+            ],
+            |l, _, _, _| uri::link_rest(l)
+        ),
+        service!(
+            [
                 FileUriPath,
-                RestUriTransform,
                 RmiEndpoint,
                 UriAuthorityParts,
                 UriCheckServer,
@@ -784,7 +814,7 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 YearMonthParse,
                 YearParse
             ],
-            |l, r, _, _| local_date::link(l, r)
+            |l, r, _, _| local_date::link(l, move |s| date_format::default_zone(r(s)).zone)
         ),
         service!(
             [
@@ -841,35 +871,55 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         ),
         service!(
             [
-                AnalyzeJavaTask,
-                CompileJavaTaskWithEncoding,
-                ConfigureJavaModuleSources,
                 ExpandJavaCompilerClassPath,
                 InferJavaCompilerBinaryName,
+                JavaCompilerFileAt,
+                JavaCompilerResolveServices,
+                NewJavaCompilerArchiveCache,
+                ReadJavaCompilerArchiveMember,
+                SearchJavaCompilerFiles,
+                SearchJavaCompilerFilesInModule
+            ],
+            |l, r, _, _| unjw_tools::link_file_manager(l, move |state| r(state))
+        ),
+        service!(
+            [
+                JavadocOption,
+                JavadocTask,
+                RunJavadoc
+            ],
+            |l, r, _, _| unjw_tools::link_documentation(l, move |state| r(state))
+        ),
+        service!(
+            [
+                ConfigureJavaModuleSources,
+                NewJavaCompilerModuleTable,
+                PathModuleEntry,
+                PathModuleNames,
+                PathModuleResource,
+                ResetJavaCompilerModules,
+                ResolveJavaCompilerModules,
+                ScanModulePath
+            ],
+            |l, r, _, _| unjw_tools::link_modules(l, move |state| r(state))
+        ),
+        service!(
+            [
+                JavaCompilerOption
+            ],
+            |l, _, _, _| unjw_tools::link_options(l)
+        ),
+        service!(
+            [
+                AnalyzeJavaTask,
+                CompileJavaTaskWithEncoding,
                 JavaCompilationLevelError,
                 JavaCompilationOutput,
                 JavaCompilationOutputModule,
                 JavaCompilationSourcePath,
                 JavaCompilationTaskTarget,
-                JavaCompilerFileAt,
-                JavaCompilerOption,
-                JavaCompilerResolveServices,
-                JavadocOption,
-                JavadocTask,
-                NewJavaCompilerArchiveCache,
-                NewJavaCompilerModuleTable,
-                PathModuleEntry,
-                PathModuleNames,
-                PathModuleResource,
-                ReadJavaCompilerArchiveMember,
                 ReadJavaCompilerFile,
-                ResetJavaCompilerModules,
-                ResolveJavaCompilerModules,
                 RunJavaCompiler,
-                RunJavadoc,
-                ScanModulePath,
-                SearchJavaCompilerFiles,
-                SearchJavaCompilerFilesInModule,
                 ValidateJavaCompilationTask
             ],
             |l, r, _, _| compiler::link(l, r)
@@ -909,8 +959,16 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
             |l, _, _, _| stream_tokenizer::link(l)
         ),
         service!(
-            [ElConfiguration, LoggingConfiguration, RestConfiguration],
-            |l, r, _, _| filesystem::link_config(l, r)
+            [ElConfiguration],
+            |l, r, _, _| filesystem::link_el_config(l, r)
+        ),
+        service!(
+            [LoggingConfiguration],
+            |l, r, _, _| filesystem::link_logging_config(l, r)
+        ),
+        service!(
+            [RestConfiguration],
+            |l, r, _, _| filesystem::link_rest_config(l, r)
         ),
         service!(
             [PreferencesChange, PreferencesEpoch, PreferencesRead],
@@ -1387,6 +1445,100 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         ),
         service!(
             [
+                DigestClone,
+                DigestFinish,
+                DigestInit,
+                DigestOpen,
+                DigestReset,
+                DigestUpdate
+            ],
+            |l, _, _, _| crypto::link_digest(l)
+        ),
+        service!(
+            [
+                CryptoRandomBytes,
+                SecureRandomBytes,
+                SecureRandomSeed,
+                SecureRandomSha1
+            ],
+            |l, _, _, _| crypto::link_random(l)
+        ),
+        service!(
+            [
+                RestArgument,
+                RestEventControl,
+                RestEventOpen,
+                RestEventWrite,
+                RestHeader,
+                RestMatch,
+                RestPreconditions,
+                RestRebind,
+                RestReceive,
+                RestRegister,
+                RestRegisterMedia,
+                RestReply,
+                RestRequest,
+                RestSelectVariant,
+                RestTlsPoll,
+                RestTlsSubmit
+            ],
+            |l, _, _, _| crypto::socket::link_rest(l)
+        ),
+        service!(
+            [
+                SocketAccept,
+                SocketAddressInfo,
+                SocketAlpn,
+                SocketAlpnTask,
+                SocketBindAddress,
+                SocketCiphers,
+                SocketConnect,
+                SocketConnectAddress,
+                SocketControl,
+                SocketDefaultTlsName,
+                SocketGenericOption,
+                SocketHandshakeAlpn,
+                SocketHandshakeSession,
+                SocketKeyTask,
+                SocketLayer,
+                SocketOpen,
+                SocketOpenDatagram,
+                SocketOptions,
+                SocketPeerAddress,
+                SocketPeerKey,
+                SocketRead,
+                SocketSessionCertificates,
+                SocketSetProxy,
+                SocketSniTask,
+                SocketTlsParameters,
+                SocketTrustTask,
+                SocketWrite
+            ],
+            |l, r, _, _| crypto::socket::link(l, r)
+        ),
+        service!(
+            [
+                TlsCipherSuites,
+                TlsEngine,
+                TlsEngineAlpn,
+                TlsEngineAlpnTask,
+                TlsEngineControl,
+                TlsEngineDefaultName,
+                TlsEngineHandshakeSession,
+                TlsEngineKeyTask,
+                TlsEngineOptions,
+                TlsEngineParameters,
+                TlsEnginePeerKey,
+                TlsEngineSessionCertificates,
+                TlsEngineSniTask,
+                TlsEngineTransfer,
+                TlsEngineTrustTask,
+                TlsEngineWithPeer
+            ],
+            |l, _, _, _| crypto::link_engine(l)
+        ),
+        service!(
+            [
                 AgreementAccepts,
                 AgreementDerive,
                 AlpnDecision,
@@ -1456,7 +1608,6 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 CrlNumber,
                 CrlRevoked,
                 CrlSerial,
-                CryptoRandomBytes,
                 DesMaterial,
                 DhComponent,
                 DhConfigure,
@@ -1466,12 +1617,6 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 DhParameterDer,
                 DhParameterText,
                 DhParameters,
-                DigestClone,
-                DigestFinish,
-                DigestInit,
-                DigestOpen,
-                DigestReset,
-                DigestUpdate,
                 DsaConfigure,
                 DsaGenerate,
                 DsaParameterDer,
@@ -1512,26 +1657,7 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 PrivateKeyEncode,
                 PublicKeyAlgorithm,
                 PublicKeyEncode,
-                RestArgument,
-                RestEventControl,
-                RestEventOpen,
-                RestEventWrite,
-                RestHeader,
-                RestMatch,
-                RestPreconditions,
-                RestRebind,
-                RestReceive,
-                RestRegister,
-                RestRegisterMedia,
-                RestReply,
-                RestRequest,
-                RestSelectVariant,
-                RestTlsPoll,
-                RestTlsSubmit,
                 SecretKeyName,
-                SecureRandomBytes,
-                SecureRandomSeed,
-                SecureRandomSha1,
                 SecurityKeyBytes,
                 SecurityKeyComponent,
                 SecurityKeyKind,
@@ -1558,55 +1684,12 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 SniNameValue,
                 SniRegexCompileVersioned,
                 SniRegexMatches,
-                SocketAccept,
-                SocketAddressInfo,
-                SocketAlpn,
-                SocketAlpnTask,
-                SocketBindAddress,
-                SocketCiphers,
-                SocketConnect,
-                SocketConnectAddress,
-                SocketControl,
-                SocketDefaultTlsName,
-                SocketGenericOption,
-                SocketHandshakeAlpn,
-                SocketHandshakeSession,
-                SocketKeyTask,
-                SocketLayer,
-                SocketOpen,
-                SocketOpenDatagram,
-                SocketOptions,
-                SocketPeerAddress,
-                SocketPeerKey,
-                SocketRead,
-                SocketSessionCertificates,
-                SocketSetProxy,
-                SocketSniTask,
-                SocketTlsParameters,
-                SocketTrustTask,
-                SocketWrite,
                 TlsBindingNames,
                 TlsBindingValue,
                 TlsCacheControl,
                 TlsCacheIds,
                 TlsCacheLookup,
-                TlsCipherSuites,
                 TlsContextFor,
-                TlsEngine,
-                TlsEngineAlpn,
-                TlsEngineAlpnTask,
-                TlsEngineControl,
-                TlsEngineDefaultName,
-                TlsEngineHandshakeSession,
-                TlsEngineKeyTask,
-                TlsEngineOptions,
-                TlsEngineParameters,
-                TlsEnginePeerKey,
-                TlsEngineSessionCertificates,
-                TlsEngineSniTask,
-                TlsEngineTransfer,
-                TlsEngineTrustTask,
-                TlsEngineWithPeer,
                 TlsExportKeyingMaterial,
                 TlsInit,
                 TlsInitJavaKeys,
@@ -1792,6 +1875,22 @@ mod host_abi_tests {
     fn lightweight_imports_do_not_pull_in_unrelated_services() {
         use Import::*;
         for (needed, excluded) in [
+            (InetAddressCreate, HttpClientTasks),
+            (LoggingConfiguration, ElConfiguration),
+            (LoggingConfiguration, RestConfiguration),
+            (HttpClientTasks, RestEvents),
+            (HttpClientTasks, RestCookieParse),
+            (HttpClientTasks, RestMultipart),
+            (HttpClientTasks, RestCacheParse),
+            (UriCheckVersioned, RestUriTransform),
+            (SocketOpen, RestRequest),
+            (SocketOpen, TlsEngine),
+            (JavaCompilerOption, RunJavaCompiler),
+            (NewJavaCompilerModuleTable, RunJavadoc),
+            (JavaCompilerFileAt, AnalyzeJavaTask),
+            (DigestOpen, TlsOpen),
+            (DigestOpen, SocketOpen),
+            (SecureRandomBytes, DigestOpen),
             (ComparePrimitiveArrays, ParallelSortPrimitiveArray),
             (RegisterArrayClass, RegisterReflectionMetadata),
             (ReadLocalProxyIndex, RegisterHandleProxy),

@@ -1,0 +1,14 @@
+[package]
+name = "unjw-http"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+hyper = "1"
+openssl = "0.10"
+
+[dev-dependencies]
+http-body-util = "0.1"
+tokio = { version = "1", features = ["macros", "rt"] }

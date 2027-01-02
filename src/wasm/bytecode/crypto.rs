@@ -24,6 +24,7 @@ mod interface_specs;
 mod cipher_specs;
 mod jsse;
 mod jsse_provider;
+mod platform_spi;
 mod jce;
 mod security_interfaces;
 mod key_specs;
@@ -333,6 +334,10 @@ pub(super) enum Class {
     HttpsConnection,
     DefaultVerifier,
     HostnameVerifier,
+    PlatformKeyStore,
+    PlatformKeyManager,
+    PlatformTrustManager,
+    PlatformTls,
     KeyManagerSpi,
     TrustManagerSpi,
     SslContextSpi,
@@ -795,6 +800,10 @@ impl Class {
         HttpsConnection,
         DefaultVerifier,
         HostnameVerifier,
+        PlatformKeyStore,
+        PlatformKeyManager,
+        PlatformTrustManager,
+        PlatformTls,
         KeyManagerSpi,
         TrustManagerSpi,
         SslContextSpi,
@@ -1251,6 +1260,10 @@ impl Class {
             HttpsConnection => "javax/net/ssl/HttpsURLConnection",
             DefaultVerifier => "javax/net/ssl/HttpsURLConnection$DefaultHostnameVerifier",
             HostnameVerifier => "javax/net/ssl/HostnameVerifier",
+            PlatformKeyStore => "unjw/internal/PlatformKeyStore",
+            PlatformKeyManager => "unjw/internal/PlatformKeyManager",
+            PlatformTrustManager => "unjw/internal/PlatformTrustManager",
+            PlatformTls => "unjw/internal/PlatformTls",
             KeyManagerSpi => "javax/net/ssl/KeyManagerFactorySpi",
             TrustManagerSpi => "javax/net/ssl/TrustManagerFactorySpi",
             SslContextSpi => "javax/net/ssl/SSLContextSpi",
@@ -1451,6 +1464,10 @@ impl Class {
     pub fn parent(self) -> Builtin {
         use Builtin::Crypto as Api;
         match self {
+            PlatformKeyStore => Api(KeyStoreSpi),
+            PlatformKeyManager => Api(KeyManagerSpi),
+            PlatformTrustManager => Api(TrustManagerSpi),
+            PlatformTls => Api(SslContextSpi),
             TypedStoreBuilder | LoadedStoreBuilder | FileStoreBuilder => Api(KeyStoreBuilder),
             CipherInputStream => Builtin::FilterInputStream,
             CipherOutputStream => Builtin::FilterOutputStream,
@@ -1681,6 +1698,7 @@ impl Class {
             DsaPublicImpl | DsaPrivateImpl | EcPublicImpl | EcPrivateImpl | EdEcPublicImpl
             | EdEcPrivateImpl | RsaPublicImpl | RsaPrivateImpl | RsaSimplePrivateImpl
             | XecPublicImpl | XecPrivateImpl => FINAL,
+            PlatformKeyStore | PlatformKeyManager | PlatformTrustManager | PlatformTls => FINAL,
             KeyStoreBuilder | KeyStoreSpi => PUBLIC | ABSTRACT,
             SimpleStoreParameter | TypedStoreBuilder | LoadedStoreBuilder | FileStoreBuilder | DefaultVerifier => FINAL,
             HttpsConnection | SslContextSpi | KeyManagerSpi | TrustManagerSpi => PUBLIC | ABSTRACT,
@@ -1985,6 +2003,7 @@ impl Class {
             PkixNamedAnchor => validator::named::FIELDS,
             CertPathValidatorError => pkix_error::FIELDS,
             X509CertPath => cert_path::X509_FIELDS,
+            PlatformKeyStore | PlatformKeyManager | PlatformTrustManager | PlatformTls => &[PAYLOAD],
             TrustFactory | KeyFactory => &[PAYLOAD; 4],
             CertPathTrustManagerParameters => &[PAYLOAD],
             PkixTrustManager => &[PAYLOAD, PAYLOAD],
@@ -2183,6 +2202,7 @@ enum Op {
     BigInteger(big_integer::Op),
     InterfaceSpecs(interface_specs::Op),
     CipherSpecs(cipher_specs::Op),
+    PlatformSpi(&'static str, &'static str),
     Jsse(jsse::Op),
     Jce(jce::Op),
     SecurityInterfaces(security_interfaces::Op),
@@ -2289,6 +2309,9 @@ impl Method {
     }
 
     pub fn find(class: Class, name: &str, descriptor: &str) -> Option<Self> {
+        if let Some((n, d)) = platform_spi::signatures(class).find(|&(n, d)| n == name && d == descriptor) {
+            return Some(Self { op: Op::PlatformSpi(n, d), flags: PUBLIC });
+        }
         let Some(op) = Self::operation(class, name, descriptor) else {
             if let Some(digest) = digest::Op::operation(class, name, descriptor) {
                 return Some(Self {
@@ -2560,6 +2583,7 @@ impl Method {
 
     pub fn signatures(class: Class) -> impl Iterator<Item = (&'static str, &'static str)> {
         Self::operation_signatures(class)
+            .chain(platform_spi::signatures(class))
             .chain(big_decimal::Op::operation_signatures(class))
             .chain(float16::Op::operation_signatures(class))
             .chain(digest::Op::operation_signatures(class))
@@ -2686,6 +2710,7 @@ impl Method {
             Op::Random(op) => locals.extend(op.emit(class, linker, &mut code)?),
             Op::Drbg(op) => locals.extend(op.emit(class, linker, &mut code)?),
             Op::Jce(op) => locals.extend(op.emit(class, linker, &mut code)?),
+            Op::PlatformSpi(name, desc) => platform_spi::forward(class, owner, name, desc, linker, &mut code)?,
             Op::Jsse(op) => locals.extend(op.emit(class, linker, &mut code)?),
             Op::CipherSpecs(op) => locals.extend(op.emit(class, owner, linker, &mut code)?),
             Op::InterfaceSpecs(op) => locals.extend(op.emit(class, owner, linker, &mut code)?),
@@ -2985,8 +3010,7 @@ impl Method {
             Op::TlsConstruct => jsse_provider::construct(owner, class, &mut code),
             Op::TlsProvider => field(class, jsse_provider::provider_field(owner), 0, &mut code),
             Op::KeyParameters => {
-                // The native SunX509 manager accepts a KeyStore and password.
-                throw(Builtin::Crypto(InvalidParameters), linker, &mut code);
+                locals.extend(platform_spi::init_builder(class, linker, &mut code)?);
             }
             Op::TlsDefault => {
                 let default = linker.ssl_default();

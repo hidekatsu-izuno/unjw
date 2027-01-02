@@ -1,8 +1,9 @@
 //! Java signal dispatch through the embedded runtime.
 
+use wasm_encoder::PrimitiveValType;
+#[cfg(feature = "compiler")]
 use wasm_encoder::{
     ComponentBuilder, ComponentExportKind, ComponentTypeRef, ExportKind, InstanceType,
-    PrimitiveValType,
 };
 
 pub const MODULE: &str = "unjw:runtime/signals";
@@ -29,12 +30,14 @@ const _: () = assert!(NAMES.len() <= u32::BITS as usize);
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(in crate::wasm) enum Host {
     Register,
+    #[cfg(feature = "compiler")]
     Disposition,
     Pending,
     LimitWait,
 }
 
 impl Host {
+    #[cfg(feature = "compiler")]
     const ALL: [Self; 4] = [
         Self::Register,
         Self::Disposition,
@@ -45,6 +48,7 @@ impl Host {
     pub(in crate::wasm) fn binding(self) -> (&'static str, &'static str) {
         let descriptor = match self {
             Self::Register => "(IJ)J",
+            #[cfg(feature = "compiler")]
             Self::Disposition => "(I)I",
             Self::Pending => "()I",
             Self::LimitWait => "(J)J",
@@ -62,6 +66,7 @@ impl Host {
         use PrimitiveValType::{S32, S64};
         match self {
             Self::Register => ("register", &[("signal", S32), ("disposition", S64)], S64),
+            #[cfg(feature = "compiler")]
             Self::Disposition => ("disposition", &[("signal", S32)], S32),
             Self::Pending => ("pending", &[], S32),
             Self::LimitWait => ("limit-wait", &[("duration", S64)], S64),
@@ -69,6 +74,7 @@ impl Host {
     }
 }
 
+#[cfg(feature = "compiler")]
 pub(super) fn component_instance(builder: &mut ComponentBuilder) -> u32 {
     let mut ty = InstanceType::new();
     for (index, operation) in Host::ALL.into_iter().enumerate() {

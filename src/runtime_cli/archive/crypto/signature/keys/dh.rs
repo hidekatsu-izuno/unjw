@@ -141,7 +141,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |mut caller: Caller<'_, T>, p: Option<Handle>, g: Option<Handle>, length: i32| {
             let params = match (p, g) {
                 (Some(p), Some(g)) => {
-                    Parameters::explicit(object(&caller, &p)?, object(&caller, &g)?, length)?
+                    Parameters::explicit(&provider_integer(&caller, &p)?, &provider_integer(&caller, &g)?, length)?
                 }
                 (None, None) => Parameters::standard(length as u32).ok(),
                 _ => None,

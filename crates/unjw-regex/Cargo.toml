@@ -1,0 +1,13 @@
+[package]
+name = "unjw-regex"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+regex = "1"
+bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }
+memchr = "2"
+encoding_rs = "0.8"

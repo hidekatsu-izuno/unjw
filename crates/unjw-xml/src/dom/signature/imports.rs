@@ -363,14 +363,11 @@ pub(in crate::dom) fn link<T: 'static>(
             if !validate_dn(&issuer) {
                 return Ok(None);
             }
-            let serial = openssl::bn::BigNumRef::to_owned(unjw_host_wasmtime::host_ref::<
-                openssl::bn::BigNum,
-                _,
-            >(
+            let serial = unjw_host_wasmtime::host_ref::<unjw::java::numbers::BigInt, _>(
                 &caller,
                 &serial,
                 "invalid BigInteger reference",
-            )?)?;
+            )?.clone();
             let value = Arc::new(IssuerSerial { issuer, serial });
             Ok(Some(ExternRef::new(&mut caller, value)?))
         },
@@ -778,7 +775,7 @@ pub(in crate::dom) fn link<T: 'static>(
                 }
                 ds::ISSUER_SERIAL_NUMBER => {
                     let issuer = data::<Arc<IssuerSerial>, _>(&caller, &item)?;
-                    let serial = issuer.serial.to_owned()?;
+                    let serial = issuer.serial.clone();
                     Some(ExternRef::new(&mut caller, serial)?)
                 }
                 _ => {

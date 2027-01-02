@@ -55,6 +55,24 @@ pub(super) struct HostState {
     pub(super) signals: super::signals::Signals,
 }
 
+impl unjw_servlet::Host for HostState {
+    fn connection(&self) -> &RequestConnection {
+        &self.servlet_connection
+    }
+
+    fn routes(&mut self) -> (&mut servlet_routing::Routing, &RequestConnection) {
+        (&mut self.servlet_routing, &self.servlet_connection)
+    }
+
+    fn realm(&self) -> &Realm {
+        &self.realm
+    }
+
+    fn realm_mut(&mut self) -> &mut Realm {
+        &mut self.realm
+    }
+}
+
 impl HostState {
     pub(super) fn new(wasi: WasiCtx) -> Self {
         Self {

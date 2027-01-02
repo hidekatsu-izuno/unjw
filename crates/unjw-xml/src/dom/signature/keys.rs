@@ -48,7 +48,7 @@ pub(super) enum X509Entry {
 
 pub(super) struct IssuerSerial {
     pub(super) issuer: String,
-    pub(super) serial: BigNum,
+    pub(super) serial: unjw::java::numbers::BigInt,
 }
 
 pub(super) fn supported_key(key: &PKey<Public>) -> bool {
@@ -276,7 +276,7 @@ impl X509Data {
                         id,
                         prefix,
                         "X509SerialNumber",
-                        &value.serial.to_dec_str().ok()?,
+                        &value.serial.to_string(),
                     );
                 }
                 X509Entry::Subject(value) => {

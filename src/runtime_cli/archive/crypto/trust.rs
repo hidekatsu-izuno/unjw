@@ -23,13 +23,6 @@ mod validator;
 
 pub(super) use keys::manager_identities;
 
-pub(in crate::runtime_cli) fn pss_hashes(cert: &openssl::x509::X509Ref) -> Option<(&'static str, &'static str)> {
-    let der = cert.to_der().ok()?;
-    let (_, parameters) = cert_algorithm::algorithm(&der)?;
-    let (digest, mask, _) = super::cipher::pss(parameters)?;
-    Some((digest, mask))
-}
-
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex},
@@ -791,7 +784,7 @@ pub(super) fn link<T: 'static>(
             let serial = object::<X509, _>(&caller, &handle)?
                 .serial_number()
                 .to_bn()?;
-            ExternRef::new(&mut caller, serial)
+            ExternRef::new(&mut caller, crate::runtime_cli::archive::crypto::java_integer(&serial))
         },
     )?;
     linker.func_wrap(

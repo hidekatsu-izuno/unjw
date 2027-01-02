@@ -1,5 +1,8 @@
 //! Core Wasm imports shared by archive generation and host registration.
 
+pub mod crypto;
+pub mod servlet_path;
+
 pub const MODULE: &str = "unjw:archive-runtime";
 
 /// Typed nulls let host-created strings use the guest's nominal array types.
@@ -2499,3 +2502,7 @@ impl Import {
 
 #[cfg(test)]
 mod tests;
+
+pub const SERVLET_COOKIE_OK: i32 = 0;
+pub const SERVLET_COOKIE_INVALID: i32 = 1;
+pub const SERVLET_COOKIE_NULL: i32 = 2;

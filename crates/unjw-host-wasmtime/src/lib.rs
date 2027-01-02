@@ -19,3 +19,12 @@ mod tests;
 
 mod document;
 pub use document::*;
+
+pub fn current_time_millis() -> i64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or_else(
+        |before| -(before.duration().as_millis() as i64),
+        |after| after.as_millis() as i64,
+    )
+}
+pub mod fields;

@@ -1408,11 +1408,14 @@ impl Socket {
     }
 }
 
-pub(super) fn link<T: 'static>(
+pub(in crate::runtime_cli::archive) fn link_rest<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    standalone::link(linker)
+}
+
+pub(in crate::runtime_cli::archive) fn link<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime,
 ) -> Result<()> {
-    standalone::link(linker)?;
     typed::link(linker)?;
     proxy::link(linker, runtime)?;
     linker.func_wrap(

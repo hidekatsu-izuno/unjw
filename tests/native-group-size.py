@@ -22,15 +22,21 @@ if flags != 5 or flags + len(system) != offset or len(groups) + offset != len(pl
 case = os.environ["UNJW_NATIVE_SIZE_CASE"]
 # Restore only the formerly inseparable group. All other service slots,
 # system overrides and class linkage masks must stay identical.
-# One representative per new group in the old 139-import filesystem group.
+# One representative per group in the former filesystem registration.
 filesystem = (
-    "rest-configuration", "preferences-change", "watch-create", "file-path-text",
+    "rest-configuration", "el-configuration", "logging-configuration", "preferences-change", "watch-create", "file-path-text",
     "nio-check-access", "nio-standard-channel", "directory-close", "zip-output-open",
     "file-basic-open", "close-http-file", "file-attribute", "zip-fs-aliases",
     "jar-input-signing-start", "jar-url-cache-get", "resource-index",
     "resource-zip-open", "zip-file-open", "jar-names",
 )
+crypto = ("digest-open", "crypto-random-bytes", "rest-request", "socket-open",
+          "tls-engine", "tls-open")
 controls = {
+    "tcp": ("inet-address-create", "abort-web-socket", "rest-cache-parse", "rest-cookie-parse", "rest-events", "rest-multipart", *crypto),
+    "digest": crypto,
+    "tools": ("java-compiler-option", "run-java-compiler", "javadoc-task",
+              "java-compiler-file-at", "new-java-compiler-module-table"),
     "file": filesystem,
     "zip": filesystem,
     "resources": filesystem,
@@ -64,6 +70,14 @@ if case == "groups":
 elif case in controls:
     indices = {name: slot for slot, (_, *names) in enumerate(groups, offset) for name in names}
     slots = {indices[name] for name in controls[case]}
+    if case in ("tcp", "digest", "tools"):
+        if len(slots) != len(controls[case]):
+            sys.exit(f"stale {case} control group")
+        unwanted = {"tcp": ("abort-web-socket", "rest-request"), "digest": ("tls-open", "socket-open"),
+                    "tools": ("run-javadoc",)}[case]
+        for name in unwanted:
+            if plan[indices[name]]:
+                sys.exit(f"{case} unexpectedly selected {name}")
     if controls[case] == filesystem:
         if len(slots) != len(filesystem) or sum(len(groups[i-offset])-1 for i in slots) != 139:
             sys.exit("stale filesystem control group")
@@ -109,7 +123,7 @@ def link(selection):
 
 before, baseline = link(control)
 after, selected = link(source)
-if case == "groups" or (case in ("hello", "file", "zip", "resources") and selected):
+if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "digest", "tools") and selected):
     # Each non-inlined registration wrapper has a unique name. Check both
     # reachability in the control and absence when its plan bit is cleared.
     def retained(sections):

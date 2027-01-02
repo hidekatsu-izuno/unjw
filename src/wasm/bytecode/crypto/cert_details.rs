@@ -110,6 +110,11 @@ impl Method {
                     W::ArrayNewDefault(linker.classes.load("[C")?),
                     W::Call(linker.import(Import::CertificateDescription)),
                     W::StructNew(linker.runtime_string()),
+                    // OpenSSL and Java use different names for the same OID.
+                    W::Call(word("Signature Algorithm: ", linker)),
+                    W::LocalGet(0),
+                    W::Call(virtual_call(Builtin::Crypto(Class::X509Certificate), "getSigAlgName", STRING, linker)?),
+                    W::Call(linker.concatenate_strings(3)),
                 ]);
             }
             Self::Version => {

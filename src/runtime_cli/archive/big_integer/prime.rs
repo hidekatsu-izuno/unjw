@@ -22,17 +22,20 @@ static SIEVE_PRIMES: LazyLock<Vec<usize>> = LazyLock::new(|| {
 });
 
 struct Sieve {
-    base: BigNum,
+    base: BigInt,
     marked: Vec<bool>,
     cursor: usize,
 }
 
 impl Sieve {
-    fn new(mut base: BigNum, bits: i32) -> Result<Self> {
-        base.clear_bit(0)?;
+    fn new(mut base: BigInt, bits: i32) -> Result<Self> {
+        base.set_bit(0, false);
         let mut marked = vec![false; (bits as usize / 20) * 64];
         for &prime in SIEVE_PRIMES.iter() {
-            let mut offset = prime - base.mod_word(prime as _)? as usize;
+            let mut offset = prime
+                - (&base % prime as u32)
+                    .to_usize()
+                    .context("invalid sieve offset")?;
             if offset % 2 == 0 {
                 offset += prime;
             }
@@ -47,38 +50,35 @@ impl Sieve {
         })
     }
 
-    fn next(&mut self, bits: i32) -> Result<Option<BigNum>> {
+    fn next(&mut self, bits: i32) -> Result<Option<BigInt>> {
         loop {
             while self.cursor < self.marked.len() {
                 let index = self.cursor;
                 self.cursor += 1;
                 if !self.marked[index] {
-                    let mut candidate = self.base.to_owned()?;
-                    candidate.add_word((index * 2 + 1) as _)?;
-                    return Ok(Some(candidate));
+                    return Ok(Some(&self.base + (index * 2 + 1)));
                 }
             }
-            self.base.add_word((2 * self.marked.len()) as _)?;
-            if self.base.num_bits() != bits {
+            self.base += 2 * self.marked.len();
+            if self.base.bits() != bits as u64 {
                 return Ok(None);
             }
-            *self = Self::new(self.base.to_owned()?, bits)?;
+            *self = Self::new(self.base.clone(), bits)?;
         }
     }
 }
 
 struct Trial {
-    candidate: BigNum,
-    minus_one: BigNum,
-    odd: BigNum,
-    shifts: i32,
+    candidate: BigInt,
+    minus_one: BigInt,
+    odd: BigInt,
+    shifts: u64,
     remaining: i32,
-    context: BigNumContext,
 }
 
 impl Trial {
-    fn new(candidate: BigNum, certainty: i32) -> Result<Self> {
-        let max = match candidate.num_bits() {
+    fn new(candidate: BigInt, certainty: i32) -> Result<Self> {
+        let max = match candidate.bits() {
             ..100 => 50,
             ..256 => 27,
             ..512 => 15,
@@ -86,47 +86,73 @@ impl Trial {
             ..1024 => 4,
             _ => 2,
         };
-        let mut minus_one = candidate.to_owned()?;
-        minus_one.sub_word(1)?;
-        let mut shifts = 0;
-        while !minus_one.is_bit_set(shifts) {
-            shifts += 1;
-        }
-        let mut odd = BigNum::new()?;
-        odd.rshift(&minus_one, shifts)?;
+        let minus_one = &candidate - 1u32;
+        let shifts = minus_one
+            .trailing_zeros()
+            .context("invalid prime candidate")?;
+        let odd = &minus_one >> shifts;
         Ok(Self {
             candidate,
             minus_one,
             odd,
             shifts,
             remaining: ((certainty.saturating_add(1)) / 2).clamp(0, max),
-            context: BigNumContext::new()?,
         })
     }
 
-    fn accepts(&mut self, base: &BigNumRef) -> Result<bool> {
-        if base.num_bits() <= 1 || base >= &*self.candidate {
-            return Ok(true); // rejection sampling, no round consumed
+    fn accepts(&mut self, base: &BigInt) -> bool {
+        if base.bits() <= 1 || base >= &self.candidate {
+            return true; // rejection sampling, no round consumed
         }
         self.remaining -= 1;
-        let mut z = BigNum::new()?;
-        z.mod_exp(base, &self.odd, &self.candidate, &mut self.context)?;
-        if z.num_bits() == 1 || z == self.minus_one {
-            return Ok(true);
+        let mut z = base.modpow(&self.odd, &self.candidate);
+        if z.is_one() || z == self.minus_one {
+            return true;
         }
-        let mut square = BigNum::new()?;
         for _ in 1..self.shifts {
-            square.mod_sqr(&z, &self.candidate, &mut self.context)?;
-            if square == self.minus_one {
-                return Ok(true);
+            z = (&z * &z) % &self.candidate;
+            if z == self.minus_one {
+                return true;
             }
-            if square.num_bits() == 1 {
+            if z.is_one() {
                 break;
             }
-            std::mem::swap(&mut z, &mut square);
         }
-        Ok(false)
+        false
     }
+
+    // Independent rounds must not consume the caller's Java Random.
+    fn independent(&mut self) -> Result<bool> {
+        let bits = self.candidate.bits() as usize;
+        let mut bytes = vec![0; bits.div_ceil(8)];
+        self.remaining = if bits > 2048 { 128 } else { 64 };
+        while self.remaining > 0 {
+            crate::runtime_cli::entropy::rand_bytes(&mut bytes)?;
+            bytes[0] &= 0xff >> ((8 - bits % 8) % 8);
+            if !self.accepts(&BigInt::from_bytes_be(Sign::Plus, &bytes)) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+fn probable_prime(n: &BigInt, certainty: i32) -> Result<bool> {
+    if n.bits() < 2 {
+        return Ok(false);
+    }
+    if n.is_even() {
+        return Ok(n.bits() == 2);
+    }
+    for &p in SIEVE_PRIMES.iter().take(64) {
+        if n < &BigInt::from(p * p) {
+            return Ok(true);
+        }
+        if (n % p as u32).is_zero() {
+            return Ok(false);
+        }
+    }
+    Trial::new(n.clone(), certainty)?.independent()
 }
 
 struct Generation {
@@ -138,7 +164,7 @@ struct Generation {
     trial: Option<Trial>,
 }
 
-fn magnitude(mut bytes: Vec<u8>, bits: i32) -> Result<BigNum> {
+fn magnitude(mut bytes: Vec<u8>, bits: i32) -> Result<BigInt> {
     ensure!(
         bytes.len() == (bits as usize).div_ceil(8),
         "wrong random byte count"
@@ -146,13 +172,13 @@ fn magnitude(mut bytes: Vec<u8>, bits: i32) -> Result<BigNum> {
     if let Some(first) = bytes.first_mut() {
         *first &= 0xff >> ((8 - bits % 8) % 8);
     }
-    Ok(BigNum::from_slice(&bytes)?)
+    Ok(BigInt::from_bytes_be(Sign::Plus, &bytes))
 }
 
 impl Generation {
     fn request(&self) -> i32 {
         if let Some(trial) = &self.trial {
-            (trial.candidate.num_bits() + 7) / 8
+            trial.candidate.bits().div_ceil(8) as i32
         } else if self.prime && self.bits < SIEVE_THRESHOLD {
             op::RANDOM_WORD
         } else {
@@ -160,14 +186,14 @@ impl Generation {
         }
     }
 
-    fn advance(&mut self, word: i32, bytes: Vec<u8>) -> Result<Option<BigNum>> {
+    fn advance(&mut self, word: i32, bytes: Vec<u8>) -> Result<Option<BigInt>> {
         let mut small = None;
         if !self.prime {
             return magnitude(bytes, self.bits).map(Some);
         }
         if let Some(trial) = &mut self.trial {
-            let base = magnitude(bytes, trial.candidate.num_bits())?;
-            if !trial.accepts(&base)? {
+            let base = magnitude(bytes, trial.candidate.bits() as i32)?;
+            if !trial.accepts(&base) {
                 self.trial = None;
             }
         } else if self.bits < SIEVE_THRESHOLD {
@@ -176,21 +202,19 @@ impl Generation {
             if self.words.len() < length {
                 return Ok(None);
             }
-            let mut n = BigNum::from_slice(&self.words)?;
+            let mut n = BigInt::from_bytes_be(Sign::Plus, &self.words);
             self.words.clear();
-            if n.num_bits() > self.bits {
-                n.mask_bits(self.bits)?;
-            }
-            n.set_bit(self.bits - 1)?;
+            n &= (BigInt::one() << self.bits as u32) - 1u32;
+            n.set_bit((self.bits - 1) as u64, true);
             if self.bits > 2 {
-                n.set_bit(0)?;
+                n.set_bit(0, true);
             }
             if self.bits < 4 {
                 return Ok(Some(n));
             }
             if self.bits > 6 {
                 for factor in SMALL_FACTORS {
-                    if n.mod_word(factor.into())? == 0 {
+                    if (&n % factor).is_zero() {
                         return Ok(None);
                     }
                 }
@@ -198,7 +222,7 @@ impl Generation {
             small = Some(n);
         } else {
             let mut n = magnitude(bytes, self.bits)?;
-            n.set_bit(self.bits - 1)?;
+            n.set_bit((self.bits - 1) as u64, true);
             self.sieve = Some(Sieve::new(n, self.bits)?);
         }
         loop {
@@ -216,20 +240,18 @@ impl Generation {
                 };
                 self.trial = Some(Trial::new(candidate, self.certainty)?);
             }
-            if self.trial.as_ref().unwrap().remaining != 0 {
+            let Some(trial) = self.trial.as_mut() else {
+                return Ok(None);
+            };
+            if trial.remaining != 0 {
                 return Ok(None);
             }
-            let mut trial = self.trial.take().unwrap();
-            // OpenSSL supplies the additional independent primality check
-            // for large candidates without advancing the Java Random.
-            if trial.candidate.num_bits() >= 100
-                && !trial
-                    .candidate
-                    .is_prime_fasttest(0, &mut trial.context, true)?
-            {
+            if trial.candidate.bits() >= 100 && !trial.independent()? {
+                self.trial = None;
                 continue;
             }
-            if trial.candidate.num_bits() != self.bits {
+            let trial = self.trial.take().context("missing prime candidate")?;
+            if trial.candidate.bits() as i32 != self.bits {
                 self.sieve = None;
                 return Ok(None);
             }
@@ -256,7 +278,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     "invalid bit count"
                 );
                 if bits == 0 {
-                    return Ok((ExternRef::new(&mut caller, BigNum::new()?)?, 0));
+                    return Ok((ExternRef::new(&mut caller, BigInt::ZERO)?, 0));
                 }
                 let generation = Generation {
                     bits,
@@ -297,25 +319,22 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             if next == 0 && certainty <= 0 {
                 return Ok((input, 1));
             }
-            let mut n = BigNumRef::to_owned(value(&caller, &input)?)?;
+            let mut n = value(&caller, &input)?.clone();
             if next != 0 && n.is_negative() {
                 return Ok((input, -1));
             }
-            if n.num_bits() > 500_000_001 {
+            if n.bits() > 500_000_001 {
                 return Ok((input, -2));
             }
-            let mut ctx = BigNumContext::new()?;
             if next == 0 {
-                n.set_negative(false);
-                return Ok((input, i32::from(n.is_prime_fasttest(0, &mut ctx, true)?)));
+                return Ok((input, i32::from(probable_prime(&n.abs(), certainty)?)));
             }
-            if n.num_bits() < 2 {
-                n = BigNum::from_u32(2)?;
+            if n.bits() < 2 {
+                n = BigInt::from(2);
             } else {
-                let step = if n.is_odd() { 2 } else { 1 };
-                n.add_word(step)?;
-                while !n.is_prime_fasttest(0, &mut ctx, true)? {
-                    n.add_word(2)?;
+                n += if n.is_odd() { 2 } else { 1 };
+                while !probable_prime(&n, 128)? {
+                    n += 2;
                 }
             }
             Ok((ExternRef::new(&mut caller, n)?, 1))

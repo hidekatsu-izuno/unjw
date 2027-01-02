@@ -5,34 +5,51 @@ pub mod archive_runtime;
 mod bytecode;
 pub use bytecode::{compile_array_list_step, select_native_classes};
 pub use bytecode::datatype::host as xml_datatype_host;
+#[cfg(feature = "compiler")]
 mod checksum;
+#[cfg(feature = "compiler")]
 mod component;
+#[cfg(feature = "compiler")]
 mod console;
 mod deployment_xml;
 mod validation_xml;
 pub mod datagram_address;
 pub mod dynamic_class;
+#[cfg(feature = "compiler")]
 mod environment;
 pub mod epoll_abi;
+#[cfg(feature = "compiler")]
 mod file_descriptor;
 pub mod foreign_upcalls;
+#[cfg(feature = "compiler")]
 mod heap;
 mod http;
+#[cfg(feature = "compiler")]
 mod jdk_internal;
+#[cfg(feature = "compiler")]
 mod launch;
+#[cfg(feature = "compiler")]
 mod memory;
+#[cfg(feature = "compiler")]
 mod network;
 pub mod nio_file_abi;
 mod object_layout;
+#[cfg(feature = "compiler")]
 mod process;
+#[cfg(feature = "compiler")]
 mod process_handle;
+#[cfg(feature = "compiler")]
 mod random;
+#[cfg(feature = "compiler")]
 mod shared;
 pub mod signals;
 pub mod split;
 mod strings;
+#[cfg(feature = "compiler")]
 mod time;
+#[cfg(feature = "compiler")]
 mod timezone;
+#[cfg(feature = "compiler")]
 mod zip_stream;
 
 #[cfg(test)]
@@ -49,11 +66,14 @@ pub use bytecode::{
     compile_binary_command_with_namespace, compile_binary_entry, compile_binary_servlet,
     compile_binary_web_archive,
 };
+#[cfg(feature = "compiler")]
 pub use component::link_components;
+#[cfg(feature = "compiler")]
 pub use http::{
     BINARY_SERVLET_RUNTIME, binary_servlet_component, binary_servlet_component_core,
     is_servlet_component, link_servlet_runtime,
 };
+#[cfg(feature = "compiler")]
 pub use shared::{is_shared_component, link_shared_components};
 
 pub const SYSTEM_PROPERTY_ENV_PREFIX: &str = "UNJW_PROPERTY_";
@@ -91,7 +111,7 @@ type Result<T> = std::result::Result<T, CompileError>;
 
 // Shared with the CLI when it is already visiting the module sections.
 #[doc(hidden)]
-pub const CORE_EXIT_MARKER: &str = process::CORE_EXIT_MARKER;
+pub const CORE_EXIT_MARKER: &str = "unjw.process-exit";
 
 #[doc(hidden)]
 pub fn scheduler_import(module: &str) -> bool {
@@ -145,10 +165,11 @@ pub fn uses_bundled_opentelemetry(bytes: &[u8]) -> bool {
 pub fn uses_core_process_exit(bytes: &[u8]) -> bool {
     wasmparser::Parser::is_core_wasm(bytes)
         && wasmparser::Parser::new(0).parse_all(bytes).map_while(std::result::Result::ok).any(|payload| {
-            matches!(payload, wasmparser::Payload::CustomSection(section) if section.name() == process::CORE_EXIT_MARKER)
+            matches!(payload, wasmparser::Payload::CustomSection(section) if section.name() == CORE_EXIT_MARKER)
         })
 }
 
+#[cfg(feature = "compiler")]
 fn component_validator() -> wasmparser::Validator {
     wasmparser::Validator::new_with_features(
         wasmparser::WasmFeatures::default() | wasmparser::WasmFeatures::STACK_SWITCHING,

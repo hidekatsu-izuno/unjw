@@ -2,6 +2,15 @@ import java.security.*;
 import javax.net.ssl.*;
 
 public class JsseBuiltinSelectionProbe {
+    private static void checkService(Provider provider, String type, String algorithm, Class<?> spi)
+            throws Exception {
+        Provider.Service service = provider.getService(type, algorithm);
+        Object first = service.newInstance(null);
+        Object second = service.newInstance(null);
+        System.out.println(type + "/" + algorithm + ": "
+                + (spi.isInstance(first) && spi.isInstance(second) && first != second));
+    }
+
     public static void main(String[] args) throws Exception {
         Provider p = Security.getProvider("SunJSSE");
         SSLContext base = SSLContext.getDefault();
@@ -10,6 +19,13 @@ public class JsseBuiltinSelectionProbe {
         TrustManagerFactory trust = TrustManagerFactory.getInstance("PKIX", "SunJSSE");
         System.out.println(base == SSLContext.getDefault() && base.getProvider() == p);
         System.out.println(context.getProtocol() + "/" + keys.getAlgorithm() + "/" + trust.getAlgorithm());
+        checkService(p, "KeyManagerFactory", "SunX509", KeyManagerFactorySpi.class);
+        checkService(p, "KeyManagerFactory", "NewSunX509", KeyManagerFactorySpi.class);
+        checkService(p, "TrustManagerFactory", "PKIX", TrustManagerFactorySpi.class);
+        checkService(p, "SSLContext", "TLS", SSLContextSpi.class);
+        checkService(KeyStore.getInstance("PKCS12").getProvider(), "KeyStore", "PKCS12", KeyStoreSpi.class);
+        context.init(null, null, new SecureRandom());
+        System.out.println(context.createSSLEngine().getPeerHost() == null);
         Security.removeProvider("SunJSSE");
         System.out.println(context.getProvider() == p && keys.getProvider() == p && trust.getProvider() == p);
         System.out.println(SSLContext.getInstance("TLS", p).getProvider() == p);

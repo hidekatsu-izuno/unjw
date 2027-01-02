@@ -172,7 +172,7 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
             let serial = object::<X509Revoked, _>(&caller, &h)?
                 .serial_number()
                 .to_bn()?;
-            ExternRef::new(&mut caller, serial)
+            ExternRef::new(&mut caller, crate::runtime_cli::archive::crypto::java_integer(&serial))
         },
     )?;
     l.func_wrap(
@@ -182,7 +182,7 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
             let len = bytes.len(&caller)? as i32;
             let der = read_bytes(&mut caller, &bytes, 0, len)?;
             number(&der)
-                .map(|v| ExternRef::new(&mut caller, v))
+                .map(|v| ExternRef::new(&mut caller, crate::runtime_cli::archive::crypto::java_integer(&v)))
                 .transpose()
         },
     )?;

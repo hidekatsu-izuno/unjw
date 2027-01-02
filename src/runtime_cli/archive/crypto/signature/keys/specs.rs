@@ -79,16 +79,16 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 }
                 .to_owned()?
             };
-            ExternRef::new(&mut caller, value)
+            ExternRef::new(&mut caller, java_integer(&value))
         },
     )?;
     linker.func_wrap(
         abi::MODULE,
         Import::DhImport.name(),
         |mut caller: Caller<'_, T>, private: i32, value: Handle, p: Handle, g: Handle| {
-            let p = openssl::bn::BigNumRef::to_owned(object::<BigNum, _>(&caller, &p)?)?;
-            let g = openssl::bn::BigNumRef::to_owned(object::<BigNum, _>(&caller, &g)?)?;
-            let value = openssl::bn::BigNumRef::to_owned(object::<BigNum, _>(&caller, &value)?)?;
+            let p = provider_integer(&caller, &p)?;
+            let g = provider_integer(&caller, &g)?;
+            let value = provider_integer(&caller, &value)?;
             if p.is_negative()
                 || !p.is_odd()
                 || p.num_bits() > 8192

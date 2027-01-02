@@ -1,7 +1,8 @@
 //! Core Wasm bindings to the transport used by Wasmtime's WASI HTTP host.
 
 use crate::runtime_cli::archive::object::RootedGcExt as _;
-use crate::runtime_cli::archive::object::{Payload as _, PayloadAllocator};
+use crate::runtime_cli::archive::object::Payload as _;
+use unjw_host_wasmtime::fields::{array_field, reference_field, struct_like, structure};
 
 pub(super) mod asynchronous;
 mod authentication;
@@ -25,10 +26,7 @@ pub(in crate::runtime_cli) mod proxy;
 mod redirect;
 pub(in crate::runtime_cli) mod request_headers;
 pub(super) mod response;
-mod rest_cache;
-mod rest_cookie;
-mod rest_events;
-mod rest_multipart;
+pub(super) mod rest_multipart;
 pub(super) mod upload;
 mod url_connection;
 mod url_input;
@@ -70,6 +68,14 @@ pub(in crate::runtime_cli) use unjw_host_wasmtime::{
 };
 pub(super) use unjw_host_wasmtime::{array, string_storage};
 
+pub(super) fn link_network<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    inet_address::link(linker, runtime)?;
+    network_interface::link(linker, runtime)
+}
+
 pub(super) fn link<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut super::Runtime,
@@ -80,14 +86,8 @@ pub(super) fn link<T: 'static>(
     url_input::link(linker, runtime)?;
     url_connection::link(linker, runtime)?;
     response::link(linker, runtime)?;
-    inet_address::link(linker, runtime)?;
-    network_interface::link(linker, runtime)?;
     download::link(linker, runtime)?;
     cookie_value::link(linker, runtime)?;
-    rest_cache::link(linker)?;
-    rest_cookie::link(linker)?;
-    rest_events::link(linker)?;
-    rest_multipart::link(linker)?;
     cookie_store::link(linker)?;
     proxy::link(linker, runtime)?;
     headers::link(linker)?;
@@ -1909,19 +1909,6 @@ fn decoded_header_arrays(
     array(caller, fields, &pairs)
 }
 
-fn reference_field(
-    mut caller: impl AsContextMut,
-    object: &Rooted<StructRef>,
-    index: u32,
-) -> Result<Option<Rooted<AnyRef>>> {
-    let value = object.payload_field(caller.as_context_mut(), index as usize)?;
-    value
-        .anyref()
-        .context("invalid HTTP object field")?
-        .map(|r| r.to_rooted(caller.as_context_mut()))
-        .transpose()
-}
-
 fn struct_field(
     caller: &mut impl AsContextMut,
     object: &Rooted<StructRef>,
@@ -1931,31 +1918,6 @@ fn struct_field(
         .context("missing HTTP object field")?
         .rooted_struct(caller)?
         .context("invalid HTTP object layout")
-}
-
-fn array_field(
-    mut caller: impl AsContextMut,
-    object: &Rooted<StructRef>,
-    index: u32,
-) -> Result<GuestArray> {
-    reference_field(caller.as_context_mut(), object, index)?
-        .context("missing HTTP array field")?
-        .rooted_array(caller.as_context_mut())?
-        .context("invalid HTTP array field")
-}
-
-fn struct_like(
-    store: &mut impl AsContextMut,
-    template: &Rooted<StructRef>,
-    fields: &[Val],
-) -> Result<Rooted<StructRef>> {
-    let ty = template.ty(store.as_context())?;
-    let allocator = PayloadAllocator::new(store.as_context_mut(), ty);
-    PayloadAllocator::allocate(store, &allocator, fields)
-}
-
-fn structure(reference: Rooted<StructRef>) -> Val {
-    Val::AnyRef(Some(reference.to_anyref().into()))
 }
 
 fn client_uri(text: &str) -> Option<(Uri, TargetForm)> {

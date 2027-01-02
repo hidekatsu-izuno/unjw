@@ -59,8 +59,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             };
             match params {
                 Some(params) => Ok((
-                    Some(ExternRef::new(&mut caller, params.p)?),
-                    Some(ExternRef::new(&mut caller, params.g)?),
+                    Some(ExternRef::new(&mut caller, java_integer(&params.p))?),
+                    Some(ExternRef::new(&mut caller, java_integer(&params.g))?),
                     params.bits,
                 )),
                 None => Ok((None, None, 0)),
@@ -71,7 +71,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::DhParameterDer.name(),
         |mut caller: Caller<'_, T>, p: Handle, g: Handle, length: i32, template: GuestArray| {
-            let result = encode(object(&caller, &p)?, object(&caller, &g)?, length);
+            let result = encode(&provider_integer(&caller, &p)?, &provider_integer(&caller, &g)?, length);
             result
                 .map(|bytes| bytes_array(&mut caller, &template, &bytes))
                 .transpose()
@@ -83,8 +83,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |mut caller: Caller<'_, T>, p: Handle, g: Handle, length: i32, template: GuestArray| {
             let mut text = format!(
                 "SunJCE Diffie-Hellman Parameters:\np:\n{}\ng:\n{}",
-                parameter_hex(object(&caller, &p)?),
-                parameter_hex(object(&caller, &g)?)
+                parameter_hex(&provider_integer(&caller, &p)?),
+                parameter_hex(&provider_integer(&caller, &g)?)
             );
             if length != 0 {
                 text.push_str(&format!("\nl:\n    {length}"));

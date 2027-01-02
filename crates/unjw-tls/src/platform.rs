@@ -1,0 +1,233 @@
+//! Native trust is scoped to one verification. Never promote peer-supplied
+//! certificates or cached platform decisions into the shared SSL context.
+use super::{verification::*, *};
+use foreign_types::ForeignType;
+use openssl::{stack::Stack, x509::X509StoreContextRef};
+use std::ffi::c_ulong;
+#[cfg(any(windows, target_os = "macos"))]
+use std::ffi::{c_int, c_void};
+
+#[cfg(windows)]
+#[path = "platform/windows.rs"]
+mod os;
+#[cfg(target_os = "macos")]
+#[path = "platform/macos.rs"]
+mod os;
+
+unsafe extern "C" {
+    fn X509_STORE_CTX_set0_trusted_stack(
+        ctx: *mut ffi::X509_STORE_CTX,
+        stack: *mut ffi::stack_st_X509,
+    );
+    fn X509_STORE_CTX_set0_untrusted(ctx: *mut ffi::X509_STORE_CTX, stack: *mut ffi::stack_st_X509);
+    fn X509_STORE_CTX_set_flags(ctx: *mut ffi::X509_STORE_CTX, flags: c_ulong);
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub fn issuers() -> Vec<X509> {
+    // For JSSE enumeration only. Membership here never authorizes a peer.
+    os::issuers()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|der| X509::from_der(der).ok())
+        .collect()
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) fn install(builder: &mut SslContextBuilder) {
+    // SAFETY: The builder is live and this static callback needs no user data.
+    unsafe { SSL_CTX_set_cert_verify_callback(builder.as_ptr(), Some(verify), ptr::null_mut()) }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+/// # Safety
+/// The callback requires exclusive access to the live OpenSSL store context
+/// and its SSL association until verification returns.
+unsafe extern "C" fn verify(raw: *mut ffi::X509_STORE_CTX, _: *mut c_void) -> c_int {
+    if raw.is_null() {
+        return 0;
+    }
+    // SAFETY: libssl lends the non-null context exclusively to this callback.
+    let ctx = unsafe { X509StoreContextRef::from_ptr_mut(raw) };
+    if let Some(client) = handshake(ctx).map(|ssl| ssl.is_server()) {
+        return c_int::from(check(ctx, client));
+    }
+    ctx.set_error(X509VerifyResult::APPLICATION_VERIFICATION);
+    0
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub fn check(ctx: &mut X509StoreContextRef, client: bool) -> bool {
+    check_with(ctx, |input| os::evaluate(input, client))
+}
+
+fn check_with(
+    ctx: &mut X509StoreContextRef,
+    evaluate: impl FnOnce(&[Vec<u8>]) -> Option<Vec<Vec<u8>>>,
+) -> bool {
+    let result = verify_path(ctx, evaluate);
+    if result.is_none() {
+        ctx.set_error(X509VerifyResult::APPLICATION_VERIFICATION);
+    }
+    result == Some(true)
+}
+
+fn verify_path(
+    ctx: &mut X509StoreContextRef,
+    evaluate: impl FnOnce(&[Vec<u8>]) -> Option<Vec<Vec<u8>>>,
+) -> Option<bool> {
+    let raw = ctx.as_ptr();
+    let peer = certificate_chain(ctx, peer_leaf(ctx)?);
+    let input = peer
+        .iter()
+        .map(|cert| cert.to_der())
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    let path = evaluate(&input)?;
+    if path.first()? != input.first()? {
+        return None;
+    }
+    let (root, rest) = path.split_last()?;
+    let mut trusted = Stack::new().ok()?;
+    trusted.push(X509::from_der(root).ok()?).ok()?;
+    let mut intermediates = Stack::new().ok()?;
+    for der in rest.iter().skip(1) {
+        intermediates.push(X509::from_der(der).ok()?).ok()?;
+    }
+    // Preserve OpenSSL's endpoint, purpose, algorithm and session checks.
+    // SAFETY: set0 borrows the two temporary stacks. Restore the peer input and
+    // detach the trusted stack before either is freed. The verified chain
+    // holds its own certificate references.
+    unsafe {
+        let original = X509_STORE_CTX_get0_untrusted(raw);
+        X509_STORE_CTX_set0_untrusted(raw, intermediates.as_ptr());
+        X509_STORE_CTX_set0_trusted_stack(raw, trusted.as_ptr());
+        X509_STORE_CTX_set_flags(raw, ffi::X509_V_FLAG_PARTIAL_CHAIN);
+        let valid = ffi::X509_verify_cert(raw);
+        X509_STORE_CTX_set0_untrusted(raw, original);
+        X509_STORE_CTX_set0_trusted_stack(raw, ptr::null_mut());
+        Some(valid == 1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openssl::{
+        asn1::Asn1Time,
+        ec::{EcGroup, EcKey},
+        hash::MessageDigest,
+        nid::Nid,
+        pkey::PKey,
+        x509::{X509Name, X509StoreContext, verify::X509VerifyParam},
+    };
+
+    fn leaf() -> X509 {
+        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
+        let key = PKey::from_ec_key(EcKey::generate(&group).unwrap()).unwrap();
+        let mut name = X509Name::builder().unwrap();
+        name.append_entry_by_text("CN", "peer.test").unwrap();
+        let name = name.build();
+        let mut cert = X509::builder().unwrap();
+        cert.set_version(2).unwrap();
+        cert.set_subject_name(&name).unwrap();
+        cert.set_issuer_name(&name).unwrap();
+        cert.set_pubkey(&key).unwrap();
+        cert.set_not_before(&Asn1Time::days_from_now(0).unwrap())
+            .unwrap();
+        cert.set_not_after(&Asn1Time::days_from_now(1).unwrap())
+            .unwrap();
+        cert.sign(&key, MessageDigest::sha256()).unwrap();
+        cert.build()
+    }
+
+    #[test]
+    fn platform_decision_is_scoped_to_the_peer_and_does_not_bypass_hostname_checks() {
+        let peer = leaf();
+        let other = leaf();
+        let input = Stack::new().unwrap();
+        let mut store = X509StoreBuilder::new().unwrap();
+        let mut params = X509VerifyParam::new().unwrap();
+        params.set_host("peer.test").unwrap();
+        store.set_param(&params).unwrap();
+        let store = store.build();
+        let mut ctx = X509StoreContext::new().unwrap();
+        for (cert, path, expected) in [
+            (&peer, Some(vec![peer.to_der().unwrap()]), true),
+            (&peer, None, false),
+            (&peer, Some(vec![other.to_der().unwrap()]), false),
+            (&peer, Some(vec![]), false),
+        ] {
+            let actual = ctx
+                .init(&store, cert, &input, |ctx| {
+                    let ok = check_with(ctx, |_| path);
+                    if ok {
+                        assert_eq!(
+                            ctx.chain().unwrap()[0].to_der().unwrap(),
+                            peer.to_der().unwrap()
+                        );
+                    }
+                    Ok(ok)
+                })
+                .unwrap();
+            assert_eq!(actual, expected);
+        }
+        let mut store = X509StoreBuilder::new().unwrap();
+        params.set_host("different.test").unwrap();
+        store.set_param(&params).unwrap();
+        assert!(
+            !ctx.init(&store.build(), &peer, &input, |ctx| Ok(check_with(
+                ctx,
+                |chain| Some(chain.to_vec())
+            )))
+            .unwrap()
+        );
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn unregistered_peer_is_not_a_system_anchor() {
+        let cert = leaf().to_der().unwrap();
+        for client in [true, false] {
+            assert!(os::evaluate(std::slice::from_ref(&cert), client).is_none());
+        }
+        // The same untrusted leaf must also fail at a specified signing time.
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        assert!(os::evaluate_at(&[cert], false, Some(now)).is_none());
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn native_platform_roots_are_readable() {
+        // A clean hosted runner has system anchors. Never install a test CA.
+        assert!(!issuers().is_empty(), "no readable system trust anchors");
+    }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) fn timestamp_anchor(
+    token: &openssl::pkcs7::Pkcs7,
+    seconds: i64,
+    store: &mut X509StoreBuilder,
+) -> Option<()> {
+    let empty = Stack::new().ok()?;
+    let signers = token
+        .signers(&empty, openssl::pkcs7::Pkcs7Flags::empty())
+        .ok()?;
+    if signers.len() != 1 {
+        return None;
+    }
+    let mut input = vec![signers[0].to_der().ok()?];
+    for cert in token.signed()?.certificates()? {
+        let der = cert.to_der().ok()?;
+        if der != input[0] {
+            input.push(der);
+        }
+    }
+    let path = os::evaluate_at(&input, false, Some(seconds))?;
+    let root = X509::from_der(path.last()?).ok()?;
+    store.add_cert(root).ok()
+}

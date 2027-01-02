@@ -1,0 +1,32 @@
+[package]
+name = "unjw-tls"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-net = { path = "../unjw-net" }
+unjw-crypto = { path = "../unjw-crypto" }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+openssl = "0.10"
+openssl-sys = "0.9"
+foreign-types = "0.3"
+hashlink = "0.12"
+idna = "1"
+bitflags = "2"
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-openssl = "0.6"
+wasmtime-wasi = { version = "52.0.1", default-features = false, features = ["p1", "p2"] }
+zeroize = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }
+
+[features]
+test-support = []
+
+[dev-dependencies]
+zip = { version = "9.10", default-features = false }

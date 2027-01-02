@@ -1,6 +1,7 @@
 //! ASN.1 parameter encodings used by AES, AES-GCM and RSA-PSS certificate signatures.
 
 use super::*;
+use unjw_crypto::{pss, read_element};
 
 fn element(tag: u8, value: &[u8], output: &mut Vec<u8>) {
     output.push(tag);
@@ -13,34 +14,6 @@ fn element(tag: u8, value: &[u8], output: &mut Vec<u8>) {
         output.extend_from_slice(&length[start..]);
     }
     output.extend_from_slice(value);
-}
-
-fn read_element<'a>(input: &mut &'a [u8], expected_tag: u8) -> Option<&'a [u8]> {
-    let (tag, rest) = input.split_first()?;
-    let (start, mut rest) = rest.split_first()?;
-    if *tag != expected_tag {
-        return None;
-    }
-    let len = if *start < 128 {
-        usize::from(*start)
-    } else {
-        let len_bytes = usize::from(*start & 0x7f);
-        let (bytes, suffix) = rest.split_at_checked(len_bytes)?;
-        if bytes.first().copied()? == 0 {
-            return None;
-        }
-        rest = suffix;
-        let len = bytes.iter().try_fold(0usize, |len, &byte| {
-            len.checked_mul(256)?.checked_add(usize::from(byte))
-        })?;
-        if len < 128 {
-            return None;
-        }
-        len
-    };
-    let (value, suffix) = rest.split_at_checked(len)?;
-    *input = suffix;
-    Some(value)
 }
 
 fn encode(kind: i32, iv: &[u8], tag: i32) -> Vec<u8> {
@@ -87,65 +60,6 @@ fn decode(kind: i32, mut input: &[u8]) -> Option<(i32, &[u8])> {
         }
     }
     input.is_empty().then_some((tag, iv))
-}
-
-fn only(input: &[u8], tag: u8) -> Option<&[u8]> {
-    let mut tail = input;
-    let value = read_element(&mut tail, tag)?;
-    tail.is_empty().then_some(value)
-}
-
-fn digest(input: &[u8]) -> Option<&'static str> {
-    let mut id = only(input, 0x30)?;
-    let oid = read_element(&mut id, 6)?;
-    if !id.is_empty() && id != [5, 0] {
-        return None;
-    }
-    match oid {
-        [0x2b, 0x0e, 3, 2, 26] => Some("SHA-1"),
-        [0x60, 0x86, 0x48, 1, 0x65, 3, 4, 2, n] => [
-            "SHA-256",
-            "SHA-384",
-            "SHA-512",
-            "SHA-224",
-            "SHA-512/224",
-            "SHA-512/256",
-            "SHA3-224",
-            "SHA3-256",
-            "SHA3-384",
-            "SHA3-512",
-        ]
-        .get(usize::from(n.checked_sub(1)?))
-        .copied(),
-        _ => None,
-    }
-}
-
-// RSASSA-PSS-params uses independent defaults for the message and MGF1 digests.
-pub(in crate::runtime_cli::archive::crypto) fn pss(input: &[u8]) -> Option<(&'static str, &'static str, i32)> {
-    let mut fields = only(input, 0x30)?;
-    let (mut hash, mut mask, mut salt) = ("SHA-1", "SHA-1", 20);
-    if fields.first() == Some(&0xa0) {
-        hash = digest(read_element(&mut fields, 0xa0)?)?;
-    }
-    if fields.first() == Some(&0xa1) {
-        let mut mgf = only(read_element(&mut fields, 0xa1)?, 0x30)?;
-        if read_element(&mut mgf, 6)? != [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 8] {
-            return None;
-        }
-        mask = digest(mgf)?;
-    }
-    if fields.first() == Some(&0xa2) {
-        let bytes = only(read_element(&mut fields, 0xa2)?, 2)?;
-        if bytes.len() > 4 || *bytes.first()? >= 128 || matches!(bytes, [0, 0..=127, ..]) {
-            return None;
-        }
-        salt = bytes.iter().fold(0, |v, b| v * 256 + i32::from(*b));
-    }
-    if fields.first() == Some(&0xa3) && only(read_element(&mut fields, 0xa3)?, 2)? != [1] {
-        return None;
-    }
-    fields.is_empty().then_some((hash, mask, salt))
 }
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {

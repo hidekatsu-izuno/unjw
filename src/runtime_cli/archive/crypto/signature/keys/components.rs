@@ -189,7 +189,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 public_component(object::<PKey<Public>, _>(&caller, &handle)?, index)?
             };
             component
-                .map(|n| ExternRef::new(&mut caller, n))
+                .map(|n| ExternRef::new(&mut caller, java_integer(&n)))
                 .transpose()
         },
     )?;

@@ -472,7 +472,9 @@ fn validate<R: Read + Seek>(
     ]);
     check_target(caller, linker, code)?;
     policy_tree::build(caller, linker, code)?;
-    revocation::check(caller, certs, names, linker, code)?;
+    // Keep one snapshot: PKIXParameters clones its checkers on each read.
+    let base = 34 + policy_tree::LOCALS.len() as u32;
+    revocation::check(caller, certs, names, base, linker, code)?;
     code.extend([
         W::LocalGet(STATUS),
         W::I32Const(status::OK),
@@ -1020,14 +1022,7 @@ fn checkers<R: Read + Seek>(
     let size = virtual_call(LIST, "size", "()I", l)?;
     let get = virtual_call(LIST, "get", "(I)Ljava/lang/Object;", l)?;
     c.extend([
-        LocalGet(2),
-        Call(virtual_call(
-            PARAMS,
-            "getCertPathCheckers",
-            "()Ljava/util/List;",
-            l,
-        )?),
-        LocalTee(list),
+        LocalGet(list),
         Call(size),
         LocalTee(count),
         If(E),
@@ -1060,6 +1055,13 @@ fn checkers<R: Read + Seek>(
         LocalGet(j),
         Call(get),
         LocalSet(checker),
+        // The built-in checker needs the entire path and its trust anchor.
+        // It was already run above, before the application callbacks.
+        LocalGet(checker),
+        RefTestNonNull(HeapType::Concrete(l.classes.load_builtin(
+            Builtin::Crypto(Class::ProviderRevocationChecker)))),
+        I32Eqz,
+        If(E),
         LocalGet(index),
         I32Const(1),
         I32Add,
@@ -1127,6 +1129,7 @@ fn checkers<R: Read + Seek>(
         Call(init),
         LocalGet(wrapped),
         Throw(exceptions::TAG),
+        End,
         End,
         LocalGet(j),
         I32Const(1),

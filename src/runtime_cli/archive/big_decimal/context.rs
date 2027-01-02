@@ -2,9 +2,9 @@
 use super::*;
 
 pub(super) fn calculate(
-    left: &BigNumRef,
+    left: &BigInt,
     ls: i32,
-    right: &BigNumRef,
+    right: &BigInt,
     rs: i32,
     operation: i32,
     precision: i32,
@@ -46,9 +46,7 @@ pub(super) fn calculate(
         if !zero(large) {
             let cutoff = i64::from(low) + i64::from(precision) + 2;
             if i64::from(high) - digits(small)?.len() as i64 > cutoff {
-                let mut sticky =
-                    BigNum::from_u32(u32::from(!zero(small))).map_err(|_| op::RANGE)?;
-                sticky.set_negative(small.is_negative());
+                let sticky = small.signum();
                 let (value, scale) = if ls < rs {
                     binary(left, ls, &sticky, cutoff as i32, operation)?
                 } else {
@@ -63,9 +61,9 @@ pub(super) fn calculate(
 }
 
 fn quotient(
-    left: &BigNumRef,
+    left: &BigInt,
     ls: i32,
-    right: &BigNumRef,
+    right: &BigInt,
     rs: i32,
     p: i32,
     mode: op::Rounding,
@@ -84,7 +82,7 @@ fn quotient(
     round_context(&value, scale, p, mode)
 }
 
-fn power(base: &BigNumRef, scale: i32, n: i32, p: i32, mode: op::Rounding) -> Arithmetic<Decimal> {
+fn power(base: &BigInt, scale: i32, n: i32, p: i32, mode: op::Rounding) -> Arithmetic<Decimal> {
     if p == 0 || n == 0 {
         return unary(base, scale, op::POW, n);
     }
@@ -96,8 +94,8 @@ fn power(base: &BigNumRef, scale: i32, n: i32, p: i32, mode: op::Rounding) -> Ar
     // ANSI X3.274 uses the destination precision plus guard digits at
     // each multiplication and takes the reciprocal only at the end.
     let working = p.checked_add(length + 1).ok_or(op::INVALID_OPERATION)?;
-    let one = BigNum::from_u32(1).map_err(|_| op::RANGE)?;
-    let mut acc = (one.to_owned().map_err(|_| op::RANGE)?, 0);
+    let one = BigInt::from(1);
+    let mut acc = (one.clone(), 0);
     for bit in (0..32 - exponent.leading_zeros()).rev() {
         if exponent & (1 << bit) != 0 {
             acc = calculate(
@@ -128,13 +126,13 @@ fn power(base: &BigNumRef, scale: i32, n: i32, p: i32, mode: op::Rounding) -> Ar
     round_context(&acc.0, acc.1, p, mode)
 }
 
-fn sqrt(value: &BigNumRef, scale: i32, p: i32, mode: op::Rounding) -> Arithmetic<Decimal> {
+fn sqrt(value: &BigInt, scale: i32, p: i32, mode: op::Rounding) -> Arithmetic<Decimal> {
     if value.is_negative() {
         return Err(op::NEGATIVE_SQRT);
     }
     let preferred = scale / 2;
     if zero(value) {
-        return Ok((BigNum::new().map_err(|_| op::RANGE)?, preferred));
+        return Ok((BigInt::ZERO, preferred));
     }
     // Make the exponent even, then use an integer square root. An exact
     // root can be rounded directly, without adding artificial trailing zeros.
@@ -167,8 +165,8 @@ fn sqrt(value: &BigNumRef, scale: i32, p: i32, mode: op::Rounding) -> Arithmetic
         let scaled = scale_up(&input, 2 * extra)?;
         integer::unary(&scaled, int::SQRT, 0).ok_or(op::RANGE)?
     };
-    extended.mul_word(10).map_err(|_| op::RANGE)?;
-    extended.add_word(1).map_err(|_| op::RANGE)?;
+    extended *= 10;
+    extended += 1;
     let result_scale = check_scale(i64::from(root_scale) + extra + 1, value)?;
     let (rounded, scale) = round_context(&extended, result_scale, p, mode)?;
     // A rounded zero in the last place need not be retained beyond

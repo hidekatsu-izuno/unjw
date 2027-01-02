@@ -72,3 +72,52 @@ class NativeSampled {
         System.out.println(AudioSystem.getAudioFileFormat(new ByteArrayInputStream(wave)).getFrameLength());
     }
 }
+
+class NativeTcp {
+    public static void main(String[] args) throws Exception {
+        java.net.InetAddress local = java.net.InetAddress.getByName("127.0.0.1");
+        try (java.net.ServerSocket listener = new java.net.ServerSocket(0, 1, local);
+             java.net.Socket client = new java.net.Socket(local, listener.getLocalPort());
+             java.net.Socket server = listener.accept()) {
+            client.getOutputStream().write(42);
+            System.out.println(server.getInputStream().read());
+        }
+    }
+}
+
+class NativeDigest {
+    public static void main(String[] args) throws Exception {
+        java.security.MessageDigest hash = java.security.MessageDigest.getInstance("SHA-256");
+        System.out.println(java.util.Arrays.toString(hash.digest(new byte[]{97, 98, 99})));
+    }
+}
+
+class NativeTime {
+    public static void main(String[] args) {
+        System.out.println(java.time.LocalDate.of(2024, 2, 29).plusDays(1));
+        System.out.println(java.time.Instant.ofEpochSecond(42));
+    }
+}
+
+class NativeLocale {
+    public static void main(String[] args) {
+        java.util.Locale loc = java.util.Locale.forLanguageTag("de-DE");
+        System.out.println(loc.toLanguageTag());
+        System.out.println(java.text.NumberFormat.getInstance(loc).format(1234.5));
+    }
+}
+
+class NativeRegex {
+    public static void main(String[] args) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([a-z]+)([0-9]+)").matcher("test42");
+        if (m.matches()) System.out.println(m.group(2));
+    }
+}
+
+class NativeTools {
+    public static void main(String[] args) {
+        javax.tools.JavaCompiler compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
+        System.out.println(compiler.isSupportedOption("-source"));
+        System.out.println(compiler.isSupportedOption("-parameters"));
+    }
+}

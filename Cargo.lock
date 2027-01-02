@@ -1549,6 +1549,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "num-bigint"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93e7820bc0a80a0238e650327316f929ba18d5be054b647490a3a6a339f3e7c0"
+dependencies = [
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
+name = "num-integer"
+version = "0.1.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2616,6 +2635,9 @@ dependencies = [
  "lz4_flex",
  "memchr",
  "nix",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
  "openssl",
  "openssl-sys",
  "png",
@@ -2637,17 +2659,27 @@ dependencies = [
  "unjw-audio",
  "unjw-awt",
  "unjw-core",
+ "unjw-crypto",
  "unjw-fs",
  "unjw-host-abi",
  "unjw-host-runtime",
  "unjw-host-wasmtime",
+ "unjw-http",
+ "unjw-i18n",
  "unjw-image",
  "unjw-jdbc",
  "unjw-json",
  "unjw-kernels",
  "unjw-native-access",
+ "unjw-net",
+ "unjw-regex",
  "unjw-remote-rmi",
+ "unjw-rest",
+ "unjw-servlet",
  "unjw-swing",
+ "unjw-time",
+ "unjw-tls",
+ "unjw-tools",
  "unjw-xml",
  "unjw-zip",
  "url",
@@ -2708,6 +2740,7 @@ dependencies = [
  "lz4_flex",
  "memchr",
  "nix",
+ "num-bigint",
  "openssl",
  "openssl-sys",
  "quick-xml",
@@ -2733,6 +2766,15 @@ dependencies = [
  "wit-parser",
  "zip",
  "zlib-rs",
+]
+
+[[package]]
+name = "unjw-crypto"
+version = "0.1.0"
+dependencies = [
+ "openssl",
+ "unjw-host-abi",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2786,6 +2828,9 @@ dependencies = [
  "lz4_flex",
  "memchr",
  "nix",
+ "num-bigint",
+ "num-integer",
+ "num-traits",
  "openssl",
  "openssl-sys",
  "png",
@@ -2805,16 +2850,26 @@ dependencies = [
  "unjw-audio",
  "unjw-awt",
  "unjw-core",
+ "unjw-crypto",
  "unjw-fs",
  "unjw-host-abi",
  "unjw-host-wasmtime",
+ "unjw-http",
+ "unjw-i18n",
  "unjw-image",
  "unjw-jdbc",
  "unjw-json",
  "unjw-kernels",
  "unjw-native-access",
+ "unjw-net",
+ "unjw-regex",
  "unjw-remote-rmi",
+ "unjw-rest",
+ "unjw-servlet",
  "unjw-swing",
+ "unjw-time",
+ "unjw-tls",
+ "unjw-tools",
  "unjw-xml",
  "unjw-zip",
  "url",
@@ -2840,6 +2895,20 @@ dependencies = [
  "unjw-host-abi",
  "wasmtime",
 ]
+
+[[package]]
+name = "unjw-http"
+version = "0.1.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "openssl",
+ "tokio",
+]
+
+[[package]]
+name = "unjw-i18n"
+version = "0.1.0"
 
 [[package]]
 name = "unjw-image"
@@ -2903,12 +2972,106 @@ dependencies = [
 ]
 
 [[package]]
+name = "unjw-net"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "rustix",
+ "socket2",
+ "tokio",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "unjw-regex"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "encoding_rs",
+ "memchr",
+ "regex",
+ "unjw-core",
+]
+
+[[package]]
 name = "unjw-remote-rmi"
 version = "0.1.0"
 
 [[package]]
+name = "unjw-rest"
+version = "0.1.0"
+dependencies = [
+ "httpdate",
+ "memchr",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+]
+
+[[package]]
+name = "unjw-servlet"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "hyper",
+ "openssl",
+ "serde_json",
+ "tokio",
+ "tokio-openssl",
+ "unjw-host-abi",
+ "unjw-host-wasmtime",
+ "wasmtime",
+ "zeroize",
+]
+
+[[package]]
 name = "unjw-swing"
 version = "0.1.0"
+
+[[package]]
+name = "unjw-time"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+]
+
+[[package]]
+name = "unjw-tls"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "foreign-types",
+ "hashlink 0.12.3",
+ "idna",
+ "jiff",
+ "openssl",
+ "openssl-sys",
+ "tokio",
+ "tokio-openssl",
+ "unjw-core",
+ "unjw-crypto",
+ "unjw-host-wasmtime",
+ "unjw-net",
+ "wasmtime-wasi",
+ "windows-sys 0.101.0",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "unjw-tools"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "url",
+ "wasmtime",
+ "wasmtime-wasi",
+]
 
 [[package]]
 name = "unjw-xml"

@@ -1,5 +1,25 @@
 [workspace]
-members = ["crates/unjw-core", "crates/unjw-host-runtime", "crates/unjw-awt", "crates/unjw-xml", "crates/unjw-json", "crates/unjw-jdbc", "crates/unjw-zip", "crates/unjw-fs", "crates/unjw-image"]
+members = [
+    "crates/unjw-awt",
+    "crates/unjw-core",
+    "crates/unjw-crypto",
+    "crates/unjw-fs",
+    "crates/unjw-host-runtime",
+    "crates/unjw-http",
+    "crates/unjw-i18n",
+    "crates/unjw-image",
+    "crates/unjw-jdbc",
+    "crates/unjw-json",
+    "crates/unjw-net",
+    "crates/unjw-regex",
+    "crates/unjw-rest",
+    "crates/unjw-servlet",
+    "crates/unjw-time",
+    "crates/unjw-tls",
+    "crates/unjw-tools",
+    "crates/unjw-xml",
+    "crates/unjw-zip",
+]
 default-members = ["."]
 exclude = ["third_party", "crates/unjw-host-abi", "crates/unjw-swing"]
 
@@ -113,6 +133,10 @@ windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_Fi
 
 # Existing --lib and --bin unjw tests exercise private modules in place.
 [dev-dependencies]
+num-bigint = "0.5"
+num-integer = "0.1"
+num-traits = "0.2"
+unjw-tls = { path = "crates/unjw-tls", features = ["test-support"] }
 bitflags = "2"
 bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }
 bytes = "1"
@@ -144,6 +168,15 @@ unicode-bidi = "0.3.18"
 unicode-general-category = "1"
 unjw-awt = { path = "crates/unjw-awt" }
 unjw-image = { path = "crates/unjw-image" }
+unjw-net = { path = "crates/unjw-net" }
+unjw-http = { path = "crates/unjw-http" }
+unjw-crypto = { path = "crates/unjw-crypto" }
+unjw-servlet = { path = "crates/unjw-servlet" }
+unjw-i18n = { path = "crates/unjw-i18n" }
+unjw-time = { path = "crates/unjw-time" }
+unjw-regex = { path = "crates/unjw-regex" }
+unjw-tools = { path = "crates/unjw-tools", features = ["cli"] }
+unjw-rest = { path = "crates/unjw-rest" }
 unjw-fs = { path = "crates/unjw-fs" }
 unjw-zip = { path = "crates/unjw-zip" }
 unjw-jdbc = { path = "crates/unjw-jdbc" }

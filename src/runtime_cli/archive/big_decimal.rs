@@ -1,11 +1,13 @@
-//! Java decimal arithmetic over the same signed BIGNUMs used by BigInteger.
+//! Java decimal arithmetic over the same Rust integers used by BigInteger.
 
 mod context;
 
 use std::{cmp::Ordering, fmt::Write as _};
 
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::{Signed, Zero};
 use unjw::wasm::archive_runtime::{self as abi, Import, big_decimal as op, big_integer as int};
-use openssl::bn::{BigNum, BigNumContext, BigNumRef};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
 use super::{
@@ -14,7 +16,7 @@ use super::{
 };
 
 use crate::runtime_cli::archive::Handle;
-type Decimal = (BigNum, i32);
+type Decimal = (BigInt, i32);
 type Arithmetic<T> = std::result::Result<T, i32>;
 
 enum ParseError {
@@ -39,12 +41,12 @@ impl ParseError {
 
 // DecimalFormat supplies normalized ASCII digits. Divide with the original
 // scale as the preferred scale, including for percent and per-mille patterns.
-pub(super) fn parse_formatted(text: &str, multiplier: u32, release: i32) -> Option<(BigNum, i32)> {
+pub(super) fn parse_formatted(text: &str, multiplier: u32, release: i32) -> Option<(BigInt, i32)> {
     let (value, scale) = parse(&text.encode_utf16().collect::<Vec<_>>(), release).ok()?;
     if multiplier == 1 {
         return Some((value, scale));
     }
-    let divisor = BigNum::from_u32(multiplier).ok()?;
+    let divisor = BigInt::from(multiplier);
     divide_exact(&value, scale, &divisor, 0).ok()
 }
 
@@ -187,17 +189,19 @@ fn exact_double(bits: u64) -> Option<Decimal> {
         (fraction | (1 << 52), exponent - 1075)
     };
     if mantissa == 0 {
-        return Some((BigNum::new().ok()?, 0));
+        return Some((BigInt::ZERO, 0));
     }
     let remove = (mantissa.trailing_zeros() as i32).min((-power).max(0));
     mantissa >>= remove;
     power += remove;
-    let mut numerator = BigNum::from_slice(&mantissa.to_be_bytes()).ok()?;
-    numerator.set_negative(bits >> 63 != 0);
+    let mut numerator = BigInt::from(mantissa);
+    if bits >> 63 != 0 {
+        numerator = -numerator;
+    }
     if power >= 0 {
         return Some((integer::unary(&numerator, int::SHIFT_LEFT, power)?, 0));
     }
-    let five = BigNum::from_u32(5).ok()?;
+    let five = BigInt::from(5);
     let fraction = integer::unary(&five, int::POW, -power)?;
     Some((
         integer::binary(&numerator, &fraction, int::MULTIPLY)?,
@@ -205,11 +209,11 @@ fn exact_double(bits: u64) -> Option<Decimal> {
     ))
 }
 
-fn zero(value: &BigNumRef) -> bool {
-    value.num_bits() == 0
+fn zero(value: &BigInt) -> bool {
+    value.is_zero()
 }
 
-fn check_scale(scale: i64, value: &BigNumRef) -> Arithmetic<i32> {
+fn check_scale(scale: i64, value: &BigInt) -> Arithmetic<i32> {
     i32::try_from(scale).or_else(|_| {
         let too_high = scale > i64::from(i32::MAX);
         if zero(value) {
@@ -224,7 +228,7 @@ fn check_scale(scale: i64, value: &BigNumRef) -> Arithmetic<i32> {
     })
 }
 
-fn digits(value: &BigNumRef) -> Arithmetic<String> {
+fn digits(value: &BigInt) -> Arithmetic<String> {
     integer::render(value, 10).ok_or(op::RANGE)
 }
 
@@ -232,22 +236,22 @@ fn power_of_ten_bits(places: i32) -> i64 {
     i64::from(places) * 3_321_928 / 1_000_000 + 1
 }
 
-fn scale_up(value: &BigNumRef, places: i64) -> Arithmetic<BigNum> {
+fn scale_up(value: &BigInt, places: i64) -> Arithmetic<BigInt> {
     if places == 0 || zero(value) {
-        return value.to_owned().map_err(|_| op::RANGE);
+        return Ok(value.clone());
     }
     let places = i32::try_from(places).map_err(|_| op::UNDERFLOW)?;
     // A Java BigInteger cannot exceed Integer.MAX_VALUE bits. Avoid building
     // a power outside that magnitude when a scale differs by billions.
-    if power_of_ten_bits(places) + i64::from(value.num_bits()) - 2 > i64::from(i32::MAX) {
+    if power_of_ten_bits(places) + value.bits() as i64 - 2 > i64::from(i32::MAX) {
         return Err(op::RANGE);
     }
-    let ten = BigNum::from_u32(10).map_err(|_| op::RANGE)?;
+    let ten = BigInt::from(10);
     let power = integer::unary(&ten, int::POW, places).ok_or(op::RANGE)?;
     integer::binary(value, &power, int::MULTIPLY).ok_or(op::RANGE)
 }
 
-fn rescale(value: &BigNumRef, from: i32, to: i32, exact: bool) -> Arithmetic<BigNum> {
+fn rescale(value: &BigInt, from: i32, to: i32, exact: bool) -> Arithmetic<BigInt> {
     let mode = if exact {
         op::Rounding::Unnecessary
     } else {
@@ -256,7 +260,7 @@ fn rescale(value: &BigNumRef, from: i32, to: i32, exact: bool) -> Arithmetic<Big
     rescale_with_rounding(value, from, to, mode)
 }
 
-fn set_scale(value: &BigNumRef, from: i32, to: i32, mode: op::Rounding) -> Arithmetic<Decimal> {
+fn set_scale(value: &BigInt, from: i32, to: i32, mode: op::Rounding) -> Arithmetic<Decimal> {
     let drop = i64::from(from) - i64::from(to);
     if drop > 0 && !zero(value) {
         let drop = i32::try_from(drop).map_err(|_| op::UNDERFLOW)?;
@@ -268,11 +272,11 @@ fn set_scale(value: &BigNumRef, from: i32, to: i32, mode: op::Rounding) -> Arith
 }
 
 fn rescale_with_rounding(
-    value: &BigNumRef,
+    value: &BigInt,
     from: i32,
     to: i32,
     mode: op::Rounding,
-) -> Arithmetic<BigNum> {
+) -> Arithmetic<BigInt> {
     let change = i64::from(to) - i64::from(from);
     if change >= 0 || zero(value) {
         return scale_up(value, change.max(0));
@@ -283,7 +287,7 @@ fn rescale_with_rounding(
     let magnitude = &source.as_bytes()[sign..];
     let (keep, round_up) = round_digits(magnitude, drop, mode, value.is_negative())?;
     let whole = if keep == 0 {
-        BigNum::new().map_err(|_| op::RANGE)?
+        BigInt::ZERO
     } else {
         integer::decimal(&source[..sign + keep]).ok_or(op::RANGE)?
     };
@@ -324,10 +328,8 @@ pub(super) fn round_digits(
     Ok((keep, round_up))
 }
 
-fn add_unit(whole: BigNum, negative: bool) -> Arithmetic<BigNum> {
-    let mut unit = BigNum::from_u32(1).map_err(|_| op::RANGE)?;
-    unit.set_negative(negative);
-    integer::binary(&whole, &unit, int::ADD).ok_or(op::RANGE)
+fn add_unit(whole: BigInt, negative: bool) -> Arithmetic<BigInt> {
+    Ok(if negative { whole - 1 } else { whole + 1 })
 }
 
 fn increment(
@@ -352,9 +354,9 @@ fn increment(
 }
 
 fn divide(
-    left: &BigNumRef,
+    left: &BigInt,
     ls: i32,
-    right: &BigNumRef,
+    right: &BigInt,
     rs: i32,
     scale: i32,
     rounding: i32,
@@ -381,27 +383,20 @@ fn divide(
     let scaled_right = (raise_right != 0)
         .then(|| scale_up(right, i64::from(raise_right)))
         .transpose()?;
-    let left = scaled_left.as_deref().unwrap_or(left);
-    let right = scaled_right.as_deref().unwrap_or(right);
+    let left = scaled_left.as_ref().unwrap_or(left);
+    let right = scaled_right.as_ref().unwrap_or(right);
     if zero(right) {
-        return Err(if left.num_bits() <= 63 && power < 19 {
+        return Err(if left.bits() <= 63 && power < 19 {
             op::DIVIDE_BY_ZERO
         } else {
             op::BIG_DIVIDE_BY_ZERO
         });
     }
     let negative = left.is_negative() != right.is_negative();
-    let mut quotient = BigNum::new().map_err(|_| op::RANGE)?;
-    let mut remainder = BigNum::new().map_err(|_| op::RANGE)?;
-    let mut context = BigNumContext::new().map_err(|_| op::RANGE)?;
-    quotient
-        .div_rem(&mut remainder, left, right, &mut context)
-        .map_err(|_| op::RANGE)?;
-    if !zero(&remainder)
+    let (mut quotient, remainder) = left.div_rem(right);
+    if !remainder.is_zero()
         && increment(mode, negative, quotient.is_odd(), || {
-            let mut double = BigNum::new().map_err(|_| op::RANGE)?;
-            double.lshift1(&remainder).map_err(|_| op::RANGE)?;
-            Ok(double.ucmp(right))
+            Ok((remainder.magnitude() << 1usize).cmp(right.magnitude()))
         })?
     {
         quotient = add_unit(quotient, negative)?;
@@ -409,13 +404,7 @@ fn divide(
     Ok((quotient, scale))
 }
 
-fn binary(
-    left: &BigNumRef,
-    ls: i32,
-    right: &BigNumRef,
-    rs: i32,
-    operation: i32,
-) -> Arithmetic<Decimal> {
+fn binary(left: &BigInt, ls: i32, right: &BigInt, rs: i32, operation: i32) -> Arithmetic<Decimal> {
     if operation == op::DIVIDE_EXACT {
         return divide_exact(left, ls, right, rs);
     }
@@ -433,7 +422,7 @@ fn binary(
     // Addition and subtraction borrow both coefficients. At most one
     // needs rescaling, and zero has the same coefficient at every scale.
     let scaled;
-    let (left, right): (&BigNumRef, &BigNumRef) = match ls.cmp(&rs) {
+    let (left, right): (&BigInt, &BigInt) = match ls.cmp(&rs) {
         Ordering::Less if !zero(left) => {
             scaled = scale_up(left, i64::from(rs) - i64::from(ls))?;
             (&scaled, right)
@@ -455,7 +444,7 @@ fn binary(
     ))
 }
 
-fn divide_exact(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Arithmetic<Decimal> {
+fn divide_exact(left: &BigInt, ls: i32, right: &BigInt, rs: i32) -> Arithmetic<Decimal> {
     if zero(right) {
         return Err(if zero(left) {
             op::UNDEFINED_DIVISION
@@ -466,47 +455,37 @@ fn divide_exact(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Arithm
     let preferred = i64::from(ls) - i64::from(rs);
     if zero(left) {
         let scale = check_scale(preferred, left)?;
-        return Ok((left.to_owned().map_err(|_| op::RANGE)?, scale));
+        return Ok((left.clone(), scale));
     }
     check_division_scale(left, right, preferred)?;
 
-    let gcd = integer::binary(left, right, int::GCD).ok_or(op::RANGE)?;
-    let mut coefficient = integer::binary(left, &gcd, int::DIVIDE).ok_or(op::RANGE)?;
-    coefficient.set_negative(left.is_negative() != right.is_negative());
-    let mut denominator = integer::binary(right, &gcd, int::DIVIDE).ok_or(op::RANGE)?;
-    denominator.set_negative(false);
-
-    let digits = denominator.to_vec();
-    let whole_bytes = digits.iter().rev().take_while(|&&digit| digit == 0).count();
-    let twos =
-        whole_bytes as i32 * 8 + digits[digits.len() - 1 - whole_bytes].trailing_zeros() as i32;
-    if twos != 0 {
-        let mut shifted = BigNum::new().map_err(|_| op::RANGE)?;
-        shifted.rshift(&denominator, twos).map_err(|_| op::RANGE)?;
-        denominator = shifted;
+    let gcd = left.gcd(right);
+    let mut coefficient = left / &gcd;
+    if right.is_negative() {
+        coefficient = -coefficient;
     }
+    let mut denominator = right.magnitude() / gcd.magnitude();
+    let twos =
+        i32::try_from(denominator.trailing_zeros().ok_or(op::RANGE)?).map_err(|_| op::RANGE)?;
+    denominator >>= twos as u32;
     let mut fives = 0;
-    for (power, exponent) in [(1_220_703_125, 13), (5, 1)] {
-        while denominator.mod_word(power).map_err(|_| op::RANGE)? == 0 {
-            denominator.div_word(power).map_err(|_| op::RANGE)?;
+    for (power, exponent) in [(1_220_703_125u32, 13), (5, 1)] {
+        while (&denominator % power).is_zero() {
+            denominator /= power;
             fives += exponent;
         }
     }
-    if denominator.num_bits() != 1 {
+    if denominator.bits() != 1 {
         return Err(op::NON_TERMINATING_DIVISION);
     }
     let scale = i32::try_from(preferred + i64::from(twos.max(fives)))
         .map_err(|_| op::NON_TERMINATING_DIVISION)?;
     match twos.cmp(&fives) {
         Ordering::Less => {
-            let mut shifted = BigNum::new().map_err(|_| op::RANGE)?;
-            shifted
-                .lshift(&coefficient, fives - twos)
-                .map_err(|_| op::RANGE)?;
-            coefficient = shifted;
+            coefficient <<= (fives - twos) as u32;
         }
         Ordering::Greater => {
-            let five = BigNum::from_u32(5).map_err(|_| op::RANGE)?;
+            let five = BigInt::from(5);
             let power = integer::unary(&five, int::POW, twos - fives).ok_or(op::RANGE)?;
             coefficient = integer::binary(&coefficient, &power, int::MULTIPLY).ok_or(op::RANGE)?;
         }
@@ -515,7 +494,7 @@ fn divide_exact(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Arithm
     Ok((coefficient, scale))
 }
 
-fn divide_integral(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Arithmetic<Decimal> {
+fn divide_integral(left: &BigInt, ls: i32, right: &BigInt, rs: i32) -> Arithmetic<Decimal> {
     if zero(right) {
         return Err(if zero(left) {
             op::UNDEFINED_DIVISION
@@ -526,10 +505,10 @@ fn divide_integral(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Ari
     let difference = i64::from(ls) - i64::from(rs);
     let preferred = difference.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
     if zero(left) || compare_magnitude(left, ls, right, rs)? == Ordering::Less {
-        return Ok((BigNum::new().map_err(|_| op::RANGE)?, preferred));
+        return Ok((BigInt::ZERO, preferred));
     }
 
-    let working_bound = difference.abs() + 5 * i64::from(right.num_bits()) + 3;
+    let working_bound = difference.abs() + 5 * right.bits() as i64 + 3;
     if working_bound > i64::from(i32::MAX) / 4 {
         let (x, y, adjust) = normalized_precisions(left, right)?;
         let precision = (x + (10 * y + 2) / 3 + difference.abs() + 2).min(i64::from(i32::MAX));
@@ -564,12 +543,12 @@ fn divide_integral(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Ari
     Ok((coefficient, -(removed as i64) as i32))
 }
 
-fn check_division_scale(left: &BigNumRef, right: &BigNumRef, preferred: i64) -> Arithmetic<()> {
+fn check_division_scale(left: &BigInt, right: &BigInt, preferred: i64) -> Arithmetic<()> {
     let status = op::NON_TERMINATING_DIVISION;
     i32::try_from(preferred).map_err(|_| status)?;
     // The JDK's temporary precision can reject a working scale beyond the
     // signed range even when removing decimal zeroes would fit the quotient.
-    let bound = (i64::from(right.num_bits()) * 13 + 2) / 3;
+    let bound = (right.bits() as i64 * 13 + 2) / 3;
     if preferred.max(0) + bound > i64::from(i32::MAX) {
         let (x, y, adjust) = normalized_precisions(left, right)?;
         let precision = (x + (10 * y + 2) / 3).min(i64::from(i32::MAX));
@@ -580,7 +559,7 @@ fn check_division_scale(left: &BigNumRef, right: &BigNumRef, preferred: i64) -> 
     Ok(())
 }
 
-fn normalized_precisions(left: &BigNumRef, right: &BigNumRef) -> Arithmetic<(i64, i64, i64)> {
+fn normalized_precisions(left: &BigInt, right: &BigInt) -> Arithmetic<(i64, i64, i64)> {
     let lhs = digits(left)?;
     let rhs = digits(right)?;
     let lhs = lhs.trim_start_matches('-');
@@ -592,7 +571,7 @@ fn normalized_precisions(left: &BigNumRef, right: &BigNumRef) -> Arithmetic<(i64
     Ok((lhs.len() as i64, rhs.len() as i64, adjust))
 }
 
-fn unary(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithmetic<Decimal> {
+fn unary(value: &BigInt, scale: i32, operation: i32, argument: i32) -> Arithmetic<Decimal> {
     match operation {
         op::NEGATE | op::ABS => Ok((
             integer::unary(
@@ -625,7 +604,7 @@ fn unary(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithm
             }
             let result_scale = check_scale(i64::from(scale) * i64::from(argument), value)?;
             // Reject coefficients known to exceed BigInteger's bit limit before allocating.
-            let bits = i64::from(value.num_bits() - 1) * i64::from(argument) + 1;
+            let bits = (value.bits() as i64 - 1) * i64::from(argument) + 1;
             if bits > i64::from(i32::MAX) {
                 return Err(op::RANGE);
             }
@@ -634,7 +613,7 @@ fn unary(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithm
         }
         op::STRIP_ZEROES => {
             if zero(value) {
-                return Ok((BigNum::new().map_err(|_| op::RANGE)?, 0));
+                return Ok((BigInt::ZERO, 0));
             }
             let content = digits(value)?;
             let trimmed = content.trim_end_matches('0');
@@ -661,12 +640,12 @@ fn unary(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithm
 }
 
 fn round_context(
-    value: &BigNumRef,
+    value: &BigInt,
     scale: i32,
     precision: i32,
     mode: op::Rounding,
 ) -> Arithmetic<Decimal> {
-    let mut coefficient = value.to_owned().map_err(|_| op::RANGE)?;
+    let mut coefficient = value.clone();
     let mut scale = scale;
     if precision == 0 {
         return Ok((coefficient, scale));
@@ -703,27 +682,25 @@ fn parse_context(input: &[u16], release: i32) -> Option<(i32, i32)> {
     Some((precision, rounding as i32))
 }
 
-fn compare(left: &BigNumRef, ls: i32, right: &BigNumRef, rs: i32) -> Arithmetic<Ordering> {
+fn compare(left: &BigInt, ls: i32, right: &BigInt, rs: i32) -> Arithmetic<Ordering> {
     if ls == rs {
         return Ok(left.cmp(right));
     }
-    let sign = |value: &BigNumRef| integer::read(value, int::SIGN, 0).expect("BigInteger sign");
-    let (a, b) = (sign(left), sign(right));
-    if a != b || a == 0 {
+    let (a, b) = (left.sign(), right.sign());
+    if a != b || left.is_zero() {
         return Ok(a.cmp(&b));
     }
     let result = compare_magnitude(left, ls, right, rs)?;
-    Ok(if a < 0 { result.reverse() } else { result })
+    Ok(if left.is_negative() {
+        result.reverse()
+    } else {
+        result
+    })
 }
 
-fn compare_magnitude(
-    left: &BigNumRef,
-    ls: i32,
-    right: &BigNumRef,
-    rs: i32,
-) -> Arithmetic<Ordering> {
+fn compare_magnitude(left: &BigInt, ls: i32, right: &BigInt, rs: i32) -> Arithmetic<Ordering> {
     if ls == rs {
-        return Ok(left.ucmp(right));
+        return Ok(left.magnitude().cmp(right.magnitude()));
     }
     let left = digits(left)?;
     let right = digits(right)?;
@@ -741,7 +718,7 @@ fn compare_magnitude(
 
 // Binary32 can represent every binary16 midpoint exactly. Only when
 // conversion lands on a midpoint can rounding twice change the result.
-fn half_bits(value: &BigNumRef, scale: i32, rounded: f32) -> Arithmetic<u16> {
+fn half_bits(value: &BigInt, scale: i32, rounded: f32) -> Arithmetic<u16> {
     use super::floating::{from_half, to_half};
     let sign = if value.is_negative() { 0x8000 } else { 0 };
     let magnitude = rounded.abs();
@@ -750,9 +727,17 @@ fn half_bits(value: &BigNumRef, scale: i32, rounded: f32) -> Arithmetic<u16> {
     if magnitude == number(bits) || magnitude > 65520.0 {
         return Ok(sign | bits);
     }
-    let lower = if magnitude < number(bits) { bits - 1 } else { bits };
+    let lower = if magnitude < number(bits) {
+        bits - 1
+    } else {
+        bits
+    };
     // The overflow threshold uses the hypothetical finite successor of 65504.
-    let upper_value = if lower == 0x7bff { 65536.0 } else { number(lower + 1) };
+    let upper_value = if lower == 0x7bff {
+        65536.0
+    } else {
+        number(lower + 1)
+    };
     if magnitude != (number(lower) + upper_value) * 0.5 {
         return Ok(sign | bits);
     }
@@ -765,7 +750,7 @@ fn half_bits(value: &BigNumRef, scale: i32, rounded: f32) -> Arithmetic<u16> {
     Ok(sign | rounded)
 }
 
-fn read(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithmetic<i64> {
+fn read(value: &BigInt, scale: i32, operation: i32, argument: i32) -> Arithmetic<i64> {
     match operation {
         op::PRECISION => Ok(digits(value)?.trim_start_matches('-').len() as i64),
         op::TO_LONG => {
@@ -806,7 +791,7 @@ fn read(value: &BigNumRef, scale: i32, operation: i32, argument: i32) -> Arithme
     }
 }
 
-fn render(value: &BigNumRef, scale: i32, mode: i32) -> Arithmetic<String> {
+fn render(value: &BigInt, scale: i32, mode: i32) -> Arithmetic<String> {
     let source = digits(value)?;
     let negative = value.is_negative();
     let digits = source.trim_start_matches('-');
@@ -933,11 +918,22 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::BigDecimalContext.name(),
-        |mut caller: Caller<'_, T>, left: Handle, ls: i32, right: Handle, rs: i32,
-         operation: i32, precision: i32, rounding: i32| {
+        |mut caller: Caller<'_, T>,
+         left: Handle,
+         ls: i32,
+         right: Handle,
+         rs: i32,
+         operation: i32,
+         precision: i32,
+         rounding: i32| {
             let result = context::calculate(
-                integer::value(&caller, &left)?, ls, integer::value(&caller, &right)?, rs,
-                operation, precision, rounding,
+                integer::value(&caller, &left)?,
+                ls,
+                integer::value(&caller, &right)?,
+                rs,
+                operation,
+                precision,
+                rounding,
             );
             marshal(&mut caller, result)
         },

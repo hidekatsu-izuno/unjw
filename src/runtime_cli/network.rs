@@ -1,15 +1,5 @@
 //! Network capabilities and local host names for Wasmtime guests.
 
-pub(in crate::runtime_cli) mod interfaces;
-pub(super) mod lookup;
-#[cfg(unix)]
-mod unix_address;
-mod ports;
-mod proxy;
-mod reachability;
-pub(super) use reachability::probe;
-pub(super) mod reverse;
-
 use std::cell::OnceCell;
 
 use tokio::net::TcpSocket;
@@ -18,10 +8,15 @@ use wasmtime_wasi::{cli::WasiCliView, p1::WasiP1Ctx, p2::bindings::cli::environm
 use super::host_text::read_word;
 use super::http_host::HostState;
 
-mod access;
+pub(in crate::runtime_cli) use unjw_net::{interfaces, lookup, probe, reverse};
+use unjw_net::{access, ports, reachability};
+#[cfg(windows)]
+use unjw_net::platform_hostname;
+mod proxy;
+mod policy;
+pub(super) use policy::{check_http_target, configure_nio, configure_wasi};
 pub(in crate::runtime_cli) use access::{
-    Access, accept, allowed, bind_addresses, bind_http, check_http_target, configure_nio,
-    configure_wasi, endpoint, endpoints, filters_incoming, listen, permits, permits_host,
+    Access, accept, allowed, bind_addresses, bind_http, endpoint, endpoints, filters_incoming, listen, permits, permits_host,
     unrestricted,
 };
 
@@ -194,49 +189,6 @@ fn platform_hostname() -> Option<String> {
     nix::unistd::gethostname()
         .ok()
         .map(|s| s.to_string_lossy().into_owned())
-}
-
-#[cfg(windows)]
-struct Winsock;
-
-#[cfg(windows)]
-impl Winsock {
-    fn start() -> Option<Self> {
-        use windows_sys::Win32::Networking::WinSock::WSAStartup;
-
-        let mut data = std::mem::MaybeUninit::uninit();
-        // SAFETY: Winsock writes the startup data before returning success.
-        if unsafe { WSAStartup(0x0202, data.as_mut_ptr()) } != 0 {
-            return None;
-        }
-        Some(Self)
-    }
-}
-
-#[cfg(windows)]
-impl Drop for Winsock {
-    fn drop(&mut self) {
-        // SAFETY: This guard is constructed only after a successful WSAStartup.
-        unsafe { windows_sys::Win32::Networking::WinSock::WSACleanup() };
-    }
-}
-
-#[cfg(windows)]
-fn platform_hostname() -> Option<String> {
-    use windows_sys::Win32::Networking::WinSock::GetHostNameW;
-
-    let _winsock = Winsock::start()?;
-    let mut name = [0u16; 256];
-    // SAFETY: GetHostNameW receives the capacity in UTF-16 units.
-    let status = unsafe { GetHostNameW(name.as_mut_ptr(), name.len() as i32) };
-    if status != 0 {
-        return None;
-    }
-    let length = name
-        .iter()
-        .position(|&unit| unit == 0)
-        .unwrap_or(name.len());
-    Some(String::from_utf16_lossy(&name[..length]))
 }
 
 #[cfg(not(any(unix, windows)))]

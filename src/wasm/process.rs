@@ -6,7 +6,6 @@ use wasm_encoder::{
 
 pub(super) const MODULE: &str = "unjw:runtime/process";
 pub(super) const EXIT: &str = "exit";
-pub(super) const CORE_EXIT_MARKER: &str = "unjw.process-exit";
 
 pub(super) fn component_import(builder: &mut ComponentBuilder) -> u32 {
     const EXIT_WITH_CODE: &str = "exit-with-code";
