@@ -168,7 +168,7 @@ pub(super) fn basic_constraints(certificate: &X509) -> i32 {
     constraints(&encoded).unwrap_or(-1)
 }
 
-fn constraints(encoded: &[u8]) -> Option<i32> {
+pub(super) fn constraints(encoded: &[u8]) -> Option<i32> {
     let mut value = super::cert_details::extension(encoded, 19)?.value;
     let mut fields = unjw_crypto::der::canonical_field(&mut value, 0x30)?;
     if !value.is_empty() || unjw_crypto::der::canonical_field(&mut fields, 1)? != [0xff] {

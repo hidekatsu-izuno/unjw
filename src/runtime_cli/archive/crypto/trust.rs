@@ -152,7 +152,7 @@ impl Trust {
     }
 
     #[cfg(any(windows, target_os = "macos"))]
-    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<X509>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
+    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<VerifiedDer>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
         let encode = |certs: &[X509]| {
             certs.iter().map(|cert| cert.to_der()).collect::<std::result::Result<Vec<_>, _>>()
         };
@@ -170,9 +170,7 @@ impl Trust {
             return Ok(false);
         }
         if let Some(path) = path {
-            let output = verified.iter().map(|der| X509::from_der(der))
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            path.extend(output);
+            path.extend(verified.into_iter().map(|der| VerifiedDer(der.into())));
         }
         Ok(true)
     }
@@ -593,9 +591,8 @@ pub(super) fn link<T: 'static>(
             let input_alias = string(&mut caller, &alias)?;
             let cert = certificate
                 .as_ref()
-                .map(|cert| object::<X509, _>(&caller, cert))
-                .transpose()?
-                .cloned();
+                .map(|cert| decoded_certificate(&caller, cert))
+                .transpose()?;
             let state = state::<KeyStore, _>(&caller, &handle)?;
             let mut state = state.lock_unpoisoned();
             if state.signing { return Ok(jca::FAILED); }
@@ -701,7 +698,7 @@ pub(super) fn link<T: 'static>(
         abi::MODULE,
         Import::CertificateEncode.name(),
         |mut caller: Caller<'_, T>, certificate: Handle, template: GuestArray| {
-            let bytes = object::<X509, _>(&caller, &certificate)?.to_der()?;
+            let bytes = encoded_certificate(&caller, &certificate)?;
             bytes_array(&mut caller, &template, &bytes)
         },
     )?;
@@ -709,17 +706,19 @@ pub(super) fn link<T: 'static>(
         abi::MODULE,
         Import::CertificateCompare.name(),
         |caller: Caller<'_, T>, left: Handle, right: Handle| {
-            Ok(i32::from(
-                object::<X509, _>(&caller, &left)? == object::<X509, _>(&caller, &right)?,
-            ))
+            #[cfg(any(windows, target_os = "macos"))]
+            let equal = encoded_certificate(&caller, &left)? == encoded_certificate(&caller, &right)?;
+            #[cfg(not(any(windows, target_os = "macos")))]
+            let equal = object::<X509, _>(&caller, &left)? == object::<X509, _>(&caller, &right)?;
+            Ok(i32::from(equal))
         },
     )?;
     linker.func_wrap(
         abi::MODULE,
         Import::CertificateHash.name(),
         |caller: Caller<'_, T>, certificate: Handle| {
-            let encoding = object::<X509, _>(&caller, &certificate)?.to_der()?;
-            Ok(encoding.into_iter().fold(1i32, |hash, byte| {
+            let encoding = encoded_certificate(&caller, &certificate)?;
+            Ok(encoding.iter().copied().fold(1i32, |hash, byte| {
                 hash.wrapping_mul(31).wrapping_add(i32::from(byte as i8))
             }))
         },
@@ -728,10 +727,8 @@ pub(super) fn link<T: 'static>(
         abi::MODULE,
         Import::CertificateBasicConstraints.name(),
         |caller: Caller<'_, T>, certificate: Handle| {
-            Ok(cert_path::basic_constraints(object::<X509, _>(
-                &caller,
-                &certificate,
-            )?))
+            let der = encoded_certificate(&caller, &certificate)?;
+            Ok(cert_path::constraints(&der).unwrap_or(-1))
         },
     )?;
     linker.func_wrap(
@@ -835,7 +832,7 @@ pub(super) fn link<T: 'static>(
         abi::MODULE,
         Import::CertificateSerial.name(),
         |mut caller: Caller<'_, T>, handle: Handle| {
-            let serial = object::<X509, _>(&caller, &handle)?
+            let serial = decoded_certificate(&caller, &handle)?
                 .serial_number()
                 .to_bn()?;
             ExternRef::new(&mut caller, crate::runtime_cli::archive::crypto::java_integer(&serial))
@@ -854,9 +851,9 @@ pub(super) fn link<T: 'static>(
         Import::CrlRevoked.name(),
         |caller: Caller<'_, T>, crl: Handle, certificate: Handle| {
             let crl = object::<Arc<X509Crl>, _>(&caller, &crl)?;
-            let cert = object::<X509, _>(&caller, &certificate)?;
+            let cert = decoded_certificate(&caller, &certificate)?;
             Ok(i32::from(matches!(
-                crl.get_by_cert(cert),
+                crl.get_by_cert(&cert),
                 CrlStatus::Revoked(_)
             )))
         },
@@ -873,13 +870,49 @@ pub(super) fn link<T: 'static>(
     keys::link(linker)
 }
 
+/// Verified platform chains arrive in DER. Keep one encoding for the guest
+/// and materialize a library object only for APIs that still require one.
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) struct VerifiedDer(pub(super) Arc<[u8]>);
+
+#[cfg(any(windows, target_os = "macos"))]
+type Encoding = Arc<[u8]>;
+#[cfg(not(any(windows, target_os = "macos")))]
+type Encoding = Vec<u8>;
+
+pub(super) fn encoded_certificate<T>(
+    caller: &Caller<'_, T>, handle: &Handle,
+) -> Result<Encoding> {
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(der) = crate::runtime_cli::archive::host_ref_opt::<VerifiedDer, _>(caller, handle)? {
+        return Ok(der.0.clone());
+    }
+    Ok(object::<X509, _>(caller, handle)?.to_der()?.into())
+}
+
+fn optional_certificate<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<X509>> {
+    use crate::runtime_cli::archive::host_ref_opt;
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(der) = host_ref_opt::<VerifiedDer, _>(caller, handle)? {
+        return Ok(Some(X509::from_der(&der.0)?));
+    }
+    Ok(host_ref_opt::<X509, _>(caller, handle)?.cloned())
+}
+
+pub(super) fn decoded_certificate<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<X509> {
+    optional_certificate(caller, handle)?.context("expected a Java certificate")
+}
+
 /// Convert verified DER chains only when an application asks for Java objects.
 pub(in crate::runtime_cli) fn der_certificate_array<T>(
     caller: &mut Caller<'_, T>,
     array: &GuestArray,
     template: &Rooted<StructRef>,
-    certificates: &[impl AsRef<[u8]>],
+    certificates: &[Arc<[u8]>],
 ) -> Result<GuestArray> {
+    #[cfg(any(windows, target_os = "macos"))]
+    let values = certificates.iter().cloned().map(VerifiedDer).collect();
+    #[cfg(not(any(windows, target_os = "macos")))]
     let values = certificates.iter().map(|der| X509::from_der(der.as_ref()))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     certificate_array(caller, array, template, values)
@@ -961,8 +994,7 @@ fn certificate<T>(
         return Ok(None);
     };
     let handle = handle.to_rooted(&mut *caller)?;
-    Ok(crate::runtime_cli::archive::host_ref_opt::<X509, _>(&*caller, &handle)?
-        .cloned())
+    optional_certificate(caller, &handle)
 }
 
 fn requested_hostname<T>(caller: &mut Caller<'_, T>, names: &GuestArray) -> Result<Option<String>> {

@@ -1,6 +1,5 @@
 //! Decode the Java boolean form of the X.509 key-usage extension.
 
-use openssl::x509::X509;
 use unjw_crypto::der::{Extension, certificate_extensions};
 
 use super::*;
@@ -10,8 +9,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificateKeyUsage.name(),
         |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
-            let cert = object::<X509, _>(&caller, &handle)?;
-            let usage = key_usage(&cert.to_der()?);
+            let cert = super::super::encoded_certificate(&caller, &handle)?;
+            let usage = key_usage(&cert);
             usage
                 .map(|usage| bytes_array(&mut caller, &template, &usage))
                 .transpose()
@@ -21,7 +20,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificateUniqueId.name(),
         |mut caller: Caller<'_, T>, handle: Handle, subject: i32, template: GuestArray| {
-            let encoded = object::<X509, _>(&caller, &handle)?.to_der()?;
+            let encoded = super::super::encoded_certificate(&caller, &handle)?;
             unique_id(&encoded, subject != 0)
                 .map(|bits| bytes_array(&mut caller, &template, &bits))
                 .transpose()
@@ -31,7 +30,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificateDescription.name(),
         |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
-            let description = object::<X509, _>(&caller, &handle)?.to_text()?;
+            let description = super::super::decoded_certificate(&caller, &handle)?.to_text()?;
             crate::runtime_cli::archive::http::char_array(
                 &mut caller,
                 &template,

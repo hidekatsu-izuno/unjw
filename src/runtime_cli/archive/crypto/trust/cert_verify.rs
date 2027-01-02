@@ -44,7 +44,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 } else {
                     return Ok(status::KEY);
                 };
-                let encoded = object::<X509, _>(&caller, &certificate)?.to_der()?;
+                let encoded = super::encoded_certificate(&caller, &certificate)?;
                 Ok(unjw_crypto::certificate::Certificate::parse(&encoded)
                     .map_or(status::ALGORITHM, |cert| cert.verify_java(&spki)))
             }

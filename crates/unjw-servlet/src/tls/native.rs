@@ -56,7 +56,7 @@ impl Tls {
             key_size,
             session_id,
             fingerprint,
-            certificates: certificates.to_vec(),
+            certificates: certificates.iter().map(|der| Arc::from(der.as_slice())).collect(),
         }));
         #[cfg(windows)]
         let protocol = match stream.alpn()?.as_deref() {

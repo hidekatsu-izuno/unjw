@@ -4,7 +4,6 @@ mod selector_names;
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
-use openssl::x509::{X509, X509Ref};
 use unjw_crypto::der::{Extension, certificate_extensions};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
@@ -54,7 +53,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let Some(oid) = super::super::pkcs12_attribute::oid_bytes(&oid) else {
                 return Ok(None);
             };
-            let der = object::<X509, _>(&caller, &certificate)?.to_der()?;
+            let der = super::super::encoded_certificate(&caller, &certificate)?;
             certificate_extensions(&der)
                 .and_then(|list| Extension::find(list, &oid))
                 .map(|ext| bytes_array(&mut caller, &template, ext.encoded))
@@ -104,12 +103,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 };
                 list
             } else if let Some(certificate) = certificate {
-                let cert = object::<X509, _>(&caller, &certificate)?;
+                let der = super::super::encoded_certificate(&caller, &certificate)?;
                 if mode == 3 {
-                    let unsupported = unjw_crypto::usage::unsupported_critical(&cert.to_der()?);
+                    let unsupported = unjw_crypto::usage::unsupported_critical(&der);
                     return Ok((None, i32::from(unsupported)));
                 }
-                let Some(oids) = extension_oids(cert, mode) else {
+                let Some(oids) = extension_oids(&der, mode) else {
                     return Ok((None, -1));
                 };
                 oids
@@ -156,8 +155,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          issuer: i32,
          release: i32| {
             let names = if let Some(certificate) = certificate {
-                let cert = object::<X509, _>(&caller, &certificate)?;
-                let der = cert.to_der()?;
+                let der = super::super::encoded_certificate(&caller, &certificate)?;
                 let Some(ext) = usage::extension(&der, if issuer == 0 { 17 } else { 18 }) else {
                     return Ok((None, -1));
                 };
@@ -426,9 +424,8 @@ fn ip(value: &[u8]) -> Option<String> {
     )
 }
 
-fn extension_oids(cert: &X509Ref, mode: i32) -> Option<Vec<String>> {
-    let der = cert.to_der().ok()?;
-    let mut list = certificate_extensions(&der)?;
+fn extension_oids(der: &[u8], mode: i32) -> Option<Vec<String>> {
+    let mut list = certificate_extensions(der)?;
     if mode == 2 {
         return eku(Extension::find(list, b"\x55\x1d\x25")?.value);
     }

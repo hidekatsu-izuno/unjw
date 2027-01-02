@@ -13,7 +13,7 @@ use foreign_types::ForeignTypeRef;
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use openssl::{
     asn1::Asn1ObjectRef,
-    x509::{X509, X509Crl, X509Name, X509NameRef},
+    x509::{X509Crl, X509Name, X509NameRef},
 };
 use unjw::wasm::archive_runtime::{self as abi, Import};
 use wasmtime::{Caller, ExternRef, Linker, Result, error::Context};
@@ -347,7 +347,15 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificatePrincipal.name(),
         |mut caller: Caller<'_, T>, certificate: Handle, issuer: i32| {
-            let certificate = object::<X509, _>(&caller, &certificate)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(der) = crate::runtime_cli::archive::host_ref_opt::<super::VerifiedDer, _>(&caller, &certificate)?
+                && let Some(cert) = unjw_crypto::certificate::Certificate::parse(&der.0)
+            {
+                let value = if issuer != 0 { cert.issuer } else { cert.subject };
+                let name = Name::decode(unjw_crypto::der::der(0x30, value))?;
+                return ExternRef::new(&mut caller, name);
+            }
+            let certificate = super::decoded_certificate(&caller, &certificate)?;
             let name = Name::new(if issuer != 0 {
                 certificate.issuer_name()
             } else {

@@ -7,7 +7,6 @@ use openssl::{
     pkey::{Id, Public},
     pkey_ctx::PkeyCtx,
     rsa::Rsa,
-    x509::X509,
 };
 use openssl_sys as ffi;
 
@@ -488,7 +487,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificatePublicKey.name(),
         |mut caller: Caller<'_, T>, handle: Handle| {
-            let certificate = object::<X509, _>(&caller, &handle)?;
+            let certificate = super::super::trust::decoded_certificate(&caller, &handle)?;
             let key = certificate.public_key().ok();
             key.map(|key| ExternRef::new(&mut caller, key)).transpose()
         },
@@ -497,8 +496,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificateCanVerify.name(),
         |caller: Caller<'_, T>, handle: Handle| {
-            let cert = object::<X509, _>(&caller, &handle)?;
-            let permitted = unjw_crypto::usage::can_verify(&cert.to_der()?);
+            let cert = super::super::trust::encoded_certificate(&caller, &handle)?;
+            let permitted = unjw_crypto::usage::can_verify(&cert);
             Ok(i32::from(permitted))
         },
     )?;

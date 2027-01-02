@@ -1,11 +1,10 @@
 //! Java algorithm metadata for a certificate's signed AlgorithmIdentifier.
 
 use num_bigint::BigUint;
-use openssl::x509::X509;
 pub(super) use unjw_crypto::algorithm;
 use wasmtime::{Caller, Linker, Result};
 
-use super::{GuestArray, Handle, Import, abi, bytes_array, object};
+use super::{GuestArray, Handle, Import, abi, bytes_array};
 use crate::runtime_cli::archive::http::char_array;
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
@@ -13,7 +12,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificateAlgorithm.name(),
         |mut caller: Caller<'_, T>, certificate: Handle, mode: i32, template: GuestArray| {
-            let encoded = object::<X509, _>(&caller, &certificate)?.to_der()?;
+            let encoded = super::encoded_certificate(&caller, &certificate)?;
             let (oid, _) = algorithm(&encoded)
                 .ok_or_else(|| wasmtime::format_err!("invalid certificate signature algorithm"))?;
             let oid = oid_string(oid)?;
@@ -28,7 +27,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificateParameters.name(),
         |mut caller: Caller<'_, T>, certificate: Handle, template: GuestArray| {
-            let encoded = object::<X509, _>(&caller, &certificate)?.to_der()?;
+            let encoded = super::encoded_certificate(&caller, &certificate)?;
             let (_, parameters) = algorithm(&encoded)
                 .ok_or_else(|| wasmtime::format_err!("invalid certificate signature algorithm"))?;
             if parameters.is_empty() || parameters == [0x05, 0] {

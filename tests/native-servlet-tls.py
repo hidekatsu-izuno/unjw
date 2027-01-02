@@ -118,6 +118,7 @@ keyUsage=critical,digitalSignature,keyEncipherment
             port = int(match[1])
             assert request(port, "/public") == (200, b"null/null/-/false/-")
             assert request(port, "/private")[0] == 403
+            assert request(port, "/metadata", "alice") == (200, b"ok")
             authenticated = request(port, "/private", "alice")
             assert authenticated == (200, b"CLIENT_CERT/alice/alice/true/CN=alice"), authenticated
             try:
