@@ -40,6 +40,9 @@ fn decode(blob: &[u8]) -> Option<Pair> {
         public,
     })
 }
+pub(super) fn accepts_private(der: &[u8]) -> bool {
+    import(der, true).is_some()
+}
 pub(super) fn accepts_public(der: &[u8]) -> bool {
     import(der, false).is_some()
 }

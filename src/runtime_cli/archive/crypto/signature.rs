@@ -309,7 +309,7 @@ enum Key {
     #[cfg(any(windows, target_os = "macos"))]
     Identity(unjw_crypto::identity::SigningIdentity),
     #[cfg(any(windows, target_os = "macos"))]
-    GeneratedRsa(keys::GeneratedRsa),
+    RsaPrivate(keys::RsaPrivate),
     Private(PKey<Private>),
     #[cfg(not(any(windows, target_os = "macos")))]
     Public(PKey<Public>),
@@ -431,7 +431,7 @@ impl NativeSignature {
         let Some(params) = params else { return Ok(()) };
         let (bits, restricted) = match key {
             Key::Identity(identity) => (identity.bits(), false),
-            Key::GeneratedRsa(k) => (k.bits, false),
+            Key::RsaPrivate(k) => (k.bits, false),
             Key::Private(k) => (k.bits(), k.id() == Id::RSA_PSS),
             Key::Public(k) => (k.bits, k.id == Id::RSA_PSS),
         };
@@ -449,7 +449,7 @@ impl NativeSignature {
         }
         let encoded;
         let mut input = match key {
-            Key::Identity(_) | Key::GeneratedRsa(_) => return Err(sig::KEY),
+            Key::Identity(_) | Key::RsaPrivate(_) => return Err(sig::KEY),
             Key::Private(k) => {
                 encoded = k.public_key_to_der().map_err(|_| sig::KEY)?;
                 encoded.as_slice()
@@ -516,7 +516,7 @@ impl State {
                         Id::EC
                     }
                 }
-                Key::GeneratedRsa(_) => Id::RSA,
+                Key::RsaPrivate(_) => Id::RSA,
                 Key::Private(k) => k.id(),
                 Key::Public(k) => k.id,
             };
@@ -613,7 +613,7 @@ impl State {
     fn sign(&mut self, capacity: usize) -> SignatureResult<Vec<u8>> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
         #[cfg(any(windows, target_os = "macos"))]
-        if let Key::GeneratedRsa(key) = &active.key {
+        if let Key::RsaPrivate(key) = &active.key {
             let native = active.native.as_ref().ok_or(sig::PARAMETERS)?;
             let scheme = native.rsa.ok_or(sig::KEY)?;
             if capacity < (key.bits as usize).div_ceil(8) {
@@ -880,8 +880,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 }
                 if direction == sig::SIGN {
                     #[cfg(any(windows, target_os = "macos"))]
-                    if let Some(rsa) = keys::GeneratedRsa::get(&caller, &key)? {
-                        return Ok(state.lock_unpoisoned().initialize(Key::GeneratedRsa(rsa.clone()))
+                    if let Some(rsa) = keys::RsaPrivate::get(&caller, &key)? {
+                        return Ok(state.lock_unpoisoned().initialize(Key::RsaPrivate(rsa.clone()))
                             .err().unwrap_or(OK));
                     }
                     Some(Key::Private(object::<PKey<Private>, _>(&caller, &key)?.clone()))
@@ -899,6 +899,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let len = encoded.len(&caller)? as i32;
                 with_bytes(&mut caller, &encoded, 0, len, |bytes| {
                     if direction == sig::SIGN {
+                        #[cfg(any(windows, target_os = "macos"))]
+                        if let Some(key) = keys::RsaPrivate::decode(bytes).ok()? {
+                            return Some(Key::RsaPrivate(key));
+                        }
                         PKey::private_key_from_pkcs8(bytes).ok().map(Key::Private)
                     } else {
                         #[cfg(any(windows, target_os = "macos"))]

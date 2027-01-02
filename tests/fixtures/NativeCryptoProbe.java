@@ -178,7 +178,7 @@ public class NativeCryptoProbe {
             if (name.equals("RSASSA-PSS")) {
                 signer.setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1));
             }
-            signer.initSign(rsa.getPrivate());
+            signer.initSign(name.equals("RSASSA-PSS") ? imported : rsa.getPrivate());
             signer.update(data);
             byte[] signed = signer.sign();
             signer.initVerify(rsa.getPublic());

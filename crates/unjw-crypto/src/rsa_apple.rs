@@ -1,6 +1,7 @@
 use super::{Pair, Scheme};
 use zeroize::Zeroizing;
 unsafe extern "C" {
+    fn unjw_sec_accepts_rsa_private(bytes: *const u8, len: usize) -> i32;
     fn unjw_sec_generate(
         bits: i32,
         private: *mut u8,
@@ -90,6 +91,11 @@ pub(super) fn verify(s: Scheme, key: &[u8], digest: &[u8], signature: &[u8]) -> 
         1 => Some(true),
         _ => None,
     }
+}
+
+pub(super) fn accepts_private(bytes: &[u8]) -> bool {
+    // SAFETY: SecKeyCreateWithData imports a bounded buffer synchronously.
+    !bytes.is_empty() && unsafe { unjw_sec_accepts_rsa_private(bytes.as_ptr(), bytes.len()) == 1 }
 }
 
 pub(super) fn accepts_public(bytes: &[u8]) -> bool {

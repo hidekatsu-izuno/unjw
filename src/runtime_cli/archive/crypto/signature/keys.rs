@@ -15,9 +15,9 @@ mod components;
 #[cfg(any(windows, target_os = "macos"))]
 mod rsa_public;
 #[cfg(any(windows, target_os = "macos"))]
-mod rsa_generated;
+mod rsa_private;
 #[cfg(any(windows, target_os = "macos"))]
-pub(in crate::runtime_cli::archive::crypto) use rsa_generated::GeneratedRsa;
+pub(in crate::runtime_cli::archive::crypto) use rsa_private::RsaPrivate;
 #[cfg(any(windows, target_os = "macos"))]
 pub(in crate::runtime_cli::archive::crypto) use rsa_public::RsaPublic;
 mod dh;
@@ -443,7 +443,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             #[cfg(any(windows, target_os = "macos"))]
             if algorithm == Algorithm::Rsa {
                 let size = if config == 0 { algorithm.default_config(release) } else { config as u32 };
-                let Some((private, public)) = GeneratedRsa::pair(size) else { return Ok((None, None)) };
+                let Some((private, public)) = RsaPrivate::pair(size) else { return Ok((None, None)) };
                 return Ok((
                     Some(ExternRef::new(&mut caller, private)?),
                     Some(ExternRef::new(&mut caller, public)?),
@@ -471,6 +471,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let len = encoded.len(&caller)? as i32;
             let data = read_bytes(&mut caller, &encoded, 0, len)?;
             if kind == sig::PRIVATE {
+                #[cfg(any(windows, target_os = "macos"))]
+                if algorithm == Algorithm::Rsa {
+                    match RsaPrivate::decode(&data) {
+                        Ok(Some(key)) => return Ok(Some(ExternRef::new(&mut caller, key)?)),
+                        Err(()) => return Ok(None),
+                        Ok(None) => {}
+                    }
+                }
                 let key = PKey::private_key_from_pkcs8(&data)
                     .ok()
                     .filter(|key| algorithm.accepts(key.id()));

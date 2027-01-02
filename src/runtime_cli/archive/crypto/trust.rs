@@ -261,7 +261,7 @@ fn protect_entry<T>(
 ) -> Result<Option<ProtectedKey>> {
     let key = if let Some(key) = key {
         #[cfg(any(windows, target_os = "macos"))]
-        if let Some(rsa) = super::signature::keys::GeneratedRsa::get(caller, &key)? {
+        if let Some(rsa) = super::signature::keys::RsaPrivate::get(caller, &key)? {
             let Some(bytes) = rsa.pkcs8() else { return Ok(None) };
             if is_jks {
                 return Ok(password.and_then(|pw| jks::protect_pkcs8(bytes, pw).ok())

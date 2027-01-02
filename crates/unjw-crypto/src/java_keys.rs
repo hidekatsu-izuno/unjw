@@ -105,17 +105,19 @@ pub fn public(mut bytes: &[u8]) -> Option<(Kind, &[u8])> {
     Some((kind, key))
 }
 
-pub fn private(bytes: &[u8]) -> Option<(Kind, Zeroizing<Vec<u8>>)> {
+pub fn private_payload(bytes: &[u8]) -> Option<(Kind, &[u8])> {
     let mut tail = bytes;
     let mut seq = field(&mut tail, 0x30)?;
     if !tail.is_empty() || field(&mut seq, 2)? != [0] {
         return None;
     }
     let kind = algorithm(&mut seq)?;
-    let mut key = field(&mut seq, 4)?;
-    if !seq.is_empty() {
-        return None;
-    }
+    let key = field(&mut seq, 4)?;
+    seq.is_empty().then_some((kind, key))
+}
+
+pub fn private(bytes: &[u8]) -> Option<(Kind, Zeroizing<Vec<u8>>)> {
+    let (kind, mut key) = private_payload(bytes)?;
     let Kind::Ec(n) = kind else {
         return Some((kind, Zeroizing::new(key.to_vec())));
     };
@@ -257,13 +259,15 @@ mod tests {
     fn xml_keys_round_trip() {
         let pair = rsa::generate(2048).unwrap();
         let (n, e) = rsa::public_components(&pair.public).unwrap();
-        assert_eq!(rsa::generated_component(&pair.private, 0), Some(n));
-        assert_eq!(rsa::generated_component(&pair.private, 1), Some(e));
+        assert_eq!(rsa::private_bits(&pair.private), Some(2048));
+        assert!(rsa::private_bits(&pair.public).is_none());
+        assert_eq!(rsa::private_component(&pair.private, 0), Some(n));
+        assert_eq!(rsa::private_component(&pair.private, 1), Some(e));
         for i in 2..8 {
-            assert!(rsa::generated_component(&pair.private, i).is_some());
+            assert!(rsa::private_component(&pair.private, i).is_some());
         }
-        assert!(rsa::generated_component(&pair.private, 8).is_none());
-        assert!(rsa::generated_component(&pair.private[1..], 0).is_none());
+        assert!(rsa::private_component(&pair.private, 8).is_none());
+        assert!(rsa::private_component(&pair.private[1..], 0).is_none());
         let check = |kind: Kind, sk: &[u8], pk: &[u8], name: &str| {
             let secret = kind.pkcs8(sk).unwrap();
             let spki = kind.spki(pk).unwrap();

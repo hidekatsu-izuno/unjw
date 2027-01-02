@@ -47,9 +47,16 @@ pub fn public_components(mut der: &[u8]) -> Option<(&[u8], &[u8])> {
     (fields.is_empty() && der.is_empty() && platform::accepts_public(original)).then_some((n, e))
 }
 
-/// Read a component of an OS-generated, two-prime PKCS #1 private key.
+/// Validate a complete CRT key through the OS before retaining it for JCA.
+pub fn private_bits(key: &[u8]) -> Option<u32> {
+    let n = private_component(key, 0)?;
+    let bits = u32::try_from(n.len()).ok()?.checked_mul(8)?.checked_sub(n.first()?.leading_zeros())?;
+    ((512..=16384).contains(&bits) && platform::accepts_private(key)).then_some(bits)
+}
+
+/// Read a component of a two-prime PKCS #1 private key.
 /// Component order is n, e, d, p, q, dP, dQ, qInv. No private bytes are copied.
-pub fn generated_component(mut key: &[u8], index: usize) -> Option<&[u8]> {
+pub fn private_component(mut key: &[u8], index: usize) -> Option<&[u8]> {
     let mut fields = canonical_field(&mut key, 0x30)?;
     if !key.is_empty() || canonical_field(&mut fields, 2)? != [0] {
         return None;

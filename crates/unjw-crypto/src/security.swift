@@ -22,6 +22,14 @@ public func unjwSecGenerate(
     return 0
 }
 
+@_cdecl("unjw_sec_accepts_rsa_private")
+public func unjwSecAcceptsRsaPrivate(_ bytes: UnsafeRawPointer, _ count: Int) -> Int32 {
+    let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA,
+                      kSecAttrKeyClass: kSecAttrKeyClassPrivate]
+    let data = Data(bytes: bytes, count: count)
+    return SecKeyCreateWithData(data as CFData, attributes as CFDictionary, nil) == nil ? 0 : 1
+}
+
 @_cdecl("unjw_sec_signature")
 public func unjwSecSignature(
     _ sign: Int32, _ pss: Int32, _ key: UnsafeRawPointer, _ keyLen: Int,
