@@ -6,10 +6,34 @@ public typealias Completion = @convention(c) (UnsafeMutableRawPointer, Int32, Un
 
 @_cdecl("unjw_nw_connect")
 public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ local: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ tls13Only: Int32,
-                       _ suites: UnsafePointer<UInt16>, _ count: Int, _ context: UnsafeMutableRawPointer,
+                       _ suites: UnsafePointer<UInt16>, _ count: Int,
+                       _ roots: UnsafePointer<UnsafePointer<UInt8>>, _ lengths: UnsafePointer<Int>,
+                       _ rootCount: Int, _ context: UnsafeMutableRawPointer,
                        _ done: @escaping Completion) -> UnsafeMutableRawPointer? {
     guard let number = NWEndpoint.Port(rawValue: port) else { return nil }
     let tls = NWProtocolTLS.Options()
+    if rootCount > 0 {
+        var certificates = [SecCertificate]()
+        for i in 0..<rootCount {
+            let data = Data(bytes: roots[i], count: lengths[i])
+            guard let cert = SecCertificateCreateWithData(nil, data as CFData) else { return nil }
+            certificates.append(cert)
+        }
+        let anchors = certificates as CFArray
+        let hostname = String(cString: host)
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, peer, finish in
+            let trust = sec_trust_copy_ref(peer).takeRetainedValue()
+            let policy = SecPolicyCreateSSL(true, hostname as CFString)
+            guard SecTrustSetPolicies(trust, policy) == errSecSuccess,
+                  SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess,
+                  SecTrustSetAnchorCertificates(trust, anchors) == errSecSuccess,
+                  SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess else {
+                finish(false)
+                return
+            }
+            finish(SecTrustEvaluateWithError(trust, nil))
+        }, DispatchQueue(label: "unjw.network.trust"))
+    }
     sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, tls13Only != 0 ? .TLSv13 : .TLSv12)
     sec_protocol_options_set_max_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
     for index in 0..<count {

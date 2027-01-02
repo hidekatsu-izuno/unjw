@@ -25,6 +25,9 @@ unsafe extern "C" {
         tls13_only: i32,
         suites: *const u16,
         count: usize,
+        roots: *const *const u8,
+        lengths: *const usize,
+        root_count: usize,
         context: *mut c_void,
         callback: Callback,
     ) -> *mut c_void;
@@ -70,6 +73,7 @@ impl Drop for Connection {
     }
 }
 pub struct Client {
+    platform_trust: bool,
     connection: Connection,
     read: Option<Completion>,
     write: Option<Completion>,
@@ -112,6 +116,25 @@ pub async fn connect_bound(
     local: Option<std::net::SocketAddr>,
     ciphers: Option<&[&str]>,
 ) -> io::Result<Client> {
+    connect_with_anchors(
+        host, endpoint, port, prefer_h2, tls13_only, local, ciphers, None,
+    )
+    .await
+}
+
+pub async fn connect_with_anchors(
+    host: &str,
+    endpoint: Option<std::net::SocketAddr>,
+    port: u16,
+    prefer_h2: bool,
+    tls13_only: bool,
+    local: Option<std::net::SocketAddr>,
+    ciphers: Option<&[&str]>,
+    anchors: Option<&[Vec<u8>]>,
+) -> io::Result<Client> {
+    if anchors.is_some_and(|roots| roots.is_empty()) {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
     if local.is_some_and(|a| a.port() != 0)
         || [local, endpoint]
             .into_iter()
@@ -142,20 +165,29 @@ pub async fn connect_bound(
     }
     let name = CString::new(host)?;
     let (ctx, rx) = channel();
-    // SAFETY: Swift reads the borrowed IDs and C strings synchronously. On failure it takes no context.
-    let handle = unsafe {
-        unjw_nw_connect(
-            name.as_ptr(),
-            address.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
-            source.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
-            port,
-            i32::from(prefer_h2),
-            i32::from(tls13_only),
-            ids.as_ptr(),
-            ids.len(),
-            ctx,
-            complete,
-        )
+    let handle = {
+        let roots = anchors.unwrap_or_default();
+        let pointers: Vec<_> = roots.iter().map(Vec::as_ptr).collect();
+        let lengths: Vec<_> = roots.iter().map(Vec::len).collect();
+        // SAFETY: Swift copies the borrowed DER, IDs and C strings synchronously.
+        // On failure it takes no context. No pointer array survives this scope.
+        unsafe {
+            unjw_nw_connect(
+                name.as_ptr(),
+                address.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
+                source.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
+                port,
+                i32::from(prefer_h2),
+                i32::from(tls13_only),
+                ids.as_ptr(),
+                ids.len(),
+                pointers.as_ptr(),
+                lengths.as_ptr(),
+                roots.len(),
+                ctx,
+                complete,
+            )
+        }
     };
     if handle.is_null() {
         complete(ctx, -1, std::ptr::null(), 0);
@@ -164,6 +196,7 @@ pub async fn connect_bound(
     let connection = Connection(handle);
     rx.await.map_err(io::Error::other)??;
     let client = Client {
+        platform_trust: anchors.is_none(),
         connection,
         read: None,
         write: None,
@@ -186,6 +219,9 @@ pub async fn connect_bound(
     Ok(client)
 }
 impl Client {
+    pub fn platform_trust(&self) -> bool {
+        self.platform_trust
+    }
     fn metadata(&self, field: i32) -> io::Result<Vec<u8>> {
         extern "C" fn save(ctx: *mut c_void, code: i32, bytes: *const u8, len: usize) {
             if code != 0 || len > 1024 * 1024 || (len > 0 && bytes.is_null()) {

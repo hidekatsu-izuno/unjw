@@ -120,3 +120,52 @@ fn run(request: bool, present: bool, trusted: bool) {
             .unwrap();
         });
 }
+
+#[test]
+#[ignore = "requires the workflow's disposable localhost Keychain identity"]
+fn network_uses_only_supplied_anchors_and_original_hostname() {
+    let leaf = std::fs::read("../../identity.cer").unwrap();
+    let unrelated = std::fs::read("../../identity-ec.cer").unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    tokio::task::LocalSet::new().block_on(&runtime, async {
+        for (host, anchors, accept) in [
+            ("localhost", vec![leaf.clone()], true),
+            ("localhost", vec![unrelated], false),
+            ("wrong.invalid", vec![leaf.clone()], false),
+            ("localhost", vec![], false),
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = Server::from_certificate(&leaf).unwrap();
+            let task = tokio::task::spawn_local(async move {
+                let stream = listener.accept().await.unwrap().0;
+                server.accept(stream).await
+            });
+            let connecting = unjw_net::tls::connect_with_anchors(
+                host,
+                Some(address),
+                address.port(),
+                false,
+                false,
+                None,
+                None,
+                Some(&anchors),
+            );
+            let result = tokio::time::timeout(std::time::Duration::from_secs(15), connecting)
+                .await
+                .unwrap();
+            if accept {
+                let stream = result.unwrap();
+                assert!(!stream.platform_trust());
+                assert_eq!(stream.peer_chain().unwrap()[0], leaf);
+                assert!(task.await.unwrap().is_ok());
+            } else {
+                assert!(result.is_err());
+                task.abort();
+            }
+        }
+    });
+}
