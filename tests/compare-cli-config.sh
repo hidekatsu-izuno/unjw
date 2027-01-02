@@ -35,8 +35,9 @@ jar cfe probe.jar Probe Probe.class
 "$cli" --help >usage
 grep -q -- '--with-aot-cache' usage
 if grep -Eq 'unjw aot |--with-aot([ ]|$)' usage; then exit 1; fi
-if "$cli" aot --help >stdout 2>stderr; then exit 1; fi
-grep -Fq 'unjw wasm --with-aot-cache' stderr
+if "$cli" unknown-command >stdout 2>unknown; then exit 1; fi
+if "$cli" aot >stdout 2>stderr; then exit 1; fi
+diff -u unknown stderr
 if "$cli" wasm --with-aot probe.jar >stdout 2>stderr; then exit 1; fi
 if "$cli" wasm --aot-cache-dir cache probe.jar >stdout 2>stderr; then exit 1; fi
 grep -q -- '--aot-cache-dir requires --with-aot-cache' stderr

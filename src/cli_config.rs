@@ -727,9 +727,6 @@ fn expand_selected(
         result.extend(stage.into_iter().skip(1));
         return Ok(result);
     }
-    if command == "aot" {
-        return Err("unjw aot was removed. Use unjw wasm --with-aot-cache [--aot-cache-dir PATH] [app.jar|app.war]".into());
-    }
     if command == "compile" {
         return Err("unjw compile was removed. Use unjw jar for Java projects or unjw wasm for archives".into());
     }
