@@ -19,6 +19,15 @@ fn https_maven() {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async{
         tokio::time::timeout(std::time::Duration::from_secs(45),async{
             let mut client=tls::connect("repo.maven.apache.org",443).await.unwrap();
+            #[cfg(windows)]
+            {
+                let (version,suite)=client.negotiated_cipher().unwrap();
+                match version {
+                    "TLSv1.3"=>assert!((0x1301..=0x1305).contains(&suite)),
+                    "TLSv1.2"=>assert!(suite!=0 && !(0x1301..=0x1305).contains(&suite)),
+                    _=>panic!("unexpected protocol {version}"),
+                }
+            }
             assert_eq!(client.alpn().unwrap().as_deref(),Some(b"http/1.1".as_slice()));
             assert_eq!(client.peer_certificate().unwrap().first(),Some(&0x30));
             client.write_all(b"HEAD /maven2/junit/junit/4.13.2/junit-4.13.2.pom HTTP/1.1\r\nHost: repo.maven.apache.org\r\nConnection: close\r\n\r\n").await.unwrap();

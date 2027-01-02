@@ -129,6 +129,9 @@ pub async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
+    pub fn negotiated_cipher(&self) -> io::Result<(&'static str, u16)> {
+        self.stream.negotiated_cipher()
+    }
     pub fn alpn(&self) -> io::Result<Option<Vec<u8>>> {
         self.stream.negotiated_application_protocol()
     }
