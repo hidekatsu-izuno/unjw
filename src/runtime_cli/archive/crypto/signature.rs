@@ -2,6 +2,7 @@
 
 use crate::runtime_cli::MutexExt;
 pub(super) mod keys;
+pub(in crate::runtime_cli::archive) mod xml_keys;
 
 use foreign_types::ForeignTypeRef;
 use openssl::{
@@ -904,6 +905,10 @@ pub(in crate::runtime_cli::archive) fn sign_xml(
     encoded: &[u8],
     data: &[u8],
 ) -> Option<Vec<u8>> {
+    #[cfg(any(windows, target_os = "macos"))]
+    if name != "SHA256withDSAinP1363Format" {
+        return unjw_crypto::java_keys::sign(name, encoded, data);
+    }
     let algorithm = Algorithm::open(name, 25)?;
     let key = PKey::private_key_from_pkcs8(encoded).ok()?;
     let mut state = State {
@@ -922,6 +927,10 @@ pub(in crate::runtime_cli::archive) fn verify_xml(
     data: &[u8],
     signature: &[u8],
 ) -> Option<bool> {
+    #[cfg(any(windows, target_os = "macos"))]
+    if name != "SHA256withDSAinP1363Format" {
+        return unjw_crypto::java_keys::verify(name, encoded, data, signature);
+    }
     let algorithm = Algorithm::open(name, 25)?;
     let key = PKey::public_key_from_der(encoded).ok()?;
     let mut state = State {

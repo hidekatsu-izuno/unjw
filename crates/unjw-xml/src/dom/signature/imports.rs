@@ -7,10 +7,7 @@ use unjw_host_wasmtime::object::{Payload as _, PayloadType as _};
 use super::keys::{IssuerSerial, KeyItem, Pgp, Retrieval, X509Data, X509Entry};
 use super::*;
 
-use openssl::{
-    pkey::{PKey, Public},
-    x509::{X509, X509Crl},
-};
+use crate::{XmlCertificate, XmlKey};
 use unjw_host_wasmtime::{GuestBytes, bytes_array, string};
 use wasmtime::{StorageType, Val, error::Context};
 
@@ -127,7 +124,7 @@ fn key_items<T>(caller: &mut Caller<'_, T>, array: &GuestArray) -> Result<Option
         let Some(handle) = handle_field(caller, &item)? else {
             return Ok(None);
         };
-        if let Some(value) = lookup::<PKey<Public>, _>(caller, &handle)? {
+        if let Some(value) = lookup::<XmlKey, _>(caller, &handle)? {
             items.push(KeyItem::Value(value.clone()));
         } else if let Some(value) = lookup::<String, _>(caller, &handle)? {
             items.push(KeyItem::Name(value.clone()));
@@ -145,6 +142,7 @@ fn key_items<T>(caller: &mut Caller<'_, T>, array: &GuestArray) -> Result<Option
 }
 
 fn x509_entry<T>(
+    from_handle: fn(&Caller<'_, T>, &Handle) -> Result<Option<XmlCertificate>>,
     validate_dn: fn(&str) -> bool,
     caller: &mut Caller<'_, T>,
     item: &Val,
@@ -159,11 +157,8 @@ fn x509_entry<T>(
         return bytes(caller, &array).map(|bytes| Ok(X509Entry::SubjectKeyId(bytes)));
     }
     if let Some(handle) = handle_field(caller, item)? {
-        if let Some(cert) = lookup::<X509, _>(caller, &handle)? {
-            return Ok(Ok(X509Entry::Certificate(cert.clone())));
-        }
-        if let Some(crl) = lookup::<Arc<X509Crl>, _>(caller, &handle)? {
-            return Ok(Ok(X509Entry::Crl(crl.clone())));
+        if let Some(item) = from_handle(caller, &handle)? {
+            return Ok(Ok(X509Entry::Encoded(item)));
         }
         if let Some(issuer) = lookup::<Arc<IssuerSerial>, _>(caller, &handle)? {
             return Ok(Ok(X509Entry::Issuer(issuer.clone())));
@@ -212,14 +207,14 @@ pub(in crate::dom) fn link<T: 'static>(
     validate_dn: fn(&str) -> bool,
     sign: crate::Sign,
     verify: crate::Verify,
+    codec: crate::KeyCodec<T>,
 ) -> Result<()> {
+    let check = keys::Validate(codec.validate, codec.validate_certificate);
     linker.func_wrap(
         abi::MODULE,
         Import::XmlDsigKeyValue.name(),
-        |mut caller: Caller<'_, T>, encoded: GuestArray| {
-            let key = PKey::public_key_from_der(&bytes(&mut caller, &encoded)?)
-                .ok()
-                .filter(keys::supported_key);
+        move |mut caller: Caller<'_, T>, encoded: GuestArray| {
+            let key = (codec.decode)(&bytes(&mut caller, &encoded)?);
             key.map(|key| ExternRef::new(&mut caller, key)).transpose()
         },
     )?;
@@ -321,9 +316,9 @@ pub(in crate::dom) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::XmlDsigPublicKey.name(),
-        |mut caller: Caller<'_, T>, token: Handle| {
-            let key = data::<PKey<Public>, _>(&caller, &token)?.clone();
-            ExternRef::new(&mut caller, key)
+        move |mut caller: Caller<'_, T>, token: Handle| {
+            let key = data::<XmlKey, _>(&caller, &token)?.clone();
+            (codec.public_key)(&mut caller, &key)
         },
     )?;
     linker.func_wrap(
@@ -341,7 +336,7 @@ pub(in crate::dom) fn link<T: 'static>(
             let mut entries = Vec::new();
             for index in 0..list.len(&caller)? {
                 let item = list.get(&mut caller, index)?;
-                match x509_entry(validate_dn, &mut caller, &item)? {
+                match x509_entry(codec.from_handle, validate_dn, &mut caller, &item)? {
                     Ok(value) => entries.push(value),
                     Err(error) => return Ok((error, None)),
                 }
@@ -367,7 +362,8 @@ pub(in crate::dom) fn link<T: 'static>(
                 &caller,
                 &serial,
                 "invalid BigInteger reference",
-            )?.clone();
+            )?
+            .clone();
             let value = Arc::new(IssuerSerial { issuer, serial });
             Ok(Some(ExternRef::new(&mut caller, value)?))
         },
@@ -375,11 +371,11 @@ pub(in crate::dom) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::XmlDsigReadKeyInfo.name(),
-        |mut caller: Caller<'_, T>, node: Handle| {
+        move |mut caller: Caller<'_, T>, node: Handle| {
             let node = xml(&caller, &node)?.clone();
             let info = node.with_tree(|at, tree| {
                 if is_dsig(tree, at.id, "KeyInfo") {
-                    KeyInfo::read(tree, at.id)
+                    KeyInfo::read(tree, at.id, check)
                 } else {
                     None
                 }
@@ -391,11 +387,11 @@ pub(in crate::dom) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::XmlDsigKeyItem.name(),
-        |mut caller: Caller<'_, T>,
-         list: Handle,
-         index: i32,
-         text: GuestArray,
-         bytes: GuestArray| {
+        move |mut caller: Caller<'_, T>,
+              list: Handle,
+              index: i32,
+              text: GuestArray,
+              bytes: GuestArray| {
             let index = index as usize;
             if let Some(info) = lookup::<Arc<KeyInfo>, _>(&caller, &list)?.cloned() {
                 let item = info.items.get(index).context("XML key information index")?;
@@ -421,15 +417,12 @@ pub(in crate::dom) fn link<T: 'static>(
             let data = data::<Arc<X509Data>, _>(&caller, &list)?.clone();
             let entry = data.0.get(index).context("X.509 data index")?;
             match entry {
-                X509Entry::Certificate(value) => Ok((
-                    ds::CERTIFICATE_ITEM,
-                    Some(ExternRef::new(&mut caller, value.clone())?),
-                    None,
-                    None,
-                )),
-                X509Entry::Crl(value) => Ok((
-                    ds::CRL_ITEM,
-                    Some(ExternRef::new(&mut caller, value.clone())?),
+                X509Entry::Encoded(value) => Ok((
+                    match value {
+                        XmlCertificate::Certificate(_) => ds::CERTIFICATE_ITEM,
+                        XmlCertificate::Crl(_) => ds::CRL_ITEM,
+                    },
+                    Some((codec.certificate)(&mut caller, value)?),
                     None,
                     None,
                 )),
@@ -556,9 +549,9 @@ pub(in crate::dom) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::XmlDsigRead.name(),
-        |mut caller: Caller<'_, T>, node: Handle| {
+        move |mut caller: Caller<'_, T>, node: Handle| {
             let node = xml(&caller, &node)?.clone();
-            let Some(parsed) = node.with_tree(|at, tree| read_signature(tree, at.id)) else {
+            let Some(parsed) = node.with_tree(|at, tree| read_signature(tree, at.id, check)) else {
                 return Ok((ds::INVALID, None));
             };
             let signature = Arc::new(Signature {
@@ -645,7 +638,15 @@ pub(in crate::dom) fn link<T: 'static>(
                     item.sign(&node, next, &prefix, &key, &inputs, cache, sign)
                         .map(|()| true)
                 } else {
-                    item.verify(&node, &key, ids, operation == ds::VERIFY, cache, verify)
+                    item.verify(
+                        &node,
+                        &key,
+                        ids,
+                        operation == ds::VERIFY,
+                        cache,
+                        verify,
+                        check,
+                    )
                 }
             };
             Ok(match valid {

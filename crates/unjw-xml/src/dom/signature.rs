@@ -7,8 +7,8 @@ mod keys;
 use canonical::Canonical;
 use keys::KeyInfo;
 use unjw::wasm::archive_runtime::crypto as jca;
-use unjw_crypto::{Digest, base64, equal_bytes};
 use unjw::wasm::archive_runtime::xml_signature as ds;
+use unjw_crypto::{Digest, base64, equal_bytes};
 
 use super::*;
 use crate::xml_hash_name;
@@ -373,13 +373,14 @@ impl Signature {
         full: bool,
         cache: bool,
         verify: crate::Verify,
+        check: keys::Validate,
     ) -> Option<bool> {
         let (bound, _) = self.location.lock().ok()?.clone()?;
         if !Arc::ptr_eq(&bound.location, &node.location) {
             return None;
         }
         node.with_tree(|at, tree| {
-            let parsed = read_signature(tree, at.id)?;
+            let parsed = read_signature(tree, at.id, check)?;
             let info = parsed.info;
             let canonical =
                 Canonical::open(&info.canonical)?.write(tree, parsed.signed_info, None, true)?;
@@ -503,7 +504,7 @@ struct ReadSignature {
     key_info: Option<Arc<KeyInfo>>,
 }
 
-fn read_signature(tree: &Tree, id: Id) -> Option<ReadSignature> {
+fn read_signature(tree: &Tree, id: Id, check: keys::Validate) -> Option<ReadSignature> {
     if !is_dsig(tree, id, "Signature") {
         return None;
     }
@@ -540,7 +541,7 @@ fn read_signature(tree: &Tree, id: Id) -> Option<ReadSignature> {
         id: find_attribute(tree, signed_info, "Id"),
     });
     let key_info = match children.next() {
-        Some(id) if is_dsig(tree, id, "KeyInfo") => Some(Arc::new(KeyInfo::read(tree, id)?)),
+        Some(id) if is_dsig(tree, id, "KeyInfo") => Some(Arc::new(KeyInfo::read(tree, id, check)?)),
         _ => None,
     };
     Some(ReadSignature {
@@ -555,7 +556,10 @@ fn read_signature(tree: &Tree, id: Id) -> Option<ReadSignature> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(any(windows, target_os = "macos")))]
     use openssl::{pkey::PKey, rsa::Rsa};
+    #[cfg(any(windows, target_os = "macos"))]
+    use unjw_crypto::java_keys::{sign as test_sign, verify as test_verify};
 
     use super::*;
 
@@ -563,7 +567,10 @@ mod tests {
     fn reference_uses_native_digest_and_rejects_sha1() {
         let uri = "http://www.w3.org/2001/04/xmlenc#sha256";
         let bytes = reference_hash(uri, b"abc").unwrap();
-        assert_eq!(base64::encode_block(&bytes), "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
+        assert_eq!(
+            base64::encode_block(&bytes),
+            "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+        );
         assert!(reference_hash("http://www.w3.org/2000/09/xmldsig#sha1", b"abc").is_none());
     }
 
@@ -596,6 +603,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn test_sign(_: &str, key: &[u8], data: &[u8]) -> Option<Vec<u8>> {
         let key = PKey::private_key_from_pkcs8(key).ok()?;
         openssl::sign::Signer::new(openssl::hash::MessageDigest::sha256(), &key)
@@ -603,6 +611,7 @@ mod tests {
             .sign_oneshot_to_vec(data)
             .ok()
     }
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn test_verify(_: &str, key: &[u8], data: &[u8], signature: &[u8]) -> Option<bool> {
         let key = PKey::public_key_from_der(key).ok()?;
         openssl::sign::Verifier::new(openssl::hash::MessageDigest::sha256(), &key)
@@ -618,9 +627,23 @@ mod tests {
             (tree.handle(&at.tree, root), tree.nodes[root].first.unwrap())
         });
         let signature = signature("");
-        let key = PKey::from_rsa(Rsa::generate(1024).unwrap()).unwrap();
-        let private = key.private_key_to_pkcs8().unwrap();
-        let public = key.public_key_to_der().unwrap();
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let (private, public) = {
+            let key = PKey::from_rsa(Rsa::generate(2048).unwrap()).unwrap();
+            (
+                key.private_key_to_pkcs8().unwrap(),
+                key.public_key_to_der().unwrap(),
+            )
+        };
+        #[cfg(any(windows, target_os = "macos"))]
+        let (private, public) = {
+            use unjw_crypto::java_keys::Kind::Rsa;
+            let key = unjw_crypto::rsa::generate(2048).unwrap();
+            (
+                Rsa.pkcs8(&key.private).unwrap(),
+                Rsa.spki(&key.public).unwrap(),
+            )
+        };
         signature
             .sign(
                 &root,
@@ -641,7 +664,15 @@ mod tests {
             .0
             .clone();
         assert_eq!(
-            signature.verify(&node, &public, &[], true, false, test_verify),
+            signature.verify(
+                &node,
+                &public,
+                &[],
+                true,
+                false,
+                test_verify,
+                keys::Validate(|_| false, |_| false)
+            ),
             Some(true)
         );
 
@@ -649,11 +680,27 @@ mod tests {
             tree.set_text(target, Some("modified".encode_utf16().collect()), true);
         });
         assert_eq!(
-            signature.verify(&node, &public, &[], false, false, test_verify),
+            signature.verify(
+                &node,
+                &public,
+                &[],
+                false,
+                false,
+                test_verify,
+                keys::Validate(|_| false, |_| false)
+            ),
             Some(true)
         );
         assert_eq!(
-            signature.verify(&node, &public, &[], true, false, test_verify),
+            signature.verify(
+                &node,
+                &public,
+                &[],
+                true,
+                false,
+                test_verify,
+                keys::Validate(|_| false, |_| false)
+            ),
             Some(false)
         );
     }

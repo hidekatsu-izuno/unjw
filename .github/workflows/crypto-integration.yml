@@ -78,6 +78,8 @@ jobs:
       - name: Build native CLI
         id: cli
         run: $RUNNER_PREFIX cargo build --locked --bin unjw
+      - name: XML signature round trip and modified content
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-xml --lib dom::signature::tests
       - name: Compare packaged Java crypto with OpenJDK
         run: |
           mkdir crypto-probe

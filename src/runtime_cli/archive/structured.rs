@@ -166,6 +166,7 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
                     decimal_locale: super::locale::decimal_locale,
                     collator: super::collator::data,
                     validate_dn: super::crypto::validate_dn,
+                    keys: super::crypto::signature::xml_keys::codec(),
                     sign: super::crypto::signature::sign_xml,
                     verify: super::crypto::signature::verify_xml
                 }

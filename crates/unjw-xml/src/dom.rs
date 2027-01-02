@@ -1781,7 +1781,13 @@ pub fn link<T: 'static>(linker: &mut Linker<T>, services: crate::DomServices<T>)
     iterator::link(linker)?;
     range::link(linker)?;
     adopt::link(linker)?;
-    signature::link(linker, services.validate_dn, services.sign, services.verify)?;
+    signature::link(
+        linker,
+        services.validate_dn,
+        services.sign,
+        services.verify,
+        services.keys,
+    )?;
     transform::link(linker, services)?;
     linker.func_wrap(
         abi::MODULE,
