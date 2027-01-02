@@ -23,6 +23,9 @@ pub(super) struct Settings {
     algorithms: HandshakeAlgorithms,
     pub(super) constrained: Option<(i32, CipherSuites, HandshakeAlgorithms)>,
     default_protocols: i32,
+    // Network.framework owns ordinary connections. Caller-supplied records
+    // have a separate protocol ceiling on macOS.
+    pub(super) caller_records: bool,
     pub(super) protocols: i32,
     pub(super) ciphers: Option<CipherSuites>,
     pub(super) application_protocols: ApplicationProtocols,
@@ -45,6 +48,7 @@ impl Settings {
             algorithms: HandshakeAlgorithms::default(),
             constrained: None,
             default_protocols: protocols,
+            caller_records: false,
             protocols,
             ciphers: None,
             application_protocols: ApplicationProtocols::default(),
@@ -72,6 +76,12 @@ impl Settings {
             Some((mask, suites, algorithms)) => (self.protocols & mask, Some(suites), algorithms),
             None => (self.protocols, self.ciphers.as_ref(), &self.algorithms),
         };
+        if cfg!(target_os = "macos") && self.caller_records {
+            enabled &= jca::TLS_1_2;
+            if enabled == 0 {
+                return Err(io::Error::new(io::ErrorKind::Unsupported, "Secure Transport requires TLS 1.2"));
+            }
+        }
         let rules = self.policy.snapshot();
         let restricted = rules.restrict(&self.context, &mut enabled, ciphers)?;
         let filtered = rules.algorithms(algorithms);

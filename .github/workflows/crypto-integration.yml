@@ -102,6 +102,12 @@ jobs:
           $RUNNER_PREFIX javac --release 8 -Xlint:-options -d signing tests/fixtures/NativeSigningProbe.java
           $RUNNER_PREFIX jar cfe signing.jar NativeSigningProbe -C signing .
           $RUNNER_PREFIX target/debug/unjw run --java-version 25 signing.jar
+      - name: JSSE protocol selection on application-owned records
+        run: |
+          mkdir tls-probe
+          $RUNNER_PREFIX javac --release 8 -Xlint:-options -d tls-probe tests/fixtures/NativeTlsEngineProbe.java
+          $RUNNER_PREFIX jar cfe tls-probe.jar NativeTlsEngineProbe -C tls-probe .
+          $RUNNER_PREFIX target/debug/unjw run --java-version 25 tls-probe.jar -- "$RUNNER_OS"
       - name: Sign with a non-exportable NCrypt key
         if: runner.os == 'Windows'
         shell: pwsh

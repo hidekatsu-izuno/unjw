@@ -1472,6 +1472,8 @@ pub(in crate::runtime_cli::archive) fn link<T: 'static>(
             let Endpoint::Socket(original) = endpoint(&caller, &original)? else {
                 return Ok((op::ARGUMENT, None));
             };
+            let mut settings = settings;
+            settings.caller_records = true;
             let configuration = Configuration {
                 tls: Some(settings),
                 client: client != 0,

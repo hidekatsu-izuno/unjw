@@ -854,6 +854,7 @@ fn open<T>(
     let mut engine = Engine::new(context, tls.protocol.protocols(), peer);
     engine.settings.policy = tls.policy.clone();
     engine.settings.platform_trust = tls.platform_trust;
+    engine.settings.caller_records = true;
     engine.settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
     engine.peer_port = port;
     Ok((
