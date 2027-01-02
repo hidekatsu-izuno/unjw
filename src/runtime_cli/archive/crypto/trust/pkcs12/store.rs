@@ -2,11 +2,13 @@
 
 use std::collections::BTreeSet;
 
+#[cfg(not(any(windows, target_os = "macos")))]
 use openssl::hash::MessageDigest;
 
 use super::*;
 use crate::runtime_cli::archive::crypto::trust::cert_path::{der, next_element};
 
+#[cfg(not(any(windows, target_os = "macos")))]
 const ITERATIONS: c_int = 10_000;
 const TRUSTED_KEY_USAGE: &CStr = c"2.16.840.1.113894.746875.1.1";
 
@@ -135,6 +137,18 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn encode(
         }
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
+    return unjw_crypto::pfx::write(&key_bags, &cert_bags, password).ok_or_else(ErrorStack::get);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    encode_safes(key_bags, cert_bags, password)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn encode_safes(
+    key_bags: Vec<u8>,
+    cert_bags: Vec<u8>,
+    password: Option<&str>,
+) -> Result<Vec<u8>, ErrorStack> {
     let pass = password.map(Password::new).transpose()?;
     let mut safes = Stack::<Safe>::new()?;
     if !key_bags.is_empty() {
@@ -217,6 +231,7 @@ fn encrypted_key(key: &PKey<Private>, password: &str) -> Result<Bag, ErrorStack>
     owned_bag(bag)
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn data_safe(bags: &[u8], password: Option<Password<'_>>) -> Result<Safe, ErrorStack> {
     let empty = Stack::<Bag>::new()?;
     // Let OpenSSL allocate the content object and generate the PBE parameters.
@@ -258,6 +273,7 @@ fn data_safe(bags: &[u8], password: Option<Password<'_>>) -> Result<Safe, ErrorS
     Ok(safe)
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn replace_encrypted_contents(
     safe: &SafeRef,
     password: Password<'_>,

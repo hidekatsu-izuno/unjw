@@ -96,6 +96,8 @@ jobs:
           $RUNNER_PREFIX java -jar crypto-probe.jar > java.log
           $RUNNER_PREFIX target/debug/unjw run --java-version 25 crypto-probe.jar -- "$RUNNER_OS" > unjw.log
           diff --strip-trailing-cr -u java.log unjw.log
+      - name: Exchange PKCS12 stores with OpenJDK
+        run: $RUNNER_PREFIX python tests/native-pkcs12.py
       - name: Confirm OS keys are unavailable by default
         run: |
           mkdir signing

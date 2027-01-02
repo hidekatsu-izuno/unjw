@@ -21,7 +21,7 @@ use zeroize::Zeroizing;
 
 use super::{Entry, EntryContents, now_millis};
 
-#[cfg(unjw_openssl3)]
+#[cfg(all(unjw_openssl3, not(any(windows, target_os = "macos"))))]
 mod legacy;
 mod metadata;
 mod store;
@@ -219,10 +219,8 @@ impl From<ErrorStack> for LoadError {
     }
 }
 
-pub(super) fn entries(
-    bytes: &[u8],
-    password: Option<&str>,
-) -> Result<BTreeMap<String, Entry>, LoadError> {
+#[cfg(not(any(windows, target_os = "macos")))]
+fn read_bags(bytes: &[u8], password: Option<&str>) -> Result<Vec<Stack<Bag>>, LoadError> {
     let file = Pkcs12::from_der(bytes)?;
     let mut password = password.map(Password::new).transpose()?;
     if let Some(candidate) = password
@@ -247,9 +245,7 @@ pub(super) fn entries(
     }
     // SAFETY: Take the non-null stack and its owned PKCS7 entries once.
     let safes = unsafe { Stack::<Safe>::from_ptr(safes) };
-    let trusted = Asn1Object::from_str("2.16.840.1.113894.746875.1.1")?;
-    let mut certificates = Vec::new();
-    let mut keys = Vec::new();
+    let mut groups = Vec::new();
     for safe in &safes {
         // The Pkcs7Ref borrows the safe for the duration of the iteration.
         // SAFETY: SafeRef borrows exactly one PKCS7 from the live stack.
@@ -269,6 +265,40 @@ pub(super) fn entries(
         }
         // SAFETY: Both unpackers transfer an owned stack of bags on success.
         let bags = unsafe { Stack::<Bag>::from_ptr(bags) };
+        groups.push(bags);
+    }
+    Ok(groups)
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn read_bags(bytes: &[u8], password: Option<&str>) -> Result<Vec<Stack<Bag>>, LoadError> {
+    use unjw_crypto::{pfx, read_element};
+    let contents = pfx::read(bytes, password).map_err(|error| match error {
+        pfx::Error::Format => LoadError::Format,
+        pfx::Error::Password => LoadError::Password,
+    })?;
+    let mut groups = Vec::new();
+    for safe in contents {
+        let mut rest = read_element(&mut safe.as_slice(), 0x30).ok_or(LoadError::Format)?;
+        let mut bags = Stack::<Bag>::new()?;
+        while !rest.is_empty() {
+            let start = rest;
+            read_element(&mut rest, 0x30).ok_or(LoadError::Format)?;
+            bags.push(ProtectedKey::decode_bag(&start[..start.len() - rest.len()])?)?;
+        }
+        groups.push(bags);
+    }
+    Ok(groups)
+}
+
+pub(super) fn entries(
+    bytes: &[u8],
+    password: Option<&str>,
+) -> Result<BTreeMap<String, Entry>, LoadError> {
+    let trusted = Asn1Object::from_str("2.16.840.1.113894.746875.1.1")?;
+    let mut certificates = Vec::new();
+    let mut keys = Vec::new();
+    for bags in read_bags(bytes, password)? {
         let mut pending: Vec<_> = bags.iter().enumerate().rev().collect();
         while let Some((index, bag)) = pending.pop() {
             match bag.nid() {
@@ -403,6 +433,7 @@ fn creation_date(local_key_id: &[u8]) -> Option<i64> {
     text.parse().ok()
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn encrypted_bags(safe: &SafeRef, password: Password<'_>) -> *mut ffi::OPENSSL_STACK {
     let (pass, len) = password.parts();
     // SAFETY: The caller matched encrypted data and the password borrow covers len.
@@ -447,6 +478,7 @@ impl<'a> Password<'a> {
         (pointer, self.length)
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn verifies(self, file: &Pkcs12) -> bool {
         let (pass, len) = self.parts();
         // SAFETY: file and the length-checked UTF-8 borrow remain live.
