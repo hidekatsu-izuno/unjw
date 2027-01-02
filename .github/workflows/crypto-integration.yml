@@ -75,9 +75,10 @@ jobs:
               break
             fi
           done
-      - name: Build native CLI
-        id: cli
-        run: $RUNNER_PREFIX cargo build --locked --bin unjw
+      - name: Check host imports for native algorithm selection
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-host-abi --lib archive_v1
+      - name: Certificate extension and metadata handling
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-host-runtime --lib -- cert_details::usage::tests native_metadata_tests
       - name: OS trust with OpenSSL environment overrides present
         if: runner.os != 'Linux'
         env:
@@ -86,6 +87,9 @@ jobs:
         run: cargo test --locked -p unjw-tls --lib -- platform::tests timestamp::tests policy::native_tests session::native_session_certificate_bridge options::native_suites
       - name: XML signature round trip and modified content
         run: $RUNNER_PREFIX cargo test --locked -p unjw-xml-crypto --lib signature::tests
+      - name: Build native CLI
+        id: cli
+        run: $RUNNER_PREFIX cargo build --locked --bin unjw
       - name: Compare packaged Java crypto with OpenJDK
         run: |
           mkdir crypto-probe
