@@ -916,7 +916,8 @@ fn open<T>(
     engine.settings.caller_records = true;
     #[cfg(any(windows, target_os = "macos"))]
     {
-        engine.default_client = tls.platform_client;
+        engine.default_client = tls.platform_client || tls.record_anchors.is_some();
+        engine.settings.record_anchors = tls.record_anchors.clone();
     }
     engine.settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
     engine.peer_port = port;

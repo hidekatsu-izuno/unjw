@@ -118,6 +118,8 @@ struct Tls {
     // Set only for contexts with platform trust, no client identity and
     // no guest callbacks. Recompute on each successful SSLContext.init.
     platform_client: bool,
+    #[cfg(any(windows, target_os = "macos"))]
+    record_anchors: Option<Arc<[Vec<u8>]>>,
     // Built-in managers can also be used by the synchronous URL transport.
     // Keep its cache separate from contexts which delegate trust to Java.
     url_context: Option<(Arc<SslContext>, bool)>,
@@ -188,7 +190,8 @@ fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<set
         settings.platform_trust = tls.platform_trust;
         #[cfg(any(windows, target_os = "macos"))]
         {
-            settings.default_client = tls.platform_client;
+            settings.default_client = tls.platform_client || tls.record_anchors.is_some();
+            settings.record_anchors = tls.record_anchors.clone();
         }
         settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
         settings
@@ -227,6 +230,8 @@ fn open_context<T>(
     };
     let state = Arc::new(Mutex::new(Tls {
         native_managers: !peer_trust,
+        #[cfg(any(windows, target_os = "macos"))]
+        record_anchors: None,
         platform_client: !peer_trust && matches!(protocol, Protocol::Default),
         url_context: None,
         platform_trust: !peer_trust,
@@ -276,6 +281,29 @@ fn initialize_tls<T>(
         Keys::Java => None,
     };
     let mut platform_trust = false;
+    #[cfg(any(windows, target_os = "macos"))]
+    let record_anchors = if identities.as_ref().is_some_and(|keys| keys.is_empty()) {
+        // Only the built-in manager can be represented by a frozen DER set.
+        // Guest callbacks and per-socket constraints still require JSSE tasks.
+        let anchors = match &trust {
+            Trust::Builtin(manager) | Trust::Native { manager: Some(manager), .. } =>
+                trust::manager(caller, manager)?.anchors(),
+            Trust::Native { manager: None, explicit: true } => Some([].as_slice()),
+            _ => None,
+        };
+        match anchors {
+            Some(certs) => {
+                let Ok(der) = certs.iter().map(|cert| cert.to_der())
+                    .collect::<std::result::Result<Vec<_>, _>>() else {
+                    return Ok(jca::FAILED);
+                };
+                Some(Arc::<[Vec<u8>]>::from(der))
+            }
+            None => None,
+        }
+    } else {
+        None
+    };
     let mut url_context = None;
     let result = match trust {
         Trust::Builtin(manager) => {
@@ -311,6 +339,8 @@ fn initialize_tls<T>(
         ssl.native_managers = native_managers;
         ssl.platform_client = native_managers && platform_trust
             && identities.as_ref().is_some_and(|keys| keys.is_empty());
+        #[cfg(any(windows, target_os = "macos"))]
+        { ssl.record_anchors = record_anchors; }
         ssl.url_context = url_context;
         ssl.platform_trust = platform_trust;
     });

@@ -357,7 +357,7 @@ impl Checks {
     }
 
     #[cfg(any(windows, target_os = "macos"))]
-    pub(crate) fn permits_native_server(&self, der: &[u8], millis: i64) -> bool {
+    pub(crate) fn permits_native_server(&self, der: &[u8], millis: i64, platform: bool) -> bool {
         use unjw_crypto::certificate::{Certificate, PublicKey, Signature};
         if self.invalid {
             return false;
@@ -397,7 +397,7 @@ impl Checks {
             }
             None => return false,
         };
-        self.permits_metadata(kind, bits, family, digest, pss, millis, Usage::Server, true)
+        self.permits_metadata(kind, bits, family, digest, pss, millis, Usage::Server, platform)
     }
 
     fn permits_metadata(

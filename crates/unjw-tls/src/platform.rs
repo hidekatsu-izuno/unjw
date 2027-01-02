@@ -153,7 +153,9 @@ mod tests {
             ("SHA256 usage TLSClient", true),
         ] {
             let checks = certificates::Checks::parse(&rule.encode_utf16().collect::<Vec<_>>());
-            assert_eq!(checks.permits_native_server(&der, 0), expected, "{rule}");
+            assert_eq!(checks.permits_native_server(&der, 0, true), expected, "{rule}");
+            assert_eq!(checks.permits_native_server(&der, 0, false),
+                checks.permits(&cert, 0, certificates::Usage::Server, false), "{rule}");
             assert_eq!(checks.permits(&cert, 0, certificates::Usage::Server, true), expected, "{rule}");
         }
     }

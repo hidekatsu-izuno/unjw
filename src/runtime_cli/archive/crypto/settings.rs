@@ -28,6 +28,8 @@ pub(super) struct Settings {
     pub(super) caller_records: bool,
     #[cfg(any(windows, target_os = "macos"))]
     pub(super) default_client: bool,
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(super) record_anchors: Option<Arc<[Vec<u8>]>>,
     pub(super) protocols: i32,
     pub(super) ciphers: Option<CipherSuites>,
     pub(super) application_protocols: ApplicationProtocols,
@@ -53,6 +55,8 @@ impl Settings {
             caller_records: false,
             #[cfg(any(windows, target_os = "macos"))]
             default_client: false,
+            #[cfg(any(windows, target_os = "macos"))]
+            record_anchors: None,
             protocols,
             ciphers: None,
             application_protocols: ApplicationProtocols::default(),
@@ -78,7 +82,7 @@ impl Settings {
             Vec<&'static str>,
         )>,
     > {
-        if !self.platform_trust
+        if (!self.platform_trust && self.record_anchors.is_none())
             || !self.enable_session_creation
             || self.constrained.is_some()
             || self.server_names.is_some()
@@ -125,7 +129,9 @@ impl Settings {
             input = next;
         }
         #[cfg(target_os = "macos")]
-        let engine = unjw_net::records::Engine::with_ciphers(host, &protocols, true, Some(&names))?;
+        let engine = unjw_net::records::Engine::client_with_anchors(
+            host, &protocols, true, Some(&names), self.record_anchors.as_deref(),
+        )?;
         #[cfg(windows)]
         let engine = {
             // Schannel cannot express an arbitrary per-connection suite list.
@@ -140,11 +146,12 @@ impl Settings {
             {
                 return Ok(None);
             }
-            unjw_net::records::Engine::windows_client(
+            unjw_net::records::Engine::windows_client_with_anchors(
                 host,
                 &protocols,
                 enabled & jca::TLS_1_2 != 0,
                 enabled & jca::TLS_1_3 != 0,
+                self.record_anchors.clone(),
             )?
         };
         Ok(Some((engine, rules, names)))

@@ -488,6 +488,7 @@ impl Session {
             port,
             rules,
             chain,
+            engine.platform_trust(),
             protocol,
             cipher,
             engine.alpn()?,
@@ -522,6 +523,7 @@ impl Session {
             port,
             rules,
             connection.peer_chain()?,
+            true,
             protocol,
             cipher,
             connection.alpn()?,
@@ -535,6 +537,7 @@ impl Session {
         port: i32,
         rules: &super::policy::Rules,
         chain: Vec<Vec<u8>>,
+        platform: bool,
         protocol: &'static str,
         cipher: &'static str,
         alpn: Option<Vec<u8>>,
@@ -546,7 +549,7 @@ impl Session {
         let now = unjw_host_wasmtime::current_time_millis();
         if chain
             .iter()
-            .any(|der| !rules.certificates.permits_native_server(der, now))
+            .any(|der| !rules.certificates.permits_native_server(der, now, platform))
         {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
