@@ -17,6 +17,7 @@ unsafe extern "C" {
     fn unjw_nw_connect(
         host: *const c_char,
         port: u16,
+        prefer_h2: i32,
         context: *mut c_void,
         callback: Callback,
     ) -> *mut c_void;
@@ -28,6 +29,7 @@ unsafe extern "C" {
         context: *mut c_void,
         callback: Callback,
     );
+    fn unjw_nw_metadata(handle: *mut c_void, leaf: i32, context: *mut c_void, callback: Callback);
     fn unjw_nw_close(handle: *mut c_void);
 }
 fn channel() -> (*mut c_void, Completion) {
@@ -70,13 +72,17 @@ pub struct Client {
     closed: bool,
 }
 pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
+    connect_http(host, port, false).await
+}
+pub async fn connect_http(host: &str, port: u16, prefer_h2: bool) -> io::Result<Client> {
     if host.is_empty() || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let name = CString::new(host)?;
     let (ctx, rx) = channel();
     // SAFETY: Swift copies name before returning. On failure it takes no context.
-    let handle = unsafe { unjw_nw_connect(name.as_ptr(), port, ctx, complete) };
+    let handle =
+        unsafe { unjw_nw_connect(name.as_ptr(), port, i32::from(prefer_h2), ctx, complete) };
     if handle.is_null() {
         complete(ctx, -1, std::ptr::null(), 0);
         return Err(io::ErrorKind::InvalidInput.into());
@@ -92,6 +98,42 @@ pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
         eof: false,
         closed: false,
     })
+}
+impl Client {
+    fn metadata(&self, leaf: bool) -> io::Result<Vec<u8>> {
+        extern "C" fn save(ctx: *mut c_void, code: i32, bytes: *const u8, len: usize) {
+            if code != 0 || len > 1024 * 1024 || (len > 0 && bytes.is_null()) {
+                return;
+            }
+            // SAFETY: the Swift function calls back synchronously, and the
+            // borrowed metadata is valid only for the duration of this call.
+            let out = unsafe { &mut *ctx.cast::<Option<Vec<u8>>>() };
+            *out = Some(if len == 0 {
+                Vec::new()
+            } else {
+                // SAFETY: bytes points at len initialized bytes in Swift.
+                unsafe { std::slice::from_raw_parts(bytes, len) }.to_vec()
+            });
+        }
+        let mut out: Option<Vec<u8>> = None;
+        // SAFETY: the handle stays owned by self and Swift does not retain out.
+        unsafe {
+            unjw_nw_metadata(
+                self.connection.0,
+                i32::from(leaf),
+                std::ptr::from_mut(&mut out).cast(),
+                save,
+            )
+        };
+        out.ok_or_else(|| io::Error::other("Network.framework TLS metadata unavailable"))
+    }
+    pub fn alpn(&self) -> io::Result<Option<Vec<u8>>> {
+        let name = self.metadata(false)?;
+        Ok((!name.is_empty()).then_some(name))
+    }
+    pub fn peer_certificate(&self) -> io::Result<Vec<u8>> {
+        self.metadata(true)
+    }
 }
 impl AsyncRead for Client {
     fn poll_read(

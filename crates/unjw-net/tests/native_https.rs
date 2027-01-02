@@ -19,6 +19,8 @@ fn https_maven() {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async{
         tokio::time::timeout(std::time::Duration::from_secs(45),async{
             let mut client=tls::connect("repo.maven.apache.org",443).await.unwrap();
+            assert_eq!(client.alpn().unwrap().as_deref(),Some(b"http/1.1".as_slice()));
+            assert_eq!(client.peer_certificate().unwrap().first(),Some(&0x30));
             client.write_all(b"HEAD /maven2/junit/junit/4.13.2/junit-4.13.2.pom HTTP/1.1\r\nHost: repo.maven.apache.org\r\nConnection: close\r\n\r\n").await.unwrap();
             client.flush().await.unwrap();
             let mut version=[0;9];

@@ -52,10 +52,19 @@ pub struct Client<S = TcpStream> {
 }
 
 pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
+    connect_http(host, port, false).await
+}
+
+pub async fn connect_http(host: &str, port: u16, prefer_h2: bool) -> io::Result<Client> {
     if host.is_empty() || host.contains('\0') || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    upgrade(TcpStream::connect((host, port)).await?, host, &[]).await
+    let protocols: &[&[u8]] = if prefer_h2 {
+        &[b"h2", b"http/1.1"]
+    } else {
+        &[b"http/1.1"]
+    };
+    upgrade(TcpStream::connect((host, port)).await?, host, protocols).await
 }
 
 pub async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
