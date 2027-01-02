@@ -6,11 +6,7 @@ pub(super) struct Keys {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-#[derive(Clone)]
-pub(super) struct Identity {
-    pub(super) certificate: openssl::x509::X509,
-    pub(super) signer: unjw_crypto::identity::SigningIdentity,
-}
+pub(super) use unjw_crypto::identity::SigningIdentity as Identity;
 
 impl Keys {
     #[cfg(any(windows, target_os = "macos"))]
@@ -29,7 +25,6 @@ impl Keys {
 
     #[cfg(any(windows, target_os = "macos"))]
     pub(super) fn add(&mut self, value: Option<std::ffi::OsString>) -> Result<(), String> {
-        use openssl::{pkey::Id, x509::X509};
         use std::io::Read;
         let (alias, path) = value
             .as_deref()
@@ -50,24 +45,9 @@ impl Keys {
         std::fs::File::open(path)
             .and_then(|f| f.take(1048577).read_to_end(&mut bytes))
             .map_err(|e| format!("cannot read signing certificate: {e}"))?;
-        let certificate = X509::from_der(&bytes).map_err(|_| "invalid DER signing certificate")?;
-        if certificate.to_der().ok().as_deref() != Some(bytes.as_slice())
-            || !matches!(
-                certificate.public_key().map(|k| k.id()),
-                Ok(Id::RSA | Id::EC)
-            )
-        {
-            return Err("expected one RSA or EC signing certificate".into());
-        }
-        let signer = unjw_crypto::identity::SigningIdentity::open(&bytes)
-            .ok_or("no accessible OS signing key for this certificate")?;
-        self.entries.insert(
-            alias,
-            Identity {
-                certificate,
-                signer,
-            },
-        );
+        let signer = Identity::open(&bytes)
+            .ok_or("expected one DER certificate with an accessible RSA or EC signing key")?;
+        self.entries.insert(alias, signer);
         Ok(())
     }
 }

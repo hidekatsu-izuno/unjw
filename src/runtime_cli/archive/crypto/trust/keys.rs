@@ -255,8 +255,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |mut caller: Caller<'_, T>, key: Handle, template: GuestArray| {
             #[cfg(any(windows, target_os = "macos"))]
             if let Ok(identity) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key) {
-                let id = identity.certificate.public_key()?.id();
-                let name = super::super::signature::keys::key_name(id);
+                let name = identity.algorithm();
                 return char_array(&mut caller, &template, name.encode_utf16());
             }
             let key = object::<PKey<Private>, _>(&caller, &key)?;

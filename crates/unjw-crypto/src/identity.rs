@@ -3,24 +3,43 @@
 use crate::rsa::Scheme;
 
 #[derive(Clone)]
-pub struct SigningIdentity(Vec<u8>);
+pub struct SigningIdentity {
+    certificate: std::sync::Arc<[u8]>,
+    rsa: bool,
+}
 
 impl SigningIdentity {
     pub fn open(certificate: &[u8]) -> Option<Self> {
         if certificate.is_empty() || certificate.len() > 1024 * 1024 {
             return None;
         }
+        use crate::certificate::{Certificate, PublicKey};
+        let rsa = match Certificate::parse(certificate)?.key()? {
+            PublicKey::Rsa(_, _, false) => true,
+            PublicKey::Ec(_, _) => false,
+            _ => return None,
+        };
         platform::operate(certificate, None, &[])?;
-        Some(Self(certificate.to_vec()))
+        Some(Self {
+            certificate: certificate.into(),
+            rsa,
+        })
+    }
+    pub fn certificate(&self) -> &[u8] {
+        &self.certificate
+    }
+    pub fn algorithm(&self) -> &'static str {
+        if self.rsa { "RSA" } else { "EC" }
     }
 
     pub fn sign(&self, rsa: Option<Scheme>, digest: &[u8]) -> Option<Vec<u8>> {
-        if !matches!(digest.len(), 20 | 28 | 32 | 48 | 64)
+        if self.rsa != rsa.is_some()
+            || !matches!(digest.len(), 20 | 28 | 32 | 48 | 64)
             || rsa.is_some_and(|s| s.len != digest.len())
         {
             return None;
         }
-        platform::operate(&self.0, rsa, digest)
+        platform::operate(&self.certificate, rsa, digest)
     }
 }
 

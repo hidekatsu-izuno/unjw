@@ -687,7 +687,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     && let Ok(identity) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key)
                 {
                     let mut state = state.lock_unpoisoned();
-                    let public = identity.certificate.public_key()?;
+                    let Ok(public) = openssl::x509::X509::from_der(identity.certificate()).and_then(|cert| cert.public_key()) else {
+                        return Ok(sig::KEY);
+                    };
                     if !matches!(state.algorithm.family, Family::Rsa | Family::RsaPss | Family::Ec)
                         || !state.algorithm.accepts(public.id()) {
                         return Ok(sig::KEY);
@@ -696,7 +698,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                         return Ok(status);
                     }
                     let Some(active) = state.active.as_mut() else { return Ok(sig::KEY) };
-                    active.signer = Some(identity.signer.clone());
+                    active.signer = Some(identity.clone());
                     return Ok(OK);
                 }
                 Some(if direction == sig::SIGN {

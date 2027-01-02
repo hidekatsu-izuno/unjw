@@ -401,13 +401,13 @@ pub(super) fn link<T: 'static>(
                 {
                     let keys = &runtime(caller.data_mut()).signing_keys.entries;
                     if keys.is_empty() { return Ok(jca::FAILED); }
-                    let entries = keys.iter().map(|(name, identity)| {
+                    let Some(entries) = keys.iter().map(|(name, identity)| {
                         let contents = EntryContents::Private {
                             key: ProtectedKey::Signing(identity.clone()),
-                            chain: vec![identity.certificate.clone()],
+                            chain: vec![X509::from_der(identity.certificate()).ok()?],
                         };
-                        (name.clone(), Entry { created: now_millis(), contents, bag: None })
-                    }).collect();
+                        Some((name.clone(), Entry { created: now_millis(), contents, bag: None }))
+                    }).collect::<Option<_>>() else { return Ok(jca::FAILED); };
                     state.lock_unpoisoned().entries = Some(entries);
                     return Ok(jca::OK);
                 }
