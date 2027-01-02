@@ -141,6 +141,24 @@ mod tests {
         cert.build()
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn platform_certificate_policy_matches_java_constraints() {
+        let cert = leaf();
+        let der = cert.to_der().unwrap();
+        for (rule, expected) in [
+            ("EC keySize < 256", true),
+            ("EC keySize < 384", false),
+            ("SHA256withECDSA", false),
+            ("SHA256 jdkCA & usage TLSServer", false),
+            ("SHA256 usage TLSClient", true),
+        ] {
+            let checks = certificates::Checks::parse(&rule.encode_utf16().collect::<Vec<_>>());
+            assert_eq!(checks.permits_native_server(&der, 0), expected, "{rule}");
+            assert_eq!(checks.permits(&cert, 0, certificates::Usage::Server, true), expected, "{rule}");
+        }
+    }
+
     #[test]
     fn platform_decision_is_scoped_to_the_peer_and_does_not_bypass_hostname_checks() {
         let peer = leaf();

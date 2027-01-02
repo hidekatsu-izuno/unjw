@@ -225,49 +225,71 @@ pub fn verify_crl(mut der: &[u8], mut spki: &[u8]) -> Option<bool> {
     verify_signature(algorithm, tbs, signature, key)
 }
 
-fn verify_signature(
-    mut alg: &[u8],
-    tbs: &[u8],
-    signature: &[u8],
-    key: PublicKey<'_>,
-) -> Option<bool> {
+/// The parameters used by both platform signature verification and Java
+/// certificate policy. A PSS mask digest is independent of the message digest.
+pub enum Signature {
+    Rsa(&'static str),
+    Pss(&'static str, &'static str, i32),
+    Ecdsa(&'static str),
+}
+
+impl Certificate<'_> {
+    pub fn signature_scheme(&self) -> Option<Signature> {
+        signature_scheme(self.signature_algorithm)
+    }
+}
+
+fn signature_scheme(mut alg: &[u8]) -> Option<Signature> {
     let oid = field(&mut alg, 6)?;
+    if oid == PSS {
+        let (hash, mask, salt) = crate::pss(alg)?;
+        return Some(Signature::Pss(hash, mask, salt));
+    }
+    if let Some(id) = oid.strip_prefix(b"\x2a\x86\x48\x86\xf7\x0d\x01\x01") {
+        if !alg.is_empty() && alg != [5, 0] {
+            return None;
+        }
+        return Some(Signature::Rsa(match id {
+            [5] => "SHA1",
+            [11] => "SHA256",
+            [12] => "SHA384",
+            [13] => "SHA512",
+            [14] => "SHA224",
+            _ => return None,
+        }));
+    }
+    if !alg.is_empty() {
+        return None;
+    }
+    Some(Signature::Ecdsa(
+        match oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04")? {
+            [1] => "SHA1",
+            [3, 1] => "SHA224",
+            [3, 2] => "SHA256",
+            [3, 3] => "SHA384",
+            [3, 4] => "SHA512",
+            _ => return None,
+        },
+    ))
+}
+
+fn verify_signature(alg: &[u8], tbs: &[u8], signature: &[u8], key: PublicKey<'_>) -> Option<bool> {
+    let scheme = signature_scheme(alg)?;
     match key {
         PublicKey::Rsa(public, _, false) => {
-            let (name, salt) = if oid == PSS {
-                let (hash, mask, salt) = crate::pss(alg)?;
-                if hash != mask {
-                    return None;
+            let (name, salt) = match scheme {
+                Signature::Rsa(name) => (name, None),
+                Signature::Pss(hash, mask, salt) if hash == mask => {
+                    (hash, Some(u32::try_from(salt).ok()?))
                 }
-                (hash, Some(u32::try_from(salt).ok()?))
-            } else {
-                let id = oid.strip_prefix(b"\x2a\x86\x48\x86\xf7\x0d\x01\x01")?;
-                if !alg.is_empty() && alg != [5, 0] {
-                    return None;
-                }
-                (
-                    match id {
-                        [5] => "SHA1",
-                        [11] => "SHA256",
-                        [12] => "SHA384",
-                        [13] => "SHA512",
-                        [14] => "SHA224",
-                        _ => return None,
-                    },
-                    None,
-                )
+                _ => return None,
             };
             let digest = crate::hash(name, &[tbs]).ok()?;
             crate::rsa::Scheme::new(name, salt)?.verify(public, &digest, signature)
         }
-        PublicKey::Ec(public, _) if alg.is_empty() => {
-            let name = match oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04")? {
-                [1] => "SHA1",
-                [3, 1] => "SHA224",
-                [3, 2] => "SHA256",
-                [3, 3] => "SHA384",
-                [3, 4] => "SHA512",
-                _ => return None,
+        PublicKey::Ec(public, _) => {
+            let Signature::Ecdsa(name) = scheme else {
+                return None;
             };
             let digest = crate::hash(name, &[tbs]).ok()?;
             crate::ec::verify(public, &digest, signature)

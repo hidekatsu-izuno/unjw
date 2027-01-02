@@ -352,6 +352,63 @@ impl Checks {
             _ if signature == Nid::RSASSAPSS => "RSASSAPSS",
             _ => "",
         };
+        self.permits_metadata(kind, key.bits(), family, digest.as_deref(),
+            pss.as_ref().map(|(hash, mask)| (hash.as_str(), mask.as_str())), millis, usage, platform)
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(crate) fn permits_native_server(&self, der: &[u8], millis: i64) -> bool {
+        use unjw_crypto::certificate::{Certificate, PublicKey, Signature};
+        if self.invalid {
+            return false;
+        }
+        if !self.active() {
+            return true;
+        }
+        let Some(cert) = Certificate::parse(der) else { return false };
+        let (kind, bits) = match cert.key() {
+            Some(PublicKey::Rsa(_, bits, pss)) => (if pss { "RSASSAPSS" } else { "RSA" }, bits),
+            Some(PublicKey::Ec(_, bits)) => {
+                let name = match bits {
+                    256 => "P-256",
+                    384 => "P-384",
+                    521 => "P-521",
+                    _ => return false,
+                };
+                let Some(curve) = unjw::java::jar_signing::curve_id(name) else { return false };
+                if !self.permits_curve(Some(curve)) || self.tls_curves & (1u64 << curve) != 0 {
+                    return false;
+                }
+                ("EC", bits)
+            }
+            Some(PublicKey::Dsa(bits)) => ("DSA", bits),
+            Some(PublicKey::Ed25519) => ("ED25519", 256),
+            Some(PublicKey::Ed448) => ("ED448", 456),
+            None => return false,
+        };
+        let (family, digest, pss) = match cert.signature_scheme() {
+            Some(Signature::Rsa(name)) => ("RSA", Some(name), None),
+            Some(Signature::Ecdsa(name)) => ("ECDSA", Some(name), None),
+            Some(Signature::Pss(hash, mask, _)) => {
+                return self.permits_metadata(kind, bits, "RSASSAPSS", None,
+                    Some((&canonical(hash), &canonical(mask))), millis, Usage::Server, true);
+            }
+            None => return false,
+        };
+        self.permits_metadata(kind, bits, family, digest, pss, millis, Usage::Server, true)
+    }
+
+    fn permits_metadata(
+        &self,
+        kind: &str,
+        key_bits: u32,
+        family: &str,
+        digest: Option<&str>,
+        pss: Option<(&str, &str)>,
+        millis: i64,
+        usage: Usage,
+        platform: bool,
+    ) -> bool {
         for rule in &self.rules {
             if (rule.platform_only && !platform)
                 || (rule.usage != 0 && rule.usage & usage as u8 == 0)
@@ -362,24 +419,21 @@ impl Checks {
             let name = rule.algorithm.as_str();
             if let Some((test, bits)) = rule.size {
                 if (name == kind || (kind == "RSASSAPSS" && name == "RSA"))
-                    && test.matches(key.bits(), bits)
+                    && test.matches(key_bits, bits)
                 {
                     return false;
                 }
                 continue;
             }
-            if pss
-                .as_ref()
-                .is_some_and(|(hash, mask)| hash == name || mask == name)
-            {
+            if pss.is_some_and(|(hash, mask)| hash == name || mask == name) {
                 return false;
             }
-            if name == kind || name == family || digest.as_deref() == Some(name) {
+            if name == kind || name == family || digest == Some(name) {
                 return false;
             }
             if let Some((hash, key)) = name.split_once("WITH")
                 && key == family
-                && digest.as_deref() == Some(hash)
+                && digest == Some(hash)
             {
                 return false;
             }

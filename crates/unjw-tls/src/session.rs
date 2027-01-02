@@ -538,21 +538,17 @@ impl Session {
         alpn: Option<Vec<u8>>,
         id: Option<Vec<u8>>,
     ) -> std::io::Result<Arc<Self>> {
+        if chain.is_empty() {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        let now = unjw_host_wasmtime::current_time_millis();
+        if chain.iter().any(|der| !rules.certificates.permits_native_server(der, now)) {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
         let peer = chain
             .iter()
             .map(|der| X509::from_der(der))
             .collect::<Result<Vec<_>, _>>()?;
-        if peer.is_empty() {
-            return Err(std::io::ErrorKind::InvalidData.into());
-        }
-        let now = unjw_host_wasmtime::current_time_millis();
-        if peer.iter().any(|cert| {
-            !rules
-                .certificates
-                .permits(cert, now, super::certificates::Usage::Server, true)
-        }) {
-            return Err(std::io::ErrorKind::PermissionDenied.into());
-        }
         let mut result = Self::empty();
         let session = Arc::get_mut(&mut result).ok_or(std::io::ErrorKind::InvalidData)?;
         session.id = match id.filter(|id| !id.is_empty()) {
