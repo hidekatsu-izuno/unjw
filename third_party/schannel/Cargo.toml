@@ -16,4 +16,4 @@ include = ["/src/", "LICENSE.md", "README.md"]
 default-target = "x86_64-pc-windows-msvc"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Security_Authentication_Identity"] }
+windows-sys = { version = "0.101", features = ["Win32_Security_Authentication_Identity", "Win32_Security_Cryptography"] }

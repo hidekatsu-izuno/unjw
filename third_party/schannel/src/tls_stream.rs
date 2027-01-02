@@ -407,7 +407,8 @@ where
         let name = match version as i32 {
             SP_PROT_TLS1_2_CLIENT | SP_PROT_TLS1_2_SERVER => "TLSv1.2",
             SP_PROT_TLS1_3_CLIENT | SP_PROT_TLS1_3_SERVER => "TLSv1.3",
-            _ => return Err(io::ErrorKind::Unsupported.into()),
+            _ => return Err(io::Error::new(io::ErrorKind::Unsupported,
+                format!("unsupported Schannel protocol mask {:#x}", version))),
         };
         Ok((name, u16::try_from(suite).map_err(|_| io::ErrorKind::InvalidData)?))
     }

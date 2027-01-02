@@ -120,6 +120,7 @@ impl SecurityContext {
     pub fn negotiated_cipher(&self) -> io::Result<(u32, u32)> {
         use windows_sys::Win32::Security::Authentication::Identity::{
             SecPkgContext_CipherInfo, SECPKGCONTEXT_CIPHERINFO_V1, SECPKG_ATTR_CIPHER_INFO,
+            SecPkgContext_ConnectionInfo, SECPKG_ATTR_CONNECTION_INFO,
         };
         let mut info = SecPkgContext_CipherInfo {
             dwVersion: SECPKGCONTEXT_CIPHERINFO_V1,
@@ -137,7 +138,11 @@ impl SecurityContext {
         if status != SEC_E_OK {
             return Err(io::Error::from_raw_os_error(status));
         }
-        Ok((info.dwProtocol, info.dwCipherSuite))
+        // SAFETY: CONNECTION_INFO writes the corresponding fixed-size C struct.
+        let connection: SecPkgContext_ConnectionInfo = unsafe {
+            self.attribute(SECPKG_ATTR_CONNECTION_INFO as i32)?
+        };
+        Ok((connection.dwProtocol, info.dwCipherSuite))
     }
 
     pub fn session_info(&self) -> io::Result<SecPkgContext_SessionInfo> {
