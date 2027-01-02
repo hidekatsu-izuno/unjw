@@ -832,6 +832,11 @@ pub(super) fn link<T: 'static>(
         abi::MODULE,
         Import::CertificateSerial.name(),
         |mut caller: Caller<'_, T>, handle: Handle| {
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(cert) = verified_fields(&caller, &handle)? {
+                let serial = num_bigint::BigInt::from_signed_bytes_be(cert.serial);
+                return ExternRef::new(&mut caller, serial);
+            }
             let serial = decoded_certificate(&caller, &handle)?
                 .serial_number()
                 .to_bn()?;
@@ -879,6 +884,14 @@ pub(super) struct VerifiedDer(pub(super) Arc<[u8]>);
 type Encoding = Arc<[u8]>;
 #[cfg(not(any(windows, target_os = "macos")))]
 type Encoding = Vec<u8>;
+
+#[cfg(any(windows, target_os = "macos"))]
+fn verified_fields<'a, T>(
+    caller: &'a Caller<'_, T>, handle: &Handle,
+) -> Result<Option<unjw_crypto::certificate::Certificate<'a>>> {
+    Ok(crate::runtime_cli::archive::host_ref_opt::<VerifiedDer, _>(caller, handle)?
+        .and_then(|cert| unjw_crypto::certificate::Certificate::parse(&cert.0)))
+}
 
 pub(super) fn encoded_certificate<T>(
     caller: &Caller<'_, T>, handle: &Handle,

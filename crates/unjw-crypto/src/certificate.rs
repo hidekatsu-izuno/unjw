@@ -34,6 +34,8 @@ pub struct Certificate<'a> {
     pub issuer: &'a [u8],
     pub subject: &'a [u8],
     pub serial: &'a [u8],
+    pub validity: &'a [u8],
+    version: Option<&'a [u8]>,
     extensions: &'a [u8],
     spki: &'a [u8],
     tbs: &'a [u8],
@@ -59,13 +61,15 @@ impl<'a> Certificate<'a> {
         }
         let tbs = encoded(&mut body, 0x30)?;
         let mut attrs = field(&mut &tbs[..], 0x30)?;
-        if attrs.first() == Some(&0xa0) {
-            field(&mut attrs, 0xa0)?;
-        }
+        let version = if attrs.first() == Some(&0xa0) {
+            Some(field(&mut attrs, 0xa0)?)
+        } else {
+            None
+        };
         let serial = field(&mut attrs, 2)?;
         let signature_algorithm = field(&mut attrs, 0x30)?;
         let issuer = field(&mut attrs, 0x30)?;
-        field(&mut attrs, 0x30)?;
+        let validity = field(&mut attrs, 0x30)?;
         let subject = field(&mut attrs, 0x30)?;
         let spki = field(&mut attrs, 0x30)?;
         if field(&mut body, 0x30)? != signature_algorithm {
@@ -80,12 +84,22 @@ impl<'a> Certificate<'a> {
             issuer,
             subject,
             serial,
+            validity,
+            version,
             extensions: attrs,
             spki,
             tbs,
             signature_algorithm,
             signature,
         })
+    }
+
+    pub fn java_version(&self) -> Option<i32> {
+        match self.version {
+            None => Some(1),
+            Some([2, 1, version @ 0..=2]) => Some(i32::from(*version) + 1),
+            _ => None,
+        }
     }
 
     pub fn key(&self) -> Option<PublicKey<'a>> {

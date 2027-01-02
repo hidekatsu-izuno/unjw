@@ -348,9 +348,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificatePrincipal.name(),
         |mut caller: Caller<'_, T>, certificate: Handle, issuer: i32| {
             #[cfg(any(windows, target_os = "macos"))]
-            if let Some(der) = crate::runtime_cli::archive::host_ref_opt::<super::VerifiedDer, _>(&caller, &certificate)?
-                && let Some(cert) = unjw_crypto::certificate::Certificate::parse(&der.0)
-            {
+            if let Some(cert) = super::verified_fields(&caller, &certificate)? {
                 let value = if issuer != 0 { cert.issuer } else { cert.subject };
                 let name = Name::decode(unjw_crypto::der::der(0x30, value))?;
                 return ExternRef::new(&mut caller, name);

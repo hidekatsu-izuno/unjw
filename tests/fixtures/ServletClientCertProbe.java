@@ -16,6 +16,10 @@ public class ServletClientCertProbe extends HttpServlet {
                         || !cert.getIssuerX500Principal().equals(copy.getIssuerX500Principal())
                         || !java.util.Arrays.equals(cert.getSignature(), copy.getSignature())
                         || !java.util.Arrays.equals(cert.getTBSCertificate(), copy.getTBSCertificate())
+                        || cert.getVersion() != copy.getVersion()
+                        || !cert.getSerialNumber().equals(copy.getSerialNumber())
+                        || !cert.getNotBefore().equals(copy.getNotBefore())
+                        || !cert.getNotAfter().equals(copy.getNotAfter())
                         || !cert.getSigAlgOID().equals(copy.getSigAlgOID())
                         || !cert.getKeyUsage()[0] || cert.getBasicConstraints() != -1) {
                     throw new IOException("inconsistent client certificate");
