@@ -34,19 +34,25 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          bytes: Option<GuestArray>| {
             #[cfg(any(windows, target_os = "macos"))]
             {
-                let spki = if let Some(key) = key {
-                    zeroize::Zeroizing::new(
-                        object::<PKey<Public>, _>(&caller, &key)?.public_key_to_der()?,
-                    )
+                let owned;
+                let guest;
+                let spki: &[u8] = if let Some(key) = &key {
+                    if let Some(rsa) = super::super::signature::keys::RsaPublic::get(&caller, key)? {
+                        &rsa.encoded
+                    } else {
+                        owned = object::<PKey<Public>, _>(&caller, key)?.public_key_to_der()?;
+                        &owned
+                    }
                 } else if let Some(bytes) = bytes {
                     let length = bytes.len(&caller)? as i32;
-                    read_bytes(&mut caller, &bytes, 0, length)?
+                    guest = read_bytes(&mut caller, &bytes, 0, length)?;
+                    &guest
                 } else {
                     return Ok(status::KEY);
                 };
                 let encoded = super::encoded_certificate(&caller, &certificate)?;
                 Ok(unjw_crypto::certificate::Certificate::parse(&encoded)
-                    .map_or(status::ALGORITHM, |cert| cert.verify_java(&spki)))
+                    .map_or(status::ALGORITHM, |cert| cert.verify_java(spki)))
             }
             #[cfg(not(any(windows, target_os = "macos")))]
             {

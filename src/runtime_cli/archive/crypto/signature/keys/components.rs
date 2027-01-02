@@ -1,4 +1,4 @@
-//! JCA key interfaces expose the actual OpenSSL key, including the concrete
+//! JCA key interfaces expose the actual provider key, including the concrete
 //! EdDSA/XDH curve chosen by a generic key generator or encoded key factory.
 use super::*;
 use openssl::bn::BigNumContext;
@@ -179,6 +179,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 }
                 private_kind(object::<PKey<Private>, _>(&caller, &handle)?)
             } else {
+                #[cfg(any(windows, target_os = "macos"))]
+                if RsaPublic::get(&caller, &handle)?.is_some() { return Ok(Algorithm::Rsa as i32); }
                 kind(object::<PKey<Public>, _>(&caller, &handle)?.id())
             })
         },
@@ -190,6 +192,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let component = if private != 0 {
                 private_component(object::<PKey<Private>, _>(&caller, &handle)?, index)?
             } else {
+                #[cfg(any(windows, target_os = "macos"))]
+                if let Some(key) = RsaPublic::get(&caller, &handle)? {
+                    return key.component(index).map(|n| ExternRef::new(&mut caller, n)).transpose();
+                }
                 public_component(object::<PKey<Public>, _>(&caller, &handle)?, index)?
             };
             component
@@ -215,6 +221,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     _ => return Ok(None),
                 }
             } else {
+                #[cfg(any(windows, target_os = "macos"))]
+                if RsaPublic::get(&caller, &handle)?.is_some() { return Ok(None); }
                 let key = object::<PKey<Public>, _>(&caller, &handle)?;
                 match (index, curve_name(key.id())) {
                     (0, Some(_)) => key.raw_public_key()?,

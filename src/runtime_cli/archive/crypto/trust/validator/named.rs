@@ -30,6 +30,10 @@ pub(super) fn read<T>(
     let native_key = anchor.payload_field(&mut *caller, 1)?;
     if let Some(key) = native_key.externref().flatten() {
         let key = key.to_rooted(&mut *caller)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(rsa) = crate::runtime_cli::archive::crypto::signature::keys::RsaPublic::get(caller, &key)? {
+            return Ok(PKey::public_key_from_der(&rsa.encoded).ok().map(|key| Anchor::NameKey(name, key)));
+        }
         if let Some(key) = crate::runtime_cli::archive::host_ref_opt::<PKey<Public>, _>(&*caller, &key)?
         {
             return Ok(Some(Anchor::NameKey(name, key.clone())));

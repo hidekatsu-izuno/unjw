@@ -17,6 +17,16 @@ public class NativeCryptoProbe {
                     java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(input);
             Signature verifier = Signature.getInstance("SHA256withRSA");
             verifier.initVerify(cert);
+            java.security.interfaces.RSAPublicKey rsa = (java.security.interfaces.RSAPublicKey) cert.getPublicKey();
+            java.security.interfaces.RSAPublicKey decoded = (java.security.interfaces.RSAPublicKey)
+                    java.security.KeyFactory.getInstance("RSA").generatePublic(
+                            new java.security.spec.X509EncodedKeySpec(rsa.getEncoded()));
+            if (!decoded.getModulus().equals(rsa.getModulus()) ||
+                    !decoded.getPublicExponent().equals(rsa.getPublicExponent()) ||
+                    !Arrays.equals(decoded.getEncoded(), rsa.getEncoded())) {
+                throw new AssertionError("RSA SubjectPublicKeyInfo round trip");
+            }
+            cert.verify(decoded);
             java.security.cert.CertificateFactory factory = java.security.cert.CertificateFactory.getInstance("X.509");
             java.security.cert.CertPath path = factory.generateCertPath(java.util.Collections.singletonList(cert));
             for (String format : new String[]{"PkiPath", "PKCS7"}) {

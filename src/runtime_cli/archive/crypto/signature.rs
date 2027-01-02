@@ -866,7 +866,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 if direction == sig::SIGN {
                     Some(Key::Private(object::<PKey<Private>, _>(&caller, &key)?.clone()))
                 } else {
-                    Key::verification(object::<PKey<Public>, _>(&caller, &key)?)
+                    #[cfg(any(windows, target_os = "macos"))]
+                    let rsa = keys::RsaPublic::get(&caller, &key)?.map(keys::RsaPublic::verification);
+                    #[cfg(not(any(windows, target_os = "macos")))]
+                    let rsa = None;
+                    match rsa {
+                        Some(key) => Some(key),
+                        None => Key::verification(object::<PKey<Public>, _>(&caller, &key)?),
+                    }
                 }
             } else if let Some(encoded) = encoded {
                 let len = encoded.len(&caller)? as i32;
@@ -874,6 +881,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     if direction == sig::SIGN {
                         PKey::private_key_from_pkcs8(bytes).ok().map(Key::Private)
                     } else {
+                        #[cfg(any(windows, target_os = "macos"))]
+                        if let Some(key) = keys::RsaPublic::decode(bytes) {
+                            return Some(key.verification());
+                        }
                         PKey::public_key_from_der(bytes).ok().as_ref().and_then(Key::verification)
                     }
                 })?

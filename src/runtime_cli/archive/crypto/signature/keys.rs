@@ -12,6 +12,10 @@ use openssl_sys as ffi;
 
 use super::*;
 mod components;
+#[cfg(any(windows, target_os = "macos"))]
+mod rsa_public;
+#[cfg(any(windows, target_os = "macos"))]
+pub(in crate::runtime_cli::archive::crypto) use rsa_public::RsaPublic;
 mod dh;
 mod dsa;
 mod specs;
@@ -325,6 +329,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::AgreementDerive.name(),
         |mut caller: Caller<'_, T>, private: Handle, public: Handle, template: GuestArray| {
             let key = object::<PKey<Private>, _>(&caller, &private)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            if RsaPublic::get(&caller, &public)?.is_some() {
+                return Ok(None);
+            }
             let peer = object::<PKey<Public>, _>(&caller, &public)?;
             if key.id() != peer.id() || !matches!(key.id(), Id::DH | Id::EC | Id::X25519 | Id::X448) {
                 return Ok(None);
@@ -459,6 +467,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     .filter(|key| algorithm.accepts(key.id()));
                 key.map(|key| ExternRef::new(&mut caller, key)).transpose()
             } else {
+                #[cfg(any(windows, target_os = "macos"))]
+                if algorithm == Algorithm::Rsa {
+                    return RsaPublic::decode(&data)
+                        .map(|key| ExternRef::new(&mut caller, key)).transpose();
+                }
                 let key = PKey::public_key_from_der(&data)
                     .ok()
                     .filter(|key| algorithm.accepts(key.id()));
@@ -470,6 +483,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::PublicKeyAlgorithm.name(),
         |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
+            #[cfg(any(windows, target_os = "macos"))]
+            if RsaPublic::get(&caller, &handle)?.is_some() {
+                return char_array(&mut caller, &template, "RSA".encode_utf16());
+            }
             let key = object::<PKey<Public>, _>(&caller, &handle)?;
             let name = key_name(key.id());
             char_array(&mut caller, &template, name.encode_utf16())
@@ -479,6 +496,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::PublicKeyEncode.name(),
         |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(key) = RsaPublic::get(&caller, &handle)? {
+                let bytes = key.encoded.clone();
+                return bytes_array(&mut caller, &template, &bytes);
+            }
             let bytes = object::<PKey<Public>, _>(&caller, &handle)?.public_key_to_der()?;
             bytes_array(&mut caller, &template, &bytes)
         },
@@ -489,6 +511,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |mut caller: Caller<'_, T>, handle: Handle| {
             #[cfg(any(windows, target_os = "macos"))]
             if let Some(cert) = super::super::trust::certificate_fields(&caller, &handle)? {
+                if let Some(key) = RsaPublic::decode(cert.subject_public_key_info) {
+                    return Ok(Some(ExternRef::new(&mut caller, key)?));
+                }
                 let key = PKey::public_key_from_der(cert.subject_public_key_info).ok();
                 return key.map(|key| ExternRef::new(&mut caller, key)).transpose();
             }
