@@ -1,14 +1,17 @@
 use std::sync::LazyLock;
 
+#[cfg(not(any(windows, target_os = "macos")))]
 use foreign_types::ForeignType;
-use unjw::wasm::archive_runtime::crypto as jca;
 use openssl::{
     error::ErrorStack,
     ex_data::Index,
-    ssl::{AlpnError, Ssl, SslCipher, SslContextBuilder, SslContextRef, SslRef},
-    stack::Stack,
+    ssl::{AlpnError, Ssl, SslContextBuilder, SslContextRef, SslRef},
 };
+#[cfg(not(any(windows, target_os = "macos")))]
+use openssl::{ssl::SslCipher, stack::Stack};
+use unjw::wasm::archive_runtime::crypto as jca;
 
+#[cfg(not(any(windows, target_os = "macos")))]
 unsafe extern "C" {
     fn SSL_get1_supported_ciphers(
         ssl: *mut openssl_sys::SSL,
@@ -26,6 +29,51 @@ struct CipherSuite {
 }
 
 impl CipherSuites {
+    #[cfg(any(windows, target_os = "macos"))]
+    pub fn available(
+        _context: &SslContextRef,
+        enabled: i32,
+        _supported: bool,
+    ) -> Result<Self, ErrorStack> {
+        Ok(Self::native(enabled))
+    }
+
+    // Only expose suites whose negotiated metadata the native record and HTTP
+    // adapters can represent. OS policy and Java constraints may narrow this set.
+    #[cfg(any(windows, target_os = "macos"))]
+    pub fn native(enabled: i32) -> Self {
+        const SUITES: &[(u16, &str, i32)] = &[
+            (0x1302, "", jca::TLS_1_3),
+            (0x1301, "", jca::TLS_1_3),
+            (0x1303, "", jca::TLS_1_3),
+            (0xc02c, "ECDHE-ECDSA-AES256-GCM-SHA384", jca::TLS_1_2),
+            (0xc030, "ECDHE-RSA-AES256-GCM-SHA384", jca::TLS_1_2),
+            (0xc02b, "ECDHE-ECDSA-AES128-GCM-SHA256", jca::TLS_1_2),
+            (0xc02f, "ECDHE-RSA-AES128-GCM-SHA256", jca::TLS_1_2),
+            #[cfg(windows)]
+            (0xcca9, "ECDHE-ECDSA-CHACHA20-POLY1305", jca::TLS_1_2),
+            #[cfg(windows)]
+            (0xcca8, "ECDHE-RSA-CHACHA20-POLY1305", jca::TLS_1_2),
+        ];
+        Self(
+            SUITES
+                .iter()
+                .filter_map(|&(id, legacy, version)| {
+                    if enabled & version == 0 {
+                        return None;
+                    }
+                    let standard = unjw_net::records::suite_name(id).ok()?;
+                    Some(CipherSuite {
+                        standard,
+                        openssl: if legacy.is_empty() { standard } else { legacy },
+                        version,
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub fn available(
         context: &SslContextRef,
         enabled: i32,
@@ -93,7 +141,8 @@ impl CipherSuites {
     }
 
     pub fn disable_dhe(&mut self) {
-        self.0.retain(|suite| !suite.standard.starts_with("TLS_DHE_"));
+        self.0
+            .retain(|suite| !suite.standard.starts_with("TLS_DHE_"));
     }
 
     pub fn protocols(&self) -> i32 {
@@ -189,4 +238,21 @@ pub(super) fn protocols_in(mut wire: &[u8]) -> impl Iterator<Item = &[u8]> {
         wire = remaining;
         Some(protocol)
     })
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn native_suites_exclude_unavailable_protocols() {
+    let tls12 = CipherSuites::native(jca::TLS_1_2);
+    let tls13 = CipherSuites::native(jca::TLS_1_3);
+    assert!(
+        tls12
+            .names()
+            .any(|n| n == "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256")
+    );
+    assert!(tls13.names().any(|n| n == "TLS_AES_128_GCM_SHA256"));
+    assert_eq!(tls12.protocols(), jca::TLS_1_2);
+    assert_eq!(tls13.protocols(), jca::TLS_1_3);
+    assert!(!tls12.names().any(|n| tls13.names().any(|other| n == other)));
+    assert_eq!(CipherSuites::native(0).names().count(), 0);
 }
