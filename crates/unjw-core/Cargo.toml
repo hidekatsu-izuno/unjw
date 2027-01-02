@@ -31,7 +31,6 @@ bytes = "1"
 encoding_rs = "0.8"
 fastxml = { version = "0.13", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
-foreign-types = "0.3"
 hashlink = "0.12"
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
@@ -41,8 +40,6 @@ jiff-tzdb = "1"
 lz4_flex = "0.14.2"
 memchr = "2"
 num-bigint = "0.5"
-openssl = "0.10"
-openssl-sys = "0.9"
 quick-xml = { version = "0.42", default-features = false }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
@@ -72,3 +69,8 @@ rustix = { version = "1.1", features = ["event", "fs", "net", "param", "process"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+foreign-types = "0.3"
+openssl = "0.10"
+openssl-sys = "0.9"

@@ -38,12 +38,14 @@ pub(super) fn materialize<T>(
     outer: GuestArray,
     inner: &GuestArray,
     certificate: &Rooted<StructRef>,
-    signers: Vec<Vec<X509>>,
+    signers: Vec<Vec<std::sync::Arc<[u8]>>>,
 ) -> Result<GuestArray> {
     let ty = outer.ty(&*caller)?;
     let array = ArrayRefPre::new(&mut *caller, ty);
     let mut values = Vec::with_capacity(signers.len());
     for signer in signers {
+        let signer = signer.iter().map(|der| X509::from_der(der))
+            .collect::<std::result::Result<Vec<_>,_>>()?;
         let chain = certificate_array(caller, inner, certificate, signer)?;
         values.push(Val::AnyRef(Some(chain.to_anyref().into())));
     }

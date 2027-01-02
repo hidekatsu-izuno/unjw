@@ -1,7 +1,6 @@
 //! Track signed entries while a JarInputStream advances through its local headers.
 
 use crate::runtime_cli::MutexExt;
-use openssl::x509::X509;
 use std::sync::Mutex;
 
 use wasmtime::{Caller, ExternRef, Linker, Rooted, StructRef};
@@ -17,13 +16,13 @@ struct Verifier {
     files: Vec<(String, Vec<u8>)>,
     plan: Option<Plan>,
     active: Active,
-    signer: Option<Vec<Vec<X509>>>,
+    signer: Option<Vec<Vec<std::sync::Arc<[u8]>>>>,
 }
 
 enum Active {
     None,
     Metadata(String, Vec<u8>),
-    Content(Reader, Vec<Vec<X509>>),
+    Content(Reader, Vec<Vec<std::sync::Arc<[u8]>>>),
 }
 
 impl Verifier {

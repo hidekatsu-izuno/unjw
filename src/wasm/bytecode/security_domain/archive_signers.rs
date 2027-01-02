@@ -25,8 +25,8 @@ pub(in crate::wasm::bytecode) fn encode_signers(chains: &[Signer]) -> Result<Sig
             let certificates = signer
                 .chain
                 .iter()
-                .map(|cert| cert.to_der())
-                .collect::<Result<Vec<_>, _>>()?;
+                .map(|cert| cert.to_vec())
+                .collect::<Vec<_>>();
             let evidence = crate::java::jar_signing::Proof::encode(&signer.proofs)
                 .ok_or_else(|| anyhow::anyhow!("JAR signer evidence too large"))?;
             Ok((certificates, evidence))

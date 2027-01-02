@@ -309,7 +309,10 @@ impl Checks {
             return false;
         };
         if key.id() == Id::EC && (self.curves | self.tls_curves) != 0 {
-            let curve = unjw::java::jar_signing::key_curve(&key);
+            let curve = key.ec_key().ok()
+                .and_then(|ec| ec.group().curve_name())
+                .and_then(|nid| nid.short_name().ok())
+                .and_then(unjw::java::jar_signing::curve_id);
             if !self.permits_curve(curve)
                 || (!matches!(usage, Usage::Generic)
                     && curve.is_some_and(|n| self.tls_curves & (1u64 << n) != 0))
