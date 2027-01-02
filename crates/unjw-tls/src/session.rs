@@ -523,7 +523,7 @@ impl Session {
             port,
             rules,
             connection.peer_chain()?,
-            true,
+            connection.platform_trust(),
             protocol,
             cipher,
             connection.alpn()?,

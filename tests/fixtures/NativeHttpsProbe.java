@@ -39,6 +39,23 @@ public class NativeHttpsProbe {
             if (!session.getProtocol().startsWith("TLSv1.") || session.getPeerCertificates().length == 0)
                 throw new AssertionError("Missing TLS metadata");
             System.out.println(response.version() + " " + session.getProtocol() + " " + session.getCipherSuite());
+            if (strict) {
+                java.security.KeyStore empty = java.security.KeyStore.getInstance("PKCS12");
+                empty.load(null, null);
+                javax.net.ssl.TrustManagerFactory trust =
+                        javax.net.ssl.TrustManagerFactory.getInstance("PKIX");
+                trust.init(empty);
+                javax.net.ssl.SSLContext context = javax.net.ssl.SSLContext.getInstance("TLS");
+                context.init(null, trust.getTrustManagers(), null);
+                HttpClient isolated = HttpClient.newBuilder().sslContext(context)
+                        .sslParameters(only13).build();
+                try {
+                    isolated.send(request, HttpResponse.BodyHandlers.ofString());
+                    throw new AssertionError("empty trust store inherited platform trust");
+                } catch (java.io.IOException expected) {
+                    // This same target was reachable with the platform roots.
+                }
+            }
         }
     }
 }

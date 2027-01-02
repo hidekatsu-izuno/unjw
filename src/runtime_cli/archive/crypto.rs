@@ -118,7 +118,6 @@ struct Tls {
     // Set only for contexts with platform trust, no client identity and
     // no guest callbacks. Recompute on each successful SSLContext.init.
     platform_client: bool,
-    #[cfg(any(windows, target_os = "macos"))]
     record_anchors: Option<Arc<[Vec<u8>]>>,
     // Built-in managers can also be used by the synchronous URL transport.
     // Keep its cache separate from contexts which delegate trust to Java.
@@ -140,7 +139,7 @@ fn state<S: Send + 'static, T>(caller: &Caller<'_, T>, handle: &Handle) -> Resul
 pub(super) fn ssl_context<T>(
     caller: &Caller<'_, T>,
     handle: &Handle,
-) -> Result<(Option<(Arc<SslContext>, i32)>, Arc<tls::policy::Rules>, bool, bool)> {
+) -> Result<(Option<(Arc<SslContext>, i32)>, Arc<tls::policy::Rules>, bool, bool, Option<Arc<[Vec<u8>]>>)> {
     let state = state::<Tls, _>(caller, handle)?;
     let tls = state.lock_unpoisoned();
     Ok((
@@ -148,6 +147,7 @@ pub(super) fn ssl_context<T>(
         tls.policy.snapshot(),
         tls.platform_trust,
         tls.platform_client,
+        tls.record_anchors.clone(),
     ))
 }
 
@@ -177,6 +177,7 @@ pub(super) fn url_tls<T>(
         policy: Some(tls.policy.snapshot()),
         platform_trust,
         default_client: tls.platform_client,
+        anchors: tls.record_anchors.clone(),
         ..ClientTls::default()
     }))
 }
@@ -230,7 +231,6 @@ fn open_context<T>(
     };
     let state = Arc::new(Mutex::new(Tls {
         native_managers: !peer_trust,
-        #[cfg(any(windows, target_os = "macos"))]
         record_anchors: None,
         platform_client: !peer_trust && matches!(protocol, Protocol::Default),
         url_context: None,

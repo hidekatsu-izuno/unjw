@@ -113,6 +113,7 @@ pub(super) struct ClientTls {
     pub policy: Option<Arc<tls::policy::Rules>>,
     pub platform_trust: bool,
     pub default_client: bool,
+    pub anchors: Option<Arc<[Vec<u8>]>>,
     pub packet_size: usize,
     pub context: ClientContext,
     pub protocols: Option<i32>,
@@ -126,6 +127,11 @@ impl ClientTls {
     pub(super) fn matches(&self, other: &Self) -> bool {
         self.platform_trust == other.platform_trust
             && self.default_client == other.default_client
+            && match (&self.anchors, &other.anchors) {
+                (None,None) => true,
+                (Some(a),Some(b)) => Arc::ptr_eq(a,b),
+                _ => false,
+            }
             && self.policy == other.policy
             && self.packet_size == other.packet_size
             && self.protocols == other.protocols
@@ -1232,6 +1238,7 @@ mod tests {
         let config = ClientTls {
             policy: None,
             default_client: false,
+            anchors: None,
             platform_trust: false,
             packet_size: 0,
             context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
@@ -1305,6 +1312,7 @@ mod tests {
             let config = ClientTls {
                 policy: None,
                 default_client: false,
+                anchors: None,
                 platform_trust: false,
                 packet_size: 0,
                 context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
@@ -1396,6 +1404,7 @@ mod tests {
         let config = ClientTls {
             policy: None,
             default_client: false,
+            anchors: None,
             platform_trust: false,
             packet_size: 0,
             context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),

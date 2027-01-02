@@ -1,5 +1,5 @@
 //! Direct HTTP requests with the platform TLS context. Preserve Java callbacks,
-//! explicit trust stores, SNI overrides and socket options on their own paths.
+//! SNI overrides and socket options on their own paths.
 use super::*;
 
 pub(super) async fn direct(
@@ -28,7 +28,7 @@ pub(super) async fn direct(
         }
         let mut peer = None;
         let connection = if !require_peer && unjw_net::access::outgoing_unrestricted() {
-            unjw_net::tls::connect_bound(
+            unjw_net::tls::connect_with_anchors(
                 host,
                 None,
                 port,
@@ -36,6 +36,7 @@ pub(super) async fn direct(
                 !rules.tls12,
                 bind,
                 rules.ciphers.as_deref(),
+                rules.anchors.as_deref(),
             )
             .await
             .map_err(tls_error)?
@@ -50,7 +51,7 @@ pub(super) async fn direct(
             let mut last = None;
             let mut connected = None;
             for addr in addresses {
-                match unjw_net::tls::connect_bound(
+                match unjw_net::tls::connect_with_anchors(
                     host,
                     Some(addr),
                     port,
@@ -58,6 +59,7 @@ pub(super) async fn direct(
                     !rules.tls12,
                     bind,
                     rules.ciphers.as_deref(),
+                    rules.anchors.as_deref(),
                 )
                 .await
                 {
@@ -89,6 +91,7 @@ pub(super) async fn direct(
 }
 
 pub(super) struct NativeConfig {
+    anchors: Option<Arc<[Vec<u8>]>>,
     rules: Arc<tls::policy::Rules>,
     tls12: bool,
     tls13: bool,
@@ -111,7 +114,7 @@ pub(super) fn eligible(
     match &config.context {
         ClientContext::Platform if config.policy.is_none() && config.ciphers.is_none() => {}
         ClientContext::Java(Some((context, enabled)))
-            if config.default_client && config.platform_trust =>
+            if (config.default_client && config.platform_trust) || config.anchors.is_some() =>
         {
             protocols &= *enabled;
             if !rules.supports_native_handshake() {
@@ -149,6 +152,7 @@ pub(super) fn eligible(
         return Err(tls_error(io::Error::other("No enabled TLS protocol")));
     }
     Ok(Some(NativeConfig {
+        anchors: config.anchors.clone(),
         rules,
         tls12: protocols & jca::TLS_1_2 != 0,
         tls13: protocols & jca::TLS_1_3 != 0,
@@ -170,14 +174,21 @@ pub(super) async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
         &[b"http/1.1"]
     };
     #[cfg(windows)]
-    let engine = unjw_net::records::Engine::windows_client(host, alpn, config.tls12, config.tls13)
-        .map_err(tls_error)?;
+    let engine = unjw_net::records::Engine::windows_client_with_anchors(
+        host,
+        alpn,
+        config.tls12,
+        config.tls13,
+        config.anchors.clone(),
+    )
+    .map_err(tls_error)?;
     #[cfg(target_os = "macos")]
-    let engine = unjw_net::records::Engine::with_ciphers(
+    let engine = unjw_net::records::Engine::client_with_anchors(
         host,
         alpn,
         config.tls12,
         config.ciphers.as_deref(),
+        config.anchors.as_deref(),
     )
     .map_err(tls_error)?;
     let connection = unjw_net::records::handshake(socket, engine)
