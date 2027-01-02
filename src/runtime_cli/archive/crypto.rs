@@ -132,13 +132,14 @@ fn state<S: Send + 'static, T>(caller: &Caller<'_, T>, handle: &Handle) -> Resul
 pub(super) fn ssl_context<T>(
     caller: &Caller<'_, T>,
     handle: &Handle,
-) -> Result<(Option<(Arc<SslContext>, i32)>, Arc<tls::policy::Rules>, bool)> {
+) -> Result<(Option<(Arc<SslContext>, i32)>, Arc<tls::policy::Rules>, bool, bool)> {
     let state = state::<Tls, _>(caller, handle)?;
     let tls = state.lock_unpoisoned();
     Ok((
         tls.context.clone().map(|context| (context, tls.protocol.protocols())),
         tls.policy.snapshot(),
         tls.platform_trust,
+        tls.native_managers && matches!(tls.protocol, Protocol::Default),
     ))
 }
 

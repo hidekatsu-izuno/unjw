@@ -7,6 +7,8 @@ pub(in crate::runtime_cli) mod header_size;
 pub(in crate::runtime_cli) mod idle;
 pub(in crate::runtime_cli) mod legacy;
 mod native_h2;
+#[cfg(any(windows, target_os = "macos"))]
+mod native_tls;
 mod pool;
 mod response_head;
 
@@ -34,7 +36,6 @@ use hyper::{
     http::uri::Authority,
 };
 use hyper_util::rt::TokioIo;
-use unjw::wasm::archive_runtime::crypto as jca;
 use openssl::ssl::{Ssl, SslContext};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
@@ -42,6 +43,7 @@ use tokio::{
     time::{self, Sleep},
 };
 use tokio_openssl::SslStream;
+use unjw::wasm::archive_runtime::crypto as jca;
 use wasmtime_wasi_http::{Error, RequestOptions, WasiBody};
 
 use super::{
@@ -110,6 +112,7 @@ pub(super) enum ClientContext {
 pub(super) struct ClientTls {
     pub policy: Option<Arc<tls::policy::Rules>>,
     pub platform_trust: bool,
+    pub default_client: bool,
     pub packet_size: usize,
     pub context: ClientContext,
     pub protocols: Option<i32>,
@@ -122,6 +125,7 @@ pub(super) type Session = Arc<tls::Session>;
 impl ClientTls {
     pub(super) fn matches(&self, other: &Self) -> bool {
         self.platform_trust == other.platform_trust
+            && self.default_client == other.default_client
             && self.policy == other.policy
             && self.packet_size == other.packet_size
             && self.protocols == other.protocols
@@ -210,7 +214,9 @@ impl ClientTls {
                 if let Some(filtered) = policy.algorithms(&algorithms) {
                     algorithms = filtered;
                 }
-                policy.restrict(context, &mut protocols, ciphers).map_err(tls_error)?
+                policy
+                    .restrict(context, &mut protocols, ciphers)
+                    .map_err(tls_error)?
             }
             None => None,
         };
@@ -253,7 +259,10 @@ impl ClientTls {
             tls::identity::prepare(&mut ssl).map_err(tls_error)?;
         }
         if let Some(policy) = &self.policy {
-            policy.certificates.install(&mut ssl, true, self.platform_trust).map_err(tls_error)?;
+            policy
+                .certificates
+                .install(&mut ssl, true, self.platform_trust)
+                .map_err(tls_error)?;
         }
         tls::prepare_client(
             &mut ssl,
@@ -655,7 +664,7 @@ async fn connect(
 ) -> Result<(Sender, Driver, Session), Error> {
     let (stream, session) =
         connect_stream(authority, config, prefer_http2, callbacks, local).await?;
-    let http2 = stream.ssl().selected_alpn_protocol() == Some(b"h2");
+    let http2 = session.application == b"h2";
     let (sender, driver) = protocol(stream, http2, expect, push).await?;
     Ok((sender, driver, session))
 }
@@ -686,17 +695,35 @@ where
     }
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+trait HttpTransport: AsyncRead + AsyncWrite + Send + Unpin {}
+#[cfg(any(windows, target_os = "macos"))]
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> HttpTransport for T {}
+#[cfg(any(windows, target_os = "macos"))]
+type DirectStream = Box<dyn HttpTransport>;
+
+#[cfg(not(any(windows, target_os = "macos")))]
+type DirectStream = SslStream<TcpStream>;
 async fn connect_stream(
     authority: &Authority,
     config: &ClientTls,
     prefer_http2: bool,
     callbacks: Option<&HandshakeCallbacks>,
     local: Option<SocketOptions>,
-) -> Result<(SslStream<TcpStream>, Session), Error> {
+) -> Result<(DirectStream, Session), Error> {
     let host = tls::host_name(authority.host());
     let port = authority.port_u16().unwrap_or(443);
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(connection) =
+        native_tls::direct(host, port, config, prefer_http2, callbacks, local).await?
+    {
+        return Ok(connection);
+    }
     let tcp = local_address::connect(host, port, local).await?;
-    secure_stream(tcp, host, port, config, prefer_http2, callbacks).await
+    let (stream, session) = secure_stream(tcp, host, port, config, prefer_http2, callbacks).await?;
+    #[cfg(any(windows, target_os = "macos"))]
+    let stream = Box::new(stream) as DirectStream;
+    Ok((stream, session))
 }
 
 pub(super) async fn connect_websocket<S: AsyncRead + AsyncWrite + Unpin>(
@@ -743,7 +770,7 @@ async fn send_with_continue(
     )
     .await
     .map_err(|_| Error::ConnectionTimeout)??;
-    let http2 = stream.ssl().selected_alpn_protocol() == Some(b"h2");
+    let http2 = session.application == b"h2";
     if !http2 {
         let expect = expect::Settings::for_request(&request);
         let (sender, driver) = until(deadline, protocol(stream, false, expect, false))
@@ -916,7 +943,10 @@ async fn send_request(
     Ok((response, driver))
 }
 
-pub(super) fn response_body(response: Response<Incoming>, options: RequestOptions) -> Response<WasiBody> {
+pub(super) fn response_body(
+    response: Response<Incoming>,
+    options: RequestOptions,
+) -> Response<WasiBody> {
     timed_response(
         ConnectionLabel::new()
             .attach(response)
@@ -1174,6 +1204,7 @@ mod tests {
         });
         let config = ClientTls {
             policy: None,
+            default_client: false,
             platform_trust: false,
             packet_size: 0,
             context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
@@ -1246,6 +1277,7 @@ mod tests {
             });
             let config = ClientTls {
                 policy: None,
+                default_client: false,
                 platform_trust: false,
                 packet_size: 0,
                 context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
@@ -1336,6 +1368,7 @@ mod tests {
         });
         let config = ClientTls {
             policy: None,
+            default_client: false,
             platform_trust: false,
             packet_size: 0,
             context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),

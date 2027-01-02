@@ -472,17 +472,58 @@ impl Session {
         port: i32,
         rules: &super::policy::Rules,
     ) -> std::io::Result<Arc<Self>> {
-        let mut peer = engine
-            .chain()?
+        let mut chain = engine.chain()?;
+        // The evaluated chain ends at the trust anchor.
+        if chain.len() > 1 {
+            chain.pop();
+        }
+        Self::native_session(
+            host,
+            port,
+            rules,
+            chain,
+            engine.protocol()?,
+            engine.suite()?,
+            engine.alpn()?,
+        )
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn from_network(
+        connection: &unjw_net::tls::Client,
+        host: String,
+        port: i32,
+        rules: &super::policy::Rules,
+    ) -> std::io::Result<Arc<Self>> {
+        let (protocol, id) = connection.negotiated_cipher()?;
+        // Network.framework exposes the peer's chain, not the local anchor.
+        Self::native_session(
+            host,
+            port,
+            rules,
+            connection.peer_chain()?,
+            protocol,
+            unjw_net::records::suite_name(id)?,
+            connection.alpn()?,
+        )
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    fn native_session(
+        host: String,
+        port: i32,
+        rules: &super::policy::Rules,
+        chain: Vec<Vec<u8>>,
+        protocol: &'static str,
+        cipher: &'static str,
+        alpn: Option<Vec<u8>>,
+    ) -> std::io::Result<Arc<Self>> {
+        let peer = chain
             .iter()
             .map(|der| X509::from_der(der))
             .collect::<Result<Vec<_>, _>>()?;
         if peer.is_empty() {
             return Err(std::io::ErrorKind::InvalidData.into());
-        }
-        // The platform returns the evaluated chain ending at its trust anchor.
-        if peer.len() > 1 {
-            peer.pop();
         }
         let now = unjw_host_wasmtime::current_time_millis();
         if peer.iter().any(|cert| {
@@ -495,11 +536,11 @@ impl Session {
         let mut result = Self::empty();
         let session = Arc::get_mut(&mut result).ok_or(std::io::ErrorKind::InvalidData)?;
         session.id = session_id()?;
-        session.protocol = engine.protocol()?;
-        session.cipher = engine.suite()?;
+        session.protocol = protocol;
+        session.cipher = cipher;
         session.host = Some(host);
         session.port = port;
-        session.application = engine.alpn()?.unwrap_or_default();
+        session.application = alpn.unwrap_or_default();
         session.certificates = Arc::new(SessionCertificates {
             peer,
             local: Vec::new(),

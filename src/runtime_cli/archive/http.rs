@@ -1781,7 +1781,7 @@ fn tls_settings<T>(caller: &mut Caller<'_, T>, client: &Rooted<StructRef>) -> Re
         .flatten()
         .context("missing SSLContext state")?
         .to_rooted(&mut *caller)?;
-    let (context, policy, platform_trust) = super::crypto::ssl_context(caller, &handle)?;
+    let (context, policy, platform_trust, default_client) = super::crypto::ssl_context(caller, &handle)?;
 
     let parameters = struct_field(caller, client, layout::CLIENT_SSL_PARAMETERS)?;
     let protocols = reference_field(&mut *caller, &parameters, 0)?
@@ -1823,6 +1823,7 @@ fn tls_settings<T>(caller: &mut Caller<'_, T>, client: &Rooted<StructRef>) -> Re
     Ok(ClientTls {
         packet_size: super::crypto::packet_size(caller, &parameters)?.unwrap_or_default(),
         context: ClientContext::Java(context),
+        default_client,
         policy: Some(policy),
         platform_trust,
         protocols,

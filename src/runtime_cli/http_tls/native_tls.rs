@@ -1,0 +1,106 @@
+//! Direct HTTP requests with the platform TLS context. Preserve Java callbacks,
+//! explicit trust stores, SNI overrides and socket options on their own paths.
+use super::*;
+
+pub(super) async fn direct(
+    host: &str,
+    port: u16,
+    config: &ClientTls,
+    prefer_http2: bool,
+    callbacks: Option<&HandshakeCallbacks>,
+    local: Option<SocketOptions>,
+) -> Result<Option<(DirectStream, Session)>, Error> {
+    if local.is_some()
+        || callbacks.is_some()
+        || config.server_names.is_some()
+        || config.packet_size != 0
+        || config.ciphers.is_some()
+    {
+        return Ok(None);
+    }
+    let both = jca::TLS_1_2 | jca::TLS_1_3;
+    if config.protocols.is_some_and(|p| p != both) {
+        return Ok(None);
+    }
+    let rules = config.policy.clone().unwrap_or_default();
+    match &config.context {
+        ClientContext::Platform if config.policy.is_none() => {}
+        ClientContext::Java(Some((context, enabled)))
+            if config.default_client && config.platform_trust && *enabled == both =>
+        {
+            let mut mask = both;
+            if rules
+                .algorithms(&tls::HandshakeAlgorithms::default())
+                .is_some()
+                || rules
+                    .restrict(context, &mut mask, None)
+                    .map_err(tls_error)?
+                    .is_some()
+                || mask != both
+            {
+                return Ok(None);
+            }
+        }
+        _ => return Ok(None),
+    }
+    if host.is_empty() || host.contains('\0') {
+        return Err(Error::HttpRequestUriInvalid);
+    }
+    #[cfg(windows)]
+    {
+        let socket = local_address::connect(host, port, None).await?;
+        let alpn: &[&[u8]] = if prefer_http2 {
+            &[b"h2", b"http/1.1"]
+        } else {
+            &[b"http/1.1"]
+        };
+        let engine =
+            unjw_net::records::Engine::windows_client(host, alpn, true, true).map_err(tls_error)?;
+        let connection = unjw_net::records::handshake(socket, engine)
+            .await
+            .map_err(tls_error)?;
+        let session = tls::Session::from_native_records(
+            connection.engine(),
+            host.to_owned(),
+            port.into(),
+            &rules,
+        )
+        .map_err(tls_error)?;
+        Ok(Some((Box::new(connection), session)))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use crate::runtime_cli::network;
+        if !network::allowed() {
+            return Err(Error::HttpRequestDenied);
+        }
+        let connection = if unjw_net::access::outgoing_unrestricted() {
+            unjw_net::tls::connect_http(host, port, prefer_http2)
+                .await
+                .map_err(tls_error)?
+        } else {
+            let addresses = network::endpoints((host, port)).await.map_err(|e| {
+                if e.kind() == io::ErrorKind::PermissionDenied {
+                    Error::HttpRequestDenied
+                } else {
+                    Error::Connect(e)
+                }
+            })?;
+            let mut last = None;
+            let mut connected = None;
+            for addr in addresses {
+                match unjw_net::tls::connect_address(host, addr, prefer_http2).await {
+                    Ok(stream) => {
+                        connected = Some(stream);
+                        break;
+                    }
+                    Err(e) => last = Some(e),
+                }
+            }
+            connected.ok_or_else(|| last.map(tls_error).unwrap_or(Error::HttpRequestDenied))?
+        };
+        let session = tls::Session::from_network(&connection, host.to_owned(), port.into(), &rules)
+            .map_err(tls_error)?;
+        Ok(Some((Box::new(connection), session)))
+    }
+}
