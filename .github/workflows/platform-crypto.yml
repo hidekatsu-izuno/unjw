@@ -26,7 +26,7 @@ jobs:
       - name: Windows and macOS compiler and crypto crates must build without OpenSSL
         if: runner.os != 'Linux'
         run: |
-          cargo tree --locked -p unjw-core -p unjw-crypto -p unjw-xml -e normal,build --prefix none > dependencies.txt
+          cargo tree --locked -p unjw-core -p unjw-crypto -p unjw-xml -p unjw-xml-crypto -p unjw-servlet --features unjw-servlet/tls -e normal,build --prefix none > dependencies.txt
           if grep -E '^(openssl|openssl-sys|tokio-openssl) ' dependencies.txt; then exit 1; fi
       - name: OS-native MessageDigest
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test message_digest -- --nocapture

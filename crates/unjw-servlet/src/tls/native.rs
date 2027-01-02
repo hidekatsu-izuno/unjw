@@ -1,15 +1,15 @@
 //! Native TLS for TCP sockets accepted by the Servlet listener.
+use super::{Attributes, Connection, Protocol};
 use anyhow::{Context, Result, ensure};
 use std::{path::Path, sync::Arc};
 use tokio::net::TcpStream;
 use unjw_net::{records::Tunnel, tls::Server};
-pub(super) use unjw_servlet::tls::{Attributes, Connection, Protocol};
 
 #[derive(Clone)]
-pub(super) struct Tls(Server, pub bool);
+pub struct Tls(Server, pub bool);
 
 impl Tls {
-    pub(super) fn load(certificate: &Path, key: Option<&Path>, ca: Option<&Path>) -> Result<Self> {
+    pub fn load(certificate: &Path, key: Option<&Path>, ca: Option<&Path>) -> Result<Self> {
         ensure!(
             key.is_none(),
             "PEM private keys are not accepted by the OS listener"
@@ -25,10 +25,7 @@ impl Tls {
         Ok(Self(server, false))
     }
 
-    pub(super) async fn accept(
-        &self,
-        socket: TcpStream,
-    ) -> Result<(Tunnel<TcpStream>, Connection)> {
+    pub async fn accept(&self, socket: TcpStream) -> Result<(Tunnel<TcpStream>, Connection)> {
         let stream = self.0.accept(socket).await?;
         let (protocol, cipher_suite) = stream.engine().negotiated()?;
         let key_size = if cipher_suite.contains("AES_128") {
@@ -51,7 +48,6 @@ impl Tls {
             key_size,
             session_id,
             fingerprint: None,
-            certificates: Vec::new(),
         }));
         #[cfg(windows)]
         let protocol = match stream.alpn()?.as_deref() {

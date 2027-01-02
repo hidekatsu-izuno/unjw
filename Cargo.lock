@@ -3095,6 +3095,7 @@ dependencies = [
  "unjw-crypto",
  "unjw-host-abi",
  "unjw-host-wasmtime",
+ "unjw-net",
  "wasmtime",
  "zeroize",
 ]

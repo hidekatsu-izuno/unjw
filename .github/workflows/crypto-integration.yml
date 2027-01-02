@@ -85,7 +85,7 @@ jobs:
           SSL_CERT_DIR: unused-test-directory
         run: cargo test --locked -p unjw-tls --lib -- platform::tests timestamp::tests policy::native_tests session::native_session_certificate_bridge
       - name: XML signature round trip and modified content
-        run: $RUNNER_PREFIX cargo test --locked -p unjw-xml --lib dom::signature::tests
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-xml-crypto --lib signature::tests
       - name: Compare packaged Java crypto with OpenJDK
         run: |
           mkdir crypto-probe

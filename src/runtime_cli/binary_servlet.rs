@@ -1540,12 +1540,21 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
         Import::ServletClientCertificates.name(),
         |mut caller: Caller<'_, Host>, token: i64, array: GuestArray,
          template: wasmtime::Rooted<wasmtime::StructRef>| -> wasmtime::Result<Option<GuestArray>> {
-            let Some(tls) = active(&mut caller, token).and_then(|exchange| exchange.tls.clone())
-                .filter(|tls| !tls.certificates.is_empty()) else {
-                return Ok(None);
-            };
-            archive::certificate_array(&mut caller, &array, &template, tls.certificates.clone())
-                .map(Some)
+            #[cfg(any(windows, target_os = "macos"))]
+            {
+                // Native listeners reject client CA configuration before accepting traffic.
+                let _ = (active(&mut caller, token), array, template);
+                Ok(None)
+            }
+            #[cfg(not(any(windows, target_os = "macos")))]
+            {
+                let Some(tls) = active(&mut caller, token).and_then(|exchange| exchange.tls.clone())
+                    .filter(|tls| !tls.certificates.is_empty()) else {
+                    return Ok(None);
+                };
+                archive::certificate_array(&mut caller, &array, &template, tls.certificates.clone())
+                    .map(Some)
+            }
         },
     )?;
     compute::link(linker)?;

@@ -7,17 +7,22 @@ publish = false
 
 [features]
 realm = ["dep:unjw-crypto", "dep:serde_json", "dep:zeroize"]
-tls = ["dep:unjw-crypto", "dep:openssl", "dep:tokio-openssl"]
+tls = ["dep:unjw-crypto", "dep:openssl", "dep:tokio-openssl", "dep:unjw-net"]
 
 [dependencies]
 unjw-crypto = { path = "../unjw-crypto", optional = true }
 anyhow = "1"
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
-openssl = { version = "0.10", optional = true }
 serde_json = { version = "1", optional = true }
 zeroize = { version = "1", optional = true }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
-tokio-openssl = { version = "0.6", optional = true }
 unjw-host-abi = { path = "../unjw-host-abi" }
 wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
 unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+unjw-net = { path = "../unjw-net", optional = true }
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+openssl = { version = "0.10", optional = true }
+tokio-openssl = { version = "0.6", optional = true }

@@ -48,10 +48,7 @@ mod servlet_host;
 use unjw_servlet::path as servlet_path;
 use unjw_servlet::realm as servlet_realm;
 use unjw_servlet::routing as servlet_routing;
-#[cfg(not(any(windows, target_os = "macos")))]
 use unjw_servlet::tls as servlet_tls;
-#[cfg(any(windows, target_os = "macos"))]
-mod servlet_tls;
 use unjw_servlet::transport as servlet_transport;
 mod signals;
 mod split;
@@ -898,12 +895,7 @@ fn serve_embedded(
         .map_err(|error| format!("{error:#}"))?
         .unwrap_or_default();
     let tls = tls_paths
-        .map(|(certificate, key, ca)| {
-            #[cfg(any(windows, target_os = "macos"))]
-            return servlet_tls::Tls::load(certificate, key, ca);
-            #[cfg(not(any(windows, target_os = "macos")))]
-            servlet_tls::Tls::load(certificate, key.ok_or_else(|| anyhow::anyhow!("missing --tls-key"))?, ca)
-        })
+        .map(|(certificate, key, ca)| servlet_tls::Tls::load(certificate, key, ca))
         .transpose()
         .map_err(|error| format!("{error:#}"))?;
     servlet_host::serve(
