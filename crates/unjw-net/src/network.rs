@@ -1,0 +1,170 @@
+//! Direct TLS connections with Apple Network.framework and default trust.
+use std::{
+    ffi::{CString, c_char, c_void},
+    io,
+    pin::Pin,
+    task::{Context, Poll, ready},
+};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, ReadBuf},
+    sync::oneshot,
+};
+
+type Callback = extern "C" fn(*mut c_void, i32, *const u8, usize);
+type Completion = oneshot::Receiver<io::Result<Vec<u8>>>;
+type Sender = oneshot::Sender<io::Result<Vec<u8>>>;
+unsafe extern "C" {
+    fn unjw_nw_connect(
+        host: *const c_char,
+        port: u16,
+        context: *mut c_void,
+        callback: Callback,
+    ) -> *mut c_void;
+    fn unjw_nw_receive(handle: *mut c_void, context: *mut c_void, callback: Callback);
+    fn unjw_nw_send(
+        handle: *mut c_void,
+        data: *const u8,
+        len: usize,
+        context: *mut c_void,
+        callback: Callback,
+    );
+    fn unjw_nw_close(handle: *mut c_void);
+}
+fn channel() -> (*mut c_void, Completion) {
+    let (tx, rx) = oneshot::channel();
+    (Box::into_raw(Box::new(tx)).cast(), rx)
+}
+extern "C" fn complete(context: *mut c_void, status: i32, bytes: *const u8, len: usize) {
+    // SAFETY: Swift invokes this exactly once per channel. It lends a Data
+    // slice for this callback only. A dropped receiver also releases its data.
+    let sender = unsafe { Box::from_raw(context.cast::<Sender>()) };
+    let result = if status != 0 {
+        Err(io::Error::other("Network.framework TLS operation failed"))
+    } else if len == 0 {
+        Ok(Vec::new())
+    } else if bytes.is_null() || len > 16384 {
+        Err(io::ErrorKind::InvalidData.into())
+    } else {
+        // SAFETY: the Swift bytes.withUnsafeBytes callback owns len bytes.
+        Ok(unsafe { std::slice::from_raw_parts(bytes, len) }.to_vec())
+    };
+    let _ = sender.send(result);
+}
+struct Connection(*mut c_void);
+// SAFETY: NWConnection operations may run on any thread. Its callbacks run on
+// a private serial queue. The handle has one owner and is released on drop.
+unsafe impl Send for Connection {}
+impl Drop for Connection {
+    fn drop(&mut self) {
+        // SAFETY: balance the passRetained in unjw_nw_connect.
+        unsafe { unjw_nw_close(self.0) }
+    }
+}
+pub struct Client {
+    connection: Connection,
+    read: Option<Completion>,
+    write: Option<Completion>,
+    bytes: Vec<u8>,
+    offset: usize,
+    eof: bool,
+    closed: bool,
+}
+pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
+    if host.is_empty() || port == 0 {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let name = CString::new(host)?;
+    let (ctx, rx) = channel();
+    // SAFETY: Swift copies name before returning. On failure it takes no context.
+    let handle = unsafe { unjw_nw_connect(name.as_ptr(), port, ctx, complete) };
+    if handle.is_null() {
+        complete(ctx, -1, std::ptr::null(), 0);
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let connection = Connection(handle);
+    rx.await.map_err(io::Error::other)??;
+    Ok(Client {
+        connection,
+        read: None,
+        write: None,
+        bytes: Vec::new(),
+        offset: 0,
+        eof: false,
+        closed: false,
+    })
+}
+impl AsyncRead for Client {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        if this.eof || buf.remaining() == 0 {
+            return Poll::Ready(Ok(()));
+        }
+        if this.offset == this.bytes.len() {
+            let rx = this.read.get_or_insert_with(|| {
+                let (ctx, rx) = channel();
+                // SAFETY: the retained connection accepts one receive and owns ctx until completion.
+                unsafe {
+                    unjw_nw_receive(this.connection.0, ctx, complete);
+                }
+                rx
+            });
+            let result = ready!(Pin::new(rx).poll(cx));
+            this.read = None;
+            this.bytes = result.map_err(io::Error::other)??;
+            this.offset = 0;
+            this.eof = this.bytes.is_empty();
+        }
+        let n = buf.remaining().min(this.bytes.len() - this.offset);
+        buf.put_slice(&this.bytes[this.offset..this.offset + n]);
+        this.offset += n;
+        Poll::Ready(Ok(()))
+    }
+}
+impl AsyncWrite for Client {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        if self.closed {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        ready!(self.as_mut().poll_flush(cx))?;
+        if buf.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+        let n = buf.len().min(16384);
+        let (ctx, rx) = channel();
+        // SAFETY: Swift copies n bytes synchronously, then owns the callback context.
+        unsafe {
+            unjw_nw_send(self.connection.0, buf.as_ptr(), n, ctx, complete);
+        }
+        self.write = Some(rx);
+        Poll::Ready(Ok(n))
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if let Some(rx) = &mut self.write {
+            let result = ready!(Pin::new(rx).poll(cx));
+            self.write = None;
+            result.map_err(io::Error::other)??;
+        }
+        Poll::Ready(Ok(()))
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        ready!(self.as_mut().poll_flush(cx))?;
+        if !self.closed {
+            self.closed = true;
+            let (ctx, rx) = channel();
+            // SAFETY: null and zero denote a final message without content.
+            unsafe {
+                unjw_nw_send(self.connection.0, std::ptr::null(), 0, ctx, complete);
+            }
+            self.write = Some(rx);
+        }
+        self.poll_flush(cx)
+    }
+}
