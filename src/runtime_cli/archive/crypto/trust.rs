@@ -122,24 +122,31 @@ fn restrictions(runtime: &super::super::Runtime) -> Option<Arc<tls::policy::Rule
 
 pub(super) enum Trust {
     Platform,
-    Anchors(Vec<X509>),
+    Anchors(tls::JavaAnchors),
 }
 
 impl Trust {
-    pub(super) fn anchors(&self) -> Option<&[X509]> {
+    pub(super) fn anchors(&self) -> Option<tls::JavaAnchors> {
         match self {
             Self::Platform => None,
-            Self::Anchors(certs) => Some(certs),
+            Self::Anchors(certs) => Some(certs.clone()),
         }
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
+    fn issuers(&self) -> Result<Vec<CertificateDer>> {
+        Ok(match self {
+            Self::Anchors(certs) => certs.iter()
+                .map(|der| CertificateDer(Arc::from(der.as_slice()))).collect(),
+            Self::Platform => tls::platform::issuers().into_iter()
+                .map(|der| CertificateDer(der.into())).collect(),
+        })
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn issuers(&self) -> Result<Vec<X509>> {
         if let Self::Anchors(certs) = self {
-            return Ok(certs.clone());
-        }
-        #[cfg(any(windows, target_os = "macos"))]
-        if tls::native_trust() {
-            return Ok(tls::platform::issuers());
+            return Ok(certs.to_vec());
         }
         let store = tls::trust_store(None)?.build();
         // This store is local and remains unchanged while its certificates are copied.
@@ -152,12 +159,9 @@ impl Trust {
     }
 
     #[cfg(any(windows, target_os = "macos"))]
-    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<CertificateDer>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
-        let encode = |certs: &[X509]| {
-            certs.iter().map(|cert| cert.to_der()).collect::<std::result::Result<Vec<_>, _>>()
-        };
-        let anchors = self.anchors().map(encode).transpose()?;
-        let Some(verified) = tls::platform::trusted_peer(&encode(&chain)?, anchors.as_deref(), client) else {
+    fn verify(&self, chain: Vec<Vec<u8>>, client: bool, path: Option<&mut Vec<CertificateDer>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
+        let anchors = self.anchors();
+        let Some(verified) = tls::platform::trusted_peer(&chain, anchors.as_deref(), client) else {
             return Ok(false);
         };
         let usage = if client { tls::certificates::Usage::Client } else { tls::certificates::Usage::Server };
@@ -185,7 +189,7 @@ impl Trust {
         for certificate in certificates {
             others.push(certificate)?;
         }
-        let mut store = tls::trust_store(self.anchors())?;
+        let mut store = tls::trust_store(self.anchors().as_deref())?;
         let purpose = if client {
             X509PurposeId::SSL_CLIENT
         } else {
@@ -759,7 +763,10 @@ pub(super) fn link<T: 'static>(
                         anchors.push(certificate.clone());
                     }
                 }
-                Trust::Anchors(anchors)
+                #[cfg(any(windows, target_os = "macos"))]
+                let anchors = anchors.iter().map(|cert| cert.to_der())
+                    .collect::<std::result::Result<Vec<_>, _>>()?;
+                Trust::Anchors(anchors.into())
             } else {
                 Trust::Platform
             };
@@ -781,7 +788,7 @@ pub(super) fn link<T: 'static>(
         abi::MODULE,
         Import::TlsTrustCheck.name(),
         move |mut caller: Caller<'_, T>, handle: Handle, chain: GuestArray, client: i32| {
-            let Some(chain) = certificates(&mut caller, &chain)? else {
+            let Some(chain) = trust_input(&mut caller, &chain)? else {
                 return Ok(jca::FAILED);
             };
             let rules = restrictions(runtime(caller.data_mut()));
@@ -803,7 +810,7 @@ pub(super) fn link<T: 'static>(
          template: Rooted<StructRef>| {
             let rules = restrictions(runtime(caller.data_mut()));
             let mut path = Vec::new();
-            if let Some(input) = certificates(&mut caller, &chain)?
+            if let Some(input) = trust_input(&mut caller, &chain)?
                 && !manager(&caller, &handle)?
                     .verify(input, client != 0, Some(&mut path), rules.as_deref())
                     .unwrap_or(false)
@@ -1002,6 +1009,27 @@ fn valid_key_chain(chain: &[X509]) -> Result<bool> {
         }
     }
     Ok(true)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+use self::certificates as trust_input;
+
+#[cfg(any(windows, target_os = "macos"))]
+fn trust_input<T>(caller: &mut Caller<'_, T>, chain: &GuestArray) -> Result<Option<Vec<Vec<u8>>>> {
+    let count = chain.len(&*caller)?;
+    let mut input = Vec::with_capacity(count as usize);
+    for index in 0..count {
+        let Some(handle) = certificate_handle(caller, chain, index)? else { return Ok(None) };
+        use crate::runtime_cli::archive::host_ref_opt;
+        if let Some(der) = host_ref_opt::<CertificateDer, _>(caller, &handle)? {
+            input.push(der.0.to_vec());
+        } else if let Some(cert) = host_ref_opt::<X509, _>(caller, &handle)? {
+            input.push(cert.to_der()?);
+        } else {
+            return Ok(None);
+        }
+    }
+    Ok(Some(input))
 }
 
 pub(super) fn certificates<T>(

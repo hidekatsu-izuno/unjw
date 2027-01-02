@@ -30,7 +30,7 @@ pub mod certificates;
 mod exporter;
 pub mod identity;
 mod java_context;
-pub use java_context::JavaContext;
+pub use java_context::{JavaAnchors, JavaContext};
 pub mod matcher;
 mod metadata;
 mod options;

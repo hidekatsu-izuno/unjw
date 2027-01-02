@@ -23,13 +23,9 @@ unsafe extern "C" {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-pub fn issuers() -> Vec<X509> {
+pub fn issuers() -> Vec<Vec<u8>> {
     // For JSSE enumeration only. Membership here never authorizes a peer.
-    os::issuers()
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|der| X509::from_der(der).ok())
-        .collect()
+    os::issuers().unwrap_or_default()
 }
 
 #[cfg(any(windows, target_os = "macos"))]

@@ -284,21 +284,11 @@ fn initialize_tls<T>(
     let record_anchors = if identities.as_ref().is_some_and(|keys| keys.is_empty()) {
         // Only the built-in manager can be represented by a frozen DER set.
         // Guest callbacks and per-socket constraints still require JSSE tasks.
-        let anchors = match &trust {
+        match &trust {
             Trust::Builtin(manager) | Trust::Native { manager: Some(manager), .. } =>
                 trust::manager(caller, manager)?.anchors(),
-            Trust::Native { manager: None, explicit: true } => Some([].as_slice()),
+            Trust::Native { manager: None, explicit: true } => Some(Arc::default()),
             _ => None,
-        };
-        match anchors {
-            Some(certs) => {
-                let Ok(der) = certs.iter().map(|cert| cert.to_der())
-                    .collect::<std::result::Result<Vec<_>, _>>() else {
-                    return Ok(jca::FAILED);
-                };
-                Some(Arc::<[Vec<u8>]>::from(der))
-            }
-            None => None,
         }
     } else {
         None
@@ -308,7 +298,7 @@ fn initialize_tls<T>(
         Trust::Builtin(manager) => {
             let anchors = trust::manager(caller, &manager)?.anchors();
             let Some(keys) = identities.as_deref() else { return Ok(jca::FAILED) };
-            let Ok(native) = tls::JavaContext::new(protocols, anchors, keys, None) else {
+            let Ok(native) = tls::JavaContext::new(protocols, anchors.clone(), keys, None) else {
                 return Ok(jca::FAILED);
             };
             url_context = Some((native, anchors.is_none()));
@@ -321,7 +311,7 @@ fn initialize_tls<T>(
             let anchors = if let Some(manager) = &manager {
                 trust::manager(caller, manager)?.anchors()
             } else if explicit {
-                Some([].as_slice())
+                Some(Arc::default())
             } else {
                 None
             };
@@ -329,7 +319,7 @@ fn initialize_tls<T>(
             if let Some(identities) = &identities {
                 tls::JavaContext::new(protocols, anchors, identities, Some(&ssl.sessions))
             } else {
-                tls::context_with_java_keys(protocols, anchors, &ssl.sessions).map(tls::JavaContext::from)
+                tls::JavaContext::with_java_keys(protocols, anchors, &ssl.sessions)
             }
         }
     }

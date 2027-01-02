@@ -4,6 +4,25 @@ use super::{CipherSuites, Identity, SessionContexts, context_with_sessions};
 use openssl::{error::ErrorStack, ssl::SslContext, x509::X509};
 use std::{io, sync::Arc};
 
+/// One immutable root set shared by the manager, record engine and HTTP
+/// client. None selects OS roots, while an empty set trusts no issuer.
+#[cfg(any(windows, target_os = "macos"))]
+pub type JavaAnchors = Arc<[Vec<u8>]>;
+#[cfg(not(any(windows, target_os = "macos")))]
+pub type JavaAnchors = Arc<[X509]>;
+
+#[cfg(any(windows, target_os = "macos"))]
+fn legacy_anchors(anchors: Option<&[Vec<u8>]>) -> io::Result<Option<Vec<X509>>> {
+    anchors
+        .map(|roots| {
+            roots
+                .iter()
+                .map(|der| X509::from_der(der).map_err(io::Error::other))
+                .collect()
+        })
+        .transpose()
+}
+
 #[derive(Clone)]
 pub struct JavaContext(Arc<Source>);
 
@@ -12,7 +31,7 @@ enum Source {
     #[cfg(any(windows, target_os = "macos"))]
     Native {
         protocols: i32,
-        anchors: Option<Vec<X509>>,
+        anchors: Option<JavaAnchors>,
         sessions: Option<SessionContexts>,
         backend: std::sync::OnceLock<io::Result<SslContext>>,
     },
@@ -27,7 +46,7 @@ impl From<SslContext> for JavaContext {
 impl JavaContext {
     pub fn new(
         protocols: i32,
-        anchors: Option<&[X509]>,
+        anchors: Option<JavaAnchors>,
         identities: &[Identity],
         sessions: Option<&SessionContexts>,
     ) -> io::Result<Self> {
@@ -35,12 +54,24 @@ impl JavaContext {
         if identities.is_empty() {
             return Ok(Self(Arc::new(Source::Native {
                 protocols,
-                anchors: anchors.map(<[X509]>::to_vec),
+                anchors,
                 sessions: sessions.cloned(),
                 backend: Default::default(),
             })));
         }
-        context_with_sessions(protocols, anchors, identities, sessions).map(Self::from)
+        #[cfg(any(windows, target_os = "macos"))]
+        let anchors = legacy_anchors(anchors.as_deref())?;
+        context_with_sessions(protocols, anchors.as_deref(), identities, sessions).map(Self::from)
+    }
+
+    pub fn with_java_keys(
+        protocols: i32,
+        anchors: Option<JavaAnchors>,
+        sessions: &SessionContexts,
+    ) -> io::Result<Self> {
+        #[cfg(any(windows, target_os = "macos"))]
+        let anchors = legacy_anchors(anchors.as_deref())?;
+        super::context_with_java_keys(protocols, anchors.as_deref(), sessions).map(Self::from)
     }
 
     pub fn same(&self, other: &Self) -> bool {
@@ -58,7 +89,8 @@ impl JavaContext {
                 backend,
             } => backend
                 .get_or_init(|| {
-                    context_with_sessions(*protocols, anchors.as_deref(), &[], sessions.as_ref())
+                    let roots = legacy_anchors(anchors.as_deref())?;
+                    context_with_sessions(*protocols, roots.as_deref(), &[], sessions.as_ref())
                 })
                 .as_ref()
                 .map_err(|err| io::Error::new(err.kind(), err.to_string())),
@@ -101,4 +133,23 @@ fn native_suites_do_not_initialize_callback_backend() {
         context.backend().unwrap(),
         clone.backend().unwrap()
     ));
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn native_suites_keep_explicit_empty_anchors_distinct_from_default_trust() {
+    use unjw::wasm::archive_runtime::crypto as jca;
+    let roots = JavaAnchors::default();
+    let context = JavaContext::new(jca::TLS_1_2, Some(roots.clone()), &[], None).unwrap();
+    let Source::Native {
+        anchors: Some(shared),
+        ..
+    } = context.0.as_ref()
+    else {
+        panic!("explicit empty root set was lost")
+    };
+    assert!(Arc::ptr_eq(&roots, shared));
+    assert_eq!(legacy_anchors(Some(shared)).unwrap().unwrap().len(), 0);
+    assert!(legacy_anchors(None).unwrap().is_none());
+    assert!(legacy_anchors(Some(&[vec![0]])).is_err());
 }
