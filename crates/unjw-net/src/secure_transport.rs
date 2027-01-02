@@ -154,3 +154,48 @@ pub async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
 ) -> io::Result<Tunnel<S>> {
     crate::records::handshake(socket, Engine::new(host, alpn, true)?).await
 }
+
+impl Engine {
+    /// Accept TLS on a stream already owned by the Java application.
+    pub fn apple_server(
+        identity: &security_framework::identity::SecIdentity,
+        chain: &[security_framework::certificate::SecCertificate],
+    ) -> io::Result<Self> {
+        use security_framework::secure_transport::ServerBuilder;
+        let mut context = ServerBuilder::new(identity, chain)
+            .new_ssl_context()
+            .map_err(io::Error::other)?;
+        context
+            .set_protocol_version_min(SslProtocol::TLS12)
+            .map_err(io::Error::other)?;
+        context
+            .set_protocol_version_max(SslProtocol::TLS12)
+            .map_err(io::Error::other)?;
+        context
+            .set_enabled_ciphers(&SUITES.iter().map(|(_, s)| *s).collect::<Vec<_>>())
+            .map_err(io::Error::other)?;
+        let mut engine = Self {
+            metadata: Default::default(),
+            state: State::Failed,
+        };
+        engine.accept_step(context.handshake(Records::default()))?;
+        Ok(engine)
+    }
+
+    pub(crate) fn accept_step(
+        &mut self,
+        result: Result<
+            security_framework::secure_transport::SslStream<Records>,
+            security_framework::secure_transport::HandshakeError<Records>,
+        >,
+    ) -> io::Result<()> {
+        use security_framework::secure_transport::HandshakeError;
+        self.state = match result {
+            Ok(stream) => State::Open(stream),
+            Err(HandshakeError::Interrupted(mid)) if mid.would_block() => State::Accept(mid),
+            Err(HandshakeError::Interrupted(mid)) => return Err(io::Error::other(*mid.error())),
+            Err(HandshakeError::Failure(e)) => return Err(io::Error::other(e)),
+        };
+        Ok(())
+    }
+}

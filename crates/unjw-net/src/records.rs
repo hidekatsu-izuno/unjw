@@ -35,6 +35,8 @@ impl Write for Records {
 }
 pub(crate) enum State {
     Handshake(Pending<Records>),
+    #[cfg(target_os = "macos")]
+    Accept(security_framework::secure_transport::MidHandshakeSslStream<Records>),
     Open(RecordStream<Records>),
     Failed,
 }
@@ -59,6 +61,8 @@ impl Engine {
     pub(crate) fn records(&mut self) -> io::Result<&mut Records> {
         match &mut self.state {
             State::Handshake(mid) => Ok(mid.get_mut()),
+            #[cfg(target_os = "macos")]
+            State::Accept(mid) => Ok(mid.get_mut()),
             State::Open(s) => Ok(s.get_mut()),
             State::Failed => Err(io::ErrorKind::NotConnected.into()),
         }
@@ -83,16 +87,20 @@ impl Engine {
         records.input.extend(input);
         if !self.ready() {
             self.metadata.record(input);
-            let State::Handshake(mid) = std::mem::replace(&mut self.state, State::Failed) else {
-                return Err(io::ErrorKind::NotConnected.into());
-            };
-            self.transition(mid.handshake())?;
+            match std::mem::replace(&mut self.state, State::Failed) {
+                State::Handshake(mid) => self.transition(mid.handshake())?,
+                #[cfg(target_os = "macos")]
+                State::Accept(mid) => self.accept_step(mid.handshake())?,
+                _ => return Err(io::ErrorKind::NotConnected.into()),
+            }
         }
         Ok(())
     }
     pub fn has_output(&self) -> bool {
         match &self.state {
             State::Handshake(mid) => !mid.get_ref().output.is_empty(),
+            #[cfg(target_os = "macos")]
+            State::Accept(mid) => !mid.get_ref().output.is_empty(),
             State::Open(stream) => !stream.get_ref().output.is_empty(),
             State::Failed => false,
         }
