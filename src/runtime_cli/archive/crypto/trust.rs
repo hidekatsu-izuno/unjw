@@ -320,7 +320,7 @@ pub(super) fn link<T: 'static>(
                 return Ok(None);
             };
             let certificates = object::<Arc<tls::Session>, _>(&caller, session)?
-                .chain(peer != 0)
+                .try_chain(peer != 0)?
                 .to_vec();
             if certificates.is_empty() {
                 return Ok(None);

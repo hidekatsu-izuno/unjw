@@ -331,7 +331,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 return Ok(None);
             };
             let name = object::<Arc<tls::Session>, _>(&caller, session)?
-                .chain(peer != 0)
+                .try_chain(peer != 0)?
                 .first()
                 .map(|certificate| Name::new(certificate.subject_name()))
                 .transpose()?;

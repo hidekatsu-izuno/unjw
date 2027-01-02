@@ -431,12 +431,14 @@ impl Session {
             return Ok(Some(Arc::clone(previous)));
         }
         let now = unjw_host_wasmtime::current_time_millis();
-        let context =
-            if !ssl.is_server() && pending.protocol == "TLSv1.3" && !certificates.peer.is_empty() {
-                resumption::context(ssl).map_or_else(Weak::new, Arc::downgrade)
-            } else {
-                Weak::new()
-            };
+        let context = if !ssl.is_server()
+            && pending.protocol == "TLSv1.3"
+            && !certificates.chain(true)?.is_empty()
+        {
+            resumption::context(ssl).map_or_else(Weak::new, Arc::downgrade)
+        } else {
+            Weak::new()
+        };
         let id = match previous {
             Some(previous) => previous.id.clone(),
             None => session_id()?,
@@ -542,13 +544,12 @@ impl Session {
             return Err(std::io::ErrorKind::InvalidData.into());
         }
         let now = unjw_host_wasmtime::current_time_millis();
-        if chain.iter().any(|der| !rules.certificates.permits_native_server(der, now)) {
+        if chain
+            .iter()
+            .any(|der| !rules.certificates.permits_native_server(der, now))
+        {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
-        let peer = chain
-            .iter()
-            .map(|der| X509::from_der(der))
-            .collect::<Result<Vec<_>, _>>()?;
         let mut result = Self::empty();
         let session = Arc::get_mut(&mut result).ok_or(std::io::ErrorKind::InvalidData)?;
         session.id = match id.filter(|id| !id.is_empty()) {
@@ -560,9 +561,9 @@ impl Session {
         session.host = Some(host);
         session.port = port;
         session.application = alpn.unwrap_or_default();
-        session.certificates = Arc::new(SessionCertificates {
-            peer,
-            local: Vec::new(),
+        session.certificates = Arc::new(SessionCertificates::Native {
+            der: chain,
+            objects: Default::default(),
         });
         session.valid.store(true, Ordering::Relaxed);
         Ok(result)
@@ -600,8 +601,13 @@ impl Session {
         self.origin().last_access_ms.load(Ordering::Relaxed)
     }
 
-    pub fn chain(&self, peer: bool) -> &[X509] {
+    pub fn try_chain(&self, peer: bool) -> std::io::Result<&[X509]> {
         self.certificates.chain(peer)
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn chain(&self, peer: bool) -> &[X509] {
+        self.try_chain(peer).expect("test certificate chain")
     }
 
     pub fn signature_algorithms(&self, peer: bool) -> &[&'static str] {
@@ -689,10 +695,33 @@ fn session_id() -> std::io::Result<Vec<u8>> {
     Ok(id)
 }
 
-#[derive(Clone, Default, PartialEq, Eq)]
-pub struct SessionCertificates {
-    peer: Vec<X509>,
-    local: Vec<X509>,
+#[derive(Default)]
+enum SessionCertificates {
+    #[default]
+    Empty,
+    Parsed {
+        peer: Vec<X509>,
+        local: Vec<X509>,
+    },
+    #[cfg(any(windows, target_os = "macos"))]
+    Native {
+        der: Vec<Vec<u8>>,
+        objects: std::sync::OnceLock<Option<Vec<X509>>>,
+    },
+}
+
+impl PartialEq for SessionCertificates {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Empty, Self::Empty) => true,
+            (Self::Parsed { peer, local }, Self::Parsed { peer: p, local: l }) => {
+                peer == p && local == l
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            (Self::Native { der, .. }, Self::Native { der: d, .. }) => der == d,
+            _ => false,
+        }
+    }
 }
 
 impl SessionCertificates {
@@ -706,12 +735,46 @@ impl SessionCertificates {
             Some(leaf) => prepend_leaf(leaf.to_owned(), local_chain(ssl), false),
             None => Vec::new(),
         };
-        Self { peer, local }
+        Self::Parsed { peer, local }
     }
 
-    pub fn chain(&self, peer: bool) -> &[X509] {
-        if peer { &self.peer } else { &self.local }
+    fn chain(&self, peer: bool) -> std::io::Result<&[X509]> {
+        match self {
+            Self::Empty => Ok(&[]),
+            Self::Parsed {
+                peer: remote,
+                local,
+            } => Ok(if peer { remote } else { local }),
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Native { .. } if !peer => Ok(&[]),
+            // OS trust and Java policy were checked before establishing the session.
+            // Only a Java certificate/Principal query needs the legacy object bridge.
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Native { der, objects } => objects
+                .get_or_init(|| der.iter().map(|bytes| X509::from_der(bytes).ok()).collect())
+                .as_deref()
+                .ok_or_else(|| std::io::ErrorKind::InvalidData.into()),
+        }
     }
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn native_session_certificate_bridge_is_lazy_and_reports_conversion_errors() {
+    let certs = SessionCertificates::Native {
+        der: vec![vec![0]],
+        objects: Default::default(),
+    };
+    let SessionCertificates::Native { objects, .. } = &certs else {
+        unreachable!()
+    };
+    assert!(certs.chain(false).unwrap().is_empty());
+    assert!(objects.get().is_none());
+    assert_eq!(
+        certs.chain(true).unwrap_err().kind(),
+        std::io::ErrorKind::InvalidData
+    );
+    assert!(matches!(objects.get(), Some(None)));
 }
 
 fn prepend_leaf(leaf: X509, chain: Option<&StackRef<X509>>, includes_leaf: bool) -> Vec<X509> {
