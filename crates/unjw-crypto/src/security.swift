@@ -53,3 +53,52 @@ public func unjwSecSignature(
     return SecKeyVerifySignature(object, algorithm, hash,
         Data(bytes: sig, count: sigLen) as CFData, nil) ? 1 : 0
 }
+
+private func ecKey(_ input: UnsafeRawPointer, _ length: Int, _ isPrivate: Bool) -> SecKey? {
+    let attr = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+                kSecAttrKeyClass: isPrivate ? kSecAttrKeyClassPrivate : kSecAttrKeyClassPublic]
+    return SecKeyCreateWithData(Data(bytes: input, count: length) as CFData, attr as CFDictionary, nil)
+}
+
+@_cdecl("unjw_ec_generate")
+public func unjwEcGenerate(_ bits: Int32, _ output: UnsafeMutablePointer<UInt8>, _ size: Int) -> Int32 {
+    let attr = [kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+                kSecAttrKeySizeInBits: bits] as [CFString: Any]
+    guard let key = SecKeyCreateRandomKey(attr as CFDictionary, nil),
+          let value = SecKeyCopyExternalRepresentation(key, nil) as Data?,
+          value.count == size else { return -1 }
+    value.copyBytes(to: output, count: size)
+    return 0
+}
+
+@_cdecl("unjw_ec_derive")
+public func unjwEcDerive(
+    _ privateBytes: UnsafeRawPointer, _ privateSize: Int, _ peer: UnsafeRawPointer,
+    _ peerSize: Int, _ output: UnsafeMutablePointer<UInt8>, _ size: Int
+) -> Int32 {
+    guard let key = ecKey(privateBytes, privateSize, true),
+          let other = ecKey(peer, peerSize, false),
+          let secret = SecKeyCopyKeyExchangeResult(key, .ecdhKeyExchangeStandard, other,
+                                                   [:] as CFDictionary, nil) as Data?,
+          secret.count == size else { return -1 }
+    secret.copyBytes(to: output, count: size)
+    return 0
+}
+
+@_cdecl("unjw_ec_signature")
+public func unjwEcSignature(
+    _ sign: Int32, _ key: UnsafeRawPointer, _ keyLen: Int,
+    _ digest: UnsafeRawPointer, _ len: Int,
+    _ sig: UnsafeMutablePointer<UInt8>, _ cap: Int
+) -> Int32 {
+    guard let object = ecKey(key, keyLen, sign == 1) else { return -1 }
+    let hash = Data(bytes: digest, count: len) as CFData
+    if sign == 1 {
+        guard let result = SecKeyCreateSignature(object, .ecdsaSignatureDigestX962, hash, nil) as Data?,
+              result.count <= cap else { return -1 }
+        result.copyBytes(to: sig, count: result.count)
+        return Int32(result.count)
+    }
+    return SecKeyVerifySignature(object, .ecdsaSignatureDigestX962, hash,
+        Data(bytes: sig, count: cap) as CFData, nil) ? 1 : 0
+}

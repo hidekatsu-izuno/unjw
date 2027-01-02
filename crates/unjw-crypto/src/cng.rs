@@ -178,3 +178,13 @@ impl Mac {
         jca::OK
     }
 }
+
+pub(super) struct Key(pub(super) BCRYPT_KEY_HANDLE);
+impl Drop for Key {
+    fn drop(&mut self) {
+        // SAFETY: only generated or imported owned key handles are wrapped.
+        unsafe {
+            BCryptDestroyKey(self.0);
+        }
+    }
+}

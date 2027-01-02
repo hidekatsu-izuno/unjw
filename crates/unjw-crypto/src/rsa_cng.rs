@@ -4,15 +4,7 @@ use std::ptr::null_mut;
 use windows_sys::Win32::{Foundation::STATUS_INVALID_SIGNATURE, Security::Cryptography::*};
 use zeroize::Zeroizing;
 
-struct Key(BCRYPT_KEY_HANDLE);
-impl Drop for Key {
-    fn drop(&mut self) {
-        // SAFETY: only generated or imported owned key handles are wrapped.
-        unsafe {
-            BCryptDestroyKey(self.0);
-        }
-    }
-}
+use crate::cng::Key;
 fn integer(out: &mut Vec<u8>, value: &[u8]) -> Option<()> {
     let value = &value[value.iter().position(|&v| v != 0)?..];
     if value[0] & 128 == 0 {
