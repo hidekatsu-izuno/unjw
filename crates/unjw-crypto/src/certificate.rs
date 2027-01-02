@@ -1,0 +1,176 @@
+//! Borrowed public X.509 fields for JAR signer metadata. OS verification
+//! binds each signer to the exact certificate before the archive is exposed.
+use crate::read_element as field;
+
+pub(crate) fn encoded<'a>(input: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
+    let start = *input;
+    field(input, tag)?;
+    Some(&start[..start.len() - input.len()])
+}
+
+fn bits(mut input: &[u8]) -> Option<u32> {
+    if input.first()? & 0x80 != 0 {
+        return None;
+    }
+    if input.first() == Some(&0) {
+        input = &input[1..];
+    }
+    let first = *input.first()?;
+    if first == 0 {
+        return None;
+    }
+    u32::try_from(input.len())
+        .ok()?
+        .checked_mul(8)?
+        .checked_sub(first.leading_zeros())
+}
+
+const RSA: &[u8] = b"\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01";
+pub const PSS: &[u8] = b"\x2a\x86\x48\x86\xf7\x0d\x01\x01\x0a";
+const EC: &[u8] = b"\x2a\x86\x48\xce\x3d\x02\x01";
+
+pub struct Certificate<'a> {
+    pub der: &'a [u8],
+    pub issuer: &'a [u8],
+    pub subject: &'a [u8],
+    pub serial: &'a [u8],
+    spki: &'a [u8],
+    tbs: &'a [u8],
+    signature_algorithm: &'a [u8],
+    signature: &'a [u8],
+}
+
+#[derive(Clone, Copy)]
+pub enum PublicKey<'a> {
+    Rsa(&'a [u8], u32, bool),
+    Ec(&'a [u8], u32),
+    Dsa(u32),
+    Ed25519,
+    Ed448,
+}
+
+impl<'a> Certificate<'a> {
+    pub fn parse(der: &'a [u8]) -> Option<Self> {
+        let mut tail = der;
+        let mut body = field(&mut tail, 0x30)?;
+        if !tail.is_empty() {
+            return None;
+        }
+        let tbs = encoded(&mut body, 0x30)?;
+        let mut attrs = field(&mut &tbs[..], 0x30)?;
+        if attrs.first() == Some(&0xa0) {
+            field(&mut attrs, 0xa0)?;
+        }
+        let serial = field(&mut attrs, 2)?;
+        let signature_algorithm = field(&mut attrs, 0x30)?;
+        let issuer = field(&mut attrs, 0x30)?;
+        field(&mut attrs, 0x30)?;
+        let subject = field(&mut attrs, 0x30)?;
+        let spki = field(&mut attrs, 0x30)?;
+        if field(&mut body, 0x30)? != signature_algorithm {
+            return None;
+        }
+        let signature = field(&mut body, 3)?.strip_prefix(&[0])?;
+        if !body.is_empty() {
+            return None;
+        }
+        Some(Self {
+            der,
+            issuer,
+            subject,
+            serial,
+            spki,
+            tbs,
+            signature_algorithm,
+            signature,
+        })
+    }
+
+    pub fn key(&self) -> Option<PublicKey<'a>> {
+        let mut spki = self.spki;
+        let mut alg = field(&mut spki, 0x30)?;
+        let oid = field(&mut alg, 6)?;
+        let key = field(&mut spki, 3)?.strip_prefix(&[0])?;
+        if !spki.is_empty() {
+            return None;
+        }
+        match oid {
+            RSA | PSS => {
+                let mut sequence = field(&mut &key[..], 0x30)?;
+                let size = bits(field(&mut sequence, 2)?)?;
+                Some(PublicKey::Rsa(key, size, oid == PSS))
+            }
+            EC => {
+                let size: u32 = match field(&mut alg, 6)? {
+                    b"\x2a\x86\x48\xce\x3d\x03\x01\x07" => 256,
+                    b"\x2b\x81\x04\x00\x22" => 384,
+                    b"\x2b\x81\x04\x00\x23" => 521,
+                    _ => return None,
+                };
+                (alg.is_empty()
+                    && key.first() == Some(&4)
+                    && key.len() == 1 + 2 * size.div_ceil(8) as usize)
+                    .then_some(PublicKey::Ec(key, size))
+            }
+            b"\x2a\x86\x48\xce\x38\x04\x01" => {
+                let mut params = field(&mut alg, 0x30)?;
+                Some(PublicKey::Dsa(bits(field(&mut params, 2)?)?))
+            }
+            b"\x2b\x65\x70" if key.len() == 32 => Some(PublicKey::Ed25519),
+            b"\x2b\x65\x71" if key.len() == 57 => Some(PublicKey::Ed448),
+            _ => None,
+        }
+    }
+
+    pub fn issued_by(&self, issuer: &Self) -> bool {
+        self.issuer == issuer.subject && self.verify(issuer) == Some(true)
+    }
+
+    fn verify(&self, issuer: &Self) -> Option<bool> {
+        let mut alg = self.signature_algorithm;
+        let oid = field(&mut alg, 6)?;
+        let key = issuer.key()?;
+        match key {
+            PublicKey::Rsa(public, _, false) => {
+                let (name, salt) = if oid == PSS {
+                    let (hash, mask, salt) = crate::pss(alg)?;
+                    if hash != mask {
+                        return None;
+                    }
+                    (hash, Some(u32::try_from(salt).ok()?))
+                } else {
+                    let id = oid.strip_prefix(b"\x2a\x86\x48\x86\xf7\x0d\x01\x01")?;
+                    if !alg.is_empty() && alg != [5, 0] {
+                        return None;
+                    }
+                    (
+                        match id {
+                            [5] => "SHA1",
+                            [11] => "SHA256",
+                            [12] => "SHA384",
+                            [13] => "SHA512",
+                            [14] => "SHA224",
+                            _ => return None,
+                        },
+                        None,
+                    )
+                };
+                let digest = crate::hash(name, &[self.tbs]).ok()?;
+                crate::rsa::Scheme::new(name, salt)?.verify(public, &digest, self.signature)
+            }
+            PublicKey::Ec(public, _) if alg.is_empty() => {
+                let name = match oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04")? {
+                    [1] => "SHA1",
+                    [3, 1] => "SHA224",
+                    [3, 2] => "SHA256",
+                    [3, 3] => "SHA384",
+                    [3, 4] => "SHA512",
+                    _ => return None,
+                };
+                let digest = crate::hash(name, &[self.tbs]).ok()?;
+                crate::ec::verify(public, &digest, self.signature)
+            }
+            _ => None,
+        }
+    }
+}

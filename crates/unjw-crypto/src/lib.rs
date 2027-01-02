@@ -1,15 +1,17 @@
 //! Provider-backed digests, MAC state, entropy and DER operations.
 #[cfg(any(windows, target_os = "macos"))]
 pub mod aes;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod certificate;
 pub mod cipher;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod cms;
 pub mod der;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod ec;
 pub mod entropy;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod identity;
-#[cfg(any(windows, target_os = "macos"))]
-pub mod cms;
 pub mod pbkdf2;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod rsa;

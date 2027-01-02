@@ -140,3 +140,114 @@ fn platform(block: &[u8], data: &[u8], signers: &[Vec<u8>], attached: bool) -> O
     };
     (ok == 1).then_some(())
 }
+
+use crate::certificate::{Certificate, PSS, encoded};
+use crate::read_element as field;
+
+pub struct Signer<'a> {
+    pub leaf: usize,
+    pub sha2_or_sha3: Option<u8>,
+    pub pss: bool,
+    pub timestamp: Option<(&'a [u8], &'a [u8])>,
+}
+
+pub struct Metadata<'a> {
+    pub certs: Vec<Certificate<'a>>,
+    pub signers: Vec<Signer<'a>>,
+}
+
+fn timestamp<'a>(signature: &'a [u8], mut attributes: &'a [u8]) -> Option<(&'a [u8], &'a [u8])> {
+    let mut found = None;
+    while !attributes.is_empty() {
+        let mut attr = field(&mut attributes, 0x30)?;
+        if field(&mut attr, 6)? != b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x10\x02\x0e" {
+            continue;
+        }
+        if found.is_some() || signature.is_empty() {
+            return None;
+        }
+        let mut values = field(&mut attr, 0x31)?;
+        let token = encoded(&mut values, 0x30)?;
+        if !attr.is_empty() || !values.is_empty() {
+            return None;
+        }
+        found = Some((signature, token));
+    }
+    found
+}
+
+impl<'a> Metadata<'a> {
+    /// Only extract public metadata here. Call verify before using the result.
+    pub fn parse(mut block: &'a [u8]) -> Option<Self> {
+        let mut outer = field(&mut block, 0x30)?;
+        if !block.is_empty() || field(&mut outer, 6)? != b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02" {
+            return None;
+        }
+        let mut value = field(&mut outer, 0xa0)?;
+        let mut signed = field(&mut value, 0x30)?;
+        if !value.is_empty() || !outer.is_empty() {
+            return None;
+        }
+        field(&mut signed, 2)?;
+        field(&mut signed, 0x31)?;
+        field(&mut signed, 0x30)?;
+        let mut set = field(&mut signed, 0xa0)?;
+        let mut certs = Vec::new();
+        let mut index = std::collections::BTreeMap::new();
+        while !set.is_empty() {
+            let cert = Certificate::parse(encoded(&mut set, 0x30)?)?;
+            if index
+                .insert((cert.issuer, cert.serial), certs.len())
+                .is_some()
+            {
+                return None;
+            }
+            certs.push(cert);
+        }
+        if signed.first() == Some(&0xa1) {
+            field(&mut signed, 0xa1)?;
+        }
+        let mut infos = field(&mut signed, 0x31)?;
+        if !signed.is_empty() || infos.is_empty() {
+            return None;
+        }
+        let mut signers = Vec::new();
+        while !infos.is_empty() {
+            let mut info = field(&mut infos, 0x30)?;
+            field(&mut info, 2)?;
+            let mut sid = field(&mut info, 0x30)?;
+            let issuer = field(&mut sid, 0x30)?;
+            let serial = field(&mut sid, 2)?;
+            if !sid.is_empty() {
+                return None;
+            }
+            let leaf = *index.get(&(issuer, serial))?;
+            let mut digest = field(&mut info, 0x30)?;
+            let sha2_or_sha3 = match field(&mut digest, 6)? {
+                [96, 134, 72, 1, 101, 3, 4, 2, id @ (1..=4 | 7..=10)] => Some(*id),
+                _ => None,
+            };
+            if info.first() == Some(&0xa0) {
+                field(&mut info, 0xa0)?;
+            }
+            let mut alg = field(&mut info, 0x30)?;
+            let pss = field(&mut alg, 6)? == PSS;
+            let signature = field(&mut info, 4)?;
+            let timestamp = if !info.is_empty() {
+                timestamp(signature, field(&mut info, 0xa1)?)
+            } else {
+                None
+            };
+            if !info.is_empty() {
+                return None;
+            }
+            signers.push(Signer {
+                leaf,
+                sha2_or_sha3,
+                pss,
+                timestamp,
+            });
+        }
+        Some(Self { certs, signers })
+    }
+}

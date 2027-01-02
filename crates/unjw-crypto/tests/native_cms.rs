@@ -10,6 +10,13 @@ fn signed_jar_metadata() {
         let file = |suffix: &str| read(&format!("{mode}/META-INF/TEST.{suffix}"));
         let mut data = file("SF");
         let block = file("RSA");
+        let metadata = unjw_crypto::cms::Metadata::parse(&block).unwrap();
+        assert_eq!(metadata.signers.len(), 1);
+        let signer = &metadata.signers[0];
+        assert_eq!(signer.sha2_or_sha3, Some(1));
+        let leaf = &metadata.certs[signer.leaf];
+        assert_eq!(leaf.der, cert);
+        assert!(leaf.issued_by(leaf));
         let expected = std::slice::from_ref(&cert);
         assert!(verify(&block, &data, expected), "{mode}");
         assert!(!verify(&block, &data, &[vec![0]]));
