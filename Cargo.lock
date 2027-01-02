@@ -2772,6 +2772,7 @@ dependencies = [
 name = "unjw-crypto"
 version = "0.1.0"
 dependencies = [
+ "constant_time_eq",
  "foreign-types",
  "openssl",
  "openssl-sys",
