@@ -148,14 +148,13 @@ impl<'a> Certificate<'a> {
         let mut extensions = field(&mut wrapper, 0x30)?;
         let mut found = false;
         while !extensions.is_empty() {
-            let mut ext = field(&mut extensions, 0x30)?;
-            if field(&mut ext, 6)? != b"\x55\x1d\x25" {
+            let ext = crate::der::Extension::next(&mut extensions)?;
+            if ext.oid != b"\x55\x1d\x25" {
                 continue;
             }
             if found
-                || field(&mut ext, 1)? != [255]
-                || field(&mut ext, 4)? != b"\x30\x0a\x06\x08\x2b\x06\x01\x05\x05\x07\x03\x08"
-                || !ext.is_empty()
+                || !ext.critical
+                || ext.value != b"\x30\x0a\x06\x08\x2b\x06\x01\x05\x05\x07\x03\x08"
             {
                 return None;
             }

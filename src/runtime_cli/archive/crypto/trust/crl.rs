@@ -32,18 +32,11 @@ fn extensions(der: &[u8], entry: bool) -> Option<&[u8]> {
 }
 
 fn extension<'a>(der: &'a [u8], entry: bool, oid: &str) -> Option<&'a [u8]> {
-    let mut list = extensions(der, entry)?;
-    while !list.is_empty() {
-        let (_, mut ext) = next_element(&mut list)?;
-        let (_, id) = next_element(&mut ext)?;
-        if cert_algorithm::oid_string(id).ok()? == oid {
-            if ext.first() == Some(&1) {
-                next_element(&mut ext)?;
-            }
-            return Some(ext);
-        }
+    let id = super::pkcs12_attribute::oid_bytes(oid)?;
+    if cert_algorithm::oid_string(&id).ok()? != oid {
+        return None;
     }
-    None
+    Some(unjw_crypto::der::Extension::find(extensions(der, entry)?, &id)?.encoded)
 }
 
 fn number(mut data: &[u8]) -> Option<BigNum> {
@@ -172,7 +165,10 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
             let serial = object::<X509Revoked, _>(&caller, &h)?
                 .serial_number()
                 .to_bn()?;
-            ExternRef::new(&mut caller, crate::runtime_cli::archive::crypto::java_integer(&serial))
+            ExternRef::new(
+                &mut caller,
+                crate::runtime_cli::archive::crypto::java_integer(&serial),
+            )
         },
     )?;
     l.func_wrap(
@@ -182,7 +178,12 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
             let len = bytes.len(&caller)? as i32;
             let der = read_bytes(&mut caller, &bytes, 0, len)?;
             number(&der)
-                .map(|v| ExternRef::new(&mut caller, crate::runtime_cli::archive::crypto::java_integer(&v)))
+                .map(|v| {
+                    ExternRef::new(
+                        &mut caller,
+                        crate::runtime_cli::archive::crypto::java_integer(&v),
+                    )
+                })
                 .transpose()
         },
     )?;
@@ -224,12 +225,10 @@ pub(super) fn oids<T: 'static>(
     };
     let mut out = Vec::new();
     while !list.is_empty() {
-        let (_, mut ext) =
-            next_element(&mut list).ok_or_else(|| format_err!("invalid CRL extension"))?;
-        let (_, id) = next_element(&mut ext).ok_or_else(|| format_err!("invalid CRL OID"))?;
-        let critical = ext.first() == Some(&1);
-        if critical == (mode % 10 != 0) {
-            let id = cert_algorithm::oid_string(id)?;
+        let ext = unjw_crypto::der::Extension::next(&mut list)
+            .ok_or_else(|| format_err!("invalid CRL extension"))?;
+        if ext.critical == (mode % 10 != 0) {
+            let id = cert_algorithm::oid_string(ext.oid)?;
             if mode % 10 == 3
                 && matches!(
                     id.as_str(),

@@ -4,12 +4,10 @@ mod selector_names;
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
-use foreign_types::{ForeignType, ForeignTypeRef};
-use openssl::{
-    asn1::Asn1Object,
-    x509::{X509, X509Ref},
-};
+use foreign_types::ForeignTypeRef;
+use openssl::x509::{X509, X509Ref};
 use openssl_sys as ffi;
+use unjw_crypto::der::{Extension, certificate_extensions};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
 use crate::runtime_cli::{
@@ -52,10 +50,16 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          template: GuestArray| {
             let Some(oid) = oid else { return Ok(None) };
             let oid = string(&mut caller, &oid)?;
-            let value = extension_value(object::<X509, _>(&caller, &certificate)?, &oid)
-                .map(|value| der(0x04, value));
-            value
-                .map(|value| bytes_array(&mut caller, &template, &value))
+            if !oid.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+                return Ok(None);
+            }
+            let Some(oid) = super::super::pkcs12_attribute::oid_bytes(&oid) else {
+                return Ok(None);
+            };
+            let der = object::<X509, _>(&caller, &certificate)?.to_der()?;
+            certificate_extensions(&der)
+                .and_then(|list| Extension::find(list, &oid))
+                .map(|ext| bytes_array(&mut caller, &template, ext.encoded))
                 .transpose()
         },
     )?;
@@ -235,19 +239,6 @@ fn array<T>(
         Value::Text(value) => Ok((1, char_array(caller, chars, value.encode_utf16())?)),
         Value::Der(value) => Ok((0, bytes_array(caller, bytes, &value)?)),
     }
-}
-
-fn extension_value<'a>(certificate: &'a X509Ref, oid: &str) -> Option<&'a [u8]> {
-    if !oid
-        .bytes()
-        .all(|byte| byte.is_ascii_digit() || byte == b'.')
-    {
-        return None;
-    }
-    let oid = Asn1Object::from_str(oid).ok()?;
-    // SAFETY: both pointers are borrowed from live OpenSSL references.
-    let index = unsafe { ffi::X509_get_ext_by_OBJ(certificate.as_ptr(), oid.as_ptr(), -1) };
-    usage::extension_at(certificate, index)
 }
 
 fn names_from_extension(value: &[u8], release: i32) -> std::result::Result<Vec<Name>, String> {
@@ -443,32 +434,16 @@ fn ip(value: &[u8]) -> Option<String> {
 }
 
 fn extension_oids(cert: &X509Ref, mode: i32) -> Option<Vec<String>> {
-    let mut result = Vec::new();
+    let der = cert.to_der().ok()?;
+    let mut list = certificate_extensions(&der)?;
     if mode == 2 {
-        return eku(extension_value(cert, "2.5.29.37")?);
-    } else {
-        // SAFETY: the X509 owns its extension list and OIDs throughout this loop.
-        unsafe {
-            let count = ffi::X509_get_ext_count(cert.as_ptr());
-            if count <= 0 {
-                return None;
-            }
-            for i in 0..count {
-                let ext = ffi::X509_get_ext(cert.as_ptr(), i);
-                if ext.is_null() {
-                    return None;
-                }
-                if ffi::X509_EXTENSION_get_critical(ext) != mode {
-                    continue;
-                }
-                let obj = ffi::X509_EXTENSION_get_object(ext);
-                if obj.is_null() {
-                    return None;
-                }
-                result.push(
-                    principal::numeric_oid(openssl::asn1::Asn1ObjectRef::from_ptr(obj)).ok()?,
-                );
-            }
+        return eku(Extension::find(list, b"\x55\x1d\x25")?.value);
+    }
+    let mut result = Vec::new();
+    while !list.is_empty() {
+        let ext = Extension::next(&mut list)?;
+        if i32::from(ext.critical) == mode {
+            result.push(oid(ext.oid)?);
         }
     }
     Some(result)

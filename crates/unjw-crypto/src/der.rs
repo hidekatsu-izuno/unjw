@@ -86,3 +86,86 @@ fn der_length_boundaries() {
         assert_eq!(tail, &[0x05, 0]);
     }
 }
+
+/// Borrow an X.509 extension and retain the outer OCTET STRING for Java's
+/// getExtensionValue. Certificates, CRLs and revoked entries share this shape.
+pub struct Extension<'a> {
+    pub oid: &'a [u8],
+    pub critical: bool,
+    pub encoded: &'a [u8],
+    pub value: &'a [u8],
+}
+
+impl<'a> Extension<'a> {
+    pub fn next(rest: &mut &'a [u8]) -> Option<Self> {
+        let mut body = canonical_field(rest, 0x30)?;
+        let oid = canonical_field(&mut body, 6)?;
+        if oid.last()? & 128 != 0
+            || oid.first() == Some(&128)
+            || oid.windows(2).any(|w| w[0] < 128 && w[1] == 128)
+        {
+            return None;
+        }
+        let critical = if body.first() == Some(&1) {
+            match canonical_field(&mut body, 1)? {
+                [0] => false,
+                [255] => true,
+                _ => return None,
+            }
+        } else {
+            false
+        };
+        let encoded = body;
+        let value = canonical_field(&mut body, 4)?;
+        body.is_empty().then_some(Self {
+            oid,
+            critical,
+            encoded,
+            value,
+        })
+    }
+
+    pub fn find(mut rest: &'a [u8], oid: &[u8]) -> Option<Self> {
+        while !rest.is_empty() {
+            let entry = Self::next(&mut rest)?;
+            if entry.oid == oid {
+                return Some(entry);
+            }
+        }
+        None
+    }
+}
+
+pub fn certificate_extensions(mut der: &[u8]) -> Option<&[u8]> {
+    let mut body = canonical_field(&mut der, 0x30)?;
+    let mut tbs = canonical_field(&mut body, 0x30)?;
+    if tbs.first() == Some(&0xa0) {
+        canonical_field(&mut tbs, 0xa0)?;
+    }
+    for tag in [2, 0x30, 0x30, 0x30, 0x30, 0x30] {
+        canonical_field(&mut tbs, tag)?;
+    }
+    for tag in [0x81, 0x82] {
+        if tbs.first() == Some(&tag) {
+            canonical_field(&mut tbs, tag)?;
+        }
+    }
+    let mut wrapper = canonical_field(&mut tbs, 0xa3)?;
+    let list = canonical_field(&mut wrapper, 0x30)?;
+    (der.is_empty() && tbs.is_empty() && wrapper.is_empty() && !list.is_empty()).then_some(list)
+}
+
+#[test]
+fn extension_criticality_and_value() {
+    for (flag, expected) in [(0, false), (255, true)] {
+        let blob = [0x30, 9, 6, 1, 42, 1, 1, flag, 4, 1, 123];
+        let ext = Extension::find(&blob, &[42]).unwrap();
+        assert_eq!(ext.critical, expected);
+        assert_eq!(ext.value, [123]);
+        assert_eq!(ext.encoded, [4, 1, 123]);
+        for n in 0..blob.len() {
+            assert!(Extension::find(&blob[..n], &[42]).is_none());
+        }
+    }
+    assert!(Extension::find(&[0x30, 9, 6, 1, 42, 1, 1, 1, 4, 1, 123], &[42]).is_none());
+}
