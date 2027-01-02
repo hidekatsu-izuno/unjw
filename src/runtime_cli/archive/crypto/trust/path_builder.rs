@@ -1,4 +1,4 @@
-//! Candidate certification paths discovered through OpenSSL.
+//! Candidate certification paths discovered through the platform trust engine.
 
 use crate::runtime_cli::MutexExt;
 use openssl::{
@@ -118,7 +118,7 @@ fn find<T>(
     ArrayRef::new_fixed(caller, &array, &values).map(Some)
 }
 
-// One cursor per JSSE validation. Keep OpenSSL's preferred path first,
+// One cursor per JSSE validation. Keep the platform's preferred path first,
 // then walk issuer alternatives lazily if the Java policy rejects it.
 #[derive(Default)]
 struct Search {
@@ -195,6 +195,24 @@ impl Search {
     }
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn build(
+    target: &X509,
+    candidates: &[X509],
+    anchors: &[X509],
+    depth: i32,
+    time: i64,
+) -> Result<Option<Vec<i32>>> {
+    if anchors.is_empty() { return Ok(None); }
+    let input = std::iter::once(target).chain(candidates)
+        .map(|cert| cert.to_der()).collect::<std::result::Result<Vec<_>,_>>()?;
+    let roots = anchors.iter().map(|cert| cert.to_der())
+        .collect::<std::result::Result<Vec<_>,_>>()?;
+    let when = (time != i64::MIN).then(|| time.div_euclid(1000));
+    Ok(super::tls::platform::build_path(&input, &roots, depth, when))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn build(
     target: &X509,
     candidates: &[X509],
@@ -242,6 +260,7 @@ fn build(
     path_indices(&path, target, candidates, anchors)
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn path_indices(
     path: &[X509],
     target: &X509,

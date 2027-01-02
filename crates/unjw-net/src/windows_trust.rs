@@ -86,7 +86,7 @@ pub fn evaluate_at(
     client: bool,
     timestamp: Option<i64>,
 ) -> Option<Vec<Vec<u8>>> {
-    evaluate_with(input, client, timestamp, None)
+    evaluate_with(input, client, timestamp, None, false)
 }
 
 struct Engine(HCERTCHAINENGINE);
@@ -123,6 +123,25 @@ fn memory_store(rest: &[Vec<u8>]) -> Option<Store> {
 }
 
 pub(crate) fn verify_client(input: &[Vec<u8>], roots: &[Vec<u8>]) -> Option<Vec<Vec<u8>>> {
+    let mut chain = exclusive_path(input, roots, None, false)?;
+    if chain.len() > 1 {
+        chain.pop();
+    }
+    chain.retain(|cert| input.contains(cert));
+    Some(chain)
+}
+
+/// Build an offline path with no TLS or timestamp EKU restriction.
+pub fn build_path(input: &[Vec<u8>], roots: &[Vec<u8>], when: Option<i64>) -> Option<Vec<Vec<u8>>> {
+    exclusive_path(input, roots, when, true)
+}
+
+fn exclusive_path(
+    input: &[Vec<u8>],
+    roots: &[Vec<u8>],
+    when: Option<i64>,
+    generic: bool,
+) -> Option<Vec<Vec<u8>>> {
     if roots.is_empty() {
         return None;
     }
@@ -131,6 +150,11 @@ pub(crate) fn verify_client(input: &[Vec<u8>], roots: &[Vec<u8>]) -> Option<Vec<
     let options = CERT_CHAIN_ENGINE_CONFIG {
         cbSize: size_of::<CERT_CHAIN_ENGINE_CONFIG>() as u32,
         hExclusiveRoot: anchors.0,
+        dwExclusiveFlags: if generic {
+            CERT_CHAIN_EXCLUSIVE_ENABLE_CA_FLAG
+        } else {
+            0
+        },
         ..Default::default()
     };
     // SAFETY: the exclusive store outlives both the query and the engine.
@@ -138,14 +162,10 @@ pub(crate) fn verify_client(input: &[Vec<u8>], roots: &[Vec<u8>]) -> Option<Vec<
         return None;
     }
     let engine = Engine(handle);
-    let mut chain = evaluate_with(input, true, None, Some(&engine))?;
+    let chain = evaluate_with(input, !generic, when, Some(&engine), generic)?;
     if chain.first()? != input.first()? || !roots.contains(chain.last()?) {
         return None;
     }
-    if chain.len() > 1 {
-        chain.pop();
-    }
-    chain.retain(|cert| input.contains(cert));
     Some(chain)
 }
 
@@ -154,6 +174,7 @@ fn evaluate_with(
     client: bool,
     timestamp: Option<i64>,
     engine: Option<&Engine>,
+    generic: bool,
 ) -> Option<Vec<Vec<u8>>> {
     let (first, rest) = input.split_first()?;
     let store = memory_store(rest)?;
@@ -179,12 +200,16 @@ fn evaluate_with(
         .cast_mut();
         let params = CERT_CHAIN_PARA {
             cbSize: size_of::<CERT_CHAIN_PARA>() as u32,
-            RequestedUsage: CERT_USAGE_MATCH {
-                dwType: USAGE_MATCH_TYPE_AND,
-                Usage: CTL_USAGE {
-                    cUsageIdentifier: 1,
-                    rgpszUsageIdentifier: &mut usage,
-                },
+            RequestedUsage: if generic {
+                Default::default()
+            } else {
+                CERT_USAGE_MATCH {
+                    dwType: USAGE_MATCH_TYPE_AND,
+                    Usage: CTL_USAGE {
+                        cUsageIdentifier: 1,
+                        rgpszUsageIdentifier: &mut usage,
+                    },
+                }
             },
             ..Default::default()
         };
@@ -234,7 +259,7 @@ fn evaluate_with(
         };
         let policy = CERT_CHAIN_POLICY_PARA {
             cbSize: size_of::<CERT_CHAIN_POLICY_PARA>() as u32,
-            pvExtraPolicyPara: if timestamp.is_some() {
+            pvExtraPolicyPara: if generic || timestamp.is_some() {
                 ptr::null_mut()
             } else {
                 ptr::from_mut(&mut ssl).cast()
@@ -246,7 +271,7 @@ fn evaluate_with(
             ..Default::default()
         };
         if CertVerifyCertificateChainPolicy(
-            if timestamp.is_some() {
+            if generic || timestamp.is_some() {
                 CERT_CHAIN_POLICY_BASE
             } else {
                 CERT_CHAIN_POLICY_SSL

@@ -109,6 +109,32 @@ fn verify_path(
     }
 }
 
+/// PKIX path discovery for an explicit Java CertStore. Disallow network
+/// fetching and any OS-cached intermediates absent from the Java inputs.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn build_path(
+    input: &[Vec<u8>], anchors: &[Vec<u8>], depth: i32, when: Option<i64>,
+) -> Option<Vec<i32>> {
+    let (target, candidates) = input.split_first()?;
+    if anchors.is_empty() { return None; }
+    let chain = os::build_path(input, anchors, when)?;
+    let (root, path) = chain.split_last()?;
+    if chain.first()? != target || (depth >= 0 && path.len().saturating_sub(1) > depth as usize) {
+        return None;
+    }
+    let position = |list: &[Vec<u8>], cert: &[u8]| {
+        i32::try_from(list.iter().position(|item| item == cert)?).ok()
+    };
+    let mut indices = vec![position(anchors,root)?];
+    if !path.is_empty() {
+        indices.push(-1);
+        for cert in &path[1..] {
+            indices.push(position(candidates,cert)?);
+        }
+    }
+    Some(indices)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +164,16 @@ mod tests {
             .unwrap();
         cert.sign(&key, MessageDigest::sha256()).unwrap();
         cert.build()
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn explicit_path_uses_only_supplied_anchors() {
+        let target = leaf().to_der().unwrap();
+        let input = [target.clone()];
+        assert_eq!(build_path(&input,&[],0,None),None);
+        assert_eq!(build_path(&input,&[leaf().to_der().unwrap()],0,None),None);
+        assert_eq!(build_path(&input,&[target],0,None),Some(vec![0]));
     }
 
     #[cfg(any(windows, target_os = "macos"))]

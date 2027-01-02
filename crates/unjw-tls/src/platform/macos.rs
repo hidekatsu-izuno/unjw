@@ -19,6 +19,8 @@ unsafe extern "C" {
     fn SecCertificateCreateWithData(allocator: Ref, data: Ref) -> Ref;
     fn SecCertificateCopyData(cert: Ref) -> Ref;
     fn SecPolicyCreateBasicX509() -> Ref;
+    fn SecTrustSetAnchorCertificates(trust: Ref, anchors: Ref) -> i32;
+    fn SecTrustSetAnchorCertificatesOnly(trust: Ref, only: u8) -> i32;
     fn SecTrustSetVerifyDate(trust: Ref, date: Ref) -> i32;
     fn SecPolicyCreateSSL(server: u8, hostname: Ref) -> Ref;
     fn SecTrustCreateWithCertificates(certs: Ref, policy: Ref, trust: *mut Ref) -> i32;
@@ -88,6 +90,26 @@ pub(super) fn evaluate_at(
     client: bool,
     timestamp: Option<i64>,
 ) -> Option<Vec<Vec<u8>>> {
+    evaluate_with(input, client, timestamp, None)
+}
+
+pub(super) fn build_path(
+    input: &[Vec<u8>],
+    roots: &[Vec<u8>],
+    when: Option<i64>,
+) -> Option<Vec<Vec<u8>>> {
+    if roots.is_empty() {
+        return None;
+    }
+    evaluate_with(input, false, when, Some(roots))
+}
+
+fn evaluate_with(
+    input: &[Vec<u8>],
+    client: bool,
+    timestamp: Option<i64>,
+    roots: Option<&[Vec<u8>]>,
+) -> Option<Vec<Vec<u8>>> {
     if input.is_empty() {
         return None;
     }
@@ -95,7 +117,7 @@ pub(super) fn evaluate_at(
     // borrowing array and trust object. Only in-range indices are read.
     unsafe {
         let mut certificates = Vec::with_capacity(input.len());
-        for bytes in input {
+        for bytes in input.iter().chain(roots.unwrap_or_default()) {
             let data = Owned::new(CFDataCreate(
                 ptr::null(),
                 bytes.as_ptr(),
@@ -111,11 +133,21 @@ pub(super) fn evaluate_at(
         let array = Owned::new(CFArrayCreate(
             ptr::null(),
             refs.as_ptr(),
-            refs.len().try_into().ok()?,
+            input.len().try_into().ok()?,
             ptr::null(),
         ))?;
+        let anchors = if let Some(roots) = roots {
+            Some(Owned::new(CFArrayCreate(
+                ptr::null(),
+                refs[input.len()..].as_ptr(),
+                roots.len().try_into().ok()?,
+                ptr::null(),
+            ))?)
+        } else {
+            None
+        };
         // Endpoint identification remains subject to JSSE's SSLParameters.
-        let policy = Owned::new(if timestamp.is_some() {
+        let policy = Owned::new(if timestamp.is_some() || anchors.is_some() {
             SecPolicyCreateBasicX509()
         } else {
             SecPolicyCreateSSL(u8::from(!client), ptr::null())
@@ -125,6 +157,12 @@ pub(super) fn evaluate_at(
             return None;
         }
         let trust = Owned::new(trust)?;
+        if let Some(anchors) = &anchors
+            && (SecTrustSetAnchorCertificates(trust.0, anchors.0) != 0
+                || SecTrustSetAnchorCertificatesOnly(trust.0, 1) != 0)
+        {
+            return None;
+        }
         if let Some(seconds) = timestamp {
             let date = Owned::new(CFDateCreate(ptr::null(), seconds as f64 - 978307200.0))?;
             if SecTrustSetVerifyDate(trust.0, date.0) != 0 {
