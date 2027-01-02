@@ -16,6 +16,7 @@ fn xcrun(args: &[&str]) -> String {
 fn main() {
     println!("cargo:rerun-if-changed=src/gcm.swift");
     println!("cargo:rerun-if-changed=src/security.swift");
+    println!("cargo:rerun-if-changed=src/curve25519.swift");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
@@ -42,6 +43,7 @@ fn main() {
             "UnjwGCM",
             "src/gcm.swift",
             "src/security.swift",
+            "src/curve25519.swift",
             "-o",
         ])
         .arg(out.join("libunjw_gcm.a"))

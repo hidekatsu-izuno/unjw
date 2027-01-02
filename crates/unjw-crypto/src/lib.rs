@@ -4,6 +4,8 @@ pub mod aes;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod certificate;
 pub mod cipher;
+#[cfg(target_os = "macos")]
+pub mod curve25519;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod cms;
 pub mod der;
