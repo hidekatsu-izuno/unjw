@@ -1,5 +1,6 @@
 //! TLS over caller-owned records on macOS. The default HTTP transport
 //! uses Network.framework. Secure Transport never opens its own TCP socket.
+use security_framework::cipher_suite::CipherSuite;
 use security_framework::secure_transport::{
     ClientBuilder, ClientHandshakeError, MidHandshakeClientBuilder, SslProtocol, SslStream,
 };
@@ -37,11 +38,38 @@ enum State {
     Open(SslStream<Records>),
     Failed,
 }
+const SUITES: &[(&str, CipherSuite)] = &[
+    (
+        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+        CipherSuite::TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+    ),
+    (
+        "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+        CipherSuite::TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+    ),
+    (
+        "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+        CipherSuite::TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+    ),
+    (
+        "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+        CipherSuite::TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+    ),
+];
+
 pub struct Engine {
     state: State,
 }
 impl Engine {
     pub fn new(host: &str, alpn: &[&[u8]], tls12: bool) -> io::Result<Self> {
+        Self::with_ciphers(host, alpn, tls12, None)
+    }
+    pub fn with_ciphers(
+        host: &str,
+        alpn: &[&[u8]],
+        tls12: bool,
+        ciphers: Option<&[&str]>,
+    ) -> io::Result<Self> {
         if !tls12 {
             return Err(io::ErrorKind::Unsupported.into());
         }
@@ -66,6 +94,21 @@ impl Engine {
             .protocol_max(SslProtocol::TLS12);
         if !protocols.is_empty() {
             builder.alpn_protocols(&protocols);
+        }
+        if let Some(names) = ciphers {
+            let suites: Vec<_> = names
+                .iter()
+                .filter_map(|name| {
+                    SUITES
+                        .iter()
+                        .find(|(n, _)| n == name)
+                        .map(|(_, suite)| *suite)
+                })
+                .collect();
+            if suites.is_empty() {
+                return Err(io::ErrorKind::Unsupported.into());
+            }
+            builder.whitelist_ciphers(&suites);
         }
         let mut engine = Self {
             state: State::Failed,
@@ -113,6 +156,56 @@ impl Engine {
             self.transition(mid.handshake())?;
         }
         Ok(())
+    }
+    pub fn has_output(&self) -> bool {
+        match &self.state {
+            State::Handshake(mid) => !mid.get_ref().output.is_empty(),
+            State::Open(stream) => !stream.get_ref().output.is_empty(),
+            State::Failed => false,
+        }
+    }
+    pub fn next_record_size(&mut self) -> io::Result<usize> {
+        let bytes = &self.records()?.output;
+        if bytes.len() < 5 {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let len = 5 + usize::from(u16::from_be_bytes([bytes[3], bytes[4]]));
+        if len > bytes.len() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(len)
+    }
+    pub fn suite(&self) -> io::Result<&'static str> {
+        let State::Open(stream) = &self.state else {
+            return Err(io::ErrorKind::NotConnected.into());
+        };
+        let cipher = stream
+            .context()
+            .negotiated_cipher()
+            .map_err(io::Error::other)?;
+        SUITES
+            .iter()
+            .find(|(_, s)| *s == cipher)
+            .map(|(name, _)| *name)
+            .ok_or_else(|| io::ErrorKind::Unsupported.into())
+    }
+    pub fn chain(&self) -> io::Result<Vec<Vec<u8>>> {
+        let State::Open(stream) = &self.state else {
+            return Err(io::ErrorKind::NotConnected.into());
+        };
+        let trust = stream
+            .context()
+            .peer_trust2()
+            .map_err(io::Error::other)?
+            .ok_or(io::ErrorKind::InvalidData)?;
+        (0..trust.certificate_count())
+            .map(|i| {
+                trust
+                    .certificate_at_index(i)
+                    .map(|cert| cert.to_der())
+                    .ok_or_else(|| io::ErrorKind::InvalidData.into())
+            })
+            .collect()
     }
     pub fn take_output(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.records()?.output.read(buf)

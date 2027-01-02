@@ -63,6 +63,58 @@ impl Settings {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    pub(super) fn apple_client(
+        &self,
+        host: &str,
+    ) -> io::Result<Option<(unjw_net::secure_transport::Engine, Arc<tls::policy::Rules>)>> {
+        if !self.platform_trust
+            || !self.enable_session_creation
+            || self.constrained.is_some()
+            || self.server_names.is_some()
+            || self.packet_size != 0
+            || self.alpn_selector
+            || self.algorithms != HandshakeAlgorithms::default()
+            || !self.verify_endpoint
+        {
+            return Ok(None);
+        }
+        let rules = self.policy.snapshot();
+        if rules.algorithms(&self.algorithms).is_some() {
+            return Ok(None);
+        }
+        let mut enabled = self.protocols & jca::TLS_1_2;
+        let selected = rules.restrict(&self.context, &mut enabled, self.ciphers.as_ref())?;
+        if enabled == 0 {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        let suites = match selected {
+            Some(suites) => suites,
+            None => self.suites(false)?,
+        };
+        let names: Vec<_> = suites.names().collect();
+        let wire = self
+            .application_protocols
+            .encode()
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        if !wire.is_ascii() {
+            return Ok(None);
+        }
+        let mut protocols = Vec::new();
+        let mut input = wire.as_slice();
+        while let Some((&count, rest)) = input.split_first() {
+            let (name, next) = rest
+                .split_at_checked(count as usize)
+                .ok_or(io::ErrorKind::InvalidInput)?;
+            protocols.push(name);
+            input = next;
+        }
+        Ok(Some((
+            unjw_net::secure_transport::Engine::with_ciphers(host, &protocols, true, Some(&names))?,
+            rules,
+        )))
+    }
+
     pub(super) fn ssl(
         &self,
         peer: Option<&str>,
@@ -79,7 +131,10 @@ impl Settings {
         if cfg!(target_os = "macos") && self.caller_records {
             enabled &= jca::TLS_1_2;
             if enabled == 0 {
-                return Err(io::Error::new(io::ErrorKind::Unsupported, "Secure Transport requires TLS 1.2"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "Secure Transport requires TLS 1.2",
+                ));
             }
         }
         let rules = self.policy.snapshot();

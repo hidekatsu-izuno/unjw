@@ -63,7 +63,14 @@ impl Write for Records {
     }
 }
 
+#[cfg(target_os = "macos")]
+mod apple;
+
 struct Engine {
+    #[cfg(target_os = "macos")]
+    default_client: bool,
+    #[cfg(target_os = "macos")]
+    apple: Option<apple::Client>,
     settings: Settings,
     stream: Option<SslStream<Records>>,
     verification: Option<verification::Worker<(SslStream<Records>, Result<(), Error>)>>,
@@ -226,6 +233,10 @@ impl Drop for Engine {
 impl Engine {
     fn new(context: SslContext, protocols: i32, peer: Option<String>) -> Self {
         Self {
+            #[cfg(target_os = "macos")]
+            default_client: false,
+            #[cfg(target_os = "macos")]
+            apple: None,
             settings: Settings::new(context, protocols),
             stream: None,
             verification: None,
@@ -262,6 +273,26 @@ impl Engine {
         };
         if self.stream.is_some() {
             return jca::TLS_FAILURE;
+        }
+        #[cfg(target_os = "macos")]
+        if self.apple.is_some() {
+            return jca::TLS_FAILURE;
+        }
+        #[cfg(target_os = "macos")]
+        if client
+            && self.default_client
+            && !self.check_peer_key
+            && let Some(host) = self.peer.as_deref()
+        {
+            match self.settings.apple_client(host) {
+                Ok(Some((engine, rules))) => {
+                    self.apple = Some(apple::Client { engine, rules });
+                    self.handshaking = true;
+                    return jca::ENGINE_OK;
+                }
+                Err(_) => return jca::TLS_HANDSHAKE_FAILURE,
+                Ok(None) => {}
+            }
         }
         match self
             .settings
@@ -306,6 +337,10 @@ impl Engine {
                     jca::NEED_WRAP
                 };
             }
+            #[cfg(target_os = "macos")]
+            if self.apple.is_some() {
+                return jca::NEED_UNWRAP;
+            }
             let ssl = self.stream.as_ref().expect("handshake stream").ssl();
             if handshake_task_waiting(ssl) {
                 jca::NEED_TASK
@@ -324,6 +359,10 @@ impl Engine {
     }
 
     fn has_output(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if let Some(client) = &self.apple {
+            return client.engine.has_output();
+        }
         self.stream
             .as_ref()
             .is_some_and(|s| !s.get_ref().outbound.is_empty())
@@ -382,7 +421,11 @@ impl Engine {
             jca::ENGINE_CLOSE_OUTBOUND => {
                 self.closing = true;
                 self.cancel_verification();
-                self.outbound_done |= self.stream.is_none();
+                #[cfg(target_os = "macos")]
+                let detached = self.apple.is_none();
+                #[cfg(not(target_os = "macos"))]
+                let detached = true;
+                self.outbound_done |= detached && self.stream.is_none();
                 jca::ENGINE_OK
             }
             jca::ENGINE_INBOUND_DONE => i32::from(self.inbound_done),
@@ -450,6 +493,11 @@ impl Engine {
                     .then_some(self.session.application.as_slice())
             };
         }
+        #[cfg(target_os = "macos")]
+        if self.apple.is_some() {
+            return (!handshake && self.session_ready())
+                .then_some(self.session.application.as_slice());
+        }
         if handshake && let Some(worker) = &self.verification {
             return worker.alpn();
         }
@@ -469,6 +517,10 @@ impl Engine {
             return Transfer::status(jca::TLS_STATE_ERROR);
         }
         if self.failed {
+            #[cfg(target_os = "macos")]
+            if self.apple.is_some() {
+                return Transfer::status(jca::TLS_FAILURE);
+            }
             if wrap && self.has_output() {
                 let mut result = self.wrap(&[], target);
                 result.handshake = self.handshake_status();
@@ -492,6 +544,15 @@ impl Engine {
             if started < 0 {
                 return Transfer::status(started);
             }
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(mut client) = self.apple.take() {
+            let result = client.transfer(self, wrap, source, target);
+            self.apple = Some(client);
+            if result.status < 0 {
+                self.failed = true;
+            }
+            return result;
         }
         let mut result = if wrap {
             self.wrap(source, target)
@@ -707,6 +768,10 @@ impl Engine {
     }
 
     fn started(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.apple.is_some() {
+            return true;
+        }
         self.stream.is_some() || self.verification.is_some() || self.http.is_some()
     }
 
@@ -855,6 +920,11 @@ fn open<T>(
     engine.settings.policy = tls.policy.clone();
     engine.settings.platform_trust = tls.platform_trust;
     engine.settings.caller_records = true;
+    #[cfg(target_os = "macos")]
+    {
+        engine.default_client =
+            matches!(tls.protocol, super::Protocol::Default) && tls.native_managers;
+    }
     engine.settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
     engine.peer_port = port;
     Ok((

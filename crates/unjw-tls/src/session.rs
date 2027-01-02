@@ -469,6 +469,49 @@ impl Session {
         })))
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn from_secure_transport(
+        engine: &unjw_net::secure_transport::Engine,
+        host: String,
+        port: i32,
+        rules: &super::policy::Rules,
+    ) -> std::io::Result<Arc<Self>> {
+        let mut peer = engine
+            .chain()?
+            .iter()
+            .map(|der| X509::from_der(der))
+            .collect::<Result<Vec<_>, _>>()?;
+        if peer.is_empty() {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        // SecTrust returns the evaluated chain ending at its trust anchor.
+        if peer.len() > 1 {
+            peer.pop();
+        }
+        let now = unjw_host_wasmtime::current_time_millis();
+        if peer.iter().any(|cert| {
+            !rules
+                .certificates
+                .permits(cert, now, super::certificates::Usage::Server, true)
+        }) {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
+        let mut result = Self::empty();
+        let session = Arc::get_mut(&mut result).ok_or(std::io::ErrorKind::InvalidData)?;
+        session.id = session_id()?;
+        session.protocol = "TLSv1.2";
+        session.cipher = engine.suite()?;
+        session.host = Some(host);
+        session.port = port;
+        session.application = engine.alpn()?.unwrap_or_default();
+        session.certificates = Arc::new(SessionCertificates {
+            peer,
+            local: Vec::new(),
+        });
+        session.valid.store(true, Ordering::Relaxed);
+        Ok(result)
+    }
+
     pub fn empty() -> Arc<Self> {
         let now = unjw_host_wasmtime::current_time_millis();
         Arc::new(Self {

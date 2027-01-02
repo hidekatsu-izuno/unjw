@@ -68,3 +68,65 @@ fn tls13_only_rejected_before_creating_records() {
     assert_eq!(engine.take_output(&mut first).unwrap(), 5);
     assert_eq!(first[0], 22);
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "manual platform workflow, requires HTTPS access to Maven Central"]
+fn secure_transport_record_exchange() {
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use unjw_net::secure_transport::Engine;
+    let host = "repo.maven.apache.org";
+    let mut conn = TcpStream::connect((host, 443)).unwrap();
+    conn.set_read_timeout(Some(std::time::Duration::from_secs(15)))
+        .unwrap();
+    conn.set_write_timeout(Some(std::time::Duration::from_secs(15)))
+        .unwrap();
+    let names = [
+        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+        "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+    ];
+    let mut engine = Engine::with_ciphers(host, &[b"http/1.1"], true, Some(&names)).unwrap();
+    let mut sent = false;
+    for _ in 0..128 {
+        if engine.ready() && !engine.has_output() && !sent {
+            assert!(names.contains(&engine.suite().unwrap()));
+            assert_eq!(
+                engine.chain().unwrap()[0],
+                engine.peer_certificate().unwrap()
+            );
+            let req =
+                b"HEAD / HTTP/1.1\r\nHost: repo.maven.apache.org\r\nConnection: close\r\n\r\n";
+            assert_eq!(engine.encrypt(req).unwrap(), req.len());
+            sent = true;
+        }
+        while engine.has_output() {
+            let size = engine.next_record_size().unwrap();
+            let mut buf = vec![0; size];
+            assert_eq!(engine.take_output(&mut buf).unwrap(), size);
+            conn.write_all(&buf).unwrap();
+        }
+        if engine.ready() && !sent {
+            continue;
+        }
+        let mut header = [0; 5];
+        conn.read_exact(&mut header).unwrap();
+        let size = u16::from_be_bytes([header[3], header[4]]) as usize;
+        let mut record = header.to_vec();
+        record.resize(5 + size, 0);
+        conn.read_exact(&mut record[5..]).unwrap();
+        engine.feed(&record).unwrap();
+        if sent {
+            let mut response = [0; 16384];
+            match engine.decrypt(&mut response) {
+                Ok(n) => {
+                    assert!(response[..n].starts_with(b"HTTP/"));
+                    return;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(e) => panic!("{e}"),
+            }
+        }
+    }
+    panic!("TLS record exchange did not finish");
+}

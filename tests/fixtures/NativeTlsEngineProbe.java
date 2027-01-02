@@ -8,7 +8,10 @@ public class NativeTlsEngineProbe {
     static void start(String... protocols) throws Exception {
         SSLEngine engine = SSLContext.getDefault().createSSLEngine("example.org", 443);
         engine.setUseClientMode(true);
-        engine.setEnabledProtocols(protocols);
+        javax.net.ssl.SSLParameters parameters = engine.getSSLParameters();
+        parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        parameters.setProtocols(protocols);
+        engine.setSSLParameters(parameters);
         engine.beginHandshake();
         ByteBuffer output = ByteBuffer.allocate(32768);
         SSLEngineResult result = engine.wrap(ByteBuffer.allocate(0), output);
