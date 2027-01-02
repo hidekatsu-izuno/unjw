@@ -123,24 +123,45 @@ fn decrypt(input: &[u8], password: &str) -> Option<Bytes> {
     )
 }
 
+// Probe the same envelope as load without running a password KDF,
+// decrypting a safe or allocating copies of the authenticated contents.
+fn envelope(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut file = only(bytes, 0x30)?;
+    if field(&mut file, 2)? != [3] {
+        return None;
+    }
+    let (kind, wrapped) = content(&mut file)?;
+    if kind != DATA {
+        return None;
+    }
+    let auth = only(wrapped, 4)?;
+    only(auth, 0x30)?;
+    if !file.is_empty() {
+        let mut mac = only(file, 0x30)?;
+        let mut digest = field(&mut mac, 0x30)?;
+        let mut algorithm = field(&mut digest, 0x30)?;
+        field(&mut algorithm, 6)?;
+        only(digest, 4)?;
+        field(&mut mac, 4)?;
+        if !mac.is_empty() {
+            only(mac, 2)?;
+        }
+    }
+    Some((auth, file))
+}
+
+pub fn matches(bytes: &[u8]) -> bool {
+    envelope(bytes).is_some()
+}
+
 pub fn read(bytes: &[u8], password: Option<&str>) -> Result<Vec<Bytes>, Error> {
     use Error::Format;
-    let mut file = only(bytes, 0x30).ok_or(Format)?;
-    if field(&mut file, 2).ok_or(Format)? != [3] {
-        return Err(Format);
-    }
-    let (kind, wrapped) = content(&mut file).ok_or(Format)?;
-    if kind != DATA {
-        return Err(Format);
-    }
-    let auth = only(&wrapped, 4).ok_or(Format)?;
-    if !file.is_empty() {
-        only(file, 0x30).ok_or(Format)?;
-        if let Some(pass) = password
-            && !verify(file, auth, pass).ok_or(Format)?
-        {
-            return Err(Error::Password);
-        }
+    let (auth, file) = envelope(bytes).ok_or(Format)?;
+    if !file.is_empty()
+        && let Some(pass) = password
+        && !verify(file, auth, pass).ok_or(Format)?
+    {
+        return Err(Error::Password);
     }
     let mut safes = only(auth, 0x30).ok_or(Format)?;
     let mut out = Vec::new();

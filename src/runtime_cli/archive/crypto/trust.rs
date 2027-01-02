@@ -377,7 +377,7 @@ pub(super) fn link<T: 'static>(
             data.with_i8_range(&mut caller, 0, length, |bytes| {
                 if jks::matches(bytes) {
                     1i32
-                } else if openssl::pkcs12::Pkcs12::from_der(bytes).is_ok() {
+                } else if pkcs12::matches(bytes) {
                     2i32
                 } else {
                     0i32

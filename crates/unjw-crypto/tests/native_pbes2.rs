@@ -6,6 +6,10 @@ fn java_pbes2() {
     use unjw_crypto::pbes2::{decrypt, encrypt};
     use unjw_crypto::pfx;
     let store = std::fs::read("../../java.p12").unwrap();
+    assert!(pfx::matches(&store));
+    assert!(!pfx::matches(&store[..store.len() - 1]));
+    assert!(!pfx::matches(&[store.as_slice(), &[0]].concat()));
+    assert!(!pfx::matches(&[0x30, 3, 2, 1, 3]));
     let pass = Some("test-only");
     let bags = pfx::read(&store, pass).unwrap();
     assert_eq!(bags.len(), 2);

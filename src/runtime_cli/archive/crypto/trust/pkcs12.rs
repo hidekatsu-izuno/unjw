@@ -115,30 +115,31 @@ pub(super) enum ProtectedKey {
     Shrouded(Zeroizing<Vec<u8>>),
 }
 
+pub(super) fn matches(bytes: &[u8]) -> bool {
+    #[cfg(any(windows, target_os = "macos"))]
+    { unjw_crypto::pfx::matches(bytes) }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    { Pkcs12::from_der(bytes).is_ok() }
+}
+
 impl ProtectedKey {
     // Preserve the caller's encrypted PKCS#8 bytes inside a shrouded key bag.
     pub(super) fn from_encrypted(mut input: &[u8]) -> Option<Self> {
         use super::cert_path::next_element;
         let encoded = input;
-        let (tag, _) = next_element(&mut input)?;
-        if tag != 0x30 || !input.is_empty() {
-            return None;
-        }
+        let (0x30, _info) = next_element(&mut input)? else { return None };
+        if !input.is_empty() { return None; }
         #[cfg(any(windows, target_os = "macos"))]
-        let original = encoded;
+        {
+            let mut fields = _info;
+            let mut algorithm = unjw_crypto::read_element(&mut fields, 0x30)?;
+            unjw_crypto::read_element(&mut algorithm, 6)?;
+            unjw_crypto::read_element(&mut fields, 4)?;
+            if !fields.is_empty() { return None; }
+        }
         let encoded = Self::shrouded_bag(encoded);
         #[cfg(not(any(windows, target_os = "macos")))]
         Self::decode_bag(&encoded).ok()?;
-        #[cfg(any(windows, target_os = "macos"))]
-        {
-            let mut wrapper = original;
-            let mut info = unjw_crypto::read_element(&mut wrapper, 0x30)?;
-            unjw_crypto::read_element(&mut info, 0x30)?;
-            unjw_crypto::read_element(&mut info, 4)?;
-            if !info.is_empty() {
-                return None;
-            }
-        }
         Some(Self::Shrouded(encoded))
     }
 
