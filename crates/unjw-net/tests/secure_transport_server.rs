@@ -29,6 +29,10 @@ fn run(request: bool, present: bool, trusted: bool) {
     assert!(Server::from_certificate(&[]).is_err());
     let other = std::fs::read("../../unregistered.cer").unwrap();
     assert_ne!(other, der);
+    assert!(unjw_net::accepts_certificate_der(&der));
+    assert!(unjw_net::accepts_certificate_der(&other));
+    assert!(!unjw_net::accepts_certificate_der(&der[..der.len() / 2]));
+    assert!(!unjw_net::accepts_certificate_der(&[]));
     assert!(Server::from_certificate(&other).is_err());
     let mut server = Server::from_certificate(&der).unwrap();
     let client_der = std::fs::read("../../identity-ec.cer").unwrap();

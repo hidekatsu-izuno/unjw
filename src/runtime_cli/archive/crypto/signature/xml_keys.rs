@@ -157,7 +157,7 @@ pub(in crate::runtime_cli::archive) fn codec<T: 'static>() -> KeyCodec<T> {
         },
         from_handle: |caller, handle| {
             #[cfg(any(windows, target_os = "macos"))]
-            if let Some(der) = host_ref_opt::<super::super::trust::VerifiedDer, _>(caller, handle)? {
+            if let Some(der) = host_ref_opt::<super::super::trust::CertificateDer, _>(caller, handle)? {
                 return Ok(Some(XmlCertificate::Certificate(der.0.clone())));
             }
             if let Some(cert) = host_ref_opt::<X509, _>(caller, handle)? {

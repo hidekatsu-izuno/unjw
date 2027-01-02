@@ -1,9 +1,9 @@
-//! OpenSSL decoding for certificates and revocation lists in framed streams.
+//! Platform decoding for certificates and revocation lists in framed streams.
 
 use crate::runtime_cli::MutexExt;
 #[cfg(not(any(windows, target_os = "macos")))]
 use openssl::pkcs7::Pkcs7;
-use openssl::x509::{X509, X509Crl};
+use openssl::x509::X509Crl;
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef};
 
 use super::{
@@ -25,8 +25,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     .map(|value| ExternRef::new(&mut caller, Arc::new(value)))
                     .transpose()
             } else {
-                X509::from_der(bytes)
-                    .ok()
+                super::decode(bytes)
                     .map(|value| ExternRef::new(&mut caller, value))
                     .transpose()
             }

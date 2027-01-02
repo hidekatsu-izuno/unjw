@@ -1,4 +1,4 @@
-//! X.509 certification path encodings over OpenSSL certificate objects.
+//! X.509 certification path encodings over platform certificate handles.
 
 use crate::runtime_cli::MutexExt;
 mod block;
@@ -16,8 +16,20 @@ use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef};
 
 pub(super) use super::super::der::{der, element, next_element};
 use super::super::read_bytes;
-use super::{GuestArray, Handle, Import, abi, bytes_array, certificate_array, certificates, state};
+use super::{GuestArray, Handle, Import, abi, bytes_array, certificate_array, state};
 use block::Block;
+
+#[cfg(any(windows, target_os = "macos"))]
+type Parsed = super::CertificateDer;
+#[cfg(not(any(windows, target_os = "macos")))]
+type Parsed = X509;
+
+fn decode(bytes: &[u8]) -> Option<Parsed> {
+    #[cfg(any(windows, target_os = "macos"))]
+    return Parsed::parse(bytes);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    X509::from_der(bytes).ok()
+}
 
 const PKI_PATH: i32 = 0;
 const PKCS7: i32 = 1;
@@ -42,20 +54,24 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificatePathEncode.name(),
         |mut caller: Caller<'_, T>, chain: GuestArray, encoding: i32, template: GuestArray| {
-            let Some(chain) = certificates(&mut caller, &chain)? else {
-                return Ok((2i32, None));
-            };
-            let mut certs = chain
-                .iter()
-                .map(|cert| cert.to_der())
-                .collect::<std::result::Result<Vec<_>, _>>()?;
+            let count = chain.len(&caller)?;
+            let mut certs = Vec::with_capacity(count as usize);
+            for index in 0..count {
+                let Some(handle) = super::certificate_handle(&mut caller, &chain, index)? else {
+                    return Ok((2i32, None));
+                };
+                let Some(der) = super::optional_encoding(&caller, &handle)? else {
+                    return Ok((2i32, None));
+                };
+                certs.push(der);
+            }
             let encoded = match encoding {
                 PKI_PATH => {
                     let mut unique = HashSet::new();
                     if certs.iter().any(|cert| !unique.insert(cert)) {
                         return Ok((1, None));
                     }
-                    let body = certs.into_iter().rev().flatten().collect::<Vec<_>>();
+                    let body = certs.iter().rev().flat_map(|cert| cert.iter().copied()).collect::<Vec<_>>();
                     der(0x30, &body)
                 }
                 PKCS7 => {
@@ -89,7 +105,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     Ok(())
 }
 
-fn encode_pkcs7(certs: Vec<Vec<u8>>) -> Vec<u8> {
+fn encode_pkcs7(certs: Vec<super::Encoding>) -> Vec<u8> {
     const CONTENT_DATA: &[u8] = &[
         0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01,
     ];
@@ -100,7 +116,7 @@ fn encode_pkcs7(certs: Vec<Vec<u8>>) -> Vec<u8> {
     let mut signed = vec![0x02, 0x01, 0x01, 0x31, 0x00]; // version, empty digest algorithms
     signed.extend(der(0x30, CONTENT_DATA));
     if !certs.is_empty() {
-        let certificates = certs.into_iter().flatten().collect::<Vec<_>>();
+        let certificates = certs.iter().flat_map(|cert| cert.iter().copied()).collect::<Vec<_>>();
         signed.extend(der(0xa0, &certificates));
     }
     signed.extend([0x31, 0x00]); // empty signer information
@@ -111,7 +127,7 @@ fn encode_pkcs7(certs: Vec<Vec<u8>>) -> Vec<u8> {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<X509>> {
+fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<Parsed>> {
     use unjw_crypto::signed_data::SignedData;
     let decoded;
     let der = if bytes.first() == Some(&0x30) {
@@ -124,11 +140,11 @@ fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<X509>> {
         decoded.as_slice()
     };
     let signed = SignedData::parse(der)?;
-    SignedData::entries(signed.certificates.unwrap_or_default(), |item| X509::from_der(item).ok())
+    SignedData::entries(signed.certificates.unwrap_or_default(), decode)
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
-fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<X509>> {
+fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<Parsed>> {
     let signed = Pkcs7::from_der(bytes)
         .or_else(|_| Pkcs7::from_pem(bytes))
         .ok()?;
@@ -139,7 +155,7 @@ fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<X509>> {
     })
 }
 
-fn parse_pki_path(bytes: &[u8]) -> Option<Vec<X509>> {
+fn parse_pki_path(bytes: &[u8]) -> Option<Vec<Parsed>> {
     let mut body = if let Some(rest) = bytes.strip_prefix(&[0x30, 0x80]) {
         rest.strip_suffix(&[0, 0])?
     } else {
@@ -149,7 +165,7 @@ fn parse_pki_path(bytes: &[u8]) -> Option<Vec<X509>> {
     let mut certificates = Vec::new();
     while !body.is_empty() {
         let (_, end) = sequence(body)?;
-        certificates.push(X509::from_der(&body[..end]).ok()?);
+        certificates.push(decode(&body[..end])?);
         body = &body[end..];
     }
     certificates.reverse();

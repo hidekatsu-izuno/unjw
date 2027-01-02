@@ -12,8 +12,6 @@ pub mod reverse;
 #[cfg(target_os = "macos")]
 pub mod secure_transport;
 #[cfg(windows)]
-pub mod windows_trust;
-#[cfg(windows)]
 #[path = "schannel.rs"]
 pub mod tls;
 #[cfg(target_os = "macos")]
@@ -21,7 +19,25 @@ pub mod tls;
 pub mod tls;
 #[cfg(unix)]
 mod unix_address;
+#[cfg(windows)]
+pub mod windows_trust;
 pub use reachability::probe;
+
+/// Decode a certificate without opening a trust store or authorizing its key.
+/// The caller separately checks the DER framing and performs path validation.
+#[cfg(windows)]
+pub fn accepts_certificate_der(der: &[u8]) -> bool {
+    !der.is_empty()
+        && u32::try_from(der.len()).is_ok()
+        && schannel::cert_context::CertContext::new(der).is_ok_and(|cert| cert.to_der() == der)
+}
+
+#[cfg(target_os = "macos")]
+pub fn accepts_certificate_der(der: &[u8]) -> bool {
+    !der.is_empty()
+        && security_framework::certificate::SecCertificate::from_der(der)
+            .is_ok_and(|cert| cert.to_der().as_slice() == der)
+}
 
 pub fn host_name(host: &str) -> &str {
     host.strip_prefix('[')

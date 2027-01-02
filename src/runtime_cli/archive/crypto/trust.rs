@@ -152,7 +152,7 @@ impl Trust {
     }
 
     #[cfg(any(windows, target_os = "macos"))]
-    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<VerifiedDer>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
+    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<CertificateDer>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
         let encode = |certs: &[X509]| {
             certs.iter().map(|cert| cert.to_der()).collect::<std::result::Result<Vec<_>, _>>()
         };
@@ -170,7 +170,7 @@ impl Trust {
             return Ok(false);
         }
         if let Some(path) = path {
-            path.extend(verified.into_iter().map(|der| VerifiedDer(der.into())));
+            path.extend(verified.into_iter().map(|der| CertificateDer(der.into())));
         }
         Ok(true)
     }
@@ -687,6 +687,12 @@ pub(super) fn link<T: 'static>(
         Import::CertificateRead.name(),
         |mut caller: Caller<'_, T>, stream: Handle| {
             let bytes = take_bytes(&caller, &stream)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            let cert = CertificateDer::parse(&bytes).or_else(|| {
+                let pem = unjw_crypto::pem::certificates(std::str::from_utf8(&bytes).ok()?)?;
+                CertificateDer::parse(pem.first()?)
+            });
+            #[cfg(not(any(windows, target_os = "macos")))]
             let cert = X509::from_der(&bytes)
                 .or_else(|_| X509::from_pem(&bytes))
                 .ok();
@@ -833,7 +839,7 @@ pub(super) fn link<T: 'static>(
         Import::CertificateSerial.name(),
         |mut caller: Caller<'_, T>, handle: Handle| {
             #[cfg(any(windows, target_os = "macos"))]
-            if let Some(cert) = verified_fields(&caller, &handle)? {
+            if let Some(cert) = certificate_fields(&caller, &handle)? {
                 let serial = num_bigint::BigInt::from_signed_bytes_be(cert.serial);
                 return ExternRef::new(&mut caller, serial);
             }
@@ -875,10 +881,19 @@ pub(super) fn link<T: 'static>(
     keys::link(linker)
 }
 
-/// Verified platform chains arrive in DER. Keep one encoding for the guest
-/// and materialize a library object only for APIs that still require one.
+/// A parsed certificate carries no trust decision. Keep one DER encoding
+/// for the guest and materialize a library object only when needed.
 #[cfg(any(windows, target_os = "macos"))]
-pub(super) struct VerifiedDer(pub(super) Arc<[u8]>);
+pub(super) struct CertificateDer(pub(super) Arc<[u8]>);
+
+#[cfg(any(windows, target_os = "macos"))]
+impl CertificateDer {
+    fn parse(bytes: &[u8]) -> Option<Self> {
+        let cert = unjw_crypto::certificate::Certificate::parse(bytes)?;
+        cert.java_version()?;
+        unjw_net::accepts_certificate_der(bytes).then(|| Self(bytes.into()))
+    }
+}
 
 #[cfg(any(windows, target_os = "macos"))]
 type Encoding = Arc<[u8]>;
@@ -886,27 +901,33 @@ type Encoding = Arc<[u8]>;
 type Encoding = Vec<u8>;
 
 #[cfg(any(windows, target_os = "macos"))]
-fn verified_fields<'a, T>(
+fn certificate_fields<'a, T>(
     caller: &'a Caller<'_, T>, handle: &Handle,
 ) -> Result<Option<unjw_crypto::certificate::Certificate<'a>>> {
-    Ok(crate::runtime_cli::archive::host_ref_opt::<VerifiedDer, _>(caller, handle)?
+    Ok(crate::runtime_cli::archive::host_ref_opt::<CertificateDer, _>(caller, handle)?
         .and_then(|cert| unjw_crypto::certificate::Certificate::parse(&cert.0)))
 }
 
 pub(super) fn encoded_certificate<T>(
     caller: &Caller<'_, T>, handle: &Handle,
 ) -> Result<Encoding> {
+    optional_encoding(caller, handle)?.context("expected a Java certificate")
+}
+
+fn optional_encoding<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<Encoding>> {
+    use crate::runtime_cli::archive::host_ref_opt;
     #[cfg(any(windows, target_os = "macos"))]
-    if let Some(der) = crate::runtime_cli::archive::host_ref_opt::<VerifiedDer, _>(caller, handle)? {
-        return Ok(der.0.clone());
+    if let Some(der) = host_ref_opt::<CertificateDer, _>(caller, handle)? {
+        return Ok(Some(der.0.clone()));
     }
-    Ok(object::<X509, _>(caller, handle)?.to_der()?.into())
+    Ok(host_ref_opt::<X509, _>(caller, handle)?
+        .map(|cert| cert.to_der().map(Encoding::from)).transpose()?)
 }
 
 fn optional_certificate<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<X509>> {
     use crate::runtime_cli::archive::host_ref_opt;
     #[cfg(any(windows, target_os = "macos"))]
-    if let Some(der) = host_ref_opt::<VerifiedDer, _>(caller, handle)? {
+    if let Some(der) = host_ref_opt::<CertificateDer, _>(caller, handle)? {
         return Ok(Some(X509::from_der(&der.0)?));
     }
     Ok(host_ref_opt::<X509, _>(caller, handle)?.cloned())
@@ -924,7 +945,7 @@ pub(in crate::runtime_cli) fn der_certificate_array<T>(
     certificates: &[Arc<[u8]>],
 ) -> Result<GuestArray> {
     #[cfg(any(windows, target_os = "macos"))]
-    let values = certificates.iter().cloned().map(VerifiedDer).collect();
+    let values = certificates.iter().cloned().map(CertificateDer).collect();
     #[cfg(not(any(windows, target_os = "macos")))]
     let values = certificates.iter().map(|der| X509::from_der(der.as_ref()))
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -992,6 +1013,15 @@ fn certificate<T>(
     chain: &GuestArray,
     index: u32,
 ) -> Result<Option<X509>> {
+    let Some(handle) = certificate_handle(caller, chain, index)? else { return Ok(None) };
+    optional_certificate(caller, &handle)
+}
+
+fn certificate_handle<T>(
+    caller: &mut Caller<'_, T>,
+    chain: &GuestArray,
+    index: u32,
+) -> Result<Option<Handle>> {
     let value = chain.get(&mut *caller, index)?;
     let Some(value) = value.anyref().flatten() else {
         return Ok(None);
@@ -1006,8 +1036,7 @@ fn certificate<T>(
     let Some(handle) = field.externref().flatten() else {
         return Ok(None);
     };
-    let handle = handle.to_rooted(&mut *caller)?;
-    optional_certificate(caller, &handle)
+    Ok(Some(handle.to_rooted(&mut *caller)?))
 }
 
 fn requested_hostname<T>(caller: &mut Caller<'_, T>, names: &GuestArray) -> Result<Option<String>> {

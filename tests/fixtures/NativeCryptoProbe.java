@@ -17,6 +17,16 @@ public class NativeCryptoProbe {
                     java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(input);
             Signature verifier = Signature.getInstance("SHA256withRSA");
             verifier.initVerify(cert);
+            java.security.cert.CertificateFactory factory = java.security.cert.CertificateFactory.getInstance("X.509");
+            java.security.cert.CertPath path = factory.generateCertPath(java.util.Collections.singletonList(cert));
+            for (String format : new String[]{"PkiPath", "PKCS7"}) {
+                byte[] data = path.getEncoded(format);
+                java.security.cert.CertPath copy = factory.generateCertPath(new java.io.ByteArrayInputStream(data), format);
+                if (!copy.getCertificates().equals(path.getCertificates()) ||
+                        !Arrays.equals(copy.getEncoded(format), data)) {
+                    throw new AssertionError("certificate path " + format);
+                }
+            }
             System.out.println(cert.getBasicConstraints() + "/" + cert.hasUnsupportedCriticalExtension());
             System.out.println(Arrays.toString(cert.getKeyUsage()));
             System.out.println(cert.getCriticalExtensionOIDs().contains("2.5.29.15"));

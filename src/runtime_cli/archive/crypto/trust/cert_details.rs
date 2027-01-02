@@ -17,7 +17,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |caller: Caller<'_, T>, certificate: Handle| {
             #[cfg(any(windows, target_os = "macos"))]
             if let Some(version) =
-                super::verified_fields(&caller, &certificate)?.and_then(|cert| cert.java_version())
+                super::certificate_fields(&caller, &certificate)?.and_then(|cert| cert.java_version())
             {
                 return Ok(version);
             }
@@ -30,7 +30,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificateDate.name(),
         move |caller: Caller<'_, T>, certificate: Handle, after: i32| {
             #[cfg(any(windows, target_os = "macos"))]
-            if let Some(time) = super::verified_fields(&caller, &certificate)?
+            if let Some(time) = super::certificate_fields(&caller, &certificate)?
                 .and_then(|cert| validity_millis(cert.validity, after != 0))
             {
                 return Ok(time);
