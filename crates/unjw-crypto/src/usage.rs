@@ -115,6 +115,30 @@ pub fn tls_peer(der: &[u8], auth: &str, client: bool) -> bool {
             .is_none_or(|flags| flags & (if client { 0x80 } else { 0x40 }) != 0)
 }
 
+/// Java X509Certificate metadata follows the extension types registered by
+/// OpenJDK's OIDMap. Path validation still enforces its own supported set.
+pub fn unsupported_critical(der: &[u8]) -> bool {
+    let Some(mut list) = checked_extensions(der) else {
+        return true;
+    };
+    while !list.is_empty() {
+        let Some(ext) = Extension::next(&mut list) else {
+            return true;
+        };
+        if ext.critical
+            && !matches!(ext.oid,
+                [85,29,14..=21 | 27..=33 | 35..=37 | 46 | 54]
+                | NETSCAPE
+                | [43,6,1,5,5,7,1,1 | 11] // authority/subject info access
+                | [43,6,1,5,5,7,48,1,5] // OCSP no-check
+            )
+        {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,6 +153,13 @@ mod tests {
             fields.extend(der(0xa3, &der(48, list)));
         }
         der(48, &der(48, &fields))
+    }
+
+    #[test]
+    fn critical_extension_metadata() {
+        assert!(!unsupported_critical(&cert(&ext(USAGE, &[3, 2, 7, 128]))));
+        assert!(unsupported_critical(&cert(&ext(&[42, 3, 4], &[5, 0]))));
+        assert!(!unsupported_critical(&cert(&[])));
     }
 
     #[test]

@@ -169,43 +169,17 @@ pub(super) fn basic_constraints(certificate: &X509) -> i32 {
 }
 
 fn constraints(encoded: &[u8]) -> Option<i32> {
-    const BASIC_CONSTRAINTS_OID: &[u8] = &[0x55, 0x1d, 0x13];
-    let (start, end) = sequence(encoded)?;
-    let certificate = &encoded[start..end];
-    let (start, end) = sequence(certificate)?;
-    let mut body = &certificate[start..end];
-    while let Some((tag, value)) = next_element(&mut body) {
-        if tag != 0xa3 {
-            continue;
-        }
-        let (start, end) = sequence(value)?;
-        let mut extensions = &value[start..end];
-        while let Some((0x30, mut extension)) = next_element(&mut extensions) {
-            if next_element(&mut extension) != Some((0x06, BASIC_CONSTRAINTS_OID)) {
-                continue;
-            }
-            let mut field = next_element(&mut extension)?;
-            if field.0 == 0x01 {
-                field = next_element(&mut extension)?;
-            }
-            if field.0 != 0x04 {
-                return None;
-            }
-            let (start, end) = sequence(field.1)?;
-            let mut constraint = &field.1[start..end];
-            let (0x01, [ca]) = next_element(&mut constraint)? else {
-                return None;
-            };
-            if *ca == 0 {
-                return None;
-            }
-            return match next_element(&mut constraint) {
-                Some((0x02, path)) => path.iter().try_fold(0i32, |length, &byte| {
-                    length.checked_mul(256)?.checked_add(i32::from(byte))
-                }),
-                _ => Some(i32::MAX),
-            };
-        }
+    let mut value = super::cert_details::extension(encoded, 19)?.value;
+    let mut fields = unjw_crypto::der::canonical_field(&mut value, 0x30)?;
+    if !value.is_empty() || unjw_crypto::der::canonical_field(&mut fields, 1)? != [0xff] {
+        return None;
     }
-    None
+    if fields.is_empty() { return Some(i32::MAX); }
+    let limit = unjw_crypto::der::canonical_field(&mut fields, 2)?;
+    if !fields.is_empty() || *limit.first()? >= 128 || matches!(limit, [0, 0..=127, ..]) {
+        return None;
+    }
+    limit.iter().try_fold(0i32, |length, &byte| {
+        length.checked_mul(256)?.checked_add(i32::from(byte))
+    })
 }

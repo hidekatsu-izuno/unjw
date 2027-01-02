@@ -4,9 +4,7 @@ mod selector_names;
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
-use foreign_types::ForeignTypeRef;
 use openssl::x509::{X509, X509Ref};
-use openssl_sys as ffi;
 use unjw_crypto::der::{Extension, certificate_extensions};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
@@ -108,9 +106,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             } else if let Some(certificate) = certificate {
                 let cert = object::<X509, _>(&caller, &certificate)?;
                 if mode == 3 {
-                    // SAFETY: the guest handle owns a live OpenSSL certificate.
-                    let flags = unsafe { ffi::X509_get_extension_flags(cert.as_ptr()) };
-                    return Ok((None, i32::from(flags & ffi::EXFLAG_CRITICAL != 0)));
+                    let unsupported = unjw_crypto::usage::unsupported_critical(&cert.to_der()?);
+                    return Ok((None, i32::from(unsupported)));
                 }
                 let Some(oids) = extension_oids(cert, mode) else {
                     return Ok((None, -1));

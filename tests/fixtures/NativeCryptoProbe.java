@@ -17,6 +17,7 @@ public class NativeCryptoProbe {
                     java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(input);
             Signature verifier = Signature.getInstance("SHA256withRSA");
             verifier.initVerify(cert);
+            System.out.println(cert.getBasicConstraints() + "/" + cert.hasUnsupportedCriticalExtension());
             System.out.println(Arrays.toString(cert.getKeyUsage()));
             System.out.println(cert.getCriticalExtensionOIDs().contains("2.5.29.15"));
             System.out.println(cert.getSubjectAlternativeNames().iterator().next().get(1));
