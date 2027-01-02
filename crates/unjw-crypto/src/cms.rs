@@ -148,6 +148,8 @@ pub mod timestamp;
 
 pub struct Signer<'a> {
     attrs: Option<&'a [u8]>,
+    signature_algorithm: &'a [u8],
+    signature: &'a [u8],
     pub leaf: usize,
     pub sha2_or_sha3: Option<u8>,
     pub pss: bool,
@@ -236,7 +238,8 @@ impl<'a> Metadata<'a> {
             } else {
                 None
             };
-            let mut alg = field(&mut info, 0x30)?;
+            let signature_algorithm = field(&mut info, 0x30)?;
+            let mut alg = signature_algorithm;
             let pss = field(&mut alg, 6)? == PSS;
             let signature = field(&mut info, 4)?;
             let timestamp = if !info.is_empty() {
@@ -249,6 +252,8 @@ impl<'a> Metadata<'a> {
             }
             signers.push(Signer {
                 attrs,
+                signature_algorithm,
+                signature,
                 leaf,
                 sha2_or_sha3,
                 pss,

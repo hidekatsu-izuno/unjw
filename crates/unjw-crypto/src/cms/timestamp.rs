@@ -26,11 +26,19 @@ fn digest(input: &mut &[u8]) -> Option<&'static str> {
         _ => None,
     }
 }
-fn signer_binding(mut attrs: &[u8], cert: &[u8]) -> Option<()> {
+fn signer_binding(mut attrs: &[u8], cert: &[u8], expected: &[u8]) -> Option<()> {
+    let mut message = false;
+    let mut previous: Option<&[u8]> = None;
     let mut content = false;
     let mut bound = false;
     while !attrs.is_empty() {
+        let before = attrs;
         let mut attr = field(&mut attrs, 0x30)?;
+        let encoded = &before[..before.len() - attrs.len()];
+        if previous.is_some_and(|value| value >= encoded) {
+            return None;
+        }
+        previous = Some(encoded);
         let oid = field(&mut attr, 6)?;
         let set = only(attr, 0x31)?;
         match oid {
@@ -39,6 +47,12 @@ fn signer_binding(mut attrs: &[u8], cert: &[u8]) -> Option<()> {
                     return None;
                 }
                 content = true;
+            }
+            b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x04" => {
+                if message || only(set, 4)? != expected {
+                    return None;
+                }
+                message = true;
             }
             // ESS signingCertificate and signingCertificateV2
             b"\x2a\x86\x48\x86\xf7\x0d\x01\x09\x10\x02\x0c"
@@ -65,7 +79,7 @@ fn signer_binding(mut attrs: &[u8], cert: &[u8]) -> Option<()> {
             _ => {}
         }
     }
-    (content && bound).then_some(())
+    (content && bound && message).then_some(())
 }
 
 pub fn authenticate<'a>(token: &'a [u8], signature: &[u8]) -> Option<Evidence<'a>> {
@@ -83,7 +97,6 @@ pub fn authenticate<'a>(token: &'a [u8], signature: &[u8]) -> Option<Evidence<'a
         PublicKey::Ec(_, bits) if bits >= 256 => {}
         _ => return None,
     }
-    signer_binding(signer.attrs?, cert.der)?;
     let mut encapsulated = meta.encapsulated;
     if field(&mut encapsulated, 6)? != TST {
         return None;
@@ -111,6 +124,50 @@ pub fn authenticate<'a>(token: &'a [u8], signature: &[u8]) -> Option<Evidence<'a
         return None;
     }
     let mut certificates = vec![cert.der.to_vec()];
+    // RFC 5652 section 5.4 signs the SET OF encoding (not the implicit
+    // context tag). Verify it directly with SecKey/CNG for id-ct-TSTInfo.
+    let (name, rsa_oid, ec_oid) = match signer.sha2_or_sha3? {
+        1 => ("SHA256", 11, 2),
+        2 => ("SHA384", 12, 3),
+        3 => ("SHA512", 13, 4),
+        _ => return None,
+    };
+    let attrs = signer.attrs?;
+    signer_binding(attrs, cert.der, &hash(name, &[data]).ok()?)?;
+    let signed = crate::der::der(0x31, attrs);
+    let digest = hash(name, &[&signed]).ok()?;
+    let mut alg = signer.signature_algorithm;
+    let oid = field(&mut alg, 6)?;
+    let valid = match cert.key()? {
+        PublicKey::Rsa(key, _, false) => {
+            let salt = if oid == crate::certificate::PSS {
+                let (hash, mask, size) = crate::pss(alg)?;
+                if crate::hash_name(hash) != Some(name) || crate::hash_name(mask) != Some(name) {
+                    return None;
+                }
+                Some(u32::try_from(size).ok()?)
+            } else {
+                let [id] = oid.strip_prefix(b"\x2a\x86\x48\x86\xf7\x0d\x01\x01")? else {
+                    return None;
+                };
+                if (*id != 1 && *id != rsa_oid) || (!alg.is_empty() && alg != [5, 0]) {
+                    return None;
+                }
+                None
+            };
+            crate::rsa::Scheme::new(name, salt)?.verify(key, &digest, signer.signature)?
+        }
+        PublicKey::Ec(key, _)
+            if alg.is_empty() && oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04\x03")? == [ec_oid] =>
+        {
+            crate::ec::verify(key, &digest, signer.signature)?
+        }
+        _ => return None,
+    };
+    if !valid {
+        return None;
+    }
+    #[cfg(windows)]
     super::platform(token, data, &certificates, true)?;
     certificates.extend(
         meta.certs
