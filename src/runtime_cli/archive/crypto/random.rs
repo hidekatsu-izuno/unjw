@@ -3,7 +3,7 @@
 use crate::runtime_cli::MutexExt;
 use unjw::wasm::archive_runtime::{Import, MODULE, crypto::cipher as jce};
 use crate::runtime_cli::entropy::rand_bytes;
-use openssl::sha::{Sha1, sha1};
+use unjw_crypto::sha1;
 use wasmtime::{Caller, ExternRef, Linker, Result};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -29,29 +29,26 @@ impl Sha1Prng {
         }
     }
 
-    fn seed(&mut self, seed: &[u8]) {
-        let mut digest = Sha1::new();
-        if let Some(state) = self.state.take() {
-            digest.update(state.as_slice());
-        }
-        digest.update(seed);
-        self.state = Some(Zeroizing::new(digest.finish()));
+    fn seed(&mut self, seed: &[u8]) -> std::io::Result<()> {
+        let previous = self.state.as_ref().map_or(&[][..], |bytes| bytes.as_slice());
+        self.state = Some(Zeroizing::new(sha1(&[previous, seed])?));
         if !self.preserve_remainder {
             self.remainder.zeroize();
             self.consumed = BLOCK;
         }
+        Ok(())
     }
 
     fn fill(&mut self, mut output: &mut [u8]) -> std::io::Result<()> {
         if self.state.is_none() {
             let mut seed = Zeroizing::new([0; BLOCK]);
             rand_bytes(seed.as_mut_slice())?;
-            self.seed(seed.as_slice());
+            self.seed(seed.as_slice())?;
         }
-        let state = self.state.as_mut().expect("SHA1PRNG state");
+        let state = self.state.as_mut().ok_or_else(|| std::io::Error::other("SHA1PRNG state"))?;
         while !output.is_empty() {
             if self.consumed == BLOCK {
-                self.remainder = Zeroizing::new(sha1(state.as_slice()));
+                self.remainder = Zeroizing::new(sha1(&[state.as_slice()])?);
                 update_state(state, &self.remainder);
                 self.consumed = 0;
             }
@@ -132,7 +129,7 @@ fn state<'a, T>(
 
 fn add_seed<T>(caller: &Caller<'_, T>, handle: Option<&Handle>, seed: &[u8]) -> Result<()> {
     if let Some(handle) = handle {
-        state(caller, handle)?.lock_unpoisoned().seed(seed);
+        state(caller, handle)?.lock_unpoisoned().seed(seed)?;
     } else {
         // Credit entropy only to the operating system, even for a predictable Java seed.
         let length = i32::try_from(seed.len())?;

@@ -1,0 +1,68 @@
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import javax.crypto.*;
+import javax.crypto.spec.*;
+
+public class NativeCryptoProbe {
+    public static void main(String[] args) throws Exception {
+        byte[] data = new byte[77];
+        for (int i = 0; i < data.length; i++) data[i] = (byte) (13 * i);
+        for (String name : new String[]{"SHA-1", "SHA-256", "SHA-384", "SHA-512"}) {
+            MessageDigest hash = MessageDigest.getInstance(name);
+            hash.update(data, 0, 17);
+            MessageDigest copy = (MessageDigest) hash.clone();
+            copy.update(data, 17, 60);
+            System.out.println(name + Arrays.toString(copy.digest()));
+        }
+        SecureRandom rng = SecureRandom.getInstance("SHA1PRNG");
+        rng.setSeed(data);
+        byte[] random = new byte[51];
+        rng.nextBytes(random);
+        System.out.println(Arrays.toString(random));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(data, "HmacSHA256"));
+        System.out.println(Arrays.toString(mac.doFinal(data)));
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        System.out.println(Arrays.toString(factory.generateSecret(
+            new PBEKeySpec("test".toCharArray(), data, 17, 256)).getEncoded()));
+        for (String mode : new String[]{"ECB", "CBC", "CTR", "CFB", "CFB8", "OFB", "GCM"}) {
+            boolean block = mode.equals("ECB") || mode.equals("CBC");
+            boolean auth = mode.equals("GCM");
+            String name = "AES/" + mode + (block ? "/PKCS5Padding" : "/NoPadding");
+            SecretKeySpec key = new SecretKeySpec(new byte[16], "AES");
+            Cipher enc = Cipher.getInstance(name);
+            Cipher dec = Cipher.getInstance(name);
+            if (mode.equals("ECB")) {
+                enc.init(Cipher.ENCRYPT_MODE, key);
+                dec.init(Cipher.DECRYPT_MODE, key);
+            } else if (auth) {
+                GCMParameterSpec params = new GCMParameterSpec(128, new byte[12]);
+                enc.init(Cipher.ENCRYPT_MODE, key, params);
+                dec.init(Cipher.DECRYPT_MODE, key, params);
+                enc.updateAAD(data);
+                dec.updateAAD(data);
+            } else {
+                IvParameterSpec params = new IvParameterSpec(new byte[16]);
+                enc.init(Cipher.ENCRYPT_MODE, key, params);
+                dec.init(Cipher.DECRYPT_MODE, key, params);
+            }
+            byte[] output = new byte[enc.getOutputSize(data.length)];
+            int used = enc.update(data, 0, 19, output, 0);
+            used += enc.doFinal(data, 19, data.length - 19, output, used);
+            byte[] cipher = Arrays.copyOf(output, used);
+            if (!Arrays.equals(data, dec.doFinal(cipher))) throw new AssertionError(name);
+            System.out.println(mode + Arrays.toString(cipher));
+            if (auth) {
+                cipher[0] ^= 1;
+                dec.updateAAD(data);
+                try {
+                    dec.doFinal(cipher);
+                    throw new AssertionError("invalid tag accepted");
+                } catch (AEADBadTagException expected) {
+                    System.out.println("bad tag");
+                }
+            }
+        }
+    }
+}

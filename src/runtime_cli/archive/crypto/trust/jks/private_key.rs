@@ -1,11 +1,7 @@
 //! Decode and encode the JKS EncryptedPrivateKeyInfo wrapper.
 
 use crate::runtime_cli::entropy::rand_bytes;
-use openssl::{
-    memcmp,
-    pkey::{PKey, Private},
-    sha::Sha1,
-};
+use openssl::pkey::{PKey, Private};
 use zeroize::Zeroizing;
 
 use super::super::cert_path::{der, next_element};
@@ -22,9 +18,9 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn recover(
     let (encrypted, expected) = rest.split_at(rest.len() - DIGEST);
     let password = password_bytes(password);
     let mut clear = Zeroizing::new(encrypted.to_vec());
-    mask(&mut clear, &password, salt);
-    let integrity = hash(&password, &clear);
-    if !memcmp::eq(expected, &integrity) {
+    mask(&mut clear, &password, salt)?;
+    let integrity = hash(&password, &clear)?;
+    if !unjw_crypto::equal_bytes(expected, &integrity) {
         return Err(Failure::Password);
     }
     PKey::private_key_from_pkcs8(&clear).map_err(|_| Failure::Format)
@@ -59,8 +55,8 @@ pub(in crate::runtime_cli::archive::crypto::trust) fn protect(
     let mut data = Zeroizing::new(key.private_key_to_pkcs8().map_err(|_| Failure::Format)?);
     let mut salt = [0; DIGEST];
     rand_bytes(&mut salt).map_err(|_| Failure::Format)?;
-    let integrity = hash(&password, &data);
-    mask(&mut data, &password, &salt);
+    let integrity = hash(&password, &data)?;
+    mask(&mut data, &password, &salt)?;
     let mut bytes = Vec::with_capacity(data.len() + 2 * DIGEST);
     bytes.extend(salt);
     bytes.extend(&*data);
@@ -81,20 +77,18 @@ fn field<'a>(bytes: &mut &'a [u8], expected: u8) -> Result<&'a [u8], Failure> {
     }
 }
 
-fn hash(secret: &[u8], tail: &[u8]) -> [u8; DIGEST] {
-    let mut digest = Sha1::new();
-    digest.update(secret);
-    digest.update(tail);
-    digest.finish()
+fn hash(secret: &[u8], tail: &[u8]) -> Result<[u8; DIGEST], Failure> {
+    unjw_crypto::sha1(&[secret, tail]).map_err(|_| Failure::Format)
 }
 
-fn mask(bytes: &mut [u8], password: &[u8], salt: &[u8]) {
+fn mask(bytes: &mut [u8], password: &[u8], salt: &[u8]) -> Result<(), Failure> {
     let mut digest = Zeroizing::new([0; DIGEST]);
     digest.copy_from_slice(salt);
     for chunk in bytes.chunks_mut(DIGEST) {
-        *digest = hash(password, &*digest);
+        *digest = hash(password, &*digest)?;
         for (byte, mask) in chunk.iter_mut().zip(digest.iter()) {
             *byte ^= mask;
         }
     }
+    Ok(())
 }

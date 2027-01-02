@@ -4,7 +4,7 @@ mod private_key;
 
 use std::collections::BTreeMap;
 
-use openssl::{memcmp, sha::Sha1, x509::X509};
+use openssl::x509::X509;
 use zeroize::Zeroizing;
 
 const MAGIC: u32 = 0xfeed_feed;
@@ -69,8 +69,8 @@ pub(super) fn entries(
     if let Some(password) = password {
         let end = input.len() - bytes.0.len();
         let expected = bytes.take(DIGEST)?;
-        let actual = checksum(&input[..end], password);
-        if !memcmp::eq(expected, &actual) {
+        let actual = checksum(&input[..end], password)?;
+        if !unjw_crypto::equal_bytes(expected, &actual) {
             return Err(Failure::Password);
         }
     }
@@ -86,13 +86,9 @@ pub(super) fn password_bytes(password: &[u16]) -> Zeroizing<Vec<u8>> {
     )
 }
 
-fn checksum(contents: &[u8], password: &[u16]) -> [u8; DIGEST] {
+fn checksum(contents: &[u8], password: &[u16]) -> Result<[u8; DIGEST], Failure> {
     let password = password_bytes(password);
-    let mut digest = Sha1::new();
-    digest.update(&password);
-    digest.update(b"Mighty Aphrodite");
-    digest.update(contents);
-    digest.finish()
+    unjw_crypto::sha1(&[&password, b"Mighty Aphrodite", contents]).map_err(|_| Failure::Format)
 }
 
 struct Input<'a>(&'a [u8]);
@@ -166,7 +162,7 @@ pub(super) fn encode(
             Contents::Trusted(cert) => certificate(&mut output, cert)?,
         }
     }
-    output.extend(checksum(&output, password));
+    output.extend(checksum(&output, password)?);
     Ok(output)
 }
 
