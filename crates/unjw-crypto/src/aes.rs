@@ -2,8 +2,7 @@
 //! chaining state only after the caller's output capacity has been checked.
 #[path = "gcm.rs"]
 pub mod gcm;
-#[cfg(target_os = "macos")]
-#[path = "common_stream.rs"]
+#[path = "stream.rs"]
 pub mod stream;
 use unjw_host_abi::crypto::cipher as jce;
 use zeroize::{Zeroize, Zeroizing};

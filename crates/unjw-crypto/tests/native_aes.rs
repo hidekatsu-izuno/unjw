@@ -91,9 +91,8 @@ fn invalid_padding_is_distinct_from_provider_failure() {
     }
 }
 
-#[cfg(target_os = "macos")]
 #[test]
-fn common_crypto_streams() {
+fn native_streams() {
     use unjw_crypto::aes::stream::{Mode, Stream};
     fn bytes(hex: &str) -> Vec<u8> {
         (0..hex.len())
