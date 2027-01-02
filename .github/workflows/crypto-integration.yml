@@ -84,7 +84,7 @@ jobs:
         env:
           SSL_CERT_FILE: unused-test-file.pem
           SSL_CERT_DIR: unused-test-directory
-        run: cargo test --locked -p unjw-tls --lib -- platform::tests timestamp::tests policy::native_tests session::native_session_certificate_bridge options::native_suites java_context::native_suites
+        run: cargo test --locked -p unjw-tls --lib -- platform::tests timestamp::tests policy::native_tests session::native_session_certificate_bridge native_suites
       - name: XML signature round trip and modified content
         run: $RUNNER_PREFIX cargo test --locked -p unjw-xml-crypto --lib signature::tests
       - name: Build native CLI

@@ -11,7 +11,7 @@ pub(super) async fn direct(
     local: Option<SocketOptions>,
     require_peer: bool,
 ) -> Result<Option<(DirectStream, Session, Option<std::net::IpAddr>)>, Error> {
-    let Some(rules) = eligible(config, callbacks)? else {
+    let Some(rules) = eligible(host, config, callbacks)? else {
         return Ok(None);
     };
     if host.is_empty() || host.contains('\0') {
@@ -100,10 +100,11 @@ pub(super) struct NativeConfig {
 }
 
 pub(super) fn eligible(
+    host: &str,
     config: &ClientTls,
     callbacks: Option<&HandshakeCallbacks>,
 ) -> Result<Option<NativeConfig>, Error> {
-    if callbacks.is_some() || config.server_names.is_some() || config.packet_size != 0 {
+    if callbacks.is_some() || !tls::native_server_name(host, config.server_names.as_deref()) || config.packet_size != 0 {
         return Ok(None);
     }
     let both = jca::TLS_1_2 | jca::TLS_1_3;

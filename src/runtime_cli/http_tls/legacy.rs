@@ -148,7 +148,7 @@ impl Connection {
             };
             #[cfg(any(windows, target_os = "macos"))]
             if (cfg!(windows) || proxy.is_some())
-                && let Some(rules) = native_tls::eligible(config, None)?
+                && let Some(rules) = native_tls::eligible(host, config, None)?
             {
                 let (mut channel, session) = native_tls::upgrade(socket, host, port, false, &rules)
                     .await

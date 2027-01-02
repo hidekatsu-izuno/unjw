@@ -757,7 +757,7 @@ pub(super) async fn secure_tunnel(
     callbacks: Option<&HandshakeCallbacks>,
 ) -> Result<(ProxyStream, Session), Error> {
     #[cfg(any(windows, target_os = "macos"))]
-    if let Some(rules) = native_tls::eligible(config, callbacks)? {
+    if let Some(rules) = native_tls::eligible(host, config, callbacks)? {
         let (channel, session) =
             native_tls::upgrade(stream, host, port, prefer_http2, &rules).await?;
         return Ok((Box::new(channel), session));

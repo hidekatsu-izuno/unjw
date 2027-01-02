@@ -22,6 +22,8 @@ public class NativeHttpsProbe {
         }
         javax.net.ssl.SSLParameters only13 = new javax.net.ssl.SSLParameters();
         only13.setProtocols(new String[]{"TLSv1.3"});
+        only13.setServerNames(java.util.Collections.singletonList(
+                new javax.net.ssl.SNIHostName("repo.maven.apache.org")));
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
         HttpClient restricted = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20))
                 .sslParameters(only13).build();
@@ -38,6 +40,9 @@ public class NativeHttpsProbe {
                 throw new AssertionError("TLS 1.3 required");
             if (!session.getProtocol().startsWith("TLSv1.") || session.getPeerCertificates().length == 0)
                 throw new AssertionError("Missing TLS metadata");
+            if (strict && !((javax.net.ssl.ExtendedSSLSession) session).getRequestedServerNames()
+                    .equals(only13.getServerNames()))
+                throw new AssertionError("TLS server name");
             java.security.cert.X509Certificate leaf =
                     (java.security.cert.X509Certificate) session.getPeerCertificates()[0];
             if (!leaf.getSubjectX500Principal().equals(session.getPeerPrincipal())

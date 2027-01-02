@@ -240,6 +240,31 @@ pub fn default_server_name(host: &str) -> Option<String> {
     }
 }
 
+/// The platform transports use the connection hostname for SNI. Keep the
+/// configurable transport for disabled, non-host, or overridden names.
+#[cfg(any(windows, target_os = "macos", test))]
+pub fn native_server_name(host: &str, names: Option<&[ServerName]>) -> bool {
+    match names {
+        None => true,
+        Some([name]) => name.kind == 0 && name.wire == host.as_bytes()
+            && default_server_name(host).as_deref() == Some(host),
+        _ => false,
+    }
+}
+
+#[test]
+fn native_suites_require_matching_sni() {
+    let name = ServerName { kind: 0, wire: b"test.example".to_vec() };
+    let configured = Some(std::slice::from_ref(&name));
+    assert!(native_server_name("test.example", configured));
+    assert!(!native_server_name("other.example", configured));
+    assert!(!native_server_name("test.example", Some(&[])));
+    assert!(!native_server_name("test.example", Some(&[ServerName { kind: 1, ..name }])));
+    assert!(!native_server_name("127.0.0.1", Some(&[ServerName {
+        kind: 0, wire: b"127.0.0.1".to_vec()
+    }])));
+}
+
 /// The caller validates that the peer name has no NULs before entering OpenSSL.
 pub fn client_name(
     ssl: &mut SslRef,

@@ -561,6 +561,12 @@ impl Session {
         };
         session.protocol = protocol;
         session.cipher = cipher;
+        if let Some(name) = super::default_server_name(&host) {
+            session.metadata = Arc::new(SessionMetadata {
+                names: vec![ServerName { kind: 0, wire: name.into_bytes() }],
+                ..SessionMetadata::default()
+            });
+        }
         session.host = Some(host);
         session.port = port;
         session.application = alpn.unwrap_or_default();

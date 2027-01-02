@@ -85,7 +85,7 @@ impl Settings {
         if (!self.platform_trust && self.record_anchors.is_none())
             || !self.enable_session_creation
             || self.constrained.is_some()
-            || self.server_names.is_some()
+            || !tls::native_server_name(host, self.server_names.as_deref())
             || self.packet_size != 0
             || self.alpn_selector
             || self.algorithms != HandshakeAlgorithms::default()
