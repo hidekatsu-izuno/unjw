@@ -78,7 +78,7 @@ jobs:
       - name: Check host imports for native algorithm selection
         run: $RUNNER_PREFIX cargo test --locked -p unjw-host-abi --lib archive_v1
       - name: Certificate extension and metadata handling
-        run: $RUNNER_PREFIX cargo test --locked -p unjw-host-runtime --lib -- cert_details::usage::tests native_metadata_tests
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-host-runtime --lib -- cert_details::usage::tests native_metadata_tests crypto::signature::tests
       - name: OS trust with OpenSSL environment overrides present
         if: runner.os != 'Linux'
         env:

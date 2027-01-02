@@ -189,8 +189,10 @@ public class NativeCryptoProbe {
                 signer.update(data);
                 byte[] signed = signer.sign();
                 signer.initVerify(a.getPublic());
-                signer.update(data);
-                if (!signer.verify(signed)) throw new AssertionError(name);
+                for (int repeat = 0; repeat < 2; repeat++) {
+                    signer.update(data);
+                    if (!signer.verify(signed)) throw new AssertionError(name);
+                }
                 System.out.println(name + " verified " + bits);
             }
         }

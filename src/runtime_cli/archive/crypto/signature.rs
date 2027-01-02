@@ -309,7 +309,42 @@ enum Key {
     #[cfg(any(windows, target_os = "macos"))]
     Identity(unjw_crypto::identity::SigningIdentity),
     Private(PKey<Private>),
+    #[cfg(not(any(windows, target_os = "macos")))]
     Public(PKey<Public>),
+    #[cfg(any(windows, target_os = "macos"))]
+    Public(VerificationKey),
+}
+
+// Java Signature resets its digest after verify(), but keeps the same key.
+// Prepare the provider representation once per initVerify, without retaining
+// an OpenSSL key object or duplicating private key material.
+#[cfg(any(windows, target_os = "macos"))]
+struct VerificationKey {
+    id: Id,
+    bits: u32,
+    bytes: Vec<u8>,
+    pss_spki: Option<Vec<u8>>,
+}
+
+impl Key {
+    fn verification(key: &PKey<Public>) -> Option<Self> {
+        #[cfg(not(any(windows, target_os = "macos")))]
+        return Some(Self::Public(key.clone()));
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            let id = key.id();
+            let bytes = match id {
+                Id::RSA | Id::RSA_PSS => key.rsa().ok()?.public_key_to_der_pkcs1().ok()?,
+                Id::EC => keys::ec_public(key)?,
+                #[cfg(target_os = "macos")]
+                Id::ED25519 => key.raw_public_key().ok()?,
+                _ => return None,
+            };
+            let pss_spki = (id == Id::RSA_PSS)
+                .then(|| key.public_key_to_der()).transpose().ok()?;
+            Some(Self::Public(VerificationKey { id, bits: key.bits(), bytes, pss_spki }))
+        }
+    }
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -395,7 +430,7 @@ impl NativeSignature {
         let (bits, restricted) = match key {
             Key::Identity(identity) => (identity.bits(), false),
             Key::Private(k) => (k.bits(), k.id() == Id::RSA_PSS),
-            Key::Public(k) => (k.bits(), k.id() == Id::RSA_PSS),
+            Key::Public(k) => (k.bits, k.id == Id::RSA_PSS),
         };
         if (bits as usize).saturating_sub(1).div_ceil(8)
             < unjw_crypto::rsa::Scheme::new(params.digest, Some(params.salt as u32))
@@ -409,13 +444,15 @@ impl NativeSignature {
         if !restricted {
             return Ok(());
         }
-        let encoded = match key {
+        let encoded;
+        let mut input = match key {
             Key::Identity(_) => return Err(sig::KEY),
-            Key::Private(k) => k.public_key_to_der(),
-            Key::Public(k) => k.public_key_to_der(),
-        }
-        .map_err(|_| sig::KEY)?;
-        let mut input = encoded.as_slice();
+            Key::Private(k) => {
+                encoded = k.public_key_to_der().map_err(|_| sig::KEY)?;
+                encoded.as_slice()
+            }
+            Key::Public(k) => k.pss_spki.as_deref().ok_or(sig::KEY)?,
+        };
         let mut spki = unjw_crypto::read_element(&mut input, 0x30).ok_or(sig::KEY)?;
         let mut alg = unjw_crypto::read_element(&mut spki, 0x30).ok_or(sig::KEY)?;
         let oid = unjw_crypto::read_element(&mut alg, 6).ok_or(sig::KEY)?;
@@ -477,7 +514,7 @@ impl State {
                     }
                 }
                 Key::Private(k) => k.id(),
-                Key::Public(k) => k.id(),
+                Key::Public(k) => k.id,
             };
             if !self.algorithm.accepts(id) {
                 return Err(sig::KEY);
@@ -662,8 +699,7 @@ impl State {
         };
         #[cfg(target_os = "macos")]
         if self.algorithm.one_shot() {
-            let raw = key.raw_public_key().map_err(|_| sig::KEY)?;
-            let valid = unjw_crypto::curve25519::verify(&raw, &active.message, data).ok_or(sig::FAILED)?;
+            let valid = unjw_crypto::curve25519::verify(&key.bytes, &active.message, data).ok_or(sig::FAILED)?;
             self.reset()?;
             return Ok(valid);
         }
@@ -672,23 +708,19 @@ impl State {
             let native = active.native.as_ref().ok_or(sig::FAILED)?;
             let digest = native.snapshot()?;
             let valid = if let Some(scheme) = native.rsa {
-                if data.len() != key.size() {
+                if data.len() != key.bits.div_ceil(8) as usize {
                     return Err(sig::FAILED);
                 }
-                let der = key
-                    .rsa()
-                    .and_then(|k| k.public_key_to_der_pkcs1())
-                    .map_err(|_| sig::KEY)?;
-                scheme.verify(&der, &digest, data)
+                scheme.verify(&key.bytes, &digest, data)
             } else {
-                let public = keys::ec_public(key).ok_or(sig::KEY)?;
+                let public = key.bytes.as_slice();
                 if self.algorithm.p1363 {
-                    unjw_crypto::ec::verify_p1363(&public, &digest, data)
+                    unjw_crypto::ec::verify_p1363(public, &digest, data)
                 } else {
                     if !unjw_crypto::ec::canonical_signature(data) {
                         return Err(sig::FAILED);
                     }
-                    unjw_crypto::ec::verify(&public, &digest, data)
+                    unjw_crypto::ec::verify(public, &digest, data)
                 }
             }
             .ok_or(sig::FAILED)?;
@@ -831,18 +863,18 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     }
                     return Ok(OK);
                 }
-                Some(if direction == sig::SIGN {
-                    Key::Private(object::<PKey<Private>, _>(&caller, &key)?.clone())
+                if direction == sig::SIGN {
+                    Some(Key::Private(object::<PKey<Private>, _>(&caller, &key)?.clone()))
                 } else {
-                    Key::Public(object::<PKey<Public>, _>(&caller, &key)?.clone())
-                })
+                    Key::verification(object::<PKey<Public>, _>(&caller, &key)?)
+                }
             } else if let Some(encoded) = encoded {
                 let len = encoded.len(&caller)? as i32;
                 with_bytes(&mut caller, &encoded, 0, len, |bytes| {
                     if direction == sig::SIGN {
                         PKey::private_key_from_pkcs8(bytes).ok().map(Key::Private)
                     } else {
-                        PKey::public_key_from_der(bytes).ok().map(Key::Public)
+                        PKey::public_key_from_der(bytes).ok().as_ref().and_then(Key::verification)
                     }
                 })?
             } else {
@@ -1005,11 +1037,14 @@ mod tests {
         sign.update(b"original").unwrap();
         assert_eq!(sign.sign(1), Err(sig::FAILED));
         let bytes = sign.sign(128).unwrap();
-        let mut verify = operation("SHA256withRSA", Key::Public(public));
+        let mut verify = operation("SHA256withRSA", Key::verification(&public).unwrap());
         verify.update(b"other").unwrap();
         assert!(!verify.verify(&bytes).unwrap());
-        verify.update(b"original").unwrap();
-        assert!(verify.verify(&bytes).unwrap());
+        drop(public);
+        for _ in 0..2 {
+            verify.update(b"original").unwrap();
+            assert!(verify.verify(&bytes).unwrap());
+        }
     }
 
     #[cfg(any(windows, target_os = "macos"))]
