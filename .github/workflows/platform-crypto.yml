@@ -89,7 +89,7 @@ jobs:
           trap 'security delete-keychain "$kc"' EXIT
           security unlock-keychain -p test-only "$kc"
           security list-keychains -d user -s "$kc"
-          keytool -genkeypair -alias test -dname CN=localhost -ext SAN=dns:localhost -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$RUNNER_TEMP/test.p12" -storepass test-only -J-Dkeystore.pkcs12.legacy
+          keytool -genkeypair -alias test -dname CN=localhost -ext SAN=dns:localhost -ext EKU=serverAuth -ext KU=digitalSignature,keyEncipherment -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$RUNNER_TEMP/test.p12" -storepass test-only -J-Dkeystore.pkcs12.legacy
           keytool -exportcert -alias test -keystore "$RUNNER_TEMP/test.p12" -storepass test-only -file identity.cer
           security import "$RUNNER_TEMP/test.p12" -k "$kc" -P test-only -A -x
           keytool -genkeypair -alias test -dname CN=unjw-ec -keyalg EC -groupname secp256r1 -storetype PKCS12 -keystore "$RUNNER_TEMP/ec.p12" -storepass test-only -J-Dkeystore.pkcs12.legacy
