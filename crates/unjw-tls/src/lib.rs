@@ -143,15 +143,9 @@ fn build_context(
     Ok(context.build())
 }
 
-// These are host process settings. A guest property cannot switch trust backends.
-pub fn native_trust() -> bool {
-    static NATIVE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
-        cfg!(any(windows, target_os = "macos"))
-            && ["SSL_CERT_FILE", "SSL_CERT_DIR"]
-                .iter()
-                .all(|name| std::env::var_os(name).is_none_or(|value| value.is_empty()))
-    });
-    *NATIVE
+// Host OpenSSL environment settings must not replace the OS trust store.
+pub const fn native_trust() -> bool {
+    cfg!(any(windows, target_os = "macos"))
 }
 
 pub fn trust_store(anchors: Option<&[X509]>) -> Result<X509StoreBuilder, ErrorStack> {

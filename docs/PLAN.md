@@ -598,7 +598,7 @@ Linux で Java 8・11・17・21・25 の 5 版を検査した。ログ 15、プ�
 
 **TLS の既定の信頼先**　[HTTPS と JSSE](../src/runtime_cli/tls.rs) および [TrustManager](../src/runtime_cli/archive/crypto/trust.rs) は、ランタイムにルート証明書を同梱しない。Windows では [Crypt32](../src/runtime_cli/tls/platform/windows.rs) の既定のチェーンエンジンと SSL ポリシー、macOS では [Security.framework](../src/runtime_cli/tls/platform/macos.rs) のキーチェーンと SSL 信頼設定、Linux などではシステムの OpenSSL の既定 CA ファイル・ディレクトリーを使う。Windows と macOS では証明書の自動取得を抑え、OS が承認したチェーンだけを [接続ごとの検証](../src/runtime_cli/tls/platform.rs) に渡す。OS に拒否された場合の別ストアへの再試行は行わない。接続先名の検査は引き続き HTTPS・JSSE の設定に従う。
 
-アプリが指定した信頼マネージャー・信頼アンカーを優先する。ホストプロセスが空でない `SSL_CERT_FILE` または `SSL_CERT_DIR` を指定した場合は現状全 OS で OpenSSL の設定を使う。[Windows 版の移行後](#scope-windows-cng) はこの環境変数による切り替えを廃止する。`getAcceptedIssuers()` による発行者の列挙と OS の信頼判定は別に扱う。既定・明示指定のどちらの `java.home` でも `lib/security/jssecacerts` と `lib/security/cacerts` は自動探索しない。独自ストアのファイルは `javax.net.ssl.trustStore` などで明示されたときだけ、ゲストに許可された範囲で読む。プログラムからの信頼マネージャー指定は実装済み。システムプロパティからの読み込みは未実装。
+アプリが指定した信頼マネージャー・信頼アンカーを優先する。Windows・macOS は `SSL_CERT_FILE` と `SSL_CERT_DIR` による信頼先の切り替えを行わない。Linux はシステムの OpenSSL の設定を使う。`getAcceptedIssuers()` による発行者の列挙と OS の信頼判定は別に扱う。既定・明示指定のどちらの `java.home` でも `lib/security/jssecacerts` と `lib/security/cacerts` は自動探索しない。独自ストアのファイルは `javax.net.ssl.trustStore` などで明示されたときだけ、ゲストに許可された範囲で読む。プログラムからの信頼マネージャー指定は実装済み。システムプロパティからの読み込みは未実装。
 
 1. 各 API が規定するプログラムからの指定、システムプロパティ、専用ファイル指定の優先順位を維持する。例として `java.security.krb5.conf` の明示指定を先に調べる。明示パスが読めない場合に別の信頼ストアや設定へ黙って切り替えない。失敗時の例外・既定動作は API ごとに比較する。
 2. API が標準ファイルを参照するときだけ、対象版の相対パスにある利用者ファイル、同梱ファイルの順に選ぶ。ファイル単位で差し替え、一律のキー単位マージは行わない。`java.security.properties` の追加と置換など API 固有の規則は選択後に適用する。不在、空ファイル、不正な内容、権限拒否を区別する。任意ファイルが配布版に存在しない場合は不在を表現し、架空の KDC や認証情報を補わない。
@@ -2457,6 +2457,10 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 **公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。鍵の形式変換には OpenSSL が残る。
 
 **OS 保管鍵**　単独 Java コマンドで明示した公開証明書に限り [NCrypt と Keychain](../crates/unjw-crypto/src/identity.rs) に署名を依頼する。起動引数の別名と証明書を実行環境単位で保持し、秘密鍵は取り出さない。Java の読み取り専用ストアは `UNJW-Signing` とする。各 OS の一時証明書で署名を検査し、[Java 経由の試験](../tests/fixtures/NativeSigningProbe.java) では無指定時の拒否と鍵の非公開も確認する。
+
+**JAR・XML 署名**　署名付き JAR の [CMS 検証](../crates/unjw-crypto/src/cms.rs) は Crypt32 と Security の両方で、署名対象の内包・分離を検査する。XML 署名の RSA と ECDSA は Java の [PKCS #8・SPKI](../crates/unjw-crypto/src/java_keys.rs) を OS API に渡す。`unjw-core`・`unjw-crypto`・`unjw-xml` の通常ビルドを対象に、Windows・macOS で OpenSSL 依存がないことを検査する。ホスト側の JCA 鍵変換、証明書オブジェクト、時刻認証、DSA には依存が残る。
+
+**HTTPS**　Maven の取得と公開に Windows の [Schannel](../crates/unjw-net/src/schannel.rs) と macOS の [Network.framework](../crates/unjw-net/src/network.swift) を使う。Windows は接続済みストリーム上の TLS も単体試験する。Java の HTTP・JSSE と Servlet 待ち受けの移行は継続する。
 
 **macOS の残作業**　証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
 

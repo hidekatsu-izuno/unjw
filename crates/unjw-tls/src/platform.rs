@@ -202,6 +202,7 @@ mod tests {
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn native_platform_roots_are_readable() {
+        assert!(crate::native_trust());
         // A clean hosted runner has system anchors. Never install a test CA.
         assert!(!issuers().is_empty(), "no readable system trust anchors");
     }
