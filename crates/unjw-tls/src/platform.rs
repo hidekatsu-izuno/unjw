@@ -209,26 +209,10 @@ mod tests {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-pub(super) fn timestamp_anchor(
-    token: &openssl::pkcs7::Pkcs7,
-    seconds: i64,
-    store: &mut X509StoreBuilder,
-) -> Option<()> {
-    let empty = Stack::new().ok()?;
-    let signers = token
-        .signers(&empty, openssl::pkcs7::Pkcs7Flags::empty())
-        .ok()?;
-    if signers.len() != 1 {
+pub(super) fn timestamp_path(input: &[Vec<u8>], seconds: i64) -> Option<Vec<Vec<u8>>> {
+    let path = os::evaluate_at(input, false, Some(seconds))?;
+    if path.first()? != input.first()? {
         return None;
     }
-    let mut input = vec![signers[0].to_der().ok()?];
-    for cert in token.signed()?.certificates()? {
-        let der = cert.to_der().ok()?;
-        if der != input[0] {
-            input.push(der);
-        }
-    }
-    let path = os::evaluate_at(&input, false, Some(seconds))?;
-    let root = X509::from_der(path.last()?).ok()?;
-    store.add_cert(root).ok()
+    Some(path)
 }

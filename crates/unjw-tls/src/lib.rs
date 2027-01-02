@@ -37,6 +37,7 @@ pub mod platform;
 pub mod policy;
 mod resumption;
 mod session;
+#[cfg_attr(any(windows, target_os = "macos"), path = "timestamp_native.rs")]
 mod timestamp;
 pub mod verification;
 pub use algorithms::HandshakeAlgorithms;

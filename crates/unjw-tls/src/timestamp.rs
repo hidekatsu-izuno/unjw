@@ -96,10 +96,6 @@ fn verify(data: &[u8]) -> Option<i64> {
     }
     let seconds = generation_time(&token)?;
     let mut store = super::trust_store(None).ok()?;
-    #[cfg(any(windows, target_os = "macos"))]
-    if super::native_trust() {
-        super::platform::timestamp_anchor(&token, seconds, &mut store)?;
-    }
     let mut param = X509VerifyParam::new().ok()?;
     param.set_time(seconds.try_into().ok()?);
     param.set_auth_level(2);

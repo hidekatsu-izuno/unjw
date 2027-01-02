@@ -152,6 +152,35 @@ impl<'a> Certificate<'a> {
         (found && remaining.is_empty() && wrapper.is_empty()).then_some(())
     }
 
+    /// Additional minimums for a timestamp path accepted by the OS.
+    pub fn acceptable_tsa_path(&self, anchor: bool) -> bool {
+        let strong = matches!(
+            self.key(),
+            Some(
+                PublicKey::Rsa(_, 2048.., _)
+                    | PublicKey::Ec(_, 256..)
+                    | PublicKey::Ed25519
+                    | PublicKey::Ed448
+            )
+        );
+        if !strong || anchor {
+            return strong;
+        }
+        let mut alg = self.signature_algorithm;
+        match field(&mut alg, 6) {
+            Some(PSS) => crate::pss(alg).is_some_and(|(hash, mgf, _)| {
+                hash == mgf
+                    && matches!(crate::hash_name(hash), Some("SHA256" | "SHA384" | "SHA512"))
+            }),
+            Some(
+                [42, 134, 72, 134, 247, 13, 1, 1, 11..=13]
+                | [42, 134, 72, 206, 61, 4, 3, 2..=4]
+                | [43, 101, 112..=113],
+            ) => true,
+            _ => false,
+        }
+    }
+
     pub fn issued_by(&self, issuer: &Self) -> bool {
         self.issuer == issuer.subject && self.verify(issuer) == Some(true)
     }

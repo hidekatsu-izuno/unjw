@@ -2458,9 +2458,9 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **OS 保管鍵**　単独 Java コマンドで明示した公開証明書に限り [NCrypt と Keychain](../crates/unjw-crypto/src/identity.rs) に署名を依頼する。起動引数の別名と証明書を実行環境単位で保持し、秘密鍵は取り出さない。Java の読み取り専用ストアは `UNJW-Signing` とする。各 OS の一時証明書で署名を検査し、[Java 経由の試験](../tests/fixtures/NativeSigningProbe.java) では無指定時の拒否と鍵の非公開も確認する。
 
-**JAR・XML 署名**　署名付き JAR の [CMS 検証](../crates/unjw-crypto/src/cms.rs) は Crypt32 と Security の両方で、署名対象の内包・分離を検査する。XML 署名の RSA と ECDSA は Java の [PKCS #8・SPKI](../crates/unjw-crypto/src/java_keys.rs) を OS API に渡す。`unjw-core`・`unjw-crypto`・`unjw-xml` の通常ビルドを対象に、Windows・macOS で OpenSSL 依存がないことを検査する。ホスト側の JCA 鍵変換、証明書オブジェクト、時刻認証、DSA には依存が残る。
+**JAR・XML 署名**　署名付き JAR の [CMS 検証](../crates/unjw-crypto/src/cms.rs) は Crypt32 と Security の両方で、署名対象の内包・分離を検査する。XML 署名の RSA と ECDSA は Java の [PKCS #8・SPKI](../crates/unjw-crypto/src/java_keys.rs) を OS API に渡す。`unjw-core`・`unjw-crypto`・`unjw-xml` の通常ビルドを対象に、Windows・macOS で OpenSSL 依存がないことを検査する。時刻認証は [署名・証明書の対応](../crates/unjw-crypto/src/cms/timestamp.rs) と [OS の信頼経路](../crates/unjw-tls/src/timestamp_native.rs) を別々に検査する。ホスト側の JCA 鍵変換、証明書オブジェクト、DSA には依存が残る。
 
-**HTTPS**　Maven の取得と公開に Windows の [Schannel](../crates/unjw-net/src/schannel.rs) と macOS の [Network.framework](../crates/unjw-net/src/network.swift) を使う。Windows は接続済みストリーム上の TLS も単体試験する。Java の HTTP・JSSE と Servlet 待ち受けの移行は継続する。
+**HTTPS**　Maven の取得と公開に Windows の [Schannel](../crates/unjw-net/src/schannel.rs) と macOS の [Network.framework](../crates/unjw-net/src/network.swift) を使う。Windows は Schannel、macOS は [Secure Transport](../crates/unjw-net/src/secure_transport.rs) で接続済みストリームを単体試験する。macOS では通常の接続に Network.framework で TLS 1.3 を使える。既存ソケットへの TLS 追加と `SSLEngine` は TLS 1.2 に限り、TLS 1.3 専用指定はハンドシェイク例外にする。`SSLEngine` では既定のクライアントでホスト名検証が有効かつ暗号設定を反映できる場合から移行する。Java の HTTP・JSSE と Servlet 待ち受けの移行は継続する。
 
 **macOS の残作業**　証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
 
