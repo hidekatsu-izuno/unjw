@@ -1,4 +1,3 @@
-use unjw_host_wasmtime::MutexExt;
 use std::{
     collections::{HashMap, VecDeque},
     ptr,
@@ -8,6 +7,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use unjw_host_wasmtime::MutexExt;
 
 use super::{
     exporter::{ExportError, ExportRequest, Exporter},
@@ -327,11 +327,7 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn capture(
-        ssl: &SslRef,
-        host: Option<String>,
-        port: i32,
-    ) -> std::io::Result<Arc<Self>> {
+    pub fn capture(ssl: &SslRef, host: Option<String>, port: i32) -> std::io::Result<Arc<Self>> {
         Self::complete(ssl, host, port, None)
     }
 
@@ -469,9 +465,9 @@ impl Session {
         })))
     }
 
-    #[cfg(target_os = "macos")]
-    pub fn from_secure_transport(
-        engine: &unjw_net::secure_transport::Engine,
+    #[cfg(any(windows, target_os = "macos"))]
+    pub fn from_native_records(
+        engine: &unjw_net::records::Engine,
         host: String,
         port: i32,
         rules: &super::policy::Rules,
@@ -484,7 +480,7 @@ impl Session {
         if peer.is_empty() {
             return Err(std::io::ErrorKind::InvalidData.into());
         }
-        // SecTrust returns the evaluated chain ending at its trust anchor.
+        // The platform returns the evaluated chain ending at its trust anchor.
         if peer.len() > 1 {
             peer.pop();
         }
@@ -499,7 +495,7 @@ impl Session {
         let mut result = Self::empty();
         let session = Arc::get_mut(&mut result).ok_or(std::io::ErrorKind::InvalidData)?;
         session.id = session_id()?;
-        session.protocol = "TLSv1.2";
+        session.protocol = engine.protocol()?;
         session.cipher = engine.suite()?;
         session.host = Some(host);
         session.port = port;

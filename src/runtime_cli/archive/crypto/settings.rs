@@ -1,13 +1,13 @@
-use crate::runtime_cli::archive::object::RootedGcExt as _;
 use crate::runtime_cli::archive::object::Payload as _;
+use crate::runtime_cli::archive::object::RootedGcExt as _;
 
 use std::{io, sync::Arc};
 
-use unjw::wasm::archive_runtime::crypto as jca;
 use openssl::{
     error::ErrorStack,
     ssl::{Ssl, SslContext, SslOptions, SslVerifyMode},
 };
+use unjw::wasm::archive_runtime::crypto as jca;
 use wasmtime::{ArrayRef, Caller, Result, Rooted, StructRef, error::Context};
 
 use super::{GuestArray, session::sni, string, strings};
@@ -63,11 +63,17 @@ impl Settings {
         }
     }
 
-    #[cfg(target_os = "macos")]
-    pub(super) fn apple_client(
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(super) fn native_client(
         &self,
         host: &str,
-    ) -> io::Result<Option<(unjw_net::secure_transport::Engine, Arc<tls::policy::Rules>)>> {
+    ) -> io::Result<
+        Option<(
+            unjw_net::records::Engine,
+            Arc<tls::policy::Rules>,
+            Vec<&'static str>,
+        )>,
+    > {
         if !self.platform_trust
             || !self.enable_session_creation
             || self.constrained.is_some()
@@ -83,7 +89,12 @@ impl Settings {
         if rules.algorithms(&self.algorithms).is_some() {
             return Ok(None);
         }
-        let mut enabled = self.protocols & jca::TLS_1_2;
+        let mut enabled = self.protocols
+            & if cfg!(windows) {
+                jca::TLS_1_2 | jca::TLS_1_3
+            } else {
+                jca::TLS_1_2
+            };
         let selected = rules.restrict(&self.context, &mut enabled, self.ciphers.as_ref())?;
         if enabled == 0 {
             return Err(io::ErrorKind::Unsupported.into());
@@ -109,10 +120,23 @@ impl Settings {
             protocols.push(name);
             input = next;
         }
-        Ok(Some((
-            unjw_net::secure_transport::Engine::with_ciphers(host, &protocols, true, Some(&names))?,
-            rules,
-        )))
+        #[cfg(target_os = "macos")]
+        let engine = unjw_net::records::Engine::with_ciphers(host, &protocols, true, Some(&names))?;
+        #[cfg(windows)]
+        let engine = {
+            // Schannel cannot express an arbitrary per-connection suite list.
+            // Preserve explicit JSSE lists on the configurable path.
+            if self.ciphers.is_some() {
+                return Ok(None);
+            }
+            unjw_net::records::Engine::windows_client(
+                host,
+                &protocols,
+                enabled & jca::TLS_1_2 != 0,
+                enabled & jca::TLS_1_3 != 0,
+            )?
+        };
+        Ok(Some((engine, rules, names)))
     }
 
     pub(super) fn ssl(
@@ -182,7 +206,9 @@ impl Settings {
                 self.server_names.as_deref(),
             )?;
             tls::verification::prepare(&mut ssl, peer, self.verify_endpoint)?;
-            rules.certificates.install(&mut ssl, client, self.platform_trust)?;
+            rules
+                .certificates
+                .install(&mut ssl, client, self.platform_trust)?;
             if let Some(peer) = peer.filter(|host| !host.is_empty()) {
                 tls::prepare_client(
                     &mut ssl,
@@ -224,7 +250,9 @@ impl Settings {
             if self.client_auth != jca::CLIENT_AUTH_NONE {
                 tls::verification::prepare_server(&mut ssl, peer, port)?;
             }
-            rules.certificates.install(&mut ssl, client, self.platform_trust)?;
+            rules
+                .certificates
+                .install(&mut ssl, client, self.platform_trust)?;
             tls::prepare_server(
                 &mut ssl,
                 self.client_auth,

@@ -2,7 +2,8 @@
 use super::*;
 
 pub(super) struct Client {
-    pub(super) engine: unjw_net::secure_transport::Engine,
+    pub(super) engine: unjw_net::records::Engine,
+    pub(super) suites: Vec<&'static str>,
     pub(super) rules: Arc<tls::policy::Rules>,
 }
 impl Client {
@@ -31,12 +32,16 @@ impl Client {
             let Some(host) = state.peer.clone() else {
                 return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
             };
-            let Ok(session) = tls::Session::from_secure_transport(
-                &self.engine,
-                host,
-                state.peer_port,
-                &self.rules,
-            ) else {
+            if !self
+                .engine
+                .suite()
+                .is_ok_and(|suite| self.suites.contains(&suite))
+            {
+                return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
+            }
+            let Ok(session) =
+                tls::Session::from_native_records(&self.engine, host, state.peer_port, &self.rules)
+            else {
                 return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
             };
             state.session = session;

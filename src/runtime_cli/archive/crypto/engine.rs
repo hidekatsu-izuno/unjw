@@ -1,7 +1,7 @@
 //! Nonblocking TLS records over Java NIO buffers.
 
-use crate::runtime_cli::archive::object::RootedGcExt as _;
 use crate::runtime_cli::MutexExt;
+use crate::runtime_cli::archive::object::RootedGcExt as _;
 use crate::runtime_cli::archive::object::{Payload as _, PayloadAllocator};
 
 use std::{
@@ -10,12 +10,12 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use unjw::wasm::archive_runtime::{self as abi, Import, crypto as jca};
 use openssl::{
     error::ErrorStack,
     pkey::{PKey, Public},
     ssl::{Error, ErrorCode, ShutdownState, SslContext, SslRef, SslStream},
 };
+use unjw::wasm::archive_runtime::{self as abi, Import, crypto as jca};
 use wasmtime::{
     ArrayRef, ArrayRefPre, Caller, ExternRef, Linker, Result, Rooted, StructRef, Val,
     error::Context,
@@ -63,14 +63,14 @@ impl Write for Records {
     }
 }
 
-#[cfg(target_os = "macos")]
-mod apple;
+#[cfg(any(windows, target_os = "macos"))]
+mod native;
 
 struct Engine {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     default_client: bool,
-    #[cfg(target_os = "macos")]
-    apple: Option<apple::Client>,
+    #[cfg(any(windows, target_os = "macos"))]
+    native: Option<native::Client>,
     settings: Settings,
     stream: Option<SslStream<Records>>,
     verification: Option<verification::Worker<(SslStream<Records>, Result<(), Error>)>>,
@@ -128,11 +128,7 @@ impl HttpEngine {
         engine.settings.constrained.as_ref().cloned()
     }
 
-    pub(in crate::runtime_cli) fn pause(
-        &self,
-        ssl: &SslRef,
-        error: ErrorCode,
-    ) -> io::Result<bool> {
+    pub(in crate::runtime_cli) fn pause(&self, ssl: &SslRef, error: ErrorCode) -> io::Result<bool> {
         let (trust, keys) = if verification::paused(error) {
             (verification::claim(ssl), None)
         } else if tls::identity::paused(error) {
@@ -170,10 +166,7 @@ impl HttpEngine {
         Ok(engine.pending_key.is_some())
     }
 
-    pub(in crate::runtime_cli) fn complete(
-        &self,
-        ssl: &SslRef,
-    ) -> io::Result<Arc<tls::Session>> {
+    pub(in crate::runtime_cli) fn complete(&self, ssl: &SslRef) -> io::Result<Arc<tls::Session>> {
         let mut engine = self.0.lock_unpoisoned();
         if engine.failed || engine.pending_key.is_some() {
             return Err(ErrorStack::get().into());
@@ -233,10 +226,10 @@ impl Drop for Engine {
 impl Engine {
     fn new(context: SslContext, protocols: i32, peer: Option<String>) -> Self {
         Self {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             default_client: false,
-            #[cfg(target_os = "macos")]
-            apple: None,
+            #[cfg(any(windows, target_os = "macos"))]
+            native: None,
             settings: Settings::new(context, protocols),
             stream: None,
             verification: None,
@@ -274,19 +267,23 @@ impl Engine {
         if self.stream.is_some() {
             return jca::TLS_FAILURE;
         }
-        #[cfg(target_os = "macos")]
-        if self.apple.is_some() {
+        #[cfg(any(windows, target_os = "macos"))]
+        if self.native.is_some() {
             return jca::TLS_FAILURE;
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         if client
             && self.default_client
             && !self.check_peer_key
             && let Some(host) = self.peer.as_deref()
         {
-            match self.settings.apple_client(host) {
-                Ok(Some((engine, rules))) => {
-                    self.apple = Some(apple::Client { engine, rules });
+            match self.settings.native_client(host) {
+                Ok(Some((engine, rules, suites))) => {
+                    self.native = Some(native::Client {
+                        engine,
+                        rules,
+                        suites,
+                    });
                     self.handshaking = true;
                     return jca::ENGINE_OK;
                 }
@@ -337,8 +334,8 @@ impl Engine {
                     jca::NEED_WRAP
                 };
             }
-            #[cfg(target_os = "macos")]
-            if self.apple.is_some() {
+            #[cfg(any(windows, target_os = "macos"))]
+            if self.native.is_some() {
                 return jca::NEED_UNWRAP;
             }
             let ssl = self.stream.as_ref().expect("handshake stream").ssl();
@@ -359,8 +356,8 @@ impl Engine {
     }
 
     fn has_output(&self) -> bool {
-        #[cfg(target_os = "macos")]
-        if let Some(client) = &self.apple {
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(client) = &self.native {
             return client.engine.has_output();
         }
         self.stream
@@ -421,9 +418,9 @@ impl Engine {
             jca::ENGINE_CLOSE_OUTBOUND => {
                 self.closing = true;
                 self.cancel_verification();
-                #[cfg(target_os = "macos")]
-                let detached = self.apple.is_none();
-                #[cfg(not(target_os = "macos"))]
+                #[cfg(any(windows, target_os = "macos"))]
+                let detached = self.native.is_none();
+                #[cfg(not(any(windows, target_os = "macos")))]
                 let detached = true;
                 self.outbound_done |= detached && self.stream.is_none();
                 jca::ENGINE_OK
@@ -493,8 +490,8 @@ impl Engine {
                     .then_some(self.session.application.as_slice())
             };
         }
-        #[cfg(target_os = "macos")]
-        if self.apple.is_some() {
+        #[cfg(any(windows, target_os = "macos"))]
+        if self.native.is_some() {
             return (!handshake && self.session_ready())
                 .then_some(self.session.application.as_slice());
         }
@@ -517,8 +514,8 @@ impl Engine {
             return Transfer::status(jca::TLS_STATE_ERROR);
         }
         if self.failed {
-            #[cfg(target_os = "macos")]
-            if self.apple.is_some() {
+            #[cfg(any(windows, target_os = "macos"))]
+            if self.native.is_some() {
                 return Transfer::status(jca::TLS_FAILURE);
             }
             if wrap && self.has_output() {
@@ -545,10 +542,10 @@ impl Engine {
                 return Transfer::status(started);
             }
         }
-        #[cfg(target_os = "macos")]
-        if let Some(mut client) = self.apple.take() {
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(mut client) = self.native.take() {
             let result = client.transfer(self, wrap, source, target);
-            self.apple = Some(client);
+            self.native = Some(client);
             if result.status < 0 {
                 self.failed = true;
             }
@@ -768,8 +765,8 @@ impl Engine {
     }
 
     fn started(&self) -> bool {
-        #[cfg(target_os = "macos")]
-        if self.apple.is_some() {
+        #[cfg(any(windows, target_os = "macos"))]
+        if self.native.is_some() {
             return true;
         }
         self.stream.is_some() || self.verification.is_some() || self.http.is_some()
@@ -820,10 +817,7 @@ impl Engine {
         !self.session.id().is_empty()
     }
 
-    fn observe_session(
-        &mut self,
-        create: bool,
-    ) -> io::Result<Option<(i32, Arc<tls::Session>)>> {
+    fn observe_session(&mut self, create: bool) -> io::Result<Option<(i32, Arc<tls::Session>)>> {
         if self.failed || self.closing || create && !self.handshaking {
             return Ok(None);
         }
@@ -920,7 +914,7 @@ fn open<T>(
     engine.settings.policy = tls.policy.clone();
     engine.settings.platform_trust = tls.platform_trust;
     engine.settings.caller_records = true;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         engine.default_client =
             matches!(tls.protocol, super::Protocol::Default) && tls.native_managers;
@@ -986,9 +980,7 @@ pub(in crate::runtime_cli::archive) fn link<T: 'static>(linker: &mut Linker<T>) 
             source.copy_to(&mut caller, 0, input)?;
             let mut output = [0; PACKET];
             let output = &mut output[..target.len().min(PACKET)];
-            let result = state
-                .lock_unpoisoned()
-                .transfer(wrap, input, output);
+            let result = state.lock_unpoisoned().transfer(wrap, input, output);
             target.copy_from(&mut caller, 0, &output[..result.produced])?;
             Ok((
                 result.status,
@@ -1164,9 +1156,7 @@ pub(in crate::runtime_cli::archive) fn link<T: 'static>(linker: &mut Linker<T>) 
         Import::TlsEngineHandshakeSession.name(),
         |mut caller: Caller<'_, T>, handle: Handle, create: i32| {
             let engine = state::<Engine, _>(&caller, &handle)?;
-            let view = engine
-                .lock_unpoisoned()
-                .observe_session(create != 0)?;
+            let view = engine.lock_unpoisoned().observe_session(create != 0)?;
             super::session::observation(&mut caller, view)
         },
     )?;
@@ -1190,7 +1180,8 @@ pub(super) fn java_names<'a, T>(
     let string_allocator = PayloadAllocator::new(&mut *caller, ty);
     let mut result = Vec::new();
     for name in names {
-        let chars = crate::runtime_cli::archive::http::string_storage(caller, &chars, name.encode_utf16())?;
+        let chars =
+            crate::runtime_cli::archive::http::string_storage(caller, &chars, name.encode_utf16())?;
         let value = PayloadAllocator::allocate(
             &mut *caller,
             &string_allocator,
@@ -1344,8 +1335,7 @@ mod tests {
             ("TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "TLSv1.2"),
             ("TLS_AES_128_GCM_SHA256", "TLSv1.3"),
         ] {
-            let mut client =
-                Engine::new(client_context.clone(), enabled, Some("test.unjw".into()));
+            let mut client = Engine::new(client_context.clone(), enabled, Some("test.unjw".into()));
             let mut server = Engine::new(server_context.clone(), enabled, None);
             assert_eq!(client.control(jca::ENGINE_SET_CLIENT), jca::ENGINE_OK);
             assert_eq!(server.control(jca::ENGINE_SET_SERVER), jca::ENGINE_OK);
@@ -1622,8 +1612,7 @@ mod tests {
                 )
                 .unwrap();
                 let mut client = Engine::new(client, protocol, Some("test.unjw".into()));
-                let mut server =
-                    Engine::new(context.clone(), protocol, Some("client.unjw".into()));
+                let mut server = Engine::new(context.clone(), protocol, Some("client.unjw".into()));
                 client.control(jca::ENGINE_SET_CLIENT);
                 server.control(jca::ENGINE_SET_SERVER);
                 server.control(jca::ENGINE_SET_CLIENT_AUTH + auth);
