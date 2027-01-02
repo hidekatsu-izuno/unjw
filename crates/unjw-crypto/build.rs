@@ -15,6 +15,7 @@ fn xcrun(args: &[&str]) -> String {
 
 fn main() {
     println!("cargo:rerun-if-changed=src/gcm.swift");
+    println!("cargo:rerun-if-changed=src/security.swift");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }
@@ -40,6 +41,7 @@ fn main() {
             "-module-name",
             "UnjwGCM",
             "src/gcm.swift",
+            "src/security.swift",
             "-o",
         ])
         .arg(out.join("libunjw_gcm.a"))
@@ -51,6 +53,7 @@ fn main() {
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-lib=static=unjw_gcm");
     println!("cargo:rustc-link-lib=framework=CryptoKit");
+    println!("cargo:rustc-link-lib=framework=Security");
     println!("cargo:rustc-link-lib=framework=Foundation");
     println!("cargo:rustc-link-lib=dylib=swiftCore");
 }

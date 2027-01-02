@@ -39,6 +39,9 @@ jobs:
       - name: Native AES modes
         if: runner.os != 'Linux'
         run: cargo test --locked -p unjw-crypto --test native_aes
+      - name: Native RSA signatures
+        if: runner.os != 'Linux'
+        run: cargo test --locked -p unjw-crypto --test native_rsa
       - name: Windows BCrypt HMAC
         if: runner.os == 'Windows'
         run: cargo test --locked -p unjw-crypto --test windows_hmac

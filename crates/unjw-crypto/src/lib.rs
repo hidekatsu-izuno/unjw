@@ -5,6 +5,8 @@ pub mod cipher;
 pub mod der;
 pub mod entropy;
 pub mod pbkdf2;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod rsa;
 use der::next_element;
 use unjw_host_abi::crypto as jca;
 
