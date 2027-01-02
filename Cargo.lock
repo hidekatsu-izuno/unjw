@@ -2599,24 +2599,18 @@ dependencies = [
  "fastxml",
  "flate2",
  "foreign-types",
- "gif",
  "h2",
- "harfrust",
  "hashlink 0.12.3",
  "http-body-util",
  "httparse",
  "httpdate",
  "hyper",
  "hyper-util",
- "i_overlay",
  "icu_normalizer",
- "icu_segmenter",
  "idna",
  "indexmap",
  "jiff",
  "jiff-tzdb",
- "jpeg-decoder",
- "jpeg-encoder",
  "libc",
  "libm",
  "lz4_flex",
@@ -2632,9 +2626,6 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "skia-rs",
- "skia-rs-codec",
- "skrifa",
  "socket2",
  "sonic-rs",
  "tempfile",
@@ -2644,17 +2635,19 @@ dependencies = [
  "unicode-bidi",
  "unicode-general-category",
  "unjw-audio",
- "unjw-base64",
+ "unjw-awt",
  "unjw-core",
  "unjw-host-abi",
- "unjw-host-registry",
  "unjw-host-runtime",
  "unjw-host-wasmtime",
- "unjw-image-color",
+ "unjw-image",
+ "unjw-jdbc",
+ "unjw-json",
  "unjw-kernels",
  "unjw-native-access",
  "unjw-remote-rmi",
  "unjw-swing",
+ "unjw-xml",
  "url",
  "wasm-compose",
  "wasm-encoder",
@@ -2663,7 +2656,6 @@ dependencies = [
  "wasmtime-wasi",
  "wasmtime-wasi-http",
  "wat",
- "weezl",
  "wiggle",
  "windows-sys 0.101.0",
  "wit-component",
@@ -2678,8 +2670,19 @@ name = "unjw-audio"
 version = "0.1.0"
 
 [[package]]
-name = "unjw-base64"
+name = "unjw-awt"
 version = "0.1.0"
+dependencies = [
+ "harfrust",
+ "i_overlay",
+ "icu_segmenter",
+ "skia-rs",
+ "skrifa",
+ "unicode-bidi",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+]
 
 [[package]]
 name = "unjw-core"
@@ -2693,7 +2696,6 @@ dependencies = [
  "fastxml",
  "flate2",
  "foreign-types",
- "gif",
  "hashlink 0.12.3",
  "hyper",
  "icu_normalizer",
@@ -2739,13 +2741,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "unjw-host-registry"
-version = "0.1.0"
-dependencies = [
- "unjw-host-abi",
-]
-
-[[package]]
 name = "unjw-host-runtime"
 version = "0.1.0"
 dependencies = [
@@ -2757,23 +2752,17 @@ dependencies = [
  "fastxml",
  "flate2",
  "foreign-types",
- "gif",
  "h2",
- "harfrust",
  "hashlink 0.12.3",
  "http-body-util",
  "httparse",
  "httpdate",
  "hyper",
  "hyper-util",
- "i_overlay",
  "icu_normalizer",
- "icu_segmenter",
  "idna",
  "indexmap",
  "jiff",
- "jpeg-decoder",
- "jpeg-encoder",
  "libc",
  "libm",
  "lz4_flex",
@@ -2788,11 +2777,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "skia-rs",
- "skia-rs-codec",
- "skrifa",
  "socket2",
- "sonic-rs",
  "tempfile",
  "tokio",
  "tokio-openssl",
@@ -2800,16 +2785,18 @@ dependencies = [
  "unicode-bidi",
  "unicode-general-category",
  "unjw-audio",
- "unjw-base64",
+ "unjw-awt",
  "unjw-core",
  "unjw-host-abi",
- "unjw-host-registry",
  "unjw-host-wasmtime",
- "unjw-image-color",
+ "unjw-image",
+ "unjw-jdbc",
+ "unjw-json",
  "unjw-kernels",
  "unjw-native-access",
  "unjw-remote-rmi",
  "unjw-swing",
+ "unjw-xml",
  "url",
  "wasm-encoder",
  "wasmparser",
@@ -2817,7 +2804,6 @@ dependencies = [
  "wasmtime-wasi",
  "wasmtime-wasi-http",
  "wat",
- "weezl",
  "wiggle",
  "windows-sys 0.101.0",
  "zeroize",
@@ -2835,8 +2821,48 @@ dependencies = [
 ]
 
 [[package]]
-name = "unjw-image-color"
+name = "unjw-image"
 version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "encoding_rs",
+ "flate2",
+ "gif",
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "png",
+ "skia-rs-codec",
+ "skia-rs-core",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+ "weezl",
+ "zlib-rs",
+]
+
+[[package]]
+name = "unjw-jdbc"
+version = "0.1.0"
+dependencies = [
+ "fastxml",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "unjw-xml",
+ "wasmtime",
+]
+
+[[package]]
+name = "unjw-json"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "indexmap",
+ "serde",
+ "sonic-rs",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+]
 
 [[package]]
 name = "unjw-kernels"
@@ -2862,6 +2888,22 @@ version = "0.1.0"
 [[package]]
 name = "unjw-swing"
 version = "0.1.0"
+
+[[package]]
+name = "unjw-xml"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "fastxml",
+ "indexmap",
+ "memchr",
+ "openssl",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "url",
+ "wasmtime",
+ "zeroize",
+]
 
 [[package]]
 name = "url"

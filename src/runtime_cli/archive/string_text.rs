@@ -188,9 +188,7 @@ fn offset(input: &[u16], index: i32, count: i32) -> Option<i32> {
 }
 
 // Character.isWhitespace excludes non-breaking spaces and includes file separators.
-pub(super) fn whitespace(c: u16) -> bool {
-    matches!(c,9..=13|28..=32|0x1680|0x2000..=0x2006|0x2008..=0x200a|0x2028|0x2029|0x205f|0x3000)
-}
+pub(super) use unjw::java::bidi::whitespace;
 
 fn lines(mut input: &[u16]) -> impl Iterator<Item = &[u16]> {
     std::iter::from_fn(move || {

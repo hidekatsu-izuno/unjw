@@ -187,21 +187,7 @@ fn hash_name(name: &str) -> Option<&'static str> {
     })
 }
 
-pub(super) fn xml_hash_name(uri: &str) -> Option<&'static str> {
-    Some(match uri {
-        "http://www.w3.org/2000/09/xmldsig#sha1" => "SHA1",
-        "http://www.w3.org/2001/04/xmldsig-more#sha224" => "SHA224",
-        "http://www.w3.org/2001/04/xmlenc#sha256" => "SHA256",
-        "http://www.w3.org/2001/04/xmldsig-more#sha384" => "SHA384",
-        "http://www.w3.org/2001/04/xmlenc#sha512" => "SHA512",
-        "http://www.w3.org/2001/04/xmlenc#ripemd160" => "RIPEMD160",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-224" => "SHA3-224",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-256" => "SHA3-256",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-384" => "SHA3-384",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-512" => "SHA3-512",
-        _ => return None,
-    })
-}
+use unjw_xml::xml_hash_name;
 
 #[derive(Clone, Copy)]
 enum Protocol {

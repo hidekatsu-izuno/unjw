@@ -1,8 +1,12 @@
 //! One ordered registry for the CLI, native dependency discovery and the
 //! const-evaluated launcher. Only the selected function pointers survive
 //! in an application, including in debug builds of the launcher.
+#[cfg(feature = "compiler")]
+mod registry;
 use super::*;
 use super::{http, regex, url};
+#[cfg(feature = "compiler")]
+pub(super) use registry::Contract;
 
 const fn groups<T: 'static>() -> [&'static [Service<T>]; 6] {
     [
@@ -293,7 +297,7 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         service!([PropertyPermissionActions], |l, _, _, _| {
             property_permission::link(l)
         }),
-        service!([DocFlavorText], |l, _, _, _| printdoc::link(l)),
+        service!([DocFlavorText], |l, _, _, _| unjw_awt::link_print(l)),
         service!([JndiLdap], |l, _, _, _| jndildap::link(l)),
         service!([IppPrinter, IppSubmit], |l, _, _, _| ipp::link(l)),
         service!([MidiHeader], |l, _, _, _| midi_file::link_header(l)),
@@ -674,7 +678,12 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 SqlDateTimeParts,
                 SqlDateTimeText
             ],
-            |l, r, _, _| sql_date_time::link(l, r)
+            |l, r, _, _| unjw_jdbc::link_dates(
+                l,
+                r,
+                calendar::legacy_date_parts,
+                calendar::legacy_date_millis
+            )
         ),
         service!(
             [
@@ -1145,9 +1154,18 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         }),
         service!([CatalogOpen, CatalogQuery], |l, _, _, _| catalog::link(l)),
         service!([SaslExchange], |l, _, _, _| sasl::link(l)),
-        service!([FontRegisterHint], |l, r, _, _| fonts::link_hints(l, r)),
+        service!([FontRegisterHint], |l, r, _, _| unjw_awt::link_hints(
+            l,
+            move |s| &mut r(s).hint_keys
+        )),
         service!([AwtLayoutBounds, AwtLayoutSize], |l, _, _, _| {
-            awt_layout::link(l)
+            unjw_awt::link_layout(l)
+        }),
+        service!([ColorFromHsb, ColorToHsb], |l, _, _, _| unjw_awt::link_hsb(
+            l
+        )),
+        service!([NumericDescription, NumericShape], |l, _, _, _| {
+            unjw_awt::link_numeric(l)
         }),
         service!(
             [
@@ -1155,12 +1173,49 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 AffineInfo,
                 ArcGeometry,
                 ArcSegment,
-                AreaOperation,
-                ColorFromHsb,
-                ColorToHsb,
                 CurveBounds,
                 CurveRegion,
                 CurveRoots,
+                GraphicsBounds,
+                GraphicsTransform
+            ],
+            |l, _, _, _| unjw_awt::link_affine(l)
+        ),
+        service!(
+            [
+                AreaOperation,
+                PathCursor,
+                PathEdit,
+                PathInfo,
+                PathQuery,
+                PathStroke
+            ],
+            |l, _, _, _| unjw_awt::link_path2d(l)
+        ),
+        service!([GradientRaster], |l, _, _, _| unjw_awt::link_gradient(l)),
+        service!(
+            [GraphicsImage, GraphicsImageRegion, GraphicsImageSpan],
+            |l, _, _, _| unjw_awt::link_blit(l)
+        ),
+        service!(
+            [
+                GraphicsAddSegment,
+                GraphicsBeginPath,
+                GraphicsClip,
+                GraphicsClipBounds,
+                GraphicsClipPath,
+                GraphicsClipSpan,
+                GraphicsContains,
+                GraphicsFinishPath,
+                GraphicsPathIterator,
+                GraphicsPreciseBounds,
+                GraphicsReadSegment,
+                GraphicsRectanglePath
+            ],
+            |l, _, _, _| unjw_awt::link_clip(l)
+        ),
+        service!(
+            [
                 FontBoundsTracked,
                 FontCodesTracked,
                 FontCollection,
@@ -1189,37 +1244,12 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 GlyphSetMatrix,
                 GlyphStrikeMetrics,
                 GlyphVisual,
-                GradientRaster,
-                GraphicsAddSegment,
-                GraphicsBeginPath,
-                GraphicsBounds,
-                GraphicsClip,
-                GraphicsClipBounds,
-                GraphicsClipPath,
-                GraphicsClipSpan,
-                GraphicsContains,
                 GraphicsCurve,
-                GraphicsFinishPath,
                 GraphicsGlyphs,
-                GraphicsImage,
-                GraphicsImageRegion,
-                GraphicsImageSpan,
                 GraphicsPath,
-                GraphicsPathIterator,
                 GraphicsPolygon,
-                GraphicsPreciseBounds,
-                GraphicsReadSegment,
-                GraphicsRectanglePath,
                 GraphicsShape,
                 GraphicsSpan,
-                GraphicsTransform,
-                NumericDescription,
-                NumericShape,
-                PathCursor,
-                PathEdit,
-                PathInfo,
-                PathQuery,
-                PathStroke,
                 TextBackground,
                 TextCaret,
                 TextDecoration,
@@ -1240,7 +1270,7 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 TextStyled,
                 TextVisualRanges
             ],
-            |l, _, _, _| fonts::link(l)
+            |l, _, _, _| unjw_awt::link_fonts(l)
         ),
         service!(
             [
@@ -1598,7 +1628,7 @@ pub(in crate::runtime_cli) fn plan_services(
     // Reuse the CLI store specialization. Instantiating services for a
     // separate metadata-only store would duplicate all the host callbacks.
     let entries: Vec<_> = registry().map(|g| &g.contract).collect();
-    unjw_host_registry::resolve(&entries, imports, slots)
+    registry::resolve(&entries, imports, slots)
 }
 
 #[cfg(all(test, feature = "compiler"))]

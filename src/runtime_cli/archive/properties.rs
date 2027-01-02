@@ -1,18 +1,16 @@
-use crate::runtime_cli::archive::object::RootedGcExt as _;
 use crate::runtime_cli::MutexExt;
-use unjw::java::properties::{Entry, Lines};
+use crate::runtime_cli::archive::object::RootedGcExt as _;
 use std::sync::Mutex;
+use unjw::java::properties::Lines;
 
 use unjw::wasm::archive_runtime::{self as abi, Import};
 use wasmtime::{
-    ArrayRef, ArrayRefPre, Caller, ExternRef, Linker, Result, Rooted, StructRef, ensure,
-    error::Context,
+    ArrayRef, Caller, ExternRef, Linker, Result, Rooted, StructRef, ensure, error::Context,
 };
 
 use super::{
     Runtime,
     http::{char_array, units},
-    locale::java_string,
     object::{Payload, PayloadAllocator},
     structured,
 };
@@ -163,9 +161,13 @@ pub(super) fn link<T: 'static>(
                     }
                 })
                 .collect::<Vec<_>>();
-            let (entries, malformed) = crate::runtime_cli::archive::host_ref::<Mutex<Lines>, _>(&caller, &state, "invalid properties loading state")?
-                .lock_unpoisoned()
-                .feed(&text, count == 0);
+            let (entries, malformed) = crate::runtime_cli::archive::host_ref::<Mutex<Lines>, _>(
+                &caller,
+                &state,
+                "invalid properties loading state",
+            )?
+            .lock_unpoisoned()
+            .feed(&text, count == 0);
             let array = as_guest(&mut caller, &chars, &string, result, entries)?;
             Ok((state, array, i32::from(malformed)))
         },
@@ -227,44 +229,7 @@ pub(super) fn link<T: 'static>(
     Ok(())
 }
 
-pub(super) fn as_guest<T>(
-    caller: &mut Caller<'_, T>,
-    chars: &Rooted<ArrayRef>,
-    string: &Rooted<StructRef>,
-    result: Rooted<ArrayRef>,
-    entries: Vec<Entry>,
-) -> Result<Rooted<ArrayRef>> {
-    if entries.is_empty() {
-        return Ok(result);
-    }
-    let ty = string.ty(&*caller)?;
-    let string = PayloadAllocator::new(&mut *caller, ty);
-    let fields = entries
-        .into_iter()
-        .flat_map(|(key, value)| [key, value])
-        .map(|text| java_string(caller, &string, chars, text))
-        .collect::<Result<Vec<_>>>()?;
-    let ty = result.ty(&*caller)?;
-    let result = ArrayRefPre::new(&mut *caller, ty);
-    ArrayRef::new_fixed(caller, &result, &fields)
-}
-
-pub(super) fn string_units<T>(
-    caller: &mut Caller<'_, T>,
-    value: &wasmtime::Val,
-) -> Result<Vec<u16>> {
-    let string = value
-        .unwrap_anyref()
-        .context("null stored property")?
-        .unwrap_rooted_struct(&mut *caller)?;
-    let text = string
-        .payload_field(&mut *caller, 0)?
-        .unwrap_anyref()
-        .context("missing property contents")?
-        .unwrap_rooted_array(&mut *caller)?;
-    units(caller, &text)
-}
-
+pub(super) use unjw_host_wasmtime::{as_guest, string_units};
 fn unicode_escape(output: &mut Vec<u16>, unit: u16) {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     output.extend([BACKSLASH, u16::from(b'u')]);

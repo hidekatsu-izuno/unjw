@@ -1,8 +1,6 @@
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 use unjw::wasm::archive_runtime::{self as abi, Import};
-use wasmtime::{
-    ArrayRef, ArrayRefPre, Caller, Linker, Result, Rooted, Val, error::Context,
-};
+use wasmtime::{ArrayRef, ArrayRefPre, Caller, Linker, Result, Rooted, Val, error::Context};
 
 use super::{
     Runtime,
@@ -213,7 +211,12 @@ pub(super) fn link<T: 'static>(
                     let value = component(&mut caller, &source, if country { 2 } else { 0 })?;
                     display::name(value, display_locale, country, release)?
                 }
-                _ => display::qualified(read_locale(&mut caller, &source)?, display_locale, part, release)?,
+                _ => display::qualified(
+                    read_locale(&mut caller, &source)?,
+                    display_locale,
+                    part,
+                    release,
+                )?,
             };
             char_array(&mut caller, &chars, name)
         },
@@ -497,18 +500,7 @@ fn allocator<T>(caller: &mut Caller<'_, T>, template: &Object) -> Result<Payload
     Ok(PayloadAllocator::new(caller, ty))
 }
 
-pub(super) fn java_string<T>(
-    caller: &mut Caller<'_, T>,
-    string: &PayloadAllocator,
-    chars: &Array,
-    text: Characters,
-) -> Result<Val> {
-    let chars = super::http::string_storage(caller, chars, text)?;
-    let payload = Val::AnyRef(Some(chars.to_anyref().into()));
-    let string = PayloadAllocator::allocate(caller, string, &[payload])?;
-    Ok(Val::AnyRef(Some(string.to_anyref().into())))
-}
-
+pub(super) use unjw_host_wasmtime::java_string;
 fn optional_chars<T>(caller: &mut Caller<'_, T>, array: Option<Array>) -> Result<Characters> {
     array
         .as_ref()
@@ -592,22 +584,7 @@ fn component<T>(caller: &mut Caller<'_, T>, locale: &Object, index: usize) -> Re
     read_string(caller, field)
 }
 
-pub(super) fn read_string<T>(caller: &mut Caller<'_, T>, field: Val) -> Result<Characters> {
-    let string = field
-        .anyref()
-        .flatten()
-        .context("missing locale component")?
-        .rooted_struct(&mut *caller)?
-        .context("locale component must be a String")?;
-    let field = string.payload_field(&mut *caller, 0)?;
-    let chars = field
-        .anyref()
-        .flatten()
-        .context("missing locale text")?
-        .rooted_array(&mut *caller)?
-        .context("locale component must contain a char array")?;
-    units(caller, &chars)
-}
+pub(super) use unjw_host_wasmtime::read_string;
 
 fn has_extension_slot<T>(caller: &mut Caller<'_, T>, locale: &Object) -> Result<bool> {
     Ok(locale.ty(&*caller)?.payload_field(4).is_some())
@@ -763,7 +740,10 @@ fn unicode_value<'a>(extensions: Option<&'a str>, expected: &str) -> Option<&'a 
     extension_value(extension_value(extensions, "u"), expected)
 }
 
-pub(super) fn calendar_type<T>(caller: &mut Caller<'_, T>, locale: &Object) -> Result<Option<String>> {
+pub(super) fn calendar_type<T>(
+    caller: &mut Caller<'_, T>,
+    locale: &Object,
+) -> Result<Option<String>> {
     let extensions = read_extensions(caller, locale)?;
     Ok(unicode_value(extensions.as_deref(), "ca").map(str::to_owned))
 }
@@ -1080,10 +1060,22 @@ pub(in crate::runtime_cli) fn available_locales_data(release: i32) -> Result<&'s
     }
     const DATA: [&str; 5] = [
         include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-8.txt")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-11.txt")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-17.txt")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-21.txt")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/available-locales-25.txt")),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/available-locales-11.txt"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/available-locales-17.txt"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/available-locales-21.txt"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/available-locales-25.txt"
+        )),
     ];
     Ok(DATA[super::string_case::release_index(release)?])
 }
@@ -1093,11 +1085,26 @@ pub(in crate::runtime_cli) fn break_locales_data(release: i32) -> Result<&'stati
         return Ok(rows);
     }
     const DATA: [&str; 5] = [
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-8.tsv")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-11.tsv")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-17.tsv")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-21.tsv")),
-        include_str!(concat!(env!("UNJW_LOCALE_DIR"), "/break-iterator/locales-25.tsv")),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/break-iterator/locales-8.tsv"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/break-iterator/locales-11.tsv"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/break-iterator/locales-17.tsv"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/break-iterator/locales-21.tsv"
+        )),
+        include_str!(concat!(
+            env!("UNJW_LOCALE_DIR"),
+            "/break-iterator/locales-25.tsv"
+        )),
     ];
     Ok(DATA[super::string_case::release_index(release)?])
 }

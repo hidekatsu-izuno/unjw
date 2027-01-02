@@ -1,7 +1,7 @@
 //! Mutable native state for Calendar and GregorianCalendar.
 
 use crate::runtime_cli::MutexExt;
-pub(super) mod civil;
+pub(super) use unjw::java::civil;
 mod builder;
 mod names;
 mod description;

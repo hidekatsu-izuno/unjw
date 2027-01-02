@@ -8,7 +8,7 @@ use super::{
     GuestArray, GuestObject, Outcome, Reply, bounds, number, require_callback, set_number, source,
     valid_range,
 };
-use unjw_base64 as codec;
+use super::super::codec;
 use unjw_host_wasmtime::GuestBytes;
 
 struct Decoder {

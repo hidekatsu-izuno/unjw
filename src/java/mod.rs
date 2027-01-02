@@ -19,6 +19,10 @@ pub mod compiler;
 #[doc(hidden)]
 pub mod data_index;
 #[doc(hidden)]
+pub mod bidi;
+pub mod civil;
+pub mod encoding;
+pub mod numbers;
 pub mod floating;
 pub mod identifier;
 #[doc(hidden)]

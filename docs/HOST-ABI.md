@@ -26,9 +26,15 @@ core image-icc-cmyk (array,i32,i32,array) -> (array?)
 
 ## ICC 色変換
 
-[配列アダプター](../src/runtime_cli/archive/image_io/convert/profile.rs) は `image-icc-cmyk` の入力を先に読み、[色変換](../crates/unjw-image-color/src/convert/profile.rs) の実行中だけプロファイルのバイト列を借用する。入力が短い場合はプロファイルが不正でも trap になる。結果の配列は入力と同じ具体型で新規に確保する。
+[配列アダプター](../crates/unjw-image/src/io/convert/profile.rs) は `image-icc-cmyk` の入力を先に読み、[色変換](../crates/unjw-image/src/convert/profile.rs) の実行中だけプロファイルのバイト列を借用する。入力が短い場合はプロファイルが不正でも trap になる。結果の配列は入力と同じ具体型で新規に確保する。
 
-[変換経路の準備](../src/runtime_cli/archive/image_io/convert/plan.rs) では、隣接する色空間 ID が等しく、プロファイルが同じゲスト参照または両方とも null の場合に重複を省く。`image-icc-plan` が返す externref は [ColorPlan](../crates/unjw-image-color/src/convert/plan.rs) を所有し、以後の `image-icc-row` は準備時点の変換表を使う。ゲスト配列への参照は保持しない。
+[変換経路の準備](../crates/unjw-image/src/io/convert/plan.rs) では、隣接する色空間 ID が等しく、プロファイルが同じゲスト参照または両方とも null の場合に重複を省く。`image-icc-plan` が返す externref は [ColorPlan](../crates/unjw-image/src/convert/plan.rs) を所有し、以後の `image-icc-row` は準備時点の変換表を使う。ゲスト配列への参照は保持しない。
+
+## 文書と JDBC
+
+[共通の文書操作](../crates/unjw-host-wasmtime/src/document.rs) は externref が所有する文書に対して種別、検索、整数値、文字列を問い合わせる。JSON と XML は別々に実装し、個別の操作で必要な型を検査する。文字列の戻り値はゲスト配列にコピーし、参照を文書に保存しない。
+
+[JDBC](../crates/unjw-jdbc/src/lib.rs) は SQL 日時と WebRowSet XML を別々に登録する。日時変換は呼び出し元の既定タイムゾーンを使う。[WebRowSet](../crates/unjw-jdbc/src/rowset.rs) はバイト入力に XML の文字コード判定を使い、文字入力は UTF-16 として受け取る。更新前の値、更新の有無、現在値を保持し、null と空文字列を区別する。
 
 ## Base64 と音声
 
@@ -41,7 +47,7 @@ core image-icc-cmyk (array,i32,i32,array) -> (array?)
 [unjw-core](../crates/unjw-core/Cargo.toml) が Java の読み込みと Wasm の生成を担う。[unjw-host-runtime](../crates/unjw-host-runtime/Cargo.toml) はこの API と機能別 crate を使い、コマンドと Servlet のストアにホスト関数を登録する。実装ファイルは従来の [src/runtime_cli](../src/runtime_cli.rs) 以下で共有する。通常の CLI と AOT 専用の起動処理は同じ登録順を使う。ルートの `unjw` は従来の公開 API を再公開する。
 
 - [アーカイブの登録表](../src/runtime_cli/archive/services.rs) は、各組の提供する ABI 識別子と登録処理を対にする。先頭の識別子はリンクマップで登録処理を識別するためにも使う。機能フラグが必要な組では宣言と登録に同じ条件を付ける。
-- [unjw-host-registry](../crates/unjw-host-registry/src/lib.rs) はモジュール名と別名を含む関数名を照合し、`requires` の前提を推移的に追加する。`command` は標準入力や継承ソケットなど、WASI の直接参照がなくてもコマンドの実行環境が必要な関数を示す。依存先の循環があっても同じ組は一度だけ選ぶ。
+- [登録の選択処理](../src/runtime_cli/archive/services/registry.rs) はモジュール名と別名を含む関数名を照合し、`requires` の前提を推移的に追加する。`command` は標準入力や継承ソケットなど、WASI の直接参照がなくてもコマンドの実行環境が必要な関数を示す。依存先の循環があっても同じ組は一度だけ選ぶ。
 - [システムの登録表](../src/runtime_cli/core_host/system.rs) は WASI と記述子の上書き順を保つ。システムの import があるときは、各組の登録結果からモジュール名と関数名を照合する。
 - [native 変換](../src/runtime_cli/native/build.rs) は選択した組だけでリンクを検証する。[起動処理](../src/runtime_cli/native.rs) は同じ選択結果から定数評価で関数ポインターを取り出す。選択結果のバイト列はそのビルド専用で、保存した Wasm には含めない。動的クラスの仮想呼び出し先と単純名の問い合わせは、実行時コンパイルから独立して選択できる。
 
@@ -61,9 +67,8 @@ tools/low-load cargo test --offline --locked -p unjw-host-abi
 tools/low-load cargo test --offline --locked --manifest-path crates/unjw-host-abi/Cargo.toml --target-dir target --all-features
 tools/low-load cargo test --offline --locked --lib discovery_host_abi
 tools/low-load cargo test --offline --locked -p unjw-host-wasmtime
-tools/low-load cargo test --offline --locked -p unjw-host-registry
 tools/low-load cargo test --offline --locked -p unjw-host-runtime -- host_abi_tests command_host_dependencies
-tools/low-load cargo test --offline --locked -p unjw-image-color -p unjw-base64 -p unjw-audio
+tools/low-load cargo test --offline --locked -p unjw-image -p unjw-awt -p unjw-json -p unjw-xml -p unjw-jdbc -p unjw-audio
 tools/low-load cargo test --offline --locked --bin unjw -- host_abi_tests guest_array_tests http_io::tests cmyk_guest_results command_host_dependencies
 tools/low-load cargo test --offline --locked --features swing,native-access,remote-rmi --bin unjw -- host_abi_tests command_host_dependencies cmyk_guest_results
 tools/low-load cargo build --offline --locked --bin unjw
@@ -75,4 +80,14 @@ tools/low-load bash tests/check-host-abi.sh native
 
 [グループ別テスト](../src/runtime_cli/archive/services.rs) は各組の登録名を宣言と比較し、全別名を一つずつ選択する。native でも組ごとに import だけを持つ Wasm のリンクを検証する。システム側では終了コードの処理を有効・無効にした両方で、各登録名を単独で要求する。
 
-容量を調査するときだけ、Linux で `tools/measure-native-size groups` を実行する。標準入力を使う一つのプログラムを、全組を有効にした対照と実際の選択結果でリンクする。[比較処理](../tests/native-group-size.py) はリンクマップに残る登録関数を組ごとに照合する。共通の下位関数は別の組から使われる場合がある。機能ごとの追加削減量は `icc`、`base64`、`midi`、`sampled` を個別に指定して測る。
+容量を調査するときだけ、Linux で `tools/measure-native-size groups` を実行する。標準入力を使う一つのプログラムを、全組を有効にした対照と実際の選択結果でリンクする。[比較処理](../tests/native-group-size.py) はリンクマップに残る登録関数を組ごとに照合する。共通の下位関数は別の組から使われる場合がある。機能ごとの追加削減量は `awt`、`jdbc`、`icc`、`base64`、`midi`、`sampled` を個別に指定して測る。
+
+追加機能を含めた全登録の容量調査では、測定に使う CLI の機能を切り替え、最後に標準構成へ戻す。
+
+```sh
+tools/low-load cargo build --offline --locked --bin unjw
+tools/measure-native-size groups
+tools/low-load cargo build --offline --locked --features swing,native-access,remote-rmi --bin unjw
+tools/measure-native-size groups
+tools/low-load cargo build --offline --locked --bin unjw
+```

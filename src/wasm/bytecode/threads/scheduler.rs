@@ -29,12 +29,17 @@ const OWNER: u32 = 0;
 const CONTINUATION: u32 = 1;
 const NEXT: u32 = 2;
 const SHUTDOWN_HOOK: u32 = 3;
+// Portable workers use 0 for a fresh call, -1 while inside the root run(),
+// and a positive basic-block index while suspended.
+pub(in crate::wasm::bytecode) const RESUME_PC: u32 = 4;
+pub(in crate::wasm::bytecode) const RECEIVER: u32 = 5;
 const MAX_NANOS: i64 = i64::MAX;
 const NANOS_PER_MILLI: i64 = 1_000_000;
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) struct Globals {
     pub current: u32,
+    pub active_entry: Option<u32>,
     pub identifiers: u32,
     pub names: u32,
     pub default_handler: u32,
@@ -50,6 +55,8 @@ pub(in crate::wasm::bytecode) struct Globals {
 impl Globals {
     pub fn new<R: Read + Seek>(linker: &mut Linker<R>) -> Self {
         Self {
+            active_entry: (!NATIVE_CONTINUATIONS).then(||
+                linker.builtin_global("java/lang/Thread/activeEntry", Value::Ref(OBJECT))),
             current: linker.builtin_global("java/lang/Thread/current", Value::Ref(OBJECT)),
             identifiers: linker.builtin_global("java/lang/Thread/identifiers", Value::Long),
             names: linker.builtin_global("java/lang/Thread/names", Value::Int),
@@ -185,7 +192,7 @@ pub(in crate::wasm::bytecode) fn emit_types(types: &mut TypeSection, first: u32)
         // Keep the same three type slots for relocation and shared images.
         types.ty().function([], []);
     }
-    types.ty().struct_([
+    let mut fields = vec![
         FieldType {
             element_type: StorageType::Val(PAYLOAD),
             mutable: false,
@@ -205,7 +212,21 @@ pub(in crate::wasm::bytecode) fn emit_types(types: &mut TypeSection, first: u32)
             element_type: StorageType::Val(ValType::I32),
             mutable: false,
         },
-    ]);
+    ];
+    if !NATIVE_CONTINUATIONS {
+        fields.extend([ValType::I32, PAYLOAD].map(|ty| FieldType {
+            element_type: StorageType::Val(ty),
+            mutable: true,
+        }));
+    }
+    types.ty().struct_(fields);
+}
+
+fn new_entry(code: &mut Vec<W<'static>>) {
+    if !NATIVE_CONTINUATIONS {
+        code.extend([W::I32Const(0), W::RefNull(NULL_REF)]);
+    }
+    code.push(W::StructNew(ENTRY));
 }
 
 pub(in crate::wasm::bytecode) fn relocate(instruction: W<'static>, base: u32) -> W<'static> {
@@ -352,9 +373,9 @@ fn spawn_thread<R: Read + Seek>(
         W::ContNew(CONT),
         W::RefNull(NULL_REF),
         W::I32Const(i32::from(hook)),
-        W::StructNew(ENTRY),
-        W::Call(linker.thread_op(Operation::Enqueue)),
     ]);
+    new_entry(code);
+    code.push(W::Call(linker.thread_op(Operation::Enqueue)));
     globals.counts.changed(thread_local, true, linker, code);
     field(thread, DAEMON, thread_local, code);
     code.extend([
@@ -486,7 +507,9 @@ fn drive<R: Read + Seek>(
             W::RefNull(HeapType::Concrete(CONT)),
             W::RefNull(NULL_REF),
             W::I32Const(0),
-            W::StructNew(ENTRY),
+        ]);
+        new_entry(&mut code);
+        code.extend([
             W::LocalTee(waiter),
             W::Call(linker.thread_op(Operation::Enqueue)),
         ]);
@@ -781,6 +804,17 @@ fn drive<R: Read + Seek>(
             W::End,
         ]);
     }
+    // A callback can recursively drive other workers. Restore the outer entry
+    // before inspecting the result of the inner worker.
+    let previous_entry = if callback { 11 } else { 9 };
+    if let Some(active) = globals.active_entry {
+        code.extend([
+            W::GlobalGet(active),
+            W::LocalSet(previous_entry),
+            W::LocalGet(node),
+            W::GlobalSet(active),
+        ]);
+    }
     let continuation = ValType::Ref(RefType {
         nullable: true,
         heap_type: HeapType::Concrete(CONT),
@@ -800,6 +834,14 @@ fn drive<R: Read + Seek>(
             }]),
         },
     ]);
+    if let Some(active) = globals.active_entry {
+        code.extend([W::LocalGet(previous_entry), W::GlobalSet(active)]);
+        field(ENTRY, RESUME_PC, node, &mut code);
+        code.extend([W::I32Const(0), W::I32GtS, W::If(BlockType::Empty)]);
+        // Reuse the normal suspension path, retaining the worker function.
+        field(ENTRY, CONTINUATION, node, &mut code);
+        code.extend([W::RefAsNonNull, W::Br(1), W::End]);
+    }
     account(THREAD_CPU_END, &mut code);
     store(thread, running, STATE, W::I32Const(TERMINATED), &mut code);
     if linker.classes.target_release() <= 11 {
@@ -927,7 +969,8 @@ fn drive<R: Read + Seek>(
         ]
         .into_iter()
         .chain(callback.then_some(PAYLOAD))
-        .chain((callback && !NATIVE_CONTINUATIONS).then_some(ValType::I32)),
+        .chain((callback && !NATIVE_CONTINUATIONS).then_some(ValType::I32))
+        .chain(globals.active_entry.map(|_| PAYLOAD)),
         code,
     )
 }
@@ -954,6 +997,11 @@ fn worker<R: Read + Seek>(thread: u32, globals: Globals, linker: &mut Linker<R>)
     ]);
     dispatch_uncaught(0, 1, 2, linker, &mut code)?;
     code.push(W::End);
+    if let Some(active) = globals.active_entry {
+        code.extend([W::GlobalGet(active), W::LocalSet(2)]);
+        field(ENTRY, RESUME_PC, 2, &mut code);
+        code.extend([W::I32Const(0), W::I32GtS, W::If(BlockType::Empty), W::Return, W::End]);
+    }
     // Join leaked children on the owner's continuation before publishing termination.
     if linker.classes.target_release() >= 21 {
         field(thread, SCOPES, 1, &mut code);

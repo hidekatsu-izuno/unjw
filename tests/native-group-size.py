@@ -23,6 +23,9 @@ case = os.environ["UNJW_NATIVE_SIZE_CASE"]
 # Restore only the formerly inseparable group. All other service slots,
 # system overrides and class linkage masks must stay identical.
 controls = {
+    "awt": ("color-from-hsb", "numeric-description", "affine", "area-operation",
+            "gradient-raster", "graphics-image", "graphics-add-segment", "font-bounds-tracked"),
+    "jdbc": ("sql-date-time-compose", "rowset-xml-load"),
     "icc": ("image-icc-data", "image-icc-edit", "image-icc-identify"),
     "base64": ("base64-encode", "base64-decode", "base64-separator",
                "base64-stream-read", "base64-stream-write"),
@@ -64,12 +67,15 @@ def link(selection):
     # Inspect retained text sections on Linux without changing symbol stripping.
     args = cmd.copy()
     link_map = source.with_name("link.map")
-    trace = (case in controls or case == "groups") and sys.platform == "linux"
+    trace = (case in controls or case in ("groups", "hello")) and sys.platform == "linux"
     if trace:
         args.append(f"-Clink-arg=-Wl,-Map={link_map}")
     subprocess.run(args, close_fds=False, env=dict(os.environ, UNJW_NATIVE_SELECTION=str(selection)), check=True)
     symbols = set()
     if trace:
+        if selection == source and (destination := os.getenv("UNJW_NATIVE_LINK_MAP")):
+            import shutil
+            shutil.copyfile(link_map, destination)
         with link_map.open(errors="replace") as lines:
             for line in lines:
                 if ".text." in line and "unjw" in line:
@@ -78,7 +84,7 @@ def link(selection):
 
 before, baseline = link(control)
 after, selected = link(source)
-if case == "groups":
+if case == "groups" or (case == "hello" and selected):
     # Each non-inlined registration wrapper has a unique name. Check both
     # reachability in the control and absence when its plan bit is cleared.
     def retained(sections):
@@ -98,13 +104,23 @@ if case == "groups":
             for symbol in sorted(s for s in sections if "register_host_group" in s)[:3]:
                 print(symbol, file=sys.stderr)
             sys.exit(f"incorrect {label} group linkage: {mismatches}")
-    for name, bit in zip(names, original[flags:]):
-        print(f"GROUP {name} {'retained' if bit else 'removed'}", file=sys.stderr)
+    if case == "groups":
+        for name, bit in zip(names, original[flags:]):
+            print(f"GROUP {name} {'retained' if bit else 'removed'}", file=sys.stderr)
+    else:
+        # Generic drop/error helpers can mention unrelated domain types.
+        # Check the registration wrappers above and the compiler entry points.
+        for symbol in selected:
+            if "dynamic_class" in symbol and any(name in symbol for name in
+                    ("compile_builtin_dispatch", "compile_image", "compile_linked_entry")):
+                sys.exit(f"unexpected Hello World dependency: {symbol[:240]}")
 elif baseline:
     removed = baseline - selected
+    if case == "jdbc" and not any("unjw_jdbc6rowset" in s for s in removed):
+        sys.exit("date-only JDBC probe did not remove the WebRowSet codec")
     print(f"TEXT removed={len(removed)}", file=sys.stderr)
     for symbol in sorted(removed):
-        if any(key in symbol for key in ("unjw_image_color", "unjw_audio", "unjw_base64",
+        if any(key in symbol for key in ("unjw_image", "unjw_audio", "unjw_awt",
                                           "image_io3icc", "archive6base64", "midi_file", "archive7sampled")):
             print(f"REMOVED {symbol[:200]}", file=sys.stderr)
 print(f"GROUPS control={before} selected={after} saved={before-after} bytes", file=sys.stderr)

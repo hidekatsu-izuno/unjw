@@ -14,8 +14,8 @@ use crate::wasm::bytecode::{
     exceptions,
 };
 
-const COUNT: u32 = 0;
-const LOCK: u32 = 1;
+pub(in crate::wasm::bytecode) const COUNT: u32 = 0;
+pub(in crate::wasm::bytecode) const LOCK: u32 = 1;
 const NANOS_PER_MILLI: i64 = 1_000_000;
 pub(super) const TIMED: &str = "(JLjava/util/concurrent/TimeUnit;)Z";
 pub(super) const FIELDS: &[ValType] = &[ValType::I32, PAYLOAD];

@@ -1,7 +1,7 @@
 //! Incremental text decoding for Java readers and the tool launcher.
 
 use crate::runtime_cli::MutexExt;
-mod charset;
+use unjw::java::encoding::charset;
 mod encoder;
 mod input_reader;
 mod step;

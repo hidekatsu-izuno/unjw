@@ -220,7 +220,7 @@ fn encode<const JSTL: bool>(input: &[u16], encoding: Encoding) -> Option<Vec<u16
                 .take_while(|&&next| next != SPACE && !safe(next))
                 .count()
                 + 1;
-            for byte in encoding.encode_string(&remaining[..length]) {
+            for byte in super::structured::encode_string(encoding,&remaining[..length]) {
                 output.extend([
                     PERCENT,
                     u16::from(hex[usize::from(byte >> 4)]),

@@ -1,0 +1,22 @@
+[package]
+name = "unjw-image"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+gif = { version = "0.14", default-features = false, features = ["std"] }
+jpeg-decoder = { version = "0.3.2", default-features = false }
+jpeg-encoder = "0.6"
+png = "0.18"
+skia-rs-core = "0.6"
+skia-rs-codec = "0.6"
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+wasmtime = { version = "=52.0.1", default-features = false, features = ["gc", "gc-copying", "gc-drc", "runtime", "std"] }
+weezl = "0.1.12"
+zlib-rs = { version = "=0.6.9", default-features = false, features = ["std", "__internal-api"] }

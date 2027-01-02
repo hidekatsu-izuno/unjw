@@ -10,7 +10,7 @@ mod atomic_pair;
 mod atomic_reference;
 mod atomic_reference_array;
 pub(super) mod blocking_queue;
-mod count_down_latch;
+pub(super) mod count_down_latch;
 mod cyclic_barrier;
 mod deadlines;
 mod delay_queue;

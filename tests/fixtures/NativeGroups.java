@@ -6,6 +6,18 @@ import javax.sound.midi.MidiSystem;
 import javax.sound.sampled.AudioSystem;
 
 // Each entry point is packaged alone so unrelated imports cannot reach the launcher.
+class NativeAwt {
+    public static void main(String[] args) {
+        System.out.println(java.awt.Color.HSBtoRGB(0.5f, 0.75f, 1f));
+    }
+}
+
+class NativeJdbc {
+    public static void main(String[] args) {
+        System.out.println(java.sql.Date.valueOf("2024-02-29"));
+    }
+}
+
 class NativeIcc {
     public static void main(String[] args) {
         byte[] header = ICC_Profile.getInstance(ColorSpace.CS_sRGB).getData(ICC_Profile.icSigHead);

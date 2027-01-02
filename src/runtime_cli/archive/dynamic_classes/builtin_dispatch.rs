@@ -58,6 +58,7 @@ impl Call {
         actual: &str,
         abi: BuiltinAbi,
     ) -> Result<(Instance, Func)> {
+        super::require_compiler()?;
         let wasm = dynamic_class::compile_builtin_dispatch(
             self.release,
             actual,

@@ -13,6 +13,7 @@ path = "../../src/engine.rs"
 default = ["compiler"]
 compiler = ["wasmtime/cranelift"]
 native-runtime = []
+portable-scheduler = []
 native-access = ["dep:unjw-native-access", "unjw-host-abi/native-access"]
 remote-rmi = ["dep:unjw-remote-rmi", "unjw-host-abi/remote-rmi"]
 swing = ["dep:unjw-swing", "unjw-host-abi/swing"]
@@ -30,7 +31,6 @@ encoding_rs = "0.8"
 fastxml = { version = "0.13", default-features = false }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 foreign-types = "0.3"
-gif = { version = "0.14", default-features = false, features = ["std"] }
 hashlink = "0.12"
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
@@ -70,6 +70,3 @@ rustix = { version = "1.1", features = ["event", "fs", "net", "param", "process"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }
-
-[dev-dependencies]
-tokio = { version = "1", features = ["test-util"] }

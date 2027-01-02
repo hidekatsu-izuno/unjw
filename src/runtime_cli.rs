@@ -82,21 +82,7 @@ fn preopen_directories(
     Ok(())
 }
 
-pub(crate) trait MutexExt<T> {
-    fn lock_unpoisoned(&self) -> std::sync::MutexGuard<'_, T>;
-    fn get_mut_unpoisoned(&mut self) -> &mut T;
-}
-
-impl<T> MutexExt<T> for std::sync::Mutex<T> {
-    fn lock_unpoisoned(&self) -> std::sync::MutexGuard<'_, T> {
-        self.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    fn get_mut_unpoisoned(&mut self) -> &mut T {
-        self.get_mut()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-}
+pub(crate) use unjw_host_wasmtime::MutexExt;
 
 pub(crate) fn lock_unpoisoned<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock_unpoisoned()

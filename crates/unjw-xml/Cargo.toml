@@ -1,0 +1,18 @@
+[package]
+name = "unjw-xml"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+encoding_rs = "0.8"
+fastxml = { version = "0.13", default-features = false }
+indexmap = { version = "2", features = ["serde"] }
+memchr = "2"
+openssl = "0.10"
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+url = "2.5"
+wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
+zeroize = "1"

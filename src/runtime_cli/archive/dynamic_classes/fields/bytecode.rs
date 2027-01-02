@@ -291,6 +291,7 @@ fn resolve<T: 'static>(
                 )),
             }));
         }
+        super::super::require_compiler()?;
         let wasm = field
             .compile(
                 from.target(),

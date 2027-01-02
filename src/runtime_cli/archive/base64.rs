@@ -1,6 +1,6 @@
 //! Base64 conversion of guest byte arrays.
 
-use unjw_base64 as codec;
+mod codec;
 mod streams;
 pub(super) use streams::link as link_streams;
 

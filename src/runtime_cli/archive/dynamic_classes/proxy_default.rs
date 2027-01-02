@@ -205,6 +205,7 @@ fn builtin_adapter<T: 'static>(
     {
         return Ok(entry);
     }
+    super::require_compiler()?;
     let wasm = dynamic_class::compile_builtin_proxy_default(
         target,
         &key.owner,

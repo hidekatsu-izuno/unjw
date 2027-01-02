@@ -120,6 +120,7 @@ pub(super) fn compile_reflection<T>(
     entry: CompileEntry<'_>,
     mut retried: ResolutionAttempts,
 ) -> anyhow::Result<(Vec<u8>, Vec<SymbolicClass>)> {
+    anyhow::ensure!(cfg!(feature = "compiler"), "{}", super::NO_COMPILER);
     let mut attempts = HashSet::new();
     let mut dependencies: Vec<_> = match entry {
         CompileEntry::Invocation(call) => std::iter::once(call.symbolic)

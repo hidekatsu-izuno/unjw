@@ -30,7 +30,7 @@
 - ✅ [HTTP ヘッダーの容量超過](../src/runtime_cli/http_fields.rs)　[Java からの回帰試験](../tests/compare-http-header-capacity.sh)で、異なる名前を大量に追加すると `HttpURLConnection.addRequestProperty` から Rust の `HeaderMap` が停止する現象を再現した。修正後は Java 25 設定で `IllegalArgumentException` を捕捉し、失敗した名前が追加されず、登録済みの値の取得・追加・更新ができることを確認した。HTTP クライアント・WebSocket・単独 REST・Servlet のヘッダー登録で容量検査を共有する。Servlet の取得値と送信値、既存の名前への追記、送信時に必要な項目の余地、プロキシ用の値の選別は Rust の単体試験で確認した。通常のヘッダー取得と WebSocket の Cookie（平文・TLS）は OpenJDK 25 と比較済み。WebSocket では復号済みのヘッダー文字列から UTF-16 配列への再変換を省き、[不正な値](../tests/fixtures/WebSocketValidationProbe.java)と [送信時の文字変換](../tests/fixtures/WebSocketTargetProbe.java)を OpenJDK 25 と照合した。
 - ✅ [JNI メソッドの記述子](../src/wasm/bytecode/native_access.rs)　スカラー呼び出しの変換時に戻り値の文字数を検査する。空の戻り値での添字アクセスをなくし、複数の戻り値と void 引数も変換候補から外す。境界条件を単体試験で確認した。
 - ✅ [URI の検査と復号](../src/runtime_cli/archive/uri.rs) はユーザー情報の角括弧を IPv6 ホストの一部と誤認しないよう検査し、% の後続 2 桁を検査と復号の両方で確認する。[例外と復号の回帰試験](../tests/fixtures/UriEscapeProbe.java)（`tests/compare-runtime.sh --uri-escapes`）で `URISyntaxException` の理由と UTF-16 上の位置、`URI.create` の `IllegalArgumentException` の原因、捕捉後の IPv6 スコープ付き URI の相対解決を OpenJDK 21・25 と比較した。角括弧内の復号と相対化に関する[既存の差異](ISSUES_OpenJDK.md)は維持する。
-- ✅ 数値書式の幅が 65,536 桁以上のときに Rust の動的な桁幅指定で発生する `panic` を防止した。[XSLT の採番](../src/runtime_cli/archive/structured/dom/transform/stylesheet/numbering.rs) は `xsl:number` の桁埋めを直接出力し、桁区切りは埋めたゼロも含めて右から数える。[SimpleDateFormat](../src/runtime_cli/archive/date_format.rs) は数値フィールドの表示幅を `DecimalFormat` の整数と同じ最大 309 桁に制限する。パターンの解析や文字列フィールドの幅は変更しない。[採番の比較](../tests/fixtures/XmlNumberWidthProbe.java) と [日時の比較](../tests/fixtures/DateNumberWidthProbe.java) で 65,535・65,536・70,000 桁と後続の通常書式を同じインスタンスで実行し、OpenJDK 8・11・17・21・25 と照合した。最適化を有効にした採番の単体試験では、アラビア数字 65,536 桁の区切りあり・なしを全文照合した。
+- ✅ 数値書式の幅が 65,536 桁以上のときに Rust の動的な桁幅指定で発生する `panic` を防止した。[XSLT の採番](../crates/unjw-xml/src/dom/transform/stylesheet/numbering.rs) は `xsl:number` の桁埋めを直接出力し、桁区切りは埋めたゼロも含めて右から数える。[SimpleDateFormat](../src/runtime_cli/archive/date_format.rs) は数値フィールドの表示幅を `DecimalFormat` の整数と同じ最大 309 桁に制限する。パターンの解析や文字列フィールドの幅は変更しない。[採番の比較](../tests/fixtures/XmlNumberWidthProbe.java) と [日時の比較](../tests/fixtures/DateNumberWidthProbe.java) で 65,535・65,536・70,000 桁と後続の通常書式を同じインスタンスで実行し、OpenJDK 8・11・17・21・25 と照合した。最適化を有効にした採番の単体試験では、アラビア数字 65,536 桁の区切りあり・なしを全文照合した。
 - ✅ [SimpleDateFormat の整数境界](../src/runtime_cli/archive/date_format/parse.rs)　数値を一律に 32 ビットで折り返していた差異を修正した。符号付き long に収まる場合は下位 32 ビットを取り、範囲を超える場合は int の上限または下限にする。[ミリ秒の解析試験](../tests/fixtures/DateIntegerBoundaryProbe.java) で OpenJDK 8・11・17・21・25 と比較した。寛容・厳密の両モードで全角数字、長い先頭ゼロ、符号のみの入力、失敗直後の正常入力を含む 30 件の日時と ParsePosition が一致した。
 - ✅ [DecimalFormat の数字処理](../src/runtime_cli/archive/message_format/number.rs) は `setZeroDigit` で指定した値に Java の `char` と同じく 16 ビットで加算する。Rust の `char` で表現できない桁だけ位置と UTF-16 コード単位を記録して返す。読み取りも指定された数字を優先する。指数表記で仮数の拡大が倍精度の上限を超え得る場合は、文字列上で小数点を移す。[比較試験](../tests/fixtures/DecimalDigitProbe.java)（`tests/compare-runtime.sh --decimal-digits`）でサロゲート境界・16 ビットの折り返しを含む 6 種のゼロ文字、整数・小数・指数の書式と再解析、`FieldPosition`、309 桁の指数表記を OpenJDK 21・25 と照合した。
 - ✅ [子プロセスの起動](../src/runtime_cli/archive/process.rs) では標準出力・標準エラーの読み取りに `thread::Builder::spawn` を使う。読取スレッドを作成できなければ、登録前にパイプの待機を解除して子を終了・回収し、起動エラーを原因付きの `IOException` に変換する。Linux で Rust 試験 `failed_reader_start_reaps_child_and_allows_retry` は 1 本目と 2 本目に個別に失敗を注入し、回収と再起動を確認した。Java 側は [パイプラインの比較](../tests/fixtures/ProcessPipelineProbe.java) で、最終段の実行ファイルがない場合の例外の原因、子の残数、次のパイプラインの出力と終了を Java 11・25 設定で OpenJDK 25 と照合した。
@@ -48,7 +48,7 @@
 - ✅ [小数秒の解析](../tests/fixtures/ParsedFractionRangeProbe.java) はナノ秒を時刻確定まで 64 ビットで保持する。ミリ秒・マイクロ秒だけを指定した場合はナノ秒に変換してから範囲を判定する。`LENIENT` では 30 億ナノ秒を 3 秒に繰り上げる場合と時刻がなく値をそのまま返す場合を分ける。全 3 種の解決スタイルで OpenJDK 21・25 と一致した。
 - ✅ [独自の暦が返す日付と時刻](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs) は、エポック日と一日のナノ秒の範囲を秒換算前に確認する。範囲外の値をフィールド解決エラーとして扱い、上下限ちょうどと未指定は受け付ける。Rust 単体試験で確認した。
 - ✅ [日時のホスト関数](../src/runtime_cli/archive/chrono.rs) は列挙番号を検査してから [共通処理](../src/wasm/archive_runtime/chrono.rs) を呼ぶ。日時書式からの直接呼び出しも `ChronoField` から番号を作る。`YEAR_LENGTH` は有効な日付について必ず成功する。[Validation の重複除去](../src/wasm/validation_xml/mappings.rs) は同じ列を変更せずに判定結果を 1 要素につき 1 件作成し、`retain` が同じ件数を消費する。以上の `expect`・`unwrap` には Java 入力による失敗経路がなく、追加の実行時検査は行わない。
-- 呼び出し元の検査を確認した箇所。[`Bidi` の行方向判定](../src/runtime_cli/archive/string_text/bidi.rs)の先頭要素は、`createLineBidi` 経由では空範囲を除外し、[TextLayout 経由](../src/runtime_cli/archive/fonts/layout.rs)でも空の行を除外してから参照する。[日時解決](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs)の Instant と時差の加算は、先に Instant の上下限を検査する。いずれも同じ検査を重ねない。
+- 呼び出し元の検査を確認した箇所。[`Bidi` の行方向判定](../src/runtime_cli/archive/string_text/bidi.rs)の先頭要素は、`createLineBidi` 経由では空範囲を除外し、[TextLayout 経由](../crates/unjw-awt/src/fonts/layout.rs)でも空の行を除外してから参照する。[日時解決](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs)の Instant と時差の加算は、先に Instant の上下限を検査する。いずれも同じ検査を重ねない。
 - 明示的な `panic!` に加え、配列添字、UTF-8 の途中でのスライス、長さやオフセット計算のオーバーフロー、ゼロ除算、範囲外のシフトも対象とする。失敗し得る処理を事前検査し、既存のエラー伝達経路から Java の例外型・原因・失敗位置や戻り値に変換する。一律の `catch_unwind` で内部不具合を隠さない。
 - 修正ごとに Java の最小再現例を追加し、対象の OpenJDK または Jakarta 仕様と比較する。例外捕捉後に同じ実行環境で次の正常操作が成功すること、失敗時の副作用、デバッグ・リリース間の差も確認する。
 
@@ -1784,7 +1784,7 @@ REST の互換性は [Jakarta REST 4.0 仕様](https://jakarta.ee/specifications
 
 **✅ JSON-P と XML の入力を一括転送。** [文書バッファ](../src/runtime_cli/archive/structured.rs) と [文字ストリーム](../src/runtime_cli/archive/structured/output.rs) の `char[]` は、範囲を検査して WasmGC から Rust の格納先へ一括で追記する。UTF-16 のコード単位をそのまま保ち、途中で分割されたサロゲートペアを転送時に置換しない。文字列の復号では `byte[]` の指定範囲を直接読み、入力全体の一時コピーを省いた。
 
-[JSON-P パーサー](../src/runtime_cli/archive/structured/json/parser.rs) も、Reader からの入力を字句解析用バッファへ直接追記する。InputStream からの入力は読み込みごとに WasmGC 配列を参照する。文字コード判定と UTF-32 の端数用には4バイトの固定領域を使い、次回へ持ち越すのは最大3バイト。UTF-8・UTF-16 の分割文字は `encoding_rs` のデコーダーが処理する。字句や解析結果の記憶領域は別に必要となる。
+[JSON-P パーサー](../crates/unjw-json/src/parser.rs) も、Reader からの入力を字句解析用バッファへ直接追記する。InputStream からの入力は読み込みごとに WasmGC 配列を参照する。文字コード判定と UTF-32 の端数用には4バイトの固定領域を使い、次回へ持ち越すのは最大3バイト。UTF-8・UTF-16 の分割文字は `encoding_rs` のデコーダーが処理する。字句や解析結果の記憶領域は別に必要となる。
 
 `bash tests/compare-json-values.sh --parser` で [イベントと位置情報](../tests/fixtures/JsonParserProbe.java) および [ストリーム操作](../tests/fixtures/JsonParserStreamProbe.java) を Parsson 1.1.7 と照合した。Rust の開発ビルドで、ASCII 65,536文字の文字列を1個含む JSON 配列を `StringReader` から読み、パーサーの生成、先頭文字列の取得と長さの確認、終了までを測定した。同じ Wasm で変更前後のランタイムを実行順を入れ替えて各2回起動し、各回2回の予熱後に7回計測した。14回の中央値は 95.48 ms から 2.95 ms に短縮した。起動時間と Wasm のコンパイル時間は含まない。
 
@@ -2197,7 +2197,7 @@ Servlet は引き続き別途提供する。各仕様の動作確認とプロフ
 
 **任意の Shape と小数座標**　[クリップの比較](../tests/compare-graphics-clips.sh) は通常 JAR で Java 8・11・17・21・25 の 25 件、Spring Boot 形式で Java 25 の 3 件が通過した。[独自 Shape](../tests/fixtures/GraphicsPathProbe.java) の `PathIterator` から複数の輪郭、塗り規則、二次・三次曲線の制御点を一度だけ読み取る。アフィン変換後も制御点を保持し、描画時は 1 行に複数の描画区間を許す。矩形との交差では交点で曲線を分割し、任意パス同士の交差と点の内外判定では線分近似を使う。[小数座標の比較](../tests/fixtures/GraphicsFractionalProbe.java) では `Rectangle2D.Float/Double` の変更と変換後の境界の独立性を検証する。Java 8・11・17 の境界計算は制御点を含め、21・25 は曲線の極値を使う。軸に平行な小数矩形のクリップは Java 8 では外側へ丸め、11 以降では画素の中心で判定する。
 
-**✅ 曲線を矩形で切り取ったときの整数境界を Java 8・11・17・21・25 で比較済み**　[クリップ処理](../src/runtime_cli/archive/fonts/clip/path/convex.rs) は軸に平行な矩形と曲線の交差で、曲線を高さが単調に変化する区間に分割する。縦辺との交点は短い弦を使って高さを求め、その高さで曲線を切り取る。[独自 Shape の比較](../tests/fixtures/GraphicsPathProbe.java) では矩形20通りについて `Graphics2D.getClipBounds()`、`getClip().getBounds()`、小数の左端、形状の取得後も元の境界が変わらないことを検査する。左端が 2 と 3 の矩形では二次曲線の制御点も照合する。
+**✅ 曲線を矩形で切り取ったときの整数境界を Java 8・11・17・21・25 で比較済み**　[クリップ処理](../crates/unjw-awt/src/fonts/clip/path/convex.rs) は軸に平行な矩形と曲線の交差で、曲線を高さが単調に変化する区間に分割する。縦辺との交点は短い弦を使って高さを求め、その高さで曲線を切り取る。[独自 Shape の比較](../tests/fixtures/GraphicsPathProbe.java) では矩形20通りについて `Graphics2D.getClipBounds()`、`getClip().getBounds()`、小数の左端、形状の取得後も元の境界が変わらないことを検査する。左端が 2 と 3 の矩形では二次曲線の制御点も照合する。
 
 (2, 2) から (10, 8) の切り取りでは、左端の交点が 2 をわずかに下回る。倍精度の内部形状では整数境界が x=1、幅10、無変換で `getClip()` が返す単精度の複製では左端が 1.999999761581421、整数境界が x=1、幅9 になる。通常の比較でこれらの整数境界と各画素の塗り分けが一致した。任意パス同士の交差は引き続き線分近似のため、すべての形状の丸めが一致する保証はない。
 
@@ -2325,9 +2325,9 @@ Java 25 向けの開発ビルドで [4,096 行の計測](../tests/measure-loweri
 
 **✅ XPath の InputSource 入力。** [OpenJDK 25 との比較](../tests/fixtures/XPathTypedProbe.java)で、XPath と XPathExpression の `evaluateExpression` が内部の DocumentBuilder を通して数値と文字列を返すことを確認した。
 
-**✅ XML Schema のバイト入力と再帰的な要素の診断位置。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaEncodingProbe.java)で、UTF-8・UTF-16・UTF-16BE・UTF-16LE・ISO-8859-1 のテキストと入力・宣言エンコーディング、同名要素の入れ子で必須の子要素を欠く場合の終了位置を確認した。DocumentBuilder と Validator で [XML デコーダー](../src/runtime_cli/archive/structured/xml_input.rs)を共有する。
+**✅ XML Schema のバイト入力と再帰的な要素の診断位置。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaEncodingProbe.java)で、UTF-8・UTF-16・UTF-16BE・UTF-16LE・ISO-8859-1 のテキストと入力・宣言エンコーディング、同名要素の入れ子で必須の子要素を欠く場合の終了位置を確認した。DocumentBuilder と Validator で [XML デコーダー](../crates/unjw-xml/src/xml_input.rs)を共有する。
 
-**✅ XML Schema の終了タグ位置と UTF-16 列番号。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaEndProbe.java)で、整数・列挙値のエラー通知回数、必須の子要素がない場合の親要素の終了位置、補助文字・CDATA・コメント・空要素・CRLF を含む入力を確認した。[位置の対応付け](../src/runtime_cli/archive/structured/validation/locations.rs)は StAX と同じ位置追跡処理を使う。
+**✅ XML Schema の終了タグ位置と UTF-16 列番号。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaEndProbe.java)で、整数・列挙値のエラー通知回数、必須の子要素がない場合の親要素の終了位置、補助文字・CDATA・コメント・空要素・CRLF を含む入力を確認した。[位置の対応付け](../crates/unjw-xml/src/validation/locations.rs)は StAX と同じ位置追跡処理を使う。
 
 **✅ XML Schema の必須属性エラーの入力元と開始タグ位置。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaLocationProbe.java)で、DocumentBuilder と Validator が返す公開 ID・システム ID・行・列を確認した。DOM は検証用 XML の開始タグを元の入力順と照合し、コメントを除去しても元の位置を返す。
 
@@ -2337,17 +2337,17 @@ Java 25 向けの開発ビルドで [4,096 行の計測](../tests/measure-loweri
 
 **✅ DOM の入れ子の共用型、CDATA 境界、動的な型指定。** OpenJDK 21・25 と[型と子ノードの比較](../tests/fixtures/DomSchemaContentProbe.java)を行い、共用型のメンバー選択とテキストの確定位置、CDATA やコメントをまたぐ空白処理を確認した。[動的な型指定の比較](../tests/fixtures/DomSchemaOverrideProbe.java)では、別の接頭辞を使う `xsi:type`、必須属性、数値範囲、制限・拡張の禁止、元の DOM が保持する属性名を確認した。
 
-**✅ DOM のリスト項目型、共用型の選択と空白処理。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaListProbe.java)で、リスト項目の基底型、数値の上限による共用型の選択、属性と要素の空白処理、既定属性、正規化後の ID 検索を確認した。[値処理](../src/runtime_cli/archive/structured/dom/schema/values.rs)は fastxml の基本型と制約の検証を利用する。
+**✅ DOM のリスト項目型、共用型の選択と空白処理。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaListProbe.java)で、リスト項目の基底型、数値の上限による共用型の選択、属性と要素の空白処理、既定属性、正規化後の ID 検索を確認した。[値処理](../crates/unjw-xml/src/dom/schema/values.rs)は fastxml の基本型と制約の検証を利用する。
 
-**✅ DOM の匿名型と制限・拡張による派生型。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaTypesProbe.java)で、匿名型名、`xsi:type` の名前空間解決、基底型から継承した属性、ID 派生型の検索、`isDerivedFrom` の制限・拡張の判定を確認した。今回の条件では XSD 由来の既定属性を削除しても復元されない。[型の派生判定](../src/runtime_cli/archive/structured/dom/schema/types.rs)
+**✅ DOM の匿名型と制限・拡張による派生型。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaTypesProbe.java)で、匿名型名、`xsi:type` の名前空間解決、基底型から継承した属性、ID 派生型の検索、`isDerivedFrom` の制限・拡張の判定を確認した。今回の条件では XSD 由来の既定属性を削除しても復元されない。[型の派生判定](../crates/unjw-xml/src/dom/schema/types.rs)
 
-**✅ DocumentBuilder のローカル XML Schema 連携。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaProbe.java)で、ビルダー作成時のスキーマの保持、名前付き型と型の名前空間、属性の既定値と固定値、空要素の既定テキスト、`xs:ID` の検索、エラーハンドラーからの例外伝播を確認した。[DOM の型付け](../src/runtime_cli/archive/structured/dom/schema.rs)には fastxml のコンパイル済みスキーマを使う。
+**✅ DocumentBuilder のローカル XML Schema 連携。** [OpenJDK 21・25 との比較](../tests/fixtures/DomSchemaProbe.java)で、ビルダー作成時のスキーマの保持、名前付き型と型の名前空間、属性の既定値と固定値、空要素の既定テキスト、`xs:ID` の検索、エラーハンドラーからの例外伝播を確認した。[DOM の型付け](../crates/unjw-xml/src/dom/schema.rs)には fastxml のコンパイル済みスキーマを使う。
 
-**✅ DocumentBuilder での本文中の外部一般実体の展開。** [OpenJDK 21・25 との比較](../tests/fixtures/DomGeneralEntityProbe.java)で、内部・外部 DTD で宣言した実体の入れ子、要素を含む置換、コメント・CDATA・処理命令内の参照の保持、循環や属性値内の外部実体の拒否を確認した。[展開処理](../src/runtime_cli/archive/structured/dom/dtd/parameters/content.rs)はパラメーター実体と参照回数・展開量の上限を共有する。
+**✅ DocumentBuilder での本文中の外部一般実体の展開。** [OpenJDK 21・25 との比較](../tests/fixtures/DomGeneralEntityProbe.java)で、内部・外部 DTD で宣言した実体の入れ子、要素を含む置換、コメント・CDATA・処理命令内の参照の保持、循環や属性値内の外部実体の拒否を確認した。[展開処理](../crates/unjw-xml/src/dom/dtd/parameters/content.rs)はパラメーター実体と参照回数・展開量の上限を共有する。
 
-**✅ DocumentBuilder での外部パラメーター実体の解決。** [OpenJDK 21・25 との比較](../tests/fixtures/DomNestedDtdProbe.java)で、内部・外部 DTD からの入れ子の参照、リゾルバーが返した基準 URI、ISO-8859-1 のバイト入力、属性の既定値と ID 検索、例外の伝播を確認した。[ランタイム](../src/runtime_cli/archive/structured/dom/dtd/external.rs)はアプリが返したストリームを合計 16 MiB まで読み、システム ID だけでは外部へアクセスしない。
+**✅ DocumentBuilder での外部パラメーター実体の解決。** [OpenJDK 21・25 との比較](../tests/fixtures/DomNestedDtdProbe.java)で、内部・外部 DTD からの入れ子の参照、リゾルバーが返した基準 URI、ISO-8859-1 のバイト入力、属性の既定値と ID 検索、例外の伝播を確認した。[ランタイム](../crates/unjw-xml/src/dom/dtd/external.rs)はアプリが返したストリームを合計 16 MiB まで読み、システム ID だけでは外部へアクセスしない。
 
-**✅ DTD 内で値を宣言したパラメーター実体と条件付きセクション。** [OpenJDK 21・25 との比較](../tests/fixtures/DomDtdSectionsProbe.java)で、内部宣言の優先、外部 DTD の宣言内の展開、入れ子の `INCLUDE` と `IGNORE`、不正な条件と循環参照の拒否を確認した。[展開処理と単体テスト](../src/runtime_cli/archive/structured/dom/dtd/parameters.rs)では参照回数と展開量の上限を内部・外部 DTD で共有している。
+**✅ DTD 内で値を宣言したパラメーター実体と条件付きセクション。** [OpenJDK 21・25 との比較](../tests/fixtures/DomDtdSectionsProbe.java)で、内部宣言の優先、外部 DTD の宣言内の展開、入れ子の `INCLUDE` と `IGNORE`、不正な条件と循環参照の拒否を確認した。[展開処理と単体テスト](../crates/unjw-xml/src/dom/dtd/parameters.rs)では参照回数と展開量の上限を内部・外部 DTD で共有している。
 
 **✅ DocumentBuilder の外部 DTD リゾルバー。** [OpenJDK 21・25 との比較](../tests/fixtures/DomExternalDtdProbe.java)で、`EntityResolver` と `EntityResolver2` の引数、文字・バイトストリーム、属性の既定値と ID 型、一般実体、記法、内部宣言の優先、例外の伝播を確認した。ランタイムから外部識別子への自動アクセスは行わない。
 
@@ -2375,7 +2375,7 @@ Java 25 向けの開発ビルドで [4,096 行の計測](../tests/measure-loweri
 
 **✅ DOM の文字データと属性の変更通知。** 文字データの直接編集や、要素、`Attr`、`NamedNodeMap` からの属性編集で変更イベントを送る。[比較用の Java コード](../tests/fixtures/DomMutationProbe.java) で通知順、変更前後の値、伝播、リスナー解除後の動作を確認する。
 
-**✅ QName の列挙制約を実装・比較済み。** [スキーマの列挙値](../src/runtime_cli/archive/structured/validation/qnames.rs)は宣言位置、文書の値は元の要素で名前空間を解決し、URI とローカル名の組で比較する。パターン制約は元の字句を使う。[DOM と Validator の比較](../tests/fixtures/DomQNameEnumerationProbe.java)で、別名の接頭辞、同じ接頭辞の再定義、名前空間のない値、未宣言の接頭辞、継承した制約、要素・属性の無名型を OpenJDK 8・11・17・21・25 と照合した。
+**✅ QName の列挙制約を実装・比較済み。** [スキーマの列挙値](../crates/unjw-xml/src/validation/qnames.rs)は宣言位置、文書の値は元の要素で名前空間を解決し、URI とローカル名の組で比較する。パターン制約は元の字句を使う。[DOM と Validator の比較](../tests/fixtures/DomQNameEnumerationProbe.java)で、別名の接頭辞、同じ接頭辞の再定義、名前空間のない値、未宣言の接頭辞、継承した制約、要素・属性の無名型を OpenJDK 8・11・17・21・25 と照合した。
 
 **DOM 拡張の対応範囲。** [JDK との比較](../tests/compare-dom-extensions.sh) では、既存の Rust の木と WasmGC のノードを使い、`NodeIterator` と `TreeWalker` の双方向走査、フィルター、`Range` の境界・文字列、`DocumentView` と `AbstractView` のアプリ実装を検証する。同期 LS の文字列・ストリーム入出力、機能とバージョンによる実装検索、追加ソース、イベントの伝播・停止・取り消しも対象。Java 8 のプロバイダー件数と XML 宣言後の改行は別に扱う。[実装上の制約](COMPATIBILITY.md) も参照。
 
@@ -2383,13 +2383,13 @@ Java 25 向けの開発ビルドで [4,096 行の計測](../tests/measure-loweri
 
 **✅ XML の依存を fastxml に統一** 配備記述子、Web フラグメント、JSP、CDI の XML 読み込みを移行し、roxmltree を削除した。配備エラー、フラグメント順序、JSP、デコレーターを検証した。
 
-JAXP の DOM は fastxml のイベントから可変ツリーを構築する。`newDocument()`、ノードの作成・移動・置換・削除、文書フラグメント、名前空間付きの検索を扱う。既存の `NodeList` と `NamedNodeMap` はツリーの変更に追随し、同じノードの Java オブジェクトを再利用する。`Attr` は所有要素と編集可能なテキスト子ノードを持ち、明示的に登録した ID 属性は `getElementById()` で検索できる。文字データのオフセットは UTF-16 コード単位とし、`splitText()` と `normalize()` を扱う。`cloneNode()` と `importNode()` は浅いコピーでも要素の属性とその値を複製する。`adoptNode()` は既存の参照と一覧の関連を保ったまま、対応するノードとその子孫・属性の所有文書を変更する。実体展開を含む入力の診断位置、通知中に共有される空でない子リストの編集と所有文書が変わった子の再編集、JAXP の残りのファクトリと設定は実装途上。[DOM ランタイム](../src/runtime_cli/archive/structured/dom.rs) · [DOM Level 3 Core](https://www.w3.org/TR/DOM-Level-3-Core/core.html)
+JAXP の DOM は fastxml のイベントから可変ツリーを構築する。`newDocument()`、ノードの作成・移動・置換・削除、文書フラグメント、名前空間付きの検索を扱う。既存の `NodeList` と `NamedNodeMap` はツリーの変更に追随し、同じノードの Java オブジェクトを再利用する。`Attr` は所有要素と編集可能なテキスト子ノードを持ち、明示的に登録した ID 属性は `getElementById()` で検索できる。文字データのオフセットは UTF-16 コード単位とし、`splitText()` と `normalize()` を扱う。`cloneNode()` と `importNode()` は浅いコピーでも要素の属性とその値を複製する。`adoptNode()` は既存の参照と一覧の関連を保ったまま、対応するノードとその子孫・属性の所有文書を変更する。実体展開を含む入力の診断位置、通知中に共有される空でない子リストの編集と所有文書が変わった子の再編集、JAXP の残りのファクトリと設定は実装途上。[DOM ランタイム](../crates/unjw-xml/src/dom.rs) · [DOM Level 3 Core](https://www.w3.org/TR/DOM-Level-3-Core/core.html)
 
-JAXP の SAX は Java の `Reader` または `InputStream` を順次読み、fastxml のイベントから `SAXParser` と `XMLReader` のハンドラーを呼び出す。名前空間のスコープと属性の検索を扱い、Java の読み取り例外とハンドラーの例外を呼び出し元に伝える。XML の構文エラーは `fatalError` に通知する。バイト入力は `InputSource` の文字コード指定を優先し、指定がなければ UTF-8・UTF-16 の目印と ASCII 互換の XML 宣言から判定する。宣言が読み取り境界をまたぐ場合も対応し、未対応の文字コード名は `UnsupportedEncodingException` として返す。`LexicalHandler` をプロパティで登録すると、文書全体のコメントと空のセクションを含む CDATA の開始・終了を通知する。UTF-32 の自動判定は第49節の比較を参照。[外部 DTD と属性型](#scope-xsd)はアプリのリゾルバーによる展開と検証に対応する。DTD と実体の開始・終了通知は[実体境界の比較](../tests/fixtures/SaxEntityEventsProbe.java)を参照。その他の機能とプロパティの設定、StAX は実装途上。[SAX ランタイム](../src/runtime_cli/archive/structured/sax.rs) · [ストリーミングの比較](../tests/fixtures/SaxStreamingProbe.java) · [字句イベントの比較](../tests/fixtures/SaxLexicalProbe.java)
+JAXP の SAX は Java の `Reader` または `InputStream` を順次読み、fastxml のイベントから `SAXParser` と `XMLReader` のハンドラーを呼び出す。名前空間のスコープと属性の検索を扱い、Java の読み取り例外とハンドラーの例外を呼び出し元に伝える。XML の構文エラーは `fatalError` に通知する。バイト入力は `InputSource` の文字コード指定を優先し、指定がなければ UTF-8・UTF-16 の目印と ASCII 互換の XML 宣言から判定する。宣言が読み取り境界をまたぐ場合も対応し、未対応の文字コード名は `UnsupportedEncodingException` として返す。`LexicalHandler` をプロパティで登録すると、文書全体のコメントと空のセクションを含む CDATA の開始・終了を通知する。UTF-32 の自動判定は第49節の比較を参照。[外部 DTD と属性型](#scope-xsd)はアプリのリゾルバーによる展開と検証に対応する。DTD と実体の開始・終了通知は[実体境界の比較](../tests/fixtures/SaxEntityEventsProbe.java)を参照。その他の機能とプロパティの設定、StAX は実装途上。[SAX ランタイム](../crates/unjw-xml/src/sax.rs) · [ストリーミングの比較](../tests/fixtures/SaxStreamingProbe.java) · [字句イベントの比較](../tests/fixtures/SaxLexicalProbe.java)
 
 **Java の文字コード表を使う XML 入力** DOM と XSD のバイト入力を SAX と同じ復号処理に通す。文字入力や UTF-8 に変換済みのデータは `fastxml` の reader 経由で解析し、宣言に従って再び変換されるのを防ぐ。[比較アプリ](../tests/fixtures/XmlCharsetMappingProbe.java)で Shift_JIS の波ダッシュ、windows-31j の全角チルダ、EUC-JP、Big5、ISO-8859-1 の 0x80、UTF-16 の属性と本文、入力と宣言の符号化名、XSD の列挙制約を OpenJDK 8・11・17・21・25 と照合した。[XML カタログの公開識別子](../tests/fixtures/XmlCatalogProbe.java)は Java 25 と照合し、復号済みの配備記述子の文字が変化しないことを単体テストで確認した。
 
-**✅ SAX・StAX の EBCDIC 自動判定を実装・比較済み。** [XML 入力](../src/runtime_cli/archive/structured/xml_input.rs) が先頭の `4C 6F A7 94` を認識すると、CP037 で XML 宣言だけを読み、宣言の指定に従い [CP037・CP500・CP1047](../src/runtime_cli/archive/structured/xml_input/ebcdic.rs) を使い分ける。指定がない場合は CP037 を継続する。SAX の InputSource による明示指定、StAX の文字コード名、未知の名前の拒否、1バイトごとに分割した入力を [比較テスト](../tests/fixtures/Utf32XmlProbe.java) の `--utf32` で OpenJDK 8・11・17・21・25 と照合した。対象は XML の読み取りに限る。
+**✅ SAX・StAX の EBCDIC 自動判定を実装・比較済み。** [XML 入力](../crates/unjw-xml/src/xml_input.rs) が先頭の `4C 6F A7 94` を認識すると、CP037 で XML 宣言だけを読み、宣言の指定に従い [CP037・CP500・CP1047](../crates/unjw-xml/src/xml_input/ebcdic.rs) を使い分ける。指定がない場合は CP037 を継続する。SAX の InputSource による明示指定、StAX の文字コード名、未知の名前の拒否、1バイトごとに分割した入力を [比較テスト](../tests/fixtures/Utf32XmlProbe.java) の `--utf32` で OpenJDK 8・11・17・21・25 と照合した。対象は XML の読み取りに限る。
 
 **✅ Java 8 の Properties.storeToXML の例外生成を修正。** [出力処理](../src/wasm/bytecode/collections/map/properties/xml/output.rs) で例外を包む際、`TransformerException` の追加フィールドに null の SourceLocator を設定する。従来の生成物はフィールド不足で Wasm 検証に失敗していた。 `bash tests/compare-runtime.sh --xml-streams` で [例外の連鎖、元の例外の同一性、位置情報](../tests/fixtures/PropertiesXmlStreamProbe.java) とストリームへの書き込みを OpenJDK 8・11・17・21・25 と照合した。
 
@@ -2397,7 +2397,7 @@ JAXP の SAX ファクトリとリーダーは `namespaces`、`namespace-prefixe
 
 **✅ QName.valueOf 単独利用の仮想呼び出しを修正。**　[静的ファクトリー](../src/wasm/bytecode/documents/stax/qname.rs) が生成する型を到達性解析に登録した。[Java 8 向けの最小例](../tests/fixtures/QNameValueOfProbe.java) はコンストラクターや StAX の副次的な型登録に頼らず、`{http://java.sun.com}` の空のローカル名、名前空間の有無、非 ASCII 文字、等価判定とハッシュ値を OpenJDK 25 と比較する。`tools/low-load bash tests/compare-runtime.sh --xml-streams` の 5 件が Java 25 で一致した。
 
-StAX の `XMLStreamReader` は、Java の `Reader`・`InputStream` から fastxml のイベントを取得する。現在のイベント、名前空間のスコープ、属性、文書宣言、UTF-16 単位の部分テキストを参照できる。要素と属性の `QName` はカーソルとは独立した値で、`NamespaceContext` は現在のスコープを参照する。`Location` は取得時の行・列、明示されたシステム ID、文字入力の UTF-16 オフセットを保持し、構文解析例外にも使う。`nextTag()`、`getElementText()`、テキストの結合を扱う。カーソルごとのワーカースレッドは次の要求まで待機し、Java の読み取りは Wasm ストアを所有する側で呼び出す。`close()` はワーカーを解放し、入力の管理は呼び出し側に残す。バイトオフセット、相対システム ID の解決、DTD・エンティティイベント、一部のファクトリ設定は実装途上。[StAX ランタイム](../src/runtime_cli/archive/structured/stax.rs) · [名前と位置の比較](../tests/fixtures/StaxMetadataProbe.java)
+StAX の `XMLStreamReader` は、Java の `Reader`・`InputStream` から fastxml のイベントを取得する。現在のイベント、名前空間のスコープ、属性、文書宣言、UTF-16 単位の部分テキストを参照できる。要素と属性の `QName` はカーソルとは独立した値で、`NamespaceContext` は現在のスコープを参照する。`Location` は取得時の行・列、明示されたシステム ID、文字入力の UTF-16 オフセットを保持し、構文解析例外にも使う。`nextTag()`、`getElementText()`、テキストの結合を扱う。カーソルごとのワーカースレッドは次の要求まで待機し、Java の読み取りは Wasm ストアを所有する側で呼び出す。`close()` はワーカーを解放し、入力の管理は呼び出し側に残す。バイトオフセット、相対システム ID の解決、DTD・エンティティイベント、一部のファクトリ設定は実装途上。[StAX ランタイム](../crates/unjw-xml/src/stax.rs) · [名前と位置の比較](../tests/fixtures/StaxMetadataProbe.java)
 
 **StAX の委譲とイベント生成**　[リーダーの委譲とアロケーター](../tests/fixtures/StaxUtilProbe.java)、[入力フィルター](../tests/fixtures/StaxFilterProbe.java)、[イベント生成](../tests/fixtures/StaxFactoryProbe.java)を Java 8・11・17・21・25 で比較した。StreamSource は指定されたバイト列または文字ストリームを利用する。カーソル作成時のアロケーターを使い、peek() と次の読み出しで同じイベントを返す。XMLResolver と XMLReporter は設定値を保持する。外部実体の解決と解析時の警告通知への接続は残る。
 
@@ -2407,7 +2407,7 @@ StAX の `XMLStreamReader` は、Java の `Reader`・`InputStream` から fastxm
 
 **✅ XML のストリーム処理を Java 8・11・17・21・25 で比較済み** `bash tests/compare-runtime.sh --xml-streams` で SAX の分割入力、StAX のイベント・位置・名前空間、Properties の XML 入出力を照合した。[名前空間の比較](../tests/fixtures/StaxMetadataProbe.java) では親子で同じ接頭辞を異なる URI に割り当て、子要素を抜けた後の復元も確認した。参照した Temurin 17.0.21.1 は `NamespaceContext.getPrefixes` で内側の宣言に隠れた接頭辞を除外した。Java 17 ターゲットはこの動作に合わせた。他の4リリースでは外側の宣言も列挙する。
 
-JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` を受け付ける。`DOMResult` には新規文書を返すか、指定先の既存ツリーへ複製したノードを挿入する。`StreamResult` は `OutputStream` または `Writer` に出力する。XML の名前空間、コメント、処理命令、CDATA を保ち、文字エンコーディングや XML 宣言の出力設定を扱う。署名済み DOM をこの経路で出力し、OpenJDK と unjw の間で相互検証する。XSLT は [JSTL XML](#scope-jstl) と同じ [Rust 実装](../src/runtime_cli/archive/structured/dom/transform/stylesheet.rs) を段階的に拡張する。出力設定の一括操作は設定済みキーを維持し、Properties の継承元を除外し、null で初期化する。xsl:output の標準キーと既定値の分離も [OpenJDK 25 と比較済み](../tests/fixtures/XmlStylesheetProbe.java)。システム ID のみを指定する入出力は実装途上。[JAXP 変換ランタイム](../src/runtime_cli/archive/structured/dom/transform.rs) · [Java TransformerFactory](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml/javax/xml/transform/TransformerFactory.html)
+JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` を受け付ける。`DOMResult` には新規文書を返すか、指定先の既存ツリーへ複製したノードを挿入する。`StreamResult` は `OutputStream` または `Writer` に出力する。XML の名前空間、コメント、処理命令、CDATA を保ち、文字エンコーディングや XML 宣言の出力設定を扱う。署名済み DOM をこの経路で出力し、OpenJDK と unjw の間で相互検証する。XSLT は [JSTL XML](#scope-jstl) と同じ [Rust 実装](../crates/unjw-xml/src/dom/transform/stylesheet.rs) を段階的に拡張する。出力設定の一括操作は設定済みキーを維持し、Properties の継承元を除外し、null で初期化する。xsl:output の標準キーと既定値の分離も [OpenJDK 25 と比較済み](../tests/fixtures/XmlStylesheetProbe.java)。システム ID のみを指定する入出力は実装途上。[JAXP 変換ランタイム](../crates/unjw-xml/src/dom/transform.rs) · [Java TransformerFactory](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml/javax/xml/transform/TransformerFactory.html)
 
 **✅** [出力ストリームのダイジェスト](../tests/fixtures/DigestOutputStreamProbe.java) で単一バイトと範囲の書き込み、無効化、ダイジェスト交換、書き込み失敗時の状態を確認した。Java 8 向けの同じ JAR を unjw の 8・11・17・21・25 設定で実行し、OpenJDK 25 の出力と比較した。
 
@@ -2470,7 +2470,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 `javax.crypto`、`javax.net.ssl`、`java.xml.crypto` の暗号処理は Rust ランタイムから `openssl` クレートを通じてプラットフォームの OpenSSL を使う。JAR 経路で `MessageDigest` と HMAC の状態を OpenSSL に保持し、バイト配列の範囲や NIO バッファーから順次読み込めるようにした。[OpenSSL ランタイム](../src/runtime_cli/archive/crypto.rs) · [Java XML 暗号 API](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml.crypto/module-summary.html)
 
-`XMLSignatureFactory` は fastxml ベースの DOM に XML 署名を追加し、既存の署名を検証する。埋め込み署名の変換、同一文書内の参照、包括的・排他的正規化を扱い、参照のダイジェストと署名値は OpenSSL で処理する。`KeyInfo` は RSA・EC・DSA の公開鍵のほか、`X509Data` の証明書チェーン、CRL、サブジェクト名、SKI、発行者名とシリアル番号を元の順序で読み書きする。検証鍵は Java が渡した鍵または `KeySelector` で選ぶ。外部 URI、`KeyInfo` の拡張要素、追加の変換は実装途上。[DOM 署名ランタイム](../src/runtime_cli/archive/structured/dom/signature.rs) · [XML Signature Syntax and Processing](https://www.w3.org/TR/xmldsig-core/)
+`XMLSignatureFactory` は fastxml ベースの DOM に XML 署名を追加し、既存の署名を検証する。埋め込み署名の変換、同一文書内の参照、包括的・排他的正規化を扱い、参照のダイジェストと署名値は OpenSSL で処理する。`KeyInfo` は RSA・EC・DSA の公開鍵のほか、`X509Data` の証明書チェーン、CRL、サブジェクト名、SKI、発行者名とシリアル番号を元の順序で読み書きする。検証鍵は Java が渡した鍵または `KeySelector` で選ぶ。外部 URI、`KeyInfo` の拡張要素、追加の変換は実装途上。[DOM 署名ランタイム](../crates/unjw-xml/src/dom/signature.rs) · [XML Signature Syntax and Processing](https://www.w3.org/TR/xmldsig-core/)
 
 証明書のシリアル番号は OpenSSL BIGNUM に保持し、Java 側に `BigInteger` として渡す。`BigInteger` は文字列・符号付きバイト列との変換、整数演算、剰余演算、ビット演算、整数平方根を扱う。`X500Principal` は文字列の識別名と DER を読み込み、CRL は DER と PEM から読み込み、発行者と失効の有無を照会できる。[BigInteger ランタイム](../src/runtime_cli/archive/big_integer.rs) · [CRL ランタイム](../src/runtime_cli/archive/crypto/trust.rs)
 
@@ -3925,6 +3925,10 @@ Java 11 以降では、`unjw compile` と `run` の `--module-path` で通常の
 **✅ VarHandle.toMethodHandle を比較済み** `bash tests/compare-runtime.sh --var-handle-method` で OpenJDK 11・17・21・25 と比較した。整数配列で全 31 モードを確認し、静的・インスタンスフィールド、バイト配列と直接バッファのビュー、非対応モードの呼び出し時例外も確認した。17 以降では厳密呼び出し用の VarHandle から生成したハンドルの `bindTo` と `asType` も比較した。メモリ順序は既存の協調実行モデルに従う。
 
 <a id="scope-workers"></a>
+
+**協調実行の再開順序（試作）**　x86_64 Linux・macOS は Wasm の継続を維持する。Windows・ARM64 では [変換処理](../src/wasm/bytecode/lower/resumable.rs) が、直接 Thread を継承した final クラスの run() から呼ぶ無期限の CountDownLatch.await() を対象に、再開する基本ブロックとラッチをキューの各要素に保存する。親に制御を返し、通知・割り込み後に元の呼び出し位置から再開する。[試験](../tests/fixtures/NativeSchedulerProbe.java) では、後から待機したワーカーより先に最初のワーカーを再開し、二度目の待機と割り込みも確認する。Linux x86_64 でビルド時に `--features unjw-core/portable-scheduler` を指定し、Java 8・11・17・21・25 の設定ごとに生成した Wasm の単独実行で同じ試験に合格した。Windows・ARM64 実機での確認は別途必要。
+
+同期区間、追加のローカル変数の読み出し、ラムダや別メソッドをまたぐ待機などは従来のコールバック方式に残る。次の段階では生存する値と呼び出し元の復元が必要。協調実行の再開順序と複数 CPU での並列実行は別に検証する。
 
 **✅ VarHandle のメモリフェンス 5 メソッドを実装・呼び出し確認済み** `tests/compare-runtime.sh --var-handle-fence` で Java 11・17・21・25 の直接呼び出し、修飾子、戻り値型とリフレクション経由の呼び出しを確認した。Rust のアトミックフェンスを使用する。比較には協調スケジューラを使った。[残課題「ゲスト Java の並列実行」](#todo-workers)。
 
@@ -6614,7 +6618,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **✅ 独自形式の自動選択**　[プラグイン比較](../tests/compare-image-plugins.sh)で手動登録とサービス登録の両方を OpenJDK 8・11・17・21・25 と照合した。入力は `canDecodeInput` の後に位置を復元する。出力は `ImageTypeSpecifier` と `canEncodeImage` で選び、対象外の画像は出力を開く前に拒否する。標準画像型 13 種と形式名の大文字・小文字の組み合わせも比較した。バイトストリームと ImageIO 専用ストリームで独自形式を往復し、入力のクローズと出力のフラッシュも確認した。
 
-**✅ 8・16 ビット RGB・RGBA PNG の出力先**　`ImageReadParam.setDestination` で既存画像を指定した場合、明示的なバンド指定がなくても [行単位の復号](../src/runtime_cli/archive/image_io/reader/adam7.rs) で元のサンプルから転送先の 5・6・8 ビットへ直接換算する。全画面の RGBA 中間画像を省き、部分画像の開始位置・行間隔を使う。新規画像でも 8 ビットの静止画で領域や間引きにより出力する画素が減る場合は行単位で読み込む。16 ビット RGB・RGBA で `setDestinationType` に標準 13 型を明示した場合はすべて `IIOException` を返す。型を指定しない 16 ビット RGB・RGBA の新規画像では各成分を符号なし 16 ビットのまま保持する。画素数の上限は従来どおりで、WasmGC 配列の 32 ビット整数 2 個に 1 画素を格納し、最大 2,048 画素ずつ転送する。順次・Adam7 の画像について全体、間引きとオフセット、部分画像の編集、1～4 バンドの選択と再保存を [OpenJDK 25 と比較](../tests/fixtures/ImagePngWideProbe.java)し、新規 30 件と既存 194 件が一致した。RGB の内部の余白は Java 側に公開しない。OpenJDK 21・25 の両方でこれら 224 件を実行し、`DataBuffer` のサイズ、全要素の読み取り、書き込みの反映に加え、部分画像の `getData`、`copyData`、`setRect` と `ColorModel.getRGB` も確認した。
+**✅ 8・16 ビット RGB・RGBA PNG の出力先**　`ImageReadParam.setDestination` で既存画像を指定した場合、明示的なバンド指定がなくても [行単位の復号](../crates/unjw-image/src/io/reader/adam7.rs) で元のサンプルから転送先の 5・6・8 ビットへ直接換算する。全画面の RGBA 中間画像を省き、部分画像の開始位置・行間隔を使う。新規画像でも 8 ビットの静止画で領域や間引きにより出力する画素が減る場合は行単位で読み込む。16 ビット RGB・RGBA で `setDestinationType` に標準 13 型を明示した場合はすべて `IIOException` を返す。型を指定しない 16 ビット RGB・RGBA の新規画像では各成分を符号なし 16 ビットのまま保持する。画素数の上限は従来どおりで、WasmGC 配列の 32 ビット整数 2 個に 1 画素を格納し、最大 2,048 画素ずつ転送する。順次・Adam7 の画像について全体、間引きとオフセット、部分画像の編集、1～4 バンドの選択と再保存を [OpenJDK 25 と比較](../tests/fixtures/ImagePngWideProbe.java)し、新規 30 件と既存 194 件が一致した。RGB の内部の余白は Java 側に公開しない。OpenJDK 21・25 の両方でこれら 224 件を実行し、`DataBuffer` のサイズ、全要素の読み取り、書き込みの反映に加え、部分画像の `getData`、`copyData`、`setRect` と `ColorModel.getRGB` も確認した。
 
 [比較試験](../tests/fixtures/ImagePngWideProbe.java)（`tests/compare-image-readers.sh --wide-png`）では OpenJDK 8・11・17・21・25 の各 194 ケースで一致した。既存画像は RGB 5 型・RGBA 4 型への順次と Adam7 の全読込・間引き、Adam7 の途中 3 パスで親画像の全サンプルを比較した（各版 90 件）。出力型指定は領域・間引き・転送位置を組み合わせ、生成した画像の型と全画素の RGB 値または例外の型を比較した（各版 104 件）。
 
@@ -6622,7 +6626,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 
 **✅ PNG・BMP の独自パレット**　新規画像でも、PNG の 1・2・4・8 ビット、BMP の 1・4・8 ビットの色番号を保持する。標準パレットは従来どおり計算で求め、独自の色表は画像ごとに一度だけ転送して部分画像と共有する。PNG は透過・半透明、BMP は不透明な色表として扱う。[比較テスト](../tests/compare-image-indexed.sh) で、短い色表や同色の複数登録を含む 25 ファイルの全体・部分読込、間引き、色の変更、部分画像の書込と相互読込、PNG の Adam7 の最初の 5 パスとバンド 0 を指定したインターレース出力を OpenJDK 8・11・17・21・25 と照合した。[OpenJDK 8 の BMP 再読込時の差異](ISSUES_OpenJDK.md#bmp-repeat)も記録した。
 
-**✅ パレット・グレースケール PNG の行単位読込**　静止画の `ImageIO.read` と `ImageReader.read` で [行転送](../src/runtime_cli/archive/image_io/reader/adam7.rs) を共有し、全画面分の復号済みサンプル配列を省いた。PNG デコーダーの行バッファーに加え、ゲストへの転送には最大 4,096 画素の作業領域を使う。既存の転送先では元の色表を保持し、部分画像の開始位置と行間隔に従って色番号を書き込む。全パスの読込では最後の画像データの終端を検査し、途中のパスで停止する場合は後続パスを要求しない。
+**✅ パレット・グレースケール PNG の行単位読込**　静止画の `ImageIO.read` と `ImageReader.read` で [行転送](../crates/unjw-image/src/io/reader/adam7.rs) を共有し、全画面分の復号済みサンプル配列を省いた。PNG デコーダーの行バッファーに加え、ゲストへの転送には最大 4,096 画素の作業領域を使う。既存の転送先では元の色表を保持し、部分画像の開始位置と行間隔に従って色番号を書き込む。全パスの読込では最後の画像データの終端を検査し、途中のパスで停止する場合は後続パスを要求しない。
 
 [独自パレットの比較](../tests/compare-image-indexed.sh) に、透明度の異なる色表を持つ部分画像への転送を追加した。1・2・4・8 ビットの順次読込と Adam7 の途中 4 パスで、親画像の色表・色番号・ARGB と部分画像のカラーモデルの同一性を検査した。OpenJDK 8・11・17・21・25 の全版で一致し、同じ 5 版で [グレー透過色](../tests/fixtures/ImageGrayKeyProbe.java) も再比較した。ピークメモリの実測は行っていない。
 
@@ -6706,7 +6710,7 @@ PNG の `pHYs` がある場合は X・Y の密度と単位を保持し、標準�
 
 **PNG の未知の付加チャンク**　[PNG のネイティブツリー](../src/wasm/bytecode/desktop/image_io/png_metadata.rs) の `UnknownChunks` に、出現順に `UnknownChunk` を追加する。種類は `type` 属性、内容は `getUserObject()` の `byte[]` として返す。初回取得時に Java 配列に移し、取得済みの場合は書込開始時に編集結果を読み取る。[比較試験](../tests/compare-image-io.sh) の `--png-text` で重複する種類、空のデータ、インデックス画像、配列編集、リセットを OpenJDK 21・25 と照合した。再保存時、[PNG の編集規則](https://www.w3.org/TR/png-3/#13Editors) でコピー可能なものは `IDAT` の前後を維持する。ツリーを取得せずに保存する場合と取得後に編集して保存する場合の両方を検査した。コピー禁止フラグ付きのチャンクは読込時に公開し、出力時は従来どおり省く。OpenJDK に合わせて再出力するかは確認中。
 
-**PNG のテキスト**　[ランタイムのテキスト処理](../src/runtime_cli/archive/image_io/png_text.rs) は `tEXt` と `zTXt` を Latin-1、`iTXt` の本文と翻訳キーワードを UTF-8 として扱う。メタデータを取得したときだけテキストを保存し、圧縮された本文は圧縮状態で保持する。メタデータのリセットで参照を外す。圧縮本文は全版で 1 件あたり展開後 256 KiB に制限し、保存し直しても超過部分を復元しない。[OpenJDK 21.0.2 との差](ISSUES_OpenJDK.md#png-text-limit) がある。
+**PNG のテキスト**　[ランタイムのテキスト処理](../crates/unjw-image/src/io/png_text.rs) は `tEXt` と `zTXt` を Latin-1、`iTXt` の本文と翻訳キーワードを UTF-8 として扱う。メタデータを取得したときだけテキストを保存し、圧縮された本文は圧縮状態で保持する。メタデータのリセットで参照を外す。圧縮本文は全版で 1 件あたり展開後 256 KiB に制限し、保存し直しても超過部分を復元しない。[OpenJDK 21.0.2 との差](ISSUES_OpenJDK.md#png-text-limit) がある。
 
 Java 8 は最初の `IDAT` より前を読み、11 以降は画像データの後のテキストも読む。`ignoreMetadata=true` の場合、インデックス画像のみ `tEXt` を残し、他の画像ではテキストと解像度を省く。11 以降はこの場合もグレー・RGB の透過色を残す。`mergeTree` による編集、[背景色の番号と色表の並べ替え](ISSUES_OpenJDK.md#png-background-index)、その他の付加情報は残る。
 
@@ -6728,13 +6732,13 @@ OpenJDK 25 で生成した 2,048 × 2,048 の RGB 画像（各成分は x、y、
 
 **JPEG の CMYK・YCCK と ICC 変換表**　分割された APP2 から `A2B0` と `B2A0` の両方向の表（`mft1`・`mft2`・`mAB `・`mBA `）を復元し、元の 4 成分を保持する。画像と部分画像で変換表を共有する。読み取りは隣接する 2 つの M・Y・K 格子で四面体補間し、その結果を C 軸で線形補間する。書き戻しは 3 軸の表から 4 成分を求める。多段変換は RGB 用の曲線・行列処理を共有し、各軸の格子点数が異なる表にも対応する。[比較試験](../tests/compare-image-jpeg-cmyk-icc.sh)で OpenJDK 21・25 の Lab・XYZ プロファイルを確認した。`--profile` で Ghostscript の `default_cmyk.icc` も検査した。ファイルは同梱しない。`ps_cmyk.icc` のように [OpenJDK が再保存に失敗するプロファイル](ISSUES_OpenJDK.md#jpeg-cmyk-lut-resave)も、変換表を検証できた場合は直接読み込む。`ImageIO.read`、間引き読込、`ColorModel` の転送要素、`ICC_Profile` の再構築、RGB・XYZ 双方向変換を照合し、元の画素とプロファイル種別は一致、変換値は 8 ビット換算で ±1 以内だった。
 
-**CMYK の浮動小数点変換**　[RGB と共有する変換処理](../crates/unjw-image-color/src/icc/rgb/mpet.rs)で `mpet` の格子（`clut`）、行列（`matf`）、成分別の曲線（`cvst`）を順に適用する。各段の入出力成分数、格子点数、データ長と浮動小数点値を検査する。JPEG の表示と RGB 変換では `D2B0`・`B2D0`、XYZ との直接変換では `D2B1`・`B2D1` を優先する。[合成プロファイル](../tests/fixtures/ImageJpegCmykIccWriter.java)で格子と行列の割り当てを入れ替えた場合と、CMYK の各成分に別々の曲線を適用した場合を OpenJDK 21・25 と比較した。OpenJDK 21・25 では、相対測色用の片方向または両方向の表を省き、代替の整数表もない場合、該当する方向の XYZ 変換だけが `CMMException` になる。直接変換では使用する方向だけを解析し、反対方向の変換と RGB 表示を維持する。[7 種類の表の組み合わせ](../tests/compare-image-jpeg-cmyk-icc.sh)を OpenJDK 21・25 と照合した。片方向だけに整数の A2B0・B2A0・A2B1・B2A1 を持つ混在プロファイルでも利用可能な方向だけ変換できた。ICC の変換は Pure Rust で行い、色変換だけ ±1 の丸め差を許容する。
+**CMYK の浮動小数点変換**　[RGB と共有する変換処理](../crates/unjw-image/src/icc/rgb/mpet.rs)で `mpet` の格子（`clut`）、行列（`matf`）、成分別の曲線（`cvst`）を順に適用する。各段の入出力成分数、格子点数、データ長と浮動小数点値を検査する。JPEG の表示と RGB 変換では `D2B0`・`B2D0`、XYZ との直接変換では `D2B1`・`B2D1` を優先する。[合成プロファイル](../tests/fixtures/ImageJpegCmykIccWriter.java)で格子と行列の割り当てを入れ替えた場合と、CMYK の各成分に別々の曲線を適用した場合を OpenJDK 21・25 と比較した。OpenJDK 21・25 では、相対測色用の片方向または両方向の表を省き、代替の整数表もない場合、該当する方向の XYZ 変換だけが `CMMException` になる。直接変換では使用する方向だけを解析し、反対方向の変換と RGB 表示を維持する。[7 種類の表の組み合わせ](../tests/compare-image-jpeg-cmyk-icc.sh)を OpenJDK 21・25 と照合した。片方向だけに整数の A2B0・B2A0・A2B1・B2A1 を持つ混在プロファイルでも利用可能な方向だけ変換できた。ICC の変換は Pure Rust で行い、色変換だけ ±1 の丸め差を許容する。
 
 **独自の DirectColorModel**　半透明画素の変換時にモデルで指定した乗算済みフラグを使う。[ICC 変換試験](../tests/fixtures/IccTransformProbe.java)では OpenJDK 21・25 と変換後の画素値が一致した。
 
 **ICC の変換表の選択**　[OpenJDK 21・25 との比較](../tests/fixtures/IccIntentProbe.java)では、ヘッダーの指定を 0～3 に変えても `ICC_ColorSpace` の RGB 変換は知覚的変換、XYZ 変換は相対測色を使う。`ColorConvertOp` の Raster 変換は先頭プロファイルが出力機器（`prtr`）なら相対測色、表示機器（`mntr`）なら知覚的変換を使う。RGB と CMYK で表選択を共有し、`ICC_Profile.getInstance(byte[])` で行列・階調曲線を持たない RGB の双方向変換表を `ICC_Profile` として読み込めるようにした。[比較手順](../tests/compare-image-jpeg-cmyk-icc.sh)ではプロファイル種別と変換結果に加え、CMYK への黒の書き戻しがヘッダーの指定に依存しないことも確認する。
 
-**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../crates/unjw-image-color/src/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../crates/unjw-image-color/src/icc/rgb/lut.rs) と [lutAToB](../crates/unjw-image-color/src/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。レンダリングインテントの選択は上記の比較結果に従う。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
+**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../crates/unjw-image/src/io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../crates/unjw-image/src/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../crates/unjw-image/src/icc/rgb/lut.rs) と [lutAToB](../crates/unjw-image/src/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。レンダリングインテントの選択は上記の比較結果に従う。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../crates/unjw-image/src/io/reader.rs)では元の成分を転送する。
 
 [`tests/compare-image-jpeg.sh --icc`](../tests/compare-image-jpeg.sh) で OpenJDK 8・11・17・21・25 と比較した。[同じ圧縮画素](../tests/fixtures/ImageJpegIccWriter.java)に sRGB を付けた 16・64・128・192 はそのまま、標準リニア RGB は 71・137・188・225 になり、2 個の APP2 に分けた場合も一致した。グレーのプロファイルと 3 成分画像の不一致は `ImageReader.read` では全版で `IllegalArgumentException`、`ImageIO.read` では 8・11 で `IllegalArgumentException`、17・21・25 で `IIOException` となった。[間引き・既存画像・入出力バンド](../tests/fixtures/ImageJpegIccProbe.java) も比較した。
 
@@ -6758,7 +6762,7 @@ JPEG の浮動小数点変換表 `D2B0`（`mpet`）を追加した。RGB 3 成�
 
 **✅ BMP のパレットとパック形式の読込バンド指定**　[ラスター比較](../tests/fixtures/ImageBmpRasterProbe.java)で 1・4・8・16・32 ビットの新規画像、同じ型への全体転送・部分転送を OpenJDK 8・11・17・21・25 と各 612 ケース照合した。RLE4・RLE8 とアルファ付き 32 ビットも含む。両方のバンド配列を指定して新規画像を作る場合は、元の色モデルと選択したサンプルモデルの整合性を検査する。1・4 ビットでは選択数のみ、8 ビットでは番号、16・32 ビットではマスクの順序も検査し、例外の型を区別する。既存の同型画像には元の画素を転送する。
 
-**BMP の互換性方針確定**　上記の比較用クラスに `diagnostic` を渡して OpenJDK 5 版で追加調査した。書込では `TYPE_INT_RGB`、`TYPE_INT_BGR`、`TYPE_3BYTE_BGR` に `[0,1,2]` を指定した場合も `IllegalArgumentException` が発生した。[独自パレット画像](../tests/compare-image-indexed.sh) の `--bmp-band` でも、1・4・8 ビットの画像に `[0]` を指定すると OpenJDK は同じ例外を返し、unjw は色を保って保存できた。既存画像への部分読込では範囲外の番号 3 が隣の画素に影響する場合がある。unjw は全バンド指定の正常保存を維持する。24 ビット BMP を既存の `TYPE_3BYTE_BGR` に部分転送するときは、[転送前に両方の配列を検査](../src/runtime_cli/archive/image_io/reader/bands.rs)し、範囲外なら `IllegalArgumentException` を返す。`--bmp-bands` で OpenJDK 21・25 との各 55 件の比較に加え、ゲストで 8 件の不正な指定が拒否され、転送先の全画素が変わらないことを確認した。
+**BMP の互換性方針確定**　上記の比較用クラスに `diagnostic` を渡して OpenJDK 5 版で追加調査した。書込では `TYPE_INT_RGB`、`TYPE_INT_BGR`、`TYPE_3BYTE_BGR` に `[0,1,2]` を指定した場合も `IllegalArgumentException` が発生した。[独自パレット画像](../tests/compare-image-indexed.sh) の `--bmp-band` でも、1・4・8 ビットの画像に `[0]` を指定すると OpenJDK は同じ例外を返し、unjw は色を保って保存できた。既存画像への部分読込では範囲外の番号 3 が隣の画素に影響する場合がある。unjw は全バンド指定の正常保存を維持する。24 ビット BMP を既存の `TYPE_3BYTE_BGR` に部分転送するときは、[転送前に両方の配列を検査](../crates/unjw-image/src/io/reader/bands.rs)し、範囲外なら `IllegalArgumentException` を返す。`--bmp-bands` で OpenJDK 21・25 との各 55 件の比較に加え、ゲストで 8 件の不正な指定が拒否され、転送先の全画素が変わらないことを確認した。
 
 **✅ GIF・WBMP のバンド指定と TIFF の RGB・RGBA 読込**　[形式別の比較](../tests/fixtures/ImageCodecBandsProbe.java)（`tests/compare-image-readers.sh --codec-bands`）で、OpenJDK 8・11・17・21・25 と GIF・WBMP の読込および書込を照合した。GIF の書込では未指定と `[0]` を受け付け、それ以外は `IllegalArgumentException` を返す。GIF の読込と WBMP の読み書きではバンド指定による画素の変化はなかった。TIFF は OpenJDK 11・17・21・25 と 8 ビット RGB・RGBA の一部成分の抽出、並べ替え、範囲外の指定、部分画像への転送を比較した。RGB を既存の RGBA に読み込むときはバンド指定がなくてもアルファを保持する。既存画像は復号済みのデータから直接更新し、転送用の画像配列を省く。
 
@@ -6810,7 +6814,7 @@ JPEG の浮動小数点変換表 `D2B0`（`mpet`）を追加した。RGB 3 成�
 
 **✅ BMP の多段 ICC 変換を比較済み**　[ICC.1:2022 §10.12・10.13](https://www.color.org/specification/ICC.1-2022-05.pdf) の `mAB` と `mBA` は、各タグが持つ曲線、行列、多次元表を方向ごとの順序で評価する。JPEG と BMP で変換処理を共有し、浮動小数点の `D2B0` と `B2D0` には Lab または XYZ の実単位を使う。BMP の比較用プロファイルには整数の予備タグも収録する。今回の浮動小数点タグだけを使った入力は OpenJDK 21・25 の `getRGB` が `CMMException` となった。整数タグを含めた入力では [テスト](../tests/compare-image-readers.sh) の全 90 件と 24 ビット画像の逆変換 54 件の出力が OpenJDK 21・25 間で一致した。変更後の unjw は両版で 90 件と逆変換 54 件に合格した。v4 の知覚的レンダリングで黒点を補正し、共有されていた恒等曲線を各段のパラメトリック曲線として出力する。取得した A2B0 タグのハッシュ、ラスターとアルファは一致し、色成分の差は 1 以内だった。
 
-**✅ 圧縮 BMP の読み込み**　RLE4・RLE8 はファイル順にコマンドを読み、出力対象の行に限って1行分の色番号を展開する。反復列、非圧縮列、ワード境界の余白、水平・垂直移動、行末と画像終端を扱う。OpenJDK 8u514 が一部の入力で例外を送出するため、Java 8 設定では正常に読めるケースを 8u514 と比較し、全12ケースを OpenJDK 25 と照合した。Java 11・17・21・25 設定ではそれぞれ同じ版の OpenJDK と照合した。[再現条件](ISSUES_OpenJDK.md)を参照。BI_PNG・BI_JPEG は埋め込み領域、形式と寸法を確認して既存のデコーダーで読み込む。埋め込みグレー JPEG を既存の `TYPE_BYTE_GRAY` に転送する場合は濃度の二重変換を防ぐため、復号したサンプルを直接格納する。PNG 4種・JPEG 2種の全体読込、部分読込、既存画像への転送を5版で照合した。[RLE の単体テスト](../src/runtime_cli/archive/image_io/bmp/rle.rs)では途中で切れたデータ、行幅を超える反復列、移動で飛ばした行、奇数長の非圧縮列も確認した。
+**✅ 圧縮 BMP の読み込み**　RLE4・RLE8 はファイル順にコマンドを読み、出力対象の行に限って1行分の色番号を展開する。反復列、非圧縮列、ワード境界の余白、水平・垂直移動、行末と画像終端を扱う。OpenJDK 8u514 が一部の入力で例外を送出するため、Java 8 設定では正常に読めるケースを 8u514 と比較し、全12ケースを OpenJDK 25 と照合した。Java 11・17・21・25 設定ではそれぞれ同じ版の OpenJDK と照合した。[再現条件](ISSUES_OpenJDK.md)を参照。BI_PNG・BI_JPEG は埋め込み領域、形式と寸法を確認して既存のデコーダーで読み込む。埋め込みグレー JPEG を既存の `TYPE_BYTE_GRAY` に転送する場合は濃度の二重変換を防ぐため、復号したサンプルを直接格納する。PNG 4種・JPEG 2種の全体読込、部分読込、既存画像への転送を5版で照合した。[RLE の単体テスト](../crates/unjw-image/src/io/bmp/rle.rs)では途中で切れたデータ、行幅を超える反復列、移動で飛ばした行、奇数長の非圧縮列も確認した。
 
 **✅ 独自の画像ストリームと入力の所有権**　[ImageCustomStreamProbe](../tests/fixtures/ImageCustomStreamProbe.java) の `ImageOutputStreamImpl` 派生クラスを使って OpenJDK 8・11・17・21・25 と比較した。1 回に最大 7 バイトを返す入力から PNG を読み、出力はフラッシュ後も呼び出し元が使用できる。組み込み形式の判定では `getImageReaders` と同じ処理で最大 12 バイトを調べる。未対応形式では入力を開いたままバイト位置、ビット位置、以前のマークを維持する。対応形式では正常終了、PNG の破損、読込途中の IOException のいずれでも入力を閉じる。 形式判定中の IOException は未対応として扱い、非検査例外は呼び出し元に返す。PNG の書込失敗時も出力をフラッシュし、ストリームを開いたままにする。書込だけ失敗した場合は IIOException、フラッシュも失敗した場合はフラッシュの例外を確認した。
 
@@ -7658,7 +7662,7 @@ Java 8・11・17・21・25 の埋め込みデータ全627,000件で、登録キ�
 
 ### 5. Base64 の入力コピーを省き、MIME の区切り後も一括復号する
 
-64 KiB の疑似乱数を標準形式で変換し、出力全体のハッシュを計算した従来の比較では、[Rust 実装](../crates/unjw-base64/src/lib.rs) と `base64` 0.23.1 の符号化は約224 µsと220〜221 µs、復号は173〜181 µsと172〜173 µsだった。外部クレートへの差し替えは保留する。
+64 KiB の疑似乱数を標準形式で変換し、出力全体のハッシュを計算した従来の比較では、[Rust 実装](../src/runtime_cli/archive/base64/codec.rs) と `base64` 0.23.1 の符号化は約224 µsと220〜221 µs、復号は173〜181 µsと172〜173 µsだった。外部クレートへの差し替えは保留する。
 
 **✅ [配列の直接参照](../src/runtime_cli/archive/base64.rs) を実装し、OpenJDK 21・25 と比較済み。** 従来の分割処理で使用した符号化用 3,072 B、復号用 4,096 B の入力バッファを廃止した。出力先指定時の作業バッファ上限は、符号化が 7,424 B から 4,352 B（区切りキャッシュ 128 B 込み）、復号が 7,171 B から 3,075 B になった。バッファ長からの計算値であり、プロセスのピーク RSS は未測定。新規配列を返す場合は出力全量を確保し、標準・URL 形式や通常の MIME 形式では入力を一度に渡す。同一配列に復号する場合はブロックごとに入力の参照を解放してから出力を書き戻す。
 
@@ -8690,24 +8694,24 @@ Java コードのブロックに渡す Bean が JVM の引数上限を超える�
 
 **✅ XSLT の簡略形式を比較済み。** [JAXP の比較コード](../tests/fixtures/XmlLiteralStylesheetProbe.java) と [JSTL の比較ページ](../tests/fixtures/xmlTransform.jsp) で、出力要素に XSLT 名前空間の `version="1.0"` 属性を付ける形式を扱う。文書ルートに一致する暗黙のテンプレートとしてコンパイルし、属性値テンプレート、反復、XPath を通常のスタイルシートと共有する。明示的な照合規則のないスタイルシートでは、既定の規則で子ノードを順にたどる。OpenJDK 25 と Templates の再利用、[空白の扱い](ISSUES_OpenJDK.md)、既定規則、名前空間のない version 属性の拒否を照合した。JSTL の DOM 結果から属性と本文を読むケースも Tomcat と両 Wasm 形式で一致した。
 
-**JSTL XML と JAXP の共通処理を追加。** [JSP](../tests/fixtures/xmlTags.jsp) と [JSPX](../tests/fixtures/xmlTags.jspx) の `x:parse`、`out`、`set`、`if`、`choose`、`when`、`otherwise`、`forEach` を DOM と XPath に変換する。XPath の変数はビルド時にスコープを解決し、値を実行時に束縛する。[変換タグ](../tests/fixtures/xmlTransform.jsp) の `x:transform`、`x:param` は [JAXP と共通](../tests/fixtures/XmlStylesheetProbe.java) の変換器を使う。外部エンジンを加えず、スタイルシートの読み込み時に命令と XPath を解析して再利用する。OpenJDK 25 と恒等変換・StAX・XSLT 1.0 の基本テンプレート、条件・反復、文字列引数、DOM・XML 出力を比較済み。属性値テンプレート、数値・真偽値、コンパイル済み命令だけを共有する `Templates` も OpenJDK 25 と一致した。JSP と [JSPX のテキスト出力](../tests/fixtures/xmlTransform.jspx) は Tomcat と一致した。変数を起点にしたノード集合で DOM 文書を引き継ぐ修正を両出力形式で確認した。`x:forEach step="2"` は [Jakarta Tags](https://jakarta.ee/specifications/tags/3.0/tagdocs/x/foreach) に従い先頭から1、3番目を処理する。比較先の Tags 3.0.1 が2、3番目を返す差はテストで区別する。名前付きテンプレート、変数、`with-param`、複数の単純パターン、`apply-templates` のモード別選択・引数、SAXSource の XMLFilter は OpenJDK 25 と一致した。`copy-of` の要素・属性・スカラー複製、`xsl:copy` と `@*|node()` による恒等変換、明示的なテンプレート優先順位も OpenJDK 25 と一致した。`xsl:element` と `xsl:attribute` の動的な名前と値、コメント、処理命令、複数キーの数値 `xsl:sort` は OpenJDK 25 と比較済み。要素名の名前空間を指定した場合と同名の接頭辞を局所的に再定義した場合は DOM でも照合した。[`x:parse` のフィルター](../tests/fixtures/xmlFilter.jsp) は両 Wasm 形式で比較済み。明示的な SAX リーダーのイベントは XML 検証と同じ DOM 構築処理に渡す。外部参照はアプリの URIResolver を先に呼ぶ。解決しなかったときは OpenJDK と同様に JAXP の設定を適用し、Wasm の実行環境で許された範囲でファイルや URL を開く。[テンプレート照合](../src/runtime_cli/archive/structured/dom/transform/stylesheet/pattern.rs) の親子パス、絶対パス、名前空間付きの要素名とワイルドカードは OpenJDK 25 と一致した。テンプレート名・モードの名前空間、変数・引数のノード集合の直接参照、相対パス、比較、count・string・not は OpenJDK 25 と比較済み。通常の XPath パスと変数起点のパスで、述語内のノード集合変数を比較する[処理](../src/runtime_cli/archive/structured/dom/transform/stylesheet/expression.rs)を追加した。親ごとに前段の絞り込み結果を使って position() と last() を評価し、OpenJDK 25 と同じ `BC:AD:4:5` を得た。述語内の current() は式の評価開始ノードを保持し、OpenJDK 25 と同じ `b=2:a=13:c=:` を得た。外部スタイルシートと document() の進捗は以下にまとめる。
+**JSTL XML と JAXP の共通処理を追加。** [JSP](../tests/fixtures/xmlTags.jsp) と [JSPX](../tests/fixtures/xmlTags.jspx) の `x:parse`、`out`、`set`、`if`、`choose`、`when`、`otherwise`、`forEach` を DOM と XPath に変換する。XPath の変数はビルド時にスコープを解決し、値を実行時に束縛する。[変換タグ](../tests/fixtures/xmlTransform.jsp) の `x:transform`、`x:param` は [JAXP と共通](../tests/fixtures/XmlStylesheetProbe.java) の変換器を使う。外部エンジンを加えず、スタイルシートの読み込み時に命令と XPath を解析して再利用する。OpenJDK 25 と恒等変換・StAX・XSLT 1.0 の基本テンプレート、条件・反復、文字列引数、DOM・XML 出力を比較済み。属性値テンプレート、数値・真偽値、コンパイル済み命令だけを共有する `Templates` も OpenJDK 25 と一致した。JSP と [JSPX のテキスト出力](../tests/fixtures/xmlTransform.jspx) は Tomcat と一致した。変数を起点にしたノード集合で DOM 文書を引き継ぐ修正を両出力形式で確認した。`x:forEach step="2"` は [Jakarta Tags](https://jakarta.ee/specifications/tags/3.0/tagdocs/x/foreach) に従い先頭から1、3番目を処理する。比較先の Tags 3.0.1 が2、3番目を返す差はテストで区別する。名前付きテンプレート、変数、`with-param`、複数の単純パターン、`apply-templates` のモード別選択・引数、SAXSource の XMLFilter は OpenJDK 25 と一致した。`copy-of` の要素・属性・スカラー複製、`xsl:copy` と `@*|node()` による恒等変換、明示的なテンプレート優先順位も OpenJDK 25 と一致した。`xsl:element` と `xsl:attribute` の動的な名前と値、コメント、処理命令、複数キーの数値 `xsl:sort` は OpenJDK 25 と比較済み。要素名の名前空間を指定した場合と同名の接頭辞を局所的に再定義した場合は DOM でも照合した。[`x:parse` のフィルター](../tests/fixtures/xmlFilter.jsp) は両 Wasm 形式で比較済み。明示的な SAX リーダーのイベントは XML 検証と同じ DOM 構築処理に渡す。外部参照はアプリの URIResolver を先に呼ぶ。解決しなかったときは OpenJDK と同様に JAXP の設定を適用し、Wasm の実行環境で許された範囲でファイルや URL を開く。[テンプレート照合](../crates/unjw-xml/src/dom/transform/stylesheet/pattern.rs) の親子パス、絶対パス、名前空間付きの要素名とワイルドカードは OpenJDK 25 と一致した。テンプレート名・モードの名前空間、変数・引数のノード集合の直接参照、相対パス、比較、count・string・not は OpenJDK 25 と比較済み。通常の XPath パスと変数起点のパスで、述語内のノード集合変数を比較する[処理](../crates/unjw-xml/src/dom/transform/stylesheet/expression.rs)を追加した。親ごとに前段の絞り込み結果を使って position() と last() を評価し、OpenJDK 25 と同じ `BC:AD:4:5` を得た。述語内の current() は式の評価開始ノードを保持し、OpenJDK 25 と同じ `b=2:a=13:c=:` を得た。外部スタイルシートと document() の進捗は以下にまとめる。
 
-**XSLT の外部参照。** [設定の比較](../tests/fixtures/XmlStylesheetAccessProbe.java) で、OpenJDK 8・11・17・21 は secure-processing が初期状態で無効、25 は有効であることを確認した。外部スタイルシートと DTD のアクセス設定は 5 版とも既定で `all`。明示的に secure-processing を有効にすると未指定のプロトコルは空になり、無効に戻しても空のままになる。API で明示した値、ファクトリー作成時のシステムプロパティ、[JAXP 設定ファイル](#scope-java-home)、既定値の順で優先する。[外部モジュール](../src/runtime_cli/archive/structured/dom/transform/stylesheet/modules.rs) と [ゲスト側の読み込み](../src/wasm/bytecode/documents/transform/access.rs) で xsl:include、xsl:import、document() の読み込みを実装した。[外部スタイルシート](../tests/fixtures/XmlStylesheetModulesProbe.java) は URIResolver と相対参照、入れ子の基準 URI、テンプレートの優先順位、ファイルの許可・拒否を照合した。[document()](../tests/fixtures/XmlStylesheetDocumentProbe.java) は実行した分岐でのみ URI を解決する。同じ変換内では結果を再利用し、次の変換では取り直す。以上の比較は OpenJDK 8・11・17・21・25 で一致した。Java 8 だけ Templates から Transformer を作る際にファクトリーの URIResolver を引き継がない。[xsl:apply-imports](../tests/fixtures/XmlImportProbe.java) は現在のモードを維持し、現在のテンプレートが所属するスタイルシートのインポート先だけを検索する。入れ子と兄弟の import、Java 8 の URIResolver の引き継ぎを含め 5 版で一致した。
+**XSLT の外部参照。** [設定の比較](../tests/fixtures/XmlStylesheetAccessProbe.java) で、OpenJDK 8・11・17・21 は secure-processing が初期状態で無効、25 は有効であることを確認した。外部スタイルシートと DTD のアクセス設定は 5 版とも既定で `all`。明示的に secure-processing を有効にすると未指定のプロトコルは空になり、無効に戻しても空のままになる。API で明示した値、ファクトリー作成時のシステムプロパティ、[JAXP 設定ファイル](#scope-java-home)、既定値の順で優先する。[外部モジュール](../crates/unjw-xml/src/dom/transform/stylesheet/modules.rs) と [ゲスト側の読み込み](../src/wasm/bytecode/documents/transform/access.rs) で xsl:include、xsl:import、document() の読み込みを実装した。[外部スタイルシート](../tests/fixtures/XmlStylesheetModulesProbe.java) は URIResolver と相対参照、入れ子の基準 URI、テンプレートの優先順位、ファイルの許可・拒否を照合した。[document()](../tests/fixtures/XmlStylesheetDocumentProbe.java) は実行した分岐でのみ URI を解決する。同じ変換内では結果を再利用し、次の変換では取り直す。以上の比較は OpenJDK 8・11・17・21・25 で一致した。Java 8 だけ Templates から Transformer を作る際にファクトリーの URIResolver を引き継がない。[xsl:apply-imports](../tests/fixtures/XmlImportProbe.java) は現在のモードを維持し、現在のテンプレートが所属するスタイルシートのインポート先だけを検索する。入れ子と兄弟の import、Java 8 の URIResolver の引き継ぎを含め 5 版で一致した。
 
 **XSLT の参照先と Wasm の制限。** [URL の比較](../tests/compare-xml-stylesheet-urls.sh) では親と子のディレクトリに同名の XML を置き、include と import で読み込んだ式がその式を定義したモジュールを基準に解決されることを調べる。ローカル JAR の `jar:file:` に必要な JAXP の許可は `file`。`XSLT_HTTP=1` で [ループバック HTTP の比較](../tests/fixtures/compare_xml_stylesheet_http.py) も実行する。JAXP が通信を許可していても Wasm の `JarURLConnection` はリモート JAR の取得を拒否する。この点は OpenJDK との差異として維持する。OpenJDK 8・11・17・21・25 と通常ファイル、ローカル JAR、HTTP の結果と HTTP のリクエスト順が一致した。5 版すべてで Wasm の `jar:http:` はリクエストを一度も送信せず拒否した。
 
 **XSLT の複数文書。** [JAXP・XSLT の総合比較](../tests/compare-xml-transform-adapters.sh) は 5 版で計 49 件が一致した。Java 8 では Java 11 からの Source.isEmpty を使う 1 件を対象外とした。[複数 URI の比較](../tests/fixtures/XmlDocumentSetProbe.java) は OpenJDK 8・11・17・21・25 と一致した。document() の第 2 引数が空のノード集合なら読み込みを行わず、要素があれば先頭ノードの文書を基準にする。第 1 引数のノード集合に同じ URI が複数あっても読み込みと出力は一度だけ行う。キー、述語、採番、copy-of は文書ごとのノードを使い、絶対パスは主入力から評価する。同じ document() に渡されたノード集合から未取得の URI を重複なく取り出し、入力順に Java 側で解決する。その集合を読み終えてから取得済み文書を再利用して変換を先頭から再評価する。別の式で新しい URI が必要になれば再評価が発生する。異なる URI を多数使う場合の性能は未測定。外部文書での `level="any"` は [OpenJDK の例外](ISSUES_OpenJDK.md) に合わせる。`from="/"` は `VerifyError`、省略または不一致で文書境界まで達した場合は `ArrayIndexOutOfBoundsException` を原因とする `TransformerException` を送出する。正常系と例外の型・原因を 5 版で照合した。
 
-**[xsl:number](../src/runtime_cli/archive/structured/dom/transform/stylesheet/numbering.rs) の文書順と桁区切りを比較済み。** 単一階層・複数階層・文書順の採番、単純な count と from、value、ゼロ埋め・英字・ローマ数字、桁区切りを扱う。並べ替え前の兄弟順を変換ごとに索引化し、level="any" は同じ count と from に対して文書を一度だけ走査する。グループをまたぐリセットと桁区切りの出力は OpenJDK 25 と同じ `[01][02][03][01]1,234,567` になった。count と from は複数名の選択、親子パス、属性条件も扱う。単純な名前は走査中に照合し、パスと述語は変換ごとに該当ノードを索引化する。複合条件の採番は OpenJDK 25 と同じ `2/1:3/2:1/1:3/2:` になった。lang、letter-value の属性値テンプレート、ギリシャ文字、アラビア・インド数字、属性を起点とする level="any" を実装した。OpenJDK に合わせ、書式の先頭文字から数字やアルファベットの範囲を決める。属性の走査は起点、count、from のいずれかが属性に関係する場合だけ行う。StreamSource は入力順、DOMSource は DOM の属性順で採番する。両経路と追加書式を OpenJDK 8・11・17・21・25 と比較済み。count と from を省略した場合は Transformer ごとに level 別の明示値を記憶し、[OpenJDK の採番](ISSUES_OpenJDK.md) に合わせる。
+**[xsl:number](../crates/unjw-xml/src/dom/transform/stylesheet/numbering.rs) の文書順と桁区切りを比較済み。** 単一階層・複数階層・文書順の採番、単純な count と from、value、ゼロ埋め・英字・ローマ数字、桁区切りを扱う。並べ替え前の兄弟順を変換ごとに索引化し、level="any" は同じ count と from に対して文書を一度だけ走査する。グループをまたぐリセットと桁区切りの出力は OpenJDK 25 と同じ `[01][02][03][01]1,234,567` になった。count と from は複数名の選択、親子パス、属性条件も扱う。単純な名前は走査中に照合し、パスと述語は変換ごとに該当ノードを索引化する。複合条件の採番は OpenJDK 25 と同じ `2/1:3/2:1/1:3/2:` になった。lang、letter-value の属性値テンプレート、ギリシャ文字、アラビア・インド数字、属性を起点とする level="any" を実装した。OpenJDK に合わせ、書式の先頭文字から数字やアルファベットの範囲を決める。属性の走査は起点、count、from のいずれかが属性に関係する場合だけ行う。StreamSource は入力順、DOMSource は DOM の属性順で採番する。両経路と追加書式を OpenJDK 8・11・17・21・25 と比較済み。count と from を省略した場合は Transformer ごとに level 別の明示値を記憶し、[OpenJDK の採番](ISSUES_OpenJDK.md) に合わせる。
 
 **XSLT 1.0 のテンプレートと出力の拡張。** [比較プログラム](../tests/fixtures/XmlStylesheetProbe.java) を Java 8・11・17・21・25 向けに実行し、対応する OpenJDK と照合した。再利用時の位置述語、空要素の引数の真偽値、明示値が次の採番に影響する挙動、複数の値で検索した key() の count() は [OpenJDK 5 版で再現した動作](ISSUES_OpenJDK.md) に合わせる。[再現コード](../tests/fixtures/OpenJdkXsltIssues.java) を通常の差分テストに加えた。属性の選択順を内部 ID に依存しないように修正した。再現コードと比較プログラムの両方で、上記 4 点、処理命令の対象名による照合、属性の文書順を含む出力が 5 版とも一致した。[JSTL の XML 変換](../tests/fixtures/xmlTransform.jsp) を含む 14 件と jsp_precompile の通常描画 7 件は両 Wasm 形式で一致した。
 
 - 属性・位置による絞り込み、子孫パス、引用符内に縦棒を含むマッチを扱う。複雑なパターンだけを XPath に変換し、候補が現れたときに一度だけ評価する。通常の照合結果は変換ごとに分離する。末尾の子ステップに単一の数値位置述語がある場合は、同じ Transformer 内で初回の親と子の位置を再利用する。ノード集合変数の連続した述語は各段階で位置と件数を計算し直す。
-- [文字列の並べ替え](../src/runtime_cli/archive/structured/dom/transform/stylesheet/sort.rs) は対象 Java 版の Collator と照合表を共有する。lang、data-type、order の属性値テンプレートを呼び出し元で評価し、各キーを元の位置で計算する。数値と文字列の混在、同順位の入力順、英語とスウェーデン語の照合は OpenJDK 25 と同じ `DCEBA:CDEAB:EDCBA` になった。case-order の upper-first と lower-first は二次強度までの照合で同順位のときだけ文字位置を調べ、最初の大小文字の差を比較する。英語の大小文字、アクセント、降順、トルコ語の I の比較結果は OpenJDK 8・11・17・21・25 と一致した。
-- [xsl:key](../src/runtime_cli/archive/structured/dom/transform/stylesheet/keys.rs) は入力ごとに初回検索時に索引を作る。key() と generate-id() を組み合わせたグループ化では、先頭のノードだけを選ぶためにグループ全体を複製しない。同じ Transformer で 2 文書を順に変換し、グループの出力は OpenJDK 25 と一致した。属性自体を対象とする match は OpenJDK と同様に受理し、子孫軸に含まれない属性は索引に登録しない。要素を対象に use で属性を参照する場合は通常どおり登録する。ノード集合の検索で 2 回以上ヒットすると、同じ検索値が繰り返された場合も [OpenJDK と同様](ISSUES_OpenJDK.md) に直接の count(key(...)) は重複除去後の件数より 1 大きくなる。
-- [空白処理](../src/runtime_cli/archive/structured/dom/transform/stylesheet/space.rs) は strip-space、preserve-space、xml:space を評価し、元の DOM を変更せず XPath と copy-of に同じ除外対象を渡す。
-- [属性セット](../src/runtime_cli/archive/structured/dom/transform/stylesheet/sets.rs) は前方参照を解決し、循環を変換前に検出する。個別指定の属性は属性セットの値を上書きする。
-- [結果ツリー断片](../src/runtime_cli/archive/structured/dom/transform/stylesheet/fragment.rs) は変数・テンプレート引数の本文を一度だけ生成する。copy-of は構造を保ち、文字列が必要になった時点でテキストを取得する。空要素だけを含む断片は変数のままなら真、テンプレート引数では文字列値が空なので偽になる。
+- [文字列の並べ替え](../crates/unjw-xml/src/dom/transform/stylesheet/sort.rs) は対象 Java 版の Collator と照合表を共有する。lang、data-type、order の属性値テンプレートを呼び出し元で評価し、各キーを元の位置で計算する。数値と文字列の混在、同順位の入力順、英語とスウェーデン語の照合は OpenJDK 25 と同じ `DCEBA:CDEAB:EDCBA` になった。case-order の upper-first と lower-first は二次強度までの照合で同順位のときだけ文字位置を調べ、最初の大小文字の差を比較する。英語の大小文字、アクセント、降順、トルコ語の I の比較結果は OpenJDK 8・11・17・21・25 と一致した。
+- [xsl:key](../crates/unjw-xml/src/dom/transform/stylesheet/keys.rs) は入力ごとに初回検索時に索引を作る。key() と generate-id() を組み合わせたグループ化では、先頭のノードだけを選ぶためにグループ全体を複製しない。同じ Transformer で 2 文書を順に変換し、グループの出力は OpenJDK 25 と一致した。属性自体を対象とする match は OpenJDK と同様に受理し、子孫軸に含まれない属性は索引に登録しない。要素を対象に use で属性を参照する場合は通常どおり登録する。ノード集合の検索で 2 回以上ヒットすると、同じ検索値が繰り返された場合も [OpenJDK と同様](ISSUES_OpenJDK.md) に直接の count(key(...)) は重複除去後の件数より 1 大きくなる。
+- [空白処理](../crates/unjw-xml/src/dom/transform/stylesheet/space.rs) は strip-space、preserve-space、xml:space を評価し、元の DOM を変更せず XPath と copy-of に同じ除外対象を渡す。
+- [属性セット](../crates/unjw-xml/src/dom/transform/stylesheet/sets.rs) は前方参照を解決し、循環を変換前に検出する。個別指定の属性は属性セットの値を上書きする。
+- [結果ツリー断片](../crates/unjw-xml/src/dom/transform/stylesheet/fragment.rs) は変数・テンプレート引数の本文を一度だけ生成する。copy-of は構造を保ち、文字列が必要になった時点でテキストを取得する。空要素だけを含む断片は変数のままなら真、テンプレート引数では文字列値が空なので偽になる。
 
 **JSTL SQL の検索・更新を比較済み。** [更新タグ](../tests/fixtures/sqlUpdate.jsp) の `sql:setDataSource` はアプリから渡された `javax.sql.DataSource` を指定スコープに保存する。`sql:update` ではタグ属性または本文の SQL を使用し、`sql:param` と `sql:dateParam` は評価順に `PreparedStatement.setObject` へ渡す。日時は JDBC の Date・Time・Timestamp に変換する。実 DB への書き込みを避け、[JDBC の呼び出し記録](../tests/fixtures/ServletPageObjects.java) で比較する。[検索タグ](../tests/fixtures/sqlQuery.jsp) と [ResultSupport](../src/wasm/bytecode/servlet/sql_result.rs) は結果の実体化を共有する。[JSTL API 3.0.2 と比較](../tests/compare-jstl-result.sh) し、列名の大小文字、SQL NULL、行セットを閉じた後の参照を確認した。列名と列番号で読み出せる結果を作り、開始位置を飛ばして件数上限を超えたか判別する。[トランザクション](../tests/fixtures/sqlTransaction.jsp) の接続共有・固定の分離レベル・コミット・ロールバックは通常の Wasm と WASI HTTP の両方で比較済み。[URL から作る接続先](../tests/fixtures/sqlSource.jsp) は指定ドライバーが接続を返さなければ DriverManager に委譲する。接続取得を含む WAR の変換時に、同梱のタグ実装が使う `ByteArrayInputStream` の保護フィールドが未対応だった。[サブクラスでの読み書き](../tests/fixtures/PushbackInputStreamProbe.java) は OpenJDK 25 と一致した。`java.sql.Driver` の実装型で引数なしの公開コンストラクターを持つ公開具象クラスだけを探索する。共有レジストリの JDBC ドライバーと解除コールバックは、定義元のクラス ID が一致したときだけ WAR 内の実装を呼ぶ。直接接続、登録ドライバーへの委譲、ユーザー指定なしを両 Wasm 形式で比較済み。分離レベルの定数は変換時に JDBC の整数値に置き換え、式は接続前に評価する。行範囲、空の SQL、ステートメント失敗時の原因保持も比較済み。文字列による指定は `java:comp/env` から検索し、NamingException の場合だけカンマ区切りの接続設定にフォールバックする。文字列の接続設定と不正な項目数を両 Wasm 形式で比較済み。単独の検索・更新で接続に失敗した場合は原因をメッセージに含める。トランザクションでの接続取得・開始・コミット時の SQLException は [ランタイム側](../src/wasm/bytecode/servlet/sql_control.rs) で JSP 例外の原因として保持する。分離レベルが変わらなければ設定・復元を省略する。ロールバックで SQLException が発生した場合は自動コミットを再開せず元の例外を保って接続を閉じる。接続取得・コミットの失敗時の原因と復元順序をトランザクションで比較済み。単独の接続失敗は原因が null であることとメッセージを両 Wasm 形式で比較済み。
 
@@ -8775,7 +8779,7 @@ OpenJDK 25.0.2、ループバック HTTP で各方式を5回ずつ別プロセ�
 | `ED A0 80`、UTF-8 | 1 | 3 | 1 |
 | `D8 00 00 41`、UTF-16BE | 1 | 2 | 1 |
 
-UTF-8 の例では Java は3バイトまとめて U+FFFD に置換する。UTF-16BE の例では上位サロゲートと後続の非下位サロゲートを合わせて4バイト消費する。`TextDecode` と `ByteArrayOutputStream.toString` の該当経路を [decode_replacing](../src/runtime_cli/archive/decoder.rs) と [Java 用の不正入力処理](../src/runtime_cli/archive/decoder/charset.rs) に揃えた。正常な区間を一括変換し、検査に失敗したら未確定の入力から同じ規則で再開する。[String の置換規則](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html)
+UTF-8 の例では Java は3バイトまとめて U+FFFD に置換する。UTF-16BE の例では上位サロゲートと後続の非下位サロゲートを合わせて4バイト消費する。`TextDecode` と `ByteArrayOutputStream.toString` の該当経路を [decode_replacing](../src/runtime_cli/archive/decoder.rs) と [Java 用の不正入力処理](../src/java/encoding/charset.rs) に揃えた。正常な区間を一括変換し、検査に失敗したら未確定の入力から同じ規則で再開する。[String の置換規則](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html)
 
 **✅ String と Charset の変換を Java 8・11・17・21・25 で比較済み** `bash tests/compare-runtime.sh --charset-conversion` の出力は各 OpenJDK と一致した。上表の2例は `new String` と `ByteArrayOutputStream.toString` のどちらも U+FFFD 1個になった。[比較アプリ](../tests/fixtures/CharsetConversionProbe.java) では、標準6種類と Windows-1252 について、全バイト値、全 UTF-16 コード単位、単独サロゲート、BOM、不正な末尾、各512件の疑似乱数列を比較する。UTF-16 の文字として現れる U+FFFE は OpenJDK 8・11 では不正入力となり、17・21・25 ではそのまま残る。先頭の BOM によるバイト順の選択とは区別し、コンパイル対象に応じて復号用の Wasm インポートを選択する。
 
@@ -8800,7 +8804,7 @@ UTF-8 の例では Java は3バイトまとめて U+FFFD に置換する。UTF-1
 
 **効果の内訳。** 日本語4,096文字の `getBytes(UTF_8)` は現行の419 µsから配列の一括転送だけで9.08 µs、変換処理の変更で6.73 µsになった。`getBytes(UTF_16)` は同じ順で421 µs、12.77 µs、2.05 µs。まず転送を改善し、次に中間文字列を省く。一方、絵文字と漢字と ASCII が混ざる UTF-8 の復号は一括転送だけの6.91 µsから試作で7.97 µsに悪化した。混在入力では正常な UTF-8 を検証して直接 UTF-16 に展開する経路も残し、入力の偏りで方式を切り替える。
 
-**✅ UTF-8 復号の自動選択** [復号器](../src/runtime_cli/archive/decoder/charset.rs) は UTF-8 検証後、先頭の3バイト文字が32文字以上続く場合にその区間を1文字1単位で UTF-16 に展開する。残りは `encoding_rs` に渡す。最初の2文字のいずれかが3バイトでない場合は連続長を調べない。純粋な3バイト列の出力用バッファは入力バイト数の3分の1の要素数で済む。不正入力のエラー長と分割入力の未確定部分は従来どおり処理する。OpenJDK 8・11・17・21・25 で3バイトに符号化される全61,440文字の往復、閾値の前後、異なる文字幅の末尾、不正入力後の再開を比較した。
+**✅ UTF-8 復号の自動選択** [復号器](../src/java/encoding/charset.rs) は UTF-8 検証後、先頭の3バイト文字が32文字以上続く場合にその区間を1文字1単位で UTF-16 に展開する。残りは `encoding_rs` に渡す。最初の2文字のいずれかが3バイトでない場合は連続長を調べない。純粋な3バイト列の出力用バッファは入力バイト数の3分の1の要素数で済む。不正入力のエラー長と分割入力の未確定部分は従来どおり処理する。OpenJDK 8・11・17・21・25 で3バイトに符号化される全61,440文字の往復、閾値の前後、異なる文字幅の末尾、不正入力後の再開を比較した。
 
 x86-64 Linux で現行の `encoding_rs` と変換関数を `rustc -O` でコンパイルし、入力の検証と出力確保を含む Rust の処理時間を交互に11回ずつ測り、3組の中央値を比較した。日本語4,096文字は 6.96 µs から 6.56 µs、日本語4,095文字の後に絵文字と ASCII が続く場合は 6.88 µs から 6.52 µs、`日🙂a` の1,536回繰り返しは 10.20 µs から 10.12 µs だった。短い入力や混在入力全般の高速化は見込まない。[アプリでの再測定](../tests/measure-utf16-transfer.sh) は文字列生成と結果の一部の読み出しを含む。
 
@@ -9510,7 +9514,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ## 57. ホスト関数の Wasm ABI を定め、crate 分割と native の容量削減を進める
 
-**実装中**　実装済みの機能から、Wasm との受け渡しを仕様化し、機能固有の依存を `crates/` 以下に移し、使わない実装を単一ネイティブ実行ファイルから外す。全 API の完成を待たず、機能を一つ移すたびに旧 Wasm の互換性とリンク結果を確認する。通常の CLI は全機能を登録し、動的ロードを維持する。
+**✅ 57-1〜57-8 完了**　Wasm ABI を定め、機能別 crate とホストの登録処理を分離した。通常の CLI では全機能を登録して動的ロードを維持し、native では全登録グループを選択と最終リンクの検証対象にした。今後の追加も下記の完了条件に従う。
 
 ### Wasm の契約と Rust の分割単位
 
@@ -9532,15 +9536,15 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ### 57-4 Wasmtime 共通層
 
-[unjw-host-wasmtime](../crates/unjw-host-wasmtime/src/lib.rs) に WasmGC の[配列操作](../crates/unjw-host-wasmtime/src/array.rs)と[文字列変換](../crates/unjw-host-wasmtime/src/string.rs)を移した。[画像 I/O](../src/runtime_cli/archive/image_io.rs) は PNG、GIF、ICC を含め、この crate を直接使う。既存の呼び出し元向けに `archive::http` と `http_io` からも再公開する。HTTP のフレーム管理と Servlet のストアごとのアロケーターキャッシュは各ホストに残す。
+[unjw-host-wasmtime](../crates/unjw-host-wasmtime/src/lib.rs) に WasmGC の[配列操作](../crates/unjw-host-wasmtime/src/array.rs)と[文字列変換](../crates/unjw-host-wasmtime/src/string.rs)を移した。[画像 I/O](../crates/unjw-image/src/io.rs) は PNG、GIF、ICC を含め、この crate を直接使う。既存の呼び出し元向けに `archive::http` と `http_io` からも再公開する。HTTP のフレーム管理と Servlet のストアごとのアロケーターキャッシュは各ホストに残す。
 
 HTTP では URI の文字列を応答ヘッダーなどの `char[]` のひな型にも使う。Latin-1 で保持された URI は `utf16_storage` でゲストの UTF-16 配列に変換する。Java 25 で [HTTP 本文の比較](../tests/compare-http-body-ownership.sh)、PNG テキスト、GIF、JPEG の CMYK・ICC と旧 Wasm の CLI 実行を確認した。PNG メタデータの単純比較には [JDK-6788456 と JDK-8229398](ISSUES_OpenJDK.md) の差が残るため、[専用テスト](../tests/fixtures/PngAlphaMetadataProbe.java) でパレットのビット深度とアルファ値の表記を確認した。
 
 ### 57-5 ICC 色変換の crate 分割
 
-[unjw-image-color](../crates/unjw-image-color/src/lib.rs) に標準 5 種の ICC データ、タグの検査と編集、RGB・CMYK の変換表、PhotoYCC、BMP と JPEG の画素変換、ColorConvertOp の変換経路を移した。外部依存はなく、[単体試験](../crates/unjw-image-color/tests/color.rs) は `tools/low-load cargo test --offline --locked -p unjw-image-color` で実行できる。
+[unjw-image](../crates/unjw-image/src/lib.rs) に標準 5 種の ICC データ、タグの検査と編集、RGB・CMYK の変換表、PhotoYCC、BMP と JPEG の画素変換、ColorConvertOp の変換経路を移した。[単体試験](../crates/unjw-image/tests/color.rs) は `tools/low-load cargo test --offline --locked -p unjw-image` で実行できる。
 
-[画像 I/O](../src/runtime_cli/archive/image_io.rs) に登録順、画像形式のデコード、ゲスト配列の読み書きと参照の同一性判定を残した。単発の変換はプロファイルのバイト列を借用し、複数回の呼び出しに使う変換表は Rust 側で所有する。既存の [Wasm ABI](HOST-ABI.md) と登録グループの構成を維持した。
+[登録順](../src/runtime_cli/archive/image_io.rs) はホスト側で管理し、画像形式のデコード、ゲスト配列の読み書きと参照の同一性判定は [unjw-image の入出力](../crates/unjw-image/src/io.rs) にまとめた。単発の変換はプロファイルのバイト列を借用し、複数回の呼び出しに使う変換表は Rust 側で所有する。既存の [Wasm ABI](HOST-ABI.md) と登録グループの構成を維持した。
 
 分割前に生成した [IccColorSpaceProbe](../tests/fixtures/IccColorSpaceProbe.java) の Wasm と新規生成分はバイト単位で一致した。CLI と native で全 504 サンプルが分割前と一致した。OpenJDK 21・25 では ICC の色空間・編集・演算・標準プロファイル・直列化・変換、PhotoYCC、JPEG の RGB・CMYK、BMP の 10 種を照合した。OpenJDK との最大差は行列変換が 5、PhotoYCC が 6（16 ビット単位）で既存の許容範囲内だった。
 
@@ -9554,13 +9558,78 @@ HTTP では URI の文字列を応答ヘッダーなどの `char[]` のひな型
 
 [専用の入力](../tests/fixtures/NativeGroups.java) では使う機能ごとにクラスを一つだけ JAR に入れる。[比較用ラッパー](../tests/native-group-size.py) は変換時に出力したグループ一覧から対象を特定し、同じ AOT、メタデータ、ホストライブラリ、リンク設定で今回分割した組だけを元に戻した対照と比較する。Linux ではリンクマップから除去されたコードも記録する。通常の動作確認は `tools/low-load bash tests/check-native.sh icc`、容量の調査は `tools/measure-native-size icc` で実行する。
 
+以下は 57-8 の再編前に Linux x86-64 の release ビルドで測定した値。対照は対象の旧グループに属する登録だけを追加したもの。ほかの組の選択は固定した。いずれも Java、CLI、移動後の native で出力が一致した。削減量は異なる実行ファイル間で合算できない。
+
+| 入力と対象の import | 対照（バイト） | 選択後（バイト） | 削減（バイト） | リンクマップから消えた実装の例 |
+| --- | ---: | ---: | ---: | --- |
+| `icc` / `image-icc-data` | 83,124,696 | 83,048,072 | 76,624 | ICC の `identify`、`edit` |
+| `base64` / `base64-encode` | 87,803,560 | 87,750,248 | 53,312 | `Decoder::push`、`Decoder::end` |
+| `midi` / `midi-header` | 82,829,512 | 82,819,192 | 10,320 | MIDI の `track`、`packet` |
+| `sampled` / `sampled-inspect` | 82,933,432 | 82,899,096 | 34,336 | PCM の `convert`、`resample` |
+
 ### 57-8 他の機能への順次展開
 
-- [Base64](../crates/unjw-base64/src/lib.rs) はバイト列の符号化・復号、長さ計算、パディングと区切りの検査を切り出した。配列への書き戻しと Java ストリームへのコールバックは[アダプター](../src/runtime_cli/archive/base64.rs)で扱う。エンコード、デコード、区切りの検査、ストリームの 4 組で選択する。
+#### ホスト実装の分割
+
+| crate | 担当範囲 | 個別にリンクできる例 |
+|---|---|---|
+| [unjw-awt](../crates/unjw-awt/src/lib.rs) | レイアウト、描画、フォント、印刷のホスト処理 | HSB 色変換、アフィン変換、パス、グラデーション、画像描画、クリップ、文字整形 |
+| [unjw-image](../crates/unjw-image/src/lib.rs) | 画像形式の入出力と ICC 色変換 | ICC プロファイルの読取、編集、判定 |
+| [unjw-json](../crates/unjw-json/src/lib.rs) | JSON-P の値、パーサー、生成、パッチ | 数値の取り出し |
+| [unjw-xml](../crates/unjw-xml/src/lib.rs) | DOM、XPath、XSLT、SAX、StAX、検証、XML プロパティ | SAX、StAX、スキーマ検証 |
+| [unjw-jdbc](../crates/unjw-jdbc/src/lib.rs) | SQL 日時、WebRowSet の XML 読み書き | SQL 日時と WebRowSet XML の 2 組 |
+
+AWT と画像処理は互いに依存しない。JDBC は XML 入力の文字コード判定に `unjw-xml` を使う。JSON と XML は [文書の共通操作](../crates/unjw-host-wasmtime/src/document.rs) を実装し、ホストは渡された文書に対して検索や値の取得を行う。Java の SQL・RowSet API を Wasm に変換する処理は [unjw-core](../crates/unjw-core/Cargo.toml) が担う。
+
+#### Hello World と最終リンク
+
+Linux x86-64 の標準構成で [Hello](../tests/check-native.sh) を `tools/measure-native-size hello` で比較した。引数付きの出力と終了コード 37 を検査する Java 17 の例で、選択されたアーカイブ登録は再編前後とも 11 組。実行ファイルは **82,741,176 → 15,681,608 バイト**（67,059,568 バイト、81.0% 減）になった。
+
+最大の削減要因は [動的クラスの実行時コンパイル](../src/runtime_cli/archive/dynamic_classes.rs) の判定位置。native でキャッシュになく新たな Wasm が必要なとき、Java の変換処理に入る前に実行時コンパイル不可を返す。リンクマップの `unjw_core::wasm::bytecode` を名前に含むテキスト領域は 48,601,636 → 111,005 バイト。型名が共通のエラー処理や解放処理に残ることがあるため、登録関数とコンパイラの入口を検査する。crate の移動単独の削減量は測定していない。
+
+以下は再編後の同一ビルドで、指定した登録だけを追加した対照との比較。単位はバイト。
+
+| `tools/measure-native-size` の引数 | 対照 | 選択後 | 差 | 対照で有効にした処理 |
+|---|---:|---:|---:|---|
+| `groups` | 72,602,856 | 16,173,448 | 56,429,408 | アーカイブ 160 組とシステム 28 組をすべて有効化。標準入力の例は 13 組だけ選択 |
+| `awt` | 19,389,512 | 15,715,512 | 3,674,000 | HSB 色変換と同じ登録に入っていた描画・文字処理 |
+| `jdbc` | 31,361,544 | 31,177,944 | 183,600 | SQL 日時に WebRowSet の読み書きを追加 |
+| `icc` | 16,065,608 | 15,988,520 | 77,088 | プロファイル読取に編集と判定を追加 |
+
+標準構成の全 188 組について最終リンクを照合した。`swing,native-access,remote-rmi` を有効にした構成では全 190 組の登録と ABI のテストを実行した。再編後の容量測定は標準構成のみ。
+
+#### ホスト内のモジュールと音声
+
+- [Base64](../src/runtime_cli/archive/base64/codec.rs) はバイト列の符号化・復号、長さ計算、パディングと区切りの検査を切り出した。配列への書き戻しと Java ストリームへのコールバックは[アダプター](../src/runtime_cli/archive/base64.rs)で扱う。エンコード、デコード、区切りの検査、ストリームの 4 組で選択する。
 - [MIDI ファイル](../crates/unjw-audio/src/midi.rs) はヘッダー、トラック、メッセージの解析を分離した。ゲスト配列内の位置をカーソルとして使い、返すメッセージだけを新しい配列にコピーする。
 - [サンプリング音声](../crates/unjw-audio/src/sampled.rs) は形式の検査、コンテナの生成、[PCM 変換と再サンプリング](../crates/unjw-audio/src/pcm.rs)を切り出し、それぞれ独立に選択する。
 
-3 crate は外部依存がなく、`tools/low-load cargo test --offline --locked -p unjw-image-color -p unjw-base64 -p unjw-audio` で 17 件を検証できる。Java 25 の Base64 3 本、MIDI 読み込み、サンプリング音声では分割前の出力と旧 Wasm・新規生成分の CLI 出力が一致した。MIME Base64 のパディング内の改行は [JDK-8259896](ISSUES_OpenJDK.md) に記載した差を維持する。
+Java 25 の Base64 3 本、MIDI 読み込み、サンプリング音声では分割前の出力と旧 Wasm・新規生成分の CLI 出力が一致した。MIME Base64 のパディング内の改行は [JDK-8259896](ISSUES_OpenJDK.md) に記載した差を維持する。
+
+#### 全登録グループへの適用
+
+[unjw-core](../crates/unjw-core/Cargo.toml) に Java と Wasm の処理、[unjw-host-runtime](../crates/unjw-host-runtime/Cargo.toml) に全グループの登録とストアを共有する実装を分けた。[登録の選択処理](../src/runtime_cli/archive/services/registry.rs) はホスト内部のモジュールとした。Base64 もホスト内で完結する。crate は機能領域ごとに分け、個別に取り除ける処理は同じ crate 内でも登録を分ける。
+
+[動的クラス](../src/runtime_cli/archive/dynamic_classes.rs) の仮想呼び出し先と単純名の問い合わせをそれぞれ独立させた。これにより Base64 ストリームや音声処理から参照する場合も実行時のコンパイラをリンクせずに済む。CLI の動的ロードを維持し、native の実行時コンパイル制限も維持した。
+
+[検証手順](HOST-ABI.md#検証) に従い、全アーカイブ組の提供名と登録名、別名の単独選択、各組だけを要求する Wasm の native リンク検証を実施した。全システム組は終了処理の有無ごとに実登録の各関数名を一つずつ選択して照合した。標準、`swing,native-access,remote-rmi` 有効時ともに通過した。
+
+ICC、Base64 3 本、MIDI、サンプリング音声の 6 本では、保存済み Wasm と新規生成分がバイト単位で一致した。native は同一ファイルを一度だけ変換した。うち 5 本は分割前の標準出力とも一致した。[MidiReadProbe](../tests/fixtures/MidiReadProbe.java) はディレクトリを公開した CLI では Java 25 と一致した。native はディレクトリを公開しないため、CLI も `--allow-dir ""` で実行し、メモリ上の読み込み結果、`test.mid` 書き込み時の `FileNotFoundException`、終了コード 1 の一致を確認した。ヘッダー読取だけの `NativeMidi` は正常終了した。
+
+#### 再編前の測定記録
+
+`tools/measure-native-size groups` は標準入力を読む同じアプリケーションで全登録を有効にした対照を作り、選択ビットと実行ファイルに残る登録関数を全組で照合する。標準入力にはコマンドの実行環境が必要だが、この例では WASI の直接参照がなく、システム登録は 0 組。表の差は全組を強制した場合との比較で、上記の個別分割による追加削減量とは基準が異なる。
+
+| 構成 | 対照の登録数（アーカイブ＋システム） | 選択後 | 対照（バイト） | 選択後（バイト） | 削減（バイト） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 標準 | 153 + 28 | 13 + 0 | 126,630,568 | 83,226,296 | 43,404,272 |
+| `swing,native-access,remote-rmi` | 155 + 28 | 13 + 0 | 154,162,152 | 106,918,312 | 47,243,840 |
+
+追加の 2 組は Swing と Remote RMI。`native-access` は既存の組に関数を追加する。選択された 13 組はどちらも同じで、全組についてリンクマップでの登録関数の有無が選択結果と一致した。追加機能を有効にすると選択後も標準構成より 23,692,016 バイト大きい。登録関数が除去されても、他の場所から参照されるコードやデータまで除去されたことは保証しない。
+
+#### 再編後のテスト
+
+標準構成で `unjw-host-runtime` の単体試験を分けて実行し、297 件成功、失敗なし。個別の測定や専用環境を必要とする 6 件は通常実行の対象外。ローカル通信を使う 7 件はソケット作成権限を付けて再実行した。AWT、画像、JSON、XML、JDBC、Wasmtime 共通層の単体試験 72 件と ICC の統合試験 5 件が通過した。Servlet の試験は CLI と同じスタック切替の判定を使い、URI の試験は [JDK-6920138 の方針](ISSUES_OpenJDK.md) に従ってクエリーだけの指定と空参照を確認する。
 
 ### 機能ごとの完了条件
 
@@ -9568,9 +9637,9 @@ HTTP では URI の文字列を応答ヘッダーなどの `char[]` のひな型
 - **依存関係**　機能別 crate を単独でテストでき、共通層の依存ツリーに機能専用ライブラリが入らない。対象機能を使う入力で必要な組がそろい、使わない入力ではその組と専用の実装が最終リンクから外れる。
 - **容量**　サイズ調査時に同一条件の対照と選択後の実行ファイルのバイト数、選択した組、除去できた実装を記録する。下記の約 11% は既存のグループ選択による効果。追加の分割効果を測る際は、今回変更する組だけを分割前の単位に戻した対照を用意する。
 
-### 実装済みの範囲と測定結果
+### 初期の実装範囲と測定結果
 
-- **57-1〜57-3**　初版の定義は標準 1,727 件、追加機能 305 件、固定の別名 11 件。標準構成と `swing,native-access,remote-rmi` を有効にした構成で一覧とホスト登録の照合、未知の版・関数と型不一致の診断、旧 Wasm の native 登録選択を確認した。CDI の 11 件は検出用 VM で別途検証した。Java 8 向けの旧 Wasm と新規生成分は標準構成の CLI・native ともに出力と終了コード 0・37 が一致した。
+- **57-1〜57-3**　初版の一覧に既存の `analyze-java-task` を補い、標準 1,728 件、追加機能 305 件、固定の別名 11 件。標準構成と `swing,native-access,remote-rmi` を有効にした構成で一覧とホスト登録の照合、未知の版・関数と型不一致の診断、旧 Wasm の native 登録選択を確認した。CDI の 11 件は検出用 VM で別途検証した。Java 8 向けの旧 Wasm と新規生成分は標準構成の CLI・native ともに出力と終了コード 0・37 が一致した。
 - [共通の登録表](../src/runtime_cli/archive/services.rs)で既存のサービスに加え、基本機能を 18 組、管理を 14 組、画像 I/O を 14 組、正規表現を 9 組、構造化データを 15 組に分けた。[システム機能](../src/runtime_cli/core_host/system.rs)は 28 組に分け、WASI とファイル記述子の上書き、終了コード処理は登録順を保つため同じ組に置く。
 - [native 変換](../src/runtime_cli/native/build.rs)は各組が宣言する ABI 識別子と import を照合し、別名も拾う。標準入力と継承ソケットは WASI の直接参照がなくてもシステム用の実行環境を使う。選択した関数と型の検証、実行時の登録は同じ処理を使う。
 - 重複していたスレッド CPU 計測と正規表現 DFA の import 走査を統合し、補助関数ごとの型の再検索を省いた。XML 読み込み・スキーマ検証の入力バッファーの取り出しを共通化した。組み込みクラスの静的フィールド、反射、プロキシなどの呼び出しコード生成を [link.rs のサブモジュール](../src/wasm/bytecode/link/builtin_entries.rs)に集約した。
@@ -9861,7 +9930,7 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 
 対象は unjw が解釈する固定データ。[抽出手順](../third_party/openjdk/README.md)にある TSV の多くは、OpenJDK から取り出した結果を unjw 用に記録する中間形式。例えば定数なら、クラスファイルに現れる型、値のビット列、アクセスフラグが合えば、実行時に十六進文字列を読む必要はない。
 
-一方、[ICC プロファイル](../crates/unjw-image-color/src/icc.rs)や [JRT・クラスパスのリソース](../src/wasm/bytecode/resource.rs)のようにバイト列を取得できるものは、その内容や検索順・列挙順も互換性の対象になる。圧縮しても読み出し結果を維持する。アプリの JAR、利用者が差し替えた設定、動的なプロバイダーの内容は固定表の外で扱い、配備ごとの上書きと再読み込みを保つ。
+一方、[ICC プロファイル](../crates/unjw-image/src/icc.rs)や [JRT・クラスパスのリソース](../src/wasm/bytecode/resource.rs)のようにバイト列を取得できるものは、その内容や検索順・列挙順も互換性の対象になる。圧縮しても読み出し結果を維持する。アプリの JAR、利用者が差し替えた設定、動的なプロバイダーの内容は固定表の外で扱い、配備ごとの上書きと再読み込みを保つ。
 
 ### 既存の仕組みと改善の余地
 

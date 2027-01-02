@@ -132,6 +132,7 @@ impl Throwable {
         {
             Some(entry) => entry,
             None => {
+                super::require_compiler()?;
                 let wasm = dynamic_class::compile_resolution_throwable(
                     key.release,
                     &key.name,

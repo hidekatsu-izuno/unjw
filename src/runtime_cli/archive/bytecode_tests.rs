@@ -577,7 +577,7 @@ fn shares_a_guest_reference_across_request_and_context_attribute_events() {
     let target = JavaVersion::Java8;
     let archive = BinaryArchive::open(archive, target, false).unwrap();
     let wasm = compile_binary_servlet(archive, target, false, "FilterProbe", true).unwrap();
-    let engine = wasmtime::Engine::default();
+    let engine = super::super::engine(unjw::wasm::uses_thread_scheduler(&wasm)).unwrap();
     let module = wasmtime::Module::new(&engine, &wasm).unwrap();
     let mut linker = host_linker(&engine);
     // The only registration is lazy. No listener should have added an

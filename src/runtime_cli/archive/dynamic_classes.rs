@@ -1776,6 +1776,17 @@ fn reflection_image<T: 'static>(
     }
 }
 
+// A native image can still resolve prelinked methods, fields and classes.
+// Only a cache miss that needs *new* Wasm must fail. Check before calling
+// the Java-to-Wasm compiler so its lowering code is unreachable in AOT.
+const NO_COMPILER: &str = "runtime compilation is unavailable";
+
+#[inline]
+fn require_compiler() -> Result<()> {
+    wasmtime::ensure!(cfg!(feature = "compiler"), "{NO_COMPILER}");
+    Ok(())
+}
+
 fn instantiate<T: 'static>(
     caller: &mut Caller<'_, T>,
     state: fn(&mut T) -> &mut super::Runtime,
@@ -1783,6 +1794,7 @@ fn instantiate<T: 'static>(
     class: &Class,
     id: i32,
 ) -> anyhow::Result<Instance> {
+    anyhow::ensure!(cfg!(feature = "compiler"), "{NO_COMPILER}");
     let wasm = if class.has_instance_members() {
         use dynamic_class::CompileEntry;
         let callbacks = Arc::clone(&state(caller.data_mut()).defined_classes.interface_callbacks);
@@ -1829,7 +1841,7 @@ fn instantiate_image<T: 'static>(
     _: super::WasiAccess<T>,
     _: &[u8],
 ) -> anyhow::Result<Instance> {
-    anyhow::bail!("runtime compilation is unavailable")
+    anyhow::bail!("{NO_COMPILER}")
 }
 
 #[cfg(feature = "compiler")]

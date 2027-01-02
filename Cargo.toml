@@ -1,3 +1,8 @@
+[workspace]
+members = ["crates/unjw-core", "crates/unjw-host-runtime", "crates/unjw-awt", "crates/unjw-xml", "crates/unjw-json", "crates/unjw-jdbc", "crates/unjw-image"]
+default-members = ["."]
+exclude = ["third_party", "crates/unjw-host-abi", "crates/unjw-swing"]
+
 [package]
 name = "unjw"
 version = "0.1.0"
@@ -114,21 +119,15 @@ bytes = "1"
 encoding_rs = "0.8"
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 foreign-types = "0.3"
-gif = { version = "0.14", default-features = false, features = ["std"] }
 h2 = "=0.4.21"
-harfrust = "0.16.2"
 hashlink = "0.12"
 http-body-util = "0.1"
 httpdate = "1"
 httparse = "1"
 hyper-util = { version = "0.1", features = ["server-auto", "tokio"] }
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
-i_overlay = "4.5.2"
-icu_segmenter = "2.4.0"
 idna = "1"
 jiff-tzdb = "1"
-jpeg-decoder = { version = "0.3.2", default-features = false }
-jpeg-encoder = "0.6"
 png = "0.18"
 libm = "0.2.16"
 lz4_flex = "0.14.2"
@@ -137,19 +136,18 @@ rayon-core = "1.13"
 regex = "1"
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "dfa-build"] }
 sonic-rs = { version = "0.5", features = ["arbitrary_precision"] }
-skia-rs = { version = "0.6", default-features = false, features = ["std"] }
-skia-rs-codec = "0.6"
-skrifa = { version = "0.50", features = ["type1"] }
 socket2 = { version = "0.6", features = ["all"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time", "test-util"] }
 tokio-openssl = "0.6"
 tokio-util = "0.7"
 unicode-bidi = "0.3.18"
 unicode-general-category = "1"
+unjw-awt = { path = "crates/unjw-awt" }
+unjw-image = { path = "crates/unjw-image" }
+unjw-jdbc = { path = "crates/unjw-jdbc" }
+unjw-json = { path = "crates/unjw-json" }
+unjw-xml = { path = "crates/unjw-xml" }
 unjw-audio = { path = "crates/unjw-audio" }
-unjw-base64 = { path = "crates/unjw-base64" }
-unjw-image-color = { path = "crates/unjw-image-color" }
-unjw-host-registry = { path = "crates/unjw-host-registry" }
 unjw-host-wasmtime = { path = "crates/unjw-host-wasmtime" }
 unjw-kernels = { path = "crates/unjw-kernels" }
 wasm-encoder = { version = "0.264", features = ["wasmparser"] }
@@ -163,7 +161,6 @@ wiggle = { version = "52.0.1", default-features = false }
 wit-component = "0.264"
 wit-parser = "0.264"
 zeroize = "1"
-weezl = "0.1.12"
 zlib-rs = { version = "=0.6.9", default-features = false, features = ["std", "__internal-api"] }
 
 [patch.crates-io]

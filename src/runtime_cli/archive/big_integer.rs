@@ -17,71 +17,7 @@ pub(super) fn value<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result
     crate::runtime_cli::archive::host_ref(caller, &handle, "invalid BigInteger reference")
 }
 
-pub(super) fn decimal(text: &str) -> Option<BigNum> {
-    parse(&text.encode_utf16().collect::<Vec<_>>(), 10)
-}
-
-pub(super) fn digit(unit: u16, radix: u32) -> Option<u32> {
-    let ch = char::from_u32(u32::from(unit))?;
-    if let Some(value) = ch.to_digit(radix) {
-        return Some(value);
-    }
-    let value = match ch {
-        'Ａ'..='Ｚ' => u32::from(ch) - u32::from('Ａ') + 10,
-        'ａ'..='ｚ' => u32::from(ch) - u32::from('ａ') + 10,
-        _ if unicode_general_category::get_general_category(ch)
-            == unicode_general_category::GeneralCategory::DecimalNumber =>
-        {
-            let mut start = u32::from(unit);
-            while start > 0
-                && char::from_u32(start - 1).is_some_and(|ch| {
-                    unicode_general_category::get_general_category(ch)
-                        == unicode_general_category::GeneralCategory::DecimalNumber
-                })
-            {
-                start -= 1;
-            }
-            (u32::from(unit) - start) % 10
-        }
-        _ => return None,
-    };
-    (value < radix).then_some(value)
-}
-
-fn parse(input: &[u16], radix: i32) -> Option<BigNum> {
-    let radix = u32::try_from(radix)
-        .ok()
-        .filter(|radix| (2..=36).contains(radix))?;
-    let (&first, rest) = input.split_first()?;
-    let negative = first == b'-' as u16;
-    let digits = if negative || first == b'+' as u16 {
-        rest
-    } else {
-        input
-    };
-    if digits.is_empty() {
-        return None;
-    }
-    let mut result = BigNum::new().ok()?;
-    let mut chunk = 0u32;
-    let mut scale = 1u32;
-    for &unit in digits {
-        if let Some(next) = scale.checked_mul(radix) {
-            scale = next;
-        } else {
-            result.mul_word(scale).ok()?;
-            result.add_word(chunk).ok()?;
-            scale = radix;
-            chunk = 0;
-        }
-        chunk = chunk * radix + digit(unit, radix)?;
-    }
-    result.mul_word(scale).ok()?;
-    result.add_word(chunk).ok()?;
-    result.set_negative(negative);
-    Some(result)
-}
-
+pub(super) use unjw::java::numbers::{decimal,digit,parse_big_integer as parse};
 pub(super) fn render(value: &BigNumRef, radix: i32) -> Option<String> {
     if radix == 10 || !(2..=36).contains(&radix) {
         return Some(value.to_dec_str().ok()?.to_string());

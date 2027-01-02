@@ -7,305 +7,31 @@ use wasmtime::{ArrayRef, ArrayRefPre, AsContextMut, Val};
 use super::*;
 use abi::charset_decoder::Utf32;
 
-#[derive(Clone, Copy)]
-pub(in crate::runtime_cli) enum Encoding {
-    Utf8,
-    Utf16,
-    Utf16Be,
-    Utf16Le,
-    Utf32(Utf32),
-    Ascii,
-    Latin1,
-    Single(&'static abi::single_byte::Codec),
-    Double(&'static abi::double_byte::Codec),
-    Other(&'static encoding_rs::Encoding),
-}
-
-impl Encoding {
-    pub(in crate::runtime_cli::archive) fn for_release(self, release: i32) -> Self {
-        if let Self::Other(codec) = self
-            && release == 8
-            && let Some(selected) = encoding_rs::java::for_label(codec.name().as_bytes(), 8)
-        {
-            return Self::Other(selected);
-        }
-        if let Self::Double(codec) = self
-            && matches!(release, 8 | 11 | 17 | 21)
-            && let Some(selected) = abi::charsets::registry(release as u16).double_byte(codec.name)
-        {
-            return Self::Double(selected);
-        }
-        if let Self::Single(codec) = self
-            && matches!(release, 8 | 11 | 17 | 21)
-            && let Some(selected) = abi::charsets::registry(release as u16).single_byte(codec.name)
-        {
-            return Self::Single(selected);
-        }
-        self
+pub(in crate::runtime_cli) use unjw::java::encoding::Encoding;
+pub(in crate::runtime_cli::archive) fn encode_string(encoding: Encoding, units: &[u16]) -> Vec<u8> {
+    if units.is_empty() {
+        return Vec::new();
     }
-
-    pub(in crate::runtime_cli) fn open_utf16(label: &[u16]) -> Option<Self> {
-        // Charset names only allow ASCII. Keep short labels on the stack
-        // and leave validation and alias resolution to the normal lookup.
-        let mut ascii = [0; 64];
-        if let Some(buffer) = ascii.get_mut(..label.len()) {
-            if encoding_rs::mem::copy_basic_latin_to_ascii(label, buffer) != label.len() {
-                return None;
-            }
-            return Self::open(std::str::from_utf8(buffer).ok()?);
-        }
-        Self::open(&String::from_utf16(label).ok()?)
+    if let Some(bytes) = super::super::decoder::encode_replacing(encoding, units) {
+        return bytes;
     }
-
-    pub(in crate::runtime_cli) fn open(label: &str) -> Option<Self> {
-        if label.eq_ignore_ascii_case("UTF-8") {
-            return Some(Self::Utf8);
+    let text: String = char::decode_utf16(units.iter().copied())
+        .map(|unit| unit.unwrap_or('?'))
+        .collect();
+    if let Encoding::Other(codec) = encoding {
+        let (bytes, _, unmappable) = codec.encode(&text);
+        if !unmappable {
+            return bytes.into_owned();
         }
-        if label.eq_ignore_ascii_case("ISO-8859-1") {
-            return Some(Self::Latin1);
-        }
-        let (first, suffix) = label.as_bytes().split_first()?;
-        if !first.is_ascii_alphanumeric()
-            || !suffix.iter().all(|&unit| {
-                unit.is_ascii_alphanumeric() || matches!(unit, b'-' | b'+' | b'.' | b':' | b'_')
-            })
-        {
-            return None;
-        }
-        Some(match label.to_ascii_lowercase().as_str() {
-            "utf8" | "unicode-1-1-utf-8" => Self::Utf8,
-            "utf-32" | "utf32" | "utf_32" => Self::Utf32(Utf32::Auto),
-            "utf-32be" | "utf_32be" | "x-utf-32be" => Self::Utf32(Utf32::Big),
-            "utf-32le" | "utf_32le" | "x-utf-32le" => Self::Utf32(Utf32::Little),
-            "utf-16" | "utf16" | "unicode" => Self::Utf16,
-            "utf-16be" | "utf_16be" | "unicodebigunmarked" => Self::Utf16Be,
-            "utf-16le" | "utf_16le" | "unicodelittleunmarked" => Self::Utf16Le,
-            "us-ascii" | "ascii" | "iso646-us" | "ansi_x3.4-1968" => Self::Ascii,
-            "iso8859_1" | "iso8859-1" | "latin1" | "l1" => Self::Latin1,
-            label => match abi::charsets::registry(25).single_byte(label) {
-                Some(codec) => Self::Single(codec),
-                None => {
-                    if let Some(codec) = abi::charsets::registry(25).double_byte(label) {
-                        Self::Double(codec)
-                    } else {
-                        Self::Other(encoding_rs::Encoding::for_label_no_replacement(
-                            label.as_bytes(),
-                        )?)
-                    }
-                }
-            },
-        })
-    }
-
-    pub(in crate::runtime_cli::archive) fn name(self) -> &'static str {
-        match self {
-            Self::Utf8 => "UTF-8",
-            Self::Utf32(Utf32::Auto) => "UTF-32",
-            Self::Utf32(Utf32::Big) => "UTF-32BE",
-            Self::Utf32(Utf32::Little) => "UTF-32LE",
-            Self::Utf16 => "UTF-16",
-            Self::Utf16Be => "UTF-16BE",
-            Self::Utf16Le => "UTF-16LE",
-            Self::Ascii => "US-ASCII",
-            Self::Latin1 => "ISO-8859-1",
-            Self::Double(codec) => codec.name,
-            Self::Single(codec) => codec.name,
-            Self::Other(encoding) if encoding == encoding_rs::GB18030 => "GB18030",
-            Self::Other(encoding) if encoding == encoding_rs::MACINTOSH => "x-MacRoman",
-            Self::Other(encoding) if encoding == encoding_rs::X_MAC_CYRILLIC => "x-MacCyrillic",
-            Self::Other(encoding) if encoding == encoding_rs::WINDOWS_874 => "x-windows-874",
-            Self::Other(encoding) => encoding.name(),
-        }
-    }
-
-    pub(super) fn can_encode(self, ch: char) -> bool {
-        match self {
-            Self::Ascii => ch.is_ascii(),
-            Self::Latin1 => ch as u32 <= 0xff,
-            Self::Double(codec) => codec.encoder().write(ch, &mut [0; 4]).is_some(),
-            Self::Single(codec) => codec.mapping().encode(ch).is_some(),
-            Self::Other(encoding) if !ch.is_ascii() => {
-                let mut storage = [0; 4];
-                !encoding.encode(ch.encode_utf8(&mut storage)).2
-            }
-            _ => true,
-        }
-    }
-
-    pub(in crate::runtime_cli) fn encode_strict(self, text: &str) -> Option<Cow<'_, [u8]>> {
-        match self {
-            Self::Utf8 => Some(Cow::Borrowed(text.as_bytes())),
-            Self::Ascii | Self::Latin1 if text.is_ascii() => Some(Cow::Borrowed(text.as_bytes())),
-            Self::Ascii => None,
-            Self::Double(codec) => codec.encoder().encode_text(text, true).map(Cow::Owned),
-            Self::Single(codec) => {
-                let table = codec.mapping();
-                text.chars()
-                    .map(|ch| table.encode(ch))
-                    .collect::<Option<Vec<_>>>()
-                    .map(Cow::Owned)
-            }
-            Self::Latin1 => text
-                .chars()
-                .map(|ch| u8::try_from(ch).ok())
-                .collect::<Option<Vec<_>>>()
-                .map(Cow::Owned),
-            Self::Other(encoding) => {
-                let (bytes, _, errors) = encoding.encode(text);
-                (!errors).then_some(bytes)
-            }
-            Self::Utf16 | Self::Utf16Be | Self::Utf16Le | Self::Utf32(_) => {
-                Some(Cow::Owned(self.encode(text)))
-            }
-        }
-    }
-
-    pub(super) fn encode(self, text: &str) -> Vec<u8> {
-        match self {
-            Self::Utf32(order) => text.chars().flat_map(|ch| order.encode(ch)).collect(),
-            Self::Utf8 => text.as_bytes().to_vec(),
-            Self::Utf16 | Self::Utf16Be | Self::Utf16Le => {
-                let mut output = Vec::new();
-                if matches!(self, Self::Utf16) {
-                    output.extend_from_slice(&[0xfe, 0xff]);
-                }
-                for unit in text.encode_utf16() {
-                    let bytes = if matches!(self, Self::Utf16Le) {
-                        unit.to_le_bytes()
-                    } else {
-                        unit.to_be_bytes()
-                    };
-                    output.extend_from_slice(&bytes);
-                }
-                output
-            }
-            Self::Ascii | Self::Latin1 => text
-                .chars()
-                .map(|ch| if self.can_encode(ch) { ch as u8 } else { b'?' })
-                .collect(),
-            Self::Double(codec) => codec.encoder().encode_text(text, false).unwrap(),
-            Self::Single(codec) => {
-                let table = codec.mapping();
-                text.chars()
-                    .map(|ch| table.encode(ch).unwrap_or(b'?'))
-                    .collect()
-            }
-            Self::Other(encoding) => encoding.encode(text).0.into_owned(),
-        }
-    }
-
-    pub(in crate::runtime_cli::archive) fn encode_string(self, units: &[u16]) -> Vec<u8> {
-        if units.is_empty() {
-            return Vec::new();
-        }
-        if let Some(bytes) = super::super::decoder::encode_replacing(self, units) {
-            return bytes;
-        }
-        let text: String = char::decode_utf16(units.iter().copied())
-            .map(|unit| unit.unwrap_or('?'))
+        // The Java String API substitutes replacement bytes for characters
+        // outside the charset. encoding_rs would write HTML references.
+        let text: String = text
+            .chars()
+            .map(|ch| if encoding.can_encode(ch) { ch } else { '?' })
             .collect();
-        if let Self::Other(codec) = self {
-            let (bytes, _, unmappable) = codec.encode(&text);
-            if !unmappable {
-                return bytes.into_owned();
-            }
-            // The Java String API substitutes replacement bytes for characters
-            // outside the charset. encoding_rs would write HTML references.
-            let text: String = text
-                .chars()
-                .map(|ch| if self.can_encode(ch) { ch } else { '?' })
-                .collect();
-            return self.encode(&text);
-        }
-        self.encode(&text)
+        return encoding.encode(&text);
     }
-
-    pub(in crate::runtime_cli) fn decode(self, input: &[u8]) -> Cow<'_, str> {
-        match self {
-            Self::Utf8 | Self::Utf16 | Self::Utf16Be | Self::Utf16Le | Self::Utf32(_) => {
-                if matches!(self, Self::Utf8)
-                    && let Ok(text) = std::str::from_utf8(input)
-                {
-                    return Cow::Borrowed(text);
-                }
-                // Java consumes malformed surrogate sequences as a single replacement.
-                let units = decode_chars(self, input, false).expect("Unicode replacement decoder");
-                Cow::Owned(String::from_utf16_lossy(&units))
-            }
-            Self::Ascii => Cow::Owned(
-                input
-                    .iter()
-                    .map(|&byte| {
-                        if byte.is_ascii() {
-                            char::from(byte)
-                        } else {
-                            char::REPLACEMENT_CHARACTER
-                        }
-                    })
-                    .collect(),
-            ),
-            Self::Latin1 => Cow::Owned(input.iter().map(|&byte| char::from(byte)).collect()),
-            Self::Double(codec) => Cow::Owned(codec.decoder().decode_text(input, false).unwrap()),
-            Self::Single(codec) => {
-                let table = codec.mapping();
-                Cow::Owned(
-                    input
-                        .iter()
-                        .map(|&byte| {
-                            table
-                                .decode(byte)
-                                .and_then(|c| char::from_u32(c as u32))
-                                .unwrap_or(char::REPLACEMENT_CHARACTER)
-                        })
-                        .collect(),
-                )
-            }
-            Self::Other(encoding) => encoding.decode_without_bom_handling(input).0,
-        }
-    }
-
-    pub(in crate::runtime_cli) fn decode_strict(self, input: &[u8]) -> Option<Cow<'_, str>> {
-        if matches!(self, Self::Latin1) {
-            return Some(self.decode(input));
-        }
-        if matches!(self, Self::Ascii) {
-            return std::str::from_utf8(input)
-                .ok()
-                .filter(|text| text.is_ascii())
-                .map(Cow::Borrowed);
-        }
-        let (codec, input) = match self {
-            Self::Double(codec) => return codec.decoder().decode_text(input, true).map(Cow::Owned),
-            Self::Single(codec) => {
-                let table = codec.mapping();
-                return input
-                    .iter()
-                    .map(|&byte| table.decode(byte).and_then(|c| char::from_u32(c as u32)))
-                    .collect::<Option<String>>()
-                    .map(Cow::Owned);
-            }
-            Self::Utf32(order) => {
-                let (order, skip) = order.start(input);
-                let (words, tail) = input[skip..].as_chunks::<4>();
-                if !tail.is_empty() {
-                    return None;
-                }
-                return words
-                    .iter()
-                    .map(|&word| char::from_u32(order.read(word)))
-                    .collect::<Option<String>>()
-                    .map(Cow::Owned);
-            }
-            Self::Utf16 if input.starts_with(&[0xff, 0xfe]) => (encoding_rs::UTF_16LE, &input[2..]),
-            Self::Utf16 if input.starts_with(&[0xfe, 0xff]) => (encoding_rs::UTF_16BE, &input[2..]),
-            Self::Utf16 | Self::Utf16Be => (encoding_rs::UTF_16BE, input),
-            Self::Utf16Le => (encoding_rs::UTF_16LE, input),
-            Self::Utf8 => (encoding_rs::UTF_8, input),
-            Self::Other(codec) => (codec, input),
-            Self::Latin1 | Self::Ascii => unreachable!(),
-        };
-        codec.decode_without_bom_handling_and_without_replacement(input)
-    }
+    encoding.encode(&text)
 }
 
 fn encoding<T>(
@@ -666,8 +392,7 @@ fn encode_batch<T>(
     };
     let mut packets = Vec::new();
     let result = {
-        let mut encoder = data::<Mutex<StreamEncoder>, _>(caller, handle)?
-            .lock_unpoisoned();
+        let mut encoder = data::<Mutex<StreamEncoder>, _>(caller, handle)?.lock_unpoisoned();
         match chars {
             Some(chars) => encoder
                 .write_text(&chars, &separator, &mut packets)
@@ -719,7 +444,7 @@ fn encode_for<T>(
     };
     let encoding = encoding.for_release(release);
     encode_array(&mut caller, &chars, &template, |units| {
-        encoding.encode_string(units)
+        encode_string(encoding, units)
     })
     .map(Some)
 }
@@ -755,29 +480,36 @@ struct Containment {
 fn containment(release: i32, name: &str) -> Option<&'static Containment> {
     use std::{collections::HashMap, sync::OnceLock};
     static TABLES: [OnceLock<HashMap<&str, Containment>>; 5] = [const { OnceLock::new() }; 5];
-    let index = unjw::java::JavaVersion::from_release_i32(release)
-        .map(unjw::java::JavaVersion::index)?;
-    TABLES[index].get_or_init(|| {
-        static TEXT: OnceLock<String> = OnceLock::new();
-        let text = TEXT.get_or_init(|| {
-            crate::runtime_cli::archive::release_data::read_runtime_table("charset-containment.tsv")
-        });
-        let mut rows = HashMap::new();
-        let version = release.to_string();
-        for line in text.lines().skip(1) {
-            let mut fields = line.split('\t');
-            if !fields.next().unwrap().split(',').any(|s| s == version) {
-                continue;
-            }
-            let owner = fields.next().unwrap();
-            rows.insert(owner, Containment {
-                rejects_null: fields.next() == Some("throws"),
-                platform: fields.next().unwrap().split(',').collect(),
-                custom: fields.next().unwrap().split(',').collect(),
+    let index =
+        unjw::java::JavaVersion::from_release_i32(release).map(unjw::java::JavaVersion::index)?;
+    TABLES[index]
+        .get_or_init(|| {
+            static TEXT: OnceLock<String> = OnceLock::new();
+            let text = TEXT.get_or_init(|| {
+                crate::runtime_cli::archive::release_data::read_runtime_table(
+                    "charset-containment.tsv",
+                )
             });
-        }
-        rows
-    }).get(name)
+            let mut rows = HashMap::new();
+            let version = release.to_string();
+            for line in text.lines().skip(1) {
+                let mut fields = line.split('\t');
+                if !fields.next().unwrap().split(',').any(|s| s == version) {
+                    continue;
+                }
+                let owner = fields.next().unwrap();
+                rows.insert(
+                    owner,
+                    Containment {
+                        rejects_null: fields.next() == Some("throws"),
+                        platform: fields.next().unwrap().split(',').collect(),
+                        custom: fields.next().unwrap().split(',').collect(),
+                    },
+                );
+            }
+            rows
+        })
+        .get(name)
 }
 
 pub(super) fn link<T: 'static>(
@@ -849,8 +581,12 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::CharsetContains.name(),
-        |mut caller: Caller<'_, T>, owner: GuestArray, other: Option<GuestArray>,
-         platform: i32, release: i32| -> Result<i32> {
+        |mut caller: Caller<'_, T>,
+         owner: GuestArray,
+         other: Option<GuestArray>,
+         platform: i32,
+         release: i32|
+         -> Result<i32> {
             let name = string(&mut caller, &owner)?;
             let Some(row) = containment(release, &name) else {
                 return Ok(0);
@@ -859,7 +595,11 @@ pub(super) fn link<T: 'static>(
                 return Ok(-i32::from(row.rejects_null));
             };
             let other = string(&mut caller, &other)?;
-            let names = if platform != 0 { &row.platform } else { &row.custom };
+            let names = if platform != 0 {
+                &row.platform
+            } else {
+                &row.custom
+            };
             Ok(i32::from(names.binary_search(&other.as_str()).is_ok()))
         },
     )?;
@@ -1024,46 +764,6 @@ pub(super) fn link<T: 'static>(
             bytes_array(&mut caller, &template, bytes)
         },
     )?;
-    Ok(())
-}
-
-pub(in crate::runtime_cli) fn char_range(
-    caller: &mut impl AsContextMut,
-    input: &GuestArray,
-    offset: i32,
-    length: i32,
-) -> Result<Vec<u16>> {
-    let mut out = Vec::new();
-    append_chars(caller, input, offset, length, &mut out)?;
-    Ok(out)
-}
-
-pub(super) fn append_chars(
-    caller: &mut impl AsContextMut,
-    input: &GuestArray,
-    offset: i32,
-    length: i32,
-    out: &mut Vec<u16>,
-) -> Result<()> {
-    let start = u32::try_from(offset)?;
-    let end = start
-        .checked_add(u32::try_from(length)?)
-        .context("character stream range")?;
-    ensure!(
-        matches!(
-            input.ty(caller.as_context())?.element_type(),
-            StorageType::I16
-        ) && end <= input.len(caller.as_context())?,
-        "invalid character stream range"
-    );
-    let old = out.len();
-    let count = (end - start) as usize;
-    out.try_reserve(count).context("growing character stream")?;
-    out.resize(old + count, 0);
-    if let Err(error) = input.copy_i16_range_to_slice(caller, start, &mut out[old..]) {
-        out.truncate(old);
-        return Err(error);
-    }
     Ok(())
 }
 

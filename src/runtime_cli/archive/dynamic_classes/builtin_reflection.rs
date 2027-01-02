@@ -151,6 +151,7 @@ fn compile<T: 'static>(
     if let Some(&cached) = classes.builtin_reflection_images.get(&invocation) {
         return Ok(cached);
     }
+    super::require_compiler()?;
     let method = &invocation.method;
     let wasm = match invocation.caller {
         Some(DeclaringClass::Defined(id)) => {

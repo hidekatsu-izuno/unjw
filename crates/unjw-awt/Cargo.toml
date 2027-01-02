@@ -1,0 +1,17 @@
+[package]
+name = "unjw-awt"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+harfrust = "0.16.2"
+i_overlay = "4.5.2"
+icu_segmenter = "2.4.0"
+skia-rs = { version = "0.6", default-features = false, features = ["std"] }
+skrifa = { version = "0.50", features = ["type1"] }
+unicode-bidi = "0.3.18"
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+wasmtime = { version = "=52.0.1", default-features = false, features = ["gc", "gc-copying", "gc-drc", "runtime", "std"] }

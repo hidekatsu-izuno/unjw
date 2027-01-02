@@ -39,6 +39,7 @@ mod simd;
 mod local_collections;
 mod local_matcher;
 mod string_hash;
+mod resumable;
 mod structured;
 mod trivial_ctor;
 mod string_reads;
@@ -295,6 +296,12 @@ pub(super) fn compile<R: Read + Seek>(
             leaders.insert(*next);
         }
     }
+    let waits = if !legacy && matches!(entry, MethodEntry::Instance) {
+        resumable::sites(class, current, instructions)
+    } else {
+        BTreeSet::new()
+    };
+    leaders.extend(waits.iter().copied());
     let leaders: Vec<_> = leaders.into_iter().collect();
     let starts = leaders
         .iter()
@@ -483,6 +490,7 @@ pub(super) fn compile<R: Read + Seek>(
         _ => None,
     };
     let mut structured = (dispatch
+        && waits.is_empty()
         && handlers.is_empty()
         && expanded.is_none()
         && !legacy
@@ -492,6 +500,8 @@ pub(super) fn compile<R: Read + Seek>(
     .map(structured::Plan::into_emitter);
     let pc = (dispatch && structured.is_none())
         .then(|| locals.index(Location::ProgramCounter, Value::Int));
+    let resume = pc.filter(|_| !waits.is_empty() && arena_restore.is_none())
+        .and_then(|pc| resumable::enter(pc, &mut locals, link, &mut code));
     if let Some(structured) = &mut structured {
         structured.open_root(&mut code);
     } else if let Some(pc) = pc {
@@ -758,6 +768,13 @@ pub(super) fn compile<R: Read + Seek>(
             }
             if loop_headers.contains(&offset) {
                 loop_entries.push(code.len());
+            }
+            if let Some(plan) = &resume
+                && waits.contains(&offset)
+                && block > 0
+                && matches!(frame.stack.as_slice(), [ty] if ty.is_reference())
+            {
+                plan.suspend(block as i32, link, &mut code);
             }
             for (depth, &ty) in frame.stack.iter().enumerate() {
                 code.push(W::LocalGet(locals.index(Location::Operand(depth), ty)));

@@ -31,7 +31,7 @@ macro_rules! service {
             #[cfg(feature = "compiler")]
             symbol: stringify!($first),
             #[cfg(feature = "compiler")]
-            contract: unjw_host_registry::Contract {
+            contract: crate::runtime_cli::archive::services::Contract {
                 provides: &[unjw_host_abi::Import::$first, $($(#[$attr])* unjw_host_abi::Import::$id),*],
                 requires: &[$($(unjw_host_abi::Import::$dep),+)?],
                 command: &[$($(unjw_host_abi::Import::$cmd),+)?],
@@ -98,13 +98,12 @@ pub(super) mod locale;
 mod management;
 mod message_format;
 mod module_descriptor;
-pub(super) mod object;
+pub(super) use unjw_host_wasmtime::object;
 pub(super) mod process;
 mod properties;
 mod serial_filter;
 mod credential_permission;
 mod property_permission;
-mod printdoc;
 mod jndildap;
 pub(super) mod ipp;
 mod midi_file;
@@ -115,29 +114,11 @@ mod references;
 mod regex;
 pub(super) mod release_data;
 
-pub(in crate::runtime_cli::archive) type Handle = wasmtime::Rooted<wasmtime::ExternRef>;
-pub(in crate::runtime_cli::archive) type Object = wasmtime::Rooted<wasmtime::StructRef>;
+use unjw_host_wasmtime::{Handle, Object, host_ref, host_ref_opt};
 pub(in crate::runtime_cli::archive) type GuestRef = Option<wasmtime::Rooted<wasmtime::EqRef>>;
-
-pub(in crate::runtime_cli::archive) fn host_ref_opt<'a, T: 'static, S>(
-    caller: &'a wasmtime::Caller<'_, S>,
-    handle: &Handle,
-) -> wasmtime::Result<Option<&'a T>> {
-    Ok(handle
-        .data(caller)?
-        .and_then(|data| data.downcast_ref::<T>()))
-}
-
-pub(in crate::runtime_cli::archive) fn host_ref<'a, T: 'static, S>(
-    caller: &'a wasmtime::Caller<'_, S>,
-    handle: &Handle,
-    message: &'static str,
-) -> wasmtime::Result<&'a T> {
-    host_ref_opt(caller, handle)?.context(message)
-}
 pub(super) mod request_context;
 pub(super) mod servlet_cookie;
-mod sql_date_time;
+
 pub(super) mod stack_trace;
 pub(super) mod stages;
 mod stdin;
@@ -153,8 +134,6 @@ mod sasl;
 #[cfg(feature = "compiler")]
 mod script;
 mod structured;
-mod awt_layout;
-mod fonts;
 mod image_io;
 mod rmi;
 mod uri;
@@ -167,7 +146,6 @@ pub(super) use compilation::compile_module;
 pub(super) use date_format::{servlet_http_date, servlet_parse_http_date};
 pub(super) use management::memory::report_gc;
 pub(super) use structured::Encoding as TextEncoding;
-pub(super) use structured::char_range;
 type WasiAccess<T> = Option<fn(&mut T) -> &mut wasmtime_wasi::p1::WasiP1Ctx>;
 
 use unjw::wasm::archive_runtime::{self as abi, Import};
@@ -235,7 +213,7 @@ pub(super) struct Runtime {
     pub(super) finalizers: super::finalization::Finalizers,
     high_surrogate: [Option<u16>; 2],
     console_encoders: Option<[Option<structured::StreamEncoder>; 2]>,
-    hint_keys: fonts::HintKeys,
+    hint_keys: unjw_awt::HintKeys,
     class_mirrors: Option<Box<array_classes::ClassMirrors>>,
     defined_classes: dynamic_classes::DefinedClasses,
     pub(super) archive_class_resolver: Option<Func>,
@@ -734,7 +712,7 @@ pub(super) struct Service<T> {
     #[cfg(feature = "compiler")]
     symbol: &'static str,
     #[cfg(feature = "compiler")]
-    contract: unjw_host_registry::Contract,
+    contract: crate::runtime_cli::archive::services::Contract,
 }
 
 pub(super) type Register<T> = fn(

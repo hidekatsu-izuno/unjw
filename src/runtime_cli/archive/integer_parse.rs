@@ -1,7 +1,8 @@
 //! Parsing and formatting of Java integers with release-specific digit rules.
 
+pub(super) use unjw::java::numbers::parse_signed as parse;
 use unjw::{
-    java::identifier::digit_value,
+    java::numbers::radix_digit,
     wasm::archive_runtime::{Import, MODULE},
 };
 use wasmtime::{Caller, Linker, Result};
@@ -131,30 +132,6 @@ fn version_components(input: &[u16], release: i32) -> std::result::Result<Vec<i6
     Ok(components)
 }
 
-pub(super) fn parse(input: &[u16], radix: i32, release: i32, wide: bool) -> Option<i64> {
-    let (digits, negative) = match input {
-        [45, rest @ ..] => (rest, true),
-        [43, rest @ ..] => (rest, false),
-        _ => (input, false),
-    };
-    if digits.is_empty() {
-        return None;
-    }
-    // Accumulate the negative magnitude so the minimum signed value fits.
-    let value = digits.iter().try_fold(0i64, |value, &unit| {
-        let digit = radix_digit(unit, radix, release)?;
-        value
-            .checked_mul(i64::from(radix))?
-            .checked_sub(i64::from(digit))
-    })?;
-    let value = if negative {
-        value
-    } else {
-        value.checked_neg()?
-    };
-    (wide || i32::try_from(value).is_ok()).then_some(value)
-}
-
 fn parse_unsigned(
     input: &[u16],
     radix: i32,
@@ -281,14 +258,6 @@ fn parse_positive_prefix(
                 .and_then(|value| value.checked_add(i64::from(digit)))
                 .ok_or(index)
         })
-}
-
-fn radix_digit(unit: u16, radix: i32, release: i32) -> Option<u32> {
-    if unit <= 0x7f {
-        char::from(unit as u8).to_digit(radix as u32)
-    } else {
-        digit_value(i32::from(unit), release, radix)
-    }
 }
 
 fn surround(prefix: &str, text: &[u16], suffix: &str) -> Vec<u16> {

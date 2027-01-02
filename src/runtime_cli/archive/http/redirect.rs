@@ -366,14 +366,16 @@ mod tests {
     }
 
     #[test]
-    fn resolves_relative_locations_with_java_uri_path_semantics() {
+    fn resolves_relative_locations_and_preserves_the_path_for_empty_references() {
         let resolve = |base: &str, child: &str| {
             super::super::super::uri::resolve_http(base, child, 25).map(|(address, _)| address)
         };
         let base = "https://example.test/a/b/old?before=1#old";
         for (location, expected) in [
             ("../new?q=2#part", "https://example.test/a/new?q=2#part"),
-            ("?after=2", "https://example.test/a/b/?after=2"),
+            // See JDK-6920138 in docs/ISSUES_OpenJDK.md.
+            ("?after=2", "https://example.test/a/b/old?after=2"),
+            ("", "https://example.test/a/b/old?before=1"),
             ("#part", "https://example.test/a/b/old?before=1#part"),
             ("//other.test/new", "https://other.test/new"),
             ("///new", "https://example.test/new"),

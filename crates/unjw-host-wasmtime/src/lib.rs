@@ -2,6 +2,12 @@
 //! The caller owns the root scope. Allocate results with the guest's
 //! concrete array type, including its mutability.
 
+pub mod object;
+mod transfer;
+pub use transfer::{
+    Handle, Input, InputData, MutexExt, Object, append_chars, char_range, host_ref, host_ref_opt,
+    read_string, take_bytes,
+};
 mod array;
 mod string;
 
@@ -10,3 +16,6 @@ pub use string::{string, string_storage, units, utf16_storage, utf16_text};
 
 #[cfg(test)]
 mod tests;
+
+mod document;
+pub use document::*;

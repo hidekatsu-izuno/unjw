@@ -393,6 +393,7 @@ fn compile<T: 'static>(
     proxy: RuntimeProxy<'_>,
     checked: bool,
 ) -> Result<std::result::Result<(Instance, Func), String>> {
+    super::require_compiler()?;
     let id = proxy
         .interfaces
         .iter()
