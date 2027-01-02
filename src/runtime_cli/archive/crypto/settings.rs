@@ -90,7 +90,7 @@ impl Settings {
             return Ok(None);
         }
         let rules = self.policy.snapshot();
-        if rules.algorithms(&self.algorithms).is_some() {
+        if !rules.supports_native_handshake() {
             return Ok(None);
         }
         let mut enabled = self.protocols

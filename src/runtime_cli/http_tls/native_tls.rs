@@ -14,7 +14,6 @@ pub(super) async fn direct(
         || callbacks.is_some()
         || config.server_names.is_some()
         || config.packet_size != 0
-        || config.ciphers.is_some()
     {
         return Ok(None);
     }
@@ -24,19 +23,19 @@ pub(super) async fn direct(
     }
     let rules = config.policy.clone().unwrap_or_default();
     match &config.context {
-        ClientContext::Platform if config.policy.is_none() => {}
+        ClientContext::Platform if config.policy.is_none() && config.ciphers.is_none() => {}
         ClientContext::Java(Some((context, enabled)))
             if config.default_client && config.platform_trust && *enabled == both =>
         {
-            let mut mask = both;
-            if rules
-                .algorithms(&tls::HandshakeAlgorithms::default())
-                .is_some()
-                || rules
-                    .restrict(context, &mut mask, None)
-                    .map_err(tls_error)?
-                    .is_some()
-                || mask != both
+            if !rules.supports_native_handshake() || rules.native_protocols(both) != both {
+                return Ok(None);
+            }
+            if let Some(requested) = &config.ciphers
+                && !requested
+                    .names()
+                    .eq(tls::CipherSuites::available(context, both, false)
+                        .map_err(tls_error)?
+                        .names())
             {
                 return Ok(None);
             }

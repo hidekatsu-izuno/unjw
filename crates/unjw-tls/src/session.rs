@@ -472,6 +472,9 @@ impl Session {
         port: i32,
         rules: &super::policy::Rules,
     ) -> std::io::Result<Arc<Self>> {
+        if !rules.native_permitted(engine.protocol()?, engine.suite()?, engine.key_exchange()) {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
         let mut chain = engine.chain()?;
         // The evaluated chain ends at the trust anchor.
         if chain.len() > 1 {
@@ -496,6 +499,9 @@ impl Session {
         rules: &super::policy::Rules,
     ) -> std::io::Result<Arc<Self>> {
         let (protocol, id) = connection.negotiated_cipher()?;
+        if !rules.native_permitted(protocol, unjw_net::records::suite_name(id)?, None) {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
         // Network.framework exposes the peer's chain, not the local anchor.
         Self::native_session(
             host,

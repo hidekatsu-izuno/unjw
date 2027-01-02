@@ -265,3 +265,100 @@ fn suite_matches(rule: &str, suite: &str) -> bool {
     }
     true
 }
+
+impl Rules {
+    // Only legacy signature bans can be verified for both versions. TLS 1.3
+    // forbids those signatures. TLS 1.2 needs the actual ServerKeyExchange.
+    pub fn supports_native_handshake(&self) -> bool {
+        !self.invalid
+            && self.excluded_schemes.iter().all(|s| {
+                matches!(
+                    s.as_str(),
+                    "rsa_pkcs1_md5" | "rsa_pkcs1_sha1" | "ecdsa_sha1" | "dsa_sha1"
+                )
+            })
+            && (!self.restrict_groups
+                || ([(256, "P-256"), (384, "P-384"), (521, "P-521")]
+                    .into_iter()
+                    .all(|(size, name)| {
+                        self.tls_checks.permits_group("EC", size)
+                            && self
+                                .tls_checks
+                                .permits_curve(unjw::java::jar_signing::curve_id(name))
+                    })
+                    && [2048, 3072, 4096, 6144, 8192]
+                        .into_iter()
+                        .all(|size| self.tls_checks.permits_group("DH", size))))
+    }
+
+    pub fn native_protocols(&self, requested: i32) -> i32 {
+        requested & !self.denied
+    }
+
+    #[cfg(any(windows, target_os = "macos", test))]
+    pub(crate) fn native_permitted(
+        &self,
+        protocol: &str,
+        suite: &str,
+        exchange: Option<(u16, u16)>,
+    ) -> bool {
+        if !self.supports_native_handshake() || !self.allows(suite) {
+            return false;
+        }
+        match protocol {
+            "TLSv1.3" => self.denied & jca::TLS_1_3 == 0,
+            "TLSv1.2" if self.denied & jca::TLS_1_2 == 0 => {
+                if !self.restrict_groups && self.excluded_schemes.is_empty() {
+                    return true;
+                }
+                let Some((group, scheme)) = exchange else {
+                    return false;
+                };
+                if !suite.starts_with("TLS_ECDHE_") || !matches!(group, 23..=25 | 29 | 30) {
+                    return false;
+                }
+                let name = match scheme {
+                    0x0101 => "rsa_pkcs1_md5",
+                    0x0201 => "rsa_pkcs1_sha1",
+                    0x0203 => "ecdsa_sha1",
+                    0x0401 | 0x0501 | 0x0601 | 0x0403 | 0x0503 | 0x0603 | 0x0804..=0x080b => {
+                        return true;
+                    }
+                    _ => return false,
+                };
+                !self.excluded_schemes.iter().any(|s| s == name)
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod native_tests {
+    use super::*;
+    #[test]
+    fn negotiated_suite_and_signature_follow_java_rules() {
+        let rules=Rules::parse("MD5withRSA, EC keySize < 224, DH keySize < 1024, TLS_RSA_*, rsa_pkcs1_sha1 usage HandshakeSignature").unwrap();
+        let suite = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
+        assert!(rules.native_permitted("TLSv1.2", suite, Some((23, 0x0401))));
+        assert!(!rules.native_permitted("TLSv1.2", suite, Some((23, 0x0201))));
+        assert!(!rules.native_permitted("TLSv1.2", suite, None));
+        assert!(!rules.native_permitted("TLSv1.2", suite, Some((19, 0x0401))));
+        assert!(rules.native_permitted("TLSv1.3", "TLS_AES_128_GCM_SHA256", None));
+        assert!(!Rules::parse("TLS_AES_*").unwrap().native_permitted(
+            "TLSv1.3",
+            "TLS_AES_128_GCM_SHA256",
+            None
+        ));
+        assert!(
+            !Rules::parse("EC keySize < 384")
+                .unwrap()
+                .supports_native_handshake()
+        );
+        assert!(!Rules::parse("TLSv1.3").unwrap().native_permitted(
+            "TLSv1.3",
+            "TLS_AES_128_GCM_SHA256",
+            None
+        ));
+    }
+}
