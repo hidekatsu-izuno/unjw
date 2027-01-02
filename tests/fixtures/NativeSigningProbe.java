@@ -15,6 +15,7 @@ public class NativeSigningProbe {
         }
         if (args.length == 0 || store.size() != 1 || store.getKey("other", null) != null)
             throw new AssertionError("unexpected key visibility");
+        store.getCertificate("test").verify(store.getCertificate("test").getPublicKey());
         PrivateKey key = (PrivateKey) store.getKey("test", null);
         boolean ec = "EC".equals(args[0]);
         if (!(ec ? "EC" : "RSA").equals(key.getAlgorithm()) || key.getEncoded() != null || key.getFormat() != null)

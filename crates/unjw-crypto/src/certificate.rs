@@ -89,7 +89,10 @@ impl<'a> Certificate<'a> {
     }
 
     pub fn key(&self) -> Option<PublicKey<'a>> {
-        let mut spki = self.spki;
+        Self::decode_key(self.spki)
+    }
+
+    fn decode_key(mut spki: &'a [u8]) -> Option<PublicKey<'a>> {
         let mut alg = field(&mut spki, 0x30)?;
         let oid = field(&mut alg, 6)?;
         let key = field(&mut spki, 3)?.strip_prefix(&[0])?;
@@ -182,13 +185,23 @@ impl<'a> Certificate<'a> {
     }
 
     pub fn issued_by(&self, issuer: &Self) -> bool {
-        self.issuer == issuer.subject && self.verify(issuer) == Some(true)
+        self.issuer == issuer.subject
+            && issuer.key().and_then(|key| self.verify_with_key(key)) == Some(true)
     }
 
-    fn verify(&self, issuer: &Self) -> Option<bool> {
+    /// Check only the signature as required by Certificate.verify. Path,
+    /// issuer name and validity checks belong to the caller.
+    pub fn verify_spki(&self, mut spki: &[u8]) -> Option<bool> {
+        let body = field(&mut spki, 0x30)?;
+        if !spki.is_empty() {
+            return None;
+        }
+        self.verify_with_key(Certificate::decode_key(body)?)
+    }
+
+    fn verify_with_key(&self, key: PublicKey<'_>) -> Option<bool> {
         let mut alg = self.signature_algorithm;
         let oid = field(&mut alg, 6)?;
-        let key = issuer.key()?;
         match key {
             PublicKey::Rsa(public, _, false) => {
                 let (name, salt) = if oid == PSS {

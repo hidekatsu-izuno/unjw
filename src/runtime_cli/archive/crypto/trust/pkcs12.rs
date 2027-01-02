@@ -478,7 +478,7 @@ fn certificate_chain(leaf: &CertificateBag, certificates: &[CertificateBag]) -> 
                         .is_ok_and(|ord| ord.is_eq())
                     && candidate
                         .public_key()
-                        .is_ok_and(|key| child.verify(&key).unwrap_or(false))
+                        .is_ok_and(|key| super::cert_verify::verify(child, &key).unwrap_or(false))
             });
         match issuer {
             Some(issuer) => chain.push(issuer.clone()),

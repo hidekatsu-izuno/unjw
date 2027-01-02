@@ -427,7 +427,7 @@ fn check_ordered_path<'a>(
         if !cert.issuer_name().try_cmp(issuer)?.is_eq() {
             return Ok(Some((status::NAME_CHAINING, index as i32)));
         }
-        if !cert.verify(&issuer_key).unwrap_or(false) {
+        if !super::cert_verify::verify(cert, &issuer_key).unwrap_or(false) {
             return Ok(Some((status::INVALID_SIGNATURE, index as i32)));
         }
         issuer = cert.subject_name();

@@ -1,17 +1,37 @@
 //! Verify an X.509 certificate signature with a supplied public key.
 
-use openssl::{pkey::{Id, PKey, Public}, x509::X509};
+use openssl::{
+    pkey::{Id, PKey, Public},
+    x509::X509,
+};
 use wasmtime::{Caller, Linker, Result};
 
-use super::{GuestArray, Handle, Import, abi, object};
 use super::super::read_bytes;
+use super::{GuestArray, Handle, Import, abi, object};
 use unjw::wasm::archive_runtime::crypto::certificate_verify as status;
+
+pub(super) fn verify(
+    cert: &openssl::x509::X509Ref,
+    key: &openssl::pkey::PKeyRef<Public>,
+) -> Option<bool> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let certificate = cert.to_der().ok()?;
+        let spki = key.public_key_to_der().ok()?;
+        unjw_crypto::certificate::Certificate::parse(&certificate)?.verify_spki(&spki)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    cert.verify(key).ok()
+}
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::CertificateVerify.name(),
-        |mut caller: Caller<'_, T>, certificate: Handle, key: Option<Handle>, bytes: Option<GuestArray>| {
+        |mut caller: Caller<'_, T>,
+         certificate: Handle,
+         key: Option<Handle>,
+         bytes: Option<GuestArray>| {
             let key = if let Some(key) = key {
                 Some(object::<PKey<Public>, _>(&caller, &key)?.clone())
             } else if let Some(bytes) = bytes {
@@ -21,9 +41,15 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             } else {
                 None
             };
-            let Some(key) = key else { return Ok(status::KEY) };
+            let Some(key) = key else {
+                return Ok(status::KEY);
+            };
             let cert = object::<X509, _>(&caller, &certificate)?;
-            let algorithm = cert.signature_algorithm().object().nid().signature_algorithms();
+            let algorithm = cert
+                .signature_algorithm()
+                .object()
+                .nid()
+                .signature_algorithms();
             if let Some(algorithm) = algorithm {
                 let expected = Id::from_raw(algorithm.pkey.as_raw());
                 let rsa_family = matches!(expected, Id::RSA | Id::RSA_PSS)
@@ -32,10 +58,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     return Ok(status::KEY);
                 }
             }
-            Ok(match cert.verify(&key) {
-                Ok(true) => status::OK,
-                Ok(false) => status::MISMATCH,
-                Err(_) => status::ALGORITHM,
+            Ok(match verify(cert, &key) {
+                Some(true) => status::OK,
+                Some(false) => status::MISMATCH,
+                None => status::ALGORITHM,
             })
         },
     )?;

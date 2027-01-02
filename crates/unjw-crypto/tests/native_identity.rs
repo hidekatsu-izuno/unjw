@@ -19,6 +19,8 @@ fn sign_with_test_identity() {
     let PublicKey::Rsa(public, _, false) = Certificate::parse(&cert).unwrap().key().unwrap() else {
         panic!("expected RSA")
     };
+    let spki = unjw_crypto::java_keys::Kind::Rsa.spki(public).unwrap();
+    check_certificate(&cert, spki);
     assert!(identity.sign(None, &[0; 32]).is_none());
     let mut trailing = cert.clone();
     trailing.push(0);
@@ -40,6 +42,8 @@ fn sign_ec_with_test_identity() {
     let PublicKey::Ec(public, 256) = Certificate::parse(&cert).unwrap().key().unwrap() else {
         panic!("expected EC P-256");
     };
+    let spki = unjw_crypto::java_keys::Kind::Ec(32).spki(public).unwrap();
+    check_certificate(&cert, spki);
     let hash = sha256(b"native EC identity").unwrap();
     assert!(
         identity
@@ -53,4 +57,17 @@ fn sign_ec_with_test_identity() {
         unjw_crypto::ec::verify(public, &hash, &signature),
         Some(true)
     );
+}
+
+fn check_certificate(cert: &[u8], mut spki: Vec<u8>) {
+    let original = Certificate::parse(cert).unwrap();
+    assert_eq!(original.verify_spki(&spki), Some(true));
+    let mut modified = cert.to_vec();
+    *modified.last_mut().unwrap() ^= 1;
+    assert_ne!(
+        Certificate::parse(&modified).unwrap().verify_spki(&spki),
+        Some(true)
+    );
+    spki.push(0);
+    assert_eq!(original.verify_spki(&spki), None);
 }
