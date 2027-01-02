@@ -41,6 +41,21 @@ public class NativeCryptoProbe {
             copy.update(data, 17, 60);
             System.out.println(name + Arrays.toString(copy.digest()));
         }
+        if (args.length == 1 && "Windows".equals(args[0])) {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("DH");
+            generator.initialize(2048);
+            KeyPair a = generator.generateKeyPair();
+            KeyPair b = generator.generateKeyPair();
+            KeyAgreement agreement = KeyAgreement.getInstance("DH");
+            agreement.init(a.getPrivate());
+            agreement.doPhase(b.getPublic(), true);
+            byte[] left = agreement.generateSecret();
+            agreement.init(b.getPrivate());
+            agreement.doPhase(a.getPublic(), true);
+            if (left.length != 256 || !Arrays.equals(left, agreement.generateSecret())) {
+                throw new AssertionError("CNG DH agreement");
+            }
+        }
         if (args.length == 1 && "macOS".equals(args[0])) {
             KeyPair signing = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
             Signature ed = Signature.getInstance("Ed25519");

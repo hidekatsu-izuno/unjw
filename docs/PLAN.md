@@ -2456,6 +2456,10 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。RSA-PSS 専用鍵の生成にも OS API を使う。macOS の Ed25519 署名と X25519 鍵共有は CryptoKit を使用する。Windows の EdDSA・XDH と両 OS の Ed448・X448・DSA 署名・SHA-3 署名は Java 例外を返す。鍵の形式変換には OpenSSL が残る。
 
+**PKCS#12**　Windows・macOS では [PFX と MAC](../crates/unjw-crypto/src/pfx.rs)、[PBES2](../crates/unjw-crypto/src/pbes2.rs)、[鍵と証明書の属性](../src/runtime_cli/archive/crypto/trust/pkcs12/native.rs) を処理し、暗号処理は各 OS の機能に渡す。暗号化された内容は PBKDF2 と AES-CBC に対応し、旧形式の RC2・3DES は対象外とする。[OpenJDK との相互読み込み](../tests/native-pkcs12.py) で通常と空パスワードを区別する。鍵・証明書の Java オブジェクト化には OpenSSL が残る。
+
+**Windows の DH**　[BCrypt](../crates/unjw-crypto/src/dh.rs) で通常の一時鍵を生成し、[OpenJDK の共有値](../tests/fixtures/NativeDhProbe.java) と照合する。指数長と乱数の明示指定は OS に渡せないため拒否する。
+
 **OS 保管鍵**　単独 Java コマンドで明示した公開証明書に限り [NCrypt と Keychain](../crates/unjw-crypto/src/identity.rs) に署名を依頼する。起動引数の別名と証明書を実行環境単位で保持し、秘密鍵は取り出さない。Java の読み取り専用ストアは `UNJW-Signing` とする。各 OS の一時証明書で署名を検査し、[Java 経由の試験](../tests/fixtures/NativeSigningProbe.java) では無指定時の拒否と鍵の非公開も確認する。
 
 **JAR・XML 署名**　署名付き JAR の [CMS 検証](../crates/unjw-crypto/src/cms.rs) は Crypt32 と Security の両方で、署名対象の内包・分離を検査する。XML 署名の RSA と ECDSA は Java の [PKCS #8・SPKI](../crates/unjw-crypto/src/java_keys.rs) を OS API に渡す。`unjw-core`・`unjw-crypto`・`unjw-xml`・`unjw-xml-crypto`・TLS 有効時の `unjw-servlet` を対象に、Windows・macOS で OpenSSL 依存がないことを検査する。時刻認証は [署名・証明書の対応](../crates/unjw-crypto/src/cms/timestamp.rs) と [OS の信頼経路](../crates/unjw-tls/src/timestamp_native.rs) を別々に検査する。ホスト側の JCA 鍵変換、証明書オブジェクト、DSA には依存が残る。
@@ -2470,7 +2474,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 | --- | --- |
 | 暗号・乱数 | [CNG](https://learn.microsoft.com/en-us/windows/win32/seccng/cng-portal) の BCrypt で乱数、ダイジェスト、HMAC、共通鍵暗号、署名・検証、鍵共有を処理する。Java の鍵形式、パディング、例外、途中状態の複製、バッファー位置は共通層で扱う。 |
 | 秘密鍵 | 通常の Java の一時鍵は永続化しない。OS の鍵を明示的に指定した場合は [NCrypt と鍵ストレージプロバイダー](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-and-retrieval) を使い、エクスポート不可の鍵はハンドルのまま操作する。 |
-| 証明書・信頼 | [既存の Crypt32 経路](../crates/unjw-tls/src/platform/windows.rs) と [証明書チェーン検証](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain) を利用する。OS の信頼ストアを既定とし、Java 側の明示指定を優先する。不要な外部取得、別ストアへの再試行、`SSL_CERT_FILE`・`SSL_CERT_DIR` の自動採用を行わない。 |
+| 証明書・信頼 | [既存の Crypt32 経路](../crates/unjw-net/src/windows_trust.rs) と [証明書チェーン検証](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain) を利用する。OS の信頼ストアを既定とし、Java 側の明示指定を優先する。不要な外部取得、別ストアへの再試行、`SSL_CERT_FILE`・`SSL_CERT_DIR` の自動採用を行わない。 |
 | TLS | [Schannel と SSPI](https://learn.microsoft.com/en-us/windows/win32/secauthn/secure-channel) を [JSSE](../crates/unjw-tls/src/lib.rs)、[HTTP](../src/runtime_cli/http_tls.rs)、[Servlet](../crates/unjw-servlet/src/tls.rs)、RMI で共有する。クライアント・サーバー、相互認証、SNI、ALPN、セッション再開、終了通知、`SSLEngine` の部分入出力と非同期 I/O を検査する。Java の制約と OS のポリシーをともに満たす場合だけ接続する。 |
 | 汎用多倍長演算 | [BigInteger](../src/runtime_cli/archive/big_integer.rs) と [BigDecimal](../src/runtime_cli/archive/big_decimal.rs) の係数は全 OS で Rust の `num_bigint::BigInt` を共有する。鍵・証明書を扱う OpenSSL プロバイダーとの境界で必要な場合だけ BIGNUM に変換する。速度・ピークメモリ・バイナリサイズの比較は別途行う。 |
 

@@ -32,6 +32,10 @@ struct Parameters {
 
 impl Parameters {
     fn standard(size: u32) -> std::result::Result<Self, ErrorStack> {
+        #[cfg(windows)]
+        if size > 4096 {
+            return Err(ErrorStack::get());
+        }
         let (p, bits) = match size {
             // OpenJDK ParameterCache.dhP512, for legacy Java compatibility.
             512 => (
@@ -59,6 +63,12 @@ impl Parameters {
     }
 
     fn explicit(p: &BigNum, g: &BigNum, length: i32) -> Result<Option<Self>> {
+        // BCrypt chooses the exponent length. Reject explicit lengths
+        // before installing a configuration we cannot honor.
+        #[cfg(windows)]
+        if length != 0 || p.num_bits() > 4096 {
+            return Ok(None);
+        }
         let size = p.num_bits();
         if !(512..=8192).contains(&size)
             || size % 64 != 0
@@ -82,6 +92,22 @@ impl Parameters {
         }))
     }
 
+    #[cfg(windows)]
+    fn generate(&self, supplied: Option<&mut [u8]>) -> std::io::Result<Option<PKey<Private>>> {
+        if supplied.is_some() {
+            return Err(std::io::ErrorKind::Unsupported.into());
+        }
+        let (public, private) = unjw_crypto::dh::generate(&self.p.to_vec(), &self.g.to_vec())
+            .ok_or(std::io::ErrorKind::Unsupported)?;
+        let mut exponent = BigNum::new_secure()?;
+        exponent.copy_from_slice(&private)?;
+        exponent.set_const_time();
+        let dh = Dh::from_pqg(self.p.to_owned()?, None, self.g.to_owned()?)?
+            .set_key(BigNum::from_slice(&public)?, exponent)?;
+        Ok(Some(PKey::from_dh(dh)?))
+    }
+
+    #[cfg(not(windows))]
     fn generate(&self, supplied: Option<&mut [u8]>) -> std::io::Result<Option<PKey<Private>>> {
         let n = (self.bits as usize).div_ceil(8);
         let mut local = Zeroizing::new(Vec::new());
