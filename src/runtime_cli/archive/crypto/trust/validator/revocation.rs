@@ -9,6 +9,7 @@ use wasmtime::{Rooted, StructRef};
 use super::*;
 use crate::runtime_cli::archive::{crypto::read_bytes, object::Payload as _};
 
+#[cfg(not(any(windows, target_os = "macos")))]
 unsafe extern "C" {
     fn X509_CRL_get_signature_nid(crl: *const ffi::X509_CRL) -> std::ffi::c_int;
 }
@@ -271,12 +272,21 @@ fn current_direct_crl(
     {
         return Ok(false);
     }
-    // SAFETY: the CRL remains alive throughout the call.
-    let signature = Nid::from_raw(unsafe { X509_CRL_get_signature_nid(crl.as_ptr()) });
-    let weak_signature = signature
-        .signature_algorithms()
-        .is_some_and(|algorithm| matches!(algorithm.digest, Nid::MD2 | Nid::MD5));
-    Ok(!weak_signature && crl.verify(key).unwrap_or(false))
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        // The native signature allowlist excludes MD2 and MD5.
+        Ok(unjw_crypto::certificate::verify_crl(&crl.to_der()?, &key.public_key_to_der()?)
+            == Some(true))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        // SAFETY: the CRL remains alive throughout the call.
+        let signature = Nid::from_raw(unsafe { X509_CRL_get_signature_nid(crl.as_ptr()) });
+        let weak_signature = signature
+            .signature_algorithms()
+            .is_some_and(|algorithm| matches!(algorithm.digest, Nid::MD2 | Nid::MD5));
+        Ok(!weak_signature && crl.verify(key).unwrap_or(false))
+    }
 }
 
 fn complete_crl(crl: &X509CrlRef) -> bool {

@@ -93,6 +93,7 @@ jobs:
           echo test > payload
           keytool -genkeypair -alias test -dname CN=unjw-ci -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore test.p12 -storepass test-only
           keytool -exportcert -alias test -keystore test.p12 -storepass test-only -file test.cer
+          keytool -gencrl -alias test -keystore test.p12 -storepass test-only -id 42 -sigalg SHA256withRSA -file test.crl
           for mode in detached attached; do
             mkdir "$mode"
             jar cf "$mode/test.jar" payload

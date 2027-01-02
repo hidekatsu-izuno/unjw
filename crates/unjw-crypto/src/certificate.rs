@@ -200,49 +200,78 @@ impl<'a> Certificate<'a> {
     }
 
     fn verify_with_key(&self, key: PublicKey<'_>) -> Option<bool> {
-        let mut alg = self.signature_algorithm;
-        let oid = field(&mut alg, 6)?;
-        match key {
-            PublicKey::Rsa(public, _, false) => {
-                let (name, salt) = if oid == PSS {
-                    let (hash, mask, salt) = crate::pss(alg)?;
-                    if hash != mask {
-                        return None;
-                    }
-                    (hash, Some(u32::try_from(salt).ok()?))
-                } else {
-                    let id = oid.strip_prefix(b"\x2a\x86\x48\x86\xf7\x0d\x01\x01")?;
-                    if !alg.is_empty() && alg != [5, 0] {
-                        return None;
-                    }
-                    (
-                        match id {
-                            [5] => "SHA1",
-                            [11] => "SHA256",
-                            [12] => "SHA384",
-                            [13] => "SHA512",
-                            [14] => "SHA224",
-                            _ => return None,
-                        },
-                        None,
-                    )
-                };
-                let digest = crate::hash(name, &[self.tbs]).ok()?;
-                crate::rsa::Scheme::new(name, salt)?.verify(public, &digest, self.signature)
-            }
-            PublicKey::Ec(public, _) if alg.is_empty() => {
-                let name = match oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04")? {
-                    [1] => "SHA1",
-                    [3, 1] => "SHA224",
-                    [3, 2] => "SHA256",
-                    [3, 3] => "SHA384",
-                    [3, 4] => "SHA512",
-                    _ => return None,
-                };
-                let digest = crate::hash(name, &[self.tbs]).ok()?;
-                crate::ec::verify(public, &digest, self.signature)
-            }
-            _ => None,
+        verify_signature(self.signature_algorithm, self.tbs, self.signature, key)
+    }
+}
+
+/// Verify only a DER CertificateList signature. Selection, issuer eligibility,
+/// critical extensions and freshness are enforced by the PKIX caller.
+pub fn verify_crl(mut der: &[u8], mut spki: &[u8]) -> Option<bool> {
+    let mut signed = field(&mut der, 0x30)?;
+    let tbs = encoded(&mut signed, 0x30)?;
+    let algorithm = field(&mut signed, 0x30)?;
+    let signature = field(&mut signed, 3)?.strip_prefix(&[0])?;
+    let key = Certificate::decode_key(field(&mut spki, 0x30)?)?;
+    if !der.is_empty() || !signed.is_empty() || !spki.is_empty() {
+        return None;
+    }
+    let mut attrs = field(&mut &tbs[..], 0x30)?;
+    if attrs.first() == Some(&2) && field(&mut attrs, 2)? != [1] {
+        return None;
+    }
+    if field(&mut attrs, 0x30)? != algorithm {
+        return None;
+    }
+    verify_signature(algorithm, tbs, signature, key)
+}
+
+fn verify_signature(
+    mut alg: &[u8],
+    tbs: &[u8],
+    signature: &[u8],
+    key: PublicKey<'_>,
+) -> Option<bool> {
+    let oid = field(&mut alg, 6)?;
+    match key {
+        PublicKey::Rsa(public, _, false) => {
+            let (name, salt) = if oid == PSS {
+                let (hash, mask, salt) = crate::pss(alg)?;
+                if hash != mask {
+                    return None;
+                }
+                (hash, Some(u32::try_from(salt).ok()?))
+            } else {
+                let id = oid.strip_prefix(b"\x2a\x86\x48\x86\xf7\x0d\x01\x01")?;
+                if !alg.is_empty() && alg != [5, 0] {
+                    return None;
+                }
+                (
+                    match id {
+                        [5] => "SHA1",
+                        [11] => "SHA256",
+                        [12] => "SHA384",
+                        [13] => "SHA512",
+                        [14] => "SHA224",
+                        _ => return None,
+                    },
+                    None,
+                )
+            };
+            let digest = crate::hash(name, &[tbs]).ok()?;
+            crate::rsa::Scheme::new(name, salt)?.verify(public, &digest, signature)
         }
+        PublicKey::Ec(public, _) if alg.is_empty() => {
+            let name = match oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04")? {
+                [1] => "SHA1",
+                [3, 1] => "SHA224",
+                [3, 2] => "SHA256",
+                [3, 3] => "SHA384",
+                [3, 4] => "SHA512",
+                _ => return None,
+            };
+            let digest = crate::hash(name, &[tbs]).ok()?;
+            crate::ec::verify(public, &digest, signature)
+        }
+        _ => None,
     }
 }
