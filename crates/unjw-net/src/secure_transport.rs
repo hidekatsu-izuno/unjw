@@ -8,7 +8,7 @@ use security_framework::secure_transport::{ClientBuilder, SslProtocol};
 use security_framework::{
     certificate::SecCertificate,
     policy::SecPolicy,
-    secure_transport::{SslAuthenticate, SslClientCertificateState, SslContext, SslProtocolSide},
+    secure_transport::{SslAuthenticate, SslContext, SslProtocolSide},
 };
 use std::{io, sync::Arc};
 
@@ -25,17 +25,9 @@ impl ClientAuth {
         let Some(mut trust) = context.peer_trust2().map_err(io::Error::other)? else {
             // With optional client authentication, the break can also
             // report an empty Certificate message.
-            if context
-                .client_certificate_state()
-                .map_err(io::Error::other)?
-                == SslClientCertificateState::REQUESTED
-            {
-                return Ok(());
-            }
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "missing client trust",
-            ));
+            // A server context does not reliably report the client-side
+            // REQUESTED state. Recheck for a peer trust at completion.
+            return Ok(());
         };
         trust
             .set_network_fetch_allowed(false)
@@ -303,20 +295,21 @@ impl Engine {
         self.state = match result {
             Ok(stream) => {
                 if let Some(auth) = &self.client_auth {
-                    let status = stream
-                        .context()
-                        .client_certificate_state()
-                        .map_err(io::Error::other)?;
-                    if status == SslClientCertificateState::REJECTED
-                        || (status == SslClientCertificateState::SENT) != auth.verified.is_some()
-                    {
-                        return Err(io::Error::new(
-                            io::ErrorKind::PermissionDenied,
-                            format!(
-                                "client certificate state {status:?}, verified={}",
-                                auth.verified.is_some()
-                            ),
-                        ));
+                    let trust = stream.context().peer_trust2().map_err(io::Error::other)?;
+                    match (trust, &auth.verified) {
+                        (None, None) => {}
+                        (Some(trust), Some(chain))
+                            if chain.first().is_some_and(|leaf| {
+                                trust
+                                    .certificate_at_index(0)
+                                    .is_some_and(|cert| cert.to_der() == *leaf)
+                            }) => {}
+                        _ => {
+                            return Err(io::Error::new(
+                                io::ErrorKind::PermissionDenied,
+                                "client certificate changed or was not validated",
+                            ));
+                        }
                     }
                 }
                 State::Open(stream)
