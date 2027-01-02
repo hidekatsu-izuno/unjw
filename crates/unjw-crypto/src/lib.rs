@@ -8,6 +8,8 @@ pub mod ec;
 pub mod entropy;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod identity;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod cms;
 pub mod pbkdf2;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod rsa;

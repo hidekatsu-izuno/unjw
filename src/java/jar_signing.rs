@@ -8,7 +8,7 @@ use unjw_crypto::{Digest as Hasher, base64::decode_block};
 use openssl::{
     pkcs7::{Pkcs7, Pkcs7Flags},
     stack::Stack,
-    x509::{X509, store::X509StoreBuilder},
+    x509::X509,
 };
 
 mod source;
@@ -574,21 +574,32 @@ fn verify_block(
             return Ok(None);
         }
     }
-    let trust = X509StoreBuilder::new()
-        .map_err(|_| Error::Metadata)?
-        .build();
-    let mut verified = Vec::new();
-    block
-        .verify(
-            &certificates,
-            &trust,
-            Some(data),
-            Some(&mut verified),
-            Pkcs7Flags::BINARY | Pkcs7Flags::NOVERIFY,
-        )
-        .map_err(|_| Error::Metadata)?;
-    if verified != data {
-        return Err(Error::Metadata);
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let expected = signers.iter().map(|cert| cert.to_der())
+            .collect::<Result<Vec<_>, _>>().map_err(|_| Error::Metadata)?;
+        if !unjw_crypto::cms::verify(signature, data, &expected) {
+            return Err(Error::Metadata);
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let trust = openssl::x509::store::X509StoreBuilder::new()
+            .map_err(|_| Error::Metadata)?
+            .build();
+        let mut verified = Vec::new();
+        block
+            .verify(
+                &certificates,
+                &trust,
+                Some(data),
+                Some(&mut verified),
+                Pkcs7Flags::BINARY | Pkcs7Flags::NOVERIFY,
+            )
+            .map_err(|_| Error::Metadata)?;
+        if verified != data {
+            return Err(Error::Metadata);
+        }
     }
     let mut verified_signers = Vec::with_capacity(signers.len());
     for (signer, (hash, pss, timestamp)) in signers.iter().zip(algorithms) {

@@ -133,3 +133,42 @@ public func unjwIdentity(
     signature.copyBytes(to: output, count: signature.count)
     return Int32(signature.count)
 }
+
+// Match JAR signers without making the OS trust store a prerequisite for
+// self-signed JARs. The caller handles trust and timestamp policy separately.
+@_cdecl("unjw_verify_cms")
+public func unjwVerifyCMS(
+    _ block: UnsafeRawPointer, _ length: Int, _ data: UnsafeRawPointer, _ size: Int,
+    _ attached: Int32, _ certs: UnsafePointer<UnsafePointer<UInt8>>,
+    _ lengths: UnsafePointer<Int>, _ count: Int
+) -> Int32 {
+    var decoder: CMSDecoder?
+    guard CMSDecoderCreate(&decoder) == errSecSuccess, let decoder = decoder else { return 0 }
+    let bytes = Data(bytes: data, count: size)
+    if attached == 0 && CMSDecoderSetDetachedContent(decoder, bytes as CFData) != errSecSuccess {
+        return 0
+    }
+    var total = 0
+    guard CMSDecoderUpdateMessage(decoder, block, length) == errSecSuccess,
+          CMSDecoderFinalizeMessage(decoder) == errSecSuccess,
+          CMSDecoderGetNumSigners(decoder, &total) == errSecSuccess,
+          total == count else { return 0 }
+    if attached != 0 {
+        var content: CFData?
+        guard CMSDecoderCopyContent(decoder, &content) == errSecSuccess,
+              let content = content, content as Data == bytes else { return 0 }
+    }
+    let policy = SecPolicyCreateBasicX509()
+    for i in 0..<count {
+        var status = CMSSignerStatus(rawValue: 0)!
+        var trust: SecTrust?
+        var cert: SecCertificate?
+        guard CMSDecoderCopySignerStatus(decoder, i, policy, false, &status, &trust, nil) == errSecSuccess,
+              status.rawValue == 1,
+              CMSDecoderCopySignerCert(decoder, i, &cert) == errSecSuccess,
+              let cert = cert,
+              SecCertificateCopyData(cert) as Data == Data(bytes: certs[i], count: lengths[i])
+              else { return 0 }
+    }
+    return 1
+}

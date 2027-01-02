@@ -74,3 +74,21 @@ jobs:
           security import "$RUNNER_TEMP/test.p12" -k "$kc" -P test-only -A -x
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k test-only "$kc"
           cargo test --locked -p unjw-crypto --test native_identity -- --ignored
+      - name: Verify attached and detached JDK signature blocks
+        if: runner.os != 'Linux'
+        run: |
+          mkdir cms-test
+          cd cms-test
+          echo test > payload
+          keytool -genkeypair -alias test -dname CN=unjw-ci -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore test.p12 -storepass test-only
+          keytool -exportcert -alias test -keystore test.p12 -storepass test-only -file test.cer
+          for mode in detached attached; do
+            mkdir "$mode"
+            jar cf "$mode/test.jar" payload
+            extra=()
+            if [[ "$mode" == attached ]]; then extra=(-internalsf); fi
+            jarsigner -keystore test.p12 -storepass test-only -digestalg SHA-256 -sigalg SHA256withRSA "${extra[@]}" "$mode/test.jar" test
+            (cd "$mode" && jar xf test.jar)
+          done
+          cd ..
+          cargo test --locked -p unjw-crypto --test native_cms -- --ignored
