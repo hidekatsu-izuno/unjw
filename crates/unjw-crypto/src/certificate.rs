@@ -34,6 +34,7 @@ pub struct Certificate<'a> {
     pub issuer: &'a [u8],
     pub subject: &'a [u8],
     pub serial: &'a [u8],
+    extensions: &'a [u8],
     spki: &'a [u8],
     tbs: &'a [u8],
     signature_algorithm: &'a [u8],
@@ -79,6 +80,7 @@ impl<'a> Certificate<'a> {
             issuer,
             subject,
             serial,
+            extensions: attrs,
             spki,
             tbs,
             signature_algorithm,
@@ -120,6 +122,34 @@ impl<'a> Certificate<'a> {
             b"\x2b\x65\x71" if key.len() == 57 => Some(PublicKey::Ed448),
             _ => None,
         }
+    }
+
+    // RFC 3161 section 2.3 requires a critical, exclusive timestamp EKU.
+    pub(crate) fn tsa(&self) -> Option<()> {
+        let mut remaining = self.extensions;
+        for tag in [0x81, 0x82] {
+            if remaining.first() == Some(&tag) {
+                field(&mut remaining, tag)?;
+            }
+        }
+        let mut wrapper = field(&mut remaining, 0xa3)?;
+        let mut extensions = field(&mut wrapper, 0x30)?;
+        let mut found = false;
+        while !extensions.is_empty() {
+            let mut ext = field(&mut extensions, 0x30)?;
+            if field(&mut ext, 6)? != b"\x55\x1d\x25" {
+                continue;
+            }
+            if found
+                || field(&mut ext, 1)? != [255]
+                || field(&mut ext, 4)? != b"\x30\x0a\x06\x08\x2b\x06\x01\x05\x05\x07\x03\x08"
+                || !ext.is_empty()
+            {
+                return None;
+            }
+            found = true;
+        }
+        (found && remaining.is_empty() && wrapper.is_empty()).then_some(())
     }
 
     pub fn issued_by(&self, issuer: &Self) -> bool {

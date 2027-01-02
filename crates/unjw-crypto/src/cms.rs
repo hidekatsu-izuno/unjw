@@ -144,7 +144,10 @@ fn platform(block: &[u8], data: &[u8], signers: &[Vec<u8>], attached: bool) -> O
 use crate::certificate::{Certificate, PSS, encoded};
 use crate::read_element as field;
 
+pub mod timestamp;
+
 pub struct Signer<'a> {
+    attrs: Option<&'a [u8]>,
     pub leaf: usize,
     pub sha2_or_sha3: Option<u8>,
     pub pss: bool,
@@ -152,6 +155,7 @@ pub struct Signer<'a> {
 }
 
 pub struct Metadata<'a> {
+    encapsulated: &'a [u8],
     pub certs: Vec<Certificate<'a>>,
     pub signers: Vec<Signer<'a>>,
 }
@@ -190,7 +194,7 @@ impl<'a> Metadata<'a> {
         }
         field(&mut signed, 2)?;
         field(&mut signed, 0x31)?;
-        field(&mut signed, 0x30)?;
+        let encapsulated = field(&mut signed, 0x30)?;
         let mut set = field(&mut signed, 0xa0)?;
         let mut certs = Vec::new();
         let mut index = std::collections::BTreeMap::new();
@@ -227,9 +231,11 @@ impl<'a> Metadata<'a> {
                 [96, 134, 72, 1, 101, 3, 4, 2, id @ (1..=4 | 7..=10)] => Some(*id),
                 _ => None,
             };
-            if info.first() == Some(&0xa0) {
-                field(&mut info, 0xa0)?;
-            }
+            let attrs = if info.first() == Some(&0xa0) {
+                Some(field(&mut info, 0xa0)?)
+            } else {
+                None
+            };
             let mut alg = field(&mut info, 0x30)?;
             let pss = field(&mut alg, 6)? == PSS;
             let signature = field(&mut info, 4)?;
@@ -242,12 +248,17 @@ impl<'a> Metadata<'a> {
                 return None;
             }
             signers.push(Signer {
+                attrs,
                 leaf,
                 sha2_or_sha3,
                 pss,
                 timestamp,
             });
         }
-        Some(Self { certs, signers })
+        Some(Self {
+            certs,
+            signers,
+            encapsulated,
+        })
     }
 }
