@@ -14,11 +14,21 @@ fn inbound_schannel() {
     let der = std::fs::read("../../server.cer").unwrap();
     assert!(Server::from_certificate(&[]).is_err());
     let server = Server::from_certificate(&der).unwrap();
-    for request in [false, true] {
+    let client_der = std::fs::read("../../client.cer").unwrap();
+    for (request, present, trusted) in [
+        (false, false, false),
+        (true, false, true),
+        (true, true, true),
+        (true, true, false),
+    ] {
         let server = if request {
             server
                 .clone()
-                .with_client_anchors(std::slice::from_ref(&der))
+                .with_client_anchors(std::slice::from_ref(if trusted {
+                    &client_der
+                } else {
+                    &der
+                }))
                 .unwrap()
         } else {
             server.clone()
@@ -32,13 +42,24 @@ fn inbound_schannel() {
                     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                     let address = listener.local_addr().unwrap();
                     let leaf = der.clone();
+                    let client_id = client_der.clone();
                     let client = tokio::task::spawn_blocking(move || {
                         let mut roots = Memory::new().unwrap();
                         roots.add_encoded_certificate(&leaf).unwrap();
-                        let creds = SchannelCred::builder()
-                            .enabled_protocols(&[protocol])
-                            .acquire(Direction::Outbound)
-                            .unwrap();
+                        let mut credentials = SchannelCred::builder();
+                        credentials.enabled_protocols(&[protocol]);
+                        if present {
+                            let store = schannel::cert_store::CertStoreBuilder::new()
+                                .read_only()
+                                .open_current_user("My")
+                                .unwrap();
+                            let identity = store
+                                .certs()
+                                .find(|c| c.to_der() == client_id.as_slice())
+                                .unwrap();
+                            credentials.cert(identity);
+                        }
+                        let creds = credentials.acquire(Direction::Outbound).unwrap();
                         let tcp = std::net::TcpStream::connect(address).unwrap();
                         tcp.set_read_timeout(Some(std::time::Duration::from_secs(10)))
                             .unwrap();
@@ -47,7 +68,15 @@ fn inbound_schannel() {
                             .domain("localhost")
                             .cert_store(roots.into_store())
                             .request_application_protocols(&[b"h2"]);
-                        let mut stream = builder.connect(creds, tcp).unwrap();
+                        let result = builder.connect(creds, tcp);
+                        if present && !trusted {
+                            if let Ok(mut stream) = result {
+                                let mut data = [0; 1];
+                                assert!(!matches!(stream.read(&mut data), Ok(n) if n > 0));
+                            }
+                            return;
+                        }
+                        let mut stream = result.unwrap();
                         assert_eq!(stream.peer_certificate().unwrap().to_der(), leaf.as_slice());
                         stream.write_all(b"ping").unwrap();
                         stream.flush().unwrap();
@@ -57,9 +86,18 @@ fn inbound_schannel() {
                     });
                     tokio::time::timeout(std::time::Duration::from_secs(15), async {
                         let (socket, _) = listener.accept().await.unwrap();
-                        let mut stream = server.accept(socket).await.unwrap();
+                        let result = server.accept(socket).await;
+                        if present && !trusted {
+                            assert!(result.is_err());
+                            client.await.unwrap();
+                            return;
+                        }
+                        let mut stream = result.unwrap();
                         assert_eq!(stream.engine().protocol().unwrap(), version);
-                        assert!(stream.engine().verified_client().is_none());
+                        assert_eq!(
+                            stream.engine().verified_client().and_then(|c| c.first()),
+                            present.then_some(&client_der)
+                        );
                         assert_eq!(stream.alpn().unwrap().as_deref(), Some(&b"h2"[..]));
                         assert!(stream.engine().suite().unwrap().starts_with("TLS_"));
                         let mut body = [0; 4];

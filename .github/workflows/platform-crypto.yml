@@ -75,8 +75,14 @@ jobs:
           $cert = New-SelfSignedCertificate -DnsName localhost -KeyAlgorithm RSA -KeyLength 2048 -Provider "Microsoft Software Key Storage Provider" -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
           try {
             Export-Certificate -Cert $cert -FilePath server.cer | Out-Null
-            cargo test --locked -p unjw-net --test schannel_server -- --ignored
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $client = New-SelfSignedCertificate -Type Custom -Subject "CN=unjw-client" -KeyAlgorithm RSA -KeyLength 2048 -KeyUsage DigitalSignature -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.2") -Provider "Microsoft Software Key Storage Provider" -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
+            try {
+              Export-Certificate -Cert $client -FilePath client.cer | Out-Null
+              cargo test --locked -p unjw-net --test schannel_server -- --ignored
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            } finally {
+              Remove-Item -Path "Cert:\CurrentUser\My\$($client.Thumbprint)" -DeleteKey
+            }
           } finally {
             Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
           }
