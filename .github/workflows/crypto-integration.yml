@@ -90,8 +90,9 @@ jobs:
         run: |
           mkdir crypto-probe
           $RUNNER_PREFIX javac --release 8 -Xlint:-options -d crypto-probe tests/fixtures/NativeCryptoProbe.java
+          $RUNNER_PREFIX keytool -genkeypair -alias test -dname CN=unjw-ci -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore probe.p12 -storepass test-only -ext KU:critical=digitalSignature -ext SAN=dns:unjw.invalid
+          $RUNNER_PREFIX keytool -exportcert -alias test -keystore probe.p12 -storepass test-only -file crypto-probe/probe.der
           $RUNNER_PREFIX jar cfe crypto-probe.jar NativeCryptoProbe -C crypto-probe .
-          $RUNNER_PREFIX keytool -genkeypair -alias test -dname CN=unjw-ci -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore probe.p12 -storepass test-only
           $RUNNER_PREFIX jarsigner -keystore probe.p12 -storepass test-only -digestalg SHA-256 -sigalg SHA256withRSA crypto-probe.jar test
           $RUNNER_PREFIX java -jar crypto-probe.jar > java.log
           $RUNNER_PREFIX target/debug/unjw run --java-version 25 crypto-probe.jar -- "$RUNNER_OS" > unjw.log

@@ -132,7 +132,9 @@ impl NativeTree {
 }
 
 fn policy_is_critical(cert: &X509) -> bool {
-    super::super::extension_is_critical(cert, Nid::CERTIFICATE_POLICIES.as_raw())
+    cert.to_der().is_ok_and(|der| {
+        super::super::cert_details::extension(&der, 32).is_some_and(|ext| ext.critical)
+    })
 }
 
 /// # Safety
@@ -453,10 +455,11 @@ impl PolicyTree {
 
 fn policy_mappings(cert: &X509) -> HashMap<String, Vec<String>> {
     let mut mappings = HashMap::<String, Vec<String>>::new();
-    let Some(mut encoded) = super::super::cert_details::extension(cert, ffi::NID_policy_mappings)
-    else {
+    let Ok(der) = cert.to_der() else { return mappings };
+    let Some(ext) = super::super::cert_details::extension(&der, 33) else {
         return mappings;
     };
+    let mut encoded = ext.value;
     let Some((0x30, mut body)) = cert_path::next_element(&mut encoded) else {
         return mappings;
     };

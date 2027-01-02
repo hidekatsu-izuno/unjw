@@ -11,6 +11,17 @@ import javax.crypto.spec.*;
 
 public class NativeCryptoProbe {
     public static void main(String[] args) throws Exception {
+        try (java.io.InputStream input = NativeCryptoProbe.class.getResourceAsStream("/probe.der")) {
+            if (input == null) throw new AssertionError("missing certificate");
+            java.security.cert.X509Certificate cert = (java.security.cert.X509Certificate)
+                    java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(input);
+            Signature verifier = Signature.getInstance("SHA256withRSA");
+            verifier.initVerify(cert);
+            System.out.println(Arrays.toString(cert.getKeyUsage()));
+            System.out.println(cert.getCriticalExtensionOIDs().contains("2.5.29.15"));
+            System.out.println(cert.getSubjectAlternativeNames().iterator().next().get(1));
+            System.out.println(cert.getIssuerAlternativeNames() == null);
+        }
         String oid = "2.18446744073709551616.340282366920938463463374607431768211456";
         java.security.PKCS12Attribute attr = new java.security.PKCS12Attribute(oid, "test");
         if (!oid.equals(new java.security.PKCS12Attribute(attr.getEncoded()).getName())) {

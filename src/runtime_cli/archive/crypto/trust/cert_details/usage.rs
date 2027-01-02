@@ -1,8 +1,7 @@
 //! Decode the Java boolean form of the X.509 key-usage extension.
 
-use foreign_types::ForeignTypeRef;
-use openssl::x509::{X509, X509Ref};
-use openssl_sys as ffi;
+use openssl::x509::X509;
+use unjw_crypto::der::{Extension, certificate_extensions};
 
 use super::*;
 
@@ -12,7 +11,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificateKeyUsage.name(),
         |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
             let cert = object::<X509, _>(&caller, &handle)?;
-            let usage = key_usage(cert);
+            let usage = key_usage(&cert.to_der()?);
             usage
                 .map(|usage| bytes_array(&mut caller, &template, &usage))
                 .transpose()
@@ -70,13 +69,50 @@ fn unique_id(mut encoded: &[u8], subject: bool) -> Option<Vec<u8>> {
     None
 }
 
-fn key_usage(cert: &X509Ref) -> Option<Vec<u8>> {
-    let mut encoded = extension(cert, ffi::NID_key_usage)?;
-    let (tag, value) = super::super::cert_path::next_element(&mut encoded)?;
-    if tag != 3 || !encoded.is_empty() {
+pub(in crate::runtime_cli::archive::crypto::trust) fn extension(
+    der: &[u8],
+    id: u8,
+) -> Option<Extension<'_>> {
+    // All callers use a single-octet final arc in the 2.5.29 namespace.
+    Extension::find(certificate_extensions(der)?, &[0x55, 0x1d, id])
+}
+
+fn key_usage(der: &[u8]) -> Option<Vec<u8>> {
+    let mut encoded = extension(der, 15)?.value;
+    let value = unjw_crypto::der::canonical_field(&mut encoded, 3)?;
+    if !encoded.is_empty() {
         return None;
     }
     bit_string(value, 9)
+}
+
+pub(in crate::runtime_cli::archive::crypto) fn can_verify(der: &[u8]) -> bool {
+    let Some(mut list) = certificate_extensions(der) else {
+        return true;
+    };
+    let mut seen = false;
+    while !list.is_empty() {
+        let Some(ext) = Extension::next(&mut list) else {
+            return false;
+        };
+        if ext.oid != [0x55, 0x1d, 15] {
+            continue;
+        }
+        if seen {
+            return false;
+        }
+        seen = true;
+        if ext.critical {
+            let mut encoded = ext.value;
+            let Some(bits) = unjw_crypto::der::canonical_field(&mut encoded, 3) else {
+                return false;
+            };
+            if !encoded.is_empty() || !matches!(bits, [0..=7, first, ..] if first & 0x80 != 0) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn bit_string(value: &[u8], minimum: usize) -> Option<Vec<u8>> {
@@ -92,65 +128,25 @@ fn bit_string(value: &[u8], minimum: usize) -> Option<Vec<u8>> {
     Some(result)
 }
 
-pub(in crate::runtime_cli::archive::crypto::trust) fn extension_index(
-    cert: &X509Ref,
-    nid: i32,
-) -> i32 {
-    // SAFETY: certificate points to a live X509 object.
-    unsafe { ffi::X509_get_ext_by_NID(cert.as_ptr(), nid, -1) }
-}
-
-pub(in crate::runtime_cli::archive::crypto) fn extension_is_critical(
-    cert: &X509Ref,
-    nid: i32,
-) -> bool {
-    let index = extension_index(cert, nid);
-    if index < 0 {
-        return false;
-    }
-    // SAFETY: The extension at this index is borrowed from the same live certificate.
-    unsafe {
-        let ext = ffi::X509_get_ext(cert.as_ptr(), index);
-        !ext.is_null() && ffi::X509_EXTENSION_get_critical(ext) != 0
-    }
-}
-
-pub(in crate::runtime_cli::archive::crypto::trust) fn extension(
-    cert: &X509Ref,
-    nid: i32,
-) -> Option<&[u8]> {
-    extension_at(cert, extension_index(cert, nid))
-}
-
-pub(super) fn extension_at(cert: &X509Ref, index: i32) -> Option<&[u8]> {
-    // SAFETY: extension and string pointers borrow storage from the live certificate.
-    unsafe {
-        if index < 0 {
-            return None;
-        }
-        let extension = ffi::X509_get_ext(cert.as_ptr(), index);
-        if extension.is_null() {
-            return None;
-        }
-        let octets = ffi::X509_EXTENSION_get_data(extension);
-        if octets.is_null() {
-            return None;
-        }
-        let len = ffi::ASN1_STRING_length(octets.cast());
-        let data = ffi::ASN1_STRING_get0_data(octets.cast());
-        if len == 0 {
-            return Some(&[]);
-        }
-        if len < 0 || data.is_null() {
-            return None;
-        }
-        Some(std::slice::from_raw_parts(data, len as usize))
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::unique_id;
+    use super::{can_verify, key_usage, unique_id};
+
+    #[test]
+    fn critical_usage_requires_digital_signature() {
+        let mut der = [
+            0x30, 35, 0x30, 33, 2, 1, 1, 0x30, 0, 0x30, 0, 0x30, 0, 0x30, 0, 0x30, 0, 0xa3, 18,
+            0x30, 16, 0x30, 14, 6, 3, 85, 29, 15, 1, 1, 255, 4, 4, 3, 2, 7, 128,
+        ];
+        assert!(can_verify(&der));
+        assert_eq!(key_usage(&der).unwrap(), [1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        der[35] = 5;
+        der[36] = 32;
+        assert!(!can_verify(&der));
+        assert_eq!(key_usage(&der).unwrap(), [0, 0, 1, 0, 0, 0, 0, 0, 0]);
+        der[30] = 0;
+        assert!(can_verify(&der));
+    }
 
     #[test]
     fn implicit_identifiers_preserve_bit_counts() {

@@ -160,16 +160,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          release: i32| {
             let names = if let Some(certificate) = certificate {
                 let cert = object::<X509, _>(&caller, &certificate)?;
-                let nid = if issuer == 0 {
-                    ffi::NID_subject_alt_name
-                } else {
-                    ffi::NID_issuer_alt_name
-                };
-                let Some(value) = usage::extension(cert, nid) else {
+                let der = cert.to_der()?;
+                let Some(ext) = usage::extension(&der, if issuer == 0 { 17 } else { 18 }) else {
                     return Ok((None, -1));
                 };
                 // The platform provider omits unparseable optional extensions.
-                match names(value, release) {
+                match names(ext.value, release) {
                     Ok(names) => Ok(names),
                     Err(_) => return Ok((None, -1)),
                 }

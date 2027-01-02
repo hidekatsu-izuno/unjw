@@ -498,9 +498,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificateCanVerify.name(),
         |caller: Caller<'_, T>, handle: Handle| {
             let cert = object::<X509, _>(&caller, &handle)?;
-            let unrestricted = !super::super::trust::extension_is_critical(cert, ffi::NID_key_usage);
-            let permitted = unrestricted || cert.key_usage().is_none_or(|bits|
-                bits.bits() & ffi::X509v3_KU_DIGITAL_SIGNATURE != 0);
+            let permitted = super::super::trust::can_verify(&cert.to_der()?);
             Ok(i32::from(permitted))
         },
     )?;

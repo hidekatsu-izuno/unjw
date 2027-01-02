@@ -234,8 +234,10 @@ fn verify(
     }
     let mut external = ExternalAnchor {
         depth: path.len() as i32,
-        sole_name_constraints: has_name_constraints(anchor)
-            && !path.iter().any(|cert| has_name_constraints(cert)),
+        sole_name_constraints: has_name_constraints(anchor)?
+            && path.iter().try_fold(true, |sole, cert| {
+                Ok::<_, ErrorStack>(sole && !has_name_constraints(cert)?)
+            })?,
     };
     let mut context = X509StoreContext::new()?;
     context.init(&store.build(), &path[0], &untrusted, |context| {
@@ -328,8 +330,8 @@ unsafe extern "C" fn check_external_anchor(ok: i32, context: *mut ffi::X509_STOR
     i32::from(anchor_constraints || anchor_name)
 }
 
-fn has_name_constraints(certificate: &X509Ref) -> bool {
-    super::cert_details::extension_index(certificate, Nid::NAME_CONSTRAINTS.as_raw()) >= 0
+fn has_name_constraints(certificate: &X509Ref) -> std::result::Result<bool, ErrorStack> {
+    Ok(super::cert_details::extension(&certificate.to_der()?, 30).is_some())
 }
 
 fn check_collapsed_policy(
