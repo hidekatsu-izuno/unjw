@@ -150,6 +150,11 @@ fn exchange(tls12: bool, tls13: bool) {
             );
             assert_eq!(engine.alpn().unwrap().as_deref(), Some(&b"http/1.1"[..]));
             assert!(engine.suite().unwrap().starts_with("TLS_"));
+            if tls12 {
+                let (group, scheme) = engine.key_exchange().unwrap();
+                assert!(matches!(group, 23..=25 | 29 | 30));
+                assert!(scheme >= 0x0401);
+            }
             #[cfg(target_os = "macos")]
             assert!(names.contains(&engine.suite().unwrap()));
             assert_eq!(

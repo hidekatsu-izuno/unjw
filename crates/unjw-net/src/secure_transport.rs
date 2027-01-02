@@ -84,6 +84,7 @@ impl Engine {
         }
         let mut engine = Self {
             state: State::Failed,
+            metadata: Default::default(),
         };
         engine.transition(builder.handshake(host, Records::default()))?;
         Ok(engine)

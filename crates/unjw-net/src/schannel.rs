@@ -244,6 +244,7 @@ impl Engine {
         }
         let mut engine = Self {
             state: State::Failed,
+            metadata: Default::default(),
             chain: Default::default(),
         };
         let verified = engine.chain.clone();

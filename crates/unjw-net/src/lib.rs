@@ -1,5 +1,7 @@
 //! Address resolution, interface discovery and socket access policy.
 pub mod access;
+#[cfg(any(windows, target_os = "macos", test))]
+mod handshake_metadata;
 pub mod interfaces;
 pub mod lookup;
 pub mod ports;

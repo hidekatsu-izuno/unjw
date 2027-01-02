@@ -39,6 +39,7 @@ pub(crate) enum State {
     Failed,
 }
 pub struct Engine {
+    pub(crate) metadata: crate::handshake_metadata::Metadata,
     pub(crate) state: State,
     #[cfg(windows)]
     pub(crate) chain: std::sync::Arc<std::sync::OnceLock<Vec<Vec<u8>>>>,
@@ -71,6 +72,9 @@ impl Engine {
     pub fn ready(&self) -> bool {
         matches!(self.state, State::Open(_))
     }
+    pub fn key_exchange(&self) -> Option<(u16, u16)> {
+        self.metadata.signature()
+    }
     pub fn feed(&mut self, input: &[u8]) -> io::Result<()> {
         let records = self.records()?;
         if !records.output.is_empty() || !records.input.is_empty() {
@@ -78,6 +82,7 @@ impl Engine {
         }
         records.input.extend(input);
         if !self.ready() {
+            self.metadata.record(input);
             let State::Handshake(mid) = std::mem::replace(&mut self.state, State::Failed) else {
                 return Err(io::ErrorKind::NotConnected.into());
             };

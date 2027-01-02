@@ -103,6 +103,8 @@ jobs:
           done
           cd ..
           cargo test --locked -p unjw-crypto --test native_cms -- --ignored
+      - name: TLS handshake metadata across record boundaries
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-net --lib handshake_metadata::tests
       - name: Schannel and Network.framework direct TLS
         if: runner.os != 'Linux'
         run: cargo test --locked -p unjw-net --test native_https -- --include-ignored
