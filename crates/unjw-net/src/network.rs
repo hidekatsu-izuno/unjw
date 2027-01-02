@@ -131,10 +131,15 @@ pub async fn connect_bound(
     if host.is_empty() || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let ids: Vec<_> = ciphers.unwrap_or_default().iter()
-        .filter_map(|name|crate::records::suite_id(name))
-        .filter(|id|!tls13_only || (0x1301..=0x1303).contains(id)).collect();
-    if ciphers.is_some() && ids.is_empty() {return Err(io::ErrorKind::Unsupported.into());}
+    let ids: Vec<_> = ciphers
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|name| crate::records::suite_id(name))
+        .filter(|id| !tls13_only || (0x1301..=0x1303).contains(id))
+        .collect();
+    if ciphers.is_some() && ids.is_empty() {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
     let name = CString::new(host)?;
     let (ctx, rx) = channel();
     // SAFETY: Swift reads the borrowed IDs and C strings synchronously. On failure it takes no context.
@@ -146,7 +151,8 @@ pub async fn connect_bound(
             port,
             i32::from(prefer_h2),
             i32::from(tls13_only),
-            ids.as_ptr(),ids.len(),
+            ids.as_ptr(),
+            ids.len(),
             ctx,
             complete,
         )
@@ -157,7 +163,7 @@ pub async fn connect_bound(
     }
     let connection = Connection(handle);
     rx.await.map_err(io::Error::other)??;
-    let client=Client {
+    let client = Client {
         connection,
         read: None,
         write: None,

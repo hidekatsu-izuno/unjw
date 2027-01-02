@@ -28,9 +28,17 @@ pub(super) async fn direct(
         }
         let mut peer = None;
         let connection = if !require_peer && unjw_net::access::outgoing_unrestricted() {
-            unjw_net::tls::connect_bound(host, None, port, prefer_http2, !rules.tls12, bind, rules.ciphers.as_deref())
-                .await
-                .map_err(tls_error)?
+            unjw_net::tls::connect_bound(
+                host,
+                None,
+                port,
+                prefer_http2,
+                !rules.tls12,
+                bind,
+                rules.ciphers.as_deref(),
+            )
+            .await
+            .map_err(tls_error)?
         } else {
             let addresses = network::endpoints((host, port)).await.map_err(|e| {
                 if e.kind() == io::ErrorKind::PermissionDenied {
@@ -84,7 +92,7 @@ pub(super) struct NativeConfig {
     rules: Arc<tls::policy::Rules>,
     tls12: bool,
     tls13: bool,
-    #[cfg(target_os="macos")]
+    #[cfg(target_os = "macos")]
     ciphers: Option<Vec<&'static str>>,
 }
 
@@ -98,8 +106,8 @@ pub(super) fn eligible(
     let both = jca::TLS_1_2 | jca::TLS_1_3;
     let rules = config.policy.clone().unwrap_or_default();
     let mut protocols = config.protocols.unwrap_or(both) & both;
-    #[cfg(target_os="macos")]
-    let mut ciphers=None;
+    #[cfg(target_os = "macos")]
+    let mut ciphers = None;
     match &config.context {
         ClientContext::Platform if config.policy.is_none() && config.ciphers.is_none() => {}
         ClientContext::Java(Some((context, enabled)))
@@ -118,19 +126,19 @@ pub(super) fn eligible(
             {
                 #[cfg(windows)]
                 return Ok(None);
-                #[cfg(target_os="macos")]
+                #[cfg(target_os = "macos")]
                 {
-                    let names:Vec<_>=requested.names().collect();
-                    let mut available=0;
+                    let names: Vec<_> = requested.names().collect();
+                    let mut available = 0;
                     for name in &names {
                         match unjw_net::records::suite_id(name) {
-                            Some(0x1301..=0x1303)=>available|=jca::TLS_1_3,
-                            Some(_)=>available|=jca::TLS_1_2,
-                            None=>{}
+                            Some(0x1301..=0x1303) => available |= jca::TLS_1_3,
+                            Some(_) => available |= jca::TLS_1_2,
+                            None => {}
                         }
                     }
                     protocols &= available;
-                    ciphers=Some(names);
+                    ciphers = Some(names);
                 }
             }
         }
@@ -144,7 +152,7 @@ pub(super) fn eligible(
         rules,
         tls12: protocols & jca::TLS_1_2 != 0,
         tls13: protocols & jca::TLS_1_3 != 0,
-        #[cfg(target_os="macos")]
+        #[cfg(target_os = "macos")]
         ciphers,
     }))
 }
@@ -165,7 +173,13 @@ pub(super) async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
     let engine = unjw_net::records::Engine::windows_client(host, alpn, config.tls12, config.tls13)
         .map_err(tls_error)?;
     #[cfg(target_os = "macos")]
-    let engine = unjw_net::records::Engine::with_ciphers(host, alpn, config.tls12, config.ciphers.as_deref()).map_err(tls_error)?;
+    let engine = unjw_net::records::Engine::with_ciphers(
+        host,
+        alpn,
+        config.tls12,
+        config.ciphers.as_deref(),
+    )
+    .map_err(tls_error)?;
     let connection = unjw_net::records::handshake(socket, engine)
         .await
         .map_err(tls_error)?;
@@ -176,9 +190,13 @@ pub(super) async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
         &config.rules,
     )
     .map_err(tls_error)?;
-    #[cfg(target_os="macos")]
-    if config.ciphers.as_ref().is_some_and(|names| !names.contains(&session.cipher)) {
-        return Err(tls_error(io::ErrorKind::PermissionDenied.into()));
+    #[cfg(target_os = "macos")]
+    if config
+        .ciphers
+        .as_ref()
+        .is_some_and(|names| !names.contains(&session.cipher))
+    {
+        return Err(tls_error(io::Error::from(io::ErrorKind::PermissionDenied)));
     }
     Ok((connection, session))
 }
