@@ -11,9 +11,6 @@ pub(super) async fn direct(
     local: Option<SocketOptions>,
     require_peer: bool,
 ) -> Result<Option<(DirectStream, Session, Option<std::net::IpAddr>)>, Error> {
-    if local.is_some() {
-        return Ok(None);
-    }
     let Some(rules) = eligible(config, callbacks)? else {
         return Ok(None);
     };
@@ -23,12 +20,15 @@ pub(super) async fn direct(
     #[cfg(target_os = "macos")]
     if rules.tls13 {
         use crate::runtime_cli::network;
+        // Network.framework manages TCP buffer sizes. The Java buffer
+        // properties are hints, but an explicit bind address is mandatory.
+        let bind = local.and_then(SocketOptions::bind_address);
         if !network::allowed() {
             return Err(Error::HttpRequestDenied);
         }
         let mut peer = None;
         let connection = if !require_peer && unjw_net::access::outgoing_unrestricted() {
-            unjw_net::tls::connect_to(host, None, port, prefer_http2, !rules.tls12)
+            unjw_net::tls::connect_bound(host, None, port, prefer_http2, !rules.tls12, bind)
                 .await
                 .map_err(tls_error)?
         } else {
@@ -42,8 +42,15 @@ pub(super) async fn direct(
             let mut last = None;
             let mut connected = None;
             for addr in addresses {
-                match unjw_net::tls::connect_to(host, Some(addr), port, prefer_http2, !rules.tls12)
-                    .await
+                match unjw_net::tls::connect_bound(
+                    host,
+                    Some(addr),
+                    port,
+                    prefer_http2,
+                    !rules.tls12,
+                    bind,
+                )
+                .await
                 {
                     Ok(stream) => {
                         peer = Some(addr.ip());
@@ -62,7 +69,7 @@ pub(super) async fn direct(
     }
     // For a TLS 1.2-only connection use the record API so Java policy
     // can inspect the signed key exchange before sending application data.
-    let socket = local_address::connect(host, port, None).await?;
+    let socket = local_address::connect(host, port, local).await?;
     let peer = if require_peer {
         socket.peer_addr().ok().map(|a| a.ip())
     } else {

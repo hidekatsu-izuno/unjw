@@ -19,6 +19,7 @@ unsafe extern "C" {
     fn unjw_nw_connect(
         host: *const c_char,
         address: *const c_char,
+        local: *const c_char,
         port: u16,
         prefer_h2: i32,
         tls13_only: i32,
@@ -96,12 +97,32 @@ pub async fn connect_to(
     prefer_h2: bool,
     tls13_only: bool,
 ) -> io::Result<Client> {
-    if matches!(endpoint, Some(std::net::SocketAddr::V6(a)) if a.scope_id()!=0) {
+    connect_bound(host, endpoint, port, prefer_h2, tls13_only, None).await
+}
+
+/// Bind to the requested source address or fail without retrying unbound.
+pub async fn connect_bound(
+    host: &str,
+    endpoint: Option<std::net::SocketAddr>,
+    port: u16,
+    prefer_h2: bool,
+    tls13_only: bool,
+    local: Option<std::net::SocketAddr>,
+) -> io::Result<Client> {
+    if local.is_some_and(|a| a.port() != 0)
+        || [local, endpoint]
+            .into_iter()
+            .flatten()
+            .any(|a| matches!(a, std::net::SocketAddr::V6(ip) if ip.scope_id()!=0))
+    {
         return Err(io::ErrorKind::Unsupported.into());
     }
     if endpoint.is_some_and(|a| a.port() != port) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    let source = local
+        .map(|a| CString::new(a.ip().to_string()))
+        .transpose()?;
     let ip = endpoint.map(|a| a.ip());
     let address = ip.map(|ip| CString::new(ip.to_string())).transpose()?;
     if host.is_empty() || port == 0 {
@@ -109,11 +130,12 @@ pub async fn connect_to(
     }
     let name = CString::new(host)?;
     let (ctx, rx) = channel();
-    // SAFETY: Swift copies name before returning. On failure it takes no context.
+    // SAFETY: Swift copies all C strings before returning. On failure it takes no context.
     let handle = unsafe {
         unjw_nw_connect(
             name.as_ptr(),
             address.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
+            source.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
             port,
             i32::from(prefer_h2),
             i32::from(tls13_only),

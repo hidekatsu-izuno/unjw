@@ -25,6 +25,11 @@ pub(in crate::runtime_cli) struct SocketOptions {
 }
 
 impl SocketOptions {
+    #[cfg(target_os = "macos")]
+    pub(in crate::runtime_cli) fn bind_address(self) -> Option<SocketAddr> {
+        self.local
+    }
+
     pub(super) fn read<T>(
         caller: &mut Caller<'_, T>,
         client: &Rooted<StructRef>,

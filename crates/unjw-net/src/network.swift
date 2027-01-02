@@ -5,7 +5,7 @@ import Security
 public typealias Completion = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeRawPointer?, Int) -> Void
 
 @_cdecl("unjw_nw_connect")
-public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ tls13Only: Int32, _ context: UnsafeMutableRawPointer,
+public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ local: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ tls13Only: Int32, _ context: UnsafeMutableRawPointer,
                        _ done: @escaping Completion) -> UnsafeMutableRawPointer? {
     guard let number = NWEndpoint.Port(rawValue: port) else { return nil }
     let tls = NWProtocolTLS.Options()
@@ -30,8 +30,20 @@ public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CC
     } else {
         destination = NWEndpoint.Host(String(cString: host))
     }
-    let connection = NWConnection(host: destination, port: number,
-                                  using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
+    let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
+    if let local = local {
+        let literal = String(cString: local)
+        let source: NWEndpoint.Host
+        if let ip = IPv4Address(literal) {
+            source = .ipv4(ip)
+        } else if let ip = IPv6Address(literal) {
+            source = .ipv6(ip)
+        } else {
+            return nil
+        }
+        parameters.requiredLocalEndpoint = .hostPort(host: source, port: .any)
+    }
+    let connection = NWConnection(host: destination, port: number, using: parameters)
     // All state changes are serialized on this queue. Report the first terminal
     // handshake event once, including cancellation while the Rust future waits.
     var sent = false
