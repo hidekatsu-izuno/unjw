@@ -2450,9 +2450,15 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **ハッシュ・HMAC・乱数**　[unjw-crypto](../crates/unjw-crypto/src/lib.rs) は Windows で BCrypt、macOS で CommonCrypto、Linux で OpenSSL を使う。組み込みの `MessageDigest`・XML ダイジェスト・HMAC は OS が提供する方式だけを使い、利用できない方式は Java 側で例外にする。アプリ指定のプロバイダーは維持する。[手動試験](../.github/workflows/platform-crypto.yml) で各 OS の既知値・複製・再初期化と Windows・macOS のクレート依存を確認する。CLI 全体の依存解消とは別に判定する。
 
-**共通鍵暗号と鍵導出**　[PBKDF2](../crates/unjw-crypto/src/pbkdf2.rs) は SecretKeyFactory と Kerberos で共有する。Windows は BCrypt、macOS は [CommonCrypto](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include) を使う。[AES の ECB・CBC](../crates/unjw-crypto/src/aes.rs) も両 OS で移行した。復号時は最終ブロックのパディングを共通処理で検査し、出力不足時は直前の状態から再試行できる。macOS の [CTR・CFB・CFB8・OFB](../crates/unjw-crypto/src/common_stream.rs) は CommonCryptor を使う。macOS の [GCM](../crates/unjw-crypto/src/apple_gcm.rs) は [CryptoKit](https://developer.apple.com/documentation/cryptokit/aes/gcm) を [Swift の C ABI](../crates/unjw-crypto/src/gcm.swift) から呼ぶ。128 ビットのタグと 12 バイト以上の IV を受け付け、他の指定は初期化時に拒否する。分割入力は暗号化・復号ともに最終処理までメモリに保持する。Windows の CTR・CFB・CFB8・OFB・GCM は移行が残る。[AES 試験](../crates/unjw-crypto/tests/native_aes.rs) と [鍵導出試験](../crates/unjw-crypto/tests/native_pbkdf2.rs) はクレート単位で、Java からの通し試験は別に行う。
+**共通鍵暗号と鍵導出**　[PBKDF2](../crates/unjw-crypto/src/pbkdf2.rs) は SecretKeyFactory と Kerberos で共有する。Windows は BCrypt、macOS は [CommonCrypto](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include) を使う。[AES の ECB・CBC](../crates/unjw-crypto/src/aes.rs) も両 OS で移行した。復号時は最終ブロックのパディングを共通処理で検査し、出力不足時は直前の状態から再試行できる。macOS の [CTR・CFB・CFB8・OFB](../crates/unjw-crypto/src/common_stream.rs) は CommonCryptor を使う。macOS の [GCM](../crates/unjw-crypto/src/gcm.rs) は [CryptoKit](https://developer.apple.com/documentation/cryptokit/aes/gcm) を [Swift の C ABI](../crates/unjw-crypto/src/gcm.swift) から呼ぶ。128 ビットのタグと 12 バイト以上の IV を受け付け、他の指定は初期化時に拒否する。分割入力は暗号化・復号ともに最終処理までメモリに保持する。Windows の [CTR・CFB・CFB8・OFB](../crates/unjw-crypto/src/windows_stream.rs) と GCM は BCrypt を使う。GCM は IV 12 バイト、タグ 12〜16 バイトに対応する。[AES 試験](../crates/unjw-crypto/tests/native_aes.rs) と [鍵導出試験](../crates/unjw-crypto/tests/native_pbkdf2.rs) はクレート単位で、Java からの通し試験は別に行う。
 
-**macOS の残作業**　公開鍵・鍵共有・Keychain・証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
+**macOS の接続方針**　CommonCrypto の公開 C API は Rust から直接呼ぶ。CryptoKit が必要な処理は、リポジトリ内の最小限の Swift コードを介して公開 API に接続する。`apple-cryptokit-rs` は採用しない。Java の引数検査、分割入力の管理、例外への変換は Rust 側に集約する。
+
+**公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。鍵の形式変換には OpenSSL が残る。
+
+**OS 保管鍵**　単独 Java コマンドで明示した公開証明書に限り [NCrypt と Keychain](../crates/unjw-crypto/src/identity.rs) に署名を依頼する。起動引数の別名と証明書を実行環境単位で保持し、秘密鍵は取り出さない。Java の読み取り専用ストアは `UNJW-Signing` とする。各 OS の一時証明書で署名を検査し、[Java 経由の試験](../tests/fixtures/NativeSigningProbe.java) では無指定時の拒否と鍵の非公開も確認する。
+
+**macOS の残作業**　証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
 
 | 用途 | Windows での担当と移行対象 |
 | --- | --- |

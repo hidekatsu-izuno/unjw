@@ -599,6 +599,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 
 - **Swing** has an optional [Rust model API](crates/unjw-swing/) available with `--features swing`. Java applications can use a subset of the range, selection, list, combo box, table and tree models, plus layout calculations, rectangle operations, basic button and label operations, plain text editing and undo, column selection and movement, menu selection paths, and Metal and Nimbus selection. Swing painting is still pending. Other APIs still require the [Swing library](java/README.md).
 - **External JMX/RMI** requires the [remote-rmi feature](crates/unjw-remote-rmi/). Standard registries stay local to the Wasm instance and open no host ports.
+- **OS signing keys** — Run `unjw run --signing-key release=release.cer app.jar` with a DER public certificate. The application can sign arbitrary messages with this key. Grant access only to trusted applications. Load `KeyStore.getInstance("UNJW-Signing")` with `load(null, null)` and call `getKey("release", null)`. The private key stays in the OS.
 - **Headless printing**: Enable an IPP/IPPS printer with `unjw run --ipp-uri ipps://printer.example.org/ipp/print app.wasm` (disabled by default; see [printing and sound](docs/COMPATIBILITY.md#headless-printing-and-sound)).
 - **OpenTelemetry API**: Pass `--enable-opentelemetry` on `wasm` or archive `run` to prefer the bundled API over application classes (see [Local JMX and OpenTelemetry](docs/COMPATIBILITY.md#local-jmx-and-opentelemetry)).
 - **Allocation report**: Pass `--lifetime-report allocations.json` to `wasm` to inspect compiler [allocation decisions](docs/COMPATIBILITY.md#allocation-decisions).
@@ -642,6 +643,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--aot-cache-dir PATH`, `--no-aot-cache` | Set or disable the private Linux AOT cache |
 | `--max-cpus COUNT` | Cap parallel computations, including the caller (automatic by default, `1` disables helpers). This does not set OS affinity or limit I/O threads. |
 | `--trace-config-sources` | Report configuration file names and source categories to stderr on successful reads. Disabled by default. |
+| `--signing-key ALIAS=CERTIFICATE.der` | Allow a standalone Java command to sign with a matching Windows or macOS key. Repeat for additional identities. CLI only. |
 | `--ipp-uri URI` | Expose an IPP/IPPS printer to `javax.print` |
 | `--listen HOST:PORT` | HTTP server bind address (default `0.0.0.0:8080` for WARs, `127.0.0.1:8080` for `--web`) |
 | `--context-path PATH` | Mount a Servlet app at a context path such as `/demo` (default `/`) |
