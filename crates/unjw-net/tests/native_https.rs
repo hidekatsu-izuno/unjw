@@ -19,7 +19,8 @@ fn https_maven() {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async{
         tokio::time::timeout(std::time::Duration::from_secs(45),async{
             let mut client=tls::connect("repo.maven.apache.org",443).await.unwrap();
-            #[cfg(windows)]
+            #[cfg(target_os="macos")]
+            assert_eq!(client.peer_chain().unwrap()[0],client.peer_certificate().unwrap());
             {
                 let (version,suite)=client.negotiated_cipher().unwrap();
                 match version {

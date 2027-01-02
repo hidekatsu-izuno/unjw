@@ -77,11 +77,25 @@ public func metadataTLS(_ handle: UnsafeMutableRawPointer, _ leaf: Int32,
         }
         return
     }
+    if leaf == 2 {
+        let version = sec_protocol_metadata_get_negotiated_tls_protocol_version(metadata).rawValue
+        let suite = sec_protocol_metadata_get_negotiated_tls_ciphersuite(metadata).rawValue
+        let words = [UInt16(version).bigEndian, UInt16(suite).bigEndian]
+        words.withUnsafeBytes { done(context, 0, $0.baseAddress, $0.count) }
+        return
+    }
     var der: Data?
     _ = sec_protocol_metadata_access_peer_certificate_chain(metadata) { certificate in
-        if der == nil {
-            let cert = sec_certificate_copy_ref(certificate).takeRetainedValue()
-            der = SecCertificateCopyData(cert) as Data
+        if leaf == 1 && der != nil { return }
+        let cert = sec_certificate_copy_ref(certificate).takeRetainedValue()
+        let bytes = SecCertificateCopyData(cert) as Data
+        if leaf == 1 {
+            der = bytes
+        } else {
+            if der == nil { der = Data() }
+            var size = UInt32(bytes.count).bigEndian
+            withUnsafeBytes(of: &size) { der?.append(contentsOf: $0) }
+            der?.append(bytes)
         }
     }
     guard let bytes = der else {

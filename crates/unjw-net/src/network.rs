@@ -102,7 +102,7 @@ pub async fn connect_http(host: &str, port: u16, prefer_h2: bool) -> io::Result<
     })
 }
 impl Client {
-    fn metadata(&self, leaf: bool) -> io::Result<Vec<u8>> {
+    fn metadata(&self, field: i32) -> io::Result<Vec<u8>> {
         extern "C" fn save(ctx: *mut c_void, code: i32, bytes: *const u8, len: usize) {
             if code != 0 || len > 1024 * 1024 || (len > 0 && bytes.is_null()) {
                 return;
@@ -122,7 +122,7 @@ impl Client {
         unsafe {
             unjw_nw_metadata(
                 self.connection.0,
-                i32::from(leaf),
+                field,
                 std::ptr::from_mut(&mut out).cast(),
                 save,
             )
@@ -130,11 +130,45 @@ impl Client {
         out.ok_or_else(|| io::Error::other("Network.framework TLS metadata unavailable"))
     }
     pub fn alpn(&self) -> io::Result<Option<Vec<u8>>> {
-        let name = self.metadata(false)?;
+        let name = self.metadata(0)?;
         Ok((!name.is_empty()).then_some(name))
     }
     pub fn peer_certificate(&self) -> io::Result<Vec<u8>> {
-        self.metadata(true)
+        self.metadata(1)
+    }
+    pub fn negotiated_cipher(&self) -> io::Result<(&'static str, u16)> {
+        let bytes = self.metadata(2)?;
+        let [major, minor, high, low] = bytes.as_slice() else {
+            return Err(io::ErrorKind::InvalidData.into());
+        };
+        let version = match (*major, *minor) {
+            (3, 3) => "TLSv1.2",
+            (3, 4) => "TLSv1.3",
+            _ => return Err(io::ErrorKind::Unsupported.into()),
+        };
+        Ok((version, u16::from_be_bytes([*high, *low])))
+    }
+    pub fn peer_chain(&self) -> io::Result<Vec<Vec<u8>>> {
+        let bytes = self.metadata(3)?;
+        let mut input = bytes.as_slice();
+        let mut chain = Vec::new();
+        while !input.is_empty() {
+            let (len, rest) = input
+                .split_first_chunk::<4>()
+                .ok_or(io::ErrorKind::InvalidData)?;
+            let (cert, tail) = rest
+                .split_at_checked(u32::from_be_bytes(*len) as usize)
+                .ok_or(io::ErrorKind::InvalidData)?;
+            if cert.is_empty() {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            chain.push(cert.to_vec());
+            input = tail;
+        }
+        if chain.is_empty() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(chain)
     }
 }
 impl AsyncRead for Client {
