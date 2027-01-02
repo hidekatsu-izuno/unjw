@@ -382,11 +382,13 @@ impl Checks {
                 ("EC", bits)
             }
             Some(PublicKey::Dsa(bits)) => ("DSA", bits),
-            Some(PublicKey::Ed25519) => ("ED25519", 256),
+            Some(PublicKey::Ed25519(_)) => ("ED25519", 256),
             Some(PublicKey::Ed448) => ("ED448", 456),
             None => return false,
         };
         let (family, digest, pss) = match cert.signature_scheme() {
+            #[cfg(target_os = "macos")]
+            Some(Signature::Ed25519) => ("ED25519", None, None),
             Some(Signature::Rsa(name)) => ("RSA", Some(name), None),
             Some(Signature::Ecdsa(name)) => ("ECDSA", Some(name), None),
             Some(Signature::Pss(hash, mask, _)) => {

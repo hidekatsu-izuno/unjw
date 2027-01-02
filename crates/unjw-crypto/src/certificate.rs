@@ -46,7 +46,7 @@ pub enum PublicKey<'a> {
     Rsa(&'a [u8], u32, bool),
     Ec(&'a [u8], u32),
     Dsa(u32),
-    Ed25519,
+    Ed25519(&'a [u8]),
     Ed448,
 }
 
@@ -130,8 +130,8 @@ impl<'a> Certificate<'a> {
                 let mut params = field(&mut alg, 0x30)?;
                 Some(PublicKey::Dsa(bits(field(&mut params, 2)?)?))
             }
-            b"\x2b\x65\x70" if key.len() == 32 => Some(PublicKey::Ed25519),
-            b"\x2b\x65\x71" if key.len() == 57 => Some(PublicKey::Ed448),
+            b"\x2b\x65\x70" if alg.is_empty() && key.len() == 32 => Some(PublicKey::Ed25519(key)),
+            b"\x2b\x65\x71" if alg.is_empty() && key.len() == 57 => Some(PublicKey::Ed448),
             _ => None,
         }
     }
@@ -171,7 +171,7 @@ impl<'a> Certificate<'a> {
             Some(
                 PublicKey::Rsa(_, 2048.., _)
                     | PublicKey::Ec(_, 256..)
-                    | PublicKey::Ed25519
+                    | PublicKey::Ed25519(_)
                     | PublicKey::Ed448
             )
         );
@@ -214,6 +214,8 @@ impl<'a> Certificate<'a> {
             return status::ALGORITHM;
         };
         match (&scheme, &key) {
+            #[cfg(target_os = "macos")]
+            (Signature::Ed25519, PublicKey::Ed25519(_)) => {}
             (Signature::Rsa(_) | Signature::Pss(..), PublicKey::Rsa(..))
             | (Signature::Ecdsa(_), PublicKey::Ec(..)) => {}
             _ => return status::KEY,
@@ -263,6 +265,8 @@ pub enum Signature {
     Rsa(&'static str),
     Pss(&'static str, &'static str, i32),
     Ecdsa(&'static str),
+    #[cfg(target_os = "macos")]
+    Ed25519,
 }
 
 impl Certificate<'_> {
@@ -293,6 +297,10 @@ fn signature_scheme(mut alg: &[u8]) -> Option<Signature> {
     if !alg.is_empty() {
         return None;
     }
+    #[cfg(target_os = "macos")]
+    if oid == b"\x2b\x65\x70" {
+        return Some(Signature::Ed25519);
+    }
     Some(Signature::Ecdsa(
         match oid.strip_prefix(b"\x2a\x86\x48\xce\x3d\x04")? {
             [1] => "SHA1",
@@ -312,6 +320,10 @@ fn verify_signature(
     key: PublicKey<'_>,
 ) -> Option<bool> {
     match key {
+        #[cfg(target_os = "macos")]
+        PublicKey::Ed25519(public) if matches!(scheme, Signature::Ed25519) => {
+            crate::curve25519::verify(public, tbs, signature)
+        }
         PublicKey::Rsa(public, _, false) => {
             let (name, salt) = match scheme {
                 Signature::Rsa(name) => (name, None),

@@ -29,7 +29,7 @@ pub(super) fn verify_block(
                 let id = curve_id(&format!("secp{n}r1")).ok_or(Error::Metadata)?;
                 (0x80 | id, n)
             }
-            PublicKey::Ed25519 => (5, 256),
+            PublicKey::Ed25519(_) => (5, 256),
             PublicKey::Ed448 => (6, 456),
             _ => return Ok(None),
         };

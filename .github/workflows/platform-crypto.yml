@@ -86,6 +86,12 @@ jobs:
           } finally {
             Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
           }
+      - name: Verify an OpenJDK Ed25519 certificate with CryptoKit
+        if: runner.os == 'macOS'
+        run: |
+          keytool -genkeypair -alias test -dname CN=unjw -keyalg Ed25519 -keystore "$RUNNER_TEMP/ed.p12" -storepass test-only
+          keytool -exportcert -alias test -keystore "$RUNNER_TEMP/ed.p12" -storepass test-only -file ed.cer
+          cargo test --locked -p unjw-crypto --test native_ed_certificate -- --ignored
       - name: Sign with a disposable Keychain identity
         if: runner.os == 'macOS'
         run: |
