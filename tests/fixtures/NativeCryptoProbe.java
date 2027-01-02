@@ -11,6 +11,17 @@ import javax.crypto.spec.*;
 
 public class NativeCryptoProbe {
     public static void main(String[] args) throws Exception {
+        String oid = "2.18446744073709551616.340282366920938463463374607431768211456";
+        java.security.PKCS12Attribute attr = new java.security.PKCS12Attribute(oid, "test");
+        if (!oid.equals(new java.security.PKCS12Attribute(attr.getEncoded()).getName())) {
+            throw new AssertionError("large PKCS12Attribute OID");
+        }
+        javax.security.auth.x500.X500Principal principal =
+            new javax.security.auth.x500.X500Principal("CN=Alice\\, Example+OU=Tests,O=Example,C=JP");
+        if (!principal.equals(new javax.security.auth.x500.X500Principal(principal.getEncoded()))) {
+            throw new AssertionError("X500Principal round trip");
+        }
+        System.out.println("X.500 and PKCS12Attribute verified");
         byte[] data = new byte[77];
         for (int i = 0; i < data.length; i++) data[i] = (byte) (13 * i);
         for (String name : new String[]{"SHA-1", "SHA-256", "SHA-384", "SHA-512"}) {

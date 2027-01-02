@@ -1,7 +1,8 @@
 //! Java algorithm metadata for a certificate's signed AlgorithmIdentifier.
 
+use num_bigint::BigUint;
+use openssl::x509::X509;
 pub(super) use unjw_crypto::algorithm;
-use openssl::{bn::BigNum, x509::X509};
 use wasmtime::{Caller, Linker, Result};
 
 use super::{GuestArray, Handle, Import, abi, bytes_array, object};
@@ -60,7 +61,7 @@ pub(super) fn oid_string(bytes: &[u8]) -> Result<String> {
     let mut oid = String::with_capacity(bytes.len().saturating_mul(2));
     for arc in bytes.split_inclusive(|byte| *byte < 128) {
         // Nine base-128 groups fit in 63 bits. Most OIDs therefore need
-        // only the output string and no per-component OpenSSL allocations.
+        // only the output string and no per-component allocations.
         if arc.len() <= 9 {
             let mut part = arc.iter().fold(0u64, |n, b| (n << 7) | u64::from(b & 127));
             if oid.is_empty() {
@@ -70,22 +71,21 @@ pub(super) fn oid_string(bytes: &[u8]) -> Result<String> {
             }
             write!(oid, ".{part}")?;
         } else {
-            let mut part = BigNum::new()?;
-            for &byte in arc {
-                part.mul_word(128)?;
-                part.add_word(u32::from(byte & 127))?;
-            }
+            let digits: Vec<_> = arc.iter().map(|b| b & 127).collect();
+            let mut part = BigUint::from_radix_be(&digits, 128)
+                .ok_or_else(|| wasmtime::format_err!("invalid OID component"))?;
             if oid.is_empty() {
-                let first = if part.num_bits() > 7 {
-                    2
+                let first = if part < BigUint::from(40u32) {
+                    0u8
+                } else if part < BigUint::from(80u32) {
+                    1
                 } else {
-                    u32::from(part.to_vec().first().copied().unwrap_or(0) / 40).min(2)
+                    2
                 };
-                oid.push(char::from(b'0' + first as u8));
-                part.sub_word(first * 40)?;
+                oid.push(char::from(b'0' + first));
+                part -= u32::from(first) * 40;
             }
-            oid.push('.');
-            oid.push_str(&part.to_dec_str()?);
+            write!(oid, ".{part}")?;
         }
     }
     Ok(oid)

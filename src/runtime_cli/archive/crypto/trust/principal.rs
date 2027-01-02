@@ -65,21 +65,23 @@ struct Attribute {
 
 impl Name {
     fn new(name: &X509NameRef) -> Result<Self> {
-        let encoded = name.to_der()?;
+        Self::decode(name.to_der()?)
+    }
+
+    fn decode(encoded: Vec<u8>) -> Result<Self> {
         let mut input = encoded.as_slice();
         let mut sequence = component(&mut input, 0x30)?;
-        let mut entries = name.entries();
         let mut rdns = Vec::new();
         while !sequence.is_empty() {
             let mut set = component(&mut sequence, 0x31)?;
             let mut attributes = Vec::new();
             while !set.is_empty() {
                 let mut entry = component(&mut set, 0x30)?;
-                component(&mut entry, 0x06)?;
+                let oid = oid_content(component(&mut entry, 0x06)?)
+                    .context("invalid X.500 attribute OID")?;
                 let value = entry;
                 let (_, body) = tlv(&mut entry).context("X.500 attribute value")?;
                 wasmtime::ensure!(entry.is_empty(), "unexpected X.500 attribute data");
-                let oid = numeric_oid(entries.next().context("X.500 attribute")?.object())?;
                 let content = value.len() - body.len();
                 attributes.push(Attribute {
                     oid,
@@ -397,8 +399,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             } else {
                 dn::read(&input)
             };
-            name.and_then(|n| Name::new(&n).ok())
-                .map(|name| ExternRef::new(&mut caller, name))
+            name.map(|name| ExternRef::new(&mut caller, name))
                 .transpose()
         },
     )?;
@@ -443,7 +444,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::X500Parse.name(),
         |mut caller: Caller<'_, T>, text: GuestArray| {
             let input = string(&mut caller, &text)?;
-            let name = dn::read(&input).and_then(|name| Name::new(&name).ok());
+            let name = dn::read(&input);
             name.map(|name| ExternRef::new(&mut caller, name))
                 .transpose()
         },

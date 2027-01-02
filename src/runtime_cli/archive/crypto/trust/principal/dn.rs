@@ -1,17 +1,18 @@
-//! Textual distinguished names converted to DER for OpenSSL.
+//! Parse textual distinguished names and retain their canonical DER encoding.
 
-use openssl::{asn1::Asn1Object, x509::X509Name};
+use openssl::x509::X509Name;
 
 use super::tlv;
 use crate::runtime_cli::archive::crypto::der::append as der;
 
-pub(super) fn read(text: &str) -> Option<X509Name> {
+pub(super) fn read(text: &str) -> Option<super::Name> {
     read_mapped(text, &super::Aliases::default())
 }
 
-pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<X509Name> {
+pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<super::Name> {
     let mut input = text.trim_start_matches([' ', '\n']);
     let mut rdns = Vec::new();
+    let mut raw_value = false;
     while !input.is_empty() {
         let mut group = Vec::new();
         loop {
@@ -29,6 +30,7 @@ pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<X509Na
             let (value, remaining) = split_value(value_start)?;
             let mut attribute = Vec::new();
             der(0x06, identifier.as_slice(), &mut attribute);
+            raw_value |= value.starts_with('#');
             read_value(&keyword, value, &mut attribute)?;
             let mut entry = Vec::new();
             der(0x30, &attribute, &mut entry);
@@ -62,10 +64,15 @@ pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<X509Na
         &rdns.into_iter().rev().flatten().collect::<Vec<_>>(),
         &mut encoded,
     );
-    X509Name::from_der(&encoded).ok()
+    // Hexadecimal attribute values contain caller-supplied ASN.1. Keep the
+    // additional string-type validation for those opaque values only.
+    if raw_value {
+        X509Name::from_der(&encoded).ok()?;
+    }
+    super::Name::decode(encoded).ok()
 }
 
-fn oid(name: &str) -> Option<Asn1Object> {
+fn oid(name: &str) -> Option<Vec<u8>> {
     let oid = match name {
         "CN" => "2.5.4.3",
         "SURNAME" => "2.5.4.4",
@@ -96,7 +103,7 @@ fn oid(name: &str) -> Option<Asn1Object> {
             numeric
         }
     };
-    Asn1Object::from_str(oid).ok()
+    super::super::pkcs12_attribute::oid_bytes(oid)
 }
 
 fn split_value(text: &str) -> Option<(&str, &str)> {
@@ -192,19 +199,23 @@ fn read_value(keyword: &str, text: &str, der_value: &mut Vec<u8>) -> Option<()> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime_cli::archive::crypto::trust::principal::{Format, Name};
+    use crate::runtime_cli::archive::crypto::trust::principal::Format;
 
     #[test]
     fn distinguished_name_preserves_escaped_values_and_multivalued_rdns() {
-        let parsed = read(r"CN=Alice\, Example+OU=Site\+One,O=Example,C=JP").unwrap();
-        let name = Name::new(&parsed).unwrap();
+        let name = read(r"CN=Alice\, Example+OU=Site\+One,O=Example,C=JP").unwrap();
         let rfc2253 = name.text(Format::Rfc2253);
         assert!(rfc2253.contains(r"CN=Alice\, Example"));
         assert!(rfc2253.contains(r"OU=Site\+One"));
         assert!(rfc2253.ends_with(",O=Example,C=JP"));
-        let reparsed = Name::new(&read(&rfc2253).unwrap()).unwrap();
+        let reparsed = read(&rfc2253).unwrap();
         assert_eq!(name.canonical(), reparsed.canonical());
         assert!(read("CN=unfinished,").is_none());
         assert!(read("missing equals sign").is_none());
+        assert!(read("1.40.2=test").is_none());
+        let opaque = read("CN=#0c03414243").unwrap();
+        assert_eq!(opaque.canonical(), read("CN=ABC").unwrap().canonical());
+        let wide = read("2.18446744073709551616.1=ABC").unwrap();
+        assert_eq!(wide.rdns[0][0].oid, "2.18446744073709551616.1");
     }
 }

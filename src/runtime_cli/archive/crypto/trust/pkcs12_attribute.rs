@@ -1,7 +1,7 @@
 //! DER encoding of java.security.PKCS12Attribute values.
 
+use num_bigint::{BigInt, BigUint};
 use unjw::wasm::archive_runtime::{self as abi, Import};
-use openssl::bn::BigNum;
 use wasmtime::{Caller, Linker, Result};
 
 use super::{
@@ -161,10 +161,10 @@ pub(super) fn oid_bytes(name: &str) -> Option<Vec<u8>> {
         return None;
     }
     let mut second = oid_part(parts.next()?)?;
-    if first < 2 && (second.num_bits() > 6 || second.to_vec().first().copied().unwrap_or(0) >= 40) {
+    if first < 2 && second >= BigUint::from(40u32) {
         return None;
     }
-    second.add_word(first * 40).ok()?;
+    second += first * 40;
     let mut bytes = Vec::new();
     append_oid_part(second, &mut bytes)?;
     for part in parts {
@@ -173,7 +173,7 @@ pub(super) fn oid_bytes(name: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn oid_part(part: &str) -> Option<BigNum> {
+fn oid_part(part: &str) -> Option<BigUint> {
     let part = part.strip_prefix('+').unwrap_or(part);
     if part.is_empty()
         || part.len() > OID_LIMIT * 3
@@ -181,22 +181,17 @@ fn oid_part(part: &str) -> Option<BigNum> {
     {
         return None;
     }
-    BigNum::from_dec_str(part).ok()
+    BigUint::parse_bytes(part.as_bytes(), 10)
 }
 
-fn append_oid_part(mut part: BigNum, bytes: &mut Vec<u8>) -> Option<()> {
-    let start = bytes.len();
-    bytes.push(part.div_word(128).ok()? as u8);
-    while part.num_bits() != 0 {
-        if bytes.len() == OID_LIMIT {
-            return None;
-        }
-        bytes.push(part.div_word(128).ok()? as u8 | 0x80);
-    }
-    if bytes.len() > OID_LIMIT {
+fn append_oid_part(part: BigUint, bytes: &mut Vec<u8>) -> Option<()> {
+    let digits = part.to_radix_be(128);
+    if bytes.len().checked_add(digits.len())? > OID_LIMIT {
         return None;
     }
-    bytes[start..].reverse();
+    let (&last, prefix) = digits.split_last()?;
+    bytes.extend(prefix.iter().map(|digit| digit | 0x80));
+    bytes.push(last);
     Some(())
 }
 
@@ -263,7 +258,7 @@ fn decode_value(
             let [value] = bytes else { return None };
             (*value != 0).to_string()
         }
-        0x02 => integer(bytes)?.to_dec_str().ok()?.to_string(),
+        0x02 => integer(bytes)?.to_string(),
         0x06 => decode_oid(bytes)?,
         0x0c => String::from_utf8_lossy(bytes).into_owned(),
         0x13 | 0x16 => bytes
@@ -304,16 +299,8 @@ pub(super) fn hex_string(bytes: &[u8]) -> String {
     text
 }
 
-fn integer(bytes: &[u8]) -> Option<BigNum> {
-    let first = *bytes.first()?;
-    if first & 0x80 == 0 {
-        return BigNum::from_slice(bytes).ok();
-    }
-    let magnitude: Vec<_> = bytes.iter().map(|&byte| !byte).collect();
-    let mut value = BigNum::from_slice(&magnitude).ok()?;
-    value.add_word(1).ok()?;
-    value.set_negative(true);
-    Some(value)
+fn integer(bytes: &[u8]) -> Option<BigInt> {
+    (!bytes.is_empty()).then(|| BigInt::from_signed_bytes_be(bytes))
 }
 
 fn time_millis(tag: u8, bytes: &[u8]) -> Option<i64> {
@@ -372,4 +359,25 @@ fn decimal(bytes: &[u8]) -> Option<i32> {
         byte.is_ascii_digit()
             .then(|| value * 10 + i32::from(byte - b'0'))
     })
+}
+
+#[cfg(test)]
+mod native_metadata_tests {
+    use super::*;
+    #[test]
+    fn wide_oid_arcs_and_signed_values() {
+        for name in [
+            "0.0",
+            "1.39.0",
+            "2.40.127.128",
+            "2.18446744073709551616.340282366920938463463374607431768211456",
+        ] {
+            let bytes = oid_bytes(name).unwrap();
+            assert_eq!(decode_oid(&bytes).as_deref(), Some(name));
+        }
+        assert!(oid_bytes("1.40").is_none());
+        assert!(integer(&[]).is_none());
+        assert_eq!(integer(&[0xff, 0x7f]).unwrap().to_string(), "-129");
+        assert_eq!(integer(&[0, 0x80]).unwrap().to_string(), "128");
+    }
 }
