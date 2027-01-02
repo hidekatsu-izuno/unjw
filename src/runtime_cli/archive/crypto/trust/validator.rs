@@ -215,6 +215,19 @@ fn verify(
         // OpenSSL checks over the exact supplied chain.
         Anchor::NameKey(_, _) => last,
     };
+    // check_ordered_path already checked the Java date, usage, issuer and
+    // signature constraints. Only accept an exact OS-verified path. Keep the
+    // detailed checks for Java-specific anchor semantics and error indices.
+    #[cfg(any(windows, target_os = "macos"))]
+    if path.last() != Some(anchor) {
+        let input = path.iter().map(|cert| cert.to_der())
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if input.iter().all(|der| unjw_crypto::usage::ordinary_path_certificate(der))
+            && super::tls::platform::exact_path(&input, &anchor.to_der()?, millis)
+        {
+            return path[0].public_key().map(Ok);
+        }
+    }
     let mut store = X509StoreBuilder::new()?;
     let mut settings = X509VerifyParam::new()?;
     let distinct_anchor = usize::from(path.last() != Some(anchor));

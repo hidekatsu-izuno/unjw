@@ -115,6 +115,30 @@ pub fn tls_peer(der: &[u8], auth: &str, client: bool) -> bool {
             .is_none_or(|flags| flags & (if client { 0x80 } else { 0x40 }) != 0)
 }
 
+/// Only route ordinary PKIX paths through the platform shortcut. Policy
+/// processing, name constraints, and unfamiliar extensions stay on the
+/// detailed validator. Duplicate extension identifiers are never eligible.
+pub fn ordinary_path_certificate(der: &[u8]) -> bool {
+    let Some(mut list) = checked_extensions(der) else {
+        return false;
+    };
+    let mut seen = 0u64;
+    while !list.is_empty() {
+        let Some(ext) = Extension::next(&mut list) else {
+            return false;
+        };
+        let [85, 29, id @ (14 | 15 | 17 | 19 | 35 | 37)] = ext.oid else {
+            return false;
+        };
+        let bit = 1u64 << *id;
+        if seen & bit != 0 {
+            return false;
+        }
+        seen |= bit;
+    }
+    true
+}
+
 /// Java X509Certificate metadata follows the extension types registered by
 /// OpenJDK's OIDMap. Path validation still enforces its own supported set.
 pub fn unsupported_critical(der: &[u8]) -> bool {
@@ -153,6 +177,20 @@ mod tests {
             fields.extend(der(0xa3, &der(48, list)));
         }
         der(48, &der(48, &fields))
+    }
+
+    #[test]
+    fn ordinary_path_excludes_policy_constraints_and_duplicates() {
+        let usage = ext(USAGE, &[3, 2, 7, 128]);
+        assert!(ordinary_path_certificate(&cert(&usage)));
+        assert!(!ordinary_path_certificate(&cert(&usage.repeat(2))));
+        for id in [30, 32, 33, 36, 54, 99] {
+            assert!(!ordinary_path_certificate(&cert(&ext(
+                &[85, 29, id],
+                &[48, 0]
+            ))));
+        }
+        assert!(!ordinary_path_certificate(&[48, 0]));
     }
 
     #[test]

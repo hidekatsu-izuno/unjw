@@ -130,6 +130,22 @@ pub fn trusted_peer(
     (path.first()? == input.first()?).then_some(path)
 }
 
+/// Verify the exact CertPath supplied by the caller. A platform-selected
+/// shorter chain or an intermediate from its cache cannot stand in for it.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn exact_path(input: &[Vec<u8>], anchor: &[u8], millis: i64) -> bool {
+    if input.is_empty() || input.iter().any(|cert| cert == anchor) {
+        return false;
+    }
+    let roots = [anchor.to_vec()];
+    let Some(chain) = os::build_path(input, &roots, Some(millis.div_euclid(1000))) else {
+        return false;
+    };
+    chain
+        .split_last()
+        .is_some_and(|(root, path)| root == anchor && path == input)
+}
+
 /// PKIX path discovery for an explicit Java CertStore. Disallow network
 /// fetching and any OS-cached intermediates absent from the Java inputs.
 #[cfg(any(windows, target_os = "macos"))]
@@ -190,6 +206,58 @@ mod tests {
             .unwrap();
         cert.sign(&key, MessageDigest::sha256()).unwrap();
         cert.build()
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn ordered_validation_requires_every_supplied_certificate() {
+        use openssl::{bn::BigNum, x509::extension::BasicConstraints};
+        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
+        let key = || PKey::from_ec_key(EcKey::generate(&group).unwrap()).unwrap();
+        let root_key = key();
+        let intermediate_key = key();
+        let leaf_key = key();
+        let issue =
+            |id: u32, issuer: Option<&X509>, subject_key: &PKey<_>, signer: &PKey<_>, ca: bool| {
+                let mut name = X509Name::builder().unwrap();
+                name.append_entry_by_text("CN", &format!("test-{id}"))
+                    .unwrap();
+                let name = name.build();
+                let mut cert = X509::builder().unwrap();
+                cert.set_version(2).unwrap();
+                cert.set_serial_number(&BigNum::from_u32(id).unwrap().to_asn1_integer().unwrap())
+                    .unwrap();
+                cert.set_subject_name(&name).unwrap();
+                cert.set_issuer_name(issuer.map_or(name.as_ref(), |cert| cert.subject_name()))
+                    .unwrap();
+                cert.set_pubkey(subject_key).unwrap();
+                cert.set_not_before(&Asn1Time::days_from_now(0).unwrap())
+                    .unwrap();
+                cert.set_not_after(&Asn1Time::days_from_now(2).unwrap())
+                    .unwrap();
+                if ca {
+                    cert.append_extension(BasicConstraints::new().critical().ca().build().unwrap())
+                        .unwrap();
+                }
+                cert.sign(signer, MessageDigest::sha256()).unwrap();
+                cert.build()
+            };
+        let root = issue(1, None, &root_key, &root_key, true);
+        let mid = issue(2, Some(&root), &intermediate_key, &root_key, true);
+        let end = issue(3, Some(&mid), &leaf_key, &intermediate_key, false);
+        let root = root.to_der().unwrap();
+        let input = [end.to_der().unwrap(), mid.to_der().unwrap()];
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        assert!(exact_path(&input, &root, now));
+        assert!(!exact_path(&input, &root, 0));
+        assert!(!exact_path(&input[..1], &root, now));
+        assert!(!exact_path(&input, &input[1], now));
+        let mut extra = input.to_vec();
+        extra.insert(1, leaf().to_der().unwrap());
+        assert!(!exact_path(&extra, &root, now));
     }
 
     #[cfg(any(windows, target_os = "macos"))]
