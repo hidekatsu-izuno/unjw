@@ -7,6 +7,8 @@ use schannel::{
 use std::io::{Read, Write};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use unjw_net::tls::Server;
+#[path = "common/anchors.rs"]
+mod anchors;
 
 #[test]
 #[ignore = "requires a disposable localhost test certificate"]

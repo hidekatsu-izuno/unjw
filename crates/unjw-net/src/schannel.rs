@@ -223,6 +223,15 @@ impl Engine {
         tls12: bool,
         tls13: bool,
     ) -> io::Result<Self> {
+        Self::windows_client_with_anchors(host, alpn, tls12, tls13, None)
+    }
+    pub fn windows_client_with_anchors(
+        host: &str,
+        alpn: &[&[u8]],
+        tls12: bool,
+        tls13: bool,
+        roots: Option<std::sync::Arc<[Vec<u8>]>>,
+    ) -> io::Result<Self> {
         validate(host, alpn)?;
         let mut versions = Vec::new();
         if tls12 {
@@ -242,7 +251,18 @@ impl Engine {
         if !alpn.is_empty() {
             builder.request_application_protocols(alpn);
         }
+        if let Some(anchors) = &roots {
+            if anchors.is_empty() {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            let mut extra = schannel::cert_store::Memory::new()?;
+            for der in anchors.iter() {
+                extra.add_encoded_certificate(der)?;
+            }
+            builder.cert_store(extra.into_store());
+        }
         let mut engine = Self {
+            platform_trust: roots.is_none(),
             state: State::Failed,
             metadata: Default::default(),
             chain: Default::default(),
@@ -257,6 +277,13 @@ impl Engine {
                 .collect::<Vec<_>>();
             if certs.is_empty() {
                 return Err(io::ErrorKind::InvalidData.into());
+            }
+            // Schannel's additional store supplements Windows roots. Require
+            // the end of the validated path to be in the Java trust store too.
+            if let Some(anchors) = &roots
+                && !certs.last().is_some_and(|root| anchors.contains(root))
+            {
+                return Err(io::ErrorKind::PermissionDenied.into());
             }
             let original = verified.get_or_init(|| certs.clone());
             if original != &certs {
@@ -344,6 +371,7 @@ impl Server {
         let mut builder = Builder::new();
         builder.request_application_protocols(&[b"h2", b"http/1.1"]);
         let mut engine = Engine {
+            platform_trust: false,
             state: State::Failed,
             metadata: Default::default(),
             chain: Default::default(),

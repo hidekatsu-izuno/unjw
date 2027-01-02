@@ -106,6 +106,15 @@ impl Engine {
         tls12: bool,
         ciphers: Option<&[&str]>,
     ) -> io::Result<Self> {
+        Self::client_with_anchors(host, alpn, tls12, ciphers, None)
+    }
+    pub fn client_with_anchors(
+        host: &str,
+        alpn: &[&[u8]],
+        tls12: bool,
+        ciphers: Option<&[&str]>,
+        roots: Option<&[Vec<u8>]>,
+    ) -> io::Result<Self> {
         if !tls12 {
             return Err(io::ErrorKind::Unsupported.into());
         }
@@ -125,6 +134,16 @@ impl Engine {
             protocols.push(std::str::from_utf8(name).map_err(|_| io::ErrorKind::InvalidInput)?);
         }
         let mut builder = ClientBuilder::new();
+        if let Some(anchors) = roots {
+            if anchors.is_empty() {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            builder.trust_anchor_certificates_only(true);
+            for der in anchors {
+                let cert = SecCertificate::from_der(der).map_err(io::Error::other)?;
+                builder.add_anchor_certificate(&cert);
+            }
+        }
         builder
             .protocol_min(SslProtocol::TLS12)
             .protocol_max(SslProtocol::TLS12);
@@ -147,6 +166,7 @@ impl Engine {
             builder.whitelist_ciphers(&suites);
         }
         let mut engine = Self {
+            platform_trust: roots.is_none(),
             client_auth: None,
             state: State::Failed,
             metadata: Default::default(),
@@ -260,6 +280,7 @@ impl Engine {
                 .map_err(io::Error::other)?;
         }
         let mut engine = Self {
+            platform_trust: false,
             client_auth: anchors.map(|anchors| ClientAuth {
                 anchors,
                 verified: None,

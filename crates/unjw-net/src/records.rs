@@ -41,6 +41,7 @@ pub(crate) enum State {
     Failed,
 }
 pub struct Engine {
+    pub(crate) platform_trust: bool,
     #[cfg(target_os = "macos")]
     pub(crate) client_auth: Option<crate::secure_transport::ClientAuth>,
     pub(crate) metadata: crate::handshake_metadata::Metadata,
@@ -49,6 +50,9 @@ pub struct Engine {
     pub(crate) chain: std::sync::Arc<std::sync::OnceLock<Vec<Vec<u8>>>>,
 }
 impl Engine {
+    pub fn platform_trust(&self) -> bool {
+        self.platform_trust
+    }
     pub(crate) fn transition(
         &mut self,
         result: Result<RecordStream<Records>, HandshakeError<Records>>,
