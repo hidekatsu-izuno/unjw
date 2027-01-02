@@ -4,7 +4,7 @@ use super::jca;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Security::Cryptography::*;
 
-struct Algorithm(BCRYPT_ALG_HANDLE);
+pub(super) struct Algorithm(pub(super) BCRYPT_ALG_HANDLE);
 impl Drop for Algorithm {
     fn drop(&mut self) {
         // SAFETY: exclusively owned real provider handle, never a pseudo-handle.
@@ -32,7 +32,7 @@ impl Hash {
     }
 }
 impl Algorithm {
-    fn open(name: &str, flags: u32) -> Option<Self> {
+    pub(super) fn open(name: &str, flags: u32) -> Option<Self> {
         let mut handle = null_mut();
         let wide: Vec<_> = name.encode_utf16().chain([0]).collect();
         // SAFETY: name is a terminated string and output lives through this call.

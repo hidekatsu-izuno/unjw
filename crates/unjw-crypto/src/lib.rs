@@ -3,6 +3,7 @@
 pub mod aes;
 pub mod der;
 pub mod entropy;
+pub mod pbkdf2;
 use der::next_element;
 use unjw_host_abi::crypto as jca;
 

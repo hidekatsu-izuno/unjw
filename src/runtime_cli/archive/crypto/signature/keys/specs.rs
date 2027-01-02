@@ -5,6 +5,11 @@ use openssl::dh::Dh;
 
 use crate::runtime_cli::archive::http::units;
 
+fn pbkdf_prf(kind: i32) -> Option<unjw_crypto::pbkdf2::Prf> {
+    let name = DIGESTS.get(kind as usize)?.strip_prefix("PBKDF2WithHmac")?;
+    unjw_crypto::pbkdf2::Prf::open(name)
+}
+
 const DIGESTS: &[&str] = &[
     "PBKDF2WithHmacSHA1",
     "PBKDF2WithHmacSHA224",
@@ -180,6 +185,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             };
             Ok(
                 match lookup(DIGESTS, name, release)
+                    .filter(|&i| pbkdf_prf(i).is_some())
                     .or_else(|| lookup(PASSWORDS, name, release).map(|i| jca::PBE_FACTORY + i))
                 {
                     Some(i) => (sig::OK, i),
@@ -254,12 +260,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          iterations: i32,
          bits: i32,
          template: GuestArray| {
-            let Some(digest) = DIGESTS
-                .get(kind as usize)
-                .and_then(|n| n.strip_prefix("PBKDF2WithHmac"))
-                .and_then(hash_name)
-                .and_then(MessageDigest::from_name)
-            else {
+            let Some(prf) = pbkdf_prf(kind) else {
                 return Ok(None);
             };
             if iterations <= 0 || bits <= 0 {
@@ -269,14 +270,9 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let len = salt.len(&caller)? as i32;
             let salt = read_bytes(&mut caller, &salt, 0, len)?;
             let mut derived = Zeroizing::new(vec![0u8; (bits / 8) as usize]);
-            if openssl::pkcs5::pbkdf2_hmac(
-                password.as_bytes(),
-                &salt,
-                iterations as usize,
-                digest,
-                &mut derived,
-            )
-            .is_err()
+            if prf
+                .derive(password.as_bytes(), &salt, iterations as u32, &mut derived)
+                .is_none()
             {
                 return Ok(None);
             }

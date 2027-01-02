@@ -5,11 +5,8 @@ use super::http::{GuestArray, char_array, string, units};
 use crate::runtime_cli::http_io::bytes_array;
 use unjw::wasm::archive_runtime::{self as abi, Import};
 pub(super) use keytab::KeyTabConfig;
-use openssl::{
-    hash::MessageDigest,
-    pkcs5,
-    symm::{Cipher, Crypter, Mode},
-};
+#[cfg(not(any(windows, target_os = "macos")))]
+use openssl::symm::{Cipher, Crypter, Mode};
 use wasmtime::{Caller, Linker, Result};
 use zeroize::Zeroizing;
 
@@ -99,38 +96,47 @@ fn derive(user: &str, password: &str, etype: i32) -> Option<Zeroizing<Vec<u8>>> 
     if etype == 0 {
         return Some(Zeroizing::new(vec![]));
     }
-    let cipher = match etype {
-        17 => Cipher::aes_128_ecb(),
-        18 => Cipher::aes_256_ecb(),
+    let key_len = match etype {
+        17 => 16,
+        18 => 32,
         _ => return None,
     };
     let (realm, name) = principal(user, 1)?;
     let salt = format!("{realm}{}", name.replace('/', ""));
-    let mut key = Zeroizing::new(vec![0; cipher.key_len()]);
-    pkcs5::pbkdf2_hmac(
-        password.as_bytes(),
-        salt.as_bytes(),
-        4096,
-        MessageDigest::sha1(),
-        &mut key,
-    )
-    .ok()?;
+    let mut key = Zeroizing::new(vec![0; key_len]);
+    unjw_crypto::pbkdf2::Prf::open("SHA1")?
+        .derive(password.as_bytes(), salt.as_bytes(), 4096, &mut key)?;
     let mut block = Zeroizing::new([
         0x6b, 0x65, 0x72, 0x62, 0x65, 0x72, 0x6f, 0x73, 0x7b, 0x9b, 0x5b, 0x2b, 0x93, 0x13, 0x2b,
         0x93,
     ]); // n-fold("kerberos",128)
-    let mut aes = Crypter::new(cipher, Mode::Encrypt, &key, None).ok()?;
-    aes.pad(false);
-    let mut buf = Zeroizing::new([0u8; 32]);
-    for chunk in key.chunks_mut(16) {
-        let n = aes.update(&block[..], &mut buf[..]).ok()?;
-        if n != 16 {
-            return None;
+    let mut result = Zeroizing::new(vec![0; key_len]);
+    #[cfg(any(windows, target_os = "macos"))]
+    let mut aes = unjw_crypto::aes::Blocks::new(None, true, false);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let mut aes = {
+        let cipher = if key_len == 16 { Cipher::aes_128_ecb() } else { Cipher::aes_256_ecb() };
+        let mut ctx = Crypter::new(cipher, Mode::Encrypt, &key, None).ok()?;
+        ctx.pad(false);
+        ctx
+    };
+    for chunk in result.chunks_mut(16) {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            let next = aes.transfer(&key, &block[..], true, 16, false).ok()?;
+            block.copy_from_slice(&next);
         }
-        block.copy_from_slice(&buf[..16]);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let mut buf = Zeroizing::new([0u8; 32]);
+            if aes.update(&block[..], &mut buf[..]).ok()? != 16 {
+                return None;
+            }
+            block.copy_from_slice(&buf[..16]);
+        }
         chunk.copy_from_slice(&block[..]);
     }
-    Some(key)
+    Some(result)
 }
 pub(super) fn link<T: 'static>(
     linker: &mut Linker<T>,
