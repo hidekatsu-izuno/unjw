@@ -1,9 +1,9 @@
 //! Read CRL and revoked-entry metadata from the same OpenSSL objects used by PKIX.
-use super::cert_path::{element, next_element};
+use super::cert_path::next_element;
 use super::*;
 use crate::runtime_cli::archive::crypto::read_bytes;
 use crate::runtime_cli::archive::http::char_array;
-use openssl::{asn1::Asn1Time, bn::BigNum, x509::X509Revoked};
+use openssl::{asn1::Asn1Time, x509::X509Revoked};
 use wasmtime::format_err;
 
 fn body(der: &[u8]) -> Option<&[u8]> {
@@ -26,7 +26,7 @@ fn extension<'a>(der: &'a [u8], entry: bool, oid: &str) -> Option<&'a [u8]> {
     Some(unjw_crypto::der::Extension::find(extensions(der, entry)?, &id)?.encoded)
 }
 
-fn number(mut data: &[u8]) -> Option<BigNum> {
+fn number(mut data: &[u8]) -> Option<num_bigint::BigInt> {
     let (4, mut contents) = next_element(&mut data)? else {
         return None;
     };
@@ -36,7 +36,7 @@ fn number(mut data: &[u8]) -> Option<BigNum> {
     if !data.is_empty() || !contents.is_empty() || bytes.first()? & 128 != 0 {
         return None;
     }
-    BigNum::from_slice(bytes).ok()
+    Some(num_bigint::BigInt::from_signed_bytes_be(bytes))
 }
 
 pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
@@ -93,15 +93,11 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
             } else {
                 object::<Arc<X509Crl>, _>(&caller, &h)?.to_der()?
             };
-            let mut seq = body(&der).ok_or_else(|| format_err!("invalid CRL"))?;
             let data = match mode {
-                0 => &seq[..element(seq).ok_or_else(|| format_err!("invalid TBS"))?.2],
-                1 => {
-                    next_element(&mut seq);
-                    next_element(&mut seq);
-                    next_element(&mut seq)
-                        .and_then(|(_, v)| v.get(1..))
-                        .ok_or_else(|| format_err!("invalid signature"))?
+                0 | 1 => {
+                    let (tbs, signature) = unjw_crypto::der::signed_fields(&der)
+                        .ok_or_else(|| format_err!("invalid CRL envelope"))?;
+                    if mode == 0 { tbs } else { signature }
                 }
                 2 => {
                     let (_, params) = cert_algorithm::algorithm(&der)
@@ -165,12 +161,7 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
             let len = bytes.len(&caller)? as i32;
             let der = read_bytes(&mut caller, &bytes, 0, len)?;
             number(&der)
-                .map(|v| {
-                    ExternRef::new(
-                        &mut caller,
-                        crate::runtime_cli::archive::crypto::java_integer(&v),
-                    )
-                })
+                .map(|value| ExternRef::new(&mut caller, value))
                 .transpose()
         },
     )?;

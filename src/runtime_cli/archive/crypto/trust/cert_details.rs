@@ -16,8 +16,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificateVersion.name(),
         |caller: Caller<'_, T>, certificate: Handle| {
             #[cfg(any(windows, target_os = "macos"))]
-            if let Some(version) =
-                super::certificate_fields(&caller, &certificate)?.and_then(|cert| cert.java_version())
+            if let Some(version) = super::certificate_fields(&caller, &certificate)?
+                .and_then(|cert| cert.java_version())
             {
                 return Ok(version);
             }
@@ -50,23 +50,13 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificateBinary.name(),
         |mut caller: Caller<'_, T>, certificate: Handle, tbs: i32, template: GuestArray| {
             let encoded = super::encoded_certificate(&caller, &certificate)?;
-            let (_, start, end) = super::cert_path::element(&encoded)
+            let (body, signature) = unjw_crypto::der::signed_fields(&encoded)
                 .ok_or_else(|| wasmtime::format_err!("invalid certificate DER"))?;
-            let body = &encoded[start..end];
-            let (_, _, end) = super::cert_path::element(body)
-                .ok_or_else(|| wasmtime::format_err!("invalid certificate TBS data"))?;
-            if tbs == 0 {
-                let mut rest = &body[end..];
-                let Some((0x30, _)) = unjw_crypto::der::next_element(&mut rest) else {
-                    return Err(wasmtime::format_err!("invalid certificate algorithm"));
-                };
-                let Some((3, [_, signature @ ..])) = unjw_crypto::der::next_element(&mut rest)
-                else {
-                    return Err(wasmtime::format_err!("invalid certificate signature"));
-                };
-                return bytes_array(&mut caller, &template, signature);
-            }
-            bytes_array(&mut caller, &template, &body[..end])
+            bytes_array(
+                &mut caller,
+                &template,
+                if tbs == 0 { signature } else { body },
+            )
         },
     )?;
     usage::link(linker)?;

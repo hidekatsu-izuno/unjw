@@ -87,6 +87,34 @@ fn der_length_boundaries() {
     }
 }
 
+/// The certificate and CRL accessors share this signed envelope. Keep
+/// the TBS tag and length, but omit the signature BIT STRING padding count.
+pub fn signed_fields(mut der: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut body = canonical_field(&mut der, 0x30)?;
+    let original = body;
+    canonical_field(&mut body, 0x30)?;
+    let tbs = &original[..original.len() - body.len()];
+    canonical_field(&mut body, 0x30)?;
+    let (&unused, signature) = canonical_field(&mut body, 3)?.split_first()?;
+    if unused > 7 || !body.is_empty() || !der.is_empty() {
+        return None;
+    }
+    Some((tbs, signature))
+}
+
+#[test]
+fn signed_fields_borrow_the_exact_tbs() {
+    let tbs = der(0x30, &[42; 130]);
+    let algorithm = der(0x30, &[6, 1, 42]);
+    let signed = |bits: &[u8]| der(0x30, &[&tbs[..], &algorithm, &der(3, bits)].concat());
+    let valid = signed(&[0, 1, 2]);
+    assert_eq!(signed_fields(&valid), Some((&tbs[..], &[1, 2][..])));
+    assert!(signed_fields(&signed(&[])).is_none());
+    assert!(signed_fields(&signed(&[8, 0])).is_none());
+    assert!(signed_fields(&valid[..valid.len() - 1]).is_none());
+    assert!(signed_fields(&[valid, vec![0]].concat()).is_none());
+}
+
 /// Borrow an X.509 extension and retain the outer OCTET STRING for Java's
 /// getExtensionValue. Certificates, CRLs and revoked entries share this shape.
 pub struct Extension<'a> {
