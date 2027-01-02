@@ -21,6 +21,19 @@ public class NativeCryptoProbe {
         if (!principal.equals(new javax.security.auth.x500.X500Principal(principal.getEncoded()))) {
             throw new AssertionError("X500Principal round trip");
         }
+        for (byte[] encoded : new byte[][] {
+                {}, {48, 0, 0}, {49, 0}, {48,11,49,9,48,7,6,3,85,4,3,5,0},
+                {48,12,49,10,48,8,6,3,85,4,3,30,1,-1}}) {
+            javax.security.auth.x500.X500Principal value = new javax.security.auth.x500.X500Principal(encoded);
+            System.out.println(value.getName().hashCode() + Arrays.toString(value.getEncoded()));
+        }
+        try {
+            new javax.security.auth.x500.X500Principal(new byte[]{
+                    48,15,49,13,48,11,6,3,85,4,3,30,4,-40,61,-34,0});
+            throw new AssertionError("supplementary BMPString");
+        } catch (IllegalArgumentException expected) {
+            // Supplementary code points are outside the BMPString repertoire.
+        }
         System.out.println("X.500 and PKCS12Attribute verified");
         if (args.length == 1 && ("Windows".equals(args[0]) || "macOS".equals(args[0]))) {
             for (String unavailable : new String[]{"SHA256withDSA", "Ed448"}) {

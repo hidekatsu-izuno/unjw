@@ -1,7 +1,5 @@
 //! Parse textual distinguished names and retain their canonical DER encoding.
 
-use openssl::x509::X509Name;
-
 use super::tlv;
 use crate::runtime_cli::archive::crypto::der::append as der;
 
@@ -12,7 +10,6 @@ pub(super) fn read(text: &str) -> Option<super::Name> {
 pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<super::Name> {
     let mut input = text.trim_start_matches([' ', '\n']);
     let mut rdns = Vec::new();
-    let mut raw_value = false;
     while !input.is_empty() {
         let mut group = Vec::new();
         loop {
@@ -30,7 +27,6 @@ pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<super:
             let (value, remaining) = split_value(value_start)?;
             let mut attribute = Vec::new();
             der(0x06, identifier.as_slice(), &mut attribute);
-            raw_value |= value.starts_with('#');
             read_value(&keyword, value, &mut attribute)?;
             let mut entry = Vec::new();
             der(0x30, &attribute, &mut entry);
@@ -64,11 +60,6 @@ pub(super) fn read_mapped(text: &str, aliases: &super::Aliases) -> Option<super:
         &rdns.into_iter().rev().flatten().collect::<Vec<_>>(),
         &mut encoded,
     );
-    // Hexadecimal attribute values contain caller-supplied ASN.1. Keep the
-    // additional string-type validation for those opaque values only.
-    if raw_value {
-        X509Name::from_der(&encoded).ok()?;
-    }
     super::Name::decode(encoded).ok()
 }
 

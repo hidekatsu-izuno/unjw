@@ -42,13 +42,11 @@ pub(in crate::runtime_cli::archive::crypto) fn from_der<T>(
     caller: &mut Caller<'_, T>,
     encoded: &[u8],
 ) -> Result<Handle> {
-    let name = X509Name::from_der(encoded)?;
-    ExternRef::new(caller, Name::new(&name)?)
+    ExternRef::new(caller, Name::decode(encoded.to_vec())?)
 }
 
 pub(super) fn rfc2253_der(encoded: &[u8]) -> Result<String> {
-    let name = X509Name::from_der(encoded)?;
-    Ok(Name::new(&name)?.text(Format::Rfc2253))
+    Ok(Name::decode(encoded.to_vec())?.text(Format::Rfc2253))
 }
 
 pub(super) fn from_handle<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<X509Name>> {
@@ -68,9 +66,23 @@ impl Name {
         Self::decode(name.to_der()?)
     }
 
+    // Only the Java byte-array constructor accepts a bare sequence of RDNs
+    // or ignores bytes following the first complete name.
+    fn from_java(mut encoded: Vec<u8>) -> Result<Self> {
+        if matches!(encoded.first(), None | Some(0x31)) {
+            encoded = unjw_crypto::der::der(0x30, &encoded);
+        } else {
+            let mut rest = encoded.as_slice();
+            component(&mut rest, 0x30)?;
+            encoded.truncate(encoded.len() - rest.len());
+        }
+        Self::decode(encoded)
+    }
+
     fn decode(encoded: Vec<u8>) -> Result<Self> {
         let mut input = encoded.as_slice();
         let mut sequence = component(&mut input, 0x30)?;
+        wasmtime::ensure!(input.is_empty(), "trailing X.500 name data");
         let mut rdns = Vec::new();
         while !sequence.is_empty() {
             let mut set = component(&mut sequence, 0x31)?;
@@ -80,7 +92,14 @@ impl Name {
                 let oid = oid_content(component(&mut entry, 0x06)?)
                     .context("invalid X.500 attribute OID")?;
                 let value = entry;
-                let (_, body) = tlv(&mut entry).context("X.500 attribute value")?;
+                let (tag, body) = tlv(&mut entry).context("X.500 attribute value")?;
+                if tag == 0x1e {
+                    // OpenJDK rejects supplementary characters in BMPString.
+                    let supplementary = body.windows(4).step_by(2).any(|pair| {
+                        (0xd8..=0xdb).contains(&pair[0]) && (0xdc..=0xdf).contains(&pair[2])
+                    });
+                    wasmtime::ensure!(!supplementary, "supplementary character in BMPString");
+                }
                 wasmtime::ensure!(entry.is_empty(), "unexpected X.500 attribute data");
                 let content = value.len() - body.len();
                 attributes.push(Attribute {
@@ -177,12 +196,15 @@ impl Attribute {
             match tag {
                 0x0c => Some(String::from_utf8_lossy(data).into_owned()),
                 0x13 | 0x14 | 0x16 | 0x1b => Some(data.iter().copied().map(char::from).collect()),
-                0x1e => Some(String::from_utf16_lossy(
-                    &data
-                        .chunks_exact(2)
-                        .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
-                        .collect::<Vec<_>>(),
-                )),
+                0x1e => Some(
+                    data.chunks(2)
+                        .map(|pair| match pair {
+                            [a, b] => char::from_u32(u16::from_be_bytes([*a, *b]).into())
+                                .unwrap_or(char::REPLACEMENT_CHARACTER),
+                            _ => char::REPLACEMENT_CHARACTER,
+                        })
+                        .collect(),
+                ),
                 _ => None,
             }
         };
@@ -269,28 +291,10 @@ fn component<'a>(input: &mut &'a [u8], tag: u8) -> Result<&'a [u8]> {
 }
 
 fn tlv<'a>(input: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
-    let (&tag, mut bytes) = input.split_first()?;
-    if tag & 0x1f == 0x1f {
-        let end = bytes.iter().position(|byte| byte & 0x80 == 0)?;
-        bytes = bytes.get(end + 1..)?;
+    if input.first()? & 0x1f == 0x1f {
+        return None;
     }
-    let (&first, mut bytes) = bytes.split_first()?;
-    let length = if first < 0x80 {
-        usize::from(first)
-    } else {
-        let count = usize::from(first & 0x7f);
-        if count == 0 {
-            return None;
-        }
-        let (length, remaining) = bytes.split_at_checked(count)?;
-        bytes = remaining;
-        length.iter().try_fold(0usize, |length, byte| {
-            length.checked_mul(256)?.checked_add(usize::from(*byte))
-        })?
-    };
-    let (data, rest) = bytes.split_at_checked(length)?;
-    *input = rest;
-    Some((tag, data))
+    unjw_crypto::der::next_element(input)
 }
 
 pub(super) fn oid_content(value: &[u8]) -> Option<String> {
@@ -360,9 +364,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let bytes = GuestBytes::new(&caller, &array, 0, length as i32)?;
             let mut der = vec![0; length as usize];
             bytes.copy_to(&mut caller, 0, &mut der)?;
-            let name = X509Name::from_der(&der)
-                .ok()
-                .and_then(|name| Name::new(&name).ok());
+            let name = Name::from_java(der).ok();
             name.map(|name| ExternRef::new(&mut caller, name))
                 .transpose()
         },
