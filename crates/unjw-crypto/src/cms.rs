@@ -15,20 +15,8 @@ pub fn verify(block: &[u8], data: &[u8], signers: &[Vec<u8>]) -> bool {
 
 // Distinguish signedData eContent from a detached .SF. Only accept id-data,
 // and never substitute embedded bytes for a different archive member.
-fn content(mut input: &[u8], data: &[u8]) -> Option<bool> {
-    use crate::read_element as field;
-    let mut info = field(&mut input, 0x30)?;
-    if !input.is_empty() || field(&mut info, 6)? != b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02" {
-        return None;
-    }
-    let mut explicit = field(&mut info, 0xa0)?;
-    let mut signed = field(&mut explicit, 0x30)?;
-    if !info.is_empty() || !explicit.is_empty() {
-        return None;
-    }
-    field(&mut signed, 2)?;
-    field(&mut signed, 0x31)?;
-    let mut content = field(&mut signed, 0x30)?;
+fn content(input: &[u8], data: &[u8]) -> Option<bool> {
+    let mut content = crate::signed_data::SignedData::parse(input)?.encapsulated;
     if field(&mut content, 6)? != b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x01" {
         return None;
     }
@@ -184,20 +172,10 @@ fn timestamp<'a>(signature: &'a [u8], mut attributes: &'a [u8]) -> Option<(&'a [
 
 impl<'a> Metadata<'a> {
     /// Only extract public metadata here. Call verify before using the result.
-    pub fn parse(mut block: &'a [u8]) -> Option<Self> {
-        let mut outer = field(&mut block, 0x30)?;
-        if !block.is_empty() || field(&mut outer, 6)? != b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02" {
-            return None;
-        }
-        let mut value = field(&mut outer, 0xa0)?;
-        let mut signed = field(&mut value, 0x30)?;
-        if !value.is_empty() || !outer.is_empty() {
-            return None;
-        }
-        field(&mut signed, 2)?;
-        field(&mut signed, 0x31)?;
-        let encapsulated = field(&mut signed, 0x30)?;
-        let mut set = field(&mut signed, 0xa0)?;
+    pub fn parse(block: &'a [u8]) -> Option<Self> {
+        let signed = crate::signed_data::SignedData::parse(block)?;
+        let encapsulated = signed.encapsulated;
+        let mut set = signed.certificates?;
         let mut certs = Vec::new();
         let mut index = std::collections::BTreeMap::new();
         while !set.is_empty() {
@@ -210,11 +188,8 @@ impl<'a> Metadata<'a> {
             }
             certs.push(cert);
         }
-        if signed.first() == Some(&0xa1) {
-            field(&mut signed, 0xa1)?;
-        }
-        let mut infos = field(&mut signed, 0x31)?;
-        if !signed.is_empty() || infos.is_empty() {
+        let mut infos = signed.signers;
+        if infos.is_empty() {
             return None;
         }
         let mut signers = Vec::new();

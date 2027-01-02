@@ -7,6 +7,7 @@ pub mod cipher;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod cms;
 pub mod der;
+pub mod signed_data;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod ec;
 pub mod entropy;

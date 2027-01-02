@@ -16,6 +16,14 @@ public class NativeSigningProbe {
         if (args.length == 0 || store.size() != 1 || store.getKey("other", null) != null)
             throw new AssertionError("unexpected key visibility");
         store.getCertificate("test").verify(store.getCertificate("test").getPublicKey());
+        java.security.cert.CertificateFactory factory = java.security.cert.CertificateFactory.getInstance("X.509");
+        java.security.cert.CertPath path = factory.generateCertPath(
+                java.util.Collections.singletonList(store.getCertificate("test")));
+        byte[] pkcs7 = path.getEncoded("PKCS7");
+        if (!factory.generateCertPath(new java.io.ByteArrayInputStream(pkcs7), "PKCS7").equals(path)
+                || !factory.generateCRLs(new java.io.ByteArrayInputStream(pkcs7)).isEmpty()) {
+            throw new AssertionError("PKCS7 certificate path");
+        }
         PrivateKey key = (PrivateKey) store.getKey("test", null);
         boolean ec = "EC".equals(args[0]);
         if (!(ec ? "EC" : "RSA").equals(key.getAlgorithm()) || key.getEncoded() != null || key.getFormat() != null)

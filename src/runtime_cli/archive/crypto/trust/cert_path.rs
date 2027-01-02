@@ -9,7 +9,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use openssl::{pkcs7::Pkcs7, x509::X509};
+use openssl::x509::X509;
+#[cfg(not(any(windows, target_os = "macos")))]
+use openssl::pkcs7::Pkcs7;
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef};
 
 pub(super) use super::super::der::{der, element, next_element};
@@ -108,6 +110,24 @@ fn encode_pkcs7(certs: Vec<Vec<u8>>) -> Vec<u8> {
     der(0x30, &content)
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<X509>> {
+    use unjw_crypto::signed_data::SignedData;
+    let decoded;
+    let der = if bytes.first() == Some(&0x30) {
+        bytes
+    } else {
+        let text = std::str::from_utf8(bytes).ok()?.trim();
+        let body = text.strip_prefix("-----BEGIN PKCS7-----")?
+            .strip_suffix("-----END PKCS7-----")?;
+        decoded = unjw_crypto::base64::decode_block(&body.split_ascii_whitespace().collect::<String>()).ok()?;
+        decoded.as_slice()
+    };
+    let signed = SignedData::parse(der)?;
+    SignedData::entries(signed.certificates.unwrap_or_default(), |item| X509::from_der(item).ok())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn parse_pkcs7(bytes: &[u8]) -> Option<Vec<X509>> {
     let signed = Pkcs7::from_der(bytes)
         .or_else(|_| Pkcs7::from_pem(bytes))

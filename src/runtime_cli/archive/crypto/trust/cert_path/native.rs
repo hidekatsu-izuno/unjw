@@ -1,10 +1,9 @@
 //! OpenSSL decoding for certificates and revocation lists in framed streams.
 
 use crate::runtime_cli::MutexExt;
-use openssl::{
-    pkcs7::Pkcs7,
-    x509::{X509, X509Crl},
-};
+#[cfg(not(any(windows, target_os = "macos")))]
+use openssl::pkcs7::Pkcs7;
+use openssl::x509::{X509, X509Crl};
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef};
 
 use super::{
@@ -64,6 +63,16 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     Ok(())
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn parse_crls(bytes: &[u8]) -> Option<Vec<Arc<X509Crl>>> {
+    use unjw_crypto::signed_data::SignedData;
+    let signed = SignedData::parse(bytes)?;
+    SignedData::entries(signed.crls.unwrap_or_default(), |item| {
+        X509Crl::from_der(item).ok().map(Arc::new)
+    })
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn parse_crls(bytes: &[u8]) -> Option<Vec<Arc<X509Crl>>> {
     let signed = Pkcs7::from_der(bytes).ok()?;
     signed.signed()?;
@@ -92,6 +101,7 @@ fn parse_crls(bytes: &[u8]) -> Option<Vec<Arc<X509Crl>>> {
     Some(crls)
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn der_field<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
     let (actual, value) = next_element(bytes)?;
     (actual == tag).then_some(value)
