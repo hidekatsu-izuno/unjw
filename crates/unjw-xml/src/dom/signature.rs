@@ -6,11 +6,8 @@ mod keys;
 
 use canonical::Canonical;
 use keys::KeyInfo;
-use openssl::{
-    base64,
-    hash::{MessageDigest, hash},
-    memcmp,
-};
+use unjw::wasm::archive_runtime::crypto as jca;
+use unjw_crypto::{Digest, base64, equal_bytes};
 use unjw::wasm::archive_runtime::xml_signature as ds;
 
 use super::*;
@@ -89,12 +86,23 @@ fn supported(kind: i32, algorithm: &str) -> bool {
     }
 }
 
-fn digest(uri: &str) -> Option<MessageDigest> {
+fn digest(uri: &str) -> Option<Digest> {
     let name = xml_hash_name(uri)?;
     if name == "SHA1" {
         return None;
     }
-    MessageDigest::from_name(name)
+    Digest::open(jca::XML_DIGEST, uri, xml_hash_name).map(|(_, state)| state)
+}
+
+fn reference_hash(uri: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut state = digest(uri)?;
+    if state.update(bytes) != jca::OK {
+        return None;
+    }
+    match state.finish() {
+        (jca::OK, hash) => hash,
+        _ => None,
+    }
 }
 
 fn dereference(
@@ -181,7 +189,7 @@ fn reference_digest(
     }
     let canonical = canonical.unwrap_or_else(Canonical::inclusive);
     let data = canonical.write(tree, target, skip, comments)?;
-    let bytes = hash(digest(&reference.digest)?, &data).ok()?.to_vec();
+    let bytes = reference_hash(&reference.digest, &data)?;
     let input = cache.then(|| {
         // Dereferenced data precedes transforms. Keep the selected nodes
         // alive, including attributes, separately from the digest octets.
@@ -314,7 +322,7 @@ impl Signature {
                     self.info.references.iter().zip(digest_values).enumerate()
                 {
                     let (bytes, input) = if let Some(data) = inputs.applied.get(&index) {
-                        let bytes = hash(digest(&reference.digest)?, data).ok()?.to_vec();
+                        let bytes = reference_hash(&reference.digest, data)?;
                         let input = cache.then(|| CachedInput {
                             bytes: data.clone(),
                             document: None,
@@ -406,7 +414,7 @@ impl Signature {
 }
 
 fn compare(expected: &[u8], data: &[u8]) -> bool {
-    expected.len() == data.len() && memcmp::eq(expected, data)
+    expected.len() == data.len() && equal_bytes(expected, data)
 }
 
 fn is_dsig(tree: &Tree, id: Id, local: &str) -> bool {
@@ -550,6 +558,14 @@ mod tests {
     use openssl::{pkey::PKey, rsa::Rsa};
 
     use super::*;
+
+    #[test]
+    fn reference_uses_native_digest_and_rejects_sha1() {
+        let uri = "http://www.w3.org/2001/04/xmlenc#sha256";
+        let bytes = reference_hash(uri, b"abc").unwrap();
+        assert_eq!(base64::encode_block(&bytes), "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
+        assert!(reference_hash("http://www.w3.org/2000/09/xmldsig#sha1", b"abc").is_none());
+    }
 
     fn signature(uri: &str) -> Signature {
         let reference = Arc::new(Reference {

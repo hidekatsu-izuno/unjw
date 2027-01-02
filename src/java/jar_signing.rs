@@ -3,9 +3,9 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use crate::wasm::archive_runtime::jar_manifest::{Parser, Record};
+use crate::wasm::archive_runtime::crypto as jca;
+use unjw_crypto::{Digest as Hasher, base64::decode_block};
 use openssl::{
-    base64::decode_block,
-    hash::{Hasher, MessageDigest},
     pkcs7::{Pkcs7, Pkcs7Flags},
     stack::Stack,
     x509::{X509, store::X509StoreBuilder},
@@ -74,7 +74,7 @@ fn digest_bit(nid: openssl::nid::Nid) -> u8 {
 
 fn mask(digests: &[Digest]) -> u8 {
     digests.iter().fold(0, |bits, digest| {
-        bits | digest_bit(digest.algorithm.type_())
+        bits | digest.bit
     })
 }
 
@@ -161,7 +161,8 @@ struct Manifest {
 
 #[derive(Clone)]
 struct Digest {
-    algorithm: MessageDigest,
+    algorithm: &'static str,
+    bit: u8,
     bytes: Vec<u8>,
 }
 
@@ -199,15 +200,15 @@ struct SignatureFiles<'a> {
 impl Reader {
     pub fn update(&mut self, bytes: &[u8]) -> Result<(), Error> {
         for (hasher, _) in &mut self.digests {
-            hasher.update(bytes).map_err(|_| Error::EntryDigest)?;
+            if hasher.update(bytes) != jca::OK { return Err(Error::EntryDigest); }
         }
         Ok(())
     }
 
     pub fn finish(&mut self) -> Result<(), Error> {
         for (hasher, expected) in &mut self.digests {
-            let actual = hasher.finish().map_err(|_| Error::EntryDigest)?;
-            if actual.as_ref() != expected {
+            let (jca::OK, Some(actual)) = hasher.finish() else { return Err(Error::EntryDigest) };
+            if !unjw_crypto::equal_bytes(&actual, expected) {
                 return Err(Error::EntryDigest);
             }
         }
@@ -251,22 +252,22 @@ fn digests_for(attributes: &Attributes, suffix: &str, release: u16) -> Result<Di
             continue;
         };
         digests.present = true;
-        let algorithm = match name {
-            "sha-224" | "sha224" => MessageDigest::sha224(),
-            "sha-256" | "sha256" => MessageDigest::sha256(),
-            "sha-384" | "sha384" => MessageDigest::sha384(),
-            "sha-512" | "sha512" => MessageDigest::sha512(),
-            "sha3-224" if release >= 9 => MessageDigest::sha3_224(),
-            "sha3-256" if release >= 9 => MessageDigest::sha3_256(),
-            "sha3-384" if release >= 9 => MessageDigest::sha3_384(),
-            "sha3-512" if release >= 9 => MessageDigest::sha3_512(),
+        let (algorithm, bit, length) = match name {
+            "sha-224" | "sha224" => ("SHA224", 1, 28),
+            "sha-256" | "sha256" => ("SHA256", 2, 32),
+            "sha-384" | "sha384" => ("SHA384", 4, 48),
+            "sha-512" | "sha512" => ("SHA512", 8, 64),
+            "sha3-224" if release >= 9 => ("SHA3-224", 16, 28),
+            "sha3-256" if release >= 9 => ("SHA3-256", 32, 32),
+            "sha3-384" if release >= 9 => ("SHA3-384", 64, 48),
+            "sha3-512" if release >= 9 => ("SHA3-512", 128, 64),
             _ => continue,
         };
         let bytes = decode_block(base64).map_err(|_| Error::Metadata)?;
-        if bytes.len() != algorithm.size() {
+        if bytes.len() != length {
             return Err(Error::Metadata);
         }
-        digests.supported.push(Digest { algorithm, bytes });
+        digests.supported.push(Digest { algorithm, bit, bytes });
     }
     Ok(digests)
 }
@@ -282,7 +283,7 @@ impl SignedEntry {
             .iter()
             .map(|digest| {
                 Ok((
-                    Hasher::new(digest.algorithm).map_err(|_| Error::Metadata)?,
+                    Hasher::open(jca::HASH, digest.algorithm, |_| None).ok_or(Error::Metadata)?.1,
                     digest.bytes.clone(),
                 ))
             })
@@ -425,7 +426,7 @@ impl Plan {
             });
             entry
                 .digests
-                .retain(|digest| allowed & digest_bit(digest.algorithm.type_()) != 0);
+                .retain(|digest| allowed & digest.bit != 0);
             !entry.signers.is_empty() && !entry.digests.is_empty()
         });
     }
@@ -458,7 +459,7 @@ fn verify_manifest(
         .iter()
         .filter(|digest| digest_matches(digest, std::iter::once(bytes)))
         .fold(0, |bits, digest| {
-            bits | digest_bit(digest.algorithm.type_())
+            bits | digest.bit
         });
     if verified != 0 {
         return Ok(Some((verified, 0)));
@@ -494,17 +495,15 @@ fn verify_manifest(
 }
 
 fn digest_matches<'a>(digest: &Digest, chunks: impl IntoIterator<Item = &'a [u8]>) -> bool {
-    let Ok(mut hasher) = Hasher::new(digest.algorithm) else {
+    let Some((_, mut hasher)) = Hasher::open(jca::HASH, digest.algorithm, |_| None) else {
         return false;
     };
     for bytes in chunks {
-        if hasher.update(bytes).is_err() {
+        if hasher.update(bytes) != jca::OK {
             return false;
         }
     }
-    hasher
-        .finish()
-        .is_ok_and(|actual| actual.as_ref() == digest.bytes)
+    matches!(hasher.finish(), (jca::OK, Some(actual)) if unjw_crypto::equal_bytes(&actual, &digest.bytes))
 }
 
 struct RawSections<'a> {
@@ -763,6 +762,26 @@ fn supported_signer_digests(
 #[cfg(test)]
 mod proof_tests {
     use super::Proof;
+
+    #[test]
+    fn native_entry_digest_preserves_mask_and_checks_eof() {
+        let attrs = super::Attributes::from([(
+            "sha-256-digest".to_string(),
+            "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=".to_string(),
+        )]);
+        let entry = super::SignedEntry {
+            digests: super::digests_for(&attrs, "-digest", 25).unwrap().supported,
+            signers: vec![],
+        };
+        assert_eq!(super::mask(&entry.digests), 2);
+        for end in [b"c", b"d"] {
+            let mut reader = entry.reader().unwrap();
+            reader.update(b"ab").unwrap();
+            reader.update(end).unwrap();
+            assert_eq!(reader.finish().is_ok(), end == b"c");
+        }
+    }
+
     #[test]
     fn old_and_timed_signers_share_one_buffer() {
         let old = Proof([1; 9], None);

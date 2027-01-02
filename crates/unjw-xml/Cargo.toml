@@ -6,6 +6,7 @@ license = "GPL-2.0-only WITH Classpath-exception-2.0"
 publish = false
 
 [dependencies]
+unjw-crypto = { path = "../unjw-crypto" }
 unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
 encoding_rs = "0.8"
 fastxml = { version = "0.13", default-features = false }

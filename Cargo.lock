@@ -3096,6 +3096,7 @@ dependencies = [
  "memchr",
  "openssl",
  "unjw-core",
+ "unjw-crypto",
  "unjw-host-wasmtime",
  "url",
  "wasmtime",
