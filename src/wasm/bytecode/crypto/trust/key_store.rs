@@ -71,6 +71,13 @@ pub(super) fn open<R: Read + Seek>(
         W::Call(linker.import(Import::KeyStoreDomainOpen)),
         W::Else,
         W::LocalGet(scratch),
+        literal("UNJW-SIGNING", linker),
+        W::Call(equals),
+        W::If(BlockType::Result(EXTERN)),
+        W::I32Const(jca::KEYSTORE_SIGNING),
+        W::Call(linker.import(Import::KeyStoreOpenCompatible)),
+        W::Else,
+        W::LocalGet(scratch),
         literal("CASEEXACTJKS", linker),
         W::Call(equals),
         W::If(BlockType::Result(EXTERN)),
@@ -99,7 +106,7 @@ pub(super) fn open<R: Read + Seek>(
         code.push(W::End);
     }
     code.extend([
-        W::End, W::End, W::End,
+        W::End, W::End, W::End, W::End,
         W::LocalGet(STORE_TYPE),
         W::LocalGet(provider),
         NULL.clone(),

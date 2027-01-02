@@ -292,6 +292,19 @@ impl Op {
         let mut locals = Vec::new();
         let key_store_error = Builtin::Crypto(KeyStoreException);
         let cert_error = Builtin::Crypto(CertificateException);
+        if matches!(&self, Self::Literal(_) | Self::PrivateKeyData(true)) {
+            native(class, code);
+            code.extend([
+                W::I32Const(1),
+                W::Call(linker.import(Import::SecurityKeyKind)),
+                W::I32Const(jca::OPAQUE_SIGNING_KEY),
+                W::I32Eq,
+                W::If(BlockType::Empty),
+                NULL.clone(),
+                W::Return,
+                W::End,
+            ]);
+        }
         match self {
             Self::OpenKeyStore(selection) => {
                 return key_store::open(selection, class, linker, code);

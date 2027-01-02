@@ -173,6 +173,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::SecurityKeyKind.name(),
         |caller: Caller<'_, T>, handle: Handle, private: i32| {
             Ok(if private != 0 {
+                #[cfg(any(windows, target_os = "macos"))]
+                if object::<crate::runtime_cli::signing::Identity, _>(&caller, &handle).is_ok() {
+                    return Ok(unjw::wasm::archive_runtime::crypto::OPAQUE_SIGNING_KEY);
+                }
                 private_kind(object::<PKey<Private>, _>(&caller, &handle)?)
             } else {
                 kind(object::<PKey<Public>, _>(&caller, &handle)?.id())

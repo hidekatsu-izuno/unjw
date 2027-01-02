@@ -363,6 +363,11 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Single("otlp-endpoint"),
     },
     OptionSpec {
+        name: "--signing-key",
+        actions: RUN,
+        kind: Kind::Append,
+    },
+    OptionSpec {
         name: "--ipp-uri",
         actions: EXECUTION,
         kind: Kind::Single("ipp-uri"),
@@ -463,6 +468,7 @@ Use --config FILE to select unjw.config.json. With no arguments or a leading --,
 load the subcommand's args defaults. Other arguments skip defaults. Example: unjw run -- app.jar -- input
 JARs default to CLI and WARs to Web. Use --command to launch an executable WAR through main. Use --web for browser display. Use --desktop for Windows GUI subsystem packaging. Desktop rendering is pending.
 Use --trace-config-sources to report Java configuration sources on stderr.
+Use --signing-key ALIAS=CERTIFICATE.der to grant access to a Windows or macOS signing key.
 Use --ipp-uri URI and --aot-cache-dir PATH with run.
 Use --otlp-endpoint HTTPS_BASE_URL with run to export runtime spans for the bundled OpenTelemetry API.
 Use --keep-assertions to preserve Java assertions during archive conversion.
@@ -496,6 +502,7 @@ For embedded commands, omitting --allow-process allows all host executables.
 Use --allow-process \"\" to deny all or --allow-process NAME=ABSOLUTE_PATH to allow a specific command.
 Use --trace-config-sources to report Java configuration sources on stderr.
 Use --otlp-endpoint HTTPS_BASE_URL to export runtime spans for the bundled OpenTelemetry API.
+Use --signing-key ALIAS=CERTIFICATE.der for standalone Java commands on Windows or macOS.
 Use --ipp-uri URI to select an IPP printer and --aot-cache-dir PATH for the Linux AOT cache.
 All commands use embedded Wasmtime."
     )
@@ -615,6 +622,9 @@ fn defaults(
                 result.push(option.into());
             }
             continue;
+        }
+        if option == "--signing-key" {
+            return Err("--signing-key must be supplied directly on the command line".into());
         }
         let spec = kind(action, &option)
             .ok_or_else(|| format!("{action}: expected a supported option, got {option:?}"))?;

@@ -248,7 +248,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::AgreementAccepts.name(),
         |caller: Caller<'_, T>, private: Handle, kind: i32| {
-            let id = object::<PKey<Private>, _>(&caller, &private)?.id();
+            let Ok(private) = object::<PKey<Private>, _>(&caller, &private) else { return Ok(0i32) };
+            let id = private.id();
             Ok(i32::from(match kind {
                 0 => id == Id::DH,
                 1 => id == Id::EC,

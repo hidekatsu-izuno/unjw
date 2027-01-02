@@ -153,6 +153,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             else {
                 return Ok((jca::OK, None));
             };
+            #[cfg(any(windows, target_os = "macos"))]
+            if let super::ProtectedKey::Signing(identity) = key {
+                if password.is_some() { return Ok((jca::INVALID_KEY, None)); }
+                return Ok((jca::OK, Some(ExternRef::new(&mut caller, identity.clone())?)));
+            }
             match key.recover(password.as_deref().map(Vec::as_slice)) {
                 Some(key) => Ok((jca::OK, Some(ExternRef::new(&mut caller, key)?))),
                 None if store.jks && password.is_none() => Ok((jca::JKS_NULL_PASSWORD, None)),
@@ -248,6 +253,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::PrivateKeyAlgorithm.name(),
         |mut caller: Caller<'_, T>, key: Handle, template: GuestArray| {
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Ok(identity) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key) {
+                let id = identity.certificate.public_key()?.id();
+                let name = super::super::signature::keys::key_name(id);
+                return char_array(&mut caller, &template, name.encode_utf16());
+            }
             let key = object::<PKey<Private>, _>(&caller, &key)?;
             let name = super::super::signature::keys::key_name(key.id());
             char_array(&mut caller, &template, name.encode_utf16())
@@ -257,6 +268,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::PrivateKeyEncode.name(),
         |mut caller: Caller<'_, T>, key: Handle, template: GuestArray| {
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Ok(_) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key) {
+                // Defensive fallback for a direct host call. Java returns null before encoding.
+                return bytes_array(&mut caller, &template, &[]);
+            }
             let key = object::<PKey<Private>, _>(&caller, &key)?;
             let encoding = Zeroizing::new(key.private_key_to_pkcs8()?);
             bytes_array(&mut caller, &template, &encoding)

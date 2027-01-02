@@ -137,6 +137,7 @@ pub(super) fn requires_runtime(bytes: &[u8]) -> bool {
 pub(super) struct Preloads<'a> {
     #[cfg(feature = "compiler")]
     pub(super) telemetry: Option<super::otlp::Sender>,
+    pub(super) signing_keys: super::signing::Keys,
     #[cfg(feature = "compiler")]
     pub(super) display: Option<super::browser::Display>,
     paths: &'a [(String, PathBuf)],
@@ -150,6 +151,7 @@ impl<'a> Preloads<'a> {
             display: None,
             #[cfg(feature = "compiler")]
             telemetry: None,
+            signing_keys: Default::default(),
             paths,
             inspected: HashMap::new(),
         }
@@ -320,6 +322,7 @@ pub(super) fn run(
     let host = {
         let mut host = host;
         host.archive.telemetry = inputs.telemetry;
+        host.archive.signing_keys = inputs.signing_keys;
         // Browser sessions share the HTTP process, including its signal handlers.
         if display.is_some() {
             host.archive.signals = signals::Signals::default();

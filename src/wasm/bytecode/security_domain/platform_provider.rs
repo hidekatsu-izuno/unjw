@@ -352,6 +352,7 @@ fn sun<R: Read + Seek>(
     ]);
     for (kind, algorithm, implementation, alias) in [
         ("KeyStore", "JKS", "sun.security.provider.JavaKeyStore$DualFormatJKS", None),
+        ("KeyStore", "UNJW-Signing", "unjw.security.SigningKeyStore", None),
         ("KeyStore", "CaseExactJKS", "sun.security.provider.JavaKeyStore$CaseExactJKS", None),
         ("KeyStore", "DKS", "sun.security.provider.DomainKeyStore$DKS", None),
         ("KeyStore", "PKCS12", "sun.security.pkcs12.PKCS12KeyStore$DualFormatPKCS12", None),

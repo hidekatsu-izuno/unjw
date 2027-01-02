@@ -200,7 +200,7 @@ impl Algorithm {
         Ok(bits.div_ceil(8))
     }
 
-    fn sign_encoding(&self, key: &PKeyRef<Private>, data: Vec<u8>) -> SignatureResult<Vec<u8>> {
+    fn sign_encoding<T: HasPublic>(&self, key: &PKeyRef<T>, data: Vec<u8>) -> SignatureResult<Vec<u8>> {
         if !self.p1363 {
             return Ok(data);
         }
@@ -393,6 +393,8 @@ impl NativeSignature {
 
 struct Active {
     #[cfg(any(windows, target_os = "macos"))]
+    signer: Option<unjw_crypto::identity::SigningIdentity>,
+    #[cfg(any(windows, target_os = "macos"))]
     native: Option<NativeSignature>,
     key: Key,
     context: Option<MdCtx>,
@@ -427,6 +429,8 @@ impl State {
         #[cfg(not(any(windows, target_os = "macos")))]
         let context = key.context(&self.algorithm, self.pss)?;
         self.active = Some(Active {
+            #[cfg(any(windows, target_os = "macos"))]
+            signer: None,
             #[cfg(any(windows, target_os = "macos"))]
             native,
             key,
@@ -495,6 +499,16 @@ impl State {
 
     fn sign(&mut self, capacity: usize) -> SignatureResult<Vec<u8>> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(identity) = &active.signer {
+            let Key::Public(public) = &active.key else { return Err(sig::KEY) };
+            let native = active.native.as_ref().ok_or(sig::PARAMETERS)?;
+            let signature = identity.sign(native.rsa, &native.snapshot()?).ok_or(sig::FAILED)?;
+            let output = self.algorithm.sign_encoding(public, signature)?;
+            if output.len() > capacity { return Err(sig::FAILED); }
+            self.reset()?;
+            return Ok(output);
+        }
         let Key::Private(key) = &active.key else {
             return Err(sig::STATE);
         };
@@ -667,6 +681,23 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          encoded: Option<GuestArray>| {
             let state = state::<State, _>(&caller, &handle)?;
             let key = if let Some(key) = key {
+                #[cfg(any(windows, target_os = "macos"))]
+                if direction == sig::SIGN
+                    && let Ok(identity) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key)
+                {
+                    let mut state = state.lock_unpoisoned();
+                    let public = identity.certificate.public_key()?;
+                    if !matches!(state.algorithm.family, Family::Rsa | Family::RsaPss | Family::Ec)
+                        || !state.algorithm.accepts(public.id()) {
+                        return Ok(sig::KEY);
+                    }
+                    if let Err(status) = state.initialize(Key::Public(public)) {
+                        return Ok(status);
+                    }
+                    let Some(active) = state.active.as_mut() else { return Ok(sig::KEY) };
+                    active.signer = Some(identity.signer.clone());
+                    return Ok(OK);
+                }
                 Some(if direction == sig::SIGN {
                     Key::Private(object::<PKey<Private>, _>(&caller, &key)?.clone())
                 } else {

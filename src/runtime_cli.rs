@@ -42,6 +42,7 @@ pub mod native;
 mod native_memory;
 mod network;
 mod otlp;
+mod signing;
 use unjw_servlet::connection as servlet_connection;
 mod servlet_host;
 use unjw_servlet::path as servlet_path;
@@ -120,6 +121,7 @@ pub fn run_with_launch_path(
     let mut session_store = None;
     let mut opentelemetry = None;
     let mut otlp_endpoint = None;
+    let mut signing_keys = signing::Keys::default();
     let mut remap_javax = true;
     let mut addr = None;
     let mut realm = None;
@@ -163,6 +165,7 @@ pub fn run_with_launch_path(
                         .ok_or("--otlp-endpoint requires an HTTPS base URL")?,
                 );
             }
+            Some("--signing-key") => signing_keys.add(args.next())?,
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
             Some("--aot-cache-dir") if cache_dir.is_none() => {
                 cache_dir = Some(PathBuf::from(
@@ -571,6 +574,9 @@ pub fn run_with_launch_path(
         .as_deref()
         .map(|s| otlp::Endpoint::parse(s, &app))
         .transpose()?;
+    if !signing_keys.is_empty() && (display.is_some() || is_web_deployment(&app) || wasmparser::Parser::is_component(&app)) {
+        return Err("--signing-key requires a standalone Java archive command".into());
+    }
     if otlp.is_some() && display.is_some() {
         return Err("--otlp-endpoint requires a Java command or Servlet deployment".into());
     }
@@ -703,6 +709,10 @@ pub fn run_with_launch_path(
     browser::headless(&mut environment, true);
     let mut inputs = core_host::Preloads::new(&preloads);
     let needs_launch_properties = inputs.inspect(&app);
+    if !signing_keys.is_empty() && !inputs.has_runtime(&app) {
+        return Err("--signing-key requires an embedded Java archive command".into());
+    }
+    inputs.signing_keys = signing_keys;
     launch_properties(needs_launch_properties, &mut environment);
     if !processes.programs.is_empty() && !inputs.has_runtime(&app) {
         return Err("--allow-process requires an embedded Java archive command".into());

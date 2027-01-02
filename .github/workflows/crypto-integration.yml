@@ -86,3 +86,35 @@ jobs:
           $RUNNER_PREFIX java -jar crypto-probe.jar > java.log
           $RUNNER_PREFIX target/debug/unjw run --java-version 25 crypto-probe.jar > unjw.log
           diff --strip-trailing-cr -u java.log unjw.log
+      - name: Confirm OS keys are unavailable by default
+        run: |
+          mkdir signing
+          $RUNNER_PREFIX javac --release 8 -Xlint:-options -d signing tests/fixtures/NativeSigningProbe.java
+          $RUNNER_PREFIX jar cfe signing.jar NativeSigningProbe -C signing .
+          $RUNNER_PREFIX target/debug/unjw run --java-version 25 signing.jar
+      - name: Sign with a non-exportable NCrypt key
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Subject "CN=unjw-ci" -KeyAlgorithm RSA -KeyLength 2048 -KeyUsage DigitalSignature -Provider "Microsoft Software Key Storage Provider" -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
+          try {
+            Export-Certificate -Cert $cert -FilePath identity.cer | Out-Null
+            target/debug/unjw run --java-version 25 --signing-key test=identity.cer signing.jar enabled
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
+          }
+      - name: Sign with a disposable Keychain identity
+        if: runner.os == 'macOS'
+        run: |
+          set -eu
+          kc="$RUNNER_TEMP/unjw.keychain-db"
+          security create-keychain -p test-only "$kc"
+          trap 'security delete-keychain "$kc"' EXIT
+          security unlock-keychain -p test-only "$kc"
+          security list-keychains -d user -s "$kc"
+          keytool -genkeypair -alias test -dname CN=unjw-ci -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore "$RUNNER_TEMP/test.p12" -storepass test-only -J-Dkeystore.pkcs12.legacy
+          keytool -exportcert -alias test -keystore "$RUNNER_TEMP/test.p12" -storepass test-only -file identity.cer
+          security import "$RUNNER_TEMP/test.p12" -k "$kc" -P test-only -A -x
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k test-only "$kc"
+          target/debug/unjw run --java-version 25 --signing-key test=identity.cer signing.jar enabled

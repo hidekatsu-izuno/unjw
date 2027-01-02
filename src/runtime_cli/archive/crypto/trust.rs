@@ -52,6 +52,7 @@ use crate::runtime_cli::{
 
 #[derive(Default)]
 struct KeyStore {
+    signing: bool,
     entries: Option<BTreeMap<String, Entry>>,
     domain: Option<domain_store::Domain>,
     jks: bool,
@@ -72,6 +73,8 @@ enum EntryContents {
 }
 
 enum ProtectedKey {
+    #[cfg(any(windows, target_os = "macos"))]
+    Signing(crate::runtime_cli::signing::Identity),
     Pkcs12(pkcs12::ProtectedKey),
     Jks(Zeroizing<Vec<u8>>),
 }
@@ -79,6 +82,8 @@ enum ProtectedKey {
 impl ProtectedKey {
     fn recover(&self, password: Option<&[u16]>) -> Option<PKey<Private>> {
         match self {
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Signing(_) => None,
             Self::Pkcs12(key) => {
                 let password =
                     password.map(|units| Zeroizing::new(String::from_utf16_lossy(units)));
@@ -230,7 +235,8 @@ fn protect_entry<T>(
     is_jks: bool,
 ) -> Result<Option<ProtectedKey>> {
     let key = if let Some(key) = key {
-        object::<PKey<Private>, _>(caller, &key)?.clone()
+        let Ok(private) = object::<PKey<Private>, _>(caller, &key) else { return Ok(None) };
+        private.clone()
     } else if let Some(encoded) = encoded {
         let len = i32::try_from(encoded.len(&*caller)?)?;
         let bytes = super::read_bytes(caller, &encoded, 0, len)?;
@@ -272,6 +278,7 @@ fn insert_private<T>(
         return Ok(jca::FAILED);
     }
     let state = state::<KeyStore, _>(&caller, &handle)?;
+    if state.lock_unpoisoned().signing { return Ok(jca::FAILED); }
     let jks = state.lock_unpoisoned().jks;
     let Some(key) = make_key(&mut caller, jks)? else {
         return Ok(jca::FAILED);
@@ -353,6 +360,7 @@ pub(super) fn link<T: 'static>(
         Import::KeyStoreOpenCompatible.name(),
         |mut caller: Caller<'_, T>, flags: i32| {
             let store = KeyStore {
+                signing: flags & jca::KEYSTORE_SIGNING != 0,
                 requested_jks: flags & jca::KEYSTORE_JKS != 0,
                 compatible: flags & jca::KEYSTORE_COMPATIBLE != 0,
                 case_exact: flags & jca::KEYSTORE_CASE_EXACT != 0,
@@ -380,11 +388,32 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::KeyStoreLoad.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          handle: Handle,
          stream: Option<Handle>,
          password: Option<GuestArray>| {
             let state = state::<KeyStore, _>(&caller, &handle)?;
+            if state.lock_unpoisoned().signing {
+                if stream.is_some() || password.is_some() {
+                    return Ok(jca::FAILED);
+                }
+                #[cfg(any(windows, target_os = "macos"))]
+                {
+                    let keys = &runtime(caller.data_mut()).signing_keys.entries;
+                    if keys.is_empty() { return Ok(jca::FAILED); }
+                    let entries = keys.iter().map(|(name, identity)| {
+                        let contents = EntryContents::Private {
+                            key: ProtectedKey::Signing(identity.clone()),
+                            chain: vec![identity.certificate.clone()],
+                        };
+                        (name.clone(), Entry { created: now_millis(), contents, bag: None })
+                    }).collect();
+                    state.lock_unpoisoned().entries = Some(entries);
+                    return Ok(jca::OK);
+                }
+                #[cfg(not(any(windows, target_os = "macos")))]
+                return Ok(jca::FAILED);
+            }
             let (requested_jks, compatible) = {
                 let state = state.lock_unpoisoned();
                 (state.requested_jks, state.compatible)
@@ -459,6 +488,7 @@ pub(super) fn link<T: 'static>(
             let state = state::<KeyStore, _>(&caller, &handle)?;
             let encoded = {
                 let state = state.lock_unpoisoned();
+                if state.signing { return Ok((jca::FAILED, None)); }
                 let Some(entries) = &state.entries else {
                     return Ok((jca::UNINITIALIZED, None));
                 };
@@ -545,6 +575,7 @@ pub(super) fn link<T: 'static>(
                 .cloned();
             let state = state::<KeyStore, _>(&caller, &handle)?;
             let mut state = state.lock_unpoisoned();
+            if state.signing { return Ok(jca::FAILED); }
             let bag_alias = state.unqualify_alias(&input_alias).unwrap_or(&input_alias);
             let bag = (!state.jks && cert.is_some())
                 .then(|| pkcs12::Metadata::trusted(bag_alias.to_owned()));

@@ -161,6 +161,7 @@ pub(super) struct Runtime {
     // Only the standalone command host enables OS delivery.
     pub(super) signals: super::signals::Signals,
     pub(super) telemetry: Option<super::otlp::Sender>,
+    pub(super) signing_keys: super::signing::Keys,
     #[cfg(feature = "compiler")]
     pub(super) display: Option<std::sync::Arc<super::browser::Display>>,
     compute_jobs: array_order::Jobs,
