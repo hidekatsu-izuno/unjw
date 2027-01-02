@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use unjw::java::compiler::emit::Incremental;
-use unjw_tools::ProjectOutput;
+use crate::runtime_cli::project::ProjectOutput;
 
 fn append(data: &mut Vec<u8>, value: &[u8]) {
     data.extend_from_slice(&(value.len() as u64).to_le_bytes());

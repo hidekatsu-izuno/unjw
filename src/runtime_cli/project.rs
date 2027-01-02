@@ -107,4 +107,5 @@ async fn native_request(
 
 pub use super::aot_cache::project::{precompile, precompile_to_stderr};
 
+pub use unjw_tools::ProjectOutput;
 pub use super::archive::{ProcessorModel, compile_sources, document_sources, source_model};
