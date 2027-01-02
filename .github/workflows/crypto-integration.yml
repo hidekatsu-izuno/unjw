@@ -2,12 +2,22 @@ name: Java crypto integration
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Run all platforms or retry a single hosted runner
+        type: choice
+        default: all
+        options:
+          - all
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
 
 permissions:
   contents: read
 
 concurrency:
-  group: crypto-integration-${{ github.workflow }}-${{ github.ref }}
+  group: crypto-integration-${{ github.workflow }}-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: false
 
 jobs:
@@ -18,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.platform == 'windows-latest' && '["windows-latest"]' || inputs.platform == 'macos-latest' && '["macos-latest"]' || inputs.platform == 'ubuntu-latest' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
