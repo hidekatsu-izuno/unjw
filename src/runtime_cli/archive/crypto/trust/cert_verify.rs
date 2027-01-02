@@ -32,37 +32,56 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          certificate: Handle,
          key: Option<Handle>,
          bytes: Option<GuestArray>| {
-            let key = if let Some(key) = key {
-                Some(object::<PKey<Public>, _>(&caller, &key)?.clone())
-            } else if let Some(bytes) = bytes {
-                let length = bytes.len(&caller)? as i32;
-                let encoded = read_bytes(&mut caller, &bytes, 0, length)?;
-                PKey::public_key_from_der(&encoded).ok()
-            } else {
-                None
-            };
-            let Some(key) = key else {
-                return Ok(status::KEY);
-            };
-            let cert = object::<X509, _>(&caller, &certificate)?;
-            let algorithm = cert
-                .signature_algorithm()
-                .object()
-                .nid()
-                .signature_algorithms();
-            if let Some(algorithm) = algorithm {
-                let expected = Id::from_raw(algorithm.pkey.as_raw());
-                let rsa_family = matches!(expected, Id::RSA | Id::RSA_PSS)
-                    && matches!(key.id(), Id::RSA | Id::RSA_PSS);
-                if algorithm.pkey.as_raw() != 0 && key.id() != expected && !rsa_family {
+            #[cfg(any(windows, target_os = "macos"))]
+            {
+                let spki = if let Some(key) = key {
+                    zeroize::Zeroizing::new(
+                        object::<PKey<Public>, _>(&caller, &key)?.public_key_to_der()?,
+                    )
+                } else if let Some(bytes) = bytes {
+                    let length = bytes.len(&caller)? as i32;
+                    read_bytes(&mut caller, &bytes, 0, length)?
+                } else {
                     return Ok(status::KEY);
-                }
+                };
+                let encoded = object::<X509, _>(&caller, &certificate)?.to_der()?;
+                Ok(unjw_crypto::certificate::Certificate::parse(&encoded)
+                    .map_or(status::ALGORITHM, |cert| cert.verify_java(&spki)))
             }
-            Ok(match verify(cert, &key) {
-                Some(true) => status::OK,
-                Some(false) => status::MISMATCH,
-                None => status::ALGORITHM,
-            })
+            #[cfg(not(any(windows, target_os = "macos")))]
+            {
+                let key = if let Some(key) = key {
+                    Some(object::<PKey<Public>, _>(&caller, &key)?.clone())
+                } else if let Some(bytes) = bytes {
+                    let length = bytes.len(&caller)? as i32;
+                    let encoded = read_bytes(&mut caller, &bytes, 0, length)?;
+                    PKey::public_key_from_der(&encoded).ok()
+                } else {
+                    None
+                };
+                let Some(key) = key else {
+                    return Ok(status::KEY);
+                };
+                let cert = object::<X509, _>(&caller, &certificate)?;
+                let algorithm = cert
+                    .signature_algorithm()
+                    .object()
+                    .nid()
+                    .signature_algorithms();
+                if let Some(algorithm) = algorithm {
+                    let expected = Id::from_raw(algorithm.pkey.as_raw());
+                    let rsa_family = matches!(expected, Id::RSA | Id::RSA_PSS)
+                        && matches!(key.id(), Id::RSA | Id::RSA_PSS);
+                    if algorithm.pkey.as_raw() != 0 && key.id() != expected && !rsa_family {
+                        return Ok(status::KEY);
+                    }
+                }
+                Ok(match verify(cert, &key) {
+                    Some(true) => status::OK,
+                    Some(false) => status::MISMATCH,
+                    None => status::ALGORITHM,
+                })
+            }
         },
     )?;
     Ok(())

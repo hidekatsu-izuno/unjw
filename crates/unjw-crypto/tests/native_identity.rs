@@ -61,7 +61,9 @@ fn sign_ec_with_test_identity() {
 
 fn check_certificate(cert: &[u8], mut spki: Vec<u8>) {
     let original = Certificate::parse(cert).unwrap();
+    use unjw_host_abi::crypto::certificate_verify as status;
     assert_eq!(original.verify_spki(&spki), Some(true));
+    assert_eq!(original.verify_java(&spki), status::OK);
     let mut modified = cert.to_vec();
     *modified.last_mut().unwrap() ^= 1;
     assert_ne!(
@@ -70,4 +72,5 @@ fn check_certificate(cert: &[u8], mut spki: Vec<u8>) {
     );
     spki.push(0);
     assert_eq!(original.verify_spki(&spki), None);
+    assert_eq!(original.verify_java(&spki), status::KEY);
 }

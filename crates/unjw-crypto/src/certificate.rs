@@ -101,9 +101,18 @@ impl<'a> Certificate<'a> {
         }
         match oid {
             RSA | PSS => {
-                let mut sequence = field(&mut &key[..], 0x30)?;
+                if oid == RSA && !alg.is_empty() && alg != [5, 0] {
+                    return None;
+                }
+                if oid == PSS && !alg.is_empty() {
+                    crate::pss(alg)?;
+                }
+                let mut sequence = crate::only(key, 0x30)?;
                 let size = bits(field(&mut sequence, 2)?)?;
-                Some(PublicKey::Rsa(key, size, oid == PSS))
+                bits(field(&mut sequence, 2)?)?;
+                sequence
+                    .is_empty()
+                    .then_some(PublicKey::Rsa(key, size, oid == PSS))
             }
             EC => {
                 let size: u32 = match field(&mut alg, 6)? {
@@ -191,28 +200,51 @@ impl<'a> Certificate<'a> {
 
     /// Check only the signature as required by Certificate.verify. Path,
     /// issuer name and validity checks belong to the caller.
-    pub fn verify_spki(&self, mut spki: &[u8]) -> Option<bool> {
-        let body = field(&mut spki, 0x30)?;
-        if !spki.is_empty() {
-            return None;
+    pub fn verify_spki(&self, spki: &[u8]) -> Option<bool> {
+        self.verify_with_key(PublicKey::from_spki(spki)?)
+    }
+
+    /// Distinguish InvalidKeyException from an unsupported signature or a mismatch.
+    pub fn verify_java(&self, spki: &[u8]) -> i32 {
+        use unjw_host_abi::crypto::certificate_verify as status;
+        let Some(key) = PublicKey::from_spki(spki) else {
+            return status::KEY;
+        };
+        let Some(scheme) = self.signature_scheme() else {
+            return status::ALGORITHM;
+        };
+        match (&scheme, &key) {
+            (Signature::Rsa(_) | Signature::Pss(..), PublicKey::Rsa(..))
+            | (Signature::Ecdsa(_), PublicKey::Ec(..)) => {}
+            _ => return status::KEY,
         }
-        self.verify_with_key(Certificate::decode_key(body)?)
+        match verify_signature(scheme, self.tbs, self.signature, key) {
+            Some(true) => status::OK,
+            Some(false) => status::MISMATCH,
+            None => status::ALGORITHM,
+        }
     }
 
     fn verify_with_key(&self, key: PublicKey<'_>) -> Option<bool> {
-        verify_signature(self.signature_algorithm, self.tbs, self.signature, key)
+        verify_signature(self.signature_scheme()?, self.tbs, self.signature, key)
+    }
+}
+
+impl<'a> PublicKey<'a> {
+    pub fn from_spki(spki: &'a [u8]) -> Option<Self> {
+        Certificate::decode_key(crate::only(spki, 0x30)?)
     }
 }
 
 /// Verify only a DER CertificateList signature. Selection, issuer eligibility,
 /// critical extensions and freshness are enforced by the PKIX caller.
-pub fn verify_crl(mut der: &[u8], mut spki: &[u8]) -> Option<bool> {
+pub fn verify_crl(mut der: &[u8], spki: &[u8]) -> Option<bool> {
     let mut signed = field(&mut der, 0x30)?;
     let tbs = encoded(&mut signed, 0x30)?;
     let algorithm = field(&mut signed, 0x30)?;
     let signature = field(&mut signed, 3)?.strip_prefix(&[0])?;
-    let key = Certificate::decode_key(field(&mut spki, 0x30)?)?;
-    if !der.is_empty() || !signed.is_empty() || !spki.is_empty() {
+    let key = PublicKey::from_spki(spki)?;
+    if !der.is_empty() || !signed.is_empty() {
         return None;
     }
     let mut attrs = field(&mut &tbs[..], 0x30)?;
@@ -222,7 +254,7 @@ pub fn verify_crl(mut der: &[u8], mut spki: &[u8]) -> Option<bool> {
     if field(&mut attrs, 0x30)? != algorithm {
         return None;
     }
-    verify_signature(algorithm, tbs, signature, key)
+    verify_signature(signature_scheme(algorithm)?, tbs, signature, key)
 }
 
 /// The parameters used by both platform signature verification and Java
@@ -273,8 +305,12 @@ fn signature_scheme(mut alg: &[u8]) -> Option<Signature> {
     ))
 }
 
-fn verify_signature(alg: &[u8], tbs: &[u8], signature: &[u8], key: PublicKey<'_>) -> Option<bool> {
-    let scheme = signature_scheme(alg)?;
+fn verify_signature(
+    scheme: Signature,
+    tbs: &[u8],
+    signature: &[u8],
+    key: PublicKey<'_>,
+) -> Option<bool> {
     match key {
         PublicKey::Rsa(public, _, false) => {
             let (name, salt) = match scheme {
