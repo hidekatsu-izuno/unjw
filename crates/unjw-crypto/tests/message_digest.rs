@@ -48,7 +48,18 @@ fn java_algorithms_chunk_clone_and_reset() {
             "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0",
         ),
     ] {
-        let (size, mut hash) = Digest::open(jca::HASH, name, |_| None).unwrap();
+        let Some((size, mut hash)) = Digest::open(jca::HASH, name, |_| None) else {
+            let optional = match name {
+                "MD2" => !cfg!(target_os = "macos"),
+                "SHA-224" => cfg!(windows),
+                "SHA-512/224" | "SHA-512/256" => cfg!(any(windows, target_os = "macos")),
+                n if n.starts_with("SHA3-") => cfg!(any(windows, target_os = "macos")),
+                _ => false,
+            };
+            assert!(optional, "missing required native digest {name}");
+            eprintln!("{name} unavailable on this host");
+            continue;
+        };
         assert_eq!(size as usize * 2, expected.len());
         assert_eq!(hash.update(b"a"), jca::OK);
         let mut copy = hash.try_clone_hash().unwrap();
@@ -78,10 +89,15 @@ fn java_aliases_and_xml_names_stay_separate() {
     }
     assert!(Digest::open(jca::HASH, "RIPEMD160", |_| Some("RIPEMD160")).is_none());
     assert_eq!(
-        Digest::open(jca::XML_DIGEST, "uri", |_| Some("RIPEMD160"))
+        Digest::open(jca::XML_DIGEST, "uri", |_| Some("SHA256"))
             .unwrap()
             .0,
-        20
+        32
     );
+    if let Some((size, _)) = Digest::open(jca::XML_DIGEST, "uri", |_| Some("RIPEMD160")) {
+        assert_eq!(size, 20);
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    assert!(Digest::open(jca::HASH, "SHA-512/224", |_| None).is_none());
     assert!(Digest::open(jca::HASH, "unsupported", |_| None).is_none());
 }

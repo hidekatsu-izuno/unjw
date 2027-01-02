@@ -36,22 +36,41 @@ fn fill_cng(out: &mut [u8], mut generate: impl FnMut(&mut [u8]) -> i32) -> io::R
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn rand_bytes(out: &mut [u8]) -> io::Result<()> {
     fill_openssl(out, openssl::rand::rand_bytes)
 }
 
+#[cfg(target_os = "macos")]
+pub fn rand_bytes(out: &mut [u8]) -> io::Result<()> {
+    unsafe extern "C" {
+        fn CCRandomGenerateBytes(bytes: *mut u8, count: usize) -> i32;
+    }
+    if out.is_empty() {
+        return Ok(());
+    }
+    // SAFETY: out is exclusively writable for the entire synchronous call.
+    let result = unsafe { CCRandomGenerateBytes(out.as_mut_ptr(), out.len()) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "CCRandomGenerateBytes failed ({result})"
+        )))
+    }
+}
+
 // Preserve OpenSSL's private DRBG on platforms using that provider.
-// CNG supplies both purposes through the system-preferred generator.
-#[cfg(windows)]
+// CNG and CommonCrypto use their system generator for both purposes.
+#[cfg(any(windows, target_os = "macos"))]
 pub use rand_bytes as private_bytes;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn private_bytes(out: &mut [u8]) -> io::Result<()> {
     fill_openssl(out, openssl::rand::rand_priv_bytes)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn fill_openssl(
     out: &mut [u8],
     fill: fn(&mut [u8]) -> Result<(), openssl::error::ErrorStack>,

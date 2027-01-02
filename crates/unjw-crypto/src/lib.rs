@@ -4,15 +4,19 @@ pub mod entropy;
 use der::next_element;
 use unjw_host_abi::crypto as jca;
 
+#[cfg(target_os = "macos")]
+mod common_mac;
+#[cfg(target_os = "macos")]
+use common_mac::Mac;
 mod digest;
 pub use digest::Digest;
 #[cfg(windows)]
 mod cng;
 #[cfg(windows)]
 use cng::Mac;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 mod openssl_mac;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 use openssl_mac::Mac;
 
 pub fn hash_name(name: &str) -> Option<&'static str> {

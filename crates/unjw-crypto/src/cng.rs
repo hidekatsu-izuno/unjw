@@ -1,4 +1,4 @@
-//! Windows BCrypt streaming HMAC. Keep a pristine hash so reset does
+//! Windows BCrypt streaming digests and HMAC. Keep a pristine hash so reset does
 //! not retain an extra copy of the key or replay the input.
 use super::jca;
 use std::ptr::{null, null_mut};
@@ -32,10 +32,9 @@ impl Hash {
     }
 }
 impl Algorithm {
-    fn open(name: &str) -> Option<Self> {
+    fn open(name: &str, flags: u32) -> Option<Self> {
         let mut handle = null_mut();
         let wide: Vec<_> = name.encode_utf16().chain([0]).collect();
-        let flags = BCRYPT_ALG_HANDLE_HMAC_FLAG;
         // SAFETY: name is a terminated string and output lives through this call.
         let status =
             unsafe { BCryptOpenAlgorithmProvider(&mut handle, wide.as_ptr(), null(), flags) };
@@ -73,17 +72,43 @@ pub(super) struct Mac {
     // Destroy hashes before closing their algorithm provider.
     current: Option<Hash>,
     initial: Option<Hash>,
-    provider: Algorithm,
+    provider: std::sync::Arc<Algorithm>,
+    keyed: bool,
     length: u32,
 }
 
-// SAFETY: BCrypt handles have no thread affinity. All three handles are
-// owned by this non-Sync object and mutated only with exclusive access.
+// SAFETY: the immutable BCrypt provider is shared only to keep its handle
+// alive across duplicates. Each thread mutates its own exclusive hash handles.
 unsafe impl Send for Mac {}
 
 impl Mac {
+    pub fn open_digest(name: &str) -> Option<(i32, Self)> {
+        let provider = std::sync::Arc::new(Algorithm::open(name, 0)?);
+        let length = provider.size()?;
+        let current = Some(provider.create(&[])?);
+        Some((
+            length as i32,
+            Self {
+                current,
+                initial: None,
+                keyed: false,
+                provider,
+                length,
+            },
+        ))
+    }
+    pub fn try_clone(&self) -> Option<Self> {
+        Some(Self {
+            current: Some(self.current.as_ref()?.duplicate()?),
+            initial: None,
+            keyed: false,
+            provider: self.provider.clone(),
+            length: self.length,
+        })
+    }
+
     pub fn open(name: &str) -> Option<(i32, Self)> {
-        let provider = Algorithm::open(name)?;
+        let provider = std::sync::Arc::new(Algorithm::open(name, BCRYPT_ALG_HANDLE_HMAC_FLAG)?);
         let length = provider.size()?;
         provider.create(&[0])?.duplicate()?;
         Some((
@@ -91,6 +116,7 @@ impl Mac {
             Self {
                 current: None,
                 initial: None,
+                keyed: true,
                 provider,
                 length,
             },
@@ -134,6 +160,14 @@ impl Mac {
         (jca::OK, Some(output))
     }
     pub fn reset(&mut self) -> i32 {
+        if !self.keyed {
+            self.current = self.provider.create(&[]);
+            return if self.current.is_some() {
+                jca::OK
+            } else {
+                jca::FAILED
+            };
+        }
         let Some(h) = &self.initial else {
             return jca::OK;
         };
