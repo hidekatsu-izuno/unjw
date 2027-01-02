@@ -1,7 +1,7 @@
 //! Correlate Wasm function bodies with their native lengths before the
 //! runtime drops the Wasm bytes of a newly linked dynamic module.
 use crate::runtime_cli::{aot_cache::Cache, core_host};
-use openssl::sha::sha256;
+use unjw_crypto::sha256;
 use std::{cell::RefCell, collections::BTreeMap, path::PathBuf};
 use wasmparser::{Parser, Payload};
 
@@ -20,13 +20,13 @@ thread_local! {
 pub(super) fn record(bytes: &[u8], module: &wasmtime::Module) {
     IMAGES.with_borrow_mut(|images| {
         let Some(images) = images else { return };
-        images.entry(sha256(bytes)).or_insert_with(|| {
+        images.entry(sha256(bytes).expect("hashing AOT test module")).or_insert_with(|| {
             let mut image = Image::new();
             let mut functions = module.functions();
             for section in Parser::new(0).parse_all(bytes) {
                 if let Payload::CodeSectionEntry(body) = section.unwrap() {
                     let body = body.as_bytes();
-                    let stats = image.entry(sha256(body)).or_default();
+                    let stats = image.entry(sha256(body).expect("hashing AOT test function")).or_default();
                     stats.count += 1;
                     stats.wasm += body.len();
                     stats.native += functions.next().unwrap().len;
@@ -72,7 +72,7 @@ fn compare_dynamic_bodies() -> anyhow::Result<()> {
         .filter(|e| e.path().extension().is_some_and(|s| s == "cwasm"))
         .count();
     assert_eq!(images.len(), files);
-    let main = images.remove(&sha256(&bytes)).unwrap();
+    let main = images.remove(&sha256(&bytes)?).unwrap();
     assert!(images.len() >= 2);
     let mut matches = BTreeMap::<(usize, bool), Body>::new();
     for image in images.values() {

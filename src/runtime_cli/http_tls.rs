@@ -696,14 +696,14 @@ where
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-trait HttpTransport: AsyncRead + AsyncWrite + Send + Unpin {}
+pub(super) trait HttpTransport: AsyncRead + AsyncWrite + Send + Unpin {}
 #[cfg(any(windows, target_os = "macos"))]
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> HttpTransport for T {}
 #[cfg(any(windows, target_os = "macos"))]
-type DirectStream = Box<dyn HttpTransport>;
+pub(super) type DirectStream = Box<dyn HttpTransport>;
 
 #[cfg(not(any(windows, target_os = "macos")))]
-type DirectStream = SslStream<TcpStream>;
+pub(super) type DirectStream = SslStream<TcpStream>;
 async fn connect_stream(
     authority: &Authority,
     config: &ClientTls,
@@ -713,6 +713,17 @@ async fn connect_stream(
 ) -> Result<(DirectStream, Session), Error> {
     let host = tls::host_name(authority.host());
     let port = authority.port_u16().unwrap_or(443);
+    connect_direct(host, port, config, prefer_http2, callbacks, local).await
+}
+
+pub(super) async fn connect_direct(
+    host: &str,
+    port: u16,
+    config: &ClientTls,
+    prefer_http2: bool,
+    callbacks: Option<&HandshakeCallbacks>,
+    local: Option<SocketOptions>,
+) -> Result<(DirectStream, Session), Error> {
     #[cfg(any(windows, target_os = "macos"))]
     if let Some((stream, session, _)) =
         native_tls::direct(host, port, config, prefer_http2, callbacks, local, false).await?

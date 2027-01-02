@@ -110,7 +110,7 @@ struct OpeningJob {
 
 enum Transport {
     Plain(TcpStream),
-    Tls(SslStream<TcpStream>, Session),
+    Tls(http_tls::DirectStream, Session),
     Proxy(TokioIo<Upgraded>),
     ProxyTls(SslStream<TokioIo<Upgraded>>, Session),
     Rejected(u16, HeaderMap),
@@ -669,18 +669,18 @@ async fn open(opening: Opening) -> Outcome {
                 )),
             };
         }
-        let stream = local_address::connect(&options.host, options.port, local).await?;
         match tls {
-            Some(tls) => http_tls::connect_websocket(
-                stream,
+            Some(tls) => http_tls::connect_direct(
                 &options.host,
                 options.port,
                 &tls,
+                false,
                 tls_callbacks.as_deref(),
+                local,
             )
             .await
             .map(|(stream, session)| Transport::Tls(stream, session)),
-            None => Ok(Transport::Plain(stream)),
+            None => local_address::connect(&options.host, options.port, local).await.map(Transport::Plain),
         }
     };
     let transport = if let Some(deadline) = connect_deadline {
