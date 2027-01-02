@@ -137,22 +137,32 @@ impl Connection {
             };
             let timeout = ReadTimeout::new(timeouts.read);
             let defaults = ClientTls::default();
-            let (mut socket, session) = secure_stream(
-                RecordIo::new(socket, None, timeout.clone()),
-                host,
-                port,
-                tls_config.unwrap_or(&defaults),
-                false,
-                None,
-            )
-            .await
-            .map_err(|error| {
+            let config = tls_config.unwrap_or(&defaults);
+            let socket = RecordIo::new(socket, None, timeout.clone());
+            let handshake_error = |error| {
                 if timeout.as_ref().is_some_and(ReadTimeout::expired) {
                     Error::Tls(io::Error::from(io::ErrorKind::TimedOut))
                 } else {
                     error
                 }
-            })?;
+            };
+            #[cfg(any(windows, target_os = "macos"))]
+            if (cfg!(windows) || proxy.is_some())
+                && let Some(rules) = native_tls::eligible(config, None)?
+            {
+                let (mut channel, session) = native_tls::upgrade(socket, host, port, false, &rules)
+                    .await
+                    .map_err(handshake_error)?;
+                channel.transport_mut().finish_timeout();
+                return Ok(Attempt::Connected(Self {
+                    transport: std::sync::Mutex::new(Transport::Native(Box::new(channel), session)),
+                    read_timeout: timeouts.read,
+                    peer,
+                }));
+            }
+            let (mut socket, session) = secure_stream(socket, host, port, config, false, None)
+                .await
+                .map_err(handshake_error)?;
             socket.get_mut().finish_timeout();
             Transport::Tls(socket, session)
         } else {

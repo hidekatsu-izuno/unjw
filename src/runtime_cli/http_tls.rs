@@ -572,11 +572,11 @@ pub(super) async fn send_tunneled(
     let host = tls::host_name(origin.host());
     let (stream, session) = until(
         deadline,
-        secure_stream(stream, host, port, config, prefer_http2, callbacks),
+        secure_tunnel(stream, host, port, config, prefer_http2, callbacks),
     )
     .await
     .map_err(|_| Error::ConnectionTimeout)??;
-    let http2 = stream.ssl().selected_alpn_protocol() == Some(b"h2");
+    let http2 = session.application == b"h2";
     if http2 && request.extensions().get::<Permit>().is_some() {
         send_h2_continue(request, options, stream, session, deadline).await
     } else {
@@ -737,14 +737,30 @@ pub(super) async fn connect_direct(
     Ok((stream, session))
 }
 
-pub(super) async fn connect_websocket<S: AsyncRead + AsyncWrite + Unpin>(
-    stream: S,
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) type ProxyStream = DirectStream;
+#[cfg(not(any(windows, target_os = "macos")))]
+pub(super) type ProxyStream = SslStream<TokioIo<hyper::upgrade::Upgraded>>;
+
+pub(super) async fn secure_tunnel(
+    stream: TokioIo<hyper::upgrade::Upgraded>,
     host: &str,
     port: u16,
     config: &ClientTls,
+    prefer_http2: bool,
     callbacks: Option<&HandshakeCallbacks>,
-) -> Result<(SslStream<S>, Session), Error> {
-    secure_stream(stream, host, port, config, false, callbacks).await
+) -> Result<(ProxyStream, Session), Error> {
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(rules) = native_tls::eligible(config, callbacks)? {
+        let (channel, session) =
+            native_tls::upgrade(stream, host, port, prefer_http2, &rules).await?;
+        return Ok((Box::new(channel), session));
+    }
+    let (stream, session) =
+        secure_stream(stream, host, port, config, prefer_http2, callbacks).await?;
+    #[cfg(any(windows, target_os = "macos"))]
+    let stream = Box::new(stream) as ProxyStream;
+    Ok((stream, session))
 }
 
 async fn secure_stream<S: AsyncRead + AsyncWrite + Unpin>(

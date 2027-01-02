@@ -30,7 +30,6 @@ use tokio::{
     sync::Notify,
     time,
 };
-use tokio_openssl::SslStream;
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef};
 use wasmtime_wasi::runtime::{self, AbortOnDropJoinHandle};
 use wasmtime_wasi_http::Error;
@@ -112,7 +111,7 @@ enum Transport {
     Plain(TcpStream),
     Tls(http_tls::DirectStream, Session),
     Proxy(TokioIo<Upgraded>),
-    ProxyTls(SslStream<TokioIo<Upgraded>>, Session),
+    ProxyTls(http_tls::ProxyStream, Session),
     Rejected(u16, HeaderMap),
 }
 
@@ -652,11 +651,12 @@ async fn open(opening: Opening) -> Outcome {
             .await?;
             return match tunnel {
                 Tunnel::Established(stream) => match tls {
-                    Some(tls) => http_tls::connect_websocket(
+                    Some(tls) => http_tls::secure_tunnel(
                         stream,
                         &options.host,
                         options.port,
                         &tls,
+                        false,
                         tls_callbacks.as_deref(),
                     )
                     .await

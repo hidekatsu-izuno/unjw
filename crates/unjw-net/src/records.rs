@@ -171,6 +171,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Tunnel<S> {
     pub fn track_pending(&mut self, count: std::sync::Arc<std::sync::atomic::AtomicI32>) {
         self.pending = Some(count);
     }
+    /// Adjust the caller's transport options without replacing the TLS state.
+    pub fn transport_mut(&mut self) -> &mut S {
+        &mut self.socket
+    }
     pub fn engine(&self) -> &Engine {
         &self.engine
     }
