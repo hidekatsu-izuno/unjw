@@ -498,7 +498,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::CertificateCanVerify.name(),
         |caller: Caller<'_, T>, handle: Handle| {
             let cert = object::<X509, _>(&caller, &handle)?;
-            let permitted = super::super::trust::can_verify(&cert.to_der()?);
+            let permitted = unjw_crypto::usage::can_verify(&cert.to_der()?);
             Ok(i32::from(permitted))
         },
     )?;

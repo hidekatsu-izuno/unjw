@@ -3,7 +3,7 @@
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 use std::sync::Arc;
 
-use openssl::x509::{CrlStatus, ReasonCode, X509Crl, X509CrlRef, X509KeyUsage};
+use openssl::x509::{CrlStatus, ReasonCode, X509Crl, X509CrlRef};
 use wasmtime::{Rooted, StructRef};
 
 use super::*;
@@ -246,9 +246,9 @@ fn check(
         }
         name = cert.subject_name();
         key = cert.public_key()?;
-        can_sign = cert
-            .key_usage()
-            .is_some_and(|usage| usage.contains(X509KeyUsage::CRL_SIGN));
+        can_sign = unjw_crypto::usage::allows_key(
+            &cert.to_der()?, unjw_crypto::usage::CRL_SIGN, false,
+        );
     }
     Ok(Ok(()))
 }

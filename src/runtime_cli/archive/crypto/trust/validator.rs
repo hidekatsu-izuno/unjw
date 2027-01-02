@@ -396,10 +396,8 @@ fn check_ordered_path<'a>(
             return Ok(Some((status::ALGORITHM_CONSTRAINED, index as i32)));
         }
         // An absent extension permits all uses. Invalid extensions remain empty.
-        if cert.key_usage().is_some_and(|usage| {
-            usage.bits() & 0xfe == 0
-                || index != 0 && usage.bits() & ffi::X509v3_KU_KEY_CERT_SIGN == 0
-        }) {
+        let mask = if index == 0 { 0xfe } else { unjw_crypto::usage::CERT_SIGN };
+        if !unjw_crypto::usage::allows_key(&cert.to_der()?, mask, true) {
             return Ok(Some((status::INVALID_KEY_USAGE, index as i32)));
         }
         if index != 0 {

@@ -9,6 +9,7 @@ pub mod curve25519;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod cms;
 pub mod der;
+pub mod usage;
 pub mod signed_data;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod ec;

@@ -86,35 +86,6 @@ fn key_usage(der: &[u8]) -> Option<Vec<u8>> {
     bit_string(value, 9)
 }
 
-pub(in crate::runtime_cli::archive::crypto) fn can_verify(der: &[u8]) -> bool {
-    let Some(mut list) = certificate_extensions(der) else {
-        return true;
-    };
-    let mut seen = false;
-    while !list.is_empty() {
-        let Some(ext) = Extension::next(&mut list) else {
-            return false;
-        };
-        if ext.oid != [0x55, 0x1d, 15] {
-            continue;
-        }
-        if seen {
-            return false;
-        }
-        seen = true;
-        if ext.critical {
-            let mut encoded = ext.value;
-            let Some(bits) = unjw_crypto::der::canonical_field(&mut encoded, 3) else {
-                return false;
-            };
-            if !encoded.is_empty() || !matches!(bits, [0..=7, first, ..] if first & 0x80 != 0) {
-                return false;
-            }
-        }
-    }
-    true
-}
-
 fn bit_string(value: &[u8], minimum: usize) -> Option<Vec<u8>> {
     let (&unused, bytes) = value.split_first()?;
     if unused >= 8 {
@@ -130,7 +101,8 @@ fn bit_string(value: &[u8], minimum: usize) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{can_verify, key_usage, unique_id};
+    use super::{key_usage, unique_id};
+    use unjw_crypto::usage::can_verify;
 
     #[test]
     fn critical_usage_requires_digital_signature() {

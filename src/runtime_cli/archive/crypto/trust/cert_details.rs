@@ -9,7 +9,6 @@ mod alternate_names;
 mod selector;
 mod usage;
 pub(super) use usage::extension;
-pub(in crate::runtime_cli::archive::crypto) use usage::can_verify;
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(

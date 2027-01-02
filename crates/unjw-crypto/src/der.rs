@@ -136,7 +136,12 @@ impl<'a> Extension<'a> {
     }
 }
 
-pub fn certificate_extensions(mut der: &[u8]) -> Option<&[u8]> {
+pub fn certificate_extensions(der: &[u8]) -> Option<&[u8]> {
+    checked_extensions(der).filter(|list| !list.is_empty())
+}
+
+// Distinguish an absent extension list from malformed DER for usage checks.
+pub(crate) fn checked_extensions(mut der: &[u8]) -> Option<&[u8]> {
     let mut body = canonical_field(&mut der, 0x30)?;
     let mut tbs = canonical_field(&mut body, 0x30)?;
     if tbs.first() == Some(&0xa0) {
@@ -149,6 +154,9 @@ pub fn certificate_extensions(mut der: &[u8]) -> Option<&[u8]> {
         if tbs.first() == Some(&tag) {
             canonical_field(&mut tbs, tag)?;
         }
+    }
+    if tbs.is_empty() && der.is_empty() {
+        return Some(&[]);
     }
     let mut wrapper = canonical_field(&mut tbs, 0xa3)?;
     let list = canonical_field(&mut wrapper, 0x30)?;
