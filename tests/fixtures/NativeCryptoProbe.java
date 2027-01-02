@@ -36,6 +36,25 @@ public class NativeCryptoProbe {
         }
         System.out.println("X.500 and PKCS12Attribute verified");
         if (args.length == 1 && ("Windows".equals(args[0]) || "macOS".equals(args[0]))) {
+            for (String name : new String[]{"DSA", "DH"}) {
+                java.security.KeyFactory.getInstance(name);
+                if ("DSA".equals(name) || "macOS".equals(args[0])) {
+                    try {
+                        KeyPairGenerator.getInstance(name);
+                        throw new AssertionError("unexpected generator " + name);
+                    } catch (java.security.NoSuchAlgorithmException expected) {}
+                }
+                try {
+                    java.security.AlgorithmParameterGenerator.getInstance(name);
+                    throw new AssertionError("unexpected parameter generator " + name);
+                } catch (java.security.NoSuchAlgorithmException expected) {}
+            }
+            for (String name : new String[]{"X448", "Windows".equals(args[0]) ? "X25519" : "DH"}) {
+                try {
+                    KeyAgreement.getInstance(name);
+                    throw new AssertionError("unexpected key agreement " + name);
+                } catch (java.security.NoSuchAlgorithmException expected) {}
+            }
             for (String unavailable : new String[]{"SHA256withDSA", "Ed448"}) {
                 try {
                     Signature.getInstance(unavailable);

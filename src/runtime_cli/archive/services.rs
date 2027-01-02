@@ -1554,6 +1554,7 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 AgreementAccepts,
                 AgreementDerive,
                 AlpnDecision,
+                AsymmetricAvailable,
                 AsymmetricDecode,
                 AsymmetricGenerate,
                 AsymmetricOpen,

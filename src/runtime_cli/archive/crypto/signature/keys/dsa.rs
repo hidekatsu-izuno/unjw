@@ -6,6 +6,7 @@ use openssl::pkey::Params;
 use std::ffi::c_char;
 
 // openssl-rs does not expose the subprime length control or parameter check.
+#[cfg(not(any(windows, target_os = "macos")))]
 unsafe extern "C" {
     fn EVP_PKEY_CTX_ctrl_str(
         ctx: *mut ffi::EVP_PKEY_CTX,
@@ -15,6 +16,10 @@ unsafe extern "C" {
     fn EVP_PKEY_param_check(ctx: *mut ffi::EVP_PKEY_CTX) -> i32;
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn generate(_: i32, _: i32) -> Option<Dsa<Params>> { None }
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn generate(bits: i32, qbits: i32) -> Option<Dsa<Params>> {
     let qbits = match (bits, qbits) {
         (512..=1024, 0 | 160) if bits % 64 == 0 => 160,
@@ -89,6 +94,10 @@ fn encode(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<Vec<u8>> {
     Some(der::der(0x30, &body))
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn configure(_: &BigNum, _: &BigNum, _: &BigNum) -> Option<PKey<Params>> { None }
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn configure(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<PKey<Params>> {
     let bits = p.num_bits();
     if !matches!(
@@ -112,6 +121,10 @@ fn configure(p: &BigNum, q: &BigNum, g: &BigNum) -> Option<PKey<Params>> {
     Some(key)
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn pair(_: &PKey<Params>) -> std::io::Result<(PKey<Private>, PKey<Public>)> { Err(std::io::ErrorKind::Unsupported.into()) }
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn pair(params: &PKey<Params>) -> std::result::Result<(PKey<Private>, PKey<Public>), ErrorStack> {
     let mut ctx = PkeyCtx::new(params)?;
     ctx.keygen_init()?;

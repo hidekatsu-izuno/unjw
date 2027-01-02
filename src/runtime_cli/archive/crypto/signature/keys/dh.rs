@@ -107,7 +107,12 @@ impl Parameters {
         Ok(Some(PKey::from_dh(dh)?))
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    fn generate(&self, _: Option<&mut [u8]>) -> std::io::Result<Option<PKey<Private>>> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn generate(&self, supplied: Option<&mut [u8]>) -> std::io::Result<Option<PKey<Private>>> {
         let n = (self.bits as usize).div_ceil(8);
         let mut local = Zeroizing::new(Vec::new());

@@ -96,6 +96,16 @@ pub(super) fn open<R: Read + Seek>(
     open_arguments(false, l, c)?;
     c.extend([Call(l.import(Import::AsymmetricOpen)), LocalSet(kind)]);
     open_status(status, l, c);
+    if generator {
+        use crate::wasm::archive_runtime::crypto::asymmetric;
+        c.extend([
+            I32Const(asymmetric::KEY_PAIR),
+            LocalGet(kind),
+            Call(l.import(Import::AsymmetricAvailable)),
+            I32Eqz,
+        ]);
+        fail_if(MISSING, l, c);
+    }
     select_builtin(caller, mode, provider, kind, true, l, c)?;
     if mode != 0 {
         c.push(End);

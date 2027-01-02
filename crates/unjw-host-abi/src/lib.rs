@@ -1325,6 +1325,7 @@ mod import_table {
         AsymmetricOpen => "asymmetric-open" : [ARRAY_REF, NULLABLE_ARRAY, I32] -> [I32, I32],
         AsymmetricParams => "asymmetric-params" : [I32, I32, NULLABLE_ARRAY, I32] -> [I32],
         AsymmetricGenerate => "asymmetric-generate" : [I32, I32, I32] -> [EXTERN, EXTERN],
+        AsymmetricAvailable => "asymmetric-available" : [I32, I32] -> [I32],
         AsymmetricDecode => "asymmetric-decode" : [I32, I32, ARRAY_REF] -> [EXTERN],
         PublicKeyAlgorithm => "public-key-algorithm" : [EXTERN_REF, ARRAY_REF] -> [ARRAY_REF],
         PublicKeyEncode => "public-key-encode" : [EXTERN_REF, ARRAY_REF] -> [ARRAY_REF],

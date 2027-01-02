@@ -16,16 +16,16 @@ pub(super) fn instance<R: Read + Seek>(
         Class::SunJce => (
             owner,
             "SunJCE",
-            "SunJCE Provider (OpenSSL)",
+            "SunJCE Provider",
             "sunJceProvider",
         ),
         Class::SunRsaSign => (
             owner,
             "SunRsaSign",
-            "SunRsaSign Provider (OpenSSL)",
+            "SunRsaSign Provider",
             "sunRsaProvider",
         ),
-        Class::SunEc => (owner, "SunEC", "SunEC Provider (OpenSSL)", "sunEcProvider"),
+        Class::SunEc => (owner, "SunEC", "SunEC Provider", "sunEcProvider"),
         _ => (
             if release <= 11 {
                 Class::LegacySunJsse
@@ -142,12 +142,13 @@ fn agreements<R: Read + Seek>(
         "(Ljava/lang/Object;)Ljava/util/List;",
         linker,
     )?;
-    for (algorithm, implementation, alias, since) in [
-        ("DiffieHellman", DhAgreement, Some("DH"), 8),
-        ("ECDH", EcAgreement, None, 8),
-        ("XDH", XdhAgreement, None, 11),
-        ("X25519", X25519Agreement, Some("1.3.101.110"), 11),
-        ("X448", X448Agreement, Some("1.3.101.111"), 11),
+    use crate::wasm::archive_runtime::{Import, crypto::asymmetric};
+    for (algorithm, implementation, alias, since, kind) in [
+        ("DiffieHellman", DhAgreement, Some("DH"), 8, 0),
+        ("ECDH", EcAgreement, None, 8, 1),
+        ("XDH", XdhAgreement, None, 11, 2),
+        ("X25519", X25519Agreement, Some("1.3.101.110"), 11, 3),
+        ("X448", X448Agreement, Some("1.3.101.111"), 11, 4),
     ] {
         if (owner == Class::SunJce) != (implementation == DhAgreement)
             || linker.classes.target_release() < since
@@ -155,6 +156,10 @@ fn agreements<R: Read + Seek>(
             continue;
         }
         code.extend([
+            W::I32Const(asymmetric::AGREEMENT),
+            W::I32Const(kind),
+            W::Call(linker.import(Import::AsymmetricAvailable)),
+            W::If(wasm_encoder::BlockType::Empty),
             W::StructNewDefault(service),
             W::LocalTee(2),
             W::LocalGet(1),
@@ -173,6 +178,7 @@ fn agreements<R: Read + Seek>(
             W::LocalGet(1),
             W::LocalGet(2),
             W::Call(put),
+            W::End,
         ]);
     }
     Ok(())

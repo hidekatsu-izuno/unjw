@@ -185,7 +185,10 @@ impl Algorithm {
                 ctx.keygen()
             }
             Self::Dh => return dh::generate(size),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Dsa => PKey::from_dsa(Dsa::generate(size)?),
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Dsa => return Err(std::io::ErrorKind::Unsupported.into()),
             Self::Ec => {
                 let curve = match size {
                     384 => Nid::SECP384R1,
@@ -279,12 +282,37 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     components::link(linker)?;
     linker.func_wrap(
         abi::MODULE,
+        Import::AsymmetricAvailable.name(),
+        |op: i32, kind: i32| {
+            use unjw::wasm::archive_runtime::crypto::asymmetric;
+            let available = match op {
+                asymmetric::KEY_PAIR => match Algorithm::from_index(kind) {
+                    Ok(Algorithm::Dsa) => !cfg!(any(windows, target_os = "macos")),
+                    Ok(Algorithm::Dh) => !cfg!(target_os = "macos"),
+                    Ok(_) => true, // AsymmetricOpen already filtered the curve.
+                    Err(_) => false,
+                },
+                asymmetric::AGREEMENT => match kind {
+                    0 => !cfg!(target_os = "macos"),
+                    1 => true,
+                    2 | 3 => !cfg!(windows),
+                    4 => !cfg!(any(windows, target_os = "macos")),
+                    _ => false,
+                },
+                asymmetric::PARAMETERS => !cfg!(any(windows, target_os = "macos")),
+                _ => false,
+            };
+            i32::from(available)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::AgreementAccepts.name(),
         |caller: Caller<'_, T>, private: Handle, kind: i32| {
             let Ok(private) = object::<PKey<Private>, _>(&caller, &private) else { return Ok(0i32) };
             let id = private.id();
             Ok(i32::from(match kind {
-                0 => id == Id::DH,
+                0 => !cfg!(target_os = "macos") && id == Id::DH,
                 1 => id == Id::EC,
                 2 => matches!(id, Id::X25519 | Id::X448),
                 3 => id == Id::X25519,
@@ -333,24 +361,29 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 });
                 return secret.map(|bytes| bytes_array(&mut caller, &template, &bytes)).transpose();
             }
-            let result = (|| {
-                let mut deriver = openssl::derive::Deriver::new(key)?;
-                deriver.set_peer(peer)?;
-                let width = deriver.len()?;
-                let mut bytes = zeroize::Zeroizing::new(vec![0u8; width]);
-                let used = deriver.derive(&mut bytes)?;
-                // JCE DH secrets occupy the modulus width, including leading zeroes.
-                if key.id() == Id::DH && used < width {
-                    bytes.copy_within(..used, width - used);
-                    bytes[..width - used].fill(0);
-                } else {
-                    bytes.truncate(used);
+            #[cfg(any(windows, target_os = "macos"))]
+            { Ok(None) }
+            #[cfg(not(any(windows, target_os = "macos")))]
+            {
+                let result = (|| {
+                    let mut deriver = openssl::derive::Deriver::new(key)?;
+                    deriver.set_peer(peer)?;
+                    let width = deriver.len()?;
+                    let mut bytes = zeroize::Zeroizing::new(vec![0u8; width]);
+                    let used = deriver.derive(&mut bytes)?;
+                    // JCE DH secrets occupy the modulus width, including leading zeroes.
+                    if key.id() == Id::DH && used < width {
+                        bytes.copy_within(..used, width - used);
+                        bytes[..width - used].fill(0);
+                    } else {
+                        bytes.truncate(used);
+                    }
+                    Ok::<_, ErrorStack>(bytes)
+                })();
+                match result {
+                    Ok(bytes) if !bytes.is_empty() => bytes_array(&mut caller, &template, &bytes).map(Some),
+                    _ => Ok(None),
                 }
-                Ok::<_, ErrorStack>(bytes)
-            })();
-            match result {
-                Ok(bytes) if !bytes.is_empty() => bytes_array(&mut caller, &template, &bytes).map(Some),
-                _ => Ok(None),
             }
         },
     )?;

@@ -116,6 +116,15 @@ pub(in crate::wasm::bytecode::crypto) fn open_service<R: Read + Seek>(
                     c.push(I32Or);
                 }
             }
+            if owner == AlgorithmParameterGenerator {
+                use crate::wasm::archive_runtime::crypto::asymmetric;
+                c.extend([
+                    I32Const(asymmetric::PARAMETERS),
+                    I32Const(kind),
+                    Call(l.import(Import::AsymmetricAvailable)),
+                    I32And,
+                ]);
+            }
             c.extend([If(E), LocalGet(0)]);
             if owner == AlgorithmParameters {
                 c.extend([

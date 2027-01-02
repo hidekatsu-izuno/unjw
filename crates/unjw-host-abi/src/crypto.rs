@@ -17,6 +17,13 @@ pub const DES_COPY: i32 = 0;
 pub const DES_ADJUST: i32 = 1;
 pub const DES_PARITY: i32 = 2;
 pub const DES_WEAK: i32 = 3;
+/// Operations whose availability depends on the execution host.
+pub mod asymmetric {
+    pub const KEY_PAIR: i32 = 0;
+    pub const AGREEMENT: i32 = 1;
+    pub const PARAMETERS: i32 = 2;
+}
+
 pub mod path_validation {
     pub const OK: i32 = 0;
     pub const UNSPECIFIED: i32 = 1;

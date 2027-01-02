@@ -2,6 +2,10 @@
 //! Key generation with a standard group is a separate operation.
 use super::*;
 
+#[cfg(any(windows, target_os = "macos"))]
+fn generate(_: i32, _: i32) -> Option<Parameters> { None }
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn generate(bits: i32, length: i32) -> Option<Parameters> {
     if !((512..=1024).contains(&bits) && bits % 64 == 0 || matches!(bits, 2048 | 3072))
         || !(0..=bits).contains(&length)
