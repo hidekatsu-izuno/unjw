@@ -12,6 +12,8 @@ pub mod reverse;
 #[cfg(target_os = "macos")]
 pub mod secure_transport;
 #[cfg(windows)]
+pub mod windows_trust;
+#[cfg(windows)]
 #[path = "schannel.rs"]
 pub mod tls;
 #[cfg(target_os = "macos")]

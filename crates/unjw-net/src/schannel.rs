@@ -304,7 +304,7 @@ impl Engine {
 /// An inbound credential for exactly one caller-selected TLS identity.
 /// No implicit credentials or client authentication are requested.
 #[derive(Clone)]
-pub struct Server(SchannelCred);
+pub struct Server(SchannelCred, Option<std::sync::Arc<[Vec<u8>]>>);
 impl Server {
     /// Only the exact certificate in the caller's personal store is eligible.
     pub fn from_certificate(der: &[u8]) -> io::Result<Self> {
@@ -323,7 +323,19 @@ impl Server {
             .enabled_protocols(&[Protocol::Tls12, Protocol::Tls13])
             .cert(cert)
             .acquire(Direction::Inbound)?;
-        Ok(Self(creds))
+        Ok(Self(creds, None))
+    }
+
+    pub fn with_client_anchors(mut self, roots: &[Vec<u8>]) -> io::Result<Self> {
+        let mut store = schannel::cert_store::Memory::new()?;
+        if roots.is_empty() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        for root in roots {
+            store.add_encoded_certificate(root)?;
+        }
+        self.1 = Some(roots.into());
+        Ok(self)
     }
     pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
         &self,
@@ -336,11 +348,48 @@ impl Server {
             metadata: Default::default(),
             chain: Default::default(),
         };
+        if self.1.is_some() {
+            builder.request_client_certificate();
+        }
         engine.transition(builder.accept(self.0.clone(), Records::default()))?;
-        crate::records::handshake(stream, engine).await
+        let stream = crate::records::handshake(stream, engine).await?;
+        if let Some(roots) = &self.1 {
+            // Schannel verifies possession of the private key. The application
+            // is responsible for the client chain and authentication purpose.
+            let leaf = match stream.engine().stream()?.peer_certificate() {
+                Ok(leaf) => leaf,
+                Err(e)
+                    if e.raw_os_error()
+                        == Some(windows_sys::Win32::Foundation::SEC_E_NO_CREDENTIALS) =>
+                {
+                    return Ok(stream);
+                }
+                Err(e) => return Err(e),
+            };
+            let mut input = vec![leaf.to_der().to_vec()];
+            if let Some(store) = leaf.cert_store() {
+                for cert in store.certs() {
+                    if cert.to_der() != leaf.to_der() {
+                        input.push(cert.to_der().to_vec());
+                    }
+                }
+            }
+            let verified = crate::windows_trust::verify_client(&input, roots)
+                .ok_or(io::ErrorKind::PermissionDenied)?;
+            stream
+                .engine()
+                .chain
+                .set(verified)
+                .map_err(|_| io::ErrorKind::InvalidData)?;
+        }
+        Ok(stream)
     }
 }
 impl Engine {
+    pub fn verified_client(&self) -> Option<&[Vec<u8>]> {
+        self.chain.get().map(Vec::as_slice)
+    }
+
     pub fn session_id(&self) -> io::Result<Vec<u8>> {
         self.stream()?.session_id()
     }

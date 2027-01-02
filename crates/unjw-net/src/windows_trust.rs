@@ -43,7 +43,7 @@ unsafe fn der(cert: &CERT_CONTEXT) -> Option<Vec<u8>> {
     Some(unsafe { slice::from_raw_parts(cert.pbCertEncoded, length) }.to_vec())
 }
 
-pub(super) fn issuers() -> Option<Vec<Vec<u8>>> {
+pub fn issuers() -> Option<Vec<Vec<u8>>> {
     // SAFETY: The store name is static. Enumeration consumes the previous
     // context and returns one owned reference on each successful call.
     unsafe {
@@ -77,18 +77,28 @@ pub(super) fn issuers() -> Option<Vec<Vec<u8>>> {
     }
 }
 
-pub(super) fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> {
+pub fn evaluate(input: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> {
     evaluate_at(input, client, None)
 }
 
-pub(super) fn evaluate_at(
+pub fn evaluate_at(
     input: &[Vec<u8>],
     client: bool,
     timestamp: Option<i64>,
 ) -> Option<Vec<Vec<u8>>> {
-    let (first, rest) = input.split_first()?;
-    // SAFETY: All input lengths are checked. Store, leaf and chain owners
-    // outlive queries and all nested accesses use validated counts.
+    evaluate_with(input, client, timestamp, None)
+}
+
+struct Engine(HCERTCHAINENGINE);
+impl Drop for Engine {
+    fn drop(&mut self) {
+        // SAFETY: this owns the chain engine created for the explicit roots.
+        unsafe { CertFreeCertificateChainEngine(self.0) }
+    }
+}
+
+fn memory_store(rest: &[Vec<u8>]) -> Option<Store> {
+    // SAFETY: Crypt32 copies each checked DER slice. The guard owns the store.
     unsafe {
         let store = CertOpenStore(CERT_STORE_PROV_MEMORY, 0, 0, 0, ptr::null());
         if store.is_null() {
@@ -108,6 +118,48 @@ pub(super) fn evaluate_at(
                 return None;
             }
         }
+        Some(store)
+    }
+}
+
+pub(crate) fn verify_client(input: &[Vec<u8>], roots: &[Vec<u8>]) -> Option<Vec<Vec<u8>>> {
+    if roots.is_empty() {
+        return None;
+    }
+    let anchors = memory_store(roots)?;
+    let mut handle = ptr::null_mut();
+    let options = CERT_CHAIN_ENGINE_CONFIG {
+        cbSize: size_of::<CERT_CHAIN_ENGINE_CONFIG>() as u32,
+        hExclusiveRoot: anchors.0,
+        ..Default::default()
+    };
+    // SAFETY: the exclusive store outlives both the query and the engine.
+    if unsafe { CertCreateCertificateChainEngine(&options, &mut handle) } == 0 || handle.is_null() {
+        return None;
+    }
+    let engine = Engine(handle);
+    let mut chain = evaluate_with(input, true, None, Some(&engine))?;
+    if chain.first()? != input.first()? || !roots.contains(chain.last()?) {
+        return None;
+    }
+    if chain.len() > 1 {
+        chain.pop();
+    }
+    chain.retain(|cert| input.contains(cert));
+    Some(chain)
+}
+
+fn evaluate_with(
+    input: &[Vec<u8>],
+    client: bool,
+    timestamp: Option<i64>,
+    engine: Option<&Engine>,
+) -> Option<Vec<Vec<u8>>> {
+    let (first, rest) = input.split_first()?;
+    let store = memory_store(rest)?;
+    // SAFETY: All input lengths are checked. Store, leaf and chain owners
+    // outlive queries and all nested accesses use validated counts.
+    unsafe {
         let leaf = CertCreateCertificateContext(
             X509_ASN_ENCODING,
             first.as_ptr(),
@@ -149,12 +201,18 @@ pub(super) fn evaluate_at(
         };
         let mut chain = ptr::null_mut();
         if CertGetCertificateChain(
-            ptr::null_mut(),
+            engine.map_or(ptr::null_mut(), |e| e.0),
             leaf.0,
             when.as_ref().map_or(ptr::null(), ptr::from_ref),
             store.0,
             &params,
-            CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL | CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE,
+            CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL
+                | CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE
+                | if engine.is_some() {
+                    CERT_CHAIN_DISABLE_AIA
+                } else {
+                    0
+                },
             ptr::null(),
             &mut chain,
         ) == 0

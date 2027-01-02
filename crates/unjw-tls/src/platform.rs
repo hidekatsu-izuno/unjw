@@ -8,8 +8,7 @@ use std::ffi::c_ulong;
 use std::ffi::{c_int, c_void};
 
 #[cfg(windows)]
-#[path = "platform/windows.rs"]
-mod os;
+use unjw_net::windows_trust as os;
 #[cfg(target_os = "macos")]
 #[path = "platform/macos.rs"]
 mod os;

@@ -37,6 +37,7 @@ use crate::{secbuf, secbuf_desc, Inner, ACCEPT_REQUESTS, INIT_REQUESTS};
 
 /// A builder type for `TlsStream`s.
 pub struct Builder {
+    request_client_certificate: bool,
     domain: Option<Vec<u16>>,
     use_sni: bool,
     accept_invalid_hostnames: bool,
@@ -48,6 +49,7 @@ pub struct Builder {
 impl Default for Builder {
     fn default() -> Builder {
         Builder {
+            request_client_certificate: false,
             domain: None,
             use_sni: true,
             accept_invalid_hostnames: false,
@@ -59,6 +61,14 @@ impl Default for Builder {
 }
 
 impl Builder {
+    /// Ask for a client certificate. The server application must validate
+    /// the returned certificate before exposing the stream.
+    pub fn request_client_certificate(&mut self) -> &mut Builder {
+        self.request_client_certificate = true;
+        self
+    }
+
+
     /// Returns a new `Builder`.
     pub fn new() -> Builder {
         Builder::default()
@@ -198,6 +208,7 @@ impl Builder {
             verify_callback: self.verify_callback.clone(),
             stream,
             server,
+            request_client_certificate: self.request_client_certificate,
             accept_first: true,
             state: State::Initializing {
                 needs_flush: false,
@@ -243,6 +254,7 @@ pub struct TlsStream<S> {
     stream: S,
     state: State,
     server: bool,
+    request_client_certificate: bool,
     accept_first: bool,
     needs_read: usize,
     // valid from position() to len()
@@ -510,7 +522,9 @@ where
                     &mut self.cred.as_inner(),
                     ptr,
                     &mut inbuf_desc,
-                    ACCEPT_REQUESTS,
+                    ACCEPT_REQUESTS | if self.request_client_certificate {
+                        windows_sys::Win32::Security::Authentication::Identity::ASC_REQ_MUTUAL_AUTH
+                    } else { 0 },
                     0,
                     self.context.get_mut(),
                     &mut outbuf_desc,
