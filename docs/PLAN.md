@@ -502,7 +502,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | <a id="todo-rest-provider"></a>[Jakarta REST の組み込みプロバイダー](#jakarta-providers) | 実装・検証 | サーバーのフィルター・インターセプター、WAR の動的なプロバイダー選択・シングルトンのプロバイダー・CDI 連携、クライアントの独自のホスト名検証、Java 8 の独自マネージャーの呼び出し。組み込みストアの接続別設定は Java 8・25 で検証済み。 |
 | <a id="todo-websocket"></a>[Jakarta WebSocket の組み込みコンテナ](#jakarta-providers) | 実装・検証 | クライアント接続、サーバーの HTTP Upgrade、エンドポイントとフレーム配送。 |
 | <a id="todo-jsp"></a>[JSP の事前変換](#scope-jsp) | 実装・検証 | 一般の EL 式、カスタムタグ、[JSTL 3.0](#scope-jstl) の残りのタグと関数の事前解決と描画、依存関係による差分再生成と JSP API の互換性（第48節）。動的登録は事前変換済みページへの対応付けに限り、リクエスト中に翻訳しない。 |
-| <a id="todo-windows-cng"></a>[Windows 版の OpenSSL 依存廃止](#scope-windows-cng) | 実装・検証 | コンパイラーとランタイムの暗号を CNG、TLS を Schannel に移行する。Crypt32 による信頼判定を維持し、ビルド・実行双方から OpenSSL を除く。 |
+| <a id="todo-windows-cng"></a>[Windows・macOS 版の OpenSSL 依存廃止](#scope-windows-cng) | 実装・検証 | Windows は CNG・Crypt32・Schannel、macOS は CommonCrypto・Security・Network に移し、ビルド・実行双方から OpenSSL を除く。 |
 | <a id="todo-kerberos"></a>[Kerberos と SASL](#scope-kerberos) | 実装 | KDC と SASL の GSSAPI。DIGEST-MD5 と NTLM は既定で無効にし、明示的に有効化した方式だけを提供する。`jdk.sasl.disabledMechanisms` の禁止を優先する。 |
 | <a id="todo-jgss"></a>[JGSS](#scope-jgss) | 実装 | 資格情報の取得、認証確立、暗号化通信。 |
 
@@ -2444,9 +2444,13 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 **✅** [SunJCE の選択](../tests/fixtures/CryptoProviderProbe.java)、明示的な NullCipher、暗号ストリーム、XML 署名の [KeyInfo](../tests/fixtures/XmlKeyInfoProbe.java) と [パラメーター](../tests/fixtures/XmlDsigSpecProbe.java)の構築を比較した。外部鍵の取得や未対応の変換パラメーターによる署名は対象に含まない。
 
 <a id="scope-windows-cng"></a>
-### Windows 版の OpenSSL 依存廃止と CNG への移行
+### Windows・macOS 版の OpenSSL 依存廃止と OS 標準 API への移行
 
-[残課題](#todo-windows-cng)　**移行中**　Windows をターゲットにする unjw は、JAR・WAR の変換、AOT、実行、Servlet 配信のすべてで OpenSSL を必要としない構成にする。OpenSSL の静的同梱、DLL の動的探索、失敗時の OpenSSL への再試行も行わない。Windows 以外のバックエンドは維持する。生成するアプリ Wasm に OS 固有のハンドルや暗号ライブラリを含めない。
+[残課題](#todo-windows-cng)　**移行中**　Windows・macOS をターゲットにする unjw は、JAR・WAR の変換、AOT、実行、Servlet 配信のすべてで OpenSSL を必要としない構成にする。OpenSSL の静的同梱、DLL の動的探索、失敗時の OpenSSL への再試行も行わない。Linux はシステムの OpenSSL を維持する。生成するアプリ Wasm に OS 固有のハンドルや暗号ライブラリを含めない。
+
+**ハッシュ・HMAC・乱数**　[unjw-crypto](../crates/unjw-crypto/src/lib.rs) は Windows で BCrypt、macOS で CommonCrypto、Linux で OpenSSL を使う。組み込みの `MessageDigest`・XML ダイジェスト・HMAC は OS が提供する方式だけを使い、利用できない方式は Java 側で例外にする。アプリ指定のプロバイダーは維持する。[手動試験](../.github/workflows/platform-crypto.yml) で各 OS の既知値・複製・再初期化と Windows・macOS のクレート依存を確認する。CLI 全体の依存解消とは別に判定する。
+
+**macOS の残作業**　共通鍵暗号・鍵導出には [CommonCrypto](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include)、公開鍵・鍵共有・Keychain・証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
 
 | 用途 | Windows での担当と移行対象 |
 | --- | --- |
@@ -2456,19 +2460,19 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 | TLS | [Schannel と SSPI](https://learn.microsoft.com/en-us/windows/win32/secauthn/secure-channel) を [JSSE](../src/runtime_cli/tls.rs)、[HTTP](../src/runtime_cli/http_tls.rs)、[Servlet](../src/runtime_cli/servlet_tls.rs)、RMI で共有する。クライアント・サーバー、相互認証、SNI、ALPN、セッション再開、終了通知、`SSLEngine` の部分入出力と非同期 I/O を検査する。Java の制約と OS のポリシーをともに満たす場合だけ接続する。 |
 | 汎用多倍長演算 | [BigInteger](../src/runtime_cli/archive/big_integer.rs) と [BigDecimal](../src/runtime_cli/archive/big_decimal.rs) の係数は全 OS で Rust の `num_bigint::BigInt` を共有する。鍵・証明書を扱う OpenSSL プロバイダーとの境界で必要な場合だけ BIGNUM に変換する。速度・ピークメモリ・バイナリサイズの比較は別途行う。 |
 
-**乱数生成の移行状況**　[共通の乱数取得処理](../src/runtime_cli/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。非 Windows は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。Windows のビルドと実機検証、非 Windows の回帰確認は未完了。
+**乱数生成の移行状況**　[共通の乱数取得処理](../src/runtime_cli/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。macOS は `CCRandomGenerateBytes` を使い、Linux は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。Windows のビルドと実機検証、非 Windows の回帰確認は未完了。
 
 **実装順と受入条件**
 
 1. [依存定義](../Cargo.toml)、[ビルドスクリプト](../build.rs) と直接・推移依存をターゲット別に棚卸しする。ホストが Linux のクロスビルドでもターゲットに応じて選択する。共通 API から OpenSSL 固有の型を除き、既存の `windows-sys` を優先してハンドルの解放と鍵バッファーの消去を共通化する。
 2. 乱数・ハッシュから移す。[JAR 署名](../src/java/jar_signing.rs)、[リソース索引](../src/wasm/archive_runtime/resources/index.rs)、クラス生成、シリアライズ UID、一時ファイル、セッション ID、WebSocket、XML 署名にも適用する。OS 間で同じ入力の識別子と署名検証結果を比較する。
 3. 鍵・証明書・TLS を移す。対応する Windows 版ごとに利用可能な機能を確認し、要求された機能を提供できないプロバイダーは該当 Java API の例外で失敗させる。弱い方式への変更や検証省略は行わない。既存の Java 機能が失われる場合は切り替え前に差分と代替案を提示して確認する。
-4. Windows 用の依存グラフから `openssl`、`openssl-sys`、`tokio-openssl`、`openssl-src` を除く。OpenSSL のヘッダー・ライブラリ・DLL がない Windows 環境でビルドし、依存グラフ、リンク結果、実行時ロードを検査する。ビルド時の外部コマンドやテスト用証明書の準備にも OpenSSL を要求しない。
-5. Windows 実機で OpenJDK 8・11・17・21・25 と比較する。正常系に加えて未対応プロバイダー、信頼されない証明書、ホスト名不一致、期限切れ、署名不一致、明示ストア、通信制限、反復実行時のハンドル解放を検査する。非 Windows 版の回帰も確認する。クロスコンパイルだけでは完了扱いにしない。
+4. Windows・macOS 用の依存グラフから `openssl`、`openssl-sys`、`tokio-openssl`、`openssl-src` を除く。OpenSSL のヘッダー・ライブラリ・DLL・dylib がない Windows・macOS 環境でビルドし、依存グラフ、リンク結果、実行時ロードを検査する。ビルド時の外部コマンドやテスト用証明書の準備にも OpenSSL を要求しない。
+5. Windows・macOS 実機で OpenJDK 8・11・17・21・25 と比較する。正常系に加えて未対応プロバイダー、信頼されない証明書、ホスト名不一致、期限切れ、署名不一致、明示ストア、通信制限、反復実行時のハンドル解放を検査する。非 Windows 版の回帰も確認する。クロスコンパイルだけでは完了扱いにしない。
 
-### 現行の OpenSSL 実装と比較結果
+### 暗号実装と比較結果
 
-`javax.crypto`、`javax.net.ssl`、`java.xml.crypto` の暗号処理は Rust ランタイムから `openssl` クレートを通じてプラットフォームの OpenSSL を使う。JAR 経路で `MessageDigest` と HMAC の状態を OpenSSL に保持し、バイト配列の範囲や NIO バッファーから順次読み込めるようにした。[OpenSSL ランタイム](../src/runtime_cli/archive/crypto.rs) · [Java XML 暗号 API](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml.crypto/module-summary.html)
+共通鍵暗号、署名、TLS などに OpenSSL 依存が残っている。JAR 経路の `MessageDigest` と HMAC は各 OS のプロバイダーに状態を保持し、バイト配列の範囲や NIO バッファーから順次読み込めるようにした。[暗号ランタイム](../src/runtime_cli/archive/crypto.rs) · [Java XML 暗号 API](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml.crypto/module-summary.html)
 
 `XMLSignatureFactory` は fastxml ベースの DOM に XML 署名を追加し、既存の署名を検証する。埋め込み署名の変換、同一文書内の参照、包括的・排他的正規化を扱い、参照のダイジェストと署名値は OpenSSL で処理する。`KeyInfo` は RSA・EC・DSA の公開鍵のほか、`X509Data` の証明書チェーン、CRL、サブジェクト名、SKI、発行者名とシリアル番号を元の順序で読み書きする。検証鍵は Java が渡した鍵または `KeySelector` で選ぶ。外部 URI、`KeyInfo` の拡張要素、追加の変換は実装途上。[DOM 署名ランタイム](../crates/unjw-xml/src/dom/signature.rs) · [XML Signature Syntax and Processing](https://www.w3.org/TR/xmldsig-core/)
 
