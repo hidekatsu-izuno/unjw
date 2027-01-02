@@ -105,7 +105,7 @@ impl ConnectionLabel {
 pub(super) enum ClientContext {
     #[default]
     Platform,
-    Java(Option<(Arc<SslContext>, i32)>),
+    Java(Option<(tls::JavaContext, i32)>),
 }
 
 #[derive(Clone, Default)]
@@ -140,7 +140,7 @@ impl ClientTls {
             && match (&self.context, &other.context) {
                 (ClientContext::Platform, ClientContext::Platform) => true,
                 (ClientContext::Java(Some((left, _))), ClientContext::Java(Some((right, _)))) => {
-                    Arc::ptr_eq(left, right)
+                    left.same(right)
                 }
                 _ => false,
             }
@@ -177,7 +177,7 @@ impl ClientTls {
                     .map_err(|error| tls_error(error.clone()))?,
                 jca::TLS_1_2 | jca::TLS_1_3,
             ),
-            ClientContext::Java(Some((context, enabled))) => (context.as_ref(), *enabled),
+            ClientContext::Java(Some((context, enabled))) => (context.backend().map_err(tls_error)?, *enabled),
             ClientContext::Java(None) => {
                 return Err(tls_error(io::Error::other("uninitialized SSLContext")));
             }
@@ -1241,7 +1241,7 @@ mod tests {
             anchors: None,
             platform_trust: false,
             packet_size: 0,
-            context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
+            context: ClientContext::Java(Some((client.into(), jca::TLS_1_2 | jca::TLS_1_3))),
             protocols: Some(jca::TLS_1_3),
             ciphers: None,
             server_names: None,
@@ -1315,7 +1315,7 @@ mod tests {
                 anchors: None,
                 platform_trust: false,
                 packet_size: 0,
-                context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
+                context: ClientContext::Java(Some((client.into(), jca::TLS_1_2 | jca::TLS_1_3))),
                 protocols: None,
                 ciphers: None,
                 server_names: None,
@@ -1407,7 +1407,7 @@ mod tests {
             anchors: None,
             platform_trust: false,
             packet_size: 0,
-            context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
+            context: ClientContext::Java(Some((client.into(), jca::TLS_1_2 | jca::TLS_1_3))),
             protocols: None,
             ciphers: None,
             server_names: None,

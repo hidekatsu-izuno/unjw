@@ -201,7 +201,7 @@ fn tls_pair() -> (HostState, openssl::ssl::SslContext) {
     });
     let mut state = HostState::new(WasiCtx::builder().build());
     state.routing.tls.context =
-        http_tls::ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3)));
+        http_tls::ClientContext::Java(Some((client.into(), jca::TLS_1_2 | jca::TLS_1_3)));
     (state, server)
 }
 

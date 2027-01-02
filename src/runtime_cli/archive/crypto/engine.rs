@@ -224,7 +224,7 @@ impl Drop for Engine {
 }
 
 impl Engine {
-    fn new(context: SslContext, protocols: i32, peer: Option<String>) -> Self {
+    fn new(context: impl Into<tls::JavaContext>, protocols: i32, peer: Option<String>) -> Self {
         Self {
             #[cfg(any(windows, target_os = "macos"))]
             default_client: false,
@@ -906,7 +906,7 @@ fn open<T>(
 ) -> Result<(i32, Option<Handle>)> {
     let state = state::<Tls, _>(&caller, &context)?;
     let tls = state.lock_unpoisoned();
-    let Some(context) = tls.context.as_deref().cloned() else {
+    let Some(context) = tls.context.clone() else {
         return Ok((jca::TLS_STATE_ERROR, None));
     };
     let peer = peer.map(|chars| string(&mut caller, &chars)).transpose()?;
@@ -1132,7 +1132,7 @@ pub(in crate::runtime_cli::archive) fn link<T: 'static>(linker: &mut Linker<T>) 
                 } else {
                     context.protocol.protocols()
                 };
-                CipherSuites::available(native, versions, supported)?
+                native.suites(versions, supported)?
             };
             java_names(&mut caller, &array, &empty, suites.names())
         },

@@ -1805,11 +1805,7 @@ fn tls_settings<T>(caller: &mut Caller<'_, T>, client: &Rooted<StructRef>) -> Re
                 context
                     .as_ref()
                     .and_then(|(native, _)| {
-                        crate::runtime_cli::tls::CipherSuites::available(
-                            native,
-                            jca::TLS_1_2 | jca::TLS_1_3,
-                            true,
-                        )
+                        native.suites(jca::TLS_1_2 | jca::TLS_1_3, true)
                         .ok()
                         .and_then(|available| available.select(&names))
                     })

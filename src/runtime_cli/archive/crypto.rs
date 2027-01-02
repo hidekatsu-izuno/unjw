@@ -30,7 +30,6 @@ use openssl::{
     md::{Md, MdRef},
     md_ctx::MdCtx,
     pkey::{PKey, Private},
-    ssl::SslContext,
 };
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, error::Context};
 use zeroize::Zeroizing;
@@ -121,11 +120,11 @@ struct Tls {
     record_anchors: Option<Arc<[Vec<u8>]>>,
     // Built-in managers can also be used by the synchronous URL transport.
     // Keep its cache separate from contexts which delegate trust to Java.
-    url_context: Option<(Arc<SslContext>, bool)>,
+    url_context: Option<(tls::JavaContext, bool)>,
     platform_trust: bool,
     policy: tls::policy::Policy,
     protocol: Protocol,
-    context: Option<Arc<SslContext>>,
+    context: Option<tls::JavaContext>,
     sessions: tls::SessionContexts,
     prefer_local_cipher_order: bool,
 }
@@ -139,7 +138,7 @@ fn state<S: Send + 'static, T>(caller: &Caller<'_, T>, handle: &Handle) -> Resul
 pub(super) fn ssl_context<T>(
     caller: &Caller<'_, T>,
     handle: &Handle,
-) -> Result<(Option<(Arc<SslContext>, i32)>, Arc<tls::policy::Rules>, bool, bool, Option<Arc<[Vec<u8>]>>)> {
+) -> Result<(Option<(tls::JavaContext, i32)>, Arc<tls::policy::Rules>, bool, bool, Option<Arc<[Vec<u8>]>>)> {
     let state = state::<Tls, _>(caller, handle)?;
     let tls = state.lock_unpoisoned();
     Ok((
@@ -167,8 +166,8 @@ pub(super) fn url_tls<T>(
         snapshot
     } else if matches!(tls.protocol, Protocol::Default) {
         // Default is initialized at creation and always uses platform trust.
-        let context = tls::context_with_sessions(tls.protocol.protocols(), None, &[], None)?;
-        (Arc::new(context), true)
+        let context = tls::JavaContext::new(tls.protocol.protocols(), None, &[], None)?;
+        (context, true)
     } else {
         return Ok(None);
     };
@@ -185,7 +184,7 @@ pub(super) fn url_tls<T>(
 fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<settings::Settings>> {
     let state = state::<Tls, _>(caller, handle)?;
     let tls = state.lock_unpoisoned();
-    Ok(tls.context.as_deref().cloned().map(|context| {
+    Ok(tls.context.clone().map(|context| {
         let mut settings = settings::Settings::new(context, tls.protocol.protocols());
         settings.policy = tls.policy.clone();
         settings.platform_trust = tls.platform_trust;
@@ -218,12 +217,12 @@ fn open_context<T>(
                 Some(&[]),
                 &sessions,
                 tls::verification::Roles::Both,
-            )
+            ).map(tls::JavaContext::from)
         } else {
-            tls::context_with_sessions(protocol.protocols(), None, &[], Some(&sessions))
+            tls::JavaContext::new(protocol.protocols(), None, &[], Some(&sessions))
         };
         match result {
-            Ok(context) => Some(Arc::new(context)),
+            Ok(context) => Some(context),
             Err(_) => return Ok((jca::FAILED, None)),
         }
     } else {
@@ -309,14 +308,14 @@ fn initialize_tls<T>(
         Trust::Builtin(manager) => {
             let anchors = trust::manager(caller, &manager)?.anchors();
             let Some(keys) = identities.as_deref() else { return Ok(jca::FAILED) };
-            let Ok(native) = tls::context_with_sessions(protocols, anchors, keys, None) else {
+            let Ok(native) = tls::JavaContext::new(protocols, anchors, keys, None) else {
                 return Ok(jca::FAILED);
             };
-            url_context = Some((Arc::new(native), anchors.is_none()));
-            tls::context_with_java_trust(protocols, Some(keys), &ssl.sessions, tls::verification::Roles::Both)
+            url_context = Some((native, anchors.is_none()));
+            tls::context_with_java_trust(protocols, Some(keys), &ssl.sessions, tls::verification::Roles::Both).map(tls::JavaContext::from)
         }
         Trust::Java(roles) => {
-            tls::context_with_java_trust(protocols, identities.as_deref(), &ssl.sessions, roles)
+            tls::context_with_java_trust(protocols, identities.as_deref(), &ssl.sessions, roles).map(tls::JavaContext::from)
         }
         Trust::Native { manager, explicit } => {
             let anchors = if let Some(manager) = &manager {
@@ -328,14 +327,14 @@ fn initialize_tls<T>(
             };
             platform_trust = anchors.is_none();
             if let Some(identities) = &identities {
-                tls::context_with_sessions(protocols, anchors, identities, Some(&ssl.sessions))
+                tls::JavaContext::new(protocols, anchors, identities, Some(&ssl.sessions))
             } else {
-                tls::context_with_java_keys(protocols, anchors, &ssl.sessions)
+                tls::context_with_java_keys(protocols, anchors, &ssl.sessions).map(tls::JavaContext::from)
             }
         }
     }
     .map(|context| {
-        ssl.context = Some(Arc::new(context));
+        ssl.context = Some(context);
         ssl.native_managers = native_managers;
         ssl.platform_client = native_managers && platform_trust
             && identities.as_ref().is_some_and(|keys| keys.is_empty());

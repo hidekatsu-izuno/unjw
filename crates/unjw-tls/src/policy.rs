@@ -224,6 +224,17 @@ impl Rules {
         enabled: &mut i32,
         ciphers: Option<&CipherSuites>,
     ) -> io::Result<Option<CipherSuites>> {
+        self.restrict_using(enabled,ciphers, |mask| Ok(CipherSuites::available(context,mask,false)?))
+    }
+
+    #[cfg(any(windows,target_os="macos"))]
+    pub fn restrict_native(&self,enabled:&mut i32,ciphers:Option<&CipherSuites>) -> io::Result<Option<CipherSuites>> {
+        self.restrict_using(enabled,ciphers, |mask| Ok(CipherSuites::native(mask)))
+    }
+
+    fn restrict_using(&self, enabled:&mut i32, ciphers: Option<&CipherSuites>,
+        available: impl FnOnce(i32) -> io::Result<CipherSuites>,
+    ) -> io::Result<Option<CipherSuites>> {
         if self.invalid {
             return Err(io::Error::other(
                 "unsupported jdk.tls.disabledAlgorithms condition",
@@ -235,7 +246,7 @@ impl Rules {
         }
         let mut selected = match ciphers {
             Some(list) => list.clone(),
-            None => CipherSuites::available(context, *enabled, false)?,
+            None => available(*enabled)?,
         };
         selected.retain(|name| self.allows(name));
         Ok(Some(selected))

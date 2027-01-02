@@ -123,9 +123,7 @@ pub(super) fn eligible(
             if let Some(requested) = &config.ciphers
                 && !requested
                     .names()
-                    .eq(tls::CipherSuites::available(context, both, false)
-                        .map_err(tls_error)?
-                        .names())
+                    .eq(context.suites(both, false).map_err(tls_error)?.names())
             {
                 #[cfg(windows)]
                 return Ok(None);

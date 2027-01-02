@@ -5,7 +5,7 @@ use std::{io, sync::Arc};
 
 use openssl::{
     error::ErrorStack,
-    ssl::{Ssl, SslContext, SslOptions, SslVerifyMode},
+    ssl::{Ssl, SslOptions, SslVerifyMode},
 };
 use unjw::wasm::archive_runtime::crypto as jca;
 use wasmtime::{ArrayRef, Caller, Result, Rooted, StructRef, error::Context};
@@ -19,7 +19,7 @@ use crate::runtime_cli::tls::{
 pub(super) struct Settings {
     pub(super) platform_trust: bool,
     pub(super) policy: tls::policy::Policy,
-    context: SslContext,
+    context: tls::JavaContext,
     algorithms: HandshakeAlgorithms,
     pub(super) constrained: Option<(i32, CipherSuites, HandshakeAlgorithms)>,
     default_protocols: i32,
@@ -44,11 +44,11 @@ pub(super) struct Settings {
 }
 
 impl Settings {
-    pub(super) fn new(context: SslContext, protocols: i32) -> Self {
+    pub(super) fn new(context: impl Into<tls::JavaContext>, protocols: i32) -> Self {
         Self {
             platform_trust: false,
             policy: Default::default(),
-            context,
+            context: context.into(),
             algorithms: HandshakeAlgorithms::default(),
             constrained: None,
             default_protocols: protocols,
@@ -103,7 +103,7 @@ impl Settings {
             } else {
                 jca::TLS_1_2
             };
-        let selected = rules.restrict(&self.context, &mut enabled, self.ciphers.as_ref())?;
+        let selected = rules.restrict_native(&mut enabled, self.ciphers.as_ref())?;
         if enabled == 0 {
             return Err(io::ErrorKind::Unsupported.into());
         }
@@ -137,11 +137,7 @@ impl Settings {
             // Schannel cannot express an arbitrary per-connection suite list.
             // Preserve explicit JSSE lists on the configurable path.
             if let Some(requested) = &self.ciphers
-                && !requested.names().eq(CipherSuites::available(
-                    &self.context,
-                    self.default_protocols,
-                    false,
-                )?
+                && !requested.names().eq(self.context.suites(self.default_protocols, false)?
                 .names())
             {
                 return Ok(None);
@@ -180,7 +176,8 @@ impl Settings {
             }
         }
         let rules = self.policy.snapshot();
-        let restricted = rules.restrict(&self.context, &mut enabled, ciphers)?;
+        let backend = self.context.backend()?;
+        let restricted = rules.restrict(backend, &mut enabled, ciphers)?;
         let filtered = rules.algorithms(algorithms);
         let algorithms = filtered.as_ref().unwrap_or(algorithms);
         let ciphers = restricted.as_ref().or(ciphers);
@@ -196,7 +193,7 @@ impl Settings {
                 .encode()
                 .ok_or_else(|| io::Error::other("invalid TLS application protocols"))?
         };
-        let mut ssl = Ssl::new(&self.context)?;
+        let mut ssl = Ssl::new(backend)?;
         tls::prepare_metadata(&mut ssl, client)?;
         tls::identity::prepare(&mut ssl)?;
         tls::protocols(&mut ssl, protocols)?;
@@ -333,11 +330,11 @@ impl Settings {
 
     pub(super) fn suites(&self, supported: bool) -> Result<CipherSuites, ErrorStack> {
         if supported {
-            return CipherSuites::available(&self.context, jca::TLS_1_2 | jca::TLS_1_3, true);
+            return self.context.suites(jca::TLS_1_2 | jca::TLS_1_3, true);
         }
         match &self.ciphers {
             Some(ciphers) => Ok(ciphers.clone()),
-            None => CipherSuites::available(&self.context, self.default_protocols, false),
+            None => self.context.suites(self.default_protocols, false),
         }
     }
 }
