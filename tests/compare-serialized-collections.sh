@@ -18,7 +18,7 @@ for probe in SerializedNavigableProbe SerializedSequencedProbe SerializedSinglet
         if (( version < release )); then continue; fi
         "$java" -jar "$work/app.jar" emit >"$work/java.ser"
         "$java" -jar "$work/app.jar" read <"$work/java.ser" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" -- read <"$work/java.ser" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         "$cli" run "$work/app.wasm" -- emit >"$work/wasm.ser"

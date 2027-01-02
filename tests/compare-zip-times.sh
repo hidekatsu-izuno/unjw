@@ -19,7 +19,7 @@ javac --release "$release" -Xlint:-options -d "$work/classes" "tests/fixtures/$p
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 mkdir "$work/data"
 "$java" -jar "$work/app.jar" "$work/data/ref.zip" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "$work/data::/data" "$work/app.wasm" -- /data/out.zip >"$work/out"
 diff -u "$work/ref" "$work/out"
 "$java" -jar "$work/app.jar" "$work/data/out.zip" read >"$work/from-wasm"

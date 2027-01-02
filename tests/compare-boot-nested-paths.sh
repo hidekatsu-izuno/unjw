@@ -67,7 +67,7 @@ compare alternate 'alternate.jar!/probe,tools.jar!/lib'
 compare absent 'without.jar!/probe,tools.jar!/lib'
 compare embedded 'extras,tools.jar!/probe,tools.jar!/lib'
 (cd "$home" && "$reference" -jar ../app.jar >../expected &&
-    "$cli" compile --java-version "$version" ../app.jar -o ../app.wasm)
+    "$cli" wasm --java-version "$version" ../app.jar -o ../app.wasm)
 mv "$home" "$work/moved"
 mv "$work/app.jar" "$work/moved/"
 "$cli" run "$work/app.wasm" >"$work/result"

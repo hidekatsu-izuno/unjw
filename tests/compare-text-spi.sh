@@ -18,7 +18,7 @@ for java in "$@"; do
     for probe in TextSpiProbe TextSpiCompactProbe; do
         if (( version < 17 )) && [[ $probe == TextSpiCompactProbe ]]; then continue; fi
         "$java" -jar "$work/$probe.jar" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+        "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
         "$cli" run "$work/$probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version)"

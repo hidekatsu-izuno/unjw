@@ -16,7 +16,7 @@ if [[ ${1:-} == --partial-write ]]; then
         version=$("$java" -XshowSettings:properties -version 2>&1 |
             awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
         "$java" -Djava.awt.headless=true -jar "$work/app.jar" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" -- bulk-tiff >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version)"
@@ -34,7 +34,7 @@ for probe in AccessibilityProbe ImageStreamProbe ImageFileProbe ImageSpiProbe Im
         run_args=(--allow-dir "$work/files::.")
     fi
     "$java" -jar "$work/app.jar" "${reference_args[@]}" >"$work/expected"
-    "$cli" compile --java-version 25 "$work/app.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/$probe.wasm"
     "$cli" run "${run_args[@]}" "$work/$probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java 25)"

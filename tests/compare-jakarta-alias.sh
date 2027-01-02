@@ -22,7 +22,7 @@ JAVA
     java -cp "$work/start.jar" "$package.Start" >"$work/expected"
     "$cli" run "$work/start.jar" >"$work/on"
     diff -u "$work/expected" "$work/on"
-    "$cli" compile --entry "$name.twice(I)I" "$work/start.jar" -o "$work/start.wasm"
+    "$cli" wasm --entry "$name.twice(I)I" "$work/start.jar" -o "$work/start.wasm"
     "$cli" run --invoke "$name.twice" "$work/start.wasm" -- 21 >"$work/on"
     diff -u "$work/expected" "$work/on"
     mkdir -p "$work/$package-layout"/{BOOT-INF,WEB-INF}
@@ -33,7 +33,7 @@ JAVA
     "$cli" run "$work/boot.jar" >"$work/on"
     diff -u "$work/expected" "$work/on"
     jar cf "$work/start.war" -C "$work/$package-layout" WEB-INF
-    "$cli" compile --entry "$name.twice(I)I" "$work/start.war" -o "$work/war.wasm"
+    "$cli" wasm --entry "$name.twice(I)I" "$work/start.war" -o "$work/war.wasm"
     "$cli" run --invoke "$name.twice" "$work/war.wasm" -- 21 >"$work/on"
     diff -u "$work/expected" "$work/on"
     echo "PASS $name (Main-Class, Start-Class and --entry)"
@@ -89,7 +89,7 @@ java -cp "$work/old:$work/extra" JakartaAliasProbe "$name" >"$work/legacy"
 sed '1s/^javax\./jakarta./' "$work/legacy" >"$work/expected"
 jar cfe "$work/extension.jar" JakartaAliasProbe -C "$work/old" JakartaAliasProbe.class \
     -C "$work/modern" jakarta -C "$work/extra" META-INF
-"$cli" compile "$work/extension.jar" -o "$work/extension.wasm"
+"$cli" wasm "$work/extension.jar" -o "$work/extension.wasm"
 "$cli" run "$work/extension.wasm" -- "$name" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 # A distinct, deployed javax class must still win over an inferred alias.

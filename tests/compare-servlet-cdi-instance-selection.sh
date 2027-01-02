@@ -36,7 +36,7 @@ S/I/M/M/T/N
 S/I/M/M/T/N
 EXPECTED
 jar cf "$work/instance.war" -C "$work/app" .
-"$cli" compile "$work/instance.war" -o "$work/instance.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/instance.war" -o "$work/instance.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

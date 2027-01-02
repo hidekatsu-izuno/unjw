@@ -28,7 +28,7 @@ jar c0fm app.jar manifest -C root .
 grep -Fxq override expected
 "$cli" run --java-version "$version" app.jar -- tail >actual
 diff -u expected actual
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv app.jar reference.jar
 "$cli" run app.wasm -- tail >actual
 diff -u expected actual

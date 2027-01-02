@@ -36,7 +36,7 @@ stable managed serializable producers scoped
 stable managed serializable producers scoped
 EXPECTED
 jar cf "$work/manager-passivation.war" -C "$work/app" .
-"$cli" compile "$work/manager-passivation.war" -o "$work/manager-passivation.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-passivation.war" -o "$work/manager-passivation.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

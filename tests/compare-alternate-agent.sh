@@ -49,7 +49,7 @@ JAVA
     if [[ $mode == one ]]; then mv "$work/linked.class" "$work/classes/Agent.class"; fi
     expected=0 actual=0
     "$java" -Xshare:off "$option" -jar "$work/app.jar" tail >"$work/ref" 2>"$work/ref.err" || expected=$?
-    "$cli" compile --java-version "$version" "$option" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$option" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/$mode.jar"
     "$cli" run "$work/app.wasm" -- tail >"$work/out" 2>"$work/out.err" || actual=$?
     if [[ $mode == one || $mode == two ]]; then

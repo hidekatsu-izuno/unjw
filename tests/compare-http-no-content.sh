@@ -17,7 +17,7 @@ test "$(grep -Ec ' (absent|zero) reuse true$' "$work/ref")" -eq 4
 test "$(grep -Ec ' (nonzero|chunked) reuse false$' "$work/ref")" -eq 4
 test "$(grep -c ' stream -1$' "$work/ref")" -eq 16
 grep -qx 'handlers=20' "$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 python3 tests/fixtures/http_interim.py "$cli" run "$work/app.wasm" -- >"$work/out"
 diff -u "$work/ref" "$work/out"
 echo "PASS HttpNoContentProbe (Java $version)"

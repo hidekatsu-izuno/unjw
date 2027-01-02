@@ -11,7 +11,7 @@ if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     for charset in ISO-8859-1 US-ASCII UTF-16LE UTF-8; do
         dir="$work/$version-$charset"
         mkdir -p "$dir/ref" "$dir/out"

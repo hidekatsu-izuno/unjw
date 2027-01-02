@@ -48,7 +48,7 @@ if [[ $(grep -Fxc 'class/field/method' "$work/reference") != 2 ]]; then
     exit 1
 fi
 jar cf "$work/registration.war" -C "$work/app" .
-"$cli" compile "$work/registration.war" -o "$work/registration.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/registration.war" -o "$work/registration.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }
@@ -62,7 +62,7 @@ if java -cp "$work/ref:$classes:$tomcat:$weld" Reference >"$work/reference" 2>"$
     exit 1
 fi
 jar cf "$work/rejected.war" -C "$work/app" .
-if "$cli" compile "$work/rejected.war" -o "$work/rejected.wasm" 2>"$work/rejected-cli.log"; then
+if "$cli" wasm "$work/rejected.war" -o "$work/rejected.wasm" 2>"$work/rejected-cli.log"; then
     echo "unjw accepted rejected registration" >&2
     exit 1
 fi

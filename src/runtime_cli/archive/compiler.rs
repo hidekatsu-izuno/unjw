@@ -101,8 +101,8 @@ fn tool_runtime() -> anyhow::Result<Runtime> {
 }
 
 #[cfg(feature = "compiler")]
-pub fn compile_sources(args: &[String], processed: bool) -> anyhow::Result<()> {
-    unjw_tools::compile_sources(&tool_runtime()?, args, processed)
+pub fn compile_sources(args: &[String], processed: bool, output: &mut unjw_tools::ProjectOutput) -> anyhow::Result<()> {
+    unjw_tools::compile_sources(&tool_runtime()?, args, processed, output)
 }
 
 #[cfg(feature = "compiler")]

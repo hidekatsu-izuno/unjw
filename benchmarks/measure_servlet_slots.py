@@ -32,7 +32,7 @@ def prepare(root):
     war = root / "app.war"
     run(["jar", "cf", war, "-C", root / "app", "."])
     full = root / "multi.wasm"
-    run([bench.UNJW, "compile", "--java-version", "25", war, "-o", full])
+    run([bench.UNJW, "wasm", "--java-version", "25", war, "-o", full])
     # Hide only the optional capability export in a temporary control module.
     # Equal lengths preserve the Wasm section sizes and all function bodies.
     data = full.read_bytes()

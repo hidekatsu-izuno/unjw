@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work" tests/fixtures/Http{Interim,Upgrade}Probe.java
 jar cfe "$work/upgrade.jar" HttpUpgradeProbe -C "$work" HttpUpgradeProbe.class
-"$cli" compile --java-version "$version" "$work/upgrade.jar" -o "$work/upgrade.wasm"
+"$cli" wasm --java-version "$version" "$work/upgrade.jar" -o "$work/upgrade.wasm"
 python3 tests/fixtures/http_interim.py "$java" -jar "$work/upgrade.jar" >"$work/ref"
 python3 tests/fixtures/http_interim.py "$cli" run "$work/upgrade.wasm" -- >"$work/out"
 diff -u "$work/ref" "$work/out"
@@ -19,7 +19,7 @@ test "$(grep -c '^early-.*h2 java.io.IOException Unable to handle 101 while wait
 test "$(grep -cx 'continue-h2 200 HTTP_2 sent' "$work/ref")" -eq 2
 echo "PASS HttpUpgradeProbe (Java $version)"
 jar cfe "$work/app.jar" HttpInterimProbe -C "$work" HttpInterimProbe.class
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for limit in 2 0; do
     option="-Djdk.httpclient.maxNonFinalResponses=$limit"
     python3 tests/fixtures/http_interim.py "$java" "$option" -jar "$work/app.jar" >"$work/ref"

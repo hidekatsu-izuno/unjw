@@ -28,7 +28,7 @@ for mode in classpath named; do
     flags=(--add-reads "java.base=$target" --add-exports "java.base/jdk.internal.misc=$target"
            --add-opens "java.base/java.util=$target")
     "$reference" "${flags[@]}" "${launch[@]}" >expected
-    "$cli" compile --java-version "$version" "${path[@]}" "${flags[@]}" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" "${path[@]}" "${flags[@]}" app.jar -o app.wasm
     mv app.jar "$mode.jar"
     "$cli" run app.wasm >actual
     diff -u expected actual

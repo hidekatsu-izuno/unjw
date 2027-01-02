@@ -36,7 +36,7 @@ validated unsatisfied ambiguous builtins definitions lazy
 validated unsatisfied ambiguous builtins definitions lazy
 EXPECTED
 jar cf "$work/manager-validation.war" -C "$work/app" .
-"$cli" compile "$work/manager-validation.war" -o "$work/manager-validation.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-validation.war" -o "$work/manager-validation.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

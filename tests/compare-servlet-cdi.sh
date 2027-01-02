@@ -100,8 +100,8 @@ JAVA
         grep -Fxq cdi-provider-true "$work/expected"
     fi
     jar cf "$work/app.war" -C "$work/$namespace" .
-    "$cli" compile "$work/app.war" -o "$work/app.wasm"
-    "$cli" compile --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
+    "$cli" wasm "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
     for artifact in app.wasm app.component.wasm; do
         python3 tests/fixtures/serve_injection.py "$cli" "$work/$artifact" a=/async b=/ a=/rotate a=/invalidate a=/timeout a=/expired >"$work/actual"
         diff -u "$work/expected" "$work/actual"
@@ -117,7 +117,7 @@ sed 's/@Dependent public static class RequestMeters/@ApplicationScoped public st
     tests/fixtures/ServletCdiProbe.java >"$work/ServletCdiProbe.java"
 javac --release 17 -cp "$tomcat:$weld" -d "$classes" "$work/ServletCdiProbe.java"
 jar cf "$work/lifetime.war" -C "$work/jakarta" .
-"$cli" compile "$work/lifetime.war" -o "$work/lifetime.wasm"
+"$cli" wasm "$work/lifetime.war" -o "$work/lifetime.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/lifetime.wasm" a=/ a=/ >"$work/actual"
 sed -n '1,2p' "$work/actual" | cut -d/ -f1 >"$work/counters"
 printf '%s\n' '10:1:2:10:0:rejected' '20:1:2:20:1:rejected' | diff -u - "$work/counters"
@@ -129,7 +129,7 @@ sed '/public static class Tool/i\    @jakarta.inject.Singleton' \
 classes="$work/jakarta/WEB-INF/classes"
 javac --release 17 -cp "$tomcat:$weld" -d "$classes" "$work/ServletCdiProbe.java"
 jar cf "$work/conflicting.war" -C "$work/jakarta" .
-if "$cli" compile "$work/conflicting.war" -o "$work/conflicting.wasm" 2>"$work/error"; then
+if "$cli" wasm "$work/conflicting.war" -o "$work/conflicting.wasm" 2>"$work/error"; then
     echo "unexpected success for conflicting injection scopes" >&2
     exit 1
 fi
@@ -194,7 +194,7 @@ for point in bean field constructor initializer tied disabled duplicate-producer
     fi
     grep -Fq "$weld_error" "$work/weld-error"
     jar cf "$work/invalid.war" -C "$work/jakarta" .
-    if "$cli" compile "$work/invalid.war" -o "$work/invalid.wasm" 2>"$work/error"; then
+    if "$cli" wasm "$work/invalid.war" -o "$work/invalid.wasm" 2>"$work/error"; then
         echo "unjw accepted invalid CDI $point" >&2
         exit 1
     fi

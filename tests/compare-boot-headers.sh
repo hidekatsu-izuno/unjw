@@ -56,7 +56,7 @@ PYZIP
         fi
         touch -d @1700000000.654 "$app"
         java -jar "$app" >"$work/ref"
-        target/debug/unjw compile --java-version 25 "${options[@]}" "$app" -o "$work/app.wasm"
+        target/debug/unjw wasm --java-version 25 "${options[@]}" "$app" -o "$work/app.wasm"
         mv "$app" "$app.saved"
         target/debug/unjw run "$work/app.wasm" -- >"$work/out"
         diff -u "$work/ref" "$work/out"

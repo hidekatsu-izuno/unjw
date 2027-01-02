@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work" tests/fixtures/EnvironmentPresenceProbe.java
 jar cfe "$work/app.jar" EnvironmentPresenceProbe -C "$work" EnvironmentPresenceProbe.class
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 grep -aq 'system-environment-present' "$work/app.wasm"
 for mode in present absent; do
     vars=()
@@ -28,7 +28,7 @@ echo "PASS EnvironmentPresenceProbe (Java $version)"
 # Use an isolated reference environment so the probe sees only its inputs.
 javac --release 8 -Xlint:-options -d "$work" tests/fixtures/SystemEnvironmentProbe.java
 jar cfe "$work/map.jar" SystemEnvironmentProbe -C "$work" SystemEnvironmentProbe.class
-"$cli" compile --java-version "$version" "$work/map.jar" -o "$work/map.wasm"
+"$cli" wasm --java-version "$version" "$work/map.jar" -o "$work/map.wasm"
 env -i EXAMPLE_A=one 'EXAMPLE_B=two words' "$(command -v "$java")" -jar "$work/map.jar" >"$work/reference"
 "$cli" run --allow-env EXAMPLE_A=one --allow-env 'EXAMPLE_B=two words' -Dsample=hidden "$work/map.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"

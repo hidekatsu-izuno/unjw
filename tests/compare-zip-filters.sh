@@ -11,7 +11,7 @@ javac -Xlint:-options --release 8 -d "$work/classes" tests/fixtures/ZipFilterPro
 jar cfe "$work/app.jar" ZipFilterProbe -C "$work/classes" .
 mkdir "$work/data"
 "$java" -jar "$work/app.jar" >"$work/reference"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 run_filter() {
     "$cli" run --allow-dir "$work/data::/data" "$work/app.wasm" -- "$@"
 }

@@ -45,7 +45,7 @@ for java in "$@"; do
         if [[ $mode == reads ]]; then flags+=(--add-reads proxy.owner=proxy.unreadable); fi
         if [[ $mode == exports ]]; then flags+=(--add-exports proxy.peer/proxy.peer.closed=proxy.owner); fi
         "$java" --module-path "$work/lib:$work/app.jar" "${flags[@]}" -m proxy.owner >"$work/expected"
-        "$cli" compile --java-version "$version" --module-path "$work/lib" "${flags[@]}" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" --module-path "$work/lib" "${flags[@]}" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version, $mode)"

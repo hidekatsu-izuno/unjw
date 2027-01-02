@@ -9,7 +9,7 @@ jar cfe "$work/app.jar" BeanXmlReaderProbe -C "$work/classes" .
 java -Djava.awt.headless=true -jar "$work/app.jar" > "$work/ref"
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" > "$work/out" || { cat "$work/out"; exit 1; }
     diff -u "$work/ref" "$work/out"
     echo "PASS OpenJDK graph read by XMLDecoder (Java $release)"

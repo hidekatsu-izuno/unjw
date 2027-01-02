@@ -23,7 +23,7 @@ read -r port empty < "$work/ports"
 timeout 30s java -jar "$work/app.jar" "$port" "$empty" > "$work/ref"
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" -- "$port" "$empty" > "$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS external JRMP registry operations (Java $release)"

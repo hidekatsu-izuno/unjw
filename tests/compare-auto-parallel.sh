@@ -7,7 +7,7 @@ cli=${UNJW_CLI:-target/debug/unjw}
 javac --release 17 -d "$work/classes" tests/fixtures/AutoParallelProbe.java
 jar cfe "$work/app.jar" AutoParallelProbe -C "$work/classes" .
 "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/app.jar" >"$work/reference"
-UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm" 2>"$work/compile.log" || {
+UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm" 2>"$work/compile.log" || {
     cat "$work/compile.log" >&2
     exit 1
 }
@@ -71,7 +71,7 @@ rest="$repo/jakarta/ws/rs/jakarta.ws.rs-api/4.0.0/jakarta.ws.rs-api-4.0.0.jar"
 classes="$work/war/WEB-INF/classes"
 javac --release 17 -cp "$tomcat:$rest" -d "$classes" tests/rest/Api.java tests/fixtures/AutoParallel{Probe,Servlet,Resource}.java
 jar cf "$work/app.war" -C "$work/war" .
-"$cli" compile --java-version 25 "$work/app.war" -o "$work/http.wasm"
+"$cli" wasm --java-version 25 "$work/app.war" -o "$work/http.wasm"
 UNJW_TRACE_COMPUTE=1 python3 - "$cli" "$work" <<'PY'
 import http.client, pathlib, re, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor

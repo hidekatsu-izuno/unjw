@@ -23,7 +23,7 @@ public class ClassBytes {
 JAVA
 javac --release 8 -Xlint:-options -d "$work" "$work/ClassBytes.java"
 jar cfe "$work/app.jar" ClassBytes -C "$work" ClassBytes.class
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 owners=(java/lang/{Throwable,ExceptionInInitializerError,ClassNotFoundException}
         java/lang/reflect/{InvocationTargetException,UndeclaredThrowableException}
         java/security/PrivilegedActionException java/io/UncheckedIOException)

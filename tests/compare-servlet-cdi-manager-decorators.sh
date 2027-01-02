@@ -36,7 +36,7 @@ ordered qualified lazy validated
 ordered qualified lazy validated
 EXPECTED
 jar cf "$work/manager-decorators.war" -C "$work/app" .
-"$cli" compile "$work/manager-decorators.war" -o "$work/manager-decorators.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-decorators.war" -o "$work/manager-decorators.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

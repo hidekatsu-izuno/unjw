@@ -65,8 +65,8 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$legacy" -d "$classes" "$work/ServletInjectionProbe.java"
     fi
     jar cf "$work/app.war" -C "$work/app" .
-    "$cli" compile "$work/app.war" -o "$work/app.wasm"
-    "$cli" compile --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
+    "$cli" wasm "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
     for artifact in app.wasm app.component.wasm; do
         python3 tests/fixtures/serve_injection.py "$cli" "$work/$artifact" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
@@ -99,7 +99,7 @@ for failure in circular ambiguous unsatisfied raw qualifier generic wildcard inv
     sed "/public static class Worker {/a\        $extra" tests/fixtures/ServletInjectionProbe.java >"$work/ServletInjectionProbe.java"
     javac --release 17 -cp "$api" -d "$classes" "$work/ServletInjectionProbe.java"
     jar cf "$work/app.war" -C "$work/$failure" .
-    if "$cli" compile "$work/app.war" -o "$work/app.wasm" 2>"$work/error"; then
+    if "$cli" wasm "$work/app.war" -o "$work/app.wasm" 2>"$work/error"; then
         echo "unexpected success for $failure injection" >&2
         exit 1
     fi

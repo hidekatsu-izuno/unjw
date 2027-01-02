@@ -33,7 +33,7 @@ if [[ ${1:-} == --transfer ]]; then
     flags+=(--enable-native-access=java.sql)
     if [[ $version == 21 ]]; then flags+=(--enable-native-access=ALL-UNNAMED); fi
     "$reference" "${flags[@]}" -jar app.jar >expected
-    "$cli" compile --java-version "$version" "${flags[@]}" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" "${flags[@]}" app.jar -o app.wasm
     mv app.jar saved.jar
     "$cli" run app.wasm >actual
     diff -u expected actual
@@ -52,7 +52,7 @@ compare() {
         path=(--module-path modules)
     fi
     "$reference" "${flags[@]}" "$@" "${jvm[@]}" | LC_ALL=C sort >expected
-    "$cli" compile --java-version "$version" "${flags[@]}" "${path[@]}" "$@" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" "${flags[@]}" "${path[@]}" "$@" app.jar -o app.wasm
     "$cli" run app.wasm | LC_ALL=C sort >actual
     diff -u expected actual
     echo "PASS $label (Java $version)"
@@ -69,7 +69,7 @@ if [[ $version == 25 ]]; then
     jar cfem app.jar "$main" bad.mf -C classes .
     expected_status=0 actual_status=0
     "$reference" -jar app.jar >expected 2>expected.err || expected_status=$?
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     "$cli" run app.wasm >actual 2>actual.err || actual_status=$?
     [[ $expected_status == 1 && $actual_status == 1 && ! -s actual ]]
     diff -u expected.err actual.err

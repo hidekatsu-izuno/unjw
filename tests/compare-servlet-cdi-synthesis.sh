@@ -48,7 +48,7 @@ plain/text-fallback/1
 plain/text-fallback/2
 EXPECTED
 jar cf "$work/synthesis.war" -C "$work/app" .
-"$cli" compile "$work/synthesis.war" -o "$work/synthesis.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/synthesis.war" -o "$work/synthesis.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

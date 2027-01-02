@@ -31,7 +31,7 @@ case ${1:-threads} in
         javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/ThreadLocalProbe.java
         jar cfe "$work/app.jar" ThreadLocalProbe -C "$work/classes" .
         "$java" -jar "$work/app.jar" >"$work/ref"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" >"$work/out"
         diff -u "$work/ref" "$work/out"
         echo "PASS ThreadLocalProbe (Java $version)"
@@ -72,7 +72,7 @@ else
     grep -qx 'task virtual virtual true' "$work/ref"
     grep -qx 'reverse parent java.lang.IllegalStateException: parent' "$work/ref"
 fi
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/reference.jar"
 status=0
 "$cli" run "$work/app.wasm" -- parent >"$work/out" 2>"$work/out.err" || status=$?

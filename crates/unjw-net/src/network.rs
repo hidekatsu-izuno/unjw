@@ -23,6 +23,8 @@ unsafe extern "C" {
         port: u16,
         prefer_h2: i32,
         tls13_only: i32,
+        suites: *const u16,
+        count: usize,
         context: *mut c_void,
         callback: Callback,
     ) -> *mut c_void;
@@ -97,7 +99,7 @@ pub async fn connect_to(
     prefer_h2: bool,
     tls13_only: bool,
 ) -> io::Result<Client> {
-    connect_bound(host, endpoint, port, prefer_h2, tls13_only, None).await
+    connect_bound(host, endpoint, port, prefer_h2, tls13_only, None, None).await
 }
 
 /// Bind to the requested source address or fail without retrying unbound.
@@ -108,6 +110,7 @@ pub async fn connect_bound(
     prefer_h2: bool,
     tls13_only: bool,
     local: Option<std::net::SocketAddr>,
+    ciphers: Option<&[&str]>,
 ) -> io::Result<Client> {
     if local.is_some_and(|a| a.port() != 0)
         || [local, endpoint]
@@ -128,9 +131,13 @@ pub async fn connect_bound(
     if host.is_empty() || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    let ids: Vec<_> = ciphers.unwrap_or_default().iter()
+        .filter_map(|name|crate::records::suite_id(name))
+        .filter(|id|!tls13_only || (0x1301..=0x1303).contains(id)).collect();
+    if ciphers.is_some() && ids.is_empty() {return Err(io::ErrorKind::Unsupported.into());}
     let name = CString::new(host)?;
     let (ctx, rx) = channel();
-    // SAFETY: Swift copies all C strings before returning. On failure it takes no context.
+    // SAFETY: Swift reads the borrowed IDs and C strings synchronously. On failure it takes no context.
     let handle = unsafe {
         unjw_nw_connect(
             name.as_ptr(),
@@ -139,6 +146,7 @@ pub async fn connect_bound(
             port,
             i32::from(prefer_h2),
             i32::from(tls13_only),
+            ids.as_ptr(),ids.len(),
             ctx,
             complete,
         )
@@ -149,7 +157,7 @@ pub async fn connect_bound(
     }
     let connection = Connection(handle);
     rx.await.map_err(io::Error::other)??;
-    Ok(Client {
+    let client=Client {
         connection,
         read: None,
         write: None,
@@ -157,7 +165,11 @@ pub async fn connect_bound(
         offset: 0,
         eof: false,
         closed: false,
-    })
+    };
+    if !ids.is_empty() && !ids.contains(&client.negotiated_cipher()?.1) {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(client)
 }
 impl Client {
     fn metadata(&self, field: i32) -> io::Result<Vec<u8>> {

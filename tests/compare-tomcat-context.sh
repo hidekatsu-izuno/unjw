@@ -37,13 +37,13 @@ XML
         rm "$work/app/META-INF/context.xml"
     fi
     jar cf "$work/$relative.war" -C "$work/app" .
-    "$cli" compile "$work/$relative.war" -o "$work/$relative.wasm"
-    "$cli" compile --wasi-http-component "$work/$relative.war" -o "$work/$relative.component.wasm"
+    "$cli" wasm "$work/$relative.war" -o "$work/$relative.wasm"
+    "$cli" wasm --wasi-http-component "$work/$relative.war" -o "$work/$relative.component.wasm"
     python3 tests/tomcat-context.py "$work" "$relative" "$work/server:$tomcat:$annotations" "$cli"
 done
 echo '<Context useRelativeRedirects="maybe"/>' > "$work/app/META-INF/context.xml"
 jar cf "$work/bad.war" -C "$work/app" .
-if "$cli" compile "$work/bad.war" -o "$work/bad.wasm" >"$work/log" 2>&1; then
+if "$cli" wasm "$work/bad.war" -o "$work/bad.wasm" >"$work/log" 2>&1; then
     echo "invalid boolean accepted" >&2
     exit 1
 fi

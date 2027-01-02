@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work" tests/fixtures/HttpConnectRetryProbe.java
 jar cfe "$work/app.jar" HttpConnectRetryProbe -C "$work" HttpConnectRetryProbe.class
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for scenario in unset true unset:1 true:1 false:1 :1 TrUe:1 yes:1; do
     value=${scenario%:*}
     options=()

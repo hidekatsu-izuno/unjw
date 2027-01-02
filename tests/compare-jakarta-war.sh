@@ -63,7 +63,7 @@ check_response() {
     pid=
 }
 jar cf "$work/app.war" -C "$work" WEB-INF
-"$cli" compile --servlet "$legacy" "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm --servlet "$legacy" "$work/app.war" -o "$work/app.wasm"
 check_response endpoint:true:false
 cat >"$web/web.xml" <<XML
 <web-app version="6.1">
@@ -76,9 +76,9 @@ cat >"$web/web.xml" <<XML
 </web-app>
 XML
 jar cf "$work/app.war" -C "$work" WEB-INF
-"$cli" compile --wasi-http-component "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm --wasi-http-component "$work/app.war" -o "$work/app.wasm"
 check_response endpoint:true:true
-if "$cli" compile --disable-javax-to-jakarta "$work/app.war" -o "$work/off.wasm" >"$work/off.log" 2>&1; then
+if "$cli" wasm --disable-javax-to-jakarta "$work/app.war" -o "$work/off.wasm" >"$work/off.log" 2>&1; then
     echo 'Unexpected resolution of missing legacy servlet' >&2
     exit 1
 fi

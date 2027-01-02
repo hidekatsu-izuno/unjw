@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/downloads"
 javac --release 11 -Xlint:-options -d "$work/classes" tests/fixtures/HttpExceptionDetailProbe.java
 jar cfe "$work/app.jar" HttpExceptionDetailProbe -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 compare() {
     local scenario=$1
     shift

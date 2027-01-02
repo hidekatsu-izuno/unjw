@@ -169,7 +169,7 @@ fn execute(
     );
 
     let wasm_defaults =
-        defaults("compile", cfg.wasm.clone(), &Default::default()).map_err(anyhow::Error::msg)?;
+        defaults("wasm", cfg.wasm.clone(), &Default::default()).map_err(anyhow::Error::msg)?;
     let (release, preview) = builder::resolve_release(&wasm_defaults)?;
     let test_wasm_options = filter_test_wasm_options(&wasm_defaults);
 
@@ -246,10 +246,10 @@ fn execute(
     fs::create_dir(&test_work)?;
 
     // 1. Compile src/main/java -> build/<name>.jar
-    let main_classes = if main_files.is_empty() {
-        let empty = main_work.join("classes");
-        fs::create_dir(&empty)?;
-        empty
+    let main_jar = out.join(format!("{}.jar", project.name));
+    let test_jar = out.join(format!("{}-test.jar", project.name));
+    let mut main_classes = if main_files.is_empty() {
+        super::incremental::Classes::default()
     } else {
         let cache = out.join(".unjw-compile");
         builder::compile_java(
@@ -260,10 +260,9 @@ fn execute(
             &cfg.processors,
             &release,
             preview,
-            Some(&cache),
+            &cache,
+            &main_jar,
             &main_work,
-            main_work.join("classes"),
-            main_work.join("generated"),
             true,
         )?
     };
@@ -272,9 +271,7 @@ fn execute(
     writeln!(main_manifest, "Manifest-Version: 1.0")?;
     if let Some(main) = project.main_class {
         ensure!(super::class_name(&main), "invalid project.mainClass");
-        if main_classes
-            .join(format!("{}.class", main.replace('.', "/")))
-            .is_file()
+        if main_classes.contains(&format!("{}.class", main.replace('.', "/")))
         {
             writeln!(main_manifest, "Main-Class: {main}")?;
         }
@@ -289,15 +286,15 @@ fn execute(
     builder::write_manifest_classpath(&mut main_manifest, &main_lib_entries)?;
     drop(main_manifest);
 
-    let main_jar = out.join(format!("{}.jar", project.name));
     let staged_main = main_work.join("app.jar");
     builder::pack_jar(
         &staged_main,
         &main_manifest_path,
         &cfg.jar,
-        &main_classes,
+        &mut main_classes,
         &root.join("src/main/resources"),
     )?;
+    main_classes.save(&staged_main)?;
     fs::rename(staged_main, &main_jar)?;
     super::record(&out, &project.name, [main_jar.clone()])?;
 
@@ -312,7 +309,7 @@ fn execute(
         }
     }
     let test_cache = out.join(".unjw-test-compile");
-    let test_classes = builder::compile_java(
+    let mut test_classes = builder::compile_java(
         &test_files,
         &test_compile_cp,
         &cfg.compile,
@@ -320,10 +317,9 @@ fn execute(
         &cfg.processors,
         &release,
         preview,
-        Some(&test_cache),
+        &test_cache,
+        &test_jar,
         &test_work,
-        test_work.join("classes"),
-        test_work.join("generated"),
         true,
     )?;
 
@@ -367,15 +363,15 @@ fn execute(
     builder::write_manifest_classpath(&mut test_manifest, &test_cp_entries)?;
     drop(test_manifest);
 
-    let test_jar = out.join(format!("{}-test.jar", project.name));
     let staged_test = test_work.join("test.jar");
     builder::pack_jar(
         &staged_test,
         &test_manifest_path,
         &cfg.jar,
-        &test_classes,
+        &mut test_classes,
         &root.join("src/test/resources"),
     )?;
+    test_classes.save(&staged_test)?;
     fs::rename(staged_test, &test_jar)?;
     super::record(&out, &project.name, [test_jar.clone()])?;
 
@@ -413,12 +409,10 @@ fn execute(
     // 4. Populate AOT cache unless disabled.
     let no_aot_cache = test_options(&run_args).any(|(name, _)| name == "--no-aot-cache");
     let cli_aot_dir = find_option_value(&run_args, "--aot-cache-dir");
-    let cfg_aot_dir = builder::aot_directory(&cfg.aot)?;
-    let effective_aot_dir = cli_aot_dir.clone().or_else(|| cfg_aot_dir.clone());
     if !no_aot_cache {
         match crate::runtime_cli::project::precompile_to_stderr(
             &test_wasm,
-            effective_aot_dir.as_deref(),
+            cli_aot_dir.as_deref(),
         ) {
             Err(e) if !cfg!(target_os = "linux") => eprintln!("AOT skipped: {e}"),
             result => result?,
@@ -427,13 +421,6 @@ fn execute(
 
     // 5. Run the test launcher's main method via Wasmtime runtime.
     let mut final_args = Vec::new();
-    if !no_aot_cache
-        && cli_aot_dir.is_none()
-        && let Some(dir) = cfg_aot_dir
-    {
-        final_args.push(OsString::from("--aot-cache-dir"));
-        final_args.push(dir.into_os_string());
-    }
     let has_allow_dir = test_options(&run_args).any(|(name, _)| name == "--allow-dir");
     if !has_allow_dir {
         let root_str = root.to_string_lossy();
@@ -490,7 +477,7 @@ fn filter_test_wasm_options(options: &[OsString]) -> Vec<OsString> {
             | "--aot-cache-dir" | "--servlet" | "--entry" | "--keep-class" | "--keep-locale" => {
                 iter.next();
             }
-            "--with-aot"
+            "--with-aot-cache"
             | "--web"
             | "--desktop"
             | "--wasi-http-component"
@@ -503,7 +490,7 @@ fn filter_test_wasm_options(options: &[OsString]) -> Vec<OsString> {
             }
             _ => {
                 result.push(arg.clone());
-                if kind("compile", flag).is_some_and(|k| k.takes_value(flag))
+                if kind("wasm", flag).is_some_and(|k| k.takes_value(flag))
                     && let Some(value) = iter.next()
                 {
                     result.push(value.clone());
@@ -519,13 +506,13 @@ fn filter_test_wasm_options(options: &[OsString]) -> Vec<OsString> {
 
 fn ensure_launcher_present(
     launcher: &str,
-    test_classes: &Path,
+    test_classes: &super::incremental::Classes,
     main_jar: &Path,
     main_runtime: &[PathBuf],
     test_runtime: &[PathBuf],
 ) -> Result<()> {
     let entry = format!("{}.class", launcher.replace('.', "/"));
-    if test_classes.join(&entry).is_file() {
+    if test_classes.contains(&entry) {
         return Ok(());
     }
     for jar in std::iter::once(main_jar)

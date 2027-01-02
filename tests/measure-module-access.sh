@@ -11,7 +11,7 @@ for probe in AccessSize launch.ManifestAccessProbe; do
     args=(java.lang jdk.internal.misc java.util absent)
     java -jar "$work/app.jar" "${args[@]}" >"$work/reference"
     for cli in "$@"; do
-        "$cli" compile "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" -- "${args[@]}" >"$work/actual"
         diff -u "$work/reference" "$work/actual"
         printf '%s %s %s bytes\n' "$cli" "$probe" "$(wc -c <"$work/app.wasm")"

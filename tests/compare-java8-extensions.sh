@@ -23,11 +23,11 @@ option="-Djava.ext.dirs=$dir/absent:$dir/ext:$dir/ext"
 "$cli" run --java-version 8 "$option" "$dir/app.jar" > "$dir/direct"
 diff -u "$dir/ref" "$dir/direct"
 printf '{"wasm": {"args": ["--java-version","8","%s"]}}\n' "$option" > "$dir/unjw.config.json"
-"$cli" compile -- --config "$dir/unjw.config.json" "$dir/app.jar" -o "$dir/app.wasm"
+"$cli" wasm -- --config "$dir/unjw.config.json" "$dir/app.jar" -o "$dir/app.wasm"
 mv "$dir/ext" "$dir/removed"
 "$cli" run "$dir/app.wasm" > "$dir/compiled"
 diff -u "$dir/ref" "$dir/compiled"
-if "$cli" compile --java-version 11 "$option" "$dir/app.jar" -o "$dir/invalid.wasm" 2>"$dir/err"; then
+if "$cli" wasm --java-version 11 "$option" "$dir/app.jar" -o "$dir/invalid.wasm" 2>"$dir/err"; then
     echo "extension path accepted after Java 8" >&2
     exit 1
 fi

@@ -80,7 +80,7 @@ jar cf BOOT-INF/lib/library.jar library.bin
 printf 'Main-Class: org.springframework.boot.loader.launch.JarLauncher\nStart-Class: Probe\n' > manifest
 jar c0fm app.jar manifest org META-INF BOOT-INF parent.bin
 "$java" -jar app.jar >reference
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv app.jar original.jar
 "$cli" run app.wasm >actual
 diff -u reference actual

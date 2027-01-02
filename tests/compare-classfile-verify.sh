@@ -96,7 +96,7 @@ cases+=(Multiple Triple Synthetic Deprecated VendorData
         LineNumberTable LocalVariableTable LocalVariableTypeTable CharacterRangeTable)
 jar cfe "$work/app.jar" ClassFileVerifyProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" "$work/classes/sample.bin" "${cases[@]}" >"$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "$work/classes::/data" "$work/app.wasm" -- /data/sample.bin "${cases[@]}" >"$work/actual"
 diff -u "$work/ref" "$work/actual"
 echo "PASS ClassFileVerifyProbe"

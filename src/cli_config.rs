@@ -58,8 +58,6 @@ struct Config {
     #[serde(deserialize_with = "command_args")]
     wasm: Vec<String>,
     #[serde(deserialize_with = "command_args")]
-    aot: Vec<String>,
-    #[serde(deserialize_with = "command_args")]
     native: Vec<String>,
     #[serde(deserialize_with = "command_args")]
     run: Vec<String>,
@@ -114,7 +112,6 @@ impl Config {
             ("compile", &mut cfg.compile),
             ("jar", &mut cfg.jar),
             ("wasm", &mut cfg.wasm),
-            ("aot", &mut cfg.aot),
             ("native", &mut cfg.native),
         ] {
             if skip == Some(stage) {
@@ -130,9 +127,7 @@ impl Config {
                     cfg.stage_flags.push((stage, arg.clone()));
                     return false;
                 }
-                let action = if stage == "wasm" { "compile" } else { stage };
-                value = kind(action, arg).is_some_and(|spec| spec.takes_value(arg))
-                    || stage == "aot" && arg == "--aot-cache-dir";
+                value = kind(stage, arg).is_some_and(|spec| spec.takes_value(arg));
                 true
             });
         }
@@ -303,7 +298,7 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Flag,
     },
     OptionSpec {
-        name: "--with-aot",
+        name: "--with-aot-cache",
         actions: COMPILE,
         kind: Kind::Flag,
     },
@@ -437,10 +432,8 @@ const NATIVE_HELP: &str = if cfg!(feature = "native-access") {
 pub(crate) fn usage() -> String {
     format!(
         "\
-Usage: unjw compile [javac options] [sources.java ...]
-       unjw jar [--config FILE] [--with-javadoc] [--with-sources]
-       unjw aot [--aot-cache-dir PATH] [app.wasm]
-       unjw wasm [--keep-class PATTERN]... [--keep-locale TAG]... [--with-aot [--aot-cache-dir PATH]] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command [--module-path PATHS] | --module-path PATHS | --entry 'Class.method(I)I' | --servlet CLASS | (--web | --desktop) [--main-class=CLASS | --applet-class=CLASS]] [--session-store nosql:NAMESPACE[:BEAN]] [--cdi-xml-alternatives] [--wasi-http-component] [--split-jar [NAME=]PATTERN]... [--split-report FILE] [--lifetime-report FILE] <app.jar|app.war> [-o | --output <file.wasm>]
+Usage: unjw jar [--config FILE] [--with-javadoc] [--with-sources]
+       unjw wasm [--keep-class PATTERN]... [--keep-locale TAG]... [--with-aot-cache [--aot-cache-dir PATH]] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command [--module-path PATHS] | --module-path PATHS | --entry 'Class.method(I)I' | --servlet CLASS | (--web | --desktop) [--main-class=CLASS | --applet-class=CLASS]] [--session-store nosql:NAMESPACE[:BEAN]] [--cdi-xml-alternatives] [--wasi-http-component] [--split-jar [NAME=]PATTERN]... [--split-report FILE] [--lifetime-report FILE] [app.jar|app.war] [-o | --output <file.wasm>]
        unjw init [--config FILE] [--package-name NAME] [--type jar|war]
        unjw --version | -V
        unjw clean [--config FILE] [--dry-run]
@@ -453,7 +446,7 @@ Usage: unjw compile [javac options] [sources.java ...]
        unjw remove [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId
        unjw update [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
        unjw outdated [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
-       unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--keep-locale TAG]... [--offline] [--locked]
+       unjw build [--config FILE] [--target jar|wasm|native]... [--with-aot-cache [--aot-cache-dir PATH]] [--keep-locale TAG]... [--offline] [--locked]
        unjw native <app.wasm> [-o | --output <executable>]
        {RUN_WASM_USAGE}
        {RUN_ARCHIVE_USAGE}
@@ -473,6 +466,7 @@ Use --ipp-uri URI and --aot-cache-dir PATH with run.
 Use --otlp-endpoint HTTPS_BASE_URL with run to export runtime spans for the bundled OpenTelemetry API.
 Use --keep-assertions to preserve Java assertions during archive conversion.
 For Wasm builds, --keep-locale retains locale data and resource bundles for the selected tags (default all).
+Use wasm --with-aot-cache [--aot-cache-dir PATH] to cache the project or archive on Linux.
 For wasm, --keep-class matches Java binary names. Use * within a segment or ** across packages.
 Runtime assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
 Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.{NATIVE_HELP}
@@ -510,7 +504,7 @@ All commands use embedded Wasmtime."
 
 fn action_mask(action: &str) -> u8 {
     match action {
-        "compile" => COMPILE,
+        "wasm" => COMPILE,
         "native" => NATIVE,
         "run" => RUN,
         "test" => TEST,
@@ -602,6 +596,15 @@ fn defaults(
     tokens: Vec<String>,
     overrides: &HashSet<Key>,
 ) -> Result<Vec<OsString>, String> {
+    defaults_with_keys(action, tokens, overrides, |_| {})
+}
+
+fn defaults_with_keys(
+    action: &str,
+    tokens: Vec<String>,
+    overrides: &HashSet<Key>,
+    mut record: impl FnMut(Key),
+) -> Result<Vec<OsString>, String> {
     let mut tokens = tokens.into_iter();
     let mut result = Vec::new();
     let mut run_input = false;
@@ -640,11 +643,11 @@ fn defaults(
         if option.contains('\0') || value.as_ref().is_some_and(|s| s.contains('\0')) {
             return Err(format!("{action}: NUL in option or value"));
         }
-        if spec
-            .key(&option, value.as_deref())
-            .is_some_and(|key| overrides.contains(&key))
-        {
-            continue;
+        if let Some(key) = spec.key(&option, value.as_deref()) {
+            if overrides.contains(&key) {
+                continue;
+            }
+            record(key);
         }
         result.push(option.into());
         result.extend(value.map(OsString::from));
@@ -671,7 +674,7 @@ fn config_path(
 
 #[cfg(test)]
 fn expand(args: impl Iterator<Item = OsString>) -> Result<Vec<OsString>, String> {
-    expand_command(args).map(|(argv, _)| argv)
+    expand_command(args).map(|(argv, _, _)| argv)
 }
 
 fn is_config(arg: &OsString) -> bool {
@@ -682,86 +685,53 @@ fn is_config(arg: &OsString) -> bool {
 // A later -- belongs to the application or test launcher.
 pub(super) fn expand_command(
     args: impl Iterator<Item = OsString>,
-) -> Result<(Vec<OsString>, Option<OsString>), String> {
+) -> Result<(Vec<OsString>, Option<OsString>, bool), String> {
     let mut args = args.collect::<Vec<_>>().into_iter().peekable();
     let mut path = None;
     if let Some(first) = args.next_if(is_config) {
         path = config_path(&first, &mut args)?;
     }
     let Some(action) = args.next() else {
-        return Ok((Vec::new(), None));
+        return Ok((Vec::new(), None, false));
     };
     let use_defaults = args.peek().is_none() || args.next_if(|arg| arg == "--").is_some();
     let skip = (!use_defaults).then(|| action.clone());
+    let is_build = action == "build";
     let argv = expand_selected(action, path, args, use_defaults)?;
-    Ok((argv, skip))
+    Ok((argv, skip, is_build))
 }
 
 fn expand_selected(
-    mut action: OsString,
+    action: OsString,
     mut path: Option<PathBuf>,
     mut args: impl Iterator<Item = OsString> + Clone,
     use_defaults: bool,
 ) -> Result<Vec<OsString>, String> {
     let command = action.to_str().unwrap_or("");
-    let rest = args.clone().collect::<Vec<_>>();
-    let has_source = rest.iter().any(|s| {
-        std::path::Path::new(s)
-            .extension()
-            .is_some_and(|e| e == "java")
-    });
     let mut stage_args = args.clone();
-    let mut with_aot = false;
-    let mut project_stage = matches!(command, "compile" | "wasm" | "aot" | "native");
+    let mut project_stage = matches!(command, "wasm" | "native");
     while project_stage && let Some(arg) = stage_args.next() {
         if arg == "--config" {
             stage_args.next();
-        } else if command == "wasm" && arg == "--keep-locale" {
+        } else if command == "wasm" && (arg == "--keep-locale" || arg == "--aot-cache-dir") {
             stage_args.next();
-        } else if command == "wasm" && arg == "--with-aot" {
-            with_aot = true;
+        } else if command == "wasm" && arg == "--with-aot-cache" {
+            continue;
         } else if !is_config(&arg) && arg != "--offline" && arg != "--locked" {
             project_stage = false;
         }
     }
     if command == "jar" || project_stage {
-        let target = if with_aot { "aot" } else { command };
-        let mut result = vec!["build".into(), "--target".into(), OsString::from(target)];
+        let mut result = vec!["build".into(), "--target".into(), OsString::from(command)];
         let stage = project_args::expand(command, path, args, use_defaults)?;
-        result.extend(
-            stage
-                .into_iter()
-                .skip(1)
-                .filter(|s| !with_aot || s != "--with-aot"),
-        );
-        return Ok(result);
-    }
-    if command == "compile"
-        && (has_source
-            || !rest
-                .iter()
-                .any(|s| crate::archive_kind(std::path::Path::new(s)).is_some())
-                && !rest
-                    .iter()
-                    .any(|s| s == "--help" || s == "-h" || s == "--java-version"))
-    {
-        let mut result = vec![OsString::from("javac")];
-        if let Some(file) = path {
-            result.extend([OsString::from("--config"), file.into_os_string()]);
-        }
-        result.extend(args);
+        result.extend(stage.into_iter().skip(1));
         return Ok(result);
     }
     if command == "aot" {
-        let mut result = vec![action];
-        if let Some(file) = path {
-            result.extend([OsString::from("--config"), file.into_os_string()]);
-        }
-        result.extend(args);
-        return Ok(result);
+        return Err("unjw aot was removed. Use unjw wasm --with-aot-cache [--aot-cache-dir PATH] [app.jar|app.war]".into());
     }
-    if command == "wasm" {
-        action = "compile".into();
+    if command == "compile" {
+        return Err("unjw compile was removed. Use unjw jar for Java projects or unjw wasm for archives".into());
     }
     if matches!(
         action.to_str(),
@@ -837,7 +807,7 @@ fn expand_selected(
                 let cfg = Config::parse(&bytes)?;
                 let mut selected = Vec::new();
                 for (command, tokens) in [
-                    ("compile", cfg.wasm),
+                    ("wasm", cfg.wasm),
                     ("native", cfg.native),
                     ("run", cfg.run),
                     ("test", cfg.test),
@@ -861,10 +831,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn wasm_cache_options_preserve_project_and_archive_routing() {
+        let flags = ["--with-aot-cache", "--aot-cache-dir", "private cache"];
+        let args = ["wasm"].into_iter().chain(flags);
+        let project = expand(args.clone().map(OsString::from)).unwrap();
+        assert_eq!(project, [vec!["build", "--target", "wasm"], flags.to_vec()].concat());
+        for input in ["app.jar", "app.war"] {
+            let archive = expand(args.clone().chain([input]).map(OsString::from)).unwrap();
+            assert_eq!(archive, [vec!["wasm"], flags.to_vec(), vec![input]].concat());
+        }
+    }
+
+    #[test]
     fn config_token_as_data_does_not_load_a_file() {
         for argv in [
             vec!["run", "app.wasm", "--", "--config", "missing"],
-            vec!["compile", "-o", "--config", "app.jar"],
+            vec!["wasm", "-o", "--config", "app.jar"],
             vec!["run", "--invoke", "--config=missing", "app.wasm"],
         ] {
             assert_eq!(expand(argv.iter().map(OsString::from)).unwrap(), argv);
@@ -936,7 +918,7 @@ mod tests {
                 );
             }
             for (action, bit) in [
-                ("compile", COMPILE),
+                ("wasm", COMPILE),
                 ("native", NATIVE),
                 ("run", RUN),
                 ("test", TEST),

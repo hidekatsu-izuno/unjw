@@ -36,7 +36,7 @@ fields qualifiers transient generic method constructor
 fields qualifiers transient generic method constructor
 EXPECTED
 jar cf "$work/manager-point.war" -C "$work/app" .
-"$cli" compile "$work/manager-point.war" -o "$work/manager-point.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-point.war" -o "$work/manager-point.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

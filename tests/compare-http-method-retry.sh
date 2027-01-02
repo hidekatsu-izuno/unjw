@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work" tests/fixtures/HttpMethodRetryProbe.java
 jar cfe "$work/app.jar" HttpMethodRetryProbe -C "$work" HttpMethodRetryProbe.class
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for scenario in unset true false '' TrUe yes true:1 true:3; do
     value=${scenario%:*}
     limit=${scenario#*:}

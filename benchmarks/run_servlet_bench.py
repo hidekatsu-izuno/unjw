@@ -458,10 +458,11 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
 
     t0 = time.perf_counter()
     subprocess.run(
-        [str(UNJW), "aot", "--aot-cache-dir", str(aot_dir), str(wasm_path)],
+        [str(UNJW), "wasm", "--java-version", "17", "--with-aot-cache",
+         "--aot-cache-dir", str(aot_dir), str(war_path), "-o", str(wasm_path)],
         check=True,
     )
-    aot_compile_ms = (time.perf_counter() - t0) * 1000.0
+    wasm_with_aot_cache_ms = (time.perf_counter() - t0) * 1000.0
     cwasm_files = list(aot_dir.glob("*.cwasm"))
     cwasm_bytes = cwasm_files[0].stat().st_size if cwasm_files else 0
 
@@ -505,7 +506,8 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
                 raise RuntimeError(f"Expected one {export} request export")
             control = WORK / f"{label}.wasm"
             control.write_bytes(data.replace(marker, marker[:-2] + b"xx"))
-            subprocess.run([str(UNJW), "aot", "--aot-cache-dir", str(aot_dir), str(control)], check=True)
+            # The control only exists as modified Wasm. Its first server startup
+            # populates the runtime cache before the timed requests.
 
             def make_control():
                 cmd, port = make_unjw_aot()
@@ -555,7 +557,7 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
             "wasm_bytes": wasm_path.stat().st_size,
             "cwasm_bytes": cwasm_bytes,
             "wasm_compile_ms": round(wasm_compile_ms, 2),
-            "aot_compile_ms": round(aot_compile_ms, 2),
+            "wasm_with_aot_cache_ms": round(wasm_with_aot_cache_ms, 2),
         },
         "startup": startup,
         "openjdk_tomcat": tc_res,

@@ -22,7 +22,7 @@ compare() {
     if [[ $label == WarLauncher ]]; then archive=app.war; mv app.jar "$archive"; fi
     shift
     "$reference" "$@" -jar "$archive" >expected
-    "$cli" compile --java-version "$version" "$@" "$archive" -o app.wasm 2>compile.err || { cat compile.err; exit 1; }
+    "$cli" wasm --java-version "$version" "$@" "$archive" -o app.wasm 2>compile.err || { cat compile.err; exit 1; }
     if grep -q 'WARNING:' compile.err; then cat compile.err; exit 1; fi
     mv "$archive" "$label.${archive##*.}"
     "$cli" run app.wasm >actual
@@ -42,7 +42,7 @@ javac --release 11 -d classes module-info.java
 jar --create --file app.jar --manifest access.mf --main-class "$main" -C classes .
 "$reference" --module-path app.jar -m probe >expected
 mkdir modules
-"$cli" compile --java-version "$version" --module-path modules app.jar -o app.wasm
+"$cli" wasm --java-version "$version" --module-path modules app.jar -o app.wasm
 "$cli" run app.wasm >actual
 diff -u expected actual
 echo "PASS manifest access named module (Java $version)"

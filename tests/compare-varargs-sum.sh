@@ -36,7 +36,7 @@ JAVA
 javac --release 17 -d "$work" "$work/Sums.java"
 jar cfe "$work/app.jar" Sums -C "$work" Sums.class
 for method in fixed general; do
-    "$cli" compile --java-version 25 --entry "Sums.$method(I)I" --lifetime-report "$work/$method.json" \
+    "$cli" wasm --java-version 25 --entry "Sums.$method(I)I" --lifetime-report "$work/$method.json" \
         "$work/app.jar" -o "$work/$method.wasm"
     for n in 0 -17 2147483647; do
         java -jar "$work/app.jar" "$method" "$n" > "$work/ref"

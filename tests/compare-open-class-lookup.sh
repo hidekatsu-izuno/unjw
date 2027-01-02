@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work" tests/fixtures/OpenClassLookupProbe.java
 jar cfe "$work/app.jar" OpenClassLookupProbe -C "$work" OpenClassLookupProbe.class
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 compare() {
     "$reference" -jar "$work/app.jar" "$@" >"$work/reference"
     "$cli" run "$work/app.wasm" -- "$@" >"$work/actual"

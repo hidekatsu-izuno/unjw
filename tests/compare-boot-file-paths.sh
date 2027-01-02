@@ -42,7 +42,7 @@ compare literal "-Dloader.path=file:$lib,loose classes,extras"
 compare absolute "-Dloader.path=file://$home/$lib,file:$home/loose%20classes,file:extras,file:$home/$lib"
 compare config "-Dloader.config.location=file://$work/settings+%2B.properties"
 (cd "$home" && "$reference" -jar ../app.jar >../expected &&
-    "$cli" compile --java-version "$version" ../app.jar -o ../app.wasm)
+    "$cli" wasm --java-version "$version" ../app.jar -o ../app.wasm)
 # Archive-provided paths are checked after decoding. A parent directory
 # outside loader.home must not become a dependency via an escaped path.
 mkdir "$work/outside"

@@ -30,7 +30,7 @@ JAVA
 javac --release 11 --module-source-path "$work/src" -d "$work/out" "$work"/src/*/*.java
 jar cfe "$work/app.jar" probe.MixedServicesProbe -C "$work/out/consumer" .
 jar cf "$work/lib/provider.jar" -C "$work/out/provider" .
-"$cli" compile --java-version "$release" --module-path "$work/lib" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" --module-path "$work/lib" "$work/app.jar" -o "$work/app.wasm"
 echo 'package extra; public class Task implements Runnable { public void run() { System.out.println("extra"); } }' >"$work/Task.java"
 javac --release 11 -d "$work/extra" "$work/Task.java"
 printf 'extra.Task\n' >"$work/extra/META-INF/services/java.lang.Runnable"

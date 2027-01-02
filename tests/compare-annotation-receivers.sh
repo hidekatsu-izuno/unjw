@@ -16,7 +16,7 @@ for probe in "$@"; do
     javac --release 8 -Xlint:-options -d "$work/$probe" "tests/fixtures/$source_name.java"
     jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
     "$java" -jar "$work/app.jar" >"$work/ref"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/$probe.jar"
     "$cli" run "$work/app.wasm" >"$work/out"
     diff -u "$work/ref" "$work/out"

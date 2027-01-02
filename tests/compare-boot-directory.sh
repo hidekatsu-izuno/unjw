@@ -57,7 +57,7 @@ ln -s store/value.txt home/links/choice.txt
 ln -s store/content.bin home/links/library.jar
 compare internal-links links
 (cd home && "$reference" -jar ../app.jar >../reference &&
-    "$cli" compile --java-version "$version" ../app.jar -o ../app.wasm)
+    "$cli" wasm --java-version "$version" ../app.jar -o ../app.wasm)
 mv home removed
 mv app.jar removed/
 "$cli" run app.wasm >actual

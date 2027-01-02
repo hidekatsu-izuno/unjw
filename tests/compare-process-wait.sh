@@ -8,7 +8,7 @@ compare_wait() {
     javac --release "$release" -Xlint:-options -d "$work" "tests/fixtures/$main.java"
     jar cfe "$work/app.jar" "$main" -C "$work" "$main.class"
     timeout 15s java -jar "$work/app.jar" true > "$work/ref"
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     timeout 180s target/debug/unjw run "$work/app.wasm" --allow-process "cat=$(type -P cat)" -- false > "$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS $main (Java $release)"

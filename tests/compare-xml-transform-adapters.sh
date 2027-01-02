@@ -38,7 +38,7 @@ for java in "$@"; do
             guest_args=(-- /xml)
         fi
         "$java" -jar "$work/$probe.jar" "${ref_args[@]}" >"$work/expected"
-        "$cli" compile --java-version "$release" "$work/$probe.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$release" "$work/$probe.jar" -o "$work/app.wasm"
         "$cli" run "${mounts[@]}" "$work/app.wasm" "${guest_args[@]}" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $release)"

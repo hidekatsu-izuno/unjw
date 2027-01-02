@@ -49,7 +49,7 @@ for test in "$@"; do
     for target in ${UNJW_TEST_RELEASES:-$release}; do
         if [[ $test == Initialize ]] && ((target >= 22)); then continue; fi
         if [[ $test == Runtime ]] && ((target < 11)); then continue; fi
-        "$cli" compile --java-version "$target" "$work/probe.jar" -o "$work/probe.wasm"
+        "$cli" wasm --java-version "$target" "$work/probe.jar" -o "$work/probe.wasm"
         mv "$work/probe.jar" "$work/original.jar"
         "$cli" run "$work/probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"

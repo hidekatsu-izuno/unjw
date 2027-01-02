@@ -19,7 +19,7 @@ TABLE
 touch "$work/root/empty"
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/UrlMimeTableProbe.java
 jar cfe "$work/app.jar" UrlMimeTableProbe -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for table in content empty missing; do
     (cd "$work/root" && "$java" -jar ../app.jar "$table") >"$work/ref"
     "$cli" run --allow-dir "$work/root::." "$work/app.wasm" -- "$table" >"$work/out"

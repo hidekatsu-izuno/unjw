@@ -14,7 +14,7 @@ for java in "$@"; do
         echo "SKIP BundleInternalProbe (Java $version exposes internal bundles)"
         continue
     fi
-    target/debug/unjw compile --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
+    target/debug/unjw wasm --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
     for mode in default history locales; do
         "$java" -jar "$work/probe.jar" "$mode" >"$work/reference"
         target/debug/unjw run "$work/probe.wasm" -- "$mode" >"$work/guest"

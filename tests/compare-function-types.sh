@@ -20,7 +20,7 @@ for count in 1 64; do
     } > "$work/Repeated.java"
     javac --release 17 -g -d "$work" "$work/Repeated.java"
     jar cfe "$work/app.jar" Repeated -C "$work" Repeated.class
-    "$cli" compile --java-version 25 --entry 'Repeated.run(I)I' "$work/app.jar" -o "$work/$count.wasm"
+    "$cli" wasm --java-version 25 --entry 'Repeated.run(I)I' "$work/app.jar" -o "$work/$count.wasm"
     java -jar "$work/app.jar" 73 > "$work/expected"
     "$cli" run --invoke Repeated.run "$work/$count.wasm" -- 73 > "$work/actual"
     diff -u "$work/expected" "$work/actual"

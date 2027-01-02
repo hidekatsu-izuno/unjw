@@ -14,7 +14,7 @@ for java in "$@"; do
     root=$(mktemp -d "$work/root-XXXXXX")
     mkdir -p "$root/.systemPrefs"
     "$java" -Djava.util.prefs.userRoot="$root" -Djava.util.prefs.systemRoot="$root" -jar "$work/probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $release)"

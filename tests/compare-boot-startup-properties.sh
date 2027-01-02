@@ -29,7 +29,7 @@ launch=(-Dloader.home=home -Dloader.config.name=test -Dloader.path=plugins -Dloa
 "$cli" run --java-version "$version" "${launch[@]}" app.jar -- tail >out
 diff -u ref out
 echo "PASS direct startup properties (Java $version)"
-"$cli" compile --java-version "$version" "${launch[@]}" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" "${launch[@]}" app.jar -o app.wasm
 "$java" "${launch[@]}" -Dregion=east -jar app.jar tail >other
 # Explicit runtime properties override the compiled defaults. When publishing
 # is enabled, the file replaces loader.args only until the next reset.
@@ -37,7 +37,7 @@ defaults=('-Dloader.args=compiled ${region:west}' -Dloader.system=false)
 runtime=('-Dloader.args=runtime ${region:west}' -Dloader.system=true -Dregion=north)
 "$java" "${launch[@]}" "${defaults[@]}" -jar app.jar tail >defaults
 "$java" "${launch[@]}" "${defaults[@]}" "${runtime[@]}" -jar app.jar tail >runtime
-"$cli" compile --java-version "$version" "${launch[@]}" "${defaults[@]}" app.jar -o defaults.wasm
+"$cli" wasm --java-version "$version" "${launch[@]}" "${defaults[@]}" app.jar -o defaults.wasm
 mv home hidden
 mv app.jar hidden/
 "$cli" run app.wasm -- tail >out

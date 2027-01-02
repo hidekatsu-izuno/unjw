@@ -1,6 +1,8 @@
 //! JVM classfile generation for the Rust Java compiler.
 
 mod annotations;
+mod incremental;
+pub use incremental::Incremental;
 mod anonymous;
 mod assertions;
 mod body;
@@ -374,6 +376,16 @@ impl ParsedSources {
         classpath: &ClassPath,
         modules: &[String],
     ) -> Result<Vec<ClassOutput>> {
+        self.compile_incremental(additional, classpath, modules, None)
+    }
+
+    pub fn compile_incremental(
+        &mut self,
+        additional: &[SourceFile<'_>],
+        classpath: &ClassPath,
+        modules: &[String],
+        incremental: Option<&mut Incremental>,
+    ) -> Result<Vec<ClassOutput>> {
         ensure!(
             modules.is_empty() || modules.len() == self.units.len() + additional.len(),
             "invalid source module table"
@@ -392,7 +404,13 @@ impl ParsedSources {
                 tree,
             })
             .collect();
+        let reuse = if let Some(state) = incremental {
+            state.select(&sources, additional)?
+        } else {
+            &[]
+        };
         emit_sources(
+            reuse,
             self.positions.as_deref(),
             self.preview,
             &self.debug_info,
@@ -405,6 +423,7 @@ impl ParsedSources {
 }
 
 fn emit_sources(
+    reuse: &[bool],
     positions: Option<&[ranges::Positions]>,
     preview: bool,
     debug_info: &[ranges::DebugInfo],
@@ -465,6 +484,9 @@ fn emit_sources(
     let mut output = Vec::new();
     let mut annotated_packages = HashSet::new();
     for (source_id, source) in sources.iter().enumerate() {
+        if reuse.get(source_id) == Some(&true) {
+            continue;
+        }
         match &source.tree.declaration {
             UnitDeclaration::Modular(module) => {
                 let annotations = annotations::bind_package_or_module(
@@ -539,7 +561,11 @@ fn emit_sources(
     let casts = RefCell::new(Vec::new());
     let order: Vec<_> = declarations.nest_order().collect();
     for owners in order.chunk_by(|_, next| declarations.ty(*next).enclosing_type.is_some()) {
-        let root = &declarations.ty(owners[0]).binary_name;
+        let owner = declarations.ty(owners[0]);
+        if reuse.get(owner.source) == Some(&true) {
+            continue;
+        }
+        let root = &owner.binary_name;
         let assertion_root = root.replace('.', "/");
         let assertion_holder = assertions::holder_name(root, &class_names);
         let mut captures = Captures::default();

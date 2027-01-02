@@ -10,7 +10,7 @@ version=$("$java" -XshowSettings:properties -version 2>&1 |
 javac --release 8 -Xlint:-options -d "$work/c" tests/fixtures/InheritedChannelProbe.java
 mv "$work/c/InheritedChannelProbe\$Reader.class" "$work/c/Reader.bin"
 jar cfe "$work/app.jar" InheritedChannelProbe -C "$work/c" .
-target/debug/unjw compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+target/debug/unjw wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 python3 - "$java" "$work" <<'PYTHON'
 import contextlib
 import socket

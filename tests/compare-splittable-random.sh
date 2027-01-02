@@ -13,7 +13,7 @@ compare_probe() {
     javac --release "$level" -Xlint:-options -d "$dir/classes" "tests/fixtures/$probe.java"
     jar cfe "$dir/probe.jar" "$probe" -C "$dir/classes" .
     "$java" -jar "$dir/probe.jar" >"$dir/expected"
-    "$cli" compile --java-version "$release" "$dir/probe.jar" -o "$dir/probe.wasm"
+    "$cli" wasm --java-version "$release" "$dir/probe.jar" -o "$dir/probe.wasm"
     mv "$dir/probe.jar" "$dir/original.jar"
     "$cli" run "$dir/probe.wasm" >"$dir/actual"
     diff -u "$dir/expected" "$dir/actual"

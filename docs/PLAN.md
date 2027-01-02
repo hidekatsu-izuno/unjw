@@ -1476,7 +1476,7 @@ REST の互換性は [Jakarta REST 4.0 仕様](https://jakarta.ee/specifications
 
 **✅ [起動時のシステムプロパティ](../tests/compare-launcher-properties.sh) を OpenJDK 8・11・17・21・25 と比較済み。** JAR の直接起動と改名した Wasm の起動で、実行対象のパスを基準に `java.class.path`・`sun.java.command`・`sun.java.launcher` を確認した。空引数、空白、日本語、同名の `-D` オプション、`System.setProperties(null)` による再設定を含む。
 
-**✅ JAR の変換前に Main-Class を検査。** `unjw compile`（`--entry` を含み、`--web` でクラス名を指定した場合 は除く）と JAR を直接指定する `run` で、外側のマニフェストがない場合と `Main-Class` が未指定または空白だけの場合を拒否する。Rust の公開コンパイル API も通常の JAR と Spring Boot JAR に同じ検査を適用する。Spring Boot JAR の `Start-Class` だけでは起動できない。依存 JAR、WAR はこの制約の対象外。[変換前の検査](../tests/compare-main-manifest.sh)で Java 8・11・17・21・25 の各 8 件を確認した。拒否時の既存出力の保全に加え、前後に空白を含む `Main`・`demo.Main`・`demo/Main` の直接実行と変換済み Wasm の出力を OpenJDK と比較した。[初期化の比較](../tests/compare-init-chain.sh)で通常の JAR・WAR・Spring Boot JAR を OpenJDK 25 と照合した。
+**✅ JAR の変換前に Main-Class を検査。** `unjw wasm`（`--entry` を含み、`--web` でクラス名を指定した場合 は除く）と JAR を直接指定する `run` で、外側のマニフェストがない場合と `Main-Class` が未指定または空白だけの場合を拒否する。Rust の公開コンパイル API も通常の JAR と Spring Boot JAR に同じ検査を適用する。Spring Boot JAR の `Start-Class` だけでは起動できない。依存 JAR、WAR はこの制約の対象外。[変換前の検査](../tests/compare-main-manifest.sh)で Java 8・11・17・21・25 の各 8 件を確認した。拒否時の既存出力の保全に加え、前後に空白を含む `Main`・`demo.Main`・`demo/Main` の直接実行と変換済み Wasm の出力を OpenJDK と比較した。[初期化の比較](../tests/compare-init-chain.sh)で通常の JAR・WAR・Spring Boot JAR を OpenJDK 25 と照合した。
 
 **✅ 独自システムローダーと起動エージェントの実行順を比較済み**　`UNJW_TEST_LOADER_AGENT=1` を指定し、[通常 JAR](../tests/compare-system-loader.sh) で OpenJDK 8・11・17・21・25、[Spring Boot の JAR と WAR](../tests/compare-system-loader-boot.sh) で OpenJDK 25 と比較。Java 8 はエージェントを起動しない。Java 11 以降はローダーの生成後にエージェントを初期化し、リソース検索、システムプロパティの変更、メインクラスの初期化とコンテキストローダーを確認した。
 
@@ -2554,7 +2554,7 @@ PKCS#12 の秘密鍵はエントリー単位で保持し、`KeyStore.getKey()` �
 3. Rust 標準ライブラリのブートストラップと動的なクラス定義・リンクを接続する。バイナリ経路に UTF-16 の `String` とその基本コンストラクター、引数配列、標準出力・標準エラー、`System.exit` を接続した。リンク済みの型に対してメソッド・コンストラクター・フィールドの検索と列挙を実装した。リフレクションは通常の呼び出しと同じ実装とフィールドを使い、アクセス制御、ボックス化、拡大変換を行う。互換性と性能の基準を個別に記録する。[バイナリ経路のリフレクション](../src/wasm/bytecode/reflection.rs)
 4. 通常 WAR と Spring Boot の起動経路を接続し、Servlet、HTTP クライアント、クラスパスリソース、サービスプロバイダーの統合を確認する。通常 JAR の `Main-Class` と Spring Boot の `Start-Class` を起点にアプリをコンパイルし、`unjw run` の埋め込み Wasmtime で起動できる。`ClassLoader` と `Class` のストリーム API は、入れ子のライブラリ、親ローダーの優先、マルチリリースを反映したリソースを Wasm から読み取る。`.class` は仮想クラスとして提供する。`ClassLoader.loadClass` が配備物を名前で検索し、直接呼び出しと `Method.invoke` は対応する Rust ランタイムまたは WasmGC の本体を実行する。Servlet コンテナ、Spring Boot フレームワークの起動、動的クラス定義は実装途上。
 
-**✅ 比較済み** [Linux の AOT キャッシュ](../tests/compare-aot-cache.sh) はゲストから保存先にアクセスできない場合に使う。既定の保存先が読み取り専用でも既存の成果物を読み、新規分を一時ディレクトリ内のユーザー専用領域に保存する。Java 25 の通常 JAR を直接実行した場合と変換済み Wasm を実行した場合で同じ `.cwasm` の再利用と OpenJDK との出力一致を `--allow-dir ""` で確認した。`--no-aot-cache` と保存先に `off` を指定する場合も区別した。既存項目を 0400 から 0600 に変更した場合、通常実行はメモリ上で再コンパイルして同じ結果を返し、明示的な `aot` は失敗した。どちらでも既存ファイルの inode、長さ、更新日時、権限が変わらないことを確認した。
+**✅ 比較済み** [Linux の AOT キャッシュ](../tests/compare-aot-cache.sh) はゲストから保存先にアクセスできない場合に使う。既定の保存先が読み取り専用でも既存の成果物を読み、新規分を一時ディレクトリ内のユーザー専用領域に保存する。Java 25 の通常 JAR を直接実行した場合と変換済み Wasm を実行した場合で同じ `.cwasm` の再利用と OpenJDK との出力一致を `--allow-dir ""` で確認した。`--no-aot-cache` と保存先に `off` を指定する場合も区別した。既存項目を 0400 から 0600 に変更した場合、通常実行はメモリ上で再コンパイルして同じ結果を返し、明示的な `wasm --with-aot-cache` は失敗した。どちらでも既存ファイルの inode、長さ、更新日時、権限が変わらないことを確認した。
 
 **✅ 比較済み** [Spring Core 7.1.0](../tests/fixtures/boot/CoreProbe.java) の同一の実行可能 JAR を OpenJDK 25 と unjw / Wasmtime で比較した。バージョン、リソースの存在確認、UTF-8 本文、相対パスの正規化結果が一致した。
 
@@ -3855,7 +3855,7 @@ Java 25 の双方向の保持量は IBM 942 の組が85,120バイト、943 が87
 
 バイナリ経路の `ServiceLoader` は、クラスパス検索順に `META-INF/services` を取り込み、入れ子の JAR も含めたプロバイダー一覧をコンパイル時に作る。スレッドのコンテキストローダーと明示指定されたローダーの範囲を使い、イテレーターや `findFirst()` が必要とした時点でプロバイダーを生成する。インスタンスは同じローダーのイテレーター間で共有する。`stream()` は型を初期化前に取得できるプロバイダー記述子を返し、`reload()` で両方のキャッシュを破棄する。[プロバイダー一覧の実装](../src/wasm/bytecode/services/catalogue.rs) · [ServiceLoader の仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/ServiceLoader.html)
 
-Java 11 以降では、`unjw compile` と `run` の `--module-path` で通常の JAR を名前付きモジュールとして起動できる。必須依存とサービス宣言をたどって配備対象を選ぶ。`Class.getModule()` はアーカイブのモジュールを返す。`ServiceLoader.load` の直接呼び出しはサービス型へのアクセスを確認し、明示モジュールでは `uses` も確認する。`provides` に列記されたコンストラクターまたは静的 `provider()` は必要になった時点で呼ぶ。レイヤーを指定するオーバーロードはブートレイヤー内の名前付きプロバイダーを検索し、空レイヤーでは空の結果を返す。`jdk.compiler` が解決された場合は Rust 製の `JavaCompiler` も取得できる。[モジュールパスの解決](../src/java/binary_archive/modules.rs) · [Java ServiceLoader](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/ServiceLoader.html#load(java.lang.ModuleLayer,java.lang.Class))
+Java 11 以降では、`unjw wasm` と `run` の `--module-path` で通常の JAR を名前付きモジュールとして起動できる。必須依存とサービス宣言をたどって配備対象を選ぶ。`Class.getModule()` はアーカイブのモジュールを返す。`ServiceLoader.load` の直接呼び出しはサービス型へのアクセスを確認し、明示モジュールでは `uses` も確認する。`provides` に列記されたコンストラクターまたは静的 `provider()` は必要になった時点で呼ぶ。レイヤーを指定するオーバーロードはブートレイヤー内の名前付きプロバイダーを検索し、空レイヤーでは空の結果を返す。`jdk.compiler` が解決された場合は Rust 製の `JavaCompiler` も取得できる。[モジュールパスの解決](../src/java/binary_archive/modules.rs) · [Java ServiceLoader](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/ServiceLoader.html#load(java.lang.ModuleLayer,java.lang.Class))
 
 モジュール記述子を持たないモジュールパス上の JAR は、`Automatic-Module-Name` またはファイル名で識別する。自動モジュールを一つ解決すると同じパス上の自動モジュールも配備する。サービス宣言は `META-INF/services` から読み、公開コンストラクターで生成する。[Java ModuleFinder](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/module/ModuleFinder.html)
 
@@ -3881,7 +3881,7 @@ Java 11 以降では、`unjw compile` と `run` の `--module-path` で通常の
 
 **✅ 実行可能アーカイブの Add-Exports・Add-Opens を比較済み** [起動時のモジュールアクセス](../tests/compare-manifest-access.sh) を OpenJDK 11・17・21・25 で比較した。外側のマニフェストが指定したパッケージを無名モジュールに公開し、CLI オプションと併用できる。依存 JAR の属性、名前付きモジュール起動、不明なパッケージも検査した。動的クラス定義がない場合にも、Rust 側のリフレクションで必要なアクセス情報を Wasm に保持する。`AtomicInteger.value` の変更とモジュール照会の標準出力を確認した。Spring Boot Loader 4.2.0 の JAR・WAR は 17・21・25 で比較した。Java 11 の不正リフレクション警告は比較対象外。
 
-`unjw compile` とアーカイブを指定した `run` は、`--add-modules` で解決の起点を追加し、`--add-reads`、`--add-exports`、`--add-opens` を Wasm の生成に反映する。`setAccessible` と `trySetAccessible` は呼び出し元のモジュールを使って判定する。公開の追加は公開クラスの公開メンバーに作用し、開放の追加は非公開メンバーへのリフレクションにも作用する。[Java の起動オプション](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html#extra-options-for-java)
+`unjw wasm` とアーカイブを指定した `run` は、`--add-modules` で解決の起点を追加し、`--add-reads`、`--add-exports`、`--add-opens` を Wasm の生成に反映する。`setAccessible` と `trySetAccessible` は呼び出し元のモジュールを使って判定する。公開の追加は公開クラスの公開メンバーに作用し、開放の追加は非公開メンバーへのリフレクションにも作用する。[Java の起動オプション](https://docs.oracle.com/en/java/javase/25/docs/specs/man/java.html#extra-options-for-java)
 
 `Module.canRead`、`canUse`、`isExported`、`isOpen` は、バイナリ変換とリフレクションのアクセス判定に使う情報を Java コードから照会する。読み取りとパッケージアクセスに起動オプションを反映し、名前付きモジュールのパッケージには `ModulePackages` が宣言するリソース専用パッケージも含める。[Java Module](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Module.html)
 
@@ -4863,7 +4863,7 @@ Rust のハッシュアルゴリズムと走査順は Java の公開 `Map.hashCo
 
 SDK と一緒に配布する実装は、アプリごとに必要な部分をリンクできるようにする。Servlet の本文処理、ヘッドレス描画などの配置と、任意の Wasm を読み込む時期は第36節で扱う。
 
-`unjw compile` は、Servlet API を参照する JAR・WAR を読み、同梱ランタイムをアプリの Java クラスと同じ WasmGC ヒープにリンクする。`--servlet` を指定すると Java 側のデプロイメント入口を生成する。`unjw run` は起動時に同梱ランタイムの WASI HTTP ハンドラーとリクエスト・レスポンス変換をリンクし、セッションの時計と乱数、HTTP バージョン、TCP 接続の両端のアドレスとポートを供給する。接続情報は要求ごとに失効する識別子で参照し、IP アドレスの文字列化は Servlet が読み取る時点まで遅延する。外部の WASI HTTP ホスト用には `--standalone-servlet` でハンドラーと通信、時計、乱数のアダプターをコンポーネントへ同梱する。
+`unjw wasm` は、Servlet API を参照する JAR・WAR を読み、同梱ランタイムをアプリの Java クラスと同じ WasmGC ヒープにリンクする。`--servlet` を指定すると Java 側のデプロイメント入口を生成する。`unjw run` は起動時に同梱ランタイムの WASI HTTP ハンドラーとリクエスト・レスポンス変換をリンクし、セッションの時計と乱数、HTTP バージョン、TCP 接続の両端のアドレスとポートを供給する。接続情報は要求ごとに失効する識別子で参照し、IP アドレスの文字列化は Servlet が読み取る時点まで遅延する。外部の WASI HTTP ホスト用には `--standalone-servlet` でハンドラーと通信、時計、乱数のアダプターをコンポーネントへ同梱する。
 
 受信 URI の Servlet・フィルターマッピング用の正規化は `unjw run` の Rust ランタイムが行う。正規化済みのパスは、リクエストから取り出した Java 文字列を再利用する。変換が必要な場合は正規化後のパスを UTF-8 で渡す。`getRequestURI()` と `getQueryString()` は元の URI の各部分を返す。外部 WASI ホスト向けの成果物はゲスト側で同じ処理を行う。[Rust のパス処理](../crates/unjw-servlet/src/path.rs) · [Jakarta Servlet 6.1 §3.5](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1#request-uri-path-processing)
 
@@ -5005,7 +5005,7 @@ WasmGC の割り当て数・論理ペイロードは生成コードの計測用�
 
 **✅ 実装・比較済み** パターン switch で同じ型のラベルが連続する場合、`br_table` の再開位置を保ちながら型検査を共有する。失敗したガードは次のラベルから再開し、型が一致しなければまとめて飛ばす。アプリケーションの `Number.intValue` を呼び得る定数比較はまとめない。`bash tests/compare-runtime.sh --pattern-switch` で[ガードの順序と回数](../tests/fixtures/GuardRestartProbe.java)、128 個の分岐ブロックをまたぐ再開、レコード、enum を OpenJDK 21・25 と比較した。Java 25 のプレビュー版プリミティブパターンでも一致した。ガードを 140 個連続させた単独の検証用 JAR では Wasm が 143,985 バイトから 141,927 バイトに減少した。
 
-現在の整数 `switch` は各ラベルを比較して開始位置を決め、文形式では各 arm の入口でも開始位置と照合する。次は実際に生成した基準値。公開メソッド `SwitchProbe.pick(int x)` の中に、連続する `case i: return v;` を並べ、`v` はソース生成時に `(73 * i + 19) % 131` を計算した整数リテラル、`default` は `return -1` とした。手元の `target/debug/unjw compile` のデフォルト設定で単体 core を生成し、export に対応する Code セクションの関数本体長（ローカル宣言を含む）を読んだ。現行の switch 変換
+現在の整数 `switch` は各ラベルを比較して開始位置を決め、文形式では各 arm の入口でも開始位置と照合する。次は実際に生成した基準値。公開メソッド `SwitchProbe.pick(int x)` の中に、連続する `case i: return v;` を並べ、`v` はソース生成時に `(73 * i + 19) % 131` を計算した整数リテラル、`default` は `return -1` とした。手元の `target/debug/unjw wasm` のデフォルト設定で単体 core を生成し、export に対応する Code セクションの関数本体長（ローカル宣言を含む）を読んだ。現行の switch 変換
 
 | 連続ラベル数 | 関数本体 | core 全体 |
 |---:|---:|---:|
@@ -5145,7 +5145,7 @@ public static int objects(int n) {
 
 この例の利用者は `p.x` と `p.y` の読み出しだけで、コンストラクタの効果も2フィールドへの代入だけである。`int x = i, y = i + 1;` を生成すれば、各反復の結果を保持するのに `Pair` のヘッダー・フィールド領域・GC 参照が要らなくなる。
 
-同じクラスに上記のメソッドと手書きスカラー版を置き、現行の `unjw compile` で単体 core にした。Binaryen の `wasm-dis` で前者にはループ内の `Pair` 用 `struct.new_default` とコンストラクタ呼び出し、後者にはそのどちらもないことを確認した。生成 Wasm を `wasm-shell` で実行すると、両方とも入力 0・1・1,000 に対して 0・1・1,000,000 を返した。一方、この成果物では**両方のメソッド入口**にトレースフレーム用 `struct.new` がある。今回確認できたのはこの一時オブジェクトの割り当てを省けること。オブジェクト生成 · メソッド入口 · トレースフレーム
+同じクラスに上記のメソッドと手書きスカラー版を置き、現行の `unjw wasm` で単体 core にした。Binaryen の `wasm-dis` で前者にはループ内の `Pair` 用 `struct.new_default` とコンストラクタ呼び出し、後者にはそのどちらもないことを確認した。生成 Wasm を `wasm-shell` で実行すると、両方とも入力 0・1・1,000 に対して 0・1・1,000,000 を返した。一方、この成果物では**両方のメソッド入口**にトレースフレーム用 `struct.new` がある。今回確認できたのはこの一時オブジェクトの割り当てを省けること。オブジェクト生成 · メソッド入口 · トレースフレーム
 
 **✅ [2個の int フィールドをローカル変数に置換](../src/wasm/bytecode/lower/scalar_pair.rs)** 通常の検証と呼び出し先の解決後に、Object 直下の final クラスで、コンストラクターが Object の初期化と2個の final int への引数の代入だけを行う形を認識する。元の位置でクラス初期化と整数の引数評価を行い、代入先と引数を対応付けて Wasm の i32 ローカルに置く。メソッド全体で同じ Java ローカルの参照を調べ、作成と同じ基本ブロック内での直接のフィールド読み取りだけを許す。参照の公開、別名、同期、副作用のあるコンストラクター、finalizer、例外ハンドラー、分割配布、動的定義クラスなどは対象外。解析量を制限するため、生成箇所が16個を超えるメソッドは除外する。省略した割り当てのメモリ不足は再現しない。
 
@@ -5176,7 +5176,7 @@ public static int objects(int n) {
 
 長さが入力で決まる `byte[]` でも、すべての参照の最後の利用をコンパイラが特定できれば、その直後から同じ領域を再利用できる。WasmGC の配列を個別に `free` する命令はない。そこで、対象の `new` を最初からランタイム所有の一時領域への確保に変え、アプリには確保・返却の呼び出しを生成する。GC 配列のローカル参照を `null` にする方法では、最後の強参照が消えても実際の回収時期は GC が決める。[WebAssembly の命令仕様](https://webassembly.github.io/spec/core/syntax/instructions.html)
 
-**作業配列を使い回した AOT 実験。** 入力の長さで作った配列の偶数または奇数の位置だけに書き、末尾から全要素を読んで整数を返す Java メソッドを使った。呼び出すたびに書く側の偶奇が入れ替わるため、前回の値が残れば結果が変わる。現行の `unjw compile` が生成した Wasm のこの配列だけを手作業で置き換えた。別に AOT コンパイルしたランタイムが一時領域を貸し出し、その範囲をゼロ初期化する。アプリが正常に戻る直前と、Java 例外を捕捉して同じ例外を再送出する直前に、ランタイムへ開始位置を返す。[現行の配列生成](../src/wasm/bytecode/lower.rs) · [Java 配列生成の評価順と初期値](https://docs.oracle.com/javase/specs/jls/se25/html/jls-15.html#jls-15.10.2)
+**作業配列を使い回した AOT 実験。** 入力の長さで作った配列の偶数または奇数の位置だけに書き、末尾から全要素を読んで整数を返す Java メソッドを使った。呼び出すたびに書く側の偶奇が入れ替わるため、前回の値が残れば結果が変わる。現行の `unjw wasm` が生成した Wasm のこの配列だけを手作業で置き換えた。別に AOT コンパイルしたランタイムが一時領域を貸し出し、その範囲をゼロ初期化する。アプリが正常に戻る直前と、Java 例外を捕捉して同じ例外を再送出する直前に、ランタイムへ開始位置を返す。[現行の配列生成](../src/wasm/bytecode/lower.rs) · [Java 配列生成の評価順と初期値](https://docs.oracle.com/javase/specs/jls/se25/html/jls-15.html#jls-15.10.2)
 
 | 8 KiB の配列を順に4,096回使う1回の実行 | 現行の GC 配列 | 明示的に返す一時領域 |
 | --- | ---: | ---: |
@@ -5226,7 +5226,7 @@ return total;
 
 生成と集計を一つのループにまとめると、生成した `seed` と直前の値で同じ和を計算できる。作業配列の要素領域は `4 × n` バイトからゼロになり、追加で生存する値は `int` 一つで済む。4,096要素なら論理上の要素領域は16 KiB。要素を一度ずつ生成し、もとの順序で集計するため、符号付き整数の桁あふれを含めて結果を保てる。現在のループ変換 · 配列の割り当て
 
-現行の `unjw compile` で元の版と手書きの「直前値だけ持つ」版を単体 core にコンパイルした。`wasm-dis` で当該メソッド本体を調べると、前者は `array.new_default` が1か所、後者は配列生成命令が0か所だった。長さ 0・1・2・31・4,096 の各入力で、両版の結果を JVM と生成 Wasm 上で照合した。長さ4,096、初期値 `Integer.MAX_VALUE` の結果はどちらも `-508727319`。負の長さでは手書き版も元の位置で `NegativeArraySizeException` を発生させ、両版で捕捉できた。これは変換可能性の確認で、自動最適化後の実行時間・ピークメモリは未測定。
+現行の `unjw wasm` で元の版と手書きの「直前値だけ持つ」版を単体 core にコンパイルした。`wasm-dis` で当該メソッド本体を調べると、前者は `array.new_default` が1か所、後者は配列生成命令が0か所だった。長さ 0・1・2・31・4,096 の各入力で、両版の結果を JVM と生成 Wasm 上で照合した。長さ4,096、初期値 `Integer.MAX_VALUE` の結果はどちらも `-508727319`。負の長さでは手書き版も元の位置で `NegativeArraySizeException` を発生させ、両版で捕捉できた。これは変換可能性の確認で、自動最適化後の実行時間・ピークメモリは未測定。
 
 最初の変換対象は、外部へ出ないプリミティブ配列を単一ループが順に埋め、直後のループが同じ順に一定幅で読む形に絞る。生成・集計が副作用のない整数演算で、添字の妥当性が証明できる場合から始める。例えば生成の後半で例外 A、集計の冒頭で例外 B が起こり得る場合、元のプログラムは A が先だが、ループをまとめると B が先になり得る。このケースは一般経路に残す。さらに広げるなら、直近 K 個の利用は固定幅バッファ、任意の過去要素の参照は元の配列を選ぶ。
 
@@ -5650,7 +5650,7 @@ channel.sink.accept(new Event(payload(i)));
 
 ### Java 標準の Annotation Processing（JSR 269）
 
-アプリケーションの Java ビルドで `javax.annotation.processing.Processor` を実行し、処理ラウンドと生成ソースのコンパイルを完了する。生成されたクラスと必要なリソースは配備用 JAR・WAR に含める。`unjw compile` はこれらを通常の入力として Wasm に変換する。
+アプリケーションの Java ビルドで `javax.annotation.processing.Processor` を実行し、処理ラウンドと生成ソースのコンパイルを完了する。生成されたクラスと必要なリソースは配備用 JAR・WAR に含める。`unjw wasm` はこれらを通常の入力として Wasm に変換する。
 
 配備後の起動時やリクエスト処理時にプロセッサーの探索・実行は行わない。アプリケーションが実行時に呼び出す組み込み `JavaCompiler` でも、JSR 269 の処理ラウンドは対象外とする。`RetentionPolicy.RUNTIME` のアノテーションは、引き続き実行時にリフレクションで参照できるようにする。
 
@@ -5724,7 +5724,7 @@ Java 11 以降の `Class.getPackageName()` はクラスミラーが保持する 
 
 **✅** [Java 8 のファイルマネージャー](../tests/fixtures/ToolsManifestPath8Probe.java) では、コンパイラのマニフェスト参照に File の相対パス規則を適用する。OpenJDK 8u514 と比較し、コンパイル時は `value%20api.jar`、起動時は `value api.jar` が選ばれることを確認した。初期化済みの場所は後から渡した `-classpath`・`-d` で上書きされない。初期化済み・新規のマネージャーと JavaCompiler.run の 3 経路で生成した JAR を Wasm に変換し、元の配備物を移動した後も OpenJDK と同じ 42 が返った。
 
-**✅** [複数ソースモジュールのコンパイル](../tests/compare-tools-module-task.sh) では OpenJDK 25 と unjw で、標準・委譲ファイルマネージャーを使う getTask と JavaCompiler.run に全ソースを明示した。依存先を後から指定した場合の requires 解決、モジュールごとの出力、3 モジュール間の循環依存の拒否を確認した。生成した 2 モジュールを別々の JAR にまとめ、OpenJDK と unjw compile --module-path 経由の Wasmtime で実行結果が一致した。
+**✅** [複数ソースモジュールのコンパイル](../tests/compare-tools-module-task.sh) では OpenJDK 25 と unjw で、標準・委譲ファイルマネージャーを使う getTask と JavaCompiler.run に全ソースを明示した。依存先を後から指定した場合の requires 解決、モジュールごとの出力、3 モジュール間の循環依存の拒否を確認した。生成した 2 モジュールを別々の JAR にまとめ、OpenJDK と unjw wasm --module-path 経由の Wasmtime で実行結果が一致した。
 
 **✅** [モジュール名によるソース探索](../tests/fixtures/ToolsModuleTaskProbe.java) では getTask の `--module`・`--module=…` と JavaCompiler.run の `-m` に 2 モジュールを指定した。OpenJDK 25 と比較し、選択外の不正なソースを無視すること、出力がすべて最新なら再生成しないことを確認した。
 
@@ -7153,7 +7153,7 @@ Java 25 向けの小規模な試験で、キャッシュ外の整数を20万回�
 
 ### 手書きの比較版で確認した効果
 
-OpenJDK 25.0.2 の `javac --release 17` で元の版と上記の値表現を使った版を作った。各メソッドを `unjw compile --entry` で変換し、Binaryen 130 の `-O2` 後に実行した。要素数8通り、初期値12通りの各96入力で、元の版と比較版の結果がいずれも OpenJDK と一致した。初期値には整数の上下限、キャッシュ境界、和文、単独サロゲートを含めた。
+OpenJDK 25.0.2 の `javac --release 17` で元の版と上記の値表現を使った版を作った。各メソッドを `unjw wasm --entry` で変換し、Binaryen 130 の `-O2` 後に実行した。要素数8通り、初期値12通りの各96入力で、元の版と比較版の結果がいずれも OpenJDK と一致した。初期値には整数の上下限、キャッシュ境界、和文、単独サロゲートを含めた。
 
 | 4,096反復・初期値1,000での処理 | 現行版で実行した対象の確保命令 | 値表現を使った版 |
 | --- | --- | --- |
@@ -7206,7 +7206,7 @@ OpenJDK 25.0.2 の `javac --release 17` で元の版と上記の値表現を使�
 | 対象配列内の GC 参照スロット | 65,536 | 0 |
 | 比較プログラム全体の Wasm サイズ（Binaryen 130 `-O2` 後） | 22,465 B | 23,723 B |
 
-OpenJDK 25.0.2 の `javac --release 17` で作った JAR を `unjw compile --entry` で変換した。長さ0～65,536の10通りと初期値7通りの計70入力で、両版の結果が OpenJDK と一致した。別途、255定数を8ビット、256定数を16ビットで表し、未設定の要素と全定数の復元を各7入力で確認した。
+OpenJDK 25.0.2 の `javac --release 17` で作った JAR を `unjw wasm --entry` で変換した。長さ0～65,536の10通りと初期値7通りの計70入力で、両版の結果が OpenJDK と一致した。別途、255定数を8ビット、256定数を16ビットで表し、未設定の要素と全定数の復元を各7入力で確認した。
 
 要素幅は、生成 Wasm の `eqref` と `i8` に対して Wasmtime 51.0.1 の `byte_size_of_wasm_ty_in_gc_heap` が定める4 Bと1 Bを使った。ヘッダーを除く要素領域が **192 KiB** 減る一方、手書き版の Wasm は **1,258 B** 増えた。両版とも対象配列の確保は1回。初版では長い配列を優先し、次に多数のオブジェクトが持つ非公開フィールドで、アラインメント込みのサイズが縮む配置を試す。自動変換後の AOT サイズ、変換時間を含む走査性能、GC 停止時間、ピーク RSS は未測定である。
 
@@ -9132,7 +9132,7 @@ Java 25 向けに `new int[32]` の長さの加算と戻り値を使わない副
 
 ### 5. 導入と効果の判定
 
-**✅ [ビルド時の寿命解析レポート](../src/wasm/bytecode/lower/lifetime.rs)** `compile --lifetime-report FILE` を指定すると、最適化の対象となる生成位置ごとに、変換・見送り理由、取得できた範囲で最終使用位置、参照回数、保持フィールド、配列添字、実体化位置、同時生存数の上限を JSON に出す。不明な上限は未確定として扱う。対象は先行する変換後に残った `new`、`anewarray`、`newarray`。SDK 内部の割り当てや実行回数は含めない。[比較テスト](../tests/check-lifetime-report.sh) で CLI と設定ファイル、出力 Wasm の同一性、入出力とのパス衝突を確認する。
+**✅ [ビルド時の寿命解析レポート](../src/wasm/bytecode/lower/lifetime.rs)** `wasm --lifetime-report FILE` を指定すると、最適化の対象となる生成位置ごとに、変換・見送り理由、取得できた範囲で最終使用位置、参照回数、保持フィールド、配列添字、実体化位置、同時生存数の上限を JSON に出す。不明な上限は未確定として扱う。対象は先行する変換後に残った `new`、`anewarray`、`newarray`。SDK 内部の割り当てや実行回数は含めない。[比較テスト](../tests/check-lifetime-report.sh) で CLI と設定ファイル、出力 Wasm の同一性、入出力とのパス衝突を確認する。
 
 1. **解析結果を先に出す。** ビルド時の診断に生成位置、最後に必要な経路、外部に渡す箇所、保持するフィールド、同時生存数の上限、選んだ変換と見送り理由を出す。計測版だけで生成数、サイズ分布、公開率を取り、確保の累計と GC 後の保持量の両方で優先順位を決める。観測用の強参照を追加しない。
 2. **小さく導入する。** 単一メソッドでの不要な参照の除去、単純な値の分岐別の実体化、プリミティブ配列の再利用、呼び出し先をまたぐ変換の順に進める。解析の上限を超えた場合は WasmGC を使う。既存の [弱参照](../tests/fixtures/WeakReferenceProbe.java)・[Cleaner](../tests/fixtures/CleanerProbe.java)・[finalization](../tests/fixtures/FinalizationProbe.java) に、ループでの前回値、例外時の別名、再入、非同期中断を加える。
@@ -9534,7 +9534,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 ## 57. ホスト関数の Wasm ABI を定め、crate 分割と native の容量削減を進める
 
-**✅ 57-1〜57-10 完了**　Wasm ABI を定め、機能別 crate とホストの登録処理を分離した。通常の CLI では全機能を登録して動的ロードを維持し、native では全登録グループを選択と最終リンクの検証対象にした。今後の追加も下記の完了条件に従う。
+**✅ 57-1〜57-15 完了**　Wasm ABI を定め、機能別 crate とホストの登録処理を分離した。通常の CLI では全機能を登録して動的ロードを維持し、native では全登録グループを選択と最終リンクの検証対象にした。今後の追加も下記の完了条件に従う。
 
 ### Wasm の契約と Rust の分割単位
 
@@ -9597,6 +9597,7 @@ HTTP では URI の文字列を応答ヘッダーなどの `char[]` のひな型
 | [unjw-image](../crates/unjw-image/src/lib.rs) | 画像形式の入出力と ICC 色変換 | ICC プロファイルの読取、編集、判定 |
 | [unjw-json](../crates/unjw-json/src/lib.rs) | JSON-P の値、パーサー、生成、パッチ | 数値の取り出し |
 | [unjw-xml](../crates/unjw-xml/src/lib.rs) | DOM、XPath、XSLT、SAX、StAX、検証、XML プロパティ | SAX、StAX、スキーマ検証 |
+| [unjw-xml-crypto](../crates/unjw-xml-crypto/src/lib.rs) | XML 署名、正規化、鍵情報 | 通常の DOM から独立した署名処理 |
 | [unjw-jdbc](../crates/unjw-jdbc/src/lib.rs) | SQL 日時、WebRowSet の XML 読み書き | SQL 日時と WebRowSet XML の 2 組 |
 
 AWT と画像処理は互いに依存しない。JDBC は XML 入力の文字コード判定に `unjw-xml` を使う。JSON と XML は [文書の共通操作](../crates/unjw-host-wasmtime/src/document.rs) を実装し、ホストは渡された文書に対して検索や値の取得を行う。Java の SQL・RowSet API を Wasm に変換する処理は [unjw-core](../crates/unjw-core/Cargo.toml) が担う。
@@ -9705,6 +9706,7 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 ### 57-13 Servlet と Jakarta の任意仕様
 
 - [unjw-servlet](../crates/unjw-servlet) に要求の接続情報、パス、ルーティング、認証、Cookie、通信を、[unjw-rest](../crates/unjw-rest) に Cache-Control、Cookie、要求のメディア選択、SSE を移した。JSON-P は従来の [unjw-json](../crates/unjw-json) に置く。これらは互いの crate を必要としない。
+- JSON-P の浮動小数点書式は実行環境から渡す。REST のメディア選択と JSON の操作番号は [unjw-host-abi](../crates/unjw-host-abi) で共有する。両 crate は unjw-core 経由の暗号処理に依存しない。
 - REST の URI 変換、multipart、ヘッダー、SSE を Java SE の URI や HTTP と別に登録する。EL、REST、ログの設定読み込みも個別に選択する。CDI の要求スコープ、Servlet と共用する multipart、スタンドアロン REST の起動など、実行中の状態に直接触れる処理はホストで接続する。
 - この分割は native の登録関数の選択と最終リンクに適用する。通常の CLI は動的に読み込むアプリケーションのために各仕様を引き続きビルドする。
 
@@ -9721,17 +9723,20 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 
 #### 57-11〜57-15 の最終リンク
 
-Linux x86-64 の release ビルドで、各入力について同じ AOT とライブラリを使い、登録だけを変えて 2 回リンクした。標準構成の登録はアーカイブ 208 組、システム 28 組。各行の組数をリンクマップ上の登録関数と照合した。
+Linux x86-64 の release ビルドで、各入力について同じ AOT とライブラリを使い、登録だけを変えて 2 回リンクした。リンクマップ上の登録関数を照合した。XML 署名の独立後は標準構成でアーカイブ 211 組、システム 28 組。各機能の測定時点は異なる。
 
 | 測定入力 | 対照 → 選択後の組数 | 対照（バイト） | 選択後（バイト） | 削減（バイト） |
 |---|---:|---:|---:|---:|
-| `hello` | 22 → 13 | 15,492,712 | 13,389,824 | 2,102,888 |
-| `tcp` | 40 → 32 | 45,499,208 | 37,782,936 | 7,716,272 |
-| `digest` | 25 → 20 | 38,023,032 | 32,169,704 | 5,853,328 |
-| `tools` | 20 → 16 | 30,134,304 | 24,268,560 | 5,865,744 |
-| `groups`（標準入力） | 236 → 15 | 73,286,168 | 13,930,568 | 59,355,600 |
+| `hello` | 22 → 13 | 15,556,776 | 13,440,928 | 2,115,848 |
+| `listener` | 29 → 16 | 28,571,976 | 15,874,904 | 12,697,072 |
+| `tcp` | 40 → 32 | 45,490,680 | 37,767,112 | 7,723,568 |
+| `digest` | 25 → 20 | 38,044,968 | 32,187,592 | 5,857,376 |
+| `tools` | 20 → 16 | 30,149,440 | 24,294,880 | 5,854,560 |
+| `classfile` | 19 → 17 | 25,774,704 | 25,695,424 | 79,280 |
+| `xml` | 15 → 14 | 19,632,704 | 19,005,440 | 627,264 |
+| `groups` | 239 → 15 | 73,475,544 | 13,981,992 | 59,493,552 |
 
-`groups` の対照だけが全登録を有効にする。`hello` は 57-9 と同じ対照、`tcp` は旧 HTTP と暗号・ソケットの組、`digest` は旧暗号・ソケットの組、`tools` は旧コンパイラの組を有効にした。対照ごとの削減量は合算できない。57-10 の Hello World と今回の選択後との差は 229,264 バイト。途中の変更も含むため、crate 分割だけの効果とは切り分けていない。
+`groups` は標準入力を使い、対照だけで全登録を有効にする。`hello` は 57-9 と同じ対照、`listener` と `tcp` は旧 HTTP と暗号・ソケットの組、`digest` は旧暗号・ソケットの組、`tools` は旧コンパイラの組を有効にした。`classfile` は Class-File API の全 3 組を有効にした場合と比較する。`xml` は DOM に XML 署名の登録を追加した場合と比較する。対照ごとの削減量は合算できない。57-10 の Hello World と今回の選択後との差は 178,160 バイト。途中の変更も含むため、crate 分割だけの効果とは切り分けていない。
 
 `Socket` と `ServerSocket` で 1 バイトを送受信すると、生成した Wasm は HTTP ヘッダーの値操作、HTTP と WebSocket の完了待ち、TLS 関連の関数も参照する。これらを独立に登録し、HTTP 送信、WebSocket 接続開始、REST サーバーの登録が外れることを検査する。共有型の解放処理などは残る。
 
@@ -9760,9 +9765,9 @@ Linux x86-64 の release ビルドで、各入力について同じ AOT とラ�
 
 ### 外部 JDK を使わないソースビルド
 
-- `unjw compile` の直接入力と、プロジェクトの `compile`・`build`・`test` は、第27節の [組み込みの `javax.tools.JavaCompiler`](../crates/unjw-tools/src/lib.rs) と同じ [Rust コンパイラー](../src/java/compiler.rs) を使う。未対応の構文・オプションは診断を返す。外部の `javac` への切り替えは行わない。
+- プロジェクトの `unjw jar`・`build`・`test` は、第27節の [組み込みの `javax.tools.JavaCompiler`](../crates/unjw-tools/src/lib.rs) と同じ [Rust コンパイラー](../src/java/compiler.rs) を使う。未対応の構文・オプションは診断を返す。外部の `javac` への切り替えは行わない。
 - 本番用・テスト用・配布用の [JAR 作成](../src/cli_config/project/builder/archive.rs) は Rust で行う。エントリーの順序と日時を固定し、マニフェストに実行時クラスパスを記録する。`--with-javadoc` は [組み込みの文書生成処理](../crates/unjw-tools/src/documentation.rs) で型の一覧と各型の HTML を作る。
-- [外部 JDK なしの検査](../tests/check-project-no-jdk.sh) は `PATH` と `JAVA_HOME` を空のディレクトリに向け、直接コンパイル、JAR・Wasm の生成、配布用ソースと文書、再ビルド、テスト実行を確認する。OpenJDK を使う比較試験では、参照用の入力や期待値を別途用意する。
+- [外部 JDK なしの検査](../tests/check-project-no-jdk.sh) は `PATH` と `JAVA_HOME` を空のディレクトリに向け、Java ソースからの JAR・Wasm の生成、配布用ソースと文書、再ビルド、テスト実行を確認する。OpenJDK を使う比較試験では、参照用の入力や期待値を別途用意する。
 
 [Linux の AOT キャッシュ](../src/runtime_cli/aot_cache/project.rs) は生成・再利用した入力名に続き、実際に開いた `.cwasm` のパスを `AOT cache` 行に表示する。[比較試験](../tests/compare-aot-cache.sh) で指定ディレクトリと既定のディレクトリが読み取り専用の場合の保存先を確認する。表示用パスはファイルを再度開くためには使わない。
 
@@ -9788,7 +9793,7 @@ Linux x86-64 の release ビルドで、各入力について同じ AOT とラ�
   },
   "compile": {"args": ["--release", "17", "-encoding", "UTF-8"]},
   "wasm": {"args": []},
-  "build": { "outputDir": "build", "targets": ["aot"] }
+  "build": { "outputDir": "build", "targets": ["wasm"], "wasm": {"args": ["--with-aot-cache"]} }
 }
 ```
 
@@ -9797,11 +9802,11 @@ Linux x86-64 の release ビルドで、各入力について同じ AOT とラ�
 
 ### 工程の選択
 
-`compile` は `javax.tools.JavaCompiler` にソースと javac 相当のオプションを渡し、`jar` はクラスとリソースをまとめ、`wasm` は JAR・WAR を変換する。生成した Wasm から `aot` はキャッシュを、`native` は実行ファイルを作成する。引数がない工程名はプロジェクトの当該工程までを実行する。移行期間中は既存の `compile app.jar`・`compile app.war` も受け付ける。
+`jar` は `compile.args` のオプションで Java ソースをコンパイルし、生成したクラスとリソースをまとめる。`wasm` は JAR・WAR を変換する。`unjw wasm --with-aot-cache [--aot-cache-dir PATH] [app.jar|app.war]` は変換と同時に AOT キャッシュを作成する。入力を省略するとプロジェクトをビルドする。`native` は Wasm から実行ファイルを作成する。引数がない工程名はプロジェクトの当該工程までを実行する。
 
-`build.targets` は必要な最終工程を列挙する。既定は `["aot"]`。CLI で `--target` を指定した場合はその一覧を優先し、`build --target aot --target native` のような複数指定でも共通工程を一度にまとめる。変更のない入力に対する工程の再利用と、生成結果が同一の場合の AOT キャッシュ再利用を別々に検証する。
+`build.targets` は必要な最終工程を列挙する。既定は `["wasm"]`。`build.wasm.args` は `unjw build` で Wasm を生成する場合に `wasm.args` に追加する。`aot` ターゲットは廃止し、Linux で事前コンパイルする場合は `--with-aot-cache` を指定する。CLI で `--target` を指定した場合はその一覧を優先し、`build --target wasm --target native` のような複数指定でも共通工程を一度にまとめる。変更のない入力に対する工程の再利用と、生成結果が同一の場合の AOT キャッシュ再利用を別々に検証する。
 
-[Java コンパイル結果の再利用](../src/cli_config/project/incremental.rs) は JAR 以降の工程で、Java ソース、コンパイル用 JAR、オプション、unjw の版・実行ファイルのサイズと更新日時を照合し、出力クラスの追加・削除・変更も検出する。リソースだけを変更した場合はクラスを再利用し、新しいリソースで JAR を作り直す。プロセッサーや外部ファイルを読むオプションがある場合は再コンパイルする。[検査スクリプト](../tests/compare-project-incremental.sh) でソース・出力・設定の変更時の再コンパイルとリソース変更時の再利用を確認した。旧実装の参考値として、Linux、JDK 25、Java 17 向け、依存なしの 1 クラスで予熱後に変更ありと変更なしの `jar --offline` を交互に 5 組測定した。中央値は 1.026 秒と 0.161 秒で、同じソースの JAR は各組でバイト単位で一致した。
+[差分コンパイル](../src/cli_config/project/incremental.rs) では前回の JAR とソース別の出力一覧を使う。入力が同一ならコンパイルを省略する。メソッドやコンストラクターの本体だけを変更した場合は全ソースを解析し、変更したファイルのクラスだけを生成する。圧縮方式が同じなら未変更のクラスは圧縮したまま転送する。リソースは毎回読み直す。宣言、定数、ソース一覧、依存 JAR、コンパイラー設定の変更や出力の破損時は全件をコンパイルする。プロセッサーや外部ファイルを読むオプションを使う場合も全件を処理する。[検査スクリプト](../tests/compare-project-incremental.sh) で差分更新とクリーンビルドを比較する。旧実装の参考値として、Linux、JDK 25、Java 17 向け、依存なしの 1 クラスで予熱後に変更ありと変更なしの `jar --offline` を交互に 5 組測定した。中央値は 1.026 秒と 0.161 秒で、同じソースの JAR は各組でバイト単位で一致した。
 
 ### ソースと Javadoc の配布
 
@@ -9830,7 +9835,7 @@ Linux x86-64 の release ビルドで、各入力について同じ AOT とラ�
 
 - `src/main/java` を `javax.tools.JavaCompiler` と `--release` でコンパイルし、`src/main/resources` と合わせて `build/hello.jar` を生成する。Annotation Processing は明示したプロセッサーをビルド時だけ実行する。
 - 実行時依存は `build/lib/` に分け、JAR のマニフェストに `Main-Class` と相対 `Class-Path` を設定する。Wasm 変換ではマニフェストの依存順を使って `build/hello.wasm` を生成する。ランタイム搭載クラスの優先、`--split-jar`、仮想クラス、リソース圧縮の既存方針を維持する。解決済み JAR を丸ごと Wasm に重複格納しない。
-- `aot` は生成済み Wasm と分割モジュールを既存の AOT 処理で事前コンパイルする。対象 CPU、OS、Wasmtime 版、コンパイル設定、Wasm 内容に対応する専用キャッシュに保存し、後続の `run` で再利用する。ゲストから書き込める場所のキャッシュは利用しない。既存の永続キャッシュは Linux 用のため、未対応環境では既定ビルドで省略理由を表示し、明示的に必須指定した場合は失敗させる。[AOT 処理](../src/runtime_cli/aot_cache/project.rs)は生成・再利用・省略の別を表示する。
+- `wasm --with-aot-cache` と `build.wasm.args` の `--with-aot-cache` は生成した Wasm と分割モジュールを既存の AOT 処理で事前コンパイルする。対象 CPU、OS、Wasmtime 版、コンパイル設定、Wasm 内容に対応する専用キャッシュに保存し、後続の `run` で再利用する。ゲストから書き込める場所のキャッシュは利用しない。既存の永続キャッシュは Linux 用のため、未対応環境では既定ビルドで省略理由を表示し、明示的に必須指定した場合は失敗させる。[AOT 処理](../src/runtime_cli/aot_cache/project.rs)は生成・再利用・省略の別を表示する。
 - ローカルの Maven テストリポジトリを使い、同じ依存を宣言した Maven プロジェクトと選択版、除外結果、クラスパス順を比較する。初期化時の上書き防止、取得失敗、破損、オフライン再ビルド、ロック差異も検証する。JAR と Wasm の実行結果、分割 JAR の境界、AOT の初回生成・再利用・無効化、ビルド中にアプリが起動しないことを確認する。
 
 ### ビルド専用のアノテーションプロセッサー

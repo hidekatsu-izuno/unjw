@@ -10,7 +10,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work/classes" tests/fixtures/SerialFilterSettingsProbe.java
 jar cfe "$work/app.jar" SerialFilterSettingsProbe -C "$work/classes" .
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 
 for mode in absent security security-error override empty separators negative overflow unknown missing; do
     options=()

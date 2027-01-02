@@ -13,7 +13,7 @@ javac --release 17 -cp "$cp" -d "$web/classes" tests/fixtures/WebSocketSelection
 mv "$web/classes/WebSocketSelectionProbe"\${Library,Other}.class "$work/jar/"
 jar cf "$web/lib/endpoints.jar" -C "$work/jar" .
 jar cf "$work/app.war" -C "$work/app" .
-"$cli" compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
 run() {
     python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" "$@" /status /status
 }

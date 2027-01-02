@@ -12,7 +12,7 @@ jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     for mode in home config weak hole; do
         ref="$work/ref-$version-$mode"
         guest="$work/guest-$version-$mode"

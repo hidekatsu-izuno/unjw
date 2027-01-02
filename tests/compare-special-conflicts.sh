@@ -23,7 +23,7 @@ for java in "$@"; do
         awk '/java.specification.version =/ { print $3 }')
     for mode in linked defined; do
         "$java" -jar "$work/$mode.jar" >"$work/reference"
-        "$cli" compile --java-version "$version" "$work/$mode.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/$mode.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" >"$work/actual"
         diff -u "$work/reference" "$work/actual"
         echo "PASS $mode default conflicts (Java $version)"

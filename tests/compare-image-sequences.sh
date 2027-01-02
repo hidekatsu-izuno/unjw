@@ -16,7 +16,7 @@ for java in "$@"; do
     formats=(GIF JPEG)
     if (( version >= 9 )); then formats+=(TIFF tagged.jpg); fi
     "$java" -Djava.awt.headless=true -jar "$work/app.jar" "${formats[@]}" >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" -- "${formats[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $version)"

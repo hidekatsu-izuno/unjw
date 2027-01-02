@@ -29,7 +29,7 @@ check() {
         jar cfm "$path" app.mf -C app .
     fi
     "$java" -jar "$path" arg >jdk.out 2>jdk.err || expected=$?
-    "$cli" compile --java-version "$version" "$path" -o app.wasm
+    "$cli" wasm --java-version "$version" "$path" -o app.wasm
     mv agents.jar agents.saved
     mv "$path" app.saved
     "$cli" run app.wasm -- arg >wc.out 2>wc.err || actual=$?

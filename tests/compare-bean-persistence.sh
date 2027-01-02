@@ -8,7 +8,7 @@ jar cfe "$work/app.jar" BeanPersistenceProbe -C "$work/classes" .
 "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/app.jar" > "$work/ref"
 if (( $# == 0 )); then set -- 25 8; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" > "$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS DefaultPersistenceDelegate constructor properties (Java $release)"

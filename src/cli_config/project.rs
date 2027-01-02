@@ -12,7 +12,7 @@ mod install;
 pub(crate) use install::install;
 mod resolver;
 mod tester;
-pub(crate) use builder::{aot, build, compile_sources};
+pub(crate) use builder::build;
 pub(crate) use tester::test;
 
 use serde::{
@@ -42,6 +42,8 @@ pub(super) struct Project {
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Build {
     pub args: Vec<String>,
+    #[serde(deserialize_with = "super::command_args")]
+    pub wasm: Vec<String>,
     pub output_dir: Option<PathBuf>,
     pub targets: Option<Vec<Target>>,
     pub repositories: Option<Vec<String>>,
@@ -50,11 +52,8 @@ pub(super) struct Build {
 #[derive(Clone, Copy, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum Target {
-    Compile,
     Jar,
     Wasm,
-    #[serde(alias = "aot-cache")]
-    Aot,
     Native,
 }
 
@@ -307,7 +306,7 @@ mod tests {
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         assert_eq!(cfg.project.unwrap().name, "sample");
         assert!(cfg.dependencies.0.is_empty());
-        assert!(cfg.build.targets.unwrap() == [Target::Aot]);
+        assert!(cfg.build.targets.unwrap() == [Target::Wasm]);
         std::fs::write(&file, "keep").unwrap();
         assert!(init::create(&root, None, false).is_err());
         assert_eq!(std::fs::read_to_string(file).unwrap(), "keep");

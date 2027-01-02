@@ -10,7 +10,7 @@ jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 if (( $# == 0 )); then set -- "${UNJW_CLI:-target/debug/unjw}"; fi
 printf 'CLI\tWasm bytes\timports\tfunctions\tcode bytes\tdata bytes\n'
 for cli in "$@"; do
-    "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
     python3 - "$cli" "$work/app.wasm" <<'PY'
 from pathlib import Path
 import sys

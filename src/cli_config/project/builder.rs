@@ -1,5 +1,5 @@
 use super::{Target, component, incremental, resolver};
-use crate::cli_config::{Config, config_path, defaults};
+use crate::cli_config::{Config, config_path, defaults, defaults_with_keys};
 use anyhow::{Context, Result, ensure};
 use std::{
     env,
@@ -10,13 +10,13 @@ use std::{
     process::ExitCode,
 };
 
-pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>) -> Result<ExitCode, String> {
+pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>, is_build: bool) -> Result<ExitCode, String> {
     let mut args = args.peekable();
     let mut path = None;
     let mut offline = false;
     let mut locked = false;
     let mut targets = Vec::new();
-    let mut extras = Extras::default();
+    let mut extras = Extras { is_build, ..Default::default() };
     while let Some(arg) = args.next() {
         if let Some(file) = config_path(&arg, &mut args)? {
             if path.replace(file).is_some() {
@@ -36,13 +36,18 @@ pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>) ->
                 OsString::from(&arg.to_string_lossy()[9..])
             };
             targets.push(match name.to_str() {
-                Some("compile") => Target::Compile,
                 Some("jar") => Target::Jar,
                 Some("wasm") => Target::Wasm,
-                Some("aot" | "aot-cache") => Target::Aot,
                 Some("native") => Target::Native,
                 _ => return Err(format!("unknown build target {}", name.to_string_lossy())),
             });
+        } else if arg == "--with-aot-cache" {
+            extras.with_aot_cache = true;
+        } else if arg == "--aot-cache-dir" {
+            if extras.aot_cache_dir.is_some() {
+                return Err("specify --aot-cache-dir only once".into());
+            }
+            extras.aot_cache_dir = Some(args.next().ok_or("--aot-cache-dir requires a directory")?);
         } else if arg == "--with-sources" {
             extras.sources = true;
         } else if arg == "--with-javadoc" {
@@ -53,7 +58,7 @@ pub(crate) fn build(args: impl Iterator<Item = OsString>, skip: Option<&str>) ->
             locked = true
         } else if arg == "--help" || arg == "-h" {
             return crate::show_help(
-                "Usage: unjw build [--config FILE] [--target compile|jar|wasm|aot|native]... [--keep-locale TAG]... [--with-sources] [--with-javadoc] [--offline] [--locked]",
+                "Usage: unjw build [--config FILE] [--target jar|wasm|native]... [--with-aot-cache [--aot-cache-dir PATH]] [--keep-locale TAG]... [--with-sources] [--with-javadoc] [--offline] [--locked]",
             );
         } else {
             return Err(format!(
@@ -88,10 +93,6 @@ fn text(path: &Path) -> Result<String> {
     Ok(path.to_str().context("expected a UTF-8 path")?.to_owned())
 }
 
-fn compile(args: &[String]) -> Result<()> {
-    crate::runtime_cli::project::compile_sources(args, false)
-}
-
 pub(super) fn resolve_release(options: &[OsString]) -> Result<(String, bool)> {
     let mut release = "25";
     let mut preview = false;
@@ -104,7 +105,7 @@ pub(super) fn resolve_release(options: &[OsString]) -> Result<(String, bool)> {
             "-o" | "--output" => {
                 anyhow::bail!("use build.outputDir to set the project output directory")
             }
-            _ if super::super::kind("compile", flag).is_some_and(|k| k.takes_value(flag)) => {
+            _ if super::super::kind("wasm", flag).is_some_and(|k| k.takes_value(flag)) => {
                 args.next();
             }
             _ => {}
@@ -146,31 +147,22 @@ pub(super) fn compile_java(
     processors: &[String],
     release: &str,
     preview: bool,
-    cache: Option<&Path>,
+    cache: &Path,
+    jar: &Path,
     work: &Path,
-    classes_dir: PathBuf,
-    generated_dir: PathBuf,
     stderr: bool,
-) -> Result<PathBuf> {
-    let key = match cache {
-        Some(_) if processor_path.is_none() => {
-            incremental::key(files, classpath, compile_options, release, preview)?
-        }
-        _ => None,
-    };
-    let mut classes = classes_dir;
-    fs::create_dir(&classes)?;
+) -> Result<incremental::Classes> {
+    let key = if processor_path.is_none() {
+        incremental::key(files, classpath, compile_options, release, preview)?
+    } else { None };
+    let classes = work.join("classes");
+    let generated_dir = work.join("generated");
     validate_compile_options(compile_options)?;
-    if let (Some(cache), Some(key)) = (cache, key.as_deref())
-        && incremental::reuse(cache, key)
-    {
-        classes = cache.join("classes");
-        if stderr {
-            eprintln!("Reusing compiled classes {}", classes.display());
-        } else {
-            println!("Reusing compiled classes {}", classes.display());
-        }
-    } else {
+    let mut plan = incremental::Plan::new(
+        processor_path.map(|_| classes.clone()), cache, jar, files, key,
+    )?;
+    if !plan.unchanged() {
+        fs::create_dir(&classes)?;
         if stderr {
             eprintln!("Running unjw JavaCompiler");
         } else {
@@ -259,12 +251,9 @@ pub(super) fn compile_java(
         for file in inputs {
             args.push(text(&file)?);
         }
-        crate::runtime_cli::project::compile_sources(&args, processor_path.is_some())?;
-        if let (Some(cache), Some(key)) = (cache, key.as_deref()) {
-            classes = incremental::save(cache, work, &classes, key)?;
-        }
+        crate::runtime_cli::project::compile_sources(&args, processor_path.is_some(), &mut plan.output)?;
     }
-    Ok(classes)
+    plan.finish(stderr)
 }
 
 pub(super) fn stage_runtime_libs(
@@ -320,23 +309,19 @@ pub(super) fn pack_jar(
     staged: &Path,
     manifest: &Path,
     jar_options: &[String],
-    classes: &Path,
+    classes: &mut incremental::Classes,
     resources: &Path,
 ) -> Result<()> {
+    let dir = classes.dir.clone();
+    let mut roots = Vec::from_iter(dir.as_deref());
+    roots.push(resources);
     archive::write(
         staged,
         &fs::read_to_string(manifest)?,
         jar_options,
-        &[classes, resources],
+        Some(classes),
+        &roots,
     )
-}
-
-pub(super) fn aot_directory(options: &[String]) -> Result<Option<PathBuf>> {
-    match options {
-        [] => Ok(None),
-        [flag, path] if flag == "--aot-cache-dir" => Ok(Some(PathBuf::from(path))),
-        _ => anyhow::bail!("expected --aot-cache-dir PATH in aot"),
-    }
 }
 
 pub(super) fn execute(
@@ -366,16 +351,35 @@ pub(super) fn execute(
     for tag in extras.keep_locales {
         cfg.wasm.extend(["--keep-locale".into(), tag]);
     }
-    let options = defaults("compile", cfg.wasm, &Default::default()).map_err(anyhow::Error::msg)?;
-    let (release, preview) = resolve_release(&options)?;
-    let release = release.as_str();
-    let implicit = requested.is_empty() && cfg.build.targets.is_none();
     let targets = if requested.is_empty() {
-        cfg.build.targets.unwrap_or_else(|| vec![Target::Aot])
+        cfg.build.targets.unwrap_or_else(|| vec![Target::Wasm])
     } else {
         requested
     };
     ensure!(!targets.is_empty(), "build.targets must not be empty");
+    let produces_wasm = targets.iter().any(|t| matches!(t, Target::Wasm | Target::Native));
+    ensure!(produces_wasm || (!extras.with_aot_cache && extras.aot_cache_dir.is_none()),
+        "AOT cache options require a build target that produces Wasm");
+    let mut overrides = std::collections::HashSet::new();
+    if extras.aot_cache_dir.is_some() {
+        overrides.insert(("aot-cache-dir", String::new()));
+    }
+    let additional = if extras.is_build && produces_wasm {
+        let mut keys = Vec::new();
+        let args = defaults_with_keys("wasm", cfg.build.wasm, &overrides, |key| keys.push(key))
+            .map_err(anyhow::Error::msg)
+            .context("build.wasm.args")?;
+        overrides.extend(keys);
+        args
+    } else {
+        Vec::new()
+    };
+    let mut options = defaults("wasm", cfg.wasm, &overrides).map_err(anyhow::Error::msg)?;
+    options.extend(additional);
+    ensure!(extras.aot_cache_dir.is_none() || extras.with_aot_cache ||
+        options.iter().any(|arg| arg == "--with-aot-cache"), "--aot-cache-dir requires --with-aot-cache");
+    let (release, preview) = resolve_release(&options)?;
+    let release = release.as_str();
     let mut files = vec![];
     sources(&root.join("src/main/java"), &mut files)?;
     files.sort();
@@ -413,9 +417,9 @@ pub(super) fn execute(
     let out = root.join(cfg.build.output_dir.unwrap_or_else(|| "build".into()));
     fs::create_dir_all(&out)?;
     let work = tempfile::tempdir_in(&out)?;
-    let compile_only = targets.iter().all(|t| *t == Target::Compile);
+    let jar = out.join(format!("{}.jar", project.name));
     let cache = out.join(".unjw-compile");
-    let classes = compile_java(
+    let mut classes = compile_java(
         &files,
         &deps.compile,
         &cfg.compile,
@@ -423,35 +427,17 @@ pub(super) fn execute(
         &cfg.processors,
         release,
         preview,
-        (!compile_only).then_some(cache.as_path()),
+        &cache,
+        &jar,
         work.path(),
-        work.path().join("classes"),
-        work.path().join("generated"),
         false,
     )?;
-    if compile_only {
-        let destination = out.join("classes");
-        if destination.exists() {
-            ensure!(
-                destination.join(".unjw-classes").is_file(),
-                "{} already exists and was not created by unjw",
-                destination.display()
-            );
-            fs::rename(&destination, work.path().join("old"))?;
-        }
-        fs::write(classes.join(".unjw-classes"), b"")?;
-        fs::rename(&classes, &destination)?;
-        println!("Classes {}", destination.display());
-        return Ok(());
-    }
     let mut manifest = fs::File::create(work.path().join("manifest"))?;
     writeln!(manifest, "Manifest-Version: 1.0")?;
     if let Some(main) = project.main_class {
         ensure!(super::class_name(&main), "invalid project.mainClass");
         ensure!(
-            classes
-                .join(format!("{}.class", main.replace('.', "/")))
-                .is_file(),
+            classes.contains(&format!("{}.class", main.replace('.', "/"))),
             "missing main class {main}"
         );
         writeln!(manifest, "Main-Class: {main}")?;
@@ -466,13 +452,12 @@ pub(super) fn execute(
         write_manifest_classpath(&mut manifest, &entries)?;
     }
     drop(manifest);
-    let jar = out.join(format!("{}.jar", project.name));
     let staged = work.path().join("app.jar");
     pack_jar(
         &staged,
         &work.path().join("manifest"),
         &cfg.jar,
-        &classes,
+        &mut classes,
         &root.join("src/main/resources"),
     )?;
     let mut attachments = Vec::new();
@@ -518,6 +503,7 @@ pub(super) fn execute(
     if let Some(publication) = extras.publish {
         return publication.deploy(&deps.direct, &staged, &attachments);
     }
+    classes.save(&staged)?;
     fs::rename(staged, &jar)?;
     super::record(&out, &project.name, [jar.clone()])?;
     for (classifier, path) in attachments {
@@ -527,15 +513,14 @@ pub(super) fn execute(
         println!("JAR {}", file.display());
     }
     println!("JAR {}", jar.display());
-    if targets
-        .iter()
-        .any(|t| matches!(t, Target::Wasm | Target::Aot | Target::Native))
-    {
+    if produces_wasm {
         let wasm = jar.with_extension("wasm");
-        let with_aot = options.iter().any(|s| s == "--with-aot");
         let mut args = options;
-        if with_aot && !args.iter().any(|s| s == "--aot-cache-dir") {
-            args.extend(cfg.aot.iter().map(OsString::from));
+        if extras.with_aot_cache && !args.iter().any(|s| s == "--with-aot-cache") {
+            args.push("--with-aot-cache".into());
+        }
+        if let Some(dir) = extras.aot_cache_dir {
+            args.extend(["--aot-cache-dir".into(), dir]);
         }
         args.extend([
             OsString::from("-o"),
@@ -548,14 +533,6 @@ pub(super) fn execute(
                 .map_err(anyhow::Error::msg)?;
         ensure!(status == ExitCode::SUCCESS, "Wasm compilation failed");
         println!("Wasm {}", wasm.display());
-        if targets.contains(&Target::Aot) && !with_aot {
-            match precompile(&wasm, &cfg.aot) {
-                Err(e) if implicit && !cfg!(target_os = "linux") => {
-                    eprintln!("AOT skipped: {e}")
-                }
-                result => result?,
-            }
-        }
         if targets.contains(&Target::Native) {
             let options =
                 defaults("native", cfg.native, &Default::default()).map_err(anyhow::Error::msg)?;
@@ -571,76 +548,12 @@ pub(super) fn execute(
     Ok(())
 }
 
-fn explicit(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<(Config, Vec<OsString>), String> {
-    let mut file = None;
-    let mut rest = vec![];
-    let mut args = args.peekable();
-    while let Some(arg) = args.next() {
-        if let Some(path) = config_path(&arg, &mut args)? {
-            if file.replace(path).is_some() {
-                return Err("specify --config only once".into());
-            }
-        } else {
-            rest.push(arg);
-        }
-    }
-    let config = if use_defaults && let Some(path) = file.or_else(|| {
-        let local = super::default_config();
-        local.exists().then_some(local)
-    }) {
-        Config::parse(&fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?)?
-    } else {
-        Config::default()
-    };
-    Ok((config, rest))
-}
-
-pub(crate) fn compile_sources(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<ExitCode, String> {
-    let (cfg, rest) = explicit(args, use_defaults)?;
-    let mut args = cfg.compile;
-    for arg in rest {
-        args.push(
-            arg.into_string()
-                .map_err(|_| "expected UTF-8 compiler arguments")?,
-        );
-    }
-    compile(&args).map_err(|e| format!("{e:#}"))?;
-    Ok(ExitCode::SUCCESS)
-}
-
-fn precompile(wasm: &Path, options: &[String]) -> Result<()> {
-    let directory = aot_directory(options)?;
-    crate::runtime_cli::project::precompile(wasm, directory.as_deref())
-}
-
-pub(crate) fn aot(args: impl Iterator<Item = OsString>, use_defaults: bool) -> Result<ExitCode, String> {
-    let (cfg, args) = explicit(args, use_defaults)?;
-    let mut args = args.into_iter();
-    let mut file = None;
-    let mut directory = None;
-    while let Some(arg) = args.next() {
-        if arg == "--help" || arg == "-h" {
-            return crate::show_help("Usage: unjw aot [--aot-cache-dir PATH] file.wasm");
-        }
-        if arg == "--aot-cache-dir" {
-            directory = Some(PathBuf::from(args.next().ok_or("missing cache directory")?));
-        } else if file.replace(PathBuf::from(arg)).is_some() {
-            return Err("expected one Wasm file".into());
-        }
-    }
-    let file = file.ok_or("expected one Wasm file")?;
-    if let Some(dir) = directory {
-        crate::runtime_cli::project::precompile(&file, Some(&dir))
-    } else {
-        precompile(&file, &cfg.aot)
-    }
-    .map_err(|e| format!("{}: {e:#}", file.display()))?;
-    Ok(ExitCode::SUCCESS)
-}
-
 #[derive(Default)]
 pub(super) struct Extras {
+    is_build: bool,
     keep_locales: Vec<String>,
+    with_aot_cache: bool,
+    aot_cache_dir: Option<OsString>,
     pub sources: bool,
     pub javadoc: bool,
     pub publish: Option<super::publish::Publication>,
@@ -652,6 +565,6 @@ fn attachment(
     classifier: &'static str,
 ) -> Result<(&'static str, PathBuf)> {
     let file = work.join(format!("{classifier}.jar"));
-    archive::write(&file, "Manifest-Version: 1.0\n", &[], &[tree])?;
+    archive::write(&file, "Manifest-Version: 1.0\n", &[], None, &[tree])?;
     Ok((classifier, file))
 }

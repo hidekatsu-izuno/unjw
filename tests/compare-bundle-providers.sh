@@ -116,7 +116,7 @@ echo 'label=file' >"$work/classes/app/demo/Messages_fr.properties"
 jar cf "$work/translations.jar" -C "$work/classes/translations" .
 jar cfe "$work/app.jar" demo.Main -C "$work/classes/app" .
 "$java" --module-path "$work/translations.jar:$work/app.jar" -m app >"$work/reference"
-"$cli" compile --java-version "$version" --module-path "$work/translations.jar" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" --module-path "$work/translations.jar" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/translations.jar" "$work/translations.hidden"
 mv "$work/app.jar" "$work/app.hidden"
 "$cli" run "$work/app.wasm" >"$work/actual"

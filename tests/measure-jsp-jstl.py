@@ -54,7 +54,7 @@ def measure(war, temp):
         if deps or bridges:
             source = temp / "app.war"
             rewrite(war, source, library, deps, bridges)
-        subprocess.run([CLI, "compile", "--java-version", "25", source, "-o", wasm], check=True)
+        subprocess.run([CLI, "wasm", "--java-version", "25", source, "-o", wasm], check=True)
         with ZipFile(temp / "app.zip", "w", ZIP_DEFLATED) as archive:
             archive.write(wasm, "app.wasm")
         print(name, source.stat().st_size, wasm.stat().st_size, (temp / "app.zip").stat().st_size, flush=True)

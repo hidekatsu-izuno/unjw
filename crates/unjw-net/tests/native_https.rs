@@ -217,10 +217,11 @@ fn pinned_address_keeps_hostname_verification() {
                 let route = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
                 route.connect(addr).unwrap();
                 let source = std::net::SocketAddr::new(route.local_addr().unwrap().ip(), 0);
-                let tls = tokio::time::timeout(stage, tls::connect_bound(name, Some(addr), addr.port(), false, true, Some(source)))
+                let tls = tokio::time::timeout(stage, tls::connect_bound(name, Some(addr), addr.port(), false, true, Some(source), Some(&["TLS_AES_128_GCM_SHA256"])))
                     .await
                     .expect("pinned TLS handshake timed out")
                     .unwrap();
+                assert_eq!(tls.negotiated_cipher().unwrap().1,0x1301);
                 assert!(!tls.peer_chain().unwrap().is_empty());
                 tokio::time::timeout(stage, check_http(tls))
                     .await

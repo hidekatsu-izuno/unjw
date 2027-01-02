@@ -36,7 +36,7 @@ ordered forwarded stopped repeated retried lifecycle
 ordered forwarded stopped repeated retried lifecycle
 EXPECTED
 jar cf "$work/interceptor-chain.war" -C "$work/app" .
-"$cli" compile "$work/interceptor-chain.war" -o "$work/interceptor-chain.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/interceptor-chain.war" -o "$work/interceptor-chain.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

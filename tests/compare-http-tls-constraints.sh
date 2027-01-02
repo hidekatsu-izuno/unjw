@@ -20,7 +20,7 @@ if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { print $3 }')
-    "$cli" compile --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
     "${peer[@]}" "$java" "-Djavax.net.ssl.trustStore=$work/trust.p12" -Djavax.net.ssl.trustStorePassword=changeit \
         -jar "$work/probe.jar" >"$work/reference"
     SSL_CERT_FILE="$work/classes/ca.pem" "${peer[@]}" "$cli" run "$work/probe.wasm" -- >"$work/actual"

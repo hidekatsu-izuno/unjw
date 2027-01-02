@@ -21,7 +21,7 @@ printf 'Main-Class: org.springframework.boot.loader.launch.JarLauncher\nStart-Cl
 jar c0fm "$dir/boot.jar" "$dir/manifest" -C "$dir" BOOT-INF
 "$java" -jar "$dir/plain.jar" 64 >"$dir/ref"
 for archive in plain.jar app.war boot.jar; do
-    "$cli" compile --java-version "$version" --entry 'InitChainProbe.run(I)I' "$dir/$archive" -o "$dir/$archive.wasm"
+    "$cli" wasm --java-version "$version" --entry 'InitChainProbe.run(I)I' "$dir/$archive" -o "$dir/$archive.wasm"
     mv "$dir/$archive" "$dir/$archive.saved"
     "$cli" run --invoke InitChainProbe.run "$dir/$archive.wasm" -- 64 >"$dir/out"
     diff -u "$dir/ref" "$dir/out"

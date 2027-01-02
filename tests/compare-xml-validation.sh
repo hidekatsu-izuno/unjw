@@ -23,7 +23,7 @@ for probe in XmlValidationProbe XmlValidationDomProbe XmlValidationSaxProbe XmlV
             sed 's/^reset secure false$/reset secure true/' "$work/expected" >"$work/adjusted"
             mv "$work/adjusted" "$work/expected"
         fi
-        "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+        "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
         "$cli" run "$work/probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $release)"

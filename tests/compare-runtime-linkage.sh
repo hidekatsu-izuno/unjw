@@ -37,7 +37,7 @@ for mode in "${modes[@]}"; do
             jar c0fm app.jar manifest org META-INF BOOT-INF ;;
     esac
     "$java" -jar app.jar "${args[@]}" >expected 2>expected.err
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     mv app.jar "$mode.jar"
     "$cli" run app.wasm -- "${args[@]}" >actual 2>actual.err
     diff -u expected actual

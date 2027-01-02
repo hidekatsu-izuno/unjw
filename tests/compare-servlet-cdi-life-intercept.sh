@@ -39,7 +39,7 @@ create1(ready)call2(run)destroy3(close)[startstop]
 create1(ready)call2(run)destroy3(close)[startstop]
 EXPECTED
 jar cf "$work/life-intercept.war" -C "$work/app" .
-"$cli" compile "$work/life-intercept.war" -o "$work/life-intercept.wasm"
+"$cli" wasm "$work/life-intercept.war" -o "$work/life-intercept.wasm"
 UNJW_STARTUP_TIMEOUT=${UNJW_STARTUP_TIMEOUT:-600} UNJW_REQUEST_TIMEOUT=${UNJW_REQUEST_TIMEOUT:-600} \
 python3 tests/fixtures/serve_injection.py "$cli" "$work/life-intercept.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"

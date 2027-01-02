@@ -12,7 +12,7 @@ java tests/fixtures/WriteLambdaConstants.java "$work/classes"
 javac --release 11 -Xlint:-options -cp "$work/classes" -d "$work/classes" tests/fixtures/LambdaConstantsProbe.java
 jar cfe "$work/app.jar" LambdaConstantsProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm" || { cat "$work/ref"; exit 1; }
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm" || { cat "$work/ref"; exit 1; }
 mv "$work/app.jar" "$work/saved.jar"
 "$cli" run "$work/app.wasm" >"$work/out" || { cat "$work/out"; exit 1; }
 diff -u "$work/ref" "$work/out"

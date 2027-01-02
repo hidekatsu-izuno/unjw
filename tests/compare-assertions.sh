@@ -12,8 +12,8 @@ cd "$work"
 printf '%s\n' 0 20 manual > stripped
 echo '{"wasm": {"args": ["--keep-assertions"]},"run": {"args": ["--keep-assertions"]}}' > unjw.config.json
 jar cfe probe.jar StripProbe -C classes .
-"$cli" compile --java-version "$version" probe.jar -o default.wasm
-"$cli" compile -- --java-version "$version" --config unjw.config.json probe.jar -o keep.wasm
+"$cli" wasm --java-version "$version" probe.jar -o default.wasm
+"$cli" wasm -- --java-version "$version" --config unjw.config.json probe.jar -o keep.wasm
 grep -aq 'unjw-stripped-assertions' default.wasm
 if grep -aq 'unjw-stripped-assertions' keep.wasm; then exit 1; fi
 "$cli" run default.wasm > actual
@@ -36,7 +36,7 @@ done
 diff -u ref actual
 
 jar cfe loader.jar AssertionProbe -C classes .
-"$cli" compile --keep-assertions --java-version "$version" loader.jar -o loader.wasm
+"$cli" wasm --keep-assertions --java-version "$version" loader.jar -o loader.wasm
 for switch in -da -ea -ea:test.assertions...; do
     "$java" "$switch" -jar loader.jar > ref
     "$cli" run "$switch" loader.wasm > actual

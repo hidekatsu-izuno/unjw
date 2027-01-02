@@ -19,7 +19,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$api" -d "$classes" "$work/$probe.java"
         jar cfe "$classes.jar" "$probe" -C "$classes" .
         "${UNJW_REFERENCE_JAVA:-java}" -cp "$classes:$api" "$probe" >"$work/expected" 2>"$work/expected.err" || { cat "$work/expected.err" >&2; exit 1; }
-        "$cli" compile --java-version 17 "$classes.jar" -o "$classes.wasm"
+        "$cli" wasm --java-version 17 "$classes.jar" -o "$classes.wasm"
         "$cli" run "$classes.wasm" >"$work/actual" 2>"$work/actual.err" || { cat "$work/actual.err" >&2; exit 1; }
         diff -u "$work/expected" "$work/actual"
         diff -u "$work/expected.err" "$work/actual.err"

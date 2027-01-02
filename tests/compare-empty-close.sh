@@ -14,10 +14,10 @@ jar cfe "$dir/test.jar" EmptyCloseProbe -C "$dir" EmptyCloseProbe.class -C "$dir
 diff -u "$dir/ref" "$dir/actual"
 
 # Other helpers can have their own catch blocks. Compare with the same body without cleanup.
-"$cli" compile --java-version "$version" --entry 'EmptyCloseProbe.empty(I)I' "$dir/test.jar" -o "$dir/body.wasm"
+"$cli" wasm --java-version "$version" --entry 'EmptyCloseProbe.empty(I)I' "$dir/test.jar" -o "$dir/body.wasm"
 if command -v wasm-dis >/dev/null; then
     wasm-dis --all-features "$dir/body.wasm" -o "$dir/body.wat"
-    "$cli" compile --java-version "$version" --entry 'EmptyCloseProbe.manual(I)I' "$dir/test.jar" -o "$dir/manual.wasm"
+    "$cli" wasm --java-version "$version" --entry 'EmptyCloseProbe.manual(I)I' "$dir/test.jar" -o "$dir/manual.wasm"
     wasm-dis --all-features "$dir/manual.wasm" -o "$dir/manual.wat"
     if [[ $(grep -c 'try_table' "$dir/body.wat" || true) != $(grep -c 'try_table' "$dir/manual.wat" || true) ]]; then
         echo 'empty close still has an exception handler' >&2

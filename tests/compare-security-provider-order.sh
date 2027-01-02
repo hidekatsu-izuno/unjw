@@ -13,7 +13,7 @@ if (($# == 0)); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$version" "$work/probe.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/probe.jar" -o "$work/app.wasm"
     sun=SUN
     jsse=SunJSSE
     ec=SunEC

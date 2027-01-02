@@ -60,7 +60,7 @@ for failure in unsatisfied ambiguous; do
         fi
         artifact="$work/$namespace-$failure"
         jar cf "$artifact.war" -C "$work/$failure" .
-        "$cli" compile "$artifact.war" -o "$artifact.wasm"
+        "$cli" wasm "$artifact.war" -o "$artifact.wasm"
         python3 - "$cli" "$artifact.wasm" "$failure" <<'PY'
 import os, subprocess, sys
 

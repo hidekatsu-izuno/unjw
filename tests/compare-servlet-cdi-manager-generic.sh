@@ -36,7 +36,7 @@ instance provider lazy event metadata
 instance provider lazy event metadata
 EXPECTED
 jar cf "$work/manager-generic.war" -C "$work/app" .
-"$cli" compile "$work/manager-generic.war" -o "$work/manager-generic.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-generic.war" -o "$work/manager-generic.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

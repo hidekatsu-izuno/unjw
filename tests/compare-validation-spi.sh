@@ -18,7 +18,7 @@ for mode in resolver service; do
     fi
     jar cfe "$work/$mode.jar" "$probe" -C "$work/classes" .
     "${UNJW_REFERENCE_JAVA:-java}" -cp "$api:$work/$mode.jar" "$probe" "${args[@]}" >"$work/expected"
-    "$cli" compile --java-version 17 "$work/$mode.jar" -o "$work/$mode.wasm"
+    "$cli" wasm --java-version 17 "$work/$mode.jar" -o "$work/$mode.wasm"
     "$cli" run "$work/$mode.wasm" -- "${args[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe ($mode)"

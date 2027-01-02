@@ -72,7 +72,7 @@ echo 'unjw.probe=compiled' >root/home.properties
 jar c0fm app.jar manifest -C root .
 compare external -Dloader.home=home
 (cd home && "$reference" -jar ../app.jar tail >../reference &&
-    "$cli" compile --java-version "$version" ../app.jar -o ../app.wasm)
+    "$cli" wasm --java-version "$version" ../app.jar -o ../app.wasm)
 mv home removed
 mv app.jar removed/
 "$cli" run app.wasm -- tail >actual

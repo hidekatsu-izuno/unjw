@@ -34,7 +34,7 @@ Loader-Path: plugins
 MANIFEST
 jar c0fm app.jar manifest -C root .
 "$reference" -jar app.jar >expected
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv plugins removed
 mv app.jar removed/
 "$cli" run app.wasm >actual

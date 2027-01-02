@@ -31,7 +31,7 @@ for namespace in jakarta javax; do
     javac --release 17 -cp "$annotations:$inject" -d "$dir/classes" "$dir/JakartaCoreProbe.java"
     jar cfe "$dir/app.jar" JakartaCoreProbe -C "$dir/classes" .
     "$reference" -cp "$dir/app.jar:$annotations:$inject" JakartaCoreProbe "${args[@]}" >"$dir/reference"
-    "$cli" compile --java-version "$version" "$dir/app.jar" -o "$dir/app.wasm"
+    "$cli" wasm --java-version "$version" "$dir/app.jar" -o "$dir/app.wasm"
     "$cli" run "$dir/app.wasm" -- "${args[@]}" >"$dir/actual"
     diff -u "$dir/reference" "$dir/actual"
     echo "PASS JakartaCoreProbe ($namespace, Java $version)"

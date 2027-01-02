@@ -19,7 +19,7 @@ compare() {
     shift
     jar c0fm "$work/app.jar" "$work/manifest" -C "$root" .
     (cd "$work" && "$reference" -jar app.jar "$@") >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/$scenario.jar"
     "$cli" run "$work/app.wasm" -- "$@" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
@@ -114,7 +114,7 @@ if (cd "$work" && "$reference" -jar cycle.jar) >"$work/reference" 2>&1; then
     exit 1
 fi
 grep -Eq 'IllegalArgumentException: .*unjw\.(unused|other)' "$work/reference"
-if "$cli" compile --java-version "$version" "$work/cycle.jar" -o "$work/cycle.wasm" >"$work/actual" 2>&1; then
+if "$cli" wasm --java-version "$version" "$work/cycle.jar" -o "$work/cycle.wasm" >"$work/actual" 2>&1; then
     echo 'Expected unjw to reject an unused circular property' >&2
     exit 1
 fi
@@ -202,7 +202,7 @@ jar c0fm "$work/external.jar" "$work/manifest" -C "$root" .
 (
     cd "$home"
     "$reference" -jar ../external.jar >../external-reference
-    "$cli" compile --java-version "$version" ../external.jar -o ../external.wasm
+    "$cli" wasm --java-version "$version" ../external.jar -o ../external.wasm
 )
 "$cli" run --java-version "$version" "-Dloader.home=$home" "$work/external.jar" -- >"$work/actual"
 diff -u "$work/external-reference" "$work/actual"
@@ -224,7 +224,7 @@ compare_direct local-file external "LOADER_HOME=$home" "-Dloader.config.location
 (
     cd "$home"
     "$reference" -jar ../external.jar first >../local-reference
-    "$cli" compile --java-version "$version" ../external.jar -o ../local.wasm
+    "$cli" wasm --java-version "$version" ../external.jar -o ../local.wasm
 )
 mv "$home" "$work/removed"
 mv "$work/external.jar" "$work/removed/"

@@ -27,7 +27,7 @@ JAVA
 javac --release 17 -cp "$jasper:$core" -d "$work" "$work/PageWriter.java" tests/fixtures/JspBufferProbe.java
 jar cfe "$work/app.jar" JspBufferProbe -C "$work" JspBufferProbe.class
 "${UNJW_REFERENCE_JAVA:-java}" -Duser.language=en -cp "$jasper:$core:$work" JspBufferProbe > "$work/reference"
-"$cli" compile --java-version 17 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 17 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" > "$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS JspBufferProbe"

@@ -38,7 +38,7 @@ JAVA
     } > "$work/Marker.java"
     javac --release 17 -d "$work/$count" "$work/Marker.java"
     jar cfe "$work/app.jar" Marker -C "$work/$count" .
-    "$cli" compile --java-version 25 --entry 'Marker.all(I)I' "$work/app.jar" -o "$work/$count.wasm"
+    "$cli" wasm --java-version 25 --entry 'Marker.all(I)I' "$work/app.jar" -o "$work/$count.wasm"
     java -jar "$work/app.jar" > "$work/expected"
     "$cli" run --invoke Marker.all "$work/$count.wasm" -- 32 > "$work/actual"
     diff -u "$work/expected" "$work/actual"

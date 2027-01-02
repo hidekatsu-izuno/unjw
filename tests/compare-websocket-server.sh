@@ -11,7 +11,7 @@ javac --release 17 -cp "$classpath" -d "$work/classes" tests/fixtures/WebSocketS
 jar cfe "$work/app.jar" WebSocketServerProbe -C "$work/classes" .
 java -cp "$work/app.jar:$classpath" WebSocketServerProbe >"$work/expected"
 cli=target/debug/unjw
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 # The standalone API jar has no provider for the default configurator.

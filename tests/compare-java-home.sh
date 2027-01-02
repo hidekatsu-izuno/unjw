@@ -14,7 +14,7 @@ guest="$HOME/.config/unjw"
 if [[ $(uname) == Darwin ]]; then guest="$HOME/Library/Application Support/unjw"; fi
 for version in 8 11 17 21 25; do
     wasm="$work/app.wasm"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$wasm"
     env -u HOME -u XDG_CONFIG_HOME "$cli" run "$wasm" -- no-home
     "$cli" run --allow-dir "" "$wasm" -- "$guest"
     test ! -e "$guest"

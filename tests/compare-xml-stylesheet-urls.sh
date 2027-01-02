@@ -20,7 +20,7 @@ if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     release=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     for prefix in 'jar:file:DIR/lib.jar!' 'file:DIR/data'; do
         "$java" -jar "$work/app.jar" "${prefix/DIR/$work}/main.xsl" file >"$work/expected"
         "$cli" run --allow-dir "$work::/xml" "$work/app.wasm" -- "${prefix/DIR//xml}/main.xsl" file >"$work/actual"

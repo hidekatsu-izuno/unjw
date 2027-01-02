@@ -22,7 +22,7 @@ for mode in automatic explicit; do
     java -cp "$api:$work/$mode.jar" "$main" > "$work/reference"
     diff -u "$work/expected" "$work/reference"
     if [[ ${1:-} == --profile ]]; then continue; fi
-    "$cli" compile --java-version 17 "$work/$mode.jar" -o "$work/$mode.wasm"
+    "$cli" wasm --java-version 17 "$work/$mode.jar" -o "$work/$mode.wasm"
     printf '%s\t%s bytes\n' "$mode" "$(wc -c < "$work/$mode.wasm")"
     "$cli" run "$work/$mode.wasm" > "$work/actual"
     diff -u "$work/reference" "$work/actual"

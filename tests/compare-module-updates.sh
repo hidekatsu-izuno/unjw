@@ -31,7 +31,7 @@ echo "secret" > "$work/classes/lib/internal/payload.txt"
 jar cf "$work/lib.jar" -C "$work/classes/lib" .
 jar cfe "$work/app.jar" main.ModuleUpdatesProbe -C "$work/classes/app" .
 "$java" --module-path "$work/lib.jar:$work/app.jar" -m app >"$work/expected"
-"$cli" compile --java-version "$release" --module-path "$work/lib.jar" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" --module-path "$work/lib.jar" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/app.hidden"
 mv "$work/lib.jar" "$work/lib.hidden"
 "$cli" run "$work/app.wasm" >"$work/actual" || { cat "$work/actual"; exit 1; }

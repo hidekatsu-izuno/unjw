@@ -22,7 +22,7 @@ for namespace in jakarta javax; do
     # The runtime canonicalizes legacy API names to jakarta at link time.
     "$java" -cp "$classes:$api:$inject" CdiLiteralProbe |
         sed -e 's/javax\.enterprise\./jakarta.enterprise./g' -e 's/javax\.inject\./jakarta.inject./g' >"$work/ref"
-    "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" >"$work/actual"
     diff -u "$work/ref" "$work/actual"
     echo "PASS CdiLiteralProbe ($namespace)"

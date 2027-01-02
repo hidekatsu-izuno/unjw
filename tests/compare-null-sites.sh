@@ -48,7 +48,7 @@ JAVA
 javac --release 8 -Xlint:-options -g -d "$work/classes" "$work/NullSites.java"
 jar cfe "$work/app.jar" NullSites -C "$work/classes" .
 "$ref" -jar "$work/app.jar" >"$work/expected"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo "PASS NullSites (Java $version, $(wc -c <"$work/app.wasm") bytes)"

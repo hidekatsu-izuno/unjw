@@ -16,7 +16,7 @@ for java in "$@"; do
     fi
     javac --release "$version" -Xlint:-options -encoding UTF-8 -d "$work/classes" "$work/ConsoleEncodingProbe.java"
     jar cfe "$work/app.jar" ConsoleEncodingProbe -C "$work/classes" .
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     for mode in default latin1 split legacy bom precedence invalid; do
         opts=()
         case $mode in

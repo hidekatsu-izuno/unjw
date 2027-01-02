@@ -12,7 +12,7 @@ for probe in NullGuardProbe NullParameterProbe LoopGuardProbe NullFallbackProbe;
     java -jar "$work/probe.jar" > "$work/reference"
     for target in 8 11 17 21 25; do
         if ((target < release)); then continue; fi
-        "$cli" compile --java-version "$target" "$work/probe.jar" -o "$work/probe.wasm"
+        "$cli" wasm --java-version "$target" "$work/probe.jar" -o "$work/probe.wasm"
         "$cli" run "$work/probe.wasm" > "$work/actual"
         diff -u "$work/reference" "$work/actual"
         echo "PASS $probe (Java $target)"

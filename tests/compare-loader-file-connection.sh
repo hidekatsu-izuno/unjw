@@ -20,7 +20,7 @@ touch -t 202306011234.56 deployment/content/config/* deployment/content/config l
 printf 'Class-Path: content/\n' >manifest
 jar cfem deployment/app.jar LoaderFileConnectionProbe manifest -C classes .
 "$java" -jar deployment/app.jar >ref
-"$cli" compile --java-version "$version" deployment/app.jar -o app.wasm
+"$cli" wasm --java-version "$version" deployment/app.jar -o app.wasm
 mv deployment saved
 mv live.txt runtime/
 "$cli" run --allow-dir runtime::. app.wasm >out || { cat out; exit 1; }

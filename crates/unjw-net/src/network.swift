@@ -5,12 +5,17 @@ import Security
 public typealias Completion = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeRawPointer?, Int) -> Void
 
 @_cdecl("unjw_nw_connect")
-public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ local: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ tls13Only: Int32, _ context: UnsafeMutableRawPointer,
+public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ local: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ tls13Only: Int32,
+                       _ suites: UnsafePointer<UInt16>, _ count: Int, _ context: UnsafeMutableRawPointer,
                        _ done: @escaping Completion) -> UnsafeMutableRawPointer? {
     guard let number = NWEndpoint.Port(rawValue: port) else { return nil }
     let tls = NWProtocolTLS.Options()
     sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, tls13Only != 0 ? .TLSv13 : .TLSv12)
     sec_protocol_options_set_max_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
+    for index in 0..<count {
+        guard let suite = tls_ciphersuite_t(rawValue: suites[index]) else { return nil }
+        sec_protocol_options_append_tls_ciphersuite(tls.securityProtocolOptions, suite)
+    }
     if preferH2 != 0 {
         sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "h2")
     }

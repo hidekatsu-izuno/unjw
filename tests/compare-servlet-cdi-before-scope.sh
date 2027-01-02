@@ -49,7 +49,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiBeforeScopeProbe.java"
     fi
     jar cf "$work/before-scope.war" -C "$work/app" .
-    "$cli" compile "$work/before-scope.war" -o "$work/before-scope.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/before-scope.war" -o "$work/before-scope.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }

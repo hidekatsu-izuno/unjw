@@ -36,7 +36,7 @@ lazy sync async qualifiers direct
 lazy sync async qualifiers direct
 EXPECTED
 jar cf "$work/manager-observers.war" -C "$work/app" .
-"$cli" compile "$work/manager-observers.war" -o "$work/manager-observers.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-observers.war" -o "$work/manager-observers.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

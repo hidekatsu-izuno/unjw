@@ -6,7 +6,7 @@ trap 'rm -rf "$work"' EXIT
 cli=target/debug/unjw
 javac --release 17 -d "$work/classes" tests/fixtures/AffineRangeProbe.java
 jar cfe "$work/app.jar" AffineRangeProbe -C "$work/classes" .
-UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm" 2>"$work/compile.log" || {
+UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm" 2>"$work/compile.log" || {
     cat "$work/compile.log" >&2
     exit 1
 }

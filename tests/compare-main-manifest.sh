@@ -47,15 +47,15 @@ for case_name in absent missing blank agent boot; do
             fi
             ;;
     esac
-    reject compile --java-version "$version" "$input" -o "$work/app.wasm"
-    reject compile --java-version "$version" --entry 'Main.twice(I)I' "$input" -o "$work/app.wasm"
+    reject wasm --java-version "$version" "$input" -o "$work/app.wasm"
+    reject wasm --java-version "$version" --entry 'Main.twice(I)I' "$input" -o "$work/app.wasm"
     reject run --java-version "$version" "$input" -- argument
     echo "PASS rejected $case_name (Java $version)"
 done
 
 # A rejected input must leave an existing artifact intact.
 printf 'keep this file\n' >"$work/app.wasm"
-if "$cli" compile "$input" -o "$work/app.wasm" 2>"$work/err"; then exit 1; fi
+if "$cli" wasm "$input" -o "$work/app.wasm" 2>"$work/err"; then exit 1; fi
 printf 'keep this file\n' | cmp - "$work/app.wasm"
 
 for name in Main demo.Main demo/Main; do
@@ -64,7 +64,7 @@ for name in Main demo.Main demo/Main; do
     "$java" -jar "$work/valid.jar" argument >"$work/expected"
     "$cli" run --java-version "$version" "$work/valid.jar" -- argument >"$work/actual"
     diff -u "$work/expected" "$work/actual"
-    "$cli" compile --java-version "$version" "$work/valid.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/valid.jar" -o "$work/app.wasm"
     mv "$work/valid.jar" "$work/original.jar"
     "$cli" run "$work/app.wasm" -- argument >"$work/actual"
     diff -u "$work/expected" "$work/actual"

@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 javac --release 11 -Xlint:-options -d "$work/classes" tests/fixtures/HttpRequestViewsProbe.java
 jar cfe "$work/app.jar" HttpRequestViewsProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 "$cli" run "$work/app.wasm" >"$work/out"
 diff -u "$work/ref" "$work/out"
@@ -19,7 +19,7 @@ if (( version >= 17 )); then
     javac --release 17 -d "$work/filtered" tests/fixtures/HttpFilteredHeadersProbe.java
     jar cfe "$work/filtered.jar" HttpFilteredHeadersProbe -C "$work/filtered" .
     "$java" -jar "$work/filtered.jar" >"$work/ref"
-    "$cli" compile --java-version "$version" "$work/filtered.jar" -o "$work/filtered.wasm"
+    "$cli" wasm --java-version "$version" "$work/filtered.jar" -o "$work/filtered.wasm"
     mv "$work/filtered.jar" "$work/filtered-saved.jar"
     "$cli" run "$work/filtered.wasm" >"$work/out"
     diff -u "$work/ref" "$work/out"

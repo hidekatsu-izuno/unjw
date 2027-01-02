@@ -8,7 +8,7 @@ javac --release 25 -d "$work/classes" tests/fixtures/ResolverBuildProbe.java
 jar cfe "$work/app.jar" ResolverBuildProbe -C "$work/classes" .
 mkdir "$work/ref" "$work/generated"
 java -jar "$work/app.jar" "$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "$work/generated::/data" "$work/app.wasm" -- /data
 cmp "$work/ref/ResolvedFrames.class" "$work/generated/ResolvedFrames.class"
 cmp "$work/ref/ThroughChain.class" "$work/generated/ThroughChain.class"

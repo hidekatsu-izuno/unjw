@@ -23,7 +23,7 @@ jar cf "$work/app.war" -C "$work/app" .
 for mode in core component; do
     flags=()
     if [[ $mode == component ]]; then flags+=(--wasi-http-component); fi
-    "$cli" compile --java-version 17 "${flags[@]}" "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm --java-version 17 "${flags[@]}" "$work/app.war" -o "$work/app.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" /provider /provider >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS ServletValidationSpiProbe ($mode)"

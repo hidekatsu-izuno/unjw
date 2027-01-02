@@ -26,7 +26,7 @@ javac --release "$release" -Xlint:-options -d "$work/app" tests/fixtures/Mounted
 mkdir -p "$work/app/META-INF/services"
 echo 'MountedServicesProbe$ParentTask' >"$work/app/META-INF/services/java.lang.Runnable"
 jar cfe "$work/app.jar" MountedServicesProbe -C "$work/app" .
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 mkdir -p "$work/plugins" "$work/provider/META-INF/services"
 cat >"$work/Task.java" <<'JAVA'
 package plugin;

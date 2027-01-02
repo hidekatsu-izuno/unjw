@@ -10,7 +10,7 @@ javac --release 8 -Xlint:-options -g -d "$work/classes" \
     tests/fixtures/{ValueArrayProbe,EnumArrayProbe}.java
 for name in ValueArrayProbe EnumArrayProbe; do
     jar cfe "$work/$name.jar" "$name" -C "$work/classes" .
-    "$cli" compile --java-version 25 --lifetime-report "$work/$name.json" \
+    "$cli" wasm --java-version 25 --lifetime-report "$work/$name.json" \
         "$work/$name.jar" -o "$work/$name.wasm"
 done
 python3 - "$work" <<'PY'

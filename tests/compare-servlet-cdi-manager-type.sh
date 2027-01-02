@@ -106,7 +106,7 @@ else
     printf '%s\n' "$expected" "$expected" | diff -u - "$work/reference"
 fi
 jar cf "$work/manager-type.war" -C "$work/app" .
-"$cli" compile "$work/manager-type.war" -o "$work/manager-type.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-type.war" -o "$work/manager-type.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

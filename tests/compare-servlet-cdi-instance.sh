@@ -41,7 +41,7 @@ for namespace in jakarta javax; do
         java -cp "$work/ref:$classes:$cp" Reference >"$work/reference"
     fi
     jar cf "$work/instance.war" -C "$work/$namespace" .
-    "$cli" compile "$work/instance.war" -o "$work/instance.wasm"
+    "$cli" wasm "$work/instance.war" -o "$work/instance.wasm"
     # Debug builds can compile the service and lazy stream adapters on first use.
     UNJW_STARTUP_TIMEOUT=${UNJW_STARTUP_TIMEOUT:-240} \
     UNJW_REQUEST_TIMEOUT=${UNJW_REQUEST_TIMEOUT:-300} \

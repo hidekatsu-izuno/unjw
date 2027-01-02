@@ -43,7 +43,7 @@ compare() {
         [[ $(grep -Fxc "class format.$name" "$work/ref") == 4 ]]
     done
     [[ $(grep -c '^java.lang.ClassFormatError:' "$work/ref") == $((4 + 4 * (${#names[@]} - ${#valid[@]}))) ]]
-    "$cli" compile --java-version "$version" "$app" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$app" -o "$work/app.wasm"
     mv "$app" "$work/saved.jar"
     "$cli" run "$work/app.wasm" >"$work/unused"
     diff -u "$work/unused.ref" "$work/unused"
@@ -61,7 +61,7 @@ if [[ -z ${1:-} ]]; then
     "$java" -jar "$work/broken.jar" >"$work/main.ref" 2>"$work/main.ref.err" || expected=$?
     [[ $expected == 1 ]]
     grep -q 'java.lang.ClassFormatError: Multiple BootstrapMethods attributes' "$work/main.ref.err"
-    "$cli" compile --java-version "$version" "$work/broken.jar" -o "$work/broken.wasm"
+    "$cli" wasm --java-version "$version" "$work/broken.jar" -o "$work/broken.wasm"
     mv "$work/broken.jar" "$work/removed.jar"
     "$cli" run "$work/broken.wasm" >"$work/main.out" 2>"$work/main.err" || actual=$?
     [[ $actual == "$expected" ]]

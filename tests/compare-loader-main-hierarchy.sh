@@ -69,7 +69,7 @@ JAVA
 done
 jar cfe "$work/app.jar" Entry -C "$work/app" .
 option=-Djava.system.class.loader=Loader
-"$cli" compile --java-version 25 "$option" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$option" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/reference.jar"
 failed=0
 for mode in "${modes[@]}"; do

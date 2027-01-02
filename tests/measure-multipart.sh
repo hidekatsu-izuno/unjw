@@ -44,7 +44,7 @@ XML
     echo '</web-app>'
 } >"$work/app/WEB-INF/web.xml"
 jar cf "$work/app.war" -C "$work/app" .
-"$cli" compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
 python3 - "$cli" "$work/app.wasm" <<'PY'
 from http.client import HTTPConnection
 from pathlib import Path

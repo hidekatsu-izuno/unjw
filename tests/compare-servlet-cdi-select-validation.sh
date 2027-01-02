@@ -45,7 +45,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiSelectValidationProbe.java"
     fi
     jar cf "$work/select-validation.war" -C "$work/app" .
-    "$cli" compile "$work/select-validation.war" -o "$work/select-validation.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/select-validation.war" -o "$work/select-validation.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }

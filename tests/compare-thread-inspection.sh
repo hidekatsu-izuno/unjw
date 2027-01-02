@@ -8,7 +8,7 @@ for probe in ThreadInspectionProbe ThreadGroupTreeProbe; do
     javac --release 8 -Xlint:-options -d "$work/$probe" "tests/fixtures/$probe.java"
     jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
     java -jar "$work/app.jar" > "$work/expected" 2>"$work/expected.trace"
-    "$cli" compile --java-version "${UNJW_JAVA_VERSION:-25}" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "${UNJW_JAVA_VERSION:-25}" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" > "$work/actual" 2>"$work/actual.trace"
     diff -u "$work/expected" "$work/actual"
     diff -u "$work/expected.trace" "$work/actual.trace"

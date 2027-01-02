@@ -15,7 +15,7 @@ for main in WrongNameProbe Expected Child; do
     expected=0
     actual=0
     "$java" -jar "$work/app.jar" mismatch.Child >"$work/jdk.out" 2>"$work/jdk.err" || expected=$?
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" -- mismatch.Child >"$work/wc.out" 2>"$work/wc.err" || actual=$?
     diff -u "$work/jdk.out" "$work/wc.out"
     diff -u "$work/jdk.err" "$work/wc.err"

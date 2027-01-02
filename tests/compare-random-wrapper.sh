@@ -20,7 +20,7 @@ for main in "${probes[@]}"; do
     javac --release "$release" -d "$work/$main" "tests/fixtures/$main.java"
     jar cfe "$work/probe.jar" "$main" -C "$work/$main" .
     "$java" -jar "$work/probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" >"$work/actual"
     if [[ $main == RandomMethodsProbe ]]; then
         # Reflection does not specify the order of declared methods.

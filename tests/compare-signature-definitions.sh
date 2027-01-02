@@ -23,7 +23,7 @@ compare() {
     else
         [[ $expected == 1 && ! -s $work/jdk.out && -s $work/jdk.err ]]
     fi
-    "$cli" compile --java-version "$version" "$app" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$app" -o "$work/app.wasm"
     mv "$app" "$work/saved.jar"
     "$cli" run "$work/app.wasm" >"$work/wc.out" 2>"$work/wc.err" || actual=$?
     diff -u "$work/jdk.out" "$work/wc.out"

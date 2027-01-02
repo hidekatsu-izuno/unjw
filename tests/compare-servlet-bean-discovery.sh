@@ -94,7 +94,7 @@ for selected in East West; do
 XML
     fi
     jar cf "$work/app.war" -C "$work/app" .
-    "$cli" compile "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm "$work/app.war" -o "$work/app.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" / >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS bean discovery ($selected)"
@@ -112,7 +112,7 @@ public class Local implements Discovery.Service {
 JAVA
 javac --release 17 -cp "$classes:$tomcat:$weld" -d "$classes" "$work/Local.java"
 jar cf "$work/app.war" -C "$work/app" .
-"$cli" compile --wasi-http-component "$work/app.war" -o "$work/component.wasm"
+"$cli" wasm --wasi-http-component "$work/app.war" -o "$work/component.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/component.wasm" / >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo "PASS excluded WEB-INF/classes with enabled library"
@@ -121,6 +121,6 @@ echo "PASS excluded WEB-INF/classes with enabled library"
 descriptor "$work/East/META-INF/beans.xml" all
 jar cf "$web/lib/East.jar" -C "$work/East" .
 jar cf "$work/app.war" -C "$work/app" .
-if "$cli" compile "$work/app.war" -o "$work/app.wasm" 2>"$work/error"; then exit 1; fi
+if "$cli" wasm "$work/app.war" -o "$work/app.wasm" 2>"$work/error"; then exit 1; fi
 grep -F 'East.jar!/META-INF/beans.xml' "$work/error"
 grep -F 'CDI Lite does not support bean-discovery-mode=all' "$work/error"

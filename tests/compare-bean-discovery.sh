@@ -8,7 +8,7 @@ for probe in BeanInfoProbe BeanInfoStopProbe BeanIndexedPropertyProbe BeanDiscov
     javac --release 17 -d "$work/$probe" "tests/fixtures/$probe.java"
     jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
     java -jar "$work/app.jar" > "$work/expected"
-    target/debug/unjw compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
     printf '%s Wasm %s bytes\n' "$probe" "$(wc -c < "$work/app.wasm")"
     target/debug/unjw run "$work/app.wasm" > "$work/actual"
     if [[ $probe == BeanInfoStopProbe ]]; then

@@ -74,7 +74,7 @@ JAVA
     else
         [[ $expected == 0 ]]
     fi
-    "$cli" compile --java-version "$version" "${options[@]}" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "${options[@]}" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/$mode.jar"
     actual=0
     "$cli" run "$work/app.wasm" -- first "two words" >"$work/out" 2>"$work/out.err" || actual=$?

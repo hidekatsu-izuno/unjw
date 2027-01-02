@@ -33,7 +33,7 @@ fn show_help(text: &str) -> Result<ExitCode, String> {
 }
 
 fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
-    let (argv, skip) = cli_config::expand_command(args)?;
+    let (argv, skip, is_build) = cli_config::expand_command(args)?;
     let mut args = argv.into_iter();
     let command = args.next();
     let action =
@@ -42,17 +42,15 @@ fn run(args: impl Iterator<Item = OsString>) -> Result<ExitCode, String> {
             Some("--version" | "-V") if args.next().is_none() => return show_help(concat!("unjw ", env!("CARGO_PKG_VERSION"))),
             Some("clean") => return cli_config::project::clean(args),
             Some("publish") => return cli_config::project::publish(args),
-            Some("javac") => return cli_config::project::compile_sources(args, skip.is_none()),
-            Some("aot") => return cli_config::project::aot(args, skip.is_none()),
-            Some("build") => return cli_config::project::build(args, skip.as_deref().and_then(OsStr::to_str)),
+            Some("build") => return cli_config::project::build(args, skip.as_deref().and_then(OsStr::to_str), is_build),
             Some("test") => return cli_config::project::test(args, skip.is_none()),
             Some(action @ ("install" | "add" | "remove" | "update" | "outdated" | "tree")) => return cli_config::project::install(action, args),
             Some("init") => return cli_config::project::init(args),
             Some("run") => return run_with_launch_path(args, None),
             Some("native") => return native_command(args),
-            Some("compile") => "wasm",
+            Some("wasm") => "wasm",
             _ => return Err(
-                "expected a subcommand: init, install, add, remove, clean, publish, update, outdated, tree, build, compile, jar, wasm, aot, native, run or test"
+                "expected a subcommand: init, install, add, remove, clean, publish, update, outdated, tree, build, jar, wasm, native, run or test"
                     .into(),
             ),
         };
@@ -134,7 +132,7 @@ fn compile_archive(
     let mut launch_properties = std::collections::HashMap::new();
     let mut module_options = ModuleOptions::default();
     let mut path = None;
-    let mut with_aot = false;
+    let mut with_aot_cache = false;
     let mut cache_dir = None;
     let mut display = None;
     let mut selection = None;
@@ -199,7 +197,7 @@ fn compile_archive(
                         .ok_or("--entry requires a method with a JVM descriptor")?,
                 );
             }
-            (true, Some("--with-aot")) => with_aot = true,
+            (true, Some("--with-aot-cache")) => with_aot_cache = true,
             (true, Some("--aot-cache-dir")) if cache_dir.is_none() => {
                 cache_dir = Some(PathBuf::from(
                     args.next()
@@ -278,8 +276,8 @@ fn compile_archive(
         }
     }
 
-    if cache_dir.is_some() && !with_aot {
-        return Err("--aot-cache-dir requires --with-aot".into());
+    if cache_dir.is_some() && !with_aot_cache {
+        return Err("--aot-cache-dir requires --with-aot-cache".into());
     }
     if command && (binary_entry.is_some() || servlet.is_some() || display.is_some()) {
         return Err(
@@ -501,7 +499,7 @@ fn compile_archive(
     if let Some((out, name)) = project {
         cli_config::project::record(out, name, [output.clone()]).map_err(|e| e.to_string())?;
     }
-    if with_aot {
+    if with_aot_cache {
         drop(wasm);
         runtime_cli::project::precompile(&output, cache_dir.as_deref())
             .map_err(|e| format!("{}: {e:#}", output.display()))?;
@@ -552,9 +550,9 @@ mod tests {
     #[test]
     fn compile_rejects_inputs_outside_jar_and_war() {
         for name in ["Example.java", "Example.class", "src.zip"] {
-            let arguments = ["compile", name].into_iter().map(OsString::from);
+            let arguments = ["wasm", name].into_iter().map(OsString::from);
             let error = run(arguments).unwrap_err();
-            assert!(error.contains("compile expects a JAR or WAR"), "{error}");
+            assert!(error.contains("wasm expects a JAR or WAR"), "{error}");
         }
     }
 }

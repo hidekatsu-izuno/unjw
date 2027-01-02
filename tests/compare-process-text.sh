@@ -9,7 +9,7 @@ jar cfe "$work/app.jar" ProcessTextProbe -C "$work" ProcessTextProbe.class
 timeout 15s java -jar "$work/app.jar" > "$work/ref"
 if (( $# == 0 )); then set -- 17 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     timeout 180s target/debug/unjw run "$work/app.wasm" --allow-process "cat=$(type -P cat)" > "$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS Process character streams (Java $release)"

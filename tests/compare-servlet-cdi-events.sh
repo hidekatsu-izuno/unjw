@@ -38,7 +38,7 @@ for namespace in jakarta javax; do
         java -cp "$work/ref:$classes:$cp" Reference >"$work/reference"
     fi
     jar cf "$work/events.war" -C "$work/$namespace" .
-    "$cli" compile "$work/events.war" -o "$work/events.wasm"
+    "$cli" wasm "$work/events.war" -o "$work/events.wasm"
     UNJW_CAPTURE_LINE=cdi-events-shutdown python3 tests/fixtures/serve_injection.py "$cli" "$work/events.wasm" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS $namespace CDI events"

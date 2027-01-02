@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/StandardDescriptorsProbe.java
 jar cfe "$work/app.jar" StandardDescriptorsProbe -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 input() {
     if [[ $1 == bulk ]]; then
         python3 -c 'import sys; sys.stdout.buffer.write((bytes(range(256)) * 79)[:20003])'

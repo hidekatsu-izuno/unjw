@@ -10,7 +10,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/MountedManifestProbe.java
 jar cfe "$work/app.jar" MountedManifestProbe -C "$work/classes" .
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 echo 'package plugin; public class Message { static { System.out.println("transitive"); } }' >"$work/Message.java"
 echo 'package loose; public class Entry { static { System.out.println("directory"); } }' >"$work/Entry.java"
 echo 'package plugin; public class Versioned { static { System.out.println("query"); } }' >"$work/Versioned.java"

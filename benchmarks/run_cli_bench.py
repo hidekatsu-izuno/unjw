@@ -118,9 +118,10 @@ def main():
     )
     assert rc == 0, err
 
-    # Precompile AOT for clibench.wasm
+    # Time the entire archive-to-Wasm conversion including cache creation.
     t_cb_aot, rss_cb_aot, _, err, rc = run_with_rss(
-        [str(UNJW), "aot", "--aot-cache-dir", str(aot_dir), str(cb_wasm)]
+        [str(UNJW), "wasm", "--java-version", "17", "--with-aot-cache",
+         "--aot-cache-dir", str(aot_dir), str(cb_jar), "-o", str(cb_wasm)]
     )
     assert rc == 0, err
     cb_cwasm_files = list(aot_dir.glob("*.cwasm"))
@@ -134,7 +135,7 @@ def main():
         "clibench_wasm_bytes": cb_wasm.stat().st_size,
         "clibench_cwasm_bytes": cb_cwasm_size,
         "clibench_wasm_compile_ms": round(t_cb_wasm, 2),
-        "clibench_aot_compile_ms": round(t_cb_aot, 2),
+        "clibench_wasm_with_aot_cache_ms": round(t_cb_aot, 2),
     }
     print("BUILD:", json.dumps(results["build"]))
 

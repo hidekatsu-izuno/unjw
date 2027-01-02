@@ -60,7 +60,7 @@ mkdir src/main/java/example
 cp unjw.config.json initial
 if "$cli" init 2>error; then exit 1; fi
 cmp initial unjw.config.json
-"$cli" --config unjw.config.json compile --help >/dev/null
+"$cli" --config unjw.config.json jar --help >/dev/null
 cat >unjw.config.json <<'JSON'
 {
   "project": {"name":"demo","mainClass":"example.Main"},
@@ -114,10 +114,10 @@ public class Main {
 }
 JAVA
 echo app-resource >src/main/resources/probe.txt
-"$cli" compile --release 17 -d direct source/demo/Shared.java
-test -s direct/demo/Shared.class
-"$cli" build --target compile --offline
-test -s build/classes/example/Main.class
+if "$cli" compile --release 17 -d direct source/demo/Shared.java 2>err; then exit 1; fi
+grep -F 'unjw jar' err
+if "$cli" build --target compile --offline 2>err; then exit 1; fi
+test ! -e build/classes
 test ! -e build/demo.jar
 "$cli" jar --offline
 test -s build/demo.jar
@@ -126,6 +126,11 @@ test ! -e build/demo.wasm
 test -s build/demo.wasm
 cp build/demo.wasm previous.wasm
 cp build/demo.jar previous.jar
+"$cli" build --offline >default-build
+if grep -q '^AOT ' default-build; then exit 1; fi
+if [[ $(uname -s) == Linux ]]; then
+    sed -i 's/"build": {/"build": {"wasm":{"args":["--with-aot-cache"]},/' unjw.config.json
+fi
 "$cli" build --offline >first
 cmp previous.jar build/demo.jar
 cmp previous.wasm build/demo.wasm
@@ -141,7 +146,11 @@ diff -u expected actual
 if [[ $(uname -s) == Linux ]]; then
     grep 'AOT created' first
     grep 'AOT reused' second
-    "$cli" aot build/demo.wasm | grep 'AOT reused'
+    "$cli" build --offline --aot-cache-dir "$PWD/build-cache" >build-custom
+    grep -F "AOT cache $PWD/build-cache/" build-custom
+    "$cli" wasm --offline >direct-wasm
+    if grep -q '^AOT ' direct-wasm; then exit 1; fi
+    "$cli" wasm --with-aot-cache --offline --locked | grep 'AOT reused'
 fi
 sed -i '/"compile":/a\  "wasm": {"args": ["--split-jar","shared-1.jar"]},' unjw.config.json
 "$cli" build --target wasm --offline --locked
@@ -149,12 +158,14 @@ test -s build/demo.libs/shared-1.wasm
 "$cli" run --allow-dir "" build/demo.wasm >actual
 diff -u expected actual
 if [[ $(uname -s) == Linux ]]; then
+    "$cli" wasm -- --with-aot-cache --aot-cache-dir "$PWD/project-cache" --offline --locked >custom
+    grep -F "AOT cache $PWD/project-cache/" custom
     # A changed main module needs a fresh artifact, followed by reuse.
-    "$cli" aot build/demo.wasm >split
+    "$cli" wasm -- --with-aot-cache --offline --locked >split
     sed -i 's/main-ran-/changed-/' src/main/java/example/Main.java
     "$cli" build --offline --locked >changed
     grep -E '^AOT created .*demo\.wasm$' changed
-    "$cli" aot build/demo.wasm >repeat
+    "$cli" wasm -- --with-aot-cache --offline --locked >repeat
     grep -E '^AOT reused .*demo\.wasm$' repeat
     grep -E '^AOT reused .*shared-1' repeat
     "$cli" run --allow-dir "" build/demo.wasm >actual

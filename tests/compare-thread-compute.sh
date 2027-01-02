@@ -7,7 +7,7 @@ cli=target/debug/unjw
 javac --release 17 -d "$work/classes" tests/fixtures/ParallelThreadProbe.java
 jar cfe "$work/app.jar" ParallelThreadProbe -C "$work/classes" .
 java -jar "$work/app.jar" > "$work/expected"
-UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 grep -aq 'thread-range-submit' "$work/app.wasm"
 grep -aq 'thread-reduce' "$work/app.wasm"
 for limit in 1 2 4; do

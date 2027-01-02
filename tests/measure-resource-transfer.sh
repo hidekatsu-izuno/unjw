@@ -21,7 +21,7 @@ with zipfile.ZipFile(work / "app.jar", "w", compression=zipfile.ZIP_DEFLATED) as
             data.write(bytes([i, 127 - i, 43, 255 - i]) * 65536)
 PY
 "$java" -jar "$work/app.jar" >"$work/expected"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 python3 - "$work" "$@" "$cli" <<'PY'
 from pathlib import Path

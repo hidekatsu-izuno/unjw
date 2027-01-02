@@ -39,7 +39,7 @@ diff -u - "$work/reference" <<'EXPECTED'
 5:2:3-a/2:1:2-two(b)/10:2:3-two(c)/3:2:3-both(two(d))/5:2:3-e/2:1:2-two(f)
 EXPECTED
 jar cf "$work/repeatable.war" -C "$work/app" .
-"$cli" compile "$work/repeatable.war" -o "$work/repeatable.wasm"
+"$cli" wasm "$work/repeatable.war" -o "$work/repeatable.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/repeatable.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI repeatable interceptor bindings"

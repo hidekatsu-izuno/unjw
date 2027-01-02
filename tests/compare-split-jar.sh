@@ -59,10 +59,10 @@ jar cf lib/helper.jar -C classes Helper.class -C classes blocks.bin
 printf 'Main-Class: Main\nClass-Path: lib/foo.jar lib/helper.jar\n' > manifest
 jar cfm app.jar manifest -C classes Main.class
 java -jar app.jar >expected
-"$cli" compile app.jar -o plain.wasm
+"$cli" wasm app.jar -o plain.wasm
 "$cli" run plain.wasm >actual
 diff -u expected actual
-"$cli" compile app.jar --split-jar foo.jar --split-report deps.json -o app.wasm
+"$cli" wasm app.jar --split-jar foo.jar --split-report deps.json -o app.wasm
 "$cli" run app.wasm >actual
 diff -u expected actual
 python3 - <<'PY'
@@ -82,7 +82,7 @@ reject() {
         exit 1
     fi
 }
-"$cli" compile app.jar --split-jar foo.jar --split-jar other=helper.jar -o separate.wasm
+"$cli" wasm app.jar --split-jar foo.jar --split-jar other=helper.jar -o separate.wasm
 test -s separate.libs/foo.wasm
 test -s separate.libs/other.wasm
 python3 - <<'PY'
@@ -101,7 +101,7 @@ if [[ $(uname -s) == Linux ]]; then
     test "${#files[@]}" -eq 3
 fi
 diff -u expected actual
-"$cli" compile app.jar --split-jar 'both=lib/*.jar' -o grouped.wasm
+"$cli" wasm app.jar --split-jar 'both=lib/*.jar' -o grouped.wasm
 test -s grouped.libs/both.wasm
 "$cli" run grouped.wasm >actual
 diff -u expected actual
@@ -112,13 +112,13 @@ reject "$cli" run --module foo=plain.wasm app.wasm
 grep -q 'SHA-256 mismatch' err
 "$cli" run --module foo=relocated.wasm app.wasm >actual
 diff -u expected actual
-reject "$cli" compile app.jar --split-jar missing.jar
-reject "$cli" compile app.jar --split-jar foo.jar --split-jar 'other=*.jar'
-reject "$cli" compile app.jar --split-jar '../foo=foo.jar'
+reject "$cli" wasm app.jar --split-jar missing.jar
+reject "$cli" wasm app.jar --split-jar foo.jar --split-jar 'other=*.jar'
+reject "$cli" wasm app.jar --split-jar '../foo=foo.jar'
 cp classes/Main.class web/WEB-INF/classes
 cp lib/*.jar web/WEB-INF/lib
 jar cf app.war -C web .
-"$cli" compile app.war --split-jar 'vendor=WEB-INF/lib/fo*.jar' --split-report web.json -o web.wasm
+"$cli" wasm app.war --split-jar 'vendor=WEB-INF/lib/fo*.jar' --split-report web.json -o web.wasm
 test -s web.libs/vendor.wasm
 grep -q 'WEB-INF/lib/foo.jar' web.json
 python3 - <<'PY'
@@ -129,6 +129,6 @@ PY
 
 reject "$cli" run --module vendor=plain.wasm web.wasm
 grep -q 'SHA-256 mismatch' err
-reject "$cli" compile app.jar --split-jar foo.jar --split-report "$PWD/app.jar"
+reject "$cli" wasm app.jar --split-jar foo.jar --split-report "$PWD/app.jar"
 grep -q 'conflicting split destination' err
 echo 'PASS split JAR and WAR'

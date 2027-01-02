@@ -94,7 +94,7 @@ fn compare_wasm_script() -> wasmtime::Result<()> {
     let cli = env!("CARGO_BIN_EXE_unjw");
     for release in ["8", "11", "17", "21", "25"] {
         run(Command::new(cli)
-            .args(["compile", "--java-version", release])
+            .args(["wasm", "--java-version", release])
             .arg(&jar)
             .arg("-o")
             .arg(&app));

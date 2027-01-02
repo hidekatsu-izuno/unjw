@@ -49,7 +49,7 @@ class stereotype producer disabled isolated
 class stereotype producer disabled isolated
 EXPECTED
 jar cf "$work/xml-alternatives.war" -C "$work/app" .
-"$cli" compile --cdi-xml-alternatives "$work/xml-alternatives.war" -o "$work/xml-alternatives.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm --cdi-xml-alternatives "$work/xml-alternatives.war" -o "$work/xml-alternatives.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

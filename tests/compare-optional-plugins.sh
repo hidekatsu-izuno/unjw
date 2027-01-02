@@ -13,7 +13,7 @@ if [[ ${1:-} == --defined ]]; then
     mv "$work/app/plugins/LatePlugin.class" "$work/app/plugins/late.bin"
     jar cfe "$work/defined.jar" plugins.DefinedPluginProbe -C "$work/app" .
     "$reference" -jar "$work/defined.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/defined.jar" -o "$work/defined.wasm"
+    "$cli" wasm --java-version "$version" "$work/defined.jar" -o "$work/defined.wasm"
     "$cli" run "$work/defined.wasm" -- >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS late plugin definition (Java $version)"
@@ -32,7 +32,7 @@ done
 compare() {
     local archive=$1
     "$reference" -jar "$archive" >reference
-    "$cli" compile --java-version "$version" "$archive" -o "$archive.wasm"
+    "$cli" wasm --java-version "$version" "$archive" -o "$archive.wasm"
     if LC_ALL=C grep -aFq 'servlet-request-control' "$archive.wasm"; then
         echo "Optional plugin search linked unrelated constructors" >&2
         return 1

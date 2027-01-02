@@ -10,7 +10,7 @@ if [[ ${1:-} == --profiles ]]; then
     jar cfe "$work/profiles.jar" ForeignAvailability -C "$work/classes" .
     interfaces=(java.lang.foreign.{MemorySegment,MemoryLayout,ValueLayout,Arena,SegmentAllocator,PaddingLayout,SequenceLayout,GroupLayout,StructLayout,UnionLayout,MemoryLayout\$PathElement,FunctionDescriptor,AddressLayout})
     for version in 8 11 17 21 25; do
-        "$cli" compile --java-version "$version" "$work/profiles.jar" -o "$work/profiles.wasm"
+        "$cli" wasm --java-version "$version" "$work/profiles.jar" -o "$work/profiles.wasm"
         "$cli" run "$work/profiles.wasm" -- "${interfaces[@]}" >"$work/actual"
         for name in "${interfaces[@]}"; do
             if [[ $version == 25 ]]; then
@@ -41,7 +41,7 @@ for probe in "${probes[@]}"; do
         version=$("$java" -XshowSettings:properties -version 2>&1 |
             awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
         "$java" --enable-native-access=ALL-UNNAMED -Djava.awt.headless=true -jar "$work/$probe.jar" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+        "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
         "$cli" run "$work/$probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         if [[ $probe == ForeignAddressProbe ]]; then

@@ -37,7 +37,7 @@ for probe in "$@"; do
     if javac --release "$version" -sourcepath tests/fixtures -d "$out" "tests/fixtures/$main.java" &&
        jar cfe "$out.jar" "$main" -C "$out" . &&
        timeout 30s "$java" -jar "$out.jar" >"$out.expected" &&
-       timeout 180s "$cli" compile --java-version "$version" "$out.jar" -o "$out.wasm" &&
+       timeout 180s "$cli" wasm --java-version "$version" "$out.jar" -o "$out.wasm" &&
        mv "$out.jar" "$out.saved" &&
        timeout 360s "$cli" run "$out.wasm" >"$out.actual" &&
        diff -u "$out.expected" "$out.actual"; then

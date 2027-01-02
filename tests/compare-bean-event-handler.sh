@@ -16,7 +16,7 @@ for probe in "${probes[@]}"; do
     jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
     java -Djava.awt.headless=true -jar "$work/app.jar" "${args[@]}" > "$work/ref"
     for release in "$@"; do
-        target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+        target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
         target/debug/unjw run "$work/app.wasm" -- "${args[@]}" > "$work/out" || { cat "$work/out"; exit 1; }
         diff -u "$work/ref" "$work/out"
         echo "PASS $probe (Java $release, $(wc -c < "$work/app.wasm") bytes)"

@@ -57,7 +57,7 @@ JAVA
         printf '<%%@ page session="false" %%><jsp:useBean id="root" class="fixture.FactoryScope"/>${%s}' \
             "$expr" >"$work/app/index.jsp"
         jar cf "$work/app.war" -C "$work/app" .
-        "$cli" compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+        "$cli" wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
         size=$(wc -c <"$work/app.wasm")
         printf '%s\t%s\t%s bytes\n' "$variant" "$expr" "$size"
         if [[ $expr == root.item ]]; then baseline=$size; fi

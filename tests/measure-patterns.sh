@@ -11,7 +11,7 @@ javac --release 17 -d "$classes" tests/fixtures/PatternDeploymentProbe.java
 jar cfe "$work/app.war" PatternDeploymentProbe -C "$work/web" .
 java -cp "$classes" PatternDeploymentProbe | cut -d' ' -f1-3 >"$work/expected"
 cargo test --offline --locked --lib -- --include-ignored --nocapture application_layout_validates emit_pattern_variants
-"$cli" compile --java-version 25 "$work/app.war" -o "$work/cli.wasm"
+"$cli" wasm --java-version 25 "$work/app.war" -o "$work/cli.wasm"
 cmp "$work/cli.wasm" "$work/auto.wasm"
 mkdir -m 700 "$work/base" "$work/auto"
 for round in {0..6}; do

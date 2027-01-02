@@ -54,7 +54,7 @@ with zipfile.ZipFile(sys.argv[1], "a") as archive:
     archive.writestr("META-INF/versions/11/dir/", b"")
 PY
     "$java" --module-path "$work/lib.jar:$work/app.jar" -m app >"$work/reference"
-    "$cli" compile --java-version "$version" --module-path "$work/lib.jar" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" --module-path "$work/lib.jar" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/lib.jar" "$work/lib.hidden"
     mv "$work/app.jar" "$work/app.hidden"
     "$cli" run "$work/app.wasm" >"$work/actual"

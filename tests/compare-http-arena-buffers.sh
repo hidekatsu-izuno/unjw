@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 javac --release 25 -d "$work/classes" tests/fixtures/Http{Mapped,Arena}BuffersProbe.java
 jar cfe "$work/app.jar" HttpArenaBuffersProbe -C "$work/classes" .
 python3 tests/fixtures/cross_image_http.py "$java" --enable-native-access=ALL-UNNAMED -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 python3 tests/fixtures/cross_image_http.py "$cli" run "$work/app.wasm" -- >"$work/out"
 diff -u "$work/ref" "$work/out"

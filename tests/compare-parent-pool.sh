@@ -25,7 +25,7 @@ Path(sys.argv[1]).write_bytes(header + pool + body)
 PY
 jar cfe "$work/app.jar" ParentPoolProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "" "$work/app.wasm" >"$work/actual"
 diff -u "$work/ref" "$work/actual"
 echo "PASS ParentPoolProbe"

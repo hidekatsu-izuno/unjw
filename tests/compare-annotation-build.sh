@@ -10,7 +10,7 @@ cp "$work/classes/"'TypeAnnotationProbe$Sample.class' "$work/classes/types.bin"
 jar cfe "$work/app.jar" AnnotationBuildProbe -C "$work/classes" .
 mkdir "$work/ref" "$work/generated"
 java -jar "$work/app.jar" "$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "$work/generated::/data" "$work/app.wasm" -- /data
 for name in Marked Defaults Typed; do
     cmp "$work/ref/$name.class" "$work/generated/$name.class"

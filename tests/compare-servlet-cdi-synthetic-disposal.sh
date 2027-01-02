@@ -37,7 +37,7 @@ true/true/0/1
 true/true/1/2
 EXPECTED
 jar cf "$work/disposal.war" -C "$work/app" .
-"$cli" compile "$work/disposal.war" -o "$work/disposal.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/disposal.war" -o "$work/disposal.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

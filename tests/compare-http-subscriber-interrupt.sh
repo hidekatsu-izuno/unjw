@@ -18,7 +18,7 @@ for java in "$@"; do
         test "$(grep -cx 'connection=closed' "$work/ref")" -eq 7
         test "$(grep -cx 'nested=java.io.IOException: subscription cancelled' "$work/ref")" -eq 6
     fi
-    "$cli" compile --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
     python3 tests/fixtures/http_inflight_cancel.py "$cli" run "$work/probe.wasm" -- >"$work/out" || { cat "$work/out"; exit 1; }
     diff -u "$work/ref" "$work/out"
     echo "PASS HttpSubscriberInterruptProbe (Java $version)"

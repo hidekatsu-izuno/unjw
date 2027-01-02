@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work" tests/fixtures/HttpTimeout{Phase,Route}Probe.java
 jar cfe "$work/app.jar" HttpTimeoutRouteProbe -C "$work" HttpTimeoutRouteProbe.class -C "$work" HttpTimeoutPhaseProbe.class
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
     -addext subjectAltName=IP:127.0.0.1 -keyout "$work/key.pem" -out "$work/cert.pem" \
     2>"$work/openssl.log" || { cat "$work/openssl.log" >&2; exit 1; }

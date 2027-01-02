@@ -36,7 +36,7 @@ qualifiers bindings hashes rejected
 qualifiers bindings hashes rejected
 EXPECTED
 jar cf "$work/manager-equivalence.war" -C "$work/app" .
-"$cli" compile "$work/manager-equivalence.war" -o "$work/manager-equivalence.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-equivalence.war" -o "$work/manager-equivalence.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

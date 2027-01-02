@@ -21,7 +21,7 @@ for variant in local eager shared connection; do
     fi
     javac --release 17 -cp "$tomcat" -d "$work/war/WEB-INF/classes" "$source"
     jar cf "$work/$variant.war" -C "$work/war" .
-    UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/$variant.war" -o "$work/$variant.wasm"
+    UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 "$work/$variant.war" -o "$work/$variant.wasm"
 done
 grep -aq 'unjw-servlet-isolated-v1' "$work/local.wasm"
 grep -aq 'unjw-servlet-direct-v1' "$work/local.wasm"

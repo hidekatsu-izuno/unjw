@@ -21,7 +21,7 @@ with zipfile.ZipFile('app.jar', 'w') as jar:
     jar.writestr('tail.txt', 'Z', compress_type=zipfile.ZIP_DEFLATED)
 PY
 "$java" -jar app.jar >expected
-/usr/bin/time -f 'compile %M KiB' "$cli" compile --java-version "$version" app.jar -o app.wasm
+/usr/bin/time -f 'compile %M KiB' "$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv app.jar displaced.jar
 /usr/bin/time -f 'run %M KiB' "$cli" run --aot-cache-dir "$work/cache" app.wasm >actual
 diff -u expected actual

@@ -44,7 +44,7 @@ for ns in jakarta javax; do
         java -cp "$work/ref:$classes:$cp" Reference >"$work/reference"
     fi
     jar cf "$work/control.war" -C "$work/$ns" .
-    "$cli" compile "$work/control.war" -o "$work/control.wasm"
+    "$cli" wasm "$work/control.war" -o "$work/control.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$work/control.wasm" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS $ns CDI request context controller"

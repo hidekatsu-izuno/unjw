@@ -36,7 +36,7 @@ MANIFEST
     grep -Fxq "[$scenario]" expected
     "$cli" run --java-version "$version" dist/app.jar -- tail >direct
     diff -u expected direct
-    "$cli" compile --java-version "$version" dist/app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" dist/app.jar -o app.wasm
     mv dist hidden
     mv settings hidden-settings
     "$cli" run app.wasm -- tail >actual

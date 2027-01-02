@@ -17,7 +17,7 @@ javac --release 11 -Xlint:-options -d "$work/classes" tests/fixtures/HttpInfligh
     tests/fixtures/Http2CancelProbe.java tests/fixtures/Http2InterruptProbe.java tests/fixtures/Http2StreamInterruptProbe.java
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 python3 tests/fixtures/http2_cancel.py "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 python3 tests/fixtures/http2_cancel.py "$cli" run "$work/app.wasm" -- >"$work/out"
 diff -u "$work/ref" "$work/out"

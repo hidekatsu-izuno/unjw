@@ -13,7 +13,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" "$work/$probe.java" "tests/
 "$java" -cp "$work/classes" "former.$probe" write >"$work/data"
 # The reader has no copy of the original class.
 jar cfe "$work/app.jar" "current.$probe" -C "$work/classes" current
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for mode in move wrong missing; do
     "$java" -jar "$work/app.jar" "$mode" <"$work/data" >"$work/expected"
     "$cli" run "$work/app.wasm" -- "$mode" <"$work/data" >"$work/out"

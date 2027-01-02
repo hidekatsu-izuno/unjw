@@ -65,7 +65,7 @@ JAVA
         release=$("$java" -XshowSettings:properties -version 2>&1 |
             awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
         "$java" -jar "$work/app.jar" extra73 extra258 >"$work/reference"
-        "$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" -- extra73 extra258 >"$work/result"
         diff -u "$work/reference" "$work/result"
         echo "PASS $mode Java $release $(wc -c <"$work/app.wasm") bytes"

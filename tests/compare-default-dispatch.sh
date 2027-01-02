@@ -40,7 +40,7 @@ jar cfm app.jar manifest -C consumer .
 args=()
 if (( version >= 21 )); then args+=(trace); fi
 "$java" -jar app.jar "${args[@]}" >expected
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv api.jar replaced.jar
 "$cli" run app.wasm -- "${args[@]}" >actual
 diff -u expected actual

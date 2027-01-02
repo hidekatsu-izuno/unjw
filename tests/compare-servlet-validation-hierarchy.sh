@@ -26,7 +26,7 @@ cli=target/debug/unjw
 for mode in core component; do
     flags=()
     if [[ $mode == component ]]; then flags+=(--wasi-http-component); fi
-    "$cli" compile "${flags[@]}" "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm "${flags[@]}" "$work/app.war" -o "$work/app.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS CDI validation inheritance $mode"

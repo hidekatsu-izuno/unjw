@@ -12,7 +12,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     "$java" -jar "$work/app.jar" write >"$work/java.ser"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     for mode in default hook reject invalid-handler; do
         "$java" -jar "$work/app.jar" "$mode" <"$work/java.ser" >"$work/expected"
         "$cli" run "$work/app.wasm" -- "$mode" <"$work/java.ser" >"$work/actual"

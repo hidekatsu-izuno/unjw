@@ -19,7 +19,7 @@ for java in "$@"; do
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     extra=($'a\u200db' $'A\u200cV' $'a\ufe0f' $'\U0001f600\ufe0f')
     "$java" -XX:-UsePerfData -Djava.awt.headless=true -jar "$work/probe.jar" "${extra[@]}" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" -- "${extra[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $release)"

@@ -21,7 +21,7 @@ public abstract class HttpJspBase extends jakarta.servlet.http.HttpServlet
 JAVA
 javac --release 17 -cp "$core:$jasper" -d "$work/classes" "$work/HttpJspBase.java" "$source"
 (cd "$work/classes" && jar cfe "$work/page.jar" "$probe" "$probe"*.class)
-"$cli" compile --java-version 17 "$work/page.jar" -o "$work/page.wasm"
+"$cli" wasm --java-version 17 "$work/page.jar" -o "$work/page.wasm"
 "$cli" run "$work/page.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo "PASS $probe"

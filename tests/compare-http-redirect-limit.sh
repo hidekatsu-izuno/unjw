@@ -9,7 +9,7 @@ jar cfe "$work/app.jar" HttpRedirectLimitProbe -C "$work/classes" .
 if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 | awk '/java.specification.version =/ {print $3}')
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     python3 - "$work" "$java" "$cli" "$version" <<'PY'
 import difflib, http.server, subprocess, sys, threading
 work, java, cli, version = sys.argv[1:]

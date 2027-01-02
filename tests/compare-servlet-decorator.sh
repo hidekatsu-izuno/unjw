@@ -49,8 +49,8 @@ for namespace in jakarta javax; do
 </beans>
 XML
     jar cf "$work/app.war" -C "$work/$namespace" .
-    "$cli" compile "$work/app.war" -o "$work/app.wasm"
-    "$cli" compile --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
+    "$cli" wasm "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
     for artifact in app.wasm app.component.wasm; do
         python3 tests/fixtures/serve_injection.py "$cli" "$work/$artifact" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
@@ -96,7 +96,7 @@ for mode in missing multiple unrelated finalmethod finalclass; do
         diagnostic='must declare exactly one @Delegate injection point'
     fi
     jar cf "$work/invalid.war" -C "$work/jakarta" .
-    if "$cli" compile "$work/invalid.war" -o "$work/invalid.wasm" >"$work/compiler-error" 2>&1; then
+    if "$cli" wasm "$work/invalid.war" -o "$work/invalid.wasm" >"$work/compiler-error" 2>&1; then
         echo "unjw accepted $mode decorator" >&2
         exit 1
     fi

@@ -167,6 +167,7 @@ pub(super) fn compile(
     names: &[String],
     roots: &modules::SourceRoots,
     output: Option<&str>,
+    mut incremental: Option<&mut emit::Incremental>,
 ) -> anyhow::Result<Batch> {
     let release = i32::from(arguments.options.compiler_release.release());
     validate_modules(names, arguments.target, output)?;
@@ -331,7 +332,9 @@ pub(super) fn compile(
                         options.check(inputs, names, arguments.source, class_path,
                             arguments.quiet, arguments.warnings_as_errors)?;
                     }
-                    Ok(parsed.compile(&files[first_new..], class_path, &modules))
+                    Ok(parsed.compile_incremental(
+                        &files[first_new..], class_path, &modules, incremental.as_deref_mut(),
+                    ))
                 })?;
             worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))
         })?;

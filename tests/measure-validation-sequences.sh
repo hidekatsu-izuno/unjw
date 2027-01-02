@@ -37,7 +37,7 @@ JAVA
     } > "$work/Shared.java"
     javac --release 17 -cp "$api" -d "$work/classes" "$work/Shared.java"
     jar cfe "$work/app.jar" Shared -C "$work/classes" .
-    "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
     printf '%s fields\t%s bytes\n' "$count" "$(wc -c < "$work/app.wasm")"
     "$cli" run "$work/app.wasm" | grep -Fx PASS
 done

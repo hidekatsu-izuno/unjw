@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 classes="$work/web/WEB-INF/classes"
 javac --release 17 -cp "$tomcat:$weld" -d "$classes" tests/fixtures/ServletCdiFailureProbe.java
 jar cf "$work/app.war" -C "$work/web" .
-"$cli" compile "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm "$work/app.war" -o "$work/app.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" >"$work/actual"
 # Each request keeps only the two successful products. Failed clients must
 # never receive @PreDestroy, and earlier client resources must remain open.

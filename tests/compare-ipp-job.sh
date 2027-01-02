@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/IppJobProbe.java
 jar cfe "$work/app.jar" IppJobProbe -C "$work/classes" .
-"$cli" compile --java-version "${UNJW_JAVA_VERSION:-25}" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "${UNJW_JAVA_VERSION:-25}" "$work/app.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" >"$work/offline"
 grep -qx offline "$work/offline"
 for uri in http://printer/ ipp://user@printer/ ipps://printer/path#fragment ipp://printer:99999/; do

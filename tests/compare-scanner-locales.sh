@@ -25,7 +25,7 @@ for java in "$@"; do
     "$java" -cp "$work" ScannerLocaleTags >"$work/tags"
     mapfile -t tags <"$work/tags"
     "$java" -Dfile.encoding=UTF-8 -jar "$work/probe.jar" "${tags[@]}" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" -- "${tags[@]}" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS ScannerLocaleProbe (Java $release, ${#tags[@]} locale tags)"

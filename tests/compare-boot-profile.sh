@@ -33,7 +33,7 @@ diff -u expected actual
 echo "PASS PropertiesLauncher profile selection (Java $version)"
 args='-Dloader.args=runtime ${java.specification.version} ${java.class.version} ${unjw.label}'
 "$java" -Dloader.system=false "$args" -Dunjw.label=custom -jar app.jar tail >override
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv app.jar original.jar
 mv BOOT-INF original-config
 "$cli" run app.wasm -- tail >actual

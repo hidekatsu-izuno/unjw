@@ -12,7 +12,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" "tests/fixtures/$probe.java
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 "$java" -jar "$work/app.jar" write >"$work/java.ser"
 "$java" -jar "$work/app.jar" <"$work/java.ser" >"$work/expected"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 "$cli" run "$work/app.wasm" <"$work/java.ser" >"$work/read"
 diff -u "$work/expected" "$work/read"

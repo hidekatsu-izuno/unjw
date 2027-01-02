@@ -24,7 +24,7 @@ javac --release 17 -d "$work/classes" tests/fixtures/CompactLocaleProbe.java
 jar cfe "$work/app.jar" CompactLocaleProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" "${tags[@]}" >"$work/expected"
 cli=target/debug/unjw
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" -- "${tags[@]}" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo "PASS CompactLocaleProbe (${#tags[@]} locale tags, Java $version)"

@@ -37,7 +37,7 @@ ABC/AC/ABC/D/D/marked/any/marked/any/constructor0/configure1
 ABC/AC/ABC/D/D/marked/any/marked/any/constructor0/configure1
 EXPECTED
 jar cf "$work/observer.war" -C "$work/app" .
-"$cli" compile "$work/observer.war" -o "$work/observer.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/observer.war" -o "$work/observer.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

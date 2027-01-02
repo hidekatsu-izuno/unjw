@@ -15,7 +15,7 @@ for probe in "$@"; do
     javac --release 17 -cp "$cp" -d "$work/$probe" "tests/fixtures/$probe.java"
     jar cfe "$work/$probe.jar" "$probe" -C "$work/$probe" .
     "${UNJW_REFERENCE_JAVA:-java}" -cp "$work/$probe:$cp" "$probe" >"$work/expected"
-    "$cli" compile --java-version 17 "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version 17 "$work/$probe.jar" -o "$work/$probe.wasm"
     "$cli" run "$work/$probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe"

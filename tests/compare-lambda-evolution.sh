@@ -16,7 +16,7 @@ compile() {
 compare_jar() {
     jar cfe "$work/app.jar" "evolution.$1" -C "$work/$2" .
     "$java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/removed.jar"
     "$cli" run "$work/app.wasm" >"$work/actual"
     if [[ $3 == sealed ]]; then

@@ -110,9 +110,8 @@ pub(super) fn create(dir: &Path, package: Option<&str>, war: bool) -> Result<(),
         "compile": {"args": ["--release", "25", "-encoding", "UTF-8"]},
         "jar": {"args": []},
         "wasm": {"args": []},
-        "aot": {"args": []},
         "native": {"args": []},
-        "build": { "args": [], "outputDir": "build", "targets": ["aot"] }
+        "build": { "args": [], "outputDir": "build", "targets": ["wasm"], "wasm": {"args": []} }
     });
     if dir.join(FILE).exists() {
         return Err(format!("{FILE} already exists"));

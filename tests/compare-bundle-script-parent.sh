@@ -12,7 +12,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     "$java" -jar "$work/app.jar" fresh > "$work/expected"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" > "$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS BundleScriptParentProbe (Java $version)"

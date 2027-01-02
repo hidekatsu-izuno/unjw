@@ -37,8 +37,6 @@ echo resource >src/main/resources/example.txt
 cat >unjw.config.json <<'JSON'
 {"project":{"name":"sample","mainClass":"demo.App"},"compile": {"args": ["--release","17"]}}
 JSON
-embedded compile --release 17 -d direct src/main/java/demo/App.java
-test -s direct/demo/App.class
 embedded build --offline --target wasm --with-javadoc --with-sources
 embedded run --allow-dir "" build/sample.wasm >result
 grep -qx 42 result

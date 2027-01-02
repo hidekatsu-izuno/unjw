@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work/classes" tests/fixtures/HttpAccessProbe.java
 jar cfe "$work/app.jar" HttpAccessProbe -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 python3 - "$work" "$java" "$cli" <<'PY'
 import http.server, subprocess, sys, threading, urllib.parse
 work, java, cli = sys.argv[1:]

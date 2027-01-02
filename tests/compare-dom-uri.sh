@@ -13,7 +13,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     python3 tests/fixtures/dom_uri.py "$java" -jar "$work/app.jar" > "$work/ref"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/saved.jar"
     python3 tests/fixtures/dom_uri.py "$cli" run "$work/app.wasm" -- > "$work/out"
     mv "$work/saved.jar" "$work/app.jar"

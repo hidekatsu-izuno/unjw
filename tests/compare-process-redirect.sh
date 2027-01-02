@@ -19,7 +19,7 @@ for release in "$@"; do
             printf 'longer than expected' > "$work/$dir/output"
         done
         (cd "$work/ref" && PATH="$work/bin:$PATH" timeout 20s java -jar "$work/app.jar") > "$work/ref.log"
-        target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+        target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
         timeout 180s target/debug/unjw run "${opts[@]}" "$work/app.wasm" > "$work/out.log"
         diff -u "$work/ref.log" "$work/out.log"
         diff -ru "$work/ref" "$work/out"

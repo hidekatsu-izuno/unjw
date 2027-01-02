@@ -45,7 +45,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiSelfBeanProbe.java"
     fi
     jar cf "$work/self-bean.war" -C "$work/app" .
-    "$cli" compile "$work/self-bean.war" -o "$work/self-bean.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/self-bean.war" -o "$work/self-bean.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }
@@ -72,7 +72,7 @@ for failure in raw wildcard wrong producer; do
     fi
     grep -q "$expected" "$work/weld.log" || { cat "$work/weld.log" >&2; exit 1; }
     jar cf "$work/invalid.war" -C "$work/app" .
-    if "$cli" compile "$work/invalid.war" -o "$work/invalid.wasm" 2>"$work/compiler.log"; then
+    if "$cli" wasm "$work/invalid.war" -o "$work/invalid.wasm" 2>"$work/compiler.log"; then
         echo "unjw accepted invalid metadata $failure" >&2
         exit 1
     fi

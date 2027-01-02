@@ -30,7 +30,7 @@ javac --release 17 -cp "$tomcat:$weld" -d "$classes" tests/fixtures/ServletCdiMe
 javac --release 17 -cp "$classes:$tomcat:$weld" -d "$work/ref" "$work/Reference.java"
 java -cp "$work/ref:$classes:$tomcat:$weld" Reference >"$work/reference"
 jar cf "$work/metadata.war" -C "$work/app" .
-"$cli" compile "$work/metadata.war" -o "$work/metadata.wasm"
+"$cli" wasm "$work/metadata.war" -o "$work/metadata.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/metadata.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI bean metadata"

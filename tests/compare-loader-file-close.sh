@@ -15,7 +15,7 @@ printf XYZ >live.txt
 printf 'Class-Path: content/\n' >manifest
 jar cfem deployment/app.jar LoaderFileCloseProbe manifest -C classes .
 "$java" -jar deployment/app.jar >ref
-"$cli" compile --java-version "$version" deployment/app.jar -o app.wasm
+"$cli" wasm --java-version "$version" deployment/app.jar -o app.wasm
 mv deployment saved
 mv live.txt runtime/
 "$cli" run --allow-dir runtime::. app.wasm >out

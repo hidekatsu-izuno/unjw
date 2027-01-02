@@ -10,7 +10,7 @@ for release in "$@"; do
     args=()
     if (( release >= 22 )); then args+=(drop); fi
     "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/app.jar" "${args[@]}" > "$work/ref"
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" -- "${args[@]}" > "$work/out" || { cat "$work/out"; exit 1; }
     diff -u "$work/ref" "$work/out"
     echo "PASS StackWalker (Java $release)"

@@ -11,7 +11,7 @@ for java in "$@"; do
     release=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { print $3 }')
     "$java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS DynamicSiteProbe (Java $release)"

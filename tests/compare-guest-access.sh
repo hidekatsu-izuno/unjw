@@ -13,7 +13,7 @@ for option in --env --dir --net --allow-net --allow-network --allow-incomming; d
 done
 javac --release 17 -d "$work/classes" tests/fixtures/GuestAccessProbe.java
 jar cfe "$work/app.jar" GuestAccessProbe -C "$work/classes" .
-"$cli" compile "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm "$work/app.jar" -o "$work/app.wasm"
 mkdir "$work/data" "$work/second"
 echo hidden >"$work/secret"
 ln -s ../secret "$work/data/outside"

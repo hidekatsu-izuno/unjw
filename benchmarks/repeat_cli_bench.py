@@ -35,14 +35,15 @@ def main():
         subprocess.run(["javac", "-encoding", "UTF-8", "--release", "17", "-d", classes, BENCH_DIR / "CliBench.java"],
                        check=True)
         subprocess.run(["jar", "cfe", jar, "CliBench", "-C", classes, "."], check=True)
-        subprocess.run([UNJW, "wasm", "--java-version", "17", jar, "-o", wasm], check=True)
+        subprocess.run([UNJW, "wasm", "--java-version", "17", "--with-aot-cache",
+                        "--aot-cache-dir", cache, jar, "-o", wasm], check=True)
         run = [UNJW, "run", "--allow-dir", "", "--aot-cache-dir", cache]
         commands = {"openjdk": ["java", "-jar", jar], "unjw": run + [wasm, "--"]}
         if args.baseline_wasm:
             commands["baseline"] = run + [args.baseline_wasm, "--"]
-        for module in (wasm, args.baseline_wasm):
-            if module:
-                subprocess.run([UNJW, "aot", "--aot-cache-dir", cache, module], check=True)
+            # This baseline has no input archive. Prime the runtime cache before sampling.
+            subprocess.run(commands["baseline"] + ["--bench", args.workload, "--warmup", "1", "--iters", "1"],
+                           stdout=subprocess.DEVNULL, check=True)
         params = ["--bench", args.workload, "--warmup", "20", "--iters", str(args.iters)]
         samples = []
         order = list(commands)

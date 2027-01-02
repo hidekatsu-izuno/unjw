@@ -36,7 +36,7 @@ jar cfe "$work/app.jar" LambdaLinkageProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/reference"
 test "$(grep -cx 'created lambda' "$work/reference")" == 2
 if grep -q 'unexpected initialization' "$work/reference"; then exit 1; fi
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/removed.jar"
 "$cli" run "$work/app.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"

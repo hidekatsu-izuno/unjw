@@ -34,7 +34,7 @@ compare() {
     local name=$1 location=$2
     shift 2
     "$java" "-Dloader.config.location=$location" "$@" -Dregion=east -jar app.jar tail >ref
-    "$cli" compile --java-version "$version" "-Dloader.config.location=$location" "$@" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" "-Dloader.config.location=$location" "$@" app.jar -o app.wasm
     mv 'settings +.jar' hidden
     "$cli" run -Dregion=east app.wasm -- tail >out
     mv hidden 'settings +.jar'
@@ -53,7 +53,7 @@ diff -u ref out
 echo "PASS Boot JAR configuration environment (Java $version)"
 printf 'invalid' >invalid.jar
 bad="jar:file://$work/invalid.jar!/settings.properties"
-if "$cli" compile "-Dloader.config.location=$bad" app.jar >resolved 2>err; then
+if "$cli" wasm "-Dloader.config.location=$bad" app.jar >resolved 2>err; then
     echo 'Unexpected resolution of invalid configuration JAR' >&2
     exit 1
 fi
@@ -61,7 +61,7 @@ grep -Fq 'reading Boot configuration' err
 # An archive manifest cannot opt into reading an absolute external JAR.
 echo "Loader-Config-Location: $bad" >>manifest
 jar c0fm restricted.jar manifest -C root .
-"$cli" compile restricted.jar >restricted
+"$cli" wasm restricted.jar >restricted
 echo "PASS Boot configuration boundaries (Java $version)"
 # Resolve a main class available only in the directory selected for compilation.
 mkdir -p home/plugins
@@ -73,7 +73,7 @@ cat >unjw.config.json <<'JSON'
 JSON
 "$java" -Dloader.home=home -Dloader.config.name=selected -Dloader.main=External -Dloader.path=plugins -jar app.jar >ref
 grep -Fxq from-home ref
-"$cli" --config unjw.config.json compile -- --java-version "$version" -Dloader.config.name=selected app.jar -o external.wasm
+"$cli" --config unjw.config.json wasm -- --java-version "$version" -Dloader.config.name=selected app.jar -o external.wasm
 mv home saved
 "$cli" run external.wasm >out
 diff -u ref out

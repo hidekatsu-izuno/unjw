@@ -21,7 +21,12 @@ printf '{"wasm": {"args": ["--command"]},"run": {"args": ["--command"]}}\n' >"$w
 "$cli" --config "$work/config.json" run -- "$work/app.war" -- "${args[@]}" >"$work/direct"
 diff -u "$work/expected" "$work/direct"
 "$cli" --config "$work/config.json" wasm -- "$work/app.war" -o "$work/command.wasm"
-"$cli" wasm "$work/app.war" -o "$work/web.wasm"
+if [[ $(uname -s) == Linux ]]; then
+    "$cli" wasm --with-aot-cache --aot-cache-dir "$work/cache" "$work/app.war" -o "$work/web.wasm" >"$work/cache-log"
+    grep -Fq "AOT cache $work/cache/" "$work/cache-log"
+else
+    "$cli" wasm "$work/app.war" -o "$work/web.wasm"
+fi
 # Sending a guest argument to a web artifact exits before binding a socket.
 reject() {
     local message=$1

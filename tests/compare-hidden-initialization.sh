@@ -13,7 +13,7 @@ jar cfe "$work/app.jar" HiddenInitializationProbe -C "$work/classes" .
 [[ $(grep -c '^java.lang.NoClassDefFoundError Could not initialize class <hidden>$' "$work/reference") == 4 ]]
 [[ $(grep -cx true "$work/reference") == 7 ]]
 [[ $(tail -1 "$work/reference") == 2 ]]
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/removed.jar"
 "$cli" run "$work/app.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"

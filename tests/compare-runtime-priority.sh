@@ -95,7 +95,7 @@ for java in "$@"; do
         diff -u "$work/expected" "$work/actual"
         echo "PASS PriorityProbe ($layout Java $version)"
         if [[ $layout == lib.war || $layout == external.jar ]]; then
-            "$cli" compile --java-version "$version" --split-jar provider.jar "$work/$layout" -o "$work/split.wasm"
+            "$cli" wasm --java-version "$version" --split-jar provider.jar "$work/$layout" -o "$work/split.wasm"
             test -s "$work/split.libs/provider.wasm"
             "$cli" run --aot-cache-dir "$work/cache" "$work/split.wasm" >"$work/actual"
             diff -u "$work/expected" "$work/actual"

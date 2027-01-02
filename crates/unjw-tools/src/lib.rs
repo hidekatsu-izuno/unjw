@@ -164,7 +164,7 @@ pub fn link<T: 'static>(
                 })
                 .collect::<Result<std::result::Result<Vec<_>, _>>>()?;
             let result = match arguments {
-                Ok(arguments) => run(runtime(caller.data_mut()), release, &arguments, false),
+                Ok(arguments) => run(runtime(caller.data_mut()), release, &arguments, false, None),
                 Err(_) => Err(Failure::usage("invalid Unicode in compiler arguments")),
             };
             match result {
@@ -1047,8 +1047,15 @@ impl<'a> Arguments<'a> {
 // Only the CLI's built-in tools use the host working directory. Never pass
 // these handles to guest code, including build-time annotation processors.
 #[cfg(feature = "cli")]
-pub fn compile_sources(runtime: &Runtime, args: &[String], processed: bool) -> anyhow::Result<()> {
-    run(runtime, JavaVersion::Java25, args, processed).map_err(|e| anyhow::anyhow!("{}", e.message))
+pub fn compile_sources(runtime: &Runtime, args: &[String], processed: bool, output: &mut ProjectOutput) -> anyhow::Result<()> {
+    run(runtime, JavaVersion::Java25, args, processed, Some(output))
+        .map_err(|e| anyhow::anyhow!("{}", e.message))
+}
+
+#[derive(Default)]
+pub struct ProjectOutput {
+    pub incremental: Option<emit::Incremental>,
+    pub classes: Vec<(usize, String, Vec<u8>)>,
 }
 
 #[cfg(feature = "cli")]
@@ -1102,6 +1109,7 @@ fn run(
     release: JavaVersion,
     args: &[String],
     processed: bool,
+    mut project: Option<&mut ProjectOutput>,
 ) -> std::result::Result<(), Failure> {
     // Parse generated units in the same Wasm instance without loading or
     // running processors inside the compiler. The ordinary WASI grants apply.
@@ -1165,6 +1173,7 @@ fn run(
         &source_modules,
         &roots,
         arguments.destination,
+        project.as_deref_mut().and_then(|p| p.incremental.as_mut()),
     )
     .map_err(|error| Failure::compilation(format!("{error:#}")))?;
     write_headers(runtime, release, &arguments, &batch)
@@ -1176,15 +1185,18 @@ fn run(
         && arguments.implicit_classes.is_none()
         && !batch.paths.is_empty();
     paths.extend(batch.paths.iter().map(String::as_str));
-    write_outputs(
-        runtime,
-        release,
-        arguments.destination,
-        &paths,
-        &batch.modules,
-        batch.classes,
-    )
-    .map_err(|error| Failure::compilation(format!("{error:#}")))?;
+    if let Some(project) = project {
+        for class in batch.classes {
+            let mut entry = format!("{}.class", class.internal_name);
+            if let Some(module) = batch.modules.get(class.source_index) {
+                entry = format!("{module}/{entry}");
+            }
+            project.classes.push((class.source_index, entry, class.bytes));
+        }
+    } else {
+        write_outputs(runtime, release, arguments.destination, &paths, &batch.modules, batch.classes)
+            .map_err(|error| Failure::compilation(format!("{error:#}")))?;
+    }
     if warn_implicit {
         eprintln!("warning: Implicitly compiled files were not subject to annotation processing.");
         eprintln!("  Use -implicit to specify a policy for implicit compilation.");
@@ -1252,6 +1264,7 @@ fn compile_task(
         locations.source_modules,
         locations.roots,
         destination,
+        None,
     )?;
     write_headers(runtime, release, &arguments, &batch)?;
     if custom_output {

@@ -36,7 +36,7 @@ stereotypes bindings members rejected
 stereotypes bindings members rejected
 EXPECTED
 jar cf "$work/manager-definitions.war" -C "$work/app" .
-"$cli" compile "$work/manager-definitions.war" -o "$work/manager-definitions.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-definitions.war" -o "$work/manager-definitions.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

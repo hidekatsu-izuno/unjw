@@ -110,7 +110,7 @@ def check(work, name, accepted, source, options):
         "JspC": ["java", "-cp", os.pathsep.join(map(str, jars)), "org.apache.jasper.JspC",
                  "-uriroot", app, "-d", work / "out", "-die1", page,
                  *(["other.jsp"] if name == "independent" else [])],
-        "unjw": [cli, "compile", "--java-version", "25", work / "app.war", "-o", work / "app.wasm"],
+        "unjw": [cli, "wasm", "--java-version", "25", work / "app.war", "-o", work / "app.wasm"],
     }
     for kind, cmd in commands.items():
         if (kind == "unjw" and "--reference-only" in sys.argv) or (kind == "JspC" and "--guest-only" in sys.argv):

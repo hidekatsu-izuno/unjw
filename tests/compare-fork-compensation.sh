@@ -15,7 +15,7 @@ for probe in "${probes[@]}"; do
     javac --release "$minimum" -Xlint:-options -d "$work/$probe" "tests/fixtures/$probe.java"
     jar cfe "$work/$probe.jar" "$probe" -C "$work/$probe" .
     "$java" -jar "$work/$probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/$probe.jar" -o "$work/$probe.wasm"
     mv "$work/$probe.jar" "$work/$probe.original.jar"
     "$cli" run "$work/$probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"

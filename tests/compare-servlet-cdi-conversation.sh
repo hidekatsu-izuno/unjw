@@ -92,7 +92,7 @@ for ns in jakarta javax; do
         java -cp "$work/ref:$classes:$cp" Reference "${requests[@]}" >"$work/reference"
     fi
     jar cf "$work/conversation.war" -C "$work/$ns" .
-    "$cli" compile "$work/conversation.war" -o "$work/conversation.wasm"
+    "$cli" wasm "$work/conversation.war" -o "$work/conversation.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$work/conversation.wasm" "${requests[@]}" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS $ns CDI conversations"
@@ -112,7 +112,7 @@ for invalid in bean dependency; do
     fi
     javac --release 17 -cp "$tomcat:$weld" -d "$classes" "$work/ServletCdiConversationProbe.java"
     jar cf "$work/bad.war" -C "$work/$invalid" .
-    if "$cli" compile "$work/bad.war" -o "$work/bad.wasm" 2>"$work/errors"; then
+    if "$cli" wasm "$work/bad.war" -o "$work/bad.wasm" 2>"$work/errors"; then
         echo "Accepted a non-serializable conversation $invalid" >&2
         exit 1
     fi

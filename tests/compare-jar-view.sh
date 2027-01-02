@@ -68,7 +68,7 @@ with zipfile.ZipFile(work / 'tail.jar', 'w') as jar:
     jar.write(work / '8' / 'Dep.class', 'Dep.class')
 PY
 if (( version > 8 )); then
-    if "$cli" compile --java-version "$version" -Djdk.util.jar.version=invalid "$work/app.jar" >"$work/log" 2>&1; then
+    if "$cli" wasm --java-version "$version" -Djdk.util.jar.version=invalid "$work/app.jar" >"$work/log" 2>&1; then
         echo "Invalid JAR version accepted" >&2
         exit 1
     fi
@@ -83,7 +83,7 @@ for mode in "$@"; do
     "$java" "${props[@]}" -jar "$work/app.jar" >"$work/ref"
     "$cli" run --java-version "$version" "${props[@]}" "$work/app.jar" >"$work/direct"
     diff -u "$work/ref" "$work/direct"
-    "$cli" compile --java-version "$version" "${props[@]}" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "${props[@]}" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/tail.jar" "$work/tail.hidden"
     mv "$work/dep.jar" "$work/dep.hidden"
     mv "$work/app.jar" "$work/app.hidden"

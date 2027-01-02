@@ -12,7 +12,7 @@ for probe in JrtResourceProbe JrtAttributesProbe; do
     jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
     "$java" -jar "$work/app.jar" > "$work/expected"
     for version in "$@"; do
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" > "$work/actual" || { cat "$work/actual"; exit 1; }
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version)"

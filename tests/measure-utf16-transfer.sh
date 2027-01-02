@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 javac --release 17 -d "$work/classes" tests/fixtures/Utf16TransferProbe.java
 jar cfe "$work/app.jar" Utf16TransferProbe -C "$work/classes" .
 java -jar "$work/app.jar" '日本語🚀' >"$work/jdk"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 measure() {
     "$1" run "$work/app.wasm" -- '日本語🚀' >"$work/output"

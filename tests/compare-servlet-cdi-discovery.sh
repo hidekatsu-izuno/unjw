@@ -66,7 +66,7 @@ for scenario in absent registered; do
         exit 1
     fi
     jar cf "$work/discovery.war" -C "$work/app" .
-    "$cli" compile "$work/discovery.war" -o "$work/discovery.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/discovery.war" -o "$work/discovery.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }
@@ -88,7 +88,7 @@ if java -cp "$classpath" Reference failing 2>"$work/weld.log"; then
     exit 1
 fi
 jar cf "$work/failing.war" -C "$work/app" .
-if "$cli" compile "$work/failing.war" -o "$work/failing.wasm" 2>"$work/compiler.log"; then
+if "$cli" wasm "$work/failing.war" -o "$work/failing.wasm" 2>"$work/compiler.log"; then
     echo "Compiler accepted a failing extension" >&2
     exit 1
 fi

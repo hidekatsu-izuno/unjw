@@ -32,14 +32,14 @@ if [[ ${1:-} == --compact-launch || ${1:-} == --string-templates ]]; then
             exit 1
         fi
         grep -q 'UnsupportedClassVersionError' "$work/error"
-        if "$cli" compile --java-version 21 "$work/app.jar" -o "$work/app.wasm" >"$work/error" 2>&1; then
+        if "$cli" wasm --java-version 21 "$work/app.jar" -o "$work/app.wasm" >"$work/error" 2>&1; then
             echo "unjw unexpectedly compiled preview bytecode" >&2
             exit 1
         fi
         grep -q '65.65535 requires a matching release with preview enabled' "$work/error"
     fi
     "$reference_java" "${flags[@]}" -jar "$work/app.jar" first "two words" >"$work/reference"
-    "$cli" compile --java-version "$version" "${flags[@]}" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "${flags[@]}" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" -- first "two words" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     "$cli" run --java-version "$version" "${flags[@]}" "$work/app.jar" -- first "two words" >"$work/direct"
@@ -55,7 +55,7 @@ if [[ ${1:-} == --uncaught-launch ]]; then
         local name="UncaughtLaunchProbe$1" mode=$2 expected=0 actual=0
         if [[ $name != "$compiled_name" ]]; then
             jar cfe "$work/app.jar" "$name" -C "$work/classes" .
-            "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+            "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
             compiled_name=$name
         fi
         "$reference_java" -jar "$work/app.jar" "$mode" >"$work/reference" 2>"$work/reference.err" || expected=$?
@@ -92,7 +92,7 @@ if [[ ${1:-} == --launch-selection || ${1:-} == --launch-signatures ]]; then
         else
             [[ $jdk_status == 0 ]]
         fi
-        "$cli" compile --java-version "$version" "$@" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$@" "$work/app.jar" -o "$work/app.wasm"
         mv "$work/app.jar" "$work/saved.jar"
         "$cli" run "$work/app.wasm" -- first "two words" >"$work/actual" 2>"$work/actual.err" || wasm_status=$?
         diff -u "$work/reference" "$work/actual"
@@ -177,7 +177,7 @@ if [[ ${1:-} == --archive-layout ]]; then
         if [[ $layout == both ]]; then paths=(WEB-INF BOOT-INF); fi
         (cd "$work" && jar cfm app.jar manifest -C classes . "${paths[@]}")
         "$reference_java" -jar "$work/app.jar" >"$work/reference"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" -- >"$work/actual"
         diff -u "$work/reference" "$work/actual"
         echo "PASS ArchiveLayoutProbe ($layout, Java $version)"
@@ -235,7 +235,7 @@ if [[ ${1:-} == --jar-class-resources ]]; then
     echo "Class-Path: $dependencies" >"$work/manifest"
     jar c0efm JarClassResourceProbe "$work/app.jar" "$work/manifest" -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" original "${flags[@]}" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mkdir "$work/removed"
     mv "$work/"*.jar "$work/removed/"
     "$cli" run "$work/app.wasm" -- virtual "${flags[@]}" >"$work/actual"
@@ -257,7 +257,7 @@ if [[ ${1:-} == --jar-runtime-fragment ]]; then
     jar cefm JarRuntimeFragmentProbe "$work/app.jar" "$work/manifest" -C "$work/classes" .
     cp "$work/app.jar" "$work/physical/sample.jar"
     "$reference_java" -jar "$work/app.jar" "$work/physical/sample.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/removed/"
     cache_args=()
     if [[ ${2:-} == --measure ]]; then
@@ -299,7 +299,7 @@ if [[ ${1:-} == --jar-relative-resources ]]; then
     echo 'Class-Path: first.jar second.jar first.jar' >"$work/manifest"
     jar cefm JarRelativeResourceProbe "$work/app.jar" "$work/manifest" -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mkdir "$work/removed"
     mv "$work/"*.jar "$work/removed/"
     "$cli" run "$work/app.wasm" -- >"$work/actual"
@@ -333,7 +333,7 @@ if [[ ${1:-} == --manifest-file-names ]]; then
     printf 'Class-Path: %s\n' "$paths" >"$work/app.mf"
     jar cefm ManifestClassPathProbe "$work/app.jar" "$work/app.mf" -C "$work/classes" ManifestClassPathProbe.class
     "$reference_java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/"*.jar "$work/dir" "$work/removed/"
     "$cli" run "$work/app.wasm" -- >"$work/actual"
     diff -u "$work/reference" "$work/actual"
@@ -354,7 +354,7 @@ if [[ ${1:-} == --manifest-queries ]]; then
     echo 'Class-Path: lib.jar?build=a+b%20c lib.jar?missing lib.jar' >"$work/app.mf"
     jar cefm ManifestClassPathProbe "$work/app.jar" "$work/app.mf" -C "$work/classes" ManifestClassPathProbe.class
     "$reference_java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/"*.jar* "$work/removed/"
     "$cli" run "$work/app.wasm" -- >"$work/actual"
     diff -u "$work/reference" "$work/actual"
@@ -374,7 +374,7 @@ if [[ ${1:-} == --manifest-fragments ]]; then
     echo 'Class-Path: lib.jar#first lib.jar files/#folder plain.jar plain.jar#last' >"$work/manifest"
     jar cefm ManifestFragmentProbe "$work/app.jar" "$work/manifest" -C "$work/classes" ManifestFragmentProbe.class
     "$reference_java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" -- >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS ManifestFragmentProbe (Java $version)"
@@ -401,7 +401,7 @@ if [[ ${1:-} == --manifest-symlinks ]]; then
     cp "$work/alias/helper.jar" "$work/alias/extra.jar"
     cp "$work/shared/helper.jar" "$work/shared/extra.jar"
     "$reference_java" -jar "$work/alias/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/alias/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/alias/app.jar" -o "$work/app.wasm"
     mv "$work/real" "$work/removed"
     "$cli" run "$work/app.wasm" -- >"$work/actual"
     diff -u "$work/reference" "$work/actual"
@@ -427,7 +427,7 @@ if [[ ${1:-} == --manifest-directory-links ]]; then
     echo 'Class-Path: loose/' >"$work/manifest"
     jar cefm ManifestDirectoryLinksProbe "$work/app.jar" "$work/manifest" -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$root" "$work/removed"
     "$cli" run "$work/app.wasm" -- embedded >"$work/actual"
     diff -u "$work/reference" "$work/actual"
@@ -462,7 +462,7 @@ PYZIP
     printf '%s\n' 'Class-Path: first%20dir/ library.jar second/ first%20dir/' >"$work/manifest"
     jar cefm ManifestDirectoryResourcesProbe "$work/app.jar" "$work/manifest" -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     # The Wasm must still serve the same resources without the class path.
     mv "$work/first dir" "$work/removed-first"
     mv "$work/second" "$work/removed-second"
@@ -962,7 +962,7 @@ PYJMX
         # Rebuild the same path with only the settings changed.
         printf 'limit=21\n' >>"$dir/classes/settings.properties"
         jar uf "$dir/app.jar" -C "$dir/classes" settings.properties
-        "$cli" compile --java-version "$version" "$dir/app.jar" -o "$dir/rebuilt.wasm"
+        "$cli" wasm --java-version "$version" "$dir/app.jar" -o "$dir/rebuilt.wasm"
         "$reference_java" -jar "$dir/app.jar" >"$dir/changed-reference"
         "$cli" run "$dir/rebuilt.wasm" >"$dir/changed-actual"
         diff -u "$dir/changed-reference" "$dir/changed-actual"
@@ -1488,7 +1488,7 @@ fi
 if [[ ${1:-} == --serialized-lambda ]]; then
     javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/SerializedLambdaProbe.java
     jar cfe "$work/app.jar" SerializedLambdaProbe -C "$work/classes" .
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$reference_java" -jar "$work/app.jar" >"$work/jdk.stream"
     "$cli" run "$work/app.wasm" -- >"$work/wasm.stream"
     "$reference_java" -jar "$work/app.jar" "$(cat "$work/jdk.stream")" >"$work/reference"
@@ -1796,7 +1796,7 @@ if [[ ${1:-} == --reflection-cache ]]; then
     done
     jar cfe "$work/app.jar" reflectlink.ReflectionCacheProbe -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/saved.jar"
     "$cli" run "$work/app.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
@@ -1829,7 +1829,7 @@ if [[ ${1:-} == --reflect-linkage || ${1:-} == --defined-reflect-linkage ]]; the
         (cd "$work/classes" && jar cfe ../app.jar reflectlink.ReflectionLinkageProbe reflectlink/Reflection*.class)
     fi
     "$reference_java" -jar "$work/app.jar" >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/saved.jar"
     "$cli" run "$work/app.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
@@ -1905,7 +1905,7 @@ if [[ ${1:-} == --platform-signatures ]]; then
     javac -d "$work/reader" tests/fixtures/ReadPlatformSignatures.java
     jar cfe "$work/app.jar" PlatformSignatureProbe -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" >"$work/reference.bytes"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" >"$work/actual.bytes"
     for side in reference actual; do
         java -cp "$work/reader" ReadPlatformSignatures "$work/$side.bytes" >"$work/$side"
@@ -1923,7 +1923,7 @@ fi
 if [[ ${1:-} == --bundle-encoding ]]; then
     javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/BundleEncodingProbe.java
     jar cfe "$work/app.jar" BundleEncodingProbe -C "$work/classes" .
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     for mode in default reader initialize load; do
         "$reference_java" -jar "$work/app.jar" "$mode" >"$work/reference"
         "$cli" run "$work/app.wasm" -- "$mode" >"$work/actual"
@@ -2170,7 +2170,7 @@ if [[ ${1:-} == --files-lines ]]; then
     for main in FilesLinesCloseProbe FilesLinesProbe FilesListProbe; do
         jar cfe "$work/app.jar" "$main" -C "$work/classes" .
         "$reference_java" -Dfile.encoding=UTF-8 -jar "$work/app.jar" "$work/tree" >"$work/reference"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run --allow-dir "$work/tree::/tree" "$work/app.wasm" -- /tree >"$work/actual"
         diff -u "$work/reference" "$work/actual"
         echo "PASS $main (Java $version)"
@@ -2185,7 +2185,7 @@ if [[ ${1:-} == --walk-file-tree ]]; then
     javac --release 8 -d "$work/classes" tests/fixtures/WalkFileTreeProbe.java
     jar cfe "$work/app.jar" WalkFileTreeProbe -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" "$work/data/root" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$work/data::/data" "$work/app.wasm" -- /data/root >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS WalkFileTreeProbe (Java $version)"
@@ -2202,7 +2202,7 @@ if [[ ${1:-} == --files-walk ]]; then
     for main in FilesWalkProbe FilesFindProbe; do
         jar cfe "$work/app.jar" "$main" -C "$work/classes" .
         "$reference_java" -jar "$work/app.jar" "$work/tree" >"$work/reference"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run --allow-dir "$work::/" "$work/app.wasm" -- /tree >"$work/actual"
         diff -u "$work/reference" "$work/actual"
         echo "PASS $main (Java $version)"
@@ -2453,7 +2453,7 @@ if [[ ${1:-} == --print-files ]]; then
     javac --release "$release" -d "$work/classes" "${sources[@]}"
     jar cfe "$work/app.jar" "$main" -C "$work/classes" .
     "$reference_java" -Dfile.encoding=UTF-8 -jar "$work/app.jar" "$work/java/out" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$work/wasm::/" "$work/app.wasm" -- /out >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     cmp "$work/java/out" "$work/wasm/out"
@@ -2614,7 +2614,7 @@ if [[ ${1:-} == --charset-provider ]]; then
     printf 'Class-Path: provider.jar\n' >"$dir/manifest"
     jar cefm CharsetProviderProbe "$dir/app.jar" "$dir/manifest" -C "$dir/classes" .
     "$reference_java" -Dfile.encoding=UTF-8 -jar "$dir/app.jar" >"$dir/reference"
-    "$cli" compile --java-version "$version" "$dir/app.jar" -o "$dir/app.wasm"
+    "$cli" wasm --java-version "$version" "$dir/app.jar" -o "$dir/app.wasm"
     mv "$dir/provider.jar" "$dir/provider.removed"
     "$cli" run "$dir/app.wasm" -- >"$dir/actual"
     diff -u "$dir/reference" "$dir/actual"
@@ -2631,7 +2631,7 @@ MODULE
         javac --release 11 -d "$dir/module" "$dir/src/"*.java
         jar --create --file "$dir/module.jar" --main-class charsetprobe.CharsetProviderProbe -C "$dir/module" .
         "$reference_java" -Dfile.encoding=UTF-8 --module-path "$dir/module.jar" -m charset.probe >"$dir/reference"
-        "$cli" compile --java-version "$version" --module-path "" "$dir/module.jar" -o "$dir/module.wasm"
+        "$cli" wasm --java-version "$version" --module-path "" "$dir/module.jar" -o "$dir/module.wasm"
         "$cli" run "$dir/module.wasm" -- >"$dir/actual"
         diff -u "$dir/reference" "$dir/actual"
         echo "PASS CharsetProviderProbe (Java $version, named module)"
@@ -2711,7 +2711,7 @@ if [[ ${1:-} == --standard-io ]]; then
     if (( version >= 25 )); then
         javac --release 25 -d "$work/classes" tests/fixtures/StandardIoProbe.java
         jar cfe "$work/app.jar" StandardIoProbe -C "$work/classes" .
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         python3 -c 'import sys; sys.stdout.buffer.write(("一" * 8191 + "\r\n\n🍃\rlast").encode())' >"$work/input"
         for mode in error latin stdin; do
             args=()
@@ -2992,7 +2992,7 @@ if [[ ${1:-} == --posix-view ]]; then
     "$reference_java" -jar "$work/app.jar" "$work/data" >"$work/reference"
     chmod 750 "$work/data/file"
     touch "$work/data/file"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$work/data::/data" --allow-dir "$work/etc::/etc" "$work/app.wasm" -- /data >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     test "$(stat -c %a "$work/data/file")" = 640
@@ -3014,7 +3014,7 @@ if [[ ${1:-} == --file-owner ]]; then
     javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/FileOwnerProbe.java
     jar cfe "$work/app.jar" FileOwnerProbe -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" "$work/data" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$work/data::/data" --allow-dir "$work/etc::/etc" "$work/app.wasm" -- /data >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     "$cli" run --allow-dir "$work/data::/data" "$work/app.wasm" -- /data numeric >"$work/actual"
@@ -3036,7 +3036,7 @@ if [[ ${1:-} == --principal-lookup ]]; then
     printf 'root:x:0:\n' >"$work/etc/group"
     javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/PrincipalLookupProbe.java
     jar cfe "$work/app.jar" PrincipalLookupProbe -C "$work/classes" .
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     args=()
     # Some JDK 8 installations report an NSS I/O error for unknown groups.
     if (( version == 8 )); then args=(group-io); fi
@@ -3087,7 +3087,7 @@ if [[ ${1:-} == --buffer-var-handle ]]; then
     javac --release 11 -d "$work/classes" tests/fixtures/ByteBufferVarHandleProbe.java
     jar cfe "$work/app.jar" ByteBufferVarHandleProbe -C "$work/classes" .
     "$reference_java" -jar "$work/app.jar" "$work/reference.bin" >"$work/reference"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$work/data::/data" "$work/app.wasm" -- /data/buffer.bin >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     cmp "$work/reference.bin" "$work/data/buffer.bin"
@@ -3169,7 +3169,7 @@ if [[ ${1:-} == --headless-awt ]]; then
         javac --release "$version" -Xlint:-options -d "$work/$probe" "tests/fixtures/$probe.java"
         jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
         "$reference_java" -Djava.awt.headless=true -jar "$work/app.jar" true >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "$cli" run "$work/app.wasm" -- true >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version)"

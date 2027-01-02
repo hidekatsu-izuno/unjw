@@ -32,7 +32,7 @@ javac --release 25 -d "$work/open" "$work/open/module-info.java"
 cp "$work/open/module-info.class" "$work/classes/open.bin"
 jar cfe "$work/app.jar" ModuleAttributeProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "" "$work/app.wasm" >"$work/actual"
 diff -u "$work/ref" "$work/actual"
 echo "PASS ModuleAttributeProbe"

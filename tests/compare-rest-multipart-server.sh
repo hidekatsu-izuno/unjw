@@ -9,7 +9,7 @@ if [[ ${1:-} == --war ]]; then
     sources=(tests/rest/Api.java tests/fixtures/{RestMultipartServerProbe,RestPartWriterResource}.java)
     javac --release 17 -cp "$api" -d "$work/app/WEB-INF/classes" "${sources[@]}"
     jar cf "$work/app.war" -C "$work/app" .
-    target/debug/unjw compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
     app=$work/app.wasm
 else
     javac --release 17 -cp "$api" -d "$work/classes" tests/fixtures/RestMultipartServerProbe.java

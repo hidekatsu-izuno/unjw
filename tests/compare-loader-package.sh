@@ -18,7 +18,7 @@ cp -r classes/payload 'classes/child dir/'
 printf 'Class-Path: content/\nSealed: true\nImplementation-Title: main\nSpecification-Version: 2.0\n\nName: payload/\nImplementation-Title: section\n' >manifest
 jar cfem deployment/app.jar LoaderPackageProbe manifest -C classes .
 "$java" -jar deployment/app.jar >ref
-"$cli" compile --java-version "$version" deployment/app.jar -o app.wasm
+"$cli" wasm --java-version "$version" deployment/app.jar -o app.wasm
 mv deployment saved
 "$cli" run --allow-dir runtime::. app.wasm >out || { cat out; exit 1; }
 diff -u ref out

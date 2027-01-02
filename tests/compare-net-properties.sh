@@ -24,7 +24,7 @@ for java in "$@"; do
     for file in "$home/$dir/"*; do
         if [[ ${file##*/} != net.properties ]]; then ln -s "$file" "$ref/$dir/"; fi
     done
-    "$cli" compile --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
     for mode in missing configured malformed; do
         case $mode in
             configured)

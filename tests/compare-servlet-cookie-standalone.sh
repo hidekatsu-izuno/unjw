@@ -10,7 +10,7 @@ javac --release 17 -cp "$tomcat" -d "$work/classes" "tests/fixtures/$probe.java"
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 java -cp "$work/app.jar:$tomcat" "$probe" >"$work/ref"
 for version in 17 25; do
-    target/debug/unjw compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" >"$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS standalone Servlet Cookie (Java $version)"

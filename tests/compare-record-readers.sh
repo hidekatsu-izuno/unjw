@@ -29,7 +29,7 @@ for shape in removed changed private original; do
     fi
     jar cf "$work/dependency.jar" -C "$work/$shape" .
     "$java" -jar "$work/app.jar" >"$work/ref"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/$shape.wasm" || { cat "$work/ref"; exit 1; }
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/$shape.wasm" || { cat "$work/ref"; exit 1; }
     mv "$work/dependency.jar" "$work/$shape.jar"
     "$cli" run "$work/$shape.wasm" >"$work/out"
     diff -u "$work/ref" "$work/out"

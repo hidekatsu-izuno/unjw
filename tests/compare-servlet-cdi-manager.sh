@@ -36,7 +36,7 @@ diff -u - "$work/reference" <<'EXPECTED'
 3//S3C3/S3C3/4/S3C3/S3C3S4C4/S3C3S4C4/4
 EXPECTED
 jar cf "$work/manager.war" -C "$work/app" .
-"$cli" compile "$work/manager.war" -o "$work/manager.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager.war" -o "$work/manager.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

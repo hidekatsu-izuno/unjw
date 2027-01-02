@@ -8,7 +8,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 11 -d "$work/classes" tests/fixtures/HttpRedirectViewsProbe.java
 jar cfe "$work/app.jar" HttpRedirectViewsProbe -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 python3 - "$work" "$java" "$cli" <<'PY'
 import http.server, subprocess, sys, threading
 work, java, cli = sys.argv[1:]

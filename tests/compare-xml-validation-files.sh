@@ -22,7 +22,7 @@ for java in "$@"; do
         printf '%s' '<s>relative</s>' >"$dir/relative.xml"
     done
     (cd "$ref" && "$java" -jar "$work/app.jar" "$ref") >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/saved.jar"
     "$cli" run --allow-dir "$run::." --allow-dir "$run::/xml" "$work/app.wasm" -- /xml >"$work/actual"
     mv "$work/saved.jar" "$work/app.jar"

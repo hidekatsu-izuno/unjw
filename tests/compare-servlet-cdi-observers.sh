@@ -48,7 +48,7 @@ if [[ $(grep -Fxc 'received' "$work/reference") != 2 ]]; then
     exit 1
 fi
 jar cf "$work/observers.war" -C "$work/app" .
-"$cli" compile "$work/observers.war" -o "$work/observers.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/observers.war" -o "$work/observers.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

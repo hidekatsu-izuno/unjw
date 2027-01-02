@@ -39,13 +39,13 @@ for label, malformed in [("field", b"Bad Header: value"), ("section", b"\nBad: v
     create(label + ".jar", [(canonical, main + b"\n" + malformed + b"\n")])
 PY
 "$java" -jar app.jar data/*.jar >expected
-"$cli" compile --java-version "$release" app.jar -o app.wasm
+"$cli" wasm --java-version "$release" app.jar -o app.wasm
 mv app.jar hidden
 "$cli" run --allow-dir "$work/data::/data" app.wasm -- /data/aliases.jar /data/cr.jar /data/repeated.jar /data/reverse.jar >actual
 diff -u expected actual
 for jar in field.jar section.jar long.jar unterminated.jar; do
     if "$java" -jar "$jar" >ref.log 2>&1; then echo "OpenJDK accepted $jar"; exit 1; fi
-    if "$cli" compile --java-version "$release" "$jar" -o invalid.wasm >actual.log 2>&1; then
+    if "$cli" wasm --java-version "$release" "$jar" -o invalid.wasm >actual.log 2>&1; then
         echo "unjw accepted $jar"; exit 1
     fi
     if [[ $jar != unterminated.jar ]]; then grep -q 'invalid JAR manifest' actual.log || { cat actual.log; exit 1; }; fi

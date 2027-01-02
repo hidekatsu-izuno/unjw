@@ -14,7 +14,7 @@ jar cfe "$work/probe.jar" SignalThreadProbe -C "$work/classes" .
 "$java" -XX:-UsePerfData -jar "$work/probe.jar" >"$work/expected"
 if (($# == 0)); then set -- "$release"; fi
 for target in "$@"; do
-    "$cli" compile --java-version "$target" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$target" "$work/probe.jar" -o "$work/probe.wasm"
     mv "$work/probe.jar" "$work/original.jar"
     "$cli" run "$work/probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"

@@ -33,7 +33,7 @@ jar cf api.jar -C replacement .
 printf 'Main-Class: binary.MemberResolutionProbe\nClass-Path: api.jar\n' >manifest
 jar cfm app.jar manifest -C classes binary/MemberResolutionProbe.class -C classes binary/Derived.class
 "$java" -jar app.jar >expected
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv api.jar replaced.jar
 "$cli" run app.wasm >actual
 diff -u expected actual

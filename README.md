@@ -23,7 +23,7 @@ Keep your existing Maven or Gradle builds and run their JAR/WAR outputs directly
   - **Automatic `javax.*` → `jakarta.*` namespace mapping** is enabled by default, allowing both legacy Java EE and modern Jakarta EE applications to run seamlessly.
   - Built-in HTTP/1.1 & HTTP/2 Servlet server with TLS, authentication realms, and optional WASI HTTP component packaging.
 - **All-in-one Java project & dependency toolchain**:
-  - Manage dependencies directly from Maven Central with `unjw init`, `install`, `add`, `remove`, `tree`, `outdated`, `update`, `compile`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), a single lockfile (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
+  - Manage dependencies directly from Maven Central with `unjw init`, `install`, `add`, `remove`, `tree`, `outdated`, `update`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), a single lockfile (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
 - **Explicit host access controls**:
   - Restrict environment variables (`--allow-env`), host directories (`--allow-dir`), incoming peers (`--allow-incoming`), network destinations (`--allow-outgoing`), and external processes (`--allow-process`) per run.
 - **Flexible deployment & interop**:
@@ -66,7 +66,7 @@ unjw run --listen 127.0.0.1:8080 app.war
 
 ```sh
 # Compile JAR to Wasm + prime the AOT cache
-unjw wasm --java-version 17 --with-aot app.jar -o app.wasm
+unjw wasm --java-version 17 --with-aot-cache app.jar -o app.wasm
 unjw run app.wasm -- arg1 arg2
 
 # Or package into a standalone native executable (no unjw or JVM needed at runtime)
@@ -104,11 +104,10 @@ unjw run build/hello.wasm
 | `unjw tree [--config FILE] [--offline] [--locked]` | Inspect the resolved Maven dependency tree |
 | `unjw outdated [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Check for newer dependency versions |
 | `unjw update [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh the lockfile |
+| `unjw jar [--with-javadoc] [--with-sources]` | Compile Java sources and package the project JAR (optionally with sources and Javadoc JARs) |
 | `unjw wasm [options] [app.jar\|app.war] [-o FILE]` | Compile a JAR or WAR to a WasmGC module (or WASI HTTP component) |
-| `unjw aot [--aot-cache-dir PATH] [app.wasm]` | Precompile a Wasm module into the local AOT cache (Linux) |
-| `unjw compile [javac options] [source.java ...]` | Compile Java sources with the built-in compiler |
-| `unjw jar [--with-javadoc] [--with-sources]` | Package the project JAR (optionally with sources and Javadoc JARs) |
-| `unjw build [--target compile\|jar\|wasm\|aot\|native]...` | Run project build stages up to the selected target(s) |
+| `unjw wasm --with-aot-cache [--aot-cache-dir PATH] [app.jar\|app.war]` | Generate Wasm and populate the Linux AOT cache for the main module and split modules |
+| `unjw build [--target jar\|wasm\|native]...` | Run project build stages up to the selected target(s) |
 | `unjw run [options] <app.jar\|app.war\|app.wasm> [-- args...]` | Run a CLI app, Servlet/REST server, or Web AWT session |
 | `unjw native [options] [app.wasm] [-o FILE]` | Link a Wasm module and stripped Rust runtime into a single native executable |
 | `unjw test [--offline] [--locked] [--launcher CLASS] [run options] [-- args...]` | Compile `src/main/java` and `src/test/java` into two JARs and run the test launcher |
@@ -257,7 +256,7 @@ unjw run --invoke demo.Math.twice twice.wasm -- 21
   },
   "compile": {"args": ["--release", "17", "-encoding", "UTF-8", "-parameters"]},
   "wasm": {"args": []},
-  "build": { "args": [], "targets": ["aot"] },
+  "build": { "args": [], "targets": ["wasm"] },
   "test": {"args": ["--allow-dir", "", "-Dstage=test"]}
 }
 ```
@@ -284,7 +283,6 @@ their existing formats.
   "compile": {"args": ["--release", "17"]},
   "jar": {"args": ["--with-sources"]},
   "wasm": {"args": ["--keep-assertions"]},
-  "aot": {"args": ["--aot-cache-dir", "./aot-cache"]},
   "native": {"args": []},
   "build": {"args": ["--locked"], "targets": ["jar"], "outputDir": "build"},
   "test": {"args": ["--locked", "-Dstage=test"]},
@@ -356,11 +354,27 @@ unjw update                                            # Update versions and the
 
 #### Build stages and tests
 
-`unjw build` executes stages in order (`compile` → `jar` → `wasm` → `aot` → `native`) up to `build.targets` (default `["aot"]`) or the `--target` flags:
+Run `unjw wasm --with-aot-cache` without an archive to build the current project and cache its Wasm. Supply `--aot-cache-dir PATH` to choose a private directory. Repeating this command reuses matching cache entries. For Linux project builds, move the former `aot` target and its options to `build.wasm.args` as shown below.
+
+```json
+{
+  "build": {
+    "wasm": { "args": ["--with-aot-cache"] }
+  }
+}
+```
+
+`unjw build` adds these options to `wasm.args` whenever it generates Wasm, including with `--offline` or `--target native`. Single-valued options in `build.wasm.args` override shared Wasm defaults. The command line takes precedence for `--aot-cache-dir`. Direct `unjw wasm` and `unjw test` invocations keep their own settings.
+
+Use `unjw jar` in place of `unjw compile` or `unjw build --target compile`. Keep Java compiler options in `compile.args`. Use `unjw wasm app.jar` for archive conversion.
+
+The compiler sends class bytes directly to the JAR writer. The previous JAR and a source index under `.unjw-compile` let the next build reuse unchanged classes. When only method or constructor bodies change, the compiler parses the sources together and skips code generation for unchanged files. Changes to declarations, constants, the source list, compiler settings or dependencies trigger a full compilation. Resources are packaged afresh. Builds with annotation processors use temporary directories for processor outputs and run all rounds again.
+
+`unjw build` executes stages in order (`jar` → `wasm` → `native`) up to `build.targets` (default `["wasm"]`) or the `--target` flags:
 
 ```sh
 unjw build --target jar
-unjw build --target aot --target native --locked --offline
+unjw build --target native --with-aot-cache --locked --offline
 unjw jar --with-sources --with-javadoc
 unjw test
 unjw test -- -- --select-class=example.CalcTest
@@ -555,7 +569,7 @@ The equivalent `unjw.config.json` is
 
 **Linux AOT cache trust.** Cached `.cwasm` files contain native code. Use a dedicated directory accessible only to the current OS account, outside guest mounts. Trust every process running under that account and anyone who can populate or restore the directory. Ownership and permission checks cannot verify who generated the code. Use `--no-aot-cache` if you cannot trust those writers.
 
-unjw publishes each entry once and reuses the first file when writers race. Never edit a published file in place, including while a process may have it mapped. To rebuild a damaged entry, remove it after stopping its users and run `unjw aot` again. A rejected entry is left untouched. Normal runs can compile in memory, while explicit cache preparation reports a failure if it cannot persist a usable entry.
+unjw publishes each entry once and reuses the first file when writers race. Never edit a published file in place, including while a process may have it mapped. To rebuild a damaged entry, remove it after stopping its users and rerun `unjw wasm --with-aot-cache` with the original project or archive and cache directory. A rejected entry is left untouched. Normal runs can compile in memory, while explicit cache preparation reports a failure if it cannot persist a usable entry.
 
 Save reusable CLI defaults in `unjw.config.json` (see [docs/unjw.config.json](docs/unjw.config.json)) and load them with a leading `--`:
 
@@ -629,7 +643,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--entry 'Class.method(I)I'` | `wasm` | Export a public static Java method by JVM descriptor |
 | `--keep-locale TAG` | `wasm`, `build` | Keep matching bundles and Java locale data (repeatable, default all) |
 | `--keep-class PATTERN` | `wasm` | Retain classes matched by binary name pattern (`*`, `**`) |
-| `--with-aot`, `--aot-cache-dir PATH` | `wasm` | Precompile into the private Linux AOT cache |
+| `--with-aot-cache`, `--aot-cache-dir PATH` | `wasm` | Precompile into the private Linux AOT cache |
 | `--split-jar [NAME=]PATTERN`, `--split-report FILE` | `wasm` | Split selected JAR dependencies into separate Wasm modules |
 | `--lifetime-report FILE` | `wasm` | Write compiler allocation decisions as JSON |
 

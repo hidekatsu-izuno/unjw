@@ -27,7 +27,7 @@ for n in 0 1 2 3 4 1000; do
     result=$("${UNJW_REFERENCE_JAVA:-java}" -jar "$dir/pairs.jar" "$n")
     printf '%s %s\n' "$n" "$result"
 done >"$dir/expected"
-"$cli" compile --java-version 25 --entry 'Pairs.run(I)I' "$dir/pairs.jar" -o "$dir/app.wasm"
+"$cli" wasm --java-version 25 --entry 'Pairs.run(I)I' "$dir/pairs.jar" -o "$dir/app.wasm"
 flags=(--all-features --disable-custom-descriptors)
 wasm-dis "${flags[@]}" "$dir/app.wasm" -o "$dir/app.wat"
 python3 - "$dir" <<'PY'

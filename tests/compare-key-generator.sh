@@ -12,7 +12,7 @@ for java in "$@"; do
     release=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     "$java" -jar "$work/probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $release)"
@@ -20,7 +20,7 @@ for java in "$@"; do
         javac --release 21 -d "$work/kem" tests/fixtures/KemValueProbe.java
         jar cfe "$work/key.jar" KemValueProbe -C "$work/kem" .
         "$java" -jar "$work/key.jar" >"$work/expected"
-        "$cli" compile --java-version "$release" "$work/key.jar" -o "$work/key.wasm"
+        "$cli" wasm --java-version "$release" "$work/key.jar" -o "$work/key.wasm"
         "$cli" run "$work/key.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS KemValueProbe (Java $release)"

@@ -14,7 +14,7 @@ if (( version >= 11 )); then
     javac --release 11 -Xlint:-options -cp "$work/classes" -d "$work/classes" tests/fixtures/HttpRedirectHeadersProbe.java
 fi
 jar cfe "$work/app.jar" "$main" -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
     -addext subjectAltName=IP:127.0.0.1 -keyout "$work/key.pem" -out "$work/cert.pem" \
     2>"$work/openssl.log" || { cat "$work/openssl.log" >&2; exit 1; }

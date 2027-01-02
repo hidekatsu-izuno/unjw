@@ -19,7 +19,7 @@ jar cfe "$work/app.jar" First -C "$work" First.class
 i=0
 for compiler in "$@"; do
     file="$work/$i.wasm"
-    "$compiler" compile --java-version 25 "$work/app.jar" -o "$file"
+    "$compiler" wasm --java-version 25 "$work/app.jar" -o "$file"
     "$runtime" run "$file" >"$work/actual"
     diff -u "$work/reference" "$work/actual"
     i=$((i+1))

@@ -15,7 +15,7 @@ for probe in "${probes[@]}"; do
     jar cfe "$work/app.jar" "$probe" -C "$classes" .
     "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/app.jar" >"$work/ref"
     for version in "$@"; do
-        "${UNJW_CLI:-target/debug/unjw}" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        "${UNJW_CLI:-target/debug/unjw}" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
         "${UNJW_CLI:-target/debug/unjw}" run "$work/app.wasm" >"$work/out"
         diff -u "$work/ref" "$work/out"
         echo "PASS $probe (Java $version)"

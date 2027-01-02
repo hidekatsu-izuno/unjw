@@ -54,7 +54,7 @@ if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 | awk '/java.specification.version =/ {print $3}')
     "$java" -Xshare:off "-Dbase=$work/data" -jar "$work/app.jar" >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/removed"
     "$cli" run --allow-dir "$work/data::/data" -Dbase=/data "$work/app.wasm" >"$work/actual" || {
         diff -u "$work/expected" "$work/actual" || true

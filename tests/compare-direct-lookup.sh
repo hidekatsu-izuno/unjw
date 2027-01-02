@@ -39,7 +39,7 @@ for variant in direct control; do
         jar cfe "$dir/app.jar" "$probe" -C "$dir/classes" .
     fi
     "$java" -jar "$dir/app.jar" > "$dir/reference"
-    "$cli" compile --java-version "$release" "$dir/app.jar" -o "$dir/app.wasm"
+    "$cli" wasm --java-version "$release" "$dir/app.jar" -o "$dir/app.wasm"
     if [[ $probe == ConstructorHandleProbe || $probe == MemberLookupWrapperProbe ]]; then
         # An unscoped search pulls in tens of MiB. Fail before asking the
         # runtime to compile that much unrelated code.

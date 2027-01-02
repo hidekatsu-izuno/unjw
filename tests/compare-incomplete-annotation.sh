@@ -21,7 +21,7 @@ jar cfe "$work/app.jar" IncompleteAnnotationProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
 if (( $# == 0 )); then set -- 25; fi
 for version in "$@"; do
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" >"$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS incomplete annotation (Java $version)"

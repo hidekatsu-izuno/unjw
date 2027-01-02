@@ -16,7 +16,7 @@ for probe in ArbitraryJumpProbe XoshiroProbe; do
             continue
         fi
         "$java" -jar "$work/$probe.jar" >"$work/expected"
-        "$cli" compile --java-version "$release" "$work/$probe.jar" -o "$work/probe.wasm"
+        "$cli" wasm --java-version "$release" "$work/$probe.jar" -o "$work/probe.wasm"
         "$cli" run "$work/probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $release)"

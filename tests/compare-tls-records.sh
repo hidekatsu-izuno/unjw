@@ -60,7 +60,7 @@ for java in "$@"; do
     release=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { print $3 }')
     release=${release#1.}
-    "$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     if [[ $probe == SslSocketNegotiationProbe || $probe == SslSocketAvailableProbe ]]; then
         python3 tests/tls-socket-negotiation.py "$java" "$cli" "$work" "${socket_options[@]}"
         continue

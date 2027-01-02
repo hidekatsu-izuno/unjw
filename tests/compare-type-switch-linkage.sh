@@ -36,7 +36,7 @@ for scenario in missing inaccessible dependency original; do
             grep -qx 'null array' "$work/ref"
             ;;
     esac
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" >"$work/out"
     diff -u "$work/unused" "$work/out"
     "$cli" run "$work/app.wasm" -- exercise >"$work/out"

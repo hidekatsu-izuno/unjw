@@ -48,7 +48,7 @@ compare() {
     "$java" -Djava.awt.headless=true -Djavax.accessibility.assistive_technologies= -jar "$archive" >"$work/ref"
     local options=()
     if [[ $archive == *.war ]]; then options=(--command); fi
-    "$cli" compile --java-version "$version" "${options[@]}" "$archive" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "${options[@]}" "$archive" -o "$work/app.wasm"
     mv "$archive" "$archive.saved"
     "$cli" run "$work/app.wasm" -- virtual >"$work/out"
     diff -u "$work/ref" "$work/out"

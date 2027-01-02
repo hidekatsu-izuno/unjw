@@ -23,7 +23,7 @@ for java in "$@"; do
     fi
     # Discovery order is unspecified. Compare every entry.
     sort "$work/reference" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" | sort >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $release)"

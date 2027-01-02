@@ -18,7 +18,7 @@ compare() {
     if [[ ${4:-} == --enable-preview ]]; then flags+=(--enable-preview); fi
     local expected=0 actual=0
     "$java" "${flags[@]}" -jar "$app" "$version" versions.Future >"$work/ref" 2>"$work/ref.err" || expected=$?
-    "$cli" compile --java-version "$version" "${flags[@]}" "$app" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "${flags[@]}" "$app" -o "$work/app.wasm"
     mv "$app" "$work/saved.jar"
     "$cli" run "$work/app.wasm" -- "$version" versions.Future >"$work/out" 2>"$work/out.err" || actual=$?
     if [[ $main == Signature ]]; then

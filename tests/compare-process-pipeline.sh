@@ -14,7 +14,7 @@ jar cfe "$work/app.jar" ProcessPipelineProbe -C "$work" ProcessPipelineProbe.cla
 (cd "$work/ref" && PATH="$work/bin:$PATH" timeout 30s java -jar "$work/app.jar") > "$work/expected"
 if (( $# == 0 )); then set -- 25 11; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     timeout 180s target/debug/unjw run --allow-dir "$work/out::." --allow-process "cat=$(type -P cat)" \
         --allow-process "tr=$(type -P tr)" --allow-process "emit=$work/bin/emit" "$work/app.wasm" > "$work/actual" || { cat "$work/actual"; exit 1; }
     diff -u "$work/expected" "$work/actual"

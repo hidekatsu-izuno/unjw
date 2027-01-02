@@ -49,7 +49,7 @@ if [[ $(grep -Fxc 'parent=0 child=7 sibling=0 destroyed=15 observed=11' "$work/r
     exit 1
 fi
 jar cf "$work/inherited.war" -C "$work/app" .
-"$cli" compile "$work/inherited.war" -o "$work/inherited.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/inherited.war" -o "$work/inherited.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

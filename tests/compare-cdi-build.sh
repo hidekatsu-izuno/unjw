@@ -45,7 +45,7 @@ for probe in "$@"; do
         esac
         jar cfe "$dir/app.jar" "$probe" -C "$dir/classes" .
         "$java" -cp "$dir/app.jar:$api:$model" "$probe" >"$dir/reference"
-        "$cli" compile --java-version "$version" "$dir/app.jar" -o "$dir/app.wasm"
+        "$cli" wasm --java-version "$version" "$dir/app.jar" -o "$dir/app.wasm"
         mv "$dir/app.jar" "$dir/original.jar"
         "$cli" run "$dir/app.wasm" >"$dir/actual"
         diff -u "$dir/reference" "$dir/actual"

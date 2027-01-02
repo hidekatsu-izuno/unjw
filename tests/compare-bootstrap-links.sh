@@ -12,7 +12,7 @@ java tests/fixtures/WriteBootstrapLinks.java "$work/classes"
 javac --release 8 -Xlint:-options -cp "$work/classes" -d "$work/classes" tests/fixtures/BootstrapLinksProbe.java
 jar cfe "$work/app.jar" BootstrapLinksProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm" || { cat "$work/ref"; exit 1; }
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm" || { cat "$work/ref"; exit 1; }
 mv "$work/app.jar" "$work/saved.jar"
 "$cli" run "$work/app.wasm" >"$work/out"
 diff -u "$work/ref" "$work/out"

@@ -12,7 +12,7 @@ services="$work/app/WEB-INF/classes/META-INF/services"
 mkdir -p "$services"
 echo 'WebSocketRegistrationProbe$Initializer' >"$services/jakarta.servlet.ServletContainerInitializer"
 jar cf "$work/app.war" -C "$work/app" .
-"$cli" compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" /status /status >"$work/status"
 diff -u <(printf 'true/5/12345\ntrue/5/12345\n') "$work/status"
 echo 'PASS ServerContainer registration, duplicate submission and deployment errors'

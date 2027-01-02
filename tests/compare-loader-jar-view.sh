@@ -10,7 +10,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/LoaderJarViewProbe.java
 jar cfe "$work/app.jar" LoaderJarViewProbe -C "$work/classes" .
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 mkdir "$work/plugins"
 for v in 8 11 17 21 25; do
     echo "package payload; public class Choice { static { System.out.println(\"class $v\"); } }" >"$work/Choice.java"

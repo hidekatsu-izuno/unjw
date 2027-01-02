@@ -16,7 +16,7 @@ echo 'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAkQBADs=' | base64 -d >"$icons/ico
 echo text >"$icons/text.txt"
 jar cfe "$work/app.jar" icons.BeanImageProbe -C "$work/classes" .
 "$reference_java" -Djava.awt.headless=true -jar "$work/app.jar" >"$work/expected"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/hidden.jar"
 "$cli" run "$work/app.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"

@@ -306,17 +306,23 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Tunnel<S> {
     }
 }
 
+const SUITES: &[(u16,&str)] = &[
+    (0x1301,"TLS_AES_128_GCM_SHA256"),
+    (0x1302,"TLS_AES_256_GCM_SHA384"),
+    (0x1303,"TLS_CHACHA20_POLY1305_SHA256"),
+    (0xc02f,"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"),
+    (0xc030,"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"),
+    (0xc02b,"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"),
+    (0xc02c,"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384"),
+    (0xcca8,"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"),
+    (0xcca9,"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256"),
+];
+
 pub fn suite_name(id: u16) -> io::Result<&'static str> {
-    Ok(match id {
-        0x1301 => "TLS_AES_128_GCM_SHA256",
-        0x1302 => "TLS_AES_256_GCM_SHA384",
-        0x1303 => "TLS_CHACHA20_POLY1305_SHA256",
-        0xc02f => "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
-        0xc030 => "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
-        0xc02b => "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
-        0xc02c => "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
-        0xcca8 => "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
-        0xcca9 => "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
-        _ => return Err(io::ErrorKind::Unsupported.into()),
-    })
+    SUITES.iter().find(|(code,_)|*code==id).map(|(_,n)|*n).ok_or(io::ErrorKind::Unsupported.into())
+}
+
+#[cfg(target_os = "macos")]
+pub fn suite_id(name: &str) -> Option<u16> {
+    SUITES.iter().find(|(_,n)|*n==name).map(|(code,_)|*code)
 }

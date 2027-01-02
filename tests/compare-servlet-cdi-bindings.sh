@@ -39,7 +39,7 @@ base:7:1-a/override:11:2-b/default:7:1-c
 base:7:1-a/override:11:2-b/default:7:1-c
 EXPECTED
 jar cf "$work/bindings.war" -C "$work/app" .
-"$cli" compile "$work/bindings.war" -o "$work/bindings.wasm"
+"$cli" wasm "$work/bindings.war" -o "$work/bindings.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/bindings.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI interceptor binding lookup"

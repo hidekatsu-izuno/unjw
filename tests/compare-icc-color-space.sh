@@ -12,7 +12,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     "$java" -Djava.awt.headless=true -jar "$work/$probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
     "$cli" run --allow-dir "" "$work/$probe.wasm" >"$work/actual"
     # Compare unsigned 16-bit ICC samples. Equal-space conversions must be
     # exact. Matrix and transfer curve evaluation can differ from LittleCMS.

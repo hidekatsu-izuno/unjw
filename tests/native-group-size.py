@@ -170,6 +170,11 @@ if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "li
     if case == "groups":
         for name, bit in zip(names, original[flags:]):
             print(f"GROUP {name} {'retained' if bit else 'removed'}", file=sys.stderr)
+    elif case == "xml":
+        if not any("unjw_xml_crypto" in symbol for symbol in baseline):
+            sys.exit("XML control missing signature implementation")
+        if any("unjw_xml_crypto" in symbol for symbol in selected):
+            sys.exit("unexpected signature implementation in DOM-only executable")
     elif case == "hello":
         # Array comparison must not pull in the unrelated byte loop kernels.
         for operation in ("filter_bytes", "fill_strided", "append_utf8", "encode_utf8"):

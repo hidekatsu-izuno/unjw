@@ -14,7 +14,7 @@ for probe in BeanContextProbe BeanContextResourceProbe BeanContextTransferProbe 
     jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
     "$java" -Djava.awt.headless=true -jar "$work/app.jar" >"$work/expected"
     for version in "$@"; do
-        "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/$probe.wasm"
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/$probe.wasm"
         "$cli" run "$work/$probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version)"

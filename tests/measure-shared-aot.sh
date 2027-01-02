@@ -15,7 +15,7 @@ jar cfe "$work/app.jar" SharedRuntimeSizeProbe -C "$work/classes" .
 java -jar "$work/app.jar" > "$work/reference"
 cargo test --offline --locked --lib measure_aot::emit_variants -- --ignored --nocapture
 cli=target/debug/unjw
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/normal.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/normal.wasm"
 cmp "$work/normal.wasm" "$work/all.wasm"
 caches=()
 for variant in base join step switch all; do

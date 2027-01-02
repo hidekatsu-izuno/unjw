@@ -66,7 +66,7 @@ JAVA
 javac --release 8 -d "$work/classes" "$work/SharedLookup.java"
 jar cfe "$work/app.jar" SharedLookup -C "$work/classes" .
 cli=target/debug/unjw
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 for first in declared public; do
     args=()
     if [[ $first == public ]]; then args=(public); fi

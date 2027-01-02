@@ -30,7 +30,7 @@ javac --release 17 -cp "$tomcat:$weld" -d "$classes" tests/fixtures/ServletCdiPo
 javac --release 17 -cp "$classes:$tomcat:$weld" -d "$work/ref" "$work/Reference.java"
 java -cp "$work/ref:$classes:$tomcat:$weld" Reference >"$work/reference"
 jar cf "$work/points.war" -C "$work/app" .
-"$cli" compile "$work/points.war" -o "$work/points.wasm"
+"$cli" wasm "$work/points.war" -o "$work/points.wasm"
 UNJW_STARTUP_TIMEOUT=${UNJW_STARTUP_TIMEOUT:-300} UNJW_REQUEST_TIMEOUT=${UNJW_REQUEST_TIMEOUT:-300} \
 python3 tests/fixtures/serve_injection.py "$cli" "$work/points.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"

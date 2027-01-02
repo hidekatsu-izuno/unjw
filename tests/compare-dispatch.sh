@@ -25,7 +25,7 @@ for n in "${inputs[@]}"; do
     "$reference" -jar "$dir/plain.jar" "$n"
 done >"$dir/ref"
 for archive in plain.jar app.war boot.jar; do
-    "$cli" compile --java-version "$version" --entry 'DispatchProbe.run(I)I' "$dir/$archive" -o "$dir/$archive.wasm"
+    "$cli" wasm --java-version "$version" --entry 'DispatchProbe.run(I)I' "$dir/$archive" -o "$dir/$archive.wasm"
     for n in "${inputs[@]}"; do
         "$cli" run --invoke DispatchProbe.run "$dir/$archive.wasm" -- "$n"
     done >"$dir/result"
@@ -36,7 +36,7 @@ done
 # Exercise IEEE signed zeros, saturating conversion and integer division traps.
 javac -Xlint:-options --release 8 -d "$dir/numeric" tests/fixtures/dispatch/NumericDispatchProbe.java
 jar cfe "$dir/numeric.jar" NumericDispatchProbe -C "$dir/numeric" .
-"$cli" compile --java-version "$version" --entry 'NumericDispatchProbe.run(I)I' "$dir/numeric.jar" -o "$dir/numeric.wasm"
+"$cli" wasm --java-version "$version" --entry 'NumericDispatchProbe.run(I)I' "$dir/numeric.jar" -o "$dir/numeric.wasm"
 for n in "${inputs[@]}"; do
     "$reference" -jar "$dir/numeric.jar" "$n"
 done >"$dir/ref"

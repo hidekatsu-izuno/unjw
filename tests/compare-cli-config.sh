@@ -32,11 +32,19 @@ public class Probe {
 JAVA
 javac --release 8 -d . Probe.java
 jar cfe probe.jar Probe Probe.class
+"$cli" --help >usage
+grep -q -- '--with-aot-cache' usage
+if grep -Eq 'unjw aot |--with-aot([ ]|$)' usage; then exit 1; fi
+if "$cli" aot --help >stdout 2>stderr; then exit 1; fi
+grep -Fq 'unjw wasm --with-aot-cache' stderr
+if "$cli" wasm --with-aot probe.jar >stdout 2>stderr; then exit 1; fi
+if "$cli" wasm --aot-cache-dir cache probe.jar >stdout 2>stderr; then exit 1; fi
+grep -q -- '--aot-cache-dir requires --with-aot-cache' stderr
 if [[ $(uname -s) == Linux ]]; then
     mkdir -m 700 cache
-    "$cli" wasm --with-aot --aot-cache-dir "$work/cache" probe.jar -o cached.wasm > created
+    "$cli" wasm --with-aot-cache --aot-cache-dir "$work/cache" probe.jar -o cached.wasm > created
     grep -q 'AOT created' created
-    "$cli" aot --aot-cache-dir "$work/cache" cached.wasm > reused
+    "$cli" wasm --with-aot-cache --aot-cache-dir "$work/cache" probe.jar -o cached.wasm > reused
     grep -q 'AOT reused' reused
 fi
 "$cli" run -- --config unjw.config.json --listen 127.0.0.1:9090 --help > web-help.txt

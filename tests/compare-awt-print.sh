@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 for probe in AwtPrintProbe AwtRasterProbe; do
     javac --release 8 -Xlint:-options -d "$work/classes" "tests/fixtures/$probe.java"
     jar cfe "$work/$probe.jar" "$probe" -C "$work/classes" "$probe.class"
-    "$cli" compile --java-version "${UNJW_JAVA_VERSION:-25}" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version "${UNJW_JAVA_VERSION:-25}" "$work/$probe.jar" -o "$work/$probe.wasm"
 done
 java -Djava.awt.headless=true -jar "$work/AwtPrintProbe.jar" >"$work/expected"
 "$cli" run "$work/AwtPrintProbe.wasm" >"$work/actual"

@@ -105,7 +105,7 @@ MANIFEST
     "$reference_java" -jar "$archive" >"$work/reference"
     local options=()
     if [[ $ext == war ]]; then options=(--command); fi
-    "$cli" compile --java-version "$version" "${options[@]}" "$archive" -o "$archive.wasm"
+    "$cli" wasm --java-version "$version" "${options[@]}" "$archive" -o "$archive.wasm"
     # Only the Wasm artifact is available at its original path during execution.
     mkdir "$work/hidden"
     mv "$work/invalid.jar" "$work/external.jar" "$work/parent dir" "$archive" "$work/hidden/"
@@ -125,7 +125,7 @@ if [[ ${2:-} == --manifest-only ]]; then exit 0; fi
 # A WAR deployed without the Boot launcher only uses WEB-INF/lib/*.jar.
 (cd "$work/war" && jar c0f "$work/plain.war" BOOT-INF/classes WEB-INF/classes WEB-INF/lib/A.jar \
     WEB-INF/lib/sub/B.zip WEB-INF/lib-provided/C)
-"$cli" compile --java-version "$version" --entry 'Choice.marker()I' "$work/plain.war" -o "$work/entry.wasm"
+"$cli" wasm --java-version "$version" --entry 'Choice.marker()I' "$work/plain.war" -o "$work/entry.wasm"
 "$cli" run --invoke Choice.marker "$work/entry.wasm" -- >"$work/actual"
 diff -u <(echo 65) "$work/actual"
 echo "PASS ordinary WAR library selection (Java $version)"
@@ -153,7 +153,7 @@ compare_boot_path() {
     "$reference_java" -jar "$archive" "$path" >"$work/reference"
     local options=()
     if [[ $ext == war ]]; then options=(--command); fi
-    "$cli" compile --java-version "$version" "${options[@]}" "$archive" -o "$archive.wasm"
+    "$cli" wasm --java-version "$version" "${options[@]}" "$archive" -o "$archive.wasm"
     mv "$archive" "$archive.hidden"
     "$cli" run "$archive.wasm" -- "$path" >"$work/actual"
     diff -u "$work/reference" "$work/actual"

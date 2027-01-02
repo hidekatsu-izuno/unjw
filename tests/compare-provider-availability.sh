@@ -12,7 +12,7 @@ if (($# == 0)); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     providers=(SUN SunJSSE SunEC SunJCE SunRsaSign)
     if [[ $version == 8 ]]; then
         providers=(sun.security.provider.Sun com.sun.net.ssl.internal.ssl.Provider sun.security.ec.SunEC com.sun.crypto.provider.SunJCE sun.security.rsa.SunRsaSign)

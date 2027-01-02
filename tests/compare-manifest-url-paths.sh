@@ -32,7 +32,7 @@ paths+=" file://localhost$root/link/../redirect.jar"
 printf 'Class-Path: %s\n' "$paths" > "$work/app.mf"
 jar cfem "$root/app.jar" ManifestClassPathProbe "$work/app.mf" -C "$work/classes" .
 "$java" -jar "$root/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$root/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$root/app.jar" -o "$work/app.wasm"
 mv "$root" "$work/relocated"
 "$cli" run "$work/app.wasm" >"$work/out"
 diff -u "$work/ref" "$work/out"

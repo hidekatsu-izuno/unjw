@@ -83,7 +83,7 @@ for archive in boot.jar plain.jar web.war bootweb.war; do
         echo "$kind reference marker order was $markers, expected $order" >&2
         exit 1
     fi
-    "$cli" compile "${options[@]}" --java-version "$version" "$archive" -o "$kind.wasm"
+    "$cli" wasm "${options[@]}" --java-version "$version" "$archive" -o "$kind.wasm"
     mv "$archive" "$kind.hidden"
     mv root hidden
     mkdir "$kind-run"

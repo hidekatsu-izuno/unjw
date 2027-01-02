@@ -17,7 +17,7 @@ mv second/RuntimeOnly.class classes/alternate.bin
 compare() {
     local archive=$1
     "$java" -jar "$archive" >expected
-    "$cli" compile --java-version "$version" "$archive" -o app.wasm
+    "$cli" wasm --java-version "$version" "$archive" -o app.wasm
     mv "$archive" original.saved
     "$cli" run app.wasm >actual
     diff -u expected actual

@@ -11,7 +11,7 @@ jar cfe "$work/$probe.jar" "$probe" -C "$work/classes" .
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
     reference=("$java" -Djava.awt.headless=true -jar "$work/$probe.jar")
     guest=("$cli" run --allow-dir "$work::/data" "$work/$probe.wasm" --)
     "${reference[@]}" write "$work/jdk.bin"

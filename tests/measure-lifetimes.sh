@@ -14,7 +14,7 @@ javac -Xlint:-options --release 8 -d "$work/classes" tests/fixtures/AllocationLi
 jar cfe "$work/app.jar" AllocationLifetimeMeasure -C "$work/classes" .
 compilers=("$@")
 for i in "${!compilers[@]}"; do
-    "${compilers[i]}" compile --java-version "$version" "$work/app.jar" -o "$work/$i.wasm"
+    "${compilers[i]}" wasm --java-version "$version" "$work/app.jar" -o "$work/$i.wasm"
 done
 # Keep the default output usable on systems without GNU time.
 measure_rss=${UNJW_MEASURE_RSS:-0}

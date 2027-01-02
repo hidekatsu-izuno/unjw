@@ -13,7 +13,7 @@ for java in "$@"; do
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     root=$(mktemp -d "$work/root-XXXXXX")
     "$java" -Djava.util.prefs.userRoot="$root" -jar "$work/probe.jar" >"$work/expected"
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $release)"

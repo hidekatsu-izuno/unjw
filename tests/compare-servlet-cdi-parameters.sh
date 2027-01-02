@@ -37,7 +37,7 @@ if [[ $(grep -Fxc 'ctor=AB init=BA single=D unnamed=DB' "$work/reference") != 2 
     exit 1
 fi
 jar cf "$work/parameters.war" -C "$work/app" .
-"$cli" compile "$work/parameters.war" -o "$work/parameters.wasm"
+"$cli" wasm "$work/parameters.war" -o "$work/parameters.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/parameters.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI parameter enhancement"

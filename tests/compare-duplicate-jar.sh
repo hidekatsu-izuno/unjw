@@ -25,7 +25,7 @@ PY
 echo 'Class-Path: data/a.jar data/b.jar' > manifest
 jar cfme app.jar manifest DuplicateJarProbe -C classes .
 "$java" -jar app.jar data/a.jar > expected
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 mv data originals
 "$cli" run --allow-dir "$work/originals::/data" app.wasm -- /data/a.jar > actual
 diff -u expected actual

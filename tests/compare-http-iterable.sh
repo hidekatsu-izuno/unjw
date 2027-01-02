@@ -12,7 +12,7 @@ jar cfe "$work/app.jar" HttpIterablePublisherProbe -C "$work/classes" .
 server=(python3 tests/fixtures/http_iterable.py)
 if [[ ${1:-} == --direct ]]; then server=(); fi
 "${server[@]}" "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 "${server[@]}" "$cli" run "$work/app.wasm" -- >"$work/out"
 diff -u "$work/ref" "$work/out"

@@ -197,7 +197,7 @@ The binding tests verify the corresponding XML, attachments and Java values.
 By default, isolated tests start the Java launcher from `java.home`.
 For a Wasm test runner, compile each child as an executable JAR with the
 entry point below and its test dependencies. Convert it with
-`tools/low-load target/debug/unjw wasm --java-version 25 --with-aot`
+`tools/low-load target/debug/unjw wasm --java-version 25 --with-aot-cache`
 and specify the same private cache directory for compilation and execution.
 
 | Test | Child main class |

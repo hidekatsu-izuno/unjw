@@ -148,7 +148,7 @@ JAVA
 javac --release 17 -cp "$work/classes" -d "$work/classes" "$work/MetadataPages.java"
 jar cfe "$work/app.jar" MetadataPages -C "$work/classes" .
 java -jar "$work/app.jar" > "$work/expected"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 if [[ ${UNJW_REPORT_SIZE:-0} == 1 ]]; then echo "MetadataPages Wasm $(wc -c <"$work/app.wasm") bytes"; fi
 "$cli" run "$work/app.wasm" > "$work/actual"
 diff -u "$work/expected" "$work/actual"

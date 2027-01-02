@@ -23,8 +23,8 @@ cli=target/debug/unjw
 compare_validation() {
     local mode=$1 root=${2:-$work/app}
     jar cf "$work/app.war" -C "$root" .
-    "$cli" compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
-    "$cli" compile --java-version 25 --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
+    "$cli" wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm --java-version 25 --wasi-http-component "$work/app.war" -o "$work/app.component.wasm"
     python3 tests/rest/compare.py "$work:$root/WEB-INF/classes:$deps" "$cli" "$mode" "$work/app.wasm" "$work/app.component.wasm"
 }
 # Isolate providers so that the default 400/500 cases still have no mapper.

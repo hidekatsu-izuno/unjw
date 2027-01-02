@@ -81,6 +81,9 @@ tools/low-load cargo test --offline --locked --features swing,native-access,remo
 tools/low-load cargo build --offline --locked --bin unjw
 tools/low-load bash tests/check-host-dependencies.sh
 tools/low-load cargo test --offline --locked -p unjw-classfile --lib
+tools/low-load cargo test --offline --locked -p unjw-http -p unjw-servlet --features unjw-http/websocket,unjw-servlet/realm,unjw-servlet/tls --lib
+tools/low-load --test cli bash tests/compare-dom-navigation.sh
+tools/low-load --test cli bash tests/compare-xml-crypto.sh
 tools/low-load --test cli bash tests/compare-classfile-signatures.sh
 tools/low-load --test cli bash tests/compare-classfile-verify.sh
 tools/low-load --test cli bash tests/check-host-abi.sh

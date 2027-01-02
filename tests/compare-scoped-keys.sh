@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 25 -d "$work/classes" tests/fixtures/ScopedValue{Keys,Init}Probe.java
 jar cfe "$work/app.jar" ScopedValueKeysProbe -C "$work/classes" .
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 for size in default 2 4 8 16 3 17; do
     flags=()
     if [[ $size != default ]]; then flags+=("-Djava.lang.ScopedValue.cacheSize=$size"); fi
@@ -21,7 +21,7 @@ for size in default 2 4 8 16 3 17; do
 done
 
 jar cfe "$work/init.jar" ScopedValueInitProbe -C "$work/classes" .
-"$cli" compile --java-version 25 "$work/init.jar" -o "$work/init.wasm"
+"$cli" wasm --java-version 25 "$work/init.jar" -o "$work/init.wasm"
 for size in bad 2147483648 ""; do
     flag="-Djava.lang.ScopedValue.cacheSize=$size"
     "$java" "$flag" -jar "$work/init.jar" >"$work/ref" 2>"$work/ref.err"

@@ -39,7 +39,7 @@ both/both/method/field/default
 both/both/method/field/default
 EXPECTED
 jar cf "$work/repeat-qualifiers.war" -C "$work/app" .
-"$cli" compile "$work/repeat-qualifiers.war" -o "$work/repeat-qualifiers.wasm"
+"$cli" wasm "$work/repeat-qualifiers.war" -o "$work/repeat-qualifiers.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/repeat-qualifiers.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI repeatable qualifier injection"

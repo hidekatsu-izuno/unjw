@@ -20,7 +20,7 @@ for java in "$@"; do
             jar cfe "$work/$probe.jar" "$probe" -C "$work/$probe" .
         fi
         "$java" -jar "$work/$probe.jar" >"$work/reference"
-        "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/app.wasm"
         "$cli" run --allow-dir "" "$work/app.wasm" >"$work/guest"
         diff -u "$work/reference" "$work/guest"
         echo "PASS $probe Java $version"

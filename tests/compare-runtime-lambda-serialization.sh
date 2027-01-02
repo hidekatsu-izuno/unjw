@@ -13,7 +13,7 @@ jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/jdk.output"
 tail -n 1 "$work/jdk.output" >"$work/jdk.stream"
 "$java" -jar "$work/app.jar" "$(cat "$work/jdk.stream")" >"$work/expected"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "" "$work/app.wasm" -- >"$work/wasm.output" || { cat "$work/wasm.output"; exit 1; }
 diff -u <(sed '$d' "$work/jdk.output") <(sed '$d' "$work/wasm.output")
 tail -n 1 "$work/wasm.output" >"$work/wasm.stream"

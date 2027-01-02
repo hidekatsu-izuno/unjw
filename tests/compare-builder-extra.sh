@@ -53,7 +53,7 @@ JAVA
     javac --release "$release" -Xlint:-options -d "$work" tests/fixtures/BuilderExtraProbe.java "$work/BuilderModernProbe.java"
     jar cfe "$work/app.jar" BuilderExtraProbe -C "$work" BuilderExtraProbe.class -C "$work" BuilderModernProbe.class
     "$reference" -jar "$work/app.jar" > "$work/ref"
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" > "$work/out" || { cat "$work/out"; exit 1; }
     diff -au "$work/ref" "$work/out"
     echo "PASS StringBuilder, StringBuffer and CharSequence (Java $release)"

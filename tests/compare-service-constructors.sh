@@ -33,7 +33,7 @@ else
 fi
 javac --release "$release" -Xlint:-options -d "$work/app" tests/fixtures/ServiceConstructorsProbe.java "$work/Descriptors.java"
 jar cfe "$work/app.jar" ServiceConstructorsProbe -C "$work/app" .
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 mkdir -p "$work/plugins" "$work/classes/META-INF/services"
 for type in Missing Hidden Broken Valid; do
     case "$type" in

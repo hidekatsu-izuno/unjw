@@ -43,7 +43,7 @@ diff -u - "$work/reference" <<'EXPECTED'
 1/5/7/5
 EXPECTED
 jar cf "$work/custom-context.war" -C "$work/app" .
-"$cli" compile "$work/custom-context.war" -o "$work/custom-context.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/custom-context.war" -o "$work/custom-context.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

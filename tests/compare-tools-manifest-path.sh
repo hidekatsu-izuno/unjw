@@ -53,7 +53,7 @@ for mode in "${modes[@]}"; do
     done
     "$java" -jar "$work/ref/app.jar" >"$work/expected"
     grep -Fxq 42 "$work/expected"
-    target/debug/unjw compile --java-version "$version" "$work/guest/app.jar" -o "$work/$mode.wasm"
+    target/debug/unjw wasm --java-version "$version" "$work/guest/app.jar" -o "$work/$mode.wasm"
 done
 mv "$work/guest" "$work/moved"
 for mode in "${modes[@]}"; do

@@ -33,12 +33,13 @@ IFS=: read -r -a jars < <(cat "$runtime"; echo)
 cp "${jars[@]}" "$war/lib/"
 javac --release 17 -proc:none -cp "$tomcat:$(cat "$work/cp")" -d "$war/classes" "${sources[@]}"
 jar cf "$work/app.war" -C "$work/app" .
-"$cli" wasm --java-version 25 --session-store nosql:example "$work/app.war" -o "$work/app.wasm"
+cache=()
+if (( ${#profile[@]} )); then cache=(--with-aot-cache --aot-cache-dir "$work/aot"); fi
+"$cli" wasm "${cache[@]}" --java-version 25 --session-store nosql:example "$work/app.war" -o "$work/app.wasm"
 test -s "$work/app.wasm"
 echo "PASS Eclipse JNoSQL Redis WAR conversion"
 run_probe() {
     echo "$1 Wasm bytes $(wc -c < "$2/app.wasm")"
-    "$cli" aot --aot-cache-dir "$2/aot" "$2/app.wasm"
     python3 tests/fixtures/session_store.py "$cli" "$2" jnosql "$1"
 }
 
@@ -52,7 +53,7 @@ if [[ ${1:-} == --compare ]]; then
         "$baseline/SessionStoreProbe.java" "$src/SessionServlet.java" tests/fixtures/session/redis/SessionBackend.java
     echo '<beans xmlns="https://jakarta.ee/xml/ns/jakartaee" version="4.0" bean-discovery-mode="annotated"/>' >"$classes/META-INF/beans.xml"
     jar cf "$baseline/app.war" -C "$baseline/app" .
-    "$cli" wasm --java-version 25 --session-store nosql:example:fixture "$baseline/app.war" -o "$baseline/app.wasm"
+    "$cli" wasm --with-aot-cache --aot-cache-dir "$baseline/aot" --java-version 25 --session-store nosql:example:fixture "$baseline/app.war" -o "$baseline/app.wasm"
     run_probe RESP2 "$baseline"
 fi
 if (( ${#profile[@]} )); then

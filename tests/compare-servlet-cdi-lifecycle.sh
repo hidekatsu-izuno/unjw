@@ -27,7 +27,7 @@ javac --release 17 -cp "$tomcat:$weld" -d "$classes" tests/fixtures/ServletCdiLi
 javac --release 17 -cp "$tomcat:$weld:$classes" -d "$work/ref" "$work/Reference.java"
 java -cp "$tomcat:$weld:$classes:$work/ref" Reference >"$work/expected"
 jar cf "$work/app.war" -C "$work/web" .
-"$cli" compile "$work/app.war" -o "$work/app.wasm"
+"$cli" wasm "$work/app.war" -o "$work/app.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/app.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo 'PASS CDI inherited, overridden and private lifecycle callbacks'

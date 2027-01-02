@@ -15,7 +15,7 @@ if (( version >= 19 )); then
     javac --release 19 -cp "$work/classes" -d "$work/classes" "tests/fixtures/$main.java"
 fi
 jar cfe "$work/probe.jar" "$main" -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
+"$cli" wasm --java-version "$version" "$work/probe.jar" -o "$work/probe.wasm"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
     -addext subjectAltName=IP:127.0.0.1 -keyout "$work/key.pem" -out "$work/cert.pem" \
     2>"$work/openssl.log" || { cat "$work/openssl.log" >&2; exit 1; }

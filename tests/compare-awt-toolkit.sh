@@ -13,7 +13,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     (cd "$work/data" && "$java" -Djava.awt.headless=true -jar "$work/$probe.jar") >"$work/expected"
-    "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+    "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
     runner=$(realpath "$cli")
     (cd "$work/data" && "$runner" run --allow-dir "$work/data::." "$work/$probe.wasm") >"$work/actual"
     diff -u "$work/expected" "$work/actual"
@@ -25,7 +25,7 @@ for java in "$@"; do
             jar cfe "$work/$props.jar" "$props" -C "$work/props" .
         fi
         "$java" -Djava.awt.headless=true -jar "$work/$props.jar" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/$props.jar" -o "$work/$props.wasm"
+        "$cli" wasm --java-version "$version" "$work/$props.jar" -o "$work/$props.wasm"
         "$cli" run "$work/$props.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $props (Java $version)"

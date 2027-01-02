@@ -58,7 +58,7 @@ PY
     fi
     jar cfe "$work/probe.jar" "$probe" -C "$work/$probe" .
     "$java" --enable-preview -jar "$work/probe.jar" >"$work/reference"
-    "$cli" compile --java-version 21 --enable-preview "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version 21 --enable-preview "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" >"$work/wasm"
     diff -u "$work/reference" "$work/wasm"
     "$cli" run --java-version 21 --enable-preview "$work/probe.jar" >"$work/archive"

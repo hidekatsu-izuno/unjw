@@ -29,7 +29,7 @@ JAVA
     javac --release "$release" -Xlint:-options -d "$work" tests/fixtures/CharacterTraversalProbe.java "$work/ModernCharacterProbe.java"
     jar cfe "$work/app.jar" CharacterTraversalProbe -C "$work" CharacterTraversalProbe.class -C "$work" ModernCharacterProbe.class
     java -jar "$work/app.jar" > "$work/ref"
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" > "$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS Character traversal and properties (Java $release)"

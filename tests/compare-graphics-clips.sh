@@ -32,7 +32,7 @@ for probe in "${probes[@]}"; do
         version=$("$java" -XshowSettings:properties -version 2>&1 |
             awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
         "$java" -Djava.awt.headless=true -jar "$work/$probe.jar" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+        "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
         mv "$work/$probe.jar" "$work/saved.jar"
         "$cli" run "$work/$probe.wasm" >"$work/actual"
         mv "$work/saved.jar" "$work/$probe.jar"

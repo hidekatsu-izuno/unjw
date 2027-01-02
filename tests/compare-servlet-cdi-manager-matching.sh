@@ -36,7 +36,7 @@ types qualifiers bounds validation
 types qualifiers bounds validation
 EXPECTED
 jar cf "$work/manager-matching.war" -C "$work/app" .
-"$cli" compile "$work/manager-matching.war" -o "$work/manager-matching.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-matching.war" -o "$work/manager-matching.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

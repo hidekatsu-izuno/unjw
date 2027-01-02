@@ -45,7 +45,7 @@ PY
 javac --release 17 -d "$work" "$work"/*.java
 for name in Table16 Table256 Table1024 AllArrays; do
     jar cfe "$work/app.jar" "$name" -C "$work" "$name.class"
-    "$cli" compile --java-version 25 --entry "$name.run(I)I" "$work/app.jar" -o "$work/$name.wasm"
+    "$cli" wasm --java-version 25 --entry "$name.run(I)I" "$work/app.jar" -o "$work/$name.wasm"
     java -jar "$work/app.jar" > "$work/ref"
     "$cli" run --invoke "$name.run" "$work/$name.wasm" -- 3 > "$work/out"
     diff -u "$work/ref" "$work/out"

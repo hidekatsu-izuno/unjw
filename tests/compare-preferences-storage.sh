@@ -13,7 +13,7 @@ for java in "$@"; do
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     root=$(mktemp -d "$work/root-XXXXXX")
     mkdir -p "$root"/{jdk,mixed,inverse}/.systemPrefs
-    "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
+    "$cli" wasm --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     for op in write update read delete removed; do
         "$java" -jar "$work/probe.jar" "$root/jdk" "$op" >"$work/expected"
         # Alternate writers and readers on a single mount. This also checks

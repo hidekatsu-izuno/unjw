@@ -40,7 +40,7 @@ trace1(guard(tag-ok1))/trace2(denied)/trace3(tag-free2)
 trace4(guard(tag-ok3))/trace5(denied)/trace6(tag-free4)
 EXPECTED
 jar cf "$work/invoke.war" -C "$work/app" .
-"$cli" compile "$work/invoke.war" -o "$work/invoke.wasm"
+"$cli" wasm "$work/invoke.war" -o "$work/invoke.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/invoke.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI business method interception"

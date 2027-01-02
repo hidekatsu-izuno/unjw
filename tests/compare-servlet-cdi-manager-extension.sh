@@ -66,7 +66,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiManagerExtensionProbe.java"
     fi
     jar cf "$work/manager-extension.war" -C "$work/app" .
-    "$cli" compile "$work/manager-extension.war" -o "$work/manager-extension.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/manager-extension.war" -o "$work/manager-extension.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }
@@ -79,7 +79,7 @@ done
 # The build-compatible fallback must execute when the portable provider is absent.
 mv "$services/javax.enterprise.inject.spi.Extension" "$work/portable-service"
 jar cf "$work/fallback.war" -C "$work/app" .
-if "$cli" compile "$work/fallback.war" -o "$work/fallback.wasm" 2>"$work/fallback.log"; then
+if "$cli" wasm "$work/fallback.war" -o "$work/fallback.wasm" 2>"$work/fallback.log"; then
     echo "Expected fallback discovery to report its error" >&2
     exit 1
 fi

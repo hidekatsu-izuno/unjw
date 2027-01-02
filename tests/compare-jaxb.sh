@@ -74,7 +74,7 @@ for namespace in jakarta javax; do
                 "$reference" -cp "$path.jar:$api" "$probe" custom >>"$work/expected"
             fi
         fi
-        if "$cli" compile --java-version 17 "$path.jar" -o "$path.wasm" &&
+        if "$cli" wasm --java-version 17 "$path.jar" -o "$path.wasm" &&
            "${runner[@]}" "$cli" run "${run_args[@]}" >"$work/actual" &&
            { [[ $probe != JaxbConverterProbe ]] || "$cli" run "$path.wasm" -- custom >>"$work/actual"; } &&
            diff -u "$work/expected" "$work/actual"; then

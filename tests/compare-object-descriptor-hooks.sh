@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 probe=ObjectDescriptorHookProbe
 javac --release 8 -Xlint:-options -d "$work/classes" "tests/fixtures/$probe.java"
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for mode in marked compact legacy missing; do
     "$java" -jar "$work/app.jar" write "$mode" >"$work/java.ser"
     "$java" -jar "$work/app.jar" read "$mode" <"$work/java.ser" >"$work/reference"

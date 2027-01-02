@@ -37,5 +37,5 @@ PY
 inputs=(base prefixed)
 if [[ ${1:-} == --payload ]]; then inputs=(unique duplicate); fi
 for input in "${inputs[@]}"; do
-    /usr/bin/time -f "$input peak RSS %M KiB" "$cli" compile --java-version 25 "$input.jar" -o "$input.wasm"
+    /usr/bin/time -f "$input peak RSS %M KiB" "$cli" wasm --java-version 25 "$input.jar" -o "$input.wasm"
 done

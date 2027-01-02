@@ -55,7 +55,7 @@ true
 false
 EXPECTED
 fi
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 if [[ $name == NestedScanProbe ]]; then
     # Ensure discovery and resource reads use only the compiled deployment.
     mv "$work/app.jar" "$work/original.jar"

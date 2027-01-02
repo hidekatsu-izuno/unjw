@@ -36,7 +36,7 @@ exact upper lower qualified lazy reference
 exact upper lower qualified lazy reference
 EXPECTED
 jar cf "$work/manager-wildcards.war" -C "$work/app" .
-"$cli" compile "$work/manager-wildcards.war" -o "$work/manager-wildcards.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-wildcards.war" -o "$work/manager-wildcards.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }

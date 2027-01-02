@@ -35,7 +35,7 @@ compare() {
         reference=${UNJW_REFERENCE_JAVA_25:-java}
     fi
     "$reference" -jar "$work/app.jar" >"$work/ref"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     if [[ $probe == SharedBuiltinStateProbe ]]; then
         grep -aFq 'unjw.virtual-dispatch' "$work/app.wasm"
     fi

@@ -33,7 +33,7 @@ cat >"$work/base.xml" <<'XML'
 XML
 compile() {
     jar cf "$work/app.war" -C "$app" .
-    "$cli" compile "$work/app.war" -o "$work/app.wasm"
+    "$cli" wasm "$work/app.war" -o "$work/app.wasm"
 }
 check_rejected() {
     local mode=$1 error=$2

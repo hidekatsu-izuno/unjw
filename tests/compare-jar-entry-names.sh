@@ -17,7 +17,7 @@ java=${UNJW_REFERENCE_JAVA:-java}
 version=$("$java" -XshowSettings:properties -version 2>&1 |
     awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
 "$java" -jar "$work/app.jar" "${names[@]}" >"$work/ref"
-target/debug/unjw compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+target/debug/unjw wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/removed.jar"
 target/debug/unjw run "$work/app.wasm" -- "${names[@]}" >"$work/out"
 diff -u "$work/ref" "$work/out"

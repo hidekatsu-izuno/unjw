@@ -16,7 +16,14 @@ test ! -e src/main/webapp
 python3 - "$cli" <<'PY'
 import json, subprocess, sys
 config=json.load(open('unjw.config.json'))
-for key in 'init install add remove tree update outdated clean publish compile jar wasm aot native run test build'.split():
+assert config['build']['targets'] == ['wasm']
+assert config['build']['wasm'] == {'args': []}
+assert 'aot' not in config
+for invalid in [{'aot':{'args':[]}}, {'build':{'targets':['aot']}}, {'build':{'wasm':[]}}, {'build':{'wasm':{'args':'bad'}}}]:
+    with open('invalid.json','w') as out:
+        json.dump(invalid,out)
+    assert subprocess.run([sys.argv[1],'--config','invalid.json','tree','--offline'],capture_output=True).returncode
+for key in 'init install add remove tree update outdated clean publish compile jar wasm native run test build'.split():
     assert isinstance(config[key]['args'],list),key
     for value in [[],['--offline'],[[]],{'args':'bad'},{'args':[], 'bogus':True}]:
         with open('invalid.json','w') as out:
@@ -45,8 +52,10 @@ reject install
 reject tree
 reject compile
 "$cli" tree --offline
-"$cli" compile --offline
-test -f dist/classes/org/example/Library.class
+reject build --target compile
+reject build --target aot
+reject build --target aot-cache
+reject build aot
 for version in 1 2; do
     base=repo/org/demo/api/$version
     mkdir -p "$base"
@@ -64,9 +73,9 @@ grep -F $'org.demo:api\t1\t2' report
 "$cli" remove -- --peer org.demo:api
 "$cli" install
 "$cli" tree
-"$cli" build -- --target compile
-test -f dist/classes/org/example/Library.class
-test ! -e dist/sample.jar
+"$cli" build -- --target jar
+test ! -e dist/classes
+jar tf dist/sample.jar | grep -Fx org/example/Library.class
 "$cli" build
 test -s dist/sample-sources.jar
 test ! -e dist/sample.wasm

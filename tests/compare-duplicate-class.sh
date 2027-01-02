@@ -61,7 +61,7 @@ PY
 fi
 for where in "${cases[@]}"; do
     "$java" -jar "$where.jar" original "${flags[@]}" > expected
-    "$cli" compile --java-version "$version" "$where.jar" -o app.wasm
+    "$cli" wasm --java-version "$version" "$where.jar" -o app.wasm
     mv "$where.jar" hidden
     mv lib.jar removed
     "$cli" run app.wasm -- virtual "${flags[@]}" > actual
@@ -74,7 +74,7 @@ if [[ ${1:-} == --signed ]]; then
     # an executable binding if its original bytes fail signature verification.
     mv hidden external.jar
     mv invalid.jar lib.jar
-    if "$cli" compile --java-version "$version" external.jar -o invalid.wasm > error.log 2>&1; then
+    if "$cli" wasm --java-version "$version" external.jar -o invalid.wasm > error.log 2>&1; then
         echo "Accepted an invalid shadowed class" >&2
         exit 1
     fi

@@ -34,7 +34,7 @@ def compile_app(work, web):
     sp.run(["jar", "cf", app, "-C", work / "web", "."] if web else
            ["jar", "cfe", app, "AutoParallelBench", "-C", classes, "."], check=True)
     wasm = work / (app.name + ".wasm")
-    sp.run([cli, "compile", "--java-version", "25", app, "-o", wasm],
+    sp.run([cli, "wasm", "--java-version", "25", app, "-o", wasm],
            env=dict(os.environ, UNJW_TRACE_OPTIMIZATIONS="1"), check=True)
     print(f"{app.name} wasm_bytes={wasm.stat().st_size}", flush=True)
     return app, wasm

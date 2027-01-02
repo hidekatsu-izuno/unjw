@@ -16,7 +16,7 @@ if [[ ${1:-} == --loopback ]]; then
     server=(python3 tests/fixtures/http_keep_alive.py)
 fi
 "${server[@]}" "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 "${server[@]}" "$cli" run "$work/app.wasm" -- >"$work/out" || { cat "$work/out"; exit 1; }
 diff -u "$work/ref" "$work/out"

@@ -39,7 +39,7 @@ changed1-init2-original-call3
 changed1-init2-original-call4
 EXPECTED
 jar cf "$work/construct.war" -C "$work/app" .
-"$cli" compile "$work/construct.war" -o "$work/construct.wasm"
+"$cli" wasm "$work/construct.war" -o "$work/construct.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$work/construct.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"
 echo "PASS CDI constructor interception"

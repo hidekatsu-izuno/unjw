@@ -31,7 +31,7 @@ for java in "$@"; do
     for file in "$home/$dir/"*; do
         if [[ ${file##*/} != jaxp.properties ]]; then ln -s "$file" "$ref/$dir/"; fi
     done
-    "$cli" compile --java-version "$version" "$work/$jar.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/$jar.jar" -o "$work/app.wasm"
     for mode in configured malformed; do
         config="$guest/$dir/jaxp.properties"
         printf '%s\n' 'javax.xml.accessExternalSchema=http' 'javax.xml.accessExternalStylesheet=file' >"$config"

@@ -12,7 +12,7 @@ javac --release 25 -d "$work/classes" tests/fixtures/MessageListProbe.java
 jar cfe "$work/msg.jar" MessageListProbe -C "$work/classes" .
 java -jar "$work/msg.jar" "${tags[@]}" > "$work/expected"
 cli=target/debug/unjw
-"$cli" compile --java-version 25 "$work/msg.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/msg.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" -- "${tags[@]}" > "$work/out"
 diff -u "$work/expected" "$work/out"
 echo "PASS MessageFormat lists (${#tags[@]} locale tags, Java 25)"

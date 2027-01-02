@@ -26,7 +26,7 @@ for mode in manifest properties override; do
     esac
     jar c0fm "$work/app.jar" "$work/manifest" -C "$root" .
     (cd "$work" && "$java" "${options[@]}" -jar app.jar tail) >"$work/ref"
-    "$cli" compile --java-version "$version" "${options[@]}" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "${options[@]}" "$work/app.jar" -o "$work/app.wasm"
     mv "$work/app.jar" "$work/$mode.jar"
     "$cli" run "$work/app.wasm" -- tail >"$work/out" || { cat "$work/ref" "$work/out"; exit 1; }
     diff -u "$work/ref" "$work/out"

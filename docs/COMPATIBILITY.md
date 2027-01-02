@@ -107,7 +107,7 @@ EL 6.0, Pages 4.0, Transactions 2.0, WebSocket 2.2, XML Binding 4.0,
 Authentication 3.1 and RESTful Web Services 4.0. The CDI counts
 include the full API. unjw targets CDI Lite. For Servlet archives that
 select alternatives in `beans.xml`, use
-`unjw compile --cdi-xml-alternatives app.war -o app.wasm`.
+`unjw wasm --cdi-xml-alternatives app.war -o app.wasm`.
 This enables XML class and stereotype selections per bean archive.
 
 Every registered `jakarta.*` runtime type also accepts its `javax.*` name

@@ -73,7 +73,7 @@ cli=target/debug/unjw
 for mode in core component; do
     flags=()
     if [[ $mode == component ]]; then flags+=(--wasi-http-component); fi
-    "$cli" compile "${flags[@]}" "$work/app.war" -o "$work/$mode.wasm"
+    "$cli" wasm "${flags[@]}" "$work/app.war" -o "$work/$mode.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$work/$mode.wasm" / / /methods /methods /constructors /constructors >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS ServletValidationProbe $config $mode"

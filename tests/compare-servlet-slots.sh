@@ -17,7 +17,7 @@ for variant in independent session synchronized; do
     fi
     javac --release 17 -cp "$tomcat" -d "$work/war/WEB-INF/classes" "$source"
     jar cf "$work/$variant.war" -C "$work/war" .
-    UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/$variant.war" -o "$work/$variant.wasm"
+    UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 "$work/$variant.war" -o "$work/$variant.wasm"
     grep -aq 'unjw-servlet-compute' "$work/$variant.wasm"
 done
 grep -aq 'unjw-servlet-slots-v1' "$work/independent.wasm"

@@ -121,7 +121,7 @@ pub(super) fn expand(
                 "clean" => cfg.clean,
                 "publish" => cfg.publish,
                 "build" => cfg.build.args,
-                "compile" | "jar" | "wasm" | "aot" | "native" => {
+                "jar" | "wasm" | "native" => {
                     return Ok(cfg
                         .stage_flags
                         .into_iter()

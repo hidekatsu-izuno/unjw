@@ -56,7 +56,7 @@ jar c0fm "$work/app.jar" "$work/app.mf" -C "$root" .
 (
     cd "$home"
     "$reference" -jar ../app.jar >../expected
-    "$cli" compile --java-version "$version" ../app.jar -o ../app.wasm
+    "$cli" wasm --java-version "$version" ../app.jar -o ../app.wasm
 )
 "$cli" run --java-version "$version" "-Dloader.home=$home" "$work/app.jar" -- >"$work/direct"
 diff -u "$work/expected" "$work/direct"

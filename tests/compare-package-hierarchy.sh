@@ -27,13 +27,13 @@ javac --release 8 -Xlint:-options -d classes Gate.java Parent.java Marker.java P
 jar cf deployment/lib.jar -C classes shared/Marker.class -C classes shared/Parent.class
 printf 'Class-Path: lib.jar\n\nName: shared/\nSealed: true\n' >manifest
 (cd classes && jar cfem ../deployment/app.jar PackageHierarchyProbe ../manifest shared/Gate.class PackageHierarchyProbe*.class)
-"$cli" compile --java-version "$version" deployment/app.jar -o app.wasm
+"$cli" wasm --java-version "$version" deployment/app.jar -o app.wasm
 for mode in sealed open; do
     "$java" -jar deployment/app.jar "$mode" >"$mode.expected"
 done
 mv deployment/lib.jar lib.saved
 "$java" -jar deployment/app.jar missing >missing.expected
-"$cli" compile --java-version "$version" deployment/app.jar -o missing.wasm
+"$cli" wasm --java-version "$version" deployment/app.jar -o missing.wasm
 [[ $(grep -c ' rejected$' sealed.expected) == 13 ]]
 if grep -q '^init ' sealed.expected; then
     echo 'Rejected hierarchy ran an initializer on the reference JVM' >&2

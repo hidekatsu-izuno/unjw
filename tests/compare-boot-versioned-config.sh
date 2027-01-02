@@ -44,7 +44,7 @@ MANIFEST
     else
         grep -Fxq '[base]' expected
     fi
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     mv app.jar "$scenario.jar"
     "$cli" run app.wasm -- tail >actual
     diff -u expected actual

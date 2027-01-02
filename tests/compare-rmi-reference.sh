@@ -9,7 +9,7 @@ java -jar "$work/app.jar" write > "$work/java.ser"
 java -jar "$work/app.jar" read < "$work/java.ser" > "$work/expected"
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" -- write > "$work/wasm.ser"
     cmp "$work/java.ser" "$work/wasm.ser"
     java -jar "$work/app.jar" read < "$work/wasm.ser" > "$work/out"

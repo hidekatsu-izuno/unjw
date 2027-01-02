@@ -11,7 +11,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/DefineInputP
 jar cfe "$work/app.jar" DefineInputProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/reference"
 [[ $(grep -cx '42' "$work/reference") == 4 ]]
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/removed.jar"
 "$cli" run "$work/app.wasm" >"$work/actual"
 diff -u "$work/reference" "$work/actual"

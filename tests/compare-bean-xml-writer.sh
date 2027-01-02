@@ -11,7 +11,7 @@ java -Djava.awt.headless=true -jar "$work/app.jar" > "$work/ref.xml"
 java -cp "$work/classes" BeanXmlCheck "$work/ref.xml" > "$work/ref"
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" > "$work/out.xml"
     version=$release
     if [[ $release == 8 ]]; then version=1.8; fi

@@ -68,7 +68,7 @@ name, extra = struct.unpack_from('<HH', data, header+26)
 data[header+30+name+extra+30000] ^= 1
 Path('stale.jar').write_bytes(data)
 PY
-if "$cli" compile stale.jar -o stale.wasm >out 2>err; then
+if "$cli" wasm stale.jar -o stale.wasm >out 2>err; then
     echo 'A corrupt duplicate was accepted' >&2
     exit 1
 fi

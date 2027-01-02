@@ -8,7 +8,7 @@ for probe in JmxMetadataProbe JmxAnnotationScopeProbe; do
     javac --release "$release" -Xlint:-options -d "$work/$probe" "tests/fixtures/$probe.java"
     jar cfe "$work/app.jar" "$probe" -C "$work/$probe" .
     "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/app.jar" >"$work/expected"
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     target/debug/unjw run "$work/app.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS $probe (Java $release, $(wc -c < "$work/app.wasm") bytes)"

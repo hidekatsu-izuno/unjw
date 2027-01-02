@@ -10,7 +10,7 @@ mkdir "$work/data"
 python3 -c 'import sys; sys.stdout.buffer.write((bytes(range(256)) * 157)[:40003])' >"$work/data/body"
 javac --release 11 -d "$work/classes" tests/fixtures/HttpPublisherBuffersProbe.java
 jar cfe "$work/app.jar" HttpPublisherBuffersProbe -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 for value in 0x2000 32768 invalid; do
     "$java" "-Djdk.httpclient.bufsize=$value" -jar "$work/app.jar" "$work/data/body" >"$work/ref"
     "$cli" run --allow-dir "$work/data::/data" "-Djdk.httpclient.bufsize=$value" "$work/app.wasm" -- /data/body >"$work/out"

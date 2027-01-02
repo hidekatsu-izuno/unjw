@@ -10,7 +10,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" "tests/fixtures/$probe.java
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
 version=$("$java" -XshowSettings:properties -version 2>&1 |
     awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 cache_args=()
 if [[ ${1:-} == --check-aot-cache ]]; then
     cache_args=(--aot-cache-dir "$work/cache")

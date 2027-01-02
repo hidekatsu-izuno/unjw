@@ -13,7 +13,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as war:
     war.writestr("WEB-INF/web.xml", sys.argv[2])
     war.writestr("index.html", "ok")
 PY
-    if "$cli" compile "$work/app.war" -o "$work/app.wasm" >"$work/log" 2>&1; then
+    if "$cli" wasm "$work/app.war" -o "$work/app.wasm" >"$work/log" 2>&1; then
         [[ $expected == ok ]] || { echo "unexpected success for $2"; exit 1; }
     else
         [[ $expected != ok ]] && grep -Fq "$expected" "$work/log" || { cat "$work/log"; exit 1; }

@@ -39,7 +39,7 @@ fi
 grep -q '<config0>:3:' expected
 grep -q '<config1>:2:' expected
 [[ $(grep -cx last expected) == 2 ]]
-"$cli" compile --java-version "$release" app.jar -o app.wasm
+"$cli" wasm --java-version "$release" app.jar -o app.wasm
 mkdir saved
 mv ./*.jar saved/
 "$cli" run --allow-dir "" app.wasm >actual

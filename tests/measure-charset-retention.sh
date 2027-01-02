@@ -14,7 +14,7 @@ javac -Xlint:-options --release 8 -cp "$lib" -d "$work/classes" tests/fixtures/C
 ln -s "$(realpath "$lib")" "$work/commons-codec.jar"
 printf 'Class-Path: commons-codec.jar\n' >"$work/manifest"
 jar cmef "$work/manifest" CharsetRetentionMeasure "$work/app.jar" -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 
 python3 - "$work" "$java" "$cli" "${1:-3}" <<'PY'
 from pathlib import Path

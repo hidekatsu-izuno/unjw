@@ -39,7 +39,7 @@ if [[ ${1:-} == --multi-release ]]; then
         else
             "$java" --enable-native-access=ALL-UNNAMED -Djdk.util.jar.version="$release" -jar "$work/multi.jar" >"$work/ref-$release"
         fi
-        "$cli" compile --java-version "$release" "$work/multi.jar" -o "$work/$release.wasm"
+        "$cli" wasm --java-version "$release" "$work/multi.jar" -o "$work/$release.wasm"
     done
     grep -qx "stream 3 16909100" "$work/ref-8"
     grep -qx "3 16909100 1" "$work/ref-25"
@@ -53,7 +53,7 @@ if [[ ${1:-} == --multi-release ]]; then
 fi
 compare_archive() {
     "$java" --enable-native-access=ALL-UNNAMED -jar "$1" >"$work/expected"
-    "$cli" compile --java-version 25 "$1" -o "$work/$2.wasm"
+    "$cli" wasm --java-version 25 "$1" -o "$work/$2.wasm"
     mv "$1" "$work/$2.saved"
     "$cli" run "$work/$2.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"

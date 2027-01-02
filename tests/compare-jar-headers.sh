@@ -25,7 +25,7 @@ for java in "$@"; do
     jar cfm "$work/app.jar" "$work/manifest" -C "$work/classes" .
     touch -d @1500000000.456 "$work/app.jar"
     "$java" -jar "$work/app.jar" "${args[@]}" >"$work/ref"
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     mkdir "$work/hidden"
     mv "$work/"*.jar "$work/hidden/"
     "$cli" run --allow-dir "$work/mount" "$work/app.wasm" -- "${args[@]}" >"$work/out"

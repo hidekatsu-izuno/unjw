@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 javac --release 17 -cp "$api" -d "$work/classes" tests/fixtures/JstlResultProbe.java
 jar cfe "$work/probe.jar" JstlResultProbe -C "$work/classes" .
 "${UNJW_REFERENCE_JAVA:-java}" -cp "$api:$work/classes" JstlResultProbe >"$work/expected"
-"$cli" compile --java-version 17 "$work/probe.jar" -o "$work/probe.wasm"
+"$cli" wasm --java-version 17 "$work/probe.jar" -o "$work/probe.wasm"
 "$cli" run "$work/probe.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo "PASS JSTL ResultSupport"

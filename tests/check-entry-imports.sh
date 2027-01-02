@@ -16,7 +16,7 @@ jar cf "$work/empty.war" -C "$work/web" .
 # Smaller sets are welcome. Check new host adapters by name even if the
 # total number of imports has fallen.
 for app in main.jar empty.war; do
-    "$cli" compile --java-version 25 "$work/$app" -o "$work/$app.wasm"
+    "$cli" wasm --java-version 25 "$work/$app" -o "$work/$app.wasm"
     wasm-dis --all-features "$work/$app.wasm" -o "$work/$app.wat"
     awk -F'"' '/^ *\(import "unjw:archive-runtime"/ {print $4}' "$work/$app.wat" |
         sort -u >"$work/actual"

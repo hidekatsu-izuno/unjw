@@ -60,7 +60,7 @@ for path in Path("classes/app").glob("*Writes.class"):
 PYTHON
 jar cfe app.jar app.MemberAccessProbe -C classes .
 "$java" -jar app.jar >expected
-"$cli" compile --java-version "$version" app.jar -o app.wasm
+"$cli" wasm --java-version "$version" app.jar -o app.wasm
 "$cli" run app.wasm >actual
 diff -u expected actual
 echo "PASS MemberAccessProbe (Java $version)"
@@ -72,7 +72,7 @@ if ((version >= 11)); then
     javac --release 11 --module-path lib.jar -d app module-info.java
     jar cfe main.jar app.MemberAccessProbe -C classes app -C app module-info.class
     "$java" --module-path main.jar:lib.jar -m app.main >expected
-    "$cli" compile --java-version "$version" --module-path lib.jar main.jar -o main.wasm
+    "$cli" wasm --java-version "$version" --module-path lib.jar main.jar -o main.wasm
     "$cli" run main.wasm >actual
     diff -u expected actual
     echo "PASS MemberAccessProbe (named modules, Java $version)"

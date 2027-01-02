@@ -25,7 +25,7 @@ Path("pair.ttc").write_bytes(data)
 PY
 java=${UNJW_REFERENCE_JAVA:-java}
 "$java" -Djava.awt.headless=true -jar app.jar >expected
-"$cli" compile app.jar -o app.wasm
+"$cli" wasm app.jar -o app.wasm
 "$cli" run --allow-dir . app.wasm >actual
 diff -u expected actual
 echo "PASS $probe"

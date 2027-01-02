@@ -23,7 +23,7 @@ for probe in NetUrlProviderProbe NetResolverProbe; do
             awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
         if (( version < release )); then continue; fi
         "$java" -jar "$work/$probe.jar" >"$work/expected"
-        "$cli" compile --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
+        "$cli" wasm --java-version "$version" "$work/$probe.jar" -o "$work/$probe.wasm"
         "$cli" run "$work/$probe.wasm" >"$work/actual"
         diff -u "$work/expected" "$work/actual"
         echo "PASS $probe (Java $version)"

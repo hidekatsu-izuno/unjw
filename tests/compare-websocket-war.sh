@@ -56,7 +56,7 @@ library() {
 }
 compile() {
     jar cf "$work/app.war" -C "$work/app" .
-    target/debug/unjw compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+    target/debug/unjw wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
 }
 check() {
     compile

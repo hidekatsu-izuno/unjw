@@ -45,7 +45,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiManagerCurrentPointProbe.java"
     fi
     jar cf "$work/manager-current-point.war" -C "$work/app" .
-    "$cli" compile "$work/manager-current-point.war" -o "$work/manager-current-point.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/manager-current-point.war" -o "$work/manager-current-point.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }

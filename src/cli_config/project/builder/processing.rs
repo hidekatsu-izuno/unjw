@@ -38,13 +38,12 @@ pub(super) fn run(
         let entry = Path::new(input);
         let path = generated.join(format!(".unjw-input-{index}.jar"));
         if entry.is_dir() {
-            archive::write(&path, "", &["-M".into()], &[entry])?;
+            archive::write(&path, "", &["-M".into()], None, &[entry])?;
         } else {
             fs::copy(entry, &path)?;
         }
     }
-    let host = work.join("processor-host");
-    fs::create_dir(&host)?;
+    let mut host = incremental::Classes::default();
     let tools = env::split_paths(path).collect::<Vec<_>>();
     let links = super::stage_runtime_libs(&tools, &work.join("tools"), "tools")?;
     for name in processors {
@@ -55,7 +54,7 @@ pub(super) fn run(
     }
     let binding = bindings(processors, options, preview)?;
     for (name, bytes) in binding.classes {
-        fs::write(host.join(format!("{name}.class")), bytes)?;
+        host.entries.insert(format!("{name}.class"), Some(bytes));
     }
     let manifest = work.join("processor-manifest");
     let mut file = fs::File::create(&manifest)?;
@@ -63,7 +62,7 @@ pub(super) fn run(
     write_manifest_classpath(&mut file, &links)?;
     drop(file);
     let jar = work.join("processors.jar");
-    archive::write(&jar, &fs::read_to_string(manifest)?, &[], &[&host])?;
+    archive::write(&jar, &fs::read_to_string(manifest)?, &[], Some(&mut host), &[])?;
     let mut args: Vec<OsString> = vec![
         "-Dunjw.processor.host=true".into(),
         "--allow-dir".into(),

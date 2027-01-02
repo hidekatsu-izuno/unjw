@@ -37,7 +37,7 @@ test "${#after[@]}" -eq 1
 test "$entry" = "$(stat -c '%i %s %y' "${files[0]}")"
 test -z "$(ls -A "$XDG_CACHE_HOME/unjw/aot")"
 
-"$cli" aot "$work/app.wasm" >"$work/fallback"
+"$cli" wasm --with-aot-cache "$work/app.jar" -o "$work/app.wasm" >"$work/fallback"
 grep -Fxq "AOT cache ${files[0]}" "$work/fallback"
 
 printf '{"run": {"args": ["--aot-cache-dir","%s"]}}\n' "$work/off" >"$work/unjw.config.json"
@@ -47,13 +47,13 @@ test -f "$work/off/${files[0]##*/}"
 # can compile in memory, while an explicit persistence request must fail.
 cached="$work/off/${files[0]##*/}"
 test "$(stat -c %a "$cached")" = 400
-"$cli" aot --aot-cache-dir "$work/off" "$work/app.wasm" >"$work/reused"
+"$cli" wasm --with-aot-cache --aot-cache-dir "$work/off" "$work/app.jar" -o "$work/app.wasm" >"$work/reused"
 grep -q '^AOT reused ' "$work/reused"
 grep -Fxq "AOT cache $cached" "$work/reused"
 chmod 600 "$cached"
 before=$(stat -c '%i %s %y %a' "$cached")
 compare --config "$work/unjw.config.json" "$work/app.wasm"
-if "$cli" aot --aot-cache-dir "$work/off" "$work/app.wasm" >"$work/error" 2>&1; then
+if "$cli" wasm --with-aot-cache --aot-cache-dir "$work/off" "$work/app.jar" -o "$work/app.wasm" >"$work/error" 2>&1; then
     echo 'unexpectedly accepted writable cache entry' >&2
     exit 1
 fi

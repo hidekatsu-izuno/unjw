@@ -14,7 +14,7 @@ for mode in builtin split; do
     fi
     javac --release 8 -Xlint:-options -d "$work/$mode" "$src"
     jar cfe "$work/$mode.jar" ArraySetAllCost -C "$work/$mode" .
-    "$cli" compile --java-version 25 "$work/$mode.jar" -o "$work/$mode.wasm"
+    "$cli" wasm --java-version 25 "$work/$mode.jar" -o "$work/$mode.wasm"
     echo "$mode wasm bytes $(wc -c < "$work/$mode.wasm")"
 done
 for repeat in 1 2 3; do

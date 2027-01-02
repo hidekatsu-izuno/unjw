@@ -7,7 +7,7 @@ cli=target/debug/unjw
 javac --release 17 -d "$work/classes" tests/fixtures/SortedMatchProbe.java
 jar cfe "$work/app.jar" SortedMatchProbe -C "$work/classes" .
 "${UNJW_REFERENCE_JAVA:-java}" -jar "$work/app.jar" >"$work/reference"
-UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm" 2> "$work/trace" || {
+UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm" 2> "$work/trace" || {
     cat "$work/trace" >&2
     exit 1
 }

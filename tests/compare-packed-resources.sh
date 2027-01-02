@@ -29,7 +29,7 @@ PY
 args=(hello.txt /packed/511.txt 0.txt empty missing /data.bin)
 "$java" -jar app.jar "${args[@]}" >expected
 for version in "${@:-25}"; do
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     # The probe opens streams only. Pulling in the ZIP adapter also retains
     # a second copy of the incompressible DEFLATE entry.
     if LC_ALL=C grep -aFq 'resource-zip-open' app.wasm; then
@@ -43,7 +43,7 @@ for version in "${@:-25}"; do
     echo "PASS PackedResourceProbe (Java $version)"
     if (( version >= 11 )); then
         "$java" -jar large.jar >expected.large
-        "$cli" compile --java-version "$version" large.jar -o large.wasm
+        "$cli" wasm --java-version "$version" large.jar -o large.wasm
         mv large.jar displaced.jar
         "$cli" run large.wasm >actual.large
         diff -u expected.large actual.large

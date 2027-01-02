@@ -8,7 +8,7 @@ javac --release 25 -d "$work/classes" tests/fixtures/CodeTypeBuildProbe.java
 jar cfe "$work/app.jar" CodeTypeBuildProbe -C "$work/classes" .
 mkdir "$work/ref" "$work/generated" "$work/shifted" "$work/shared"
 java -jar "$work/app.jar" "$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "$work/generated::/data" "$work/app.wasm" -- /data
 cmp "$work/ref/TypeSites.class" "$work/generated/TypeSites.class"
 cmp "$work/ref/shared.class" "$work/generated/shared.class"

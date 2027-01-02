@@ -42,9 +42,8 @@ reject uninstall --offline org.demo:common
 reject add --offline
 "$cli" add --offline org.demo:common:1.0
 "$cli" install --offline --locked
-"$cli" compile --offline --locked
 "$cli" build --offline --locked --target wasm --with-sources
-test -s dist/classes/demo/Main.class
+test ! -e dist/classes
 test -s dist/lib/0/common-1.0.jar
 "$cli" publish --offline --locked --group-id org.demo --artifact-id client --version 2 --repository ../repo
 python3 - <<'PY'

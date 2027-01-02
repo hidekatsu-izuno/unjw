@@ -34,7 +34,7 @@ if [[ $probe == JsonNamespaceProbe ]]; then
     jar cfe "$work/config.jar" JsonNamespaceProbe -C "$work/config" .
     config_cp="$work/config.jar:$api:$repo/org/eclipse/parsson/parsson/1.1.7/parsson-1.1.7.jar"
     java -cp "$config_cp" JsonNamespaceProbe jakarta >"$work/expected"
-    "$cli" compile "$work/config.jar" -o "$work/config.wasm"
+    "$cli" wasm "$work/config.jar" -o "$work/config.wasm"
     for ns in jakarta javax; do
         "$cli" run "$work/config.wasm" -- "$ns" >"$work/actual"
         diff -u "$work/expected" "$work/actual"

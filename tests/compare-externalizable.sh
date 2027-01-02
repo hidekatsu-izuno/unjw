@@ -15,7 +15,7 @@ if [[ ${1:-} == --kinds ]]; then
 fi
 javac --release "$release" -encoding UTF-8 -Xlint:-options -d "$work/classes" "tests/fixtures/$probe.java"
 jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/app.jar" "$work/saved.jar"
 for protocol in 1 2; do
     "$java" -jar "$work/saved.jar" write "$protocol" >"$work/java.ser"

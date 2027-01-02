@@ -108,7 +108,7 @@ jar --create --file "$work/api.jar" -C "$work/guest/selected/example.api" .
 jar --create --file "$work/app-module.jar" --main-class app.Main -C "$work/guest/selected/example.app" . -C "$work/main" app/Main.class
 java --module-path "$work/api.jar:$work/app-module.jar" -m example.app >"$work/actual"
 diff -u "$work/expected" "$work/actual"
-target/debug/unjw compile --java-version 25 --module-path "$work/api.jar" "$work/app-module.jar" -o "$work/app.wasm"
+target/debug/unjw wasm --java-version 25 --module-path "$work/api.jar" "$work/app-module.jar" -o "$work/app.wasm"
 target/debug/unjw run "$work/app.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 # Run the transitive dependency graph emitted by the forwarding manager.
@@ -119,7 +119,7 @@ for module in example.provider example.bridge; do
 done
 jar --create --file "$work/consumer.jar" --main-class app.Main -C "$implicit/example.consumer" . -C "$work/main" app/Main.class
 java --module-path "$work/deps:$work/consumer.jar" -m example.consumer >"$work/expected"
-target/debug/unjw compile --java-version 25 --module-path "$work/deps" "$work/consumer.jar" -o "$work/consumer.wasm"
+target/debug/unjw wasm --java-version 25 --module-path "$work/deps" "$work/consumer.jar" -o "$work/consumer.wasm"
 target/debug/unjw run "$work/consumer.wasm" >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 echo 'PASS ToolsModuleTaskProbe'

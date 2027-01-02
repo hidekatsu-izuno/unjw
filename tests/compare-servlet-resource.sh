@@ -38,7 +38,7 @@ XML
     jar cf "$root/app.war" -C "$app" .
     BASE="$root/tomcat" REFERENCE_CP="$root/ref:$cp" python3 tests/fixtures/serve_injection.py "$work/reference" "$root/app.war" >"$root/expected"
     grep -Fxq 'a&b/17/true/!/4294967298/end/1' "$root/expected" || { cat "$root/expected"; exit 1; }
-    "$cli" compile "$root/app.war" -o "$root/app.wasm"
+    "$cli" wasm "$root/app.war" -o "$root/app.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$root/app.wasm" >"$root/actual"
     diff -au "$root/expected" "$root/actual"
     echo "PASS ServletResourceProbe ($ns)"
@@ -50,7 +50,7 @@ XML
     sed "s/^import jakarta\\./import $ns./" tests/fixtures/ServletResourceAlias.java >"$root/ServletResourceAlias.java"
     javac --release 17 -cp "$cp" -d "$alias_app/WEB-INF/classes" "$root/ServletResourceAlias.java"
     jar cf "$root/aliases.war" -C "$alias_app" .
-    "$cli" compile "$root/aliases.war" -o "$root/aliases.wasm"
+    "$cli" wasm "$root/aliases.war" -o "$root/aliases.wasm"
     python3 tests/fixtures/serve_injection.py "$cli" "$root/aliases.wasm" / >"$root/aliases.actual"
     echo 'a&b/a&b/end/a&b/end' | diff -au - "$root/aliases.actual"
     echo "PASS ServletResourceAlias ($ns)"
@@ -76,7 +76,7 @@ cat >>"$app/WEB-INF/web.xml" <<'XML'
 </web-app>
 XML
 jar cf "$root/xml.war" -C "$app" .
-"$cli" compile "$root/xml.war" -o "$root/xml.wasm"
+"$cli" wasm "$root/xml.war" -o "$root/xml.wasm"
 python3 tests/fixtures/serve_injection.py "$cli" "$root/xml.wasm" '/?key=redirect' '/?key=title' >"$root/xml.actual"
 sed 's|$|/DARK/java.lang.String/setter:a\&b|' "$root/expected" | diff -au - "$root/xml.actual"
 echo "PASS XML env-entry targets"
@@ -91,7 +91,7 @@ for mode in cycle mismatch; do
         error='incompatible env-entry count'
     fi
     jar cf "$root/invalid.war" -C "$app" .
-    if "$cli" compile "$root/invalid.war" -o "$root/invalid.wasm" >"$root/error" 2>&1; then
+    if "$cli" wasm "$root/invalid.war" -o "$root/invalid.wasm" >"$root/error" 2>&1; then
         echo "Accepted invalid env-entry ($mode)" >&2
         exit 1
     fi

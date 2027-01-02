@@ -30,7 +30,7 @@ echo "PASS CodeBuildProbe"
 javac --release 25 -cp "$work/app" -d "$work/app" tests/fixtures/RunGenerated.java
 jar cfe "$work/app.jar" RunGenerated -C "$work/app" .
 java -Xverify:all -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run "$work/app.wasm" >"$work/result"
 diff -u "$work/ref" "$work/result"
 echo "PASS RunGenerated"

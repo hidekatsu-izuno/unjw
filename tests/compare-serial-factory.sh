@@ -11,7 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 17 -d "$work/classes" tests/fixtures/StartupFactoryProbe.java
 jar cfe "$work/app.jar" StartupFactoryProbe -C "$work/classes" .
-"$cli" compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
 for name in 'StartupFactoryProbe$Factory' security missing.Factory 'StartupFactoryProbe$Failed' 'StartupFactoryProbe$Inaccessible' java.lang.String; do
     options=('-Djdk.serialFilter=maxarray=1')
     if [[ $name != security ]]; then options+=("-Djdk.serialFilterFactory=$name"); fi

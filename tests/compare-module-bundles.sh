@@ -41,7 +41,7 @@ echo 'base=application' >"$work/classes/app/test/Text.properties"
 jar cf "$work/lib.jar" -C "$work/classes/lib" .
 jar cfe "$work/app.jar" test.ModuleBundleProbe -C "$work/classes/app" .
 "$java" --module-path "$work/lib.jar:$work/app.jar" -m app >"$work/reference"
-"$cli" compile --java-version "$version" --module-path "$work/lib.jar" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" --module-path "$work/lib.jar" "$work/app.jar" -o "$work/app.wasm"
 mv "$work/lib.jar" "$work/lib.hidden"
 mv "$work/app.jar" "$work/app.hidden"
 "$cli" run "$work/app.wasm" >"$work/actual"

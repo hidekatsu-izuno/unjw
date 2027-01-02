@@ -49,7 +49,7 @@ for main in BootMainProbe 'BootMainProbe$NoArgs' 'BootMainProbe$Instance' 'BootM
             ;;
         *) [[ $expected == 0 ]]; grep -Fxq 'array 2 one' reference ;;
     esac
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     mv app.jar "$main.jar"
     "$cli" run app.wasm -- one two >actual 2>actual.err || actual=$?
     diff -u reference actual
@@ -80,7 +80,7 @@ for failure in absent superclass interface; do
     else
         grep -Fq 'java.lang.ClassNotFoundException: absent.Entry' reference.err
     fi
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     mv app.jar "$failure.jar"
     "$cli" run app.wasm -- >actual 2>actual.err || actual=$?
     diff -u reference actual
@@ -130,7 +130,7 @@ for probe in MissingSignature MissingArray MissingThrows Unused Declared ParentA
         grep -Fq 'java.lang.NoClassDefFoundError:' reference.err
         grep -Fq 'Caused by: java.lang.ClassNotFoundException: launch.Missing' reference.err
     fi
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     mv app.jar "$probe.jar"
     "$cli" run app.wasm -- >actual 2>actual.err || actual=$?
     diff -u reference actual

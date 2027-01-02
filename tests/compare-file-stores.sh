@@ -11,7 +11,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/FileStoresPr
 jar cfe "$work/app.jar" FileStoresProbe -C "$work/classes" .
 mkdir "$work/a" "$work/b"
 "$java" -jar "$work/app.jar" "$work/a" >"$work/expected"
-"$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "$work/a::/data" --allow-dir "$work/b::/cache" "$work/app.wasm" -- /data isolated >"$work/actual"
 diff -u "$work/expected" "$work/actual"
 "$cli" run --allow-dir "" "$work/app.wasm" >"$work/empty"

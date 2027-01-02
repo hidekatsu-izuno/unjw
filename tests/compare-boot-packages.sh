@@ -48,7 +48,7 @@ compare() {
     if [[ -n $extra ]]; then echo "$extra" >>manifest; fi
     cat App.mf >>manifest
     jar c0fm app.jar manifest -C root .
-    "$cli" compile --java-version "$version" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" app.jar -o app.wasm
     for order in 'App Plain Locked Companion' 'Plain App Locked' 'Locked Companion App Plain'; do
         read -ra args <<<"$order"
         "$reference" -jar app.jar "${args[@]}" >expected

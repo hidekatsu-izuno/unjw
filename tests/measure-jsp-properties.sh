@@ -27,7 +27,7 @@ for population in base empty getters; do
         printf '<%%@ page session="false" %%><jsp:useBean id="item" class="fixture.PageBean"/>${%s}' \
             "$key" > "$work/app/index.jsp"
         jar cf "$work/app.war" -C "$work/app" .
-        "$cli" compile --java-version 25 "$work/app.war" -o "$work/app.wasm"
+        "$cli" wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
         printf '%s\t%s\t%s bytes\n' "$population" "$key" "$(wc -c < "$work/app.wasm")"
     done
 done

@@ -23,7 +23,7 @@ PY
     java -Xverify:all -jar "$work/$source.jar" >"$work/$source.out"
 done
 diff -u "$work/ref.out" "$work/generated.out"
-"$cli" compile --java-version 25 "$work/generated.jar" -o "$work/generated.wasm"
+"$cli" wasm --java-version 25 "$work/generated.jar" -o "$work/generated.wasm"
 "$cli" run "$work/generated.wasm" >"$work/actual"
 diff -u "$work/ref.out" "$work/actual"
 echo "PASS ClassTransformProbe and RunTransformed (Java 25)"

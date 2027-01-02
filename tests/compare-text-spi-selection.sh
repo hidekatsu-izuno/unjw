@@ -37,7 +37,7 @@ if [[ $mode == --state || $mode == --defined ]]; then
     for java in "$@"; do
         version=$("$java" -XshowSettings:properties -version 2>&1 |
             awk '/java.specification.version =/ { print $3 }')
-        "$cli" compile --java-version "$version" "$work/spi.jar" -o "$work/app.wasm"
+        "$cli" wasm --java-version "$version" "$work/spi.jar" -o "$work/app.wasm"
         for first in "${cases[@]}"; do
             args=()
             if [[ $first == defined ]]; then args+=(first); fi
@@ -69,7 +69,7 @@ jar cfe "$work/spi.jar" TextSpiSelectionProbe -C "$classes" .
 for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$cli" compile --java-version "$version" "$work/spi.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/spi.jar" -o "$work/app.wasm"
     for order in "${orders[@]}"; do
         "$java" -jar "$work/spi.jar" "$order" >"$work/expected"
         "${run[@]}" "$work/app.wasm" -- "$order" >"$work/actual"

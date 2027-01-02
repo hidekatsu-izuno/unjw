@@ -46,7 +46,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiMetadataSerializationProbe.java"
     fi
     jar cf "$work/metadata-serialization.war" -C "$work/app" .
-    "$cli" compile "$work/metadata-serialization.war" -o "$work/metadata-serialization.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/metadata-serialization.war" -o "$work/metadata-serialization.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }
@@ -73,7 +73,7 @@ java -cp "$work/ref:$classes:$tomcat:$weld" Reference >"$work/xml-reference" 2>"
     exit 1
 }
 jar cf "$work/xml.war" -C "$work/app" .
-"$cli" compile --cdi-xml-alternatives "$work/xml.war" -o "$work/xml.wasm"
+"$cli" wasm --cdi-xml-alternatives "$work/xml.war" -o "$work/xml.wasm"
 UNJW_STARTUP_TIMEOUT=${UNJW_STARTUP_TIMEOUT:-600} UNJW_REQUEST_TIMEOUT=${UNJW_REQUEST_TIMEOUT:-600} \
     python3 tests/fixtures/serve_injection.py "$cli" "$work/xml.wasm" >"$work/actual"
 diff -u "$work/xml-reference" "$work/actual"

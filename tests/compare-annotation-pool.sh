@@ -31,7 +31,7 @@ Path(sys.argv[1]).write_bytes(header + cp + words(0x21, 2, 4, 0, 0, 0, 1, 5, 0, 
 PY
 jar cfe "$work/app.jar" AnnotationPoolProbe -C "$work/classes" .
 "$java" -jar "$work/app.jar" >"$work/ref"
-"$cli" compile --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
 "$cli" run --allow-dir "" "$work/app.wasm" >"$work/actual"
 diff -u "$work/ref" "$work/actual"
 echo "PASS AnnotationPoolProbe"

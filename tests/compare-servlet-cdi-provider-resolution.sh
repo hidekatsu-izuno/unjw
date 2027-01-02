@@ -45,7 +45,7 @@ for namespace in jakarta javax; do
         javac --release 17 -cp "$tomcat:$legacy" -d "$classes" "$work/ServletCdiProviderResolutionProbe.java"
     fi
     jar cf "$work/provider-resolution.war" -C "$work/app" .
-    "$cli" compile "$work/provider-resolution.war" -o "$work/provider-resolution.wasm" 2>"$work/compiler.log" || {
+    "$cli" wasm "$work/provider-resolution.war" -o "$work/provider-resolution.wasm" 2>"$work/compiler.log" || {
         cat "$work/compiler.log" >&2
         exit 1
     }

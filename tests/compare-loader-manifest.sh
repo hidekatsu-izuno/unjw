@@ -34,7 +34,7 @@ jar cfm "$root/lib/a.jar" "$work/a.mf" -C "$work/A" .
 jar cf "$root/lib/b.jar" -C "$work/B" .
 jar cfem "$root/app.jar" LoaderManifestProbe "$work/root.mf" -C "$work/R" .
 "$java" -jar "$root/app.jar" >"$work/ref"
-"$cli" compile --java-version "$release" "$root/app.jar" -o "$work/app.wasm"
+"$cli" wasm --java-version "$release" "$root/app.jar" -o "$work/app.wasm"
 mv "$root" "$work/saved"
 "$cli" run "$work/app.wasm" >"$work/out" || { cat "$work/out"; exit 1; }
 diff -u "$work/ref" "$work/out"
@@ -47,7 +47,7 @@ if "$java" -jar "$work/unusable.jar" >"$work/java-error" 2>&1; then
     exit 1
 fi
 grep -q 'Unusable' "$work/java-error"
-if "$cli" compile --java-version "$release" "$work/unusable.jar" -o "$work/bad.wasm" >"$work/error" 2>&1; then
+if "$cli" wasm --java-version "$release" "$work/unusable.jar" -o "$work/bad.wasm" >"$work/error" 2>&1; then
     echo 'Unexpected compilation with malformed root Class-Path' >&2
     exit 1
 fi

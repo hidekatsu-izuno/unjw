@@ -73,7 +73,7 @@ compare 'store/pack.jar,store/./pack.jar,store/pack.jar'
 compare 'store/pack.jar!/lib/a.jar,linked/pack.jar!/lib,store/pack.jar!/lib'
 compare 'store/pack.jar!/lib,store/../store/pack.jar!/lib'
 (cd home && "$reference" -jar ../app.jar >../expected &&
-    "$cli" compile --java-version "$version" ../app.jar -o ../app.wasm)
+    "$cli" wasm --java-version "$version" ../app.jar -o ../app.wasm)
 mv home removed
 mv app.jar removed/
 "$cli" run app.wasm >actual
@@ -84,7 +84,7 @@ echo "PASS standalone PropertiesLauncher aliases (Java $version)"
 echo 'loader.path=store/pack.jar!/lib,other,store/./pack.jar!/lib' >root/loader.properties
 jar c0fm nested.jar manifest -C root .
 (cd removed && "$reference" -jar ../nested.jar >../expected &&
-    "$cli" compile --java-version "$version" ../nested.jar -o ../nested.wasm)
+    "$cli" wasm --java-version "$version" ../nested.jar -o ../nested.wasm)
 mv removed/store relocated
 mv nested.jar relocated/
 "$cli" run nested.wasm >actual

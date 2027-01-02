@@ -61,7 +61,7 @@ for scenario in Lifecycle ValidationOnly Rejected DiscoveryError; do
     jar cf "$work/$scenario.war" -C "$work/app" .
     wasm="$work/$scenario.wasm"
     failed=0
-    "$cli" compile "$work/$scenario.war" -o "$wasm" 2>"$work/compiler.log" || failed=1
+    "$cli" wasm "$work/$scenario.war" -o "$wasm" 2>"$work/compiler.log" || failed=1
     if [[ $failed != "$reference_failed" ]]; then
         echo "Unexpected compilation result for $scenario" >&2
         cat "$work/compiler.log" >&2

@@ -39,7 +39,7 @@ for scenario in dependency missing original changed inaccessible replaced; do
         *) : >"$work/colors" ;;
     esac
     sed '1,/^guards /d' "$work/ref" | diff -u "$work/colors" -
-    "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+    "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run "$work/app.wasm" -- "${args[@]}" >"$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS qualified enum switch $scenario (Java $version)"

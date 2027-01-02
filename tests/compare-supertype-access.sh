@@ -32,7 +32,7 @@ compare() {
         fi
     fi
     "$java" "${launch[@]}" "${args[@]}" >jdk.out 2>jdk.err || expected=$?
-    "$cli" compile --java-version "$version" "${path[@]}" app.jar -o app.wasm
+    "$cli" wasm --java-version "$version" "${path[@]}" app.jar -o app.wasm
     "$cli" run app.wasm -- "${args[@]}" >wc.out 2>wc.err || actual=$?
     diff -u jdk.out wc.out
     diff -u jdk.err wc.err

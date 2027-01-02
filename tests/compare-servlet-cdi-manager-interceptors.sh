@@ -36,7 +36,7 @@ ordered bindings lazy validated invoked
 ordered bindings lazy validated invoked
 EXPECTED
 jar cf "$work/manager-interceptors.war" -C "$work/app" .
-"$cli" compile "$work/manager-interceptors.war" -o "$work/manager-interceptors.wasm" 2>"$work/compiler.log" || {
+"$cli" wasm "$work/manager-interceptors.war" -o "$work/manager-interceptors.wasm" 2>"$work/compiler.log" || {
     cat "$work/compiler.log" >&2
     exit 1
 }
