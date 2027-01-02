@@ -116,3 +116,140 @@ impl Engine {
         self.open()?.read(buf)
     }
 }
+
+use std::{
+    pin::Pin,
+    task::{Context, Poll, ready},
+};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+pub struct Tunnel<S> {
+    socket: S,
+    engine: Engine,
+    closed: bool,
+    partial: Vec<u8>,
+}
+pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
+    socket: S,
+    engine: Engine,
+) -> io::Result<Tunnel<S>> {
+    let mut tunnel = Tunnel {
+        socket,
+        engine,
+        partial: Vec::new(),
+        closed: false,
+    };
+    std::future::poll_fn(|cx| {
+        loop {
+            ready!(tunnel.send(cx))?;
+            if tunnel.engine.ready() {
+                return Poll::Ready(Ok::<(), io::Error>(()));
+            }
+            ready!(tunnel.receive(cx))?;
+        }
+    })
+    .await?;
+    Ok(tunnel)
+}
+impl<S: AsyncRead + AsyncWrite + Unpin> Tunnel<S> {
+    pub fn engine(&self) -> &Engine {
+        &self.engine
+    }
+    pub fn alpn(&self) -> io::Result<Option<Vec<u8>>> {
+        self.engine.alpn()
+    }
+    pub fn peer_certificate(&self) -> io::Result<Vec<u8>> {
+        self.engine.peer_certificate()
+    }
+    fn send(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let output = &mut self.engine.records()?.output;
+        while !output.is_empty() {
+            let n = ready!(Pin::new(&mut self.socket).poll_write(cx, output.as_slices().0))?;
+            if n == 0 {
+                return Poll::Ready(Err(io::ErrorKind::WriteZero.into()));
+            }
+            output.drain(..n);
+        }
+        Pin::new(&mut self.socket).poll_flush(cx)
+    }
+    fn receive(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        // Read exactly one TLS record. A Java socket layered with
+        // autoClose=false may continue with plaintext after close_notify.
+        loop {
+            let used = self.partial.len();
+            let size = if used < 5 {
+                5
+            } else {
+                5 + usize::from(u16::from_be_bytes([self.partial[3], self.partial[4]]))
+            };
+            if size > 5 + 16384 + 2048 {
+                return Poll::Ready(Err(io::ErrorKind::InvalidData.into()));
+            }
+            if used == size {
+                let result = self.engine.feed(&self.partial);
+                self.partial.clear();
+                return Poll::Ready(result);
+            }
+            let mut bytes = [0; 4096];
+            let mut input = ReadBuf::new(&mut bytes[..(size - used).min(4096)]);
+            ready!(Pin::new(&mut self.socket).poll_read(cx, &mut input))?;
+            if input.filled().is_empty() {
+                return Poll::Ready(Err(io::ErrorKind::UnexpectedEof.into()));
+            }
+            self.partial.extend_from_slice(input.filled());
+        }
+    }
+}
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for Tunnel<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        if buf.remaining() == 0 {
+            return Poll::Ready(Ok(()));
+        }
+        loop {
+            ready!(self.send(cx))?;
+            match self.engine.decrypt(buf.initialize_unfilled()) {
+                Ok(n) => {
+                    buf.advance(n);
+                    return Poll::Ready(Ok(()));
+                }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                    ready!(self.send(cx))?;
+                    ready!(self.receive(cx))?;
+                }
+                Err(e) => return Poll::Ready(Err(e)),
+            }
+        }
+    }
+}
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Tunnel<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        if self.closed {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        ready!(self.send(cx))?;
+        let n = self.engine.encrypt(buf)?;
+        if let Poll::Ready(result) = self.send(cx) {
+            result?;
+        }
+        Poll::Ready(Ok(n))
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.send(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if !self.closed {
+            ready!(self.send(cx))?;
+            self.engine.close()?;
+            self.closed = true;
+        }
+        ready!(self.send(cx))?;
+        Pin::new(&mut self.socket).poll_shutdown(cx)
+    }
+}
