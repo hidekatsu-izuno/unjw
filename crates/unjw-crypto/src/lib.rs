@@ -16,6 +16,7 @@ pub mod identity;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod java_keys;
 pub mod pbkdf2;
+pub mod pem;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod rsa;
 use der::next_element;

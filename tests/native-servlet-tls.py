@@ -1,6 +1,8 @@
 """Exercise the packaged Servlet listener with a disposable OS identity."""
-from http.client import HTTPResponse
+from http.client import HTTPResponse, RemoteDisconnected
 from pathlib import Path
+import hashlib
+import json
 import os
 import re
 import socket
@@ -14,19 +16,66 @@ import zipfile
 cli = Path("target/debug/unjw.exe" if os.name == "nt" else "target/debug/unjw").resolve()
 certificate = Path("identity.cer").resolve()
 der = certificate.read_bytes()
-context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-context.load_verify_locations(cadata=der)
-context.set_alpn_protocols(["http/1.1"])
-context.minimum_version = ssl.TLSVersion.TLSv1_2
+
+
+def request(port, path, identity=None):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=der)
+    context.set_alpn_protocols(["http/1.1"])
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    if identity:
+        context.load_cert_chain(root / (identity + ".pem"), root / (identity + ".key"))
+    with socket.create_connection(("127.0.0.1", port), timeout=15) as tcp:
+        with context.wrap_socket(tcp, server_hostname="localhost") as stream:
+            assert stream.getpeercert(binary_form=True) == der
+            if sys.platform == "darwin":
+                assert stream.version() == "TLSv1.2", stream.version()
+            stream.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode())
+            response = HTTPResponse(stream)
+            response.begin()
+            return response.status, response.read()
+
+
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
+    source = Path("tests/fixtures/ServletClientCertProbe.java").resolve()
+    api = Path("servlet-api.jar").resolve()
+    subprocess.run(["javac", "--release", "17", "-cp", api, "-d", root, source], check=True)
     with zipfile.ZipFile(root / "probe.war", "w") as archive:
-        archive.writestr("WEB-INF/web.xml",
-            '<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.1"/>')
-        archive.writestr("probe.txt", b"native tls")
+        archive.write(root / "ServletClientCertProbe.class", "WEB-INF/classes/ServletClientCertProbe.class")
+        archive.writestr("WEB-INF/web.xml", """<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.1">
+          <servlet><servlet-name>probe</servlet-name><servlet-class>ServletClientCertProbe</servlet-class></servlet>
+          <servlet-mapping><servlet-name>probe</servlet-name><url-pattern>/*</url-pattern></servlet-mapping>
+          <security-constraint>
+            <web-resource-collection><web-resource-name>private</web-resource-name><url-pattern>/private</url-pattern></web-resource-collection>
+            <auth-constraint><role-name>reader</role-name></auth-constraint>
+          </security-constraint>
+          <login-config><auth-method>CLIENT-CERT</auth-method></login-config>
+          <security-role><role-name>reader</role-name></security-role>
+        </web-app>""")
+    for name in ("alice", "other"):
+        (root / "client.cnf").write_text(f"""[req]
+prompt=no
+distinguished_name=dn
+x509_extensions=usage
+[dn]
+CN={name}
+[usage]
+keyUsage=critical,digitalSignature
+extendedKeyUsage=clientAuth
+basicConstraints=critical,CA:FALSE
+""")
+        subprocess.run(["openssl", "req", "-config", "client.cnf", "-newkey", "rsa:2048",
+                        "-nodes", "-x509", "-sha256", "-days", "1", "-keyout", name + ".key",
+                        "-out", name + ".pem"], cwd=root, check=True)
+    alice = ssl.PEM_cert_to_DER_cert((root / "alice.pem").read_text())
+    (root / "realm.json").write_text(json.dumps({"certificates": [{
+        "sha256": hashlib.sha256(alice).hexdigest(), "name": "alice", "roles": ["reader"]
+    }]}))
     subprocess.run([cli, "wasm", "probe.war", "-o", "probe.wasm"],
                    cwd=root, check=True, timeout=180)
-    command = [cli, "run", "--listen", "127.0.0.1:0", "--tls-cert", certificate]
+    command = [cli, "run", "--listen", "127.0.0.1:0", "--tls-cert", certificate,
+               "--tls-client-ca", "alice.pem", "--realm", "realm.json"]
     rejected = subprocess.run(command + ["--tls-key", "forbidden.pem", "probe.wasm"],
                               cwd=root, capture_output=True, timeout=30)
     assert rejected.returncode and b"--tls-key" in rejected.stderr, rejected.stderr
@@ -41,17 +90,18 @@ with tempfile.TemporaryDirectory() as directory:
                     break
                 time.sleep(0.2)
             assert match, log.read_bytes()
-            with socket.create_connection(("127.0.0.1", int(match[1])), timeout=15) as tcp:
-                with context.wrap_socket(tcp, server_hostname="localhost") as stream:
-                    assert stream.getpeercert(binary_form=True) == der
-                    if sys.platform == "darwin":
-                        assert stream.version() == "TLSv1.2", stream.version()
-                    stream.sendall(b"GET /probe.txt HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-                    response = HTTPResponse(stream)
-                    response.begin()
-                    assert response.status == 200, response.status
-                    assert response.read() == b"native tls"
-                    print("Servlet HTTPS", stream.version(), stream.cipher()[0])
+            port = int(match[1])
+            assert request(port, "/public") == (200, b"null/null/-/false/-")
+            assert request(port, "/private")[0] == 403
+            authenticated = request(port, "/private", "alice")
+            assert authenticated == (200, b"CLIENT_CERT/alice/alice/true/CN=alice"), authenticated
+            try:
+                request(port, "/public", "other")
+            except (ssl.SSLError, ConnectionError, RemoteDisconnected):
+                pass
+            else:
+                raise AssertionError("untrusted client received HTTP response")
+            assert request(port, "/public")[0] == 200
         except Exception:
             print(log.read_text(errors="replace"), file=sys.stderr)
             raise

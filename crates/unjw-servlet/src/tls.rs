@@ -29,4 +29,6 @@ pub struct Attributes {
     pub fingerprint: Option<[u8; 32]>,
     #[cfg(not(any(windows, target_os = "macos")))]
     pub certificates: Vec<openssl::x509::X509>,
+    #[cfg(any(windows, target_os = "macos"))]
+    pub certificates: Vec<Vec<u8>>,
 }

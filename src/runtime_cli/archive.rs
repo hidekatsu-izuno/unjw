@@ -71,7 +71,10 @@ mod compiler;
 #[cfg(feature = "compiler")]
 pub use compiler::{ProcessorModel, compile_sources, document_sources, source_model};
 mod crypto;
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) use crypto::certificate_array;
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) use crypto::der_certificate_array;
 mod date_format;
 mod decoder;
 mod dynamic_classes;

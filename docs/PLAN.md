@@ -2462,7 +2462,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **HTTPS**　Maven と既定の HTTP クライアントでは、Windows は [Schannel](../crates/unjw-net/src/schannel.rs)、macOS は [Network.framework](../crates/unjw-net/src/network.swift) を使う。送信先の制限時は許可済み IP に接続し、元のホスト名で証明書を検証する。Java の [SSLEngine](../src/runtime_cli/archive/crypto/engine/native.rs) と既存ソケットへの TLS 追加は [レコード処理](../crates/unjw-net/src/records.rs) を共有する。macOS の [Secure Transport](../crates/unjw-net/src/secure_transport.rs) は TLS 1.2 のみで、TLS 1.3 専用指定は例外にする。既定の鍵・信頼設定とホスト名検証を使える経路から移行し、禁止条件の検査に必要な情報が取得できない場合は接続を拒否する。既定の HttpsURLConnection・WebSocket と CONNECT トンネルにも同じ選択を適用する。通常の macOS の SSLSocket と独自の鍵・信頼設定には OpenSSL 経路が残る。
 
-**Servlet の受信**　Windows・macOS では `--tls-cert` に指定した DER 証明書と完全一致するユーザーの OS 登録済み ID だけを使う。PEM 秘密鍵の自動登録は行わない。Windows は TLS 1.2/1.3、macOS は受け付け済みソケットで TLS 1.2 と HTTP/1.1 に対応する。[実配備試験](../tests/native-servlet-tls.py) では証明書の一致と WAR の HTTPS 応答を検査する。専用 CA でのクライアント認証の移行完了まで両 OS とも `--tls-client-ca` を起動時に拒否する。Linux は従来の PEM 指定と OpenSSL のクライアント認証を維持する。
+**Servlet の受信**　Windows・macOS では `--tls-cert` に指定した DER 証明書と完全一致するユーザーの OS 登録済み ID だけを使う。PEM 秘密鍵の自動登録は行わない。Windows は TLS 1.2/1.3、macOS は受け付け済みソケットで TLS 1.2 と HTTP/1.1 に対応する。[実配備試験](../tests/native-servlet-tls.py) では証明書の一致と WAR の HTTPS 応答を検査する。`--tls-client-ca` で明示した PEM の信頼先だけでクライアント証明書を検証する。未提示時は公開 URL に限り匿名で許可し、提示した証明書の検証失敗時は接続を拒否する。Linux は従来の PEM 指定と OpenSSL のクライアント認証を維持する。
 
 **macOS の残作業**　証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
 
@@ -4420,7 +4420,7 @@ Java 21 以降の `List.reversed()` は添字と走査方向を反転したラ�
 
 <a id="scope-servlet-auth"></a>
 
-**Servlet の CLIENT-CERT 認証**　[記述子](../src/wasm/http/servlet/descriptor.rs) に `CLIENT-CERT` を指定して WAR を再変換する。起動時は [TLS リスナー](../crates/unjw-servlet/src/tls.rs) の `--tls-cert` と `--tls-key` に加えて `--tls-client-ca` に専用 CA を指定し、[realm](../crates/unjw-servlet/src/realm.rs) の `certificates` に検証済みリーフ証明書の DER の SHA-256 指紋、ユーザー名、ロールを登録する。証明書未提示では公開 URL を許可し、保護 URL への未提示、未登録、ロール不足は 403 とする。提示された証明書の検証失敗は TLS 接続を拒否する。接続ごとに再検証するため、このモードだけ TLS セッション再開を無効にする。HTTP ヘッダーやセッションの認証情報は代用しない。
+**Servlet の CLIENT-CERT 認証**　[記述子](../src/wasm/http/servlet/descriptor.rs) に `CLIENT-CERT` を指定して WAR を再変換する。起動時は [TLS リスナー](../crates/unjw-servlet/src/tls.rs) の `--tls-cert`（Linux は `--tls-key` も必要）に加えて `--tls-client-ca` に専用 CA を指定し、[realm](../crates/unjw-servlet/src/realm.rs) の `certificates` に検証済みリーフ証明書の DER の SHA-256 指紋、ユーザー名、ロールを登録する。証明書未提示では公開 URL を許可し、保護 URL への未提示、未登録、ロール不足は 403 とする。提示された証明書の検証失敗は TLS 接続を拒否する。接続ごとに再検証するため、このモードだけ TLS セッション再開を無効にする。HTTP ヘッダーやセッションの認証情報は代用しない。
 
 [Servlet 6.1 第3章](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1) のリクエスト属性 `jakarta.servlet.request.X509Certificate` にはリーフとクライアントが送った検証済みの中間証明書を順に格納する。旧名前空間では `javax.servlet.request.X509Certificate` を使う。[ループバック試験](../tests/compare-servlet-client-cert.py) で通常の Wasm、WASI HTTP コンポーネント、旧名前空間の WAR について、未提示、未信頼、期限切れ、未登録、ロール不足、登録済みユーザーの認証方式・主体・ロール・証明書、HTTP/2 の接続再利用を確認した。専用 CA と realm の指定漏れ、指紋の重複は起動時に拒否した。旧名前空間では `unjw.config.json` の `run` から専用 CA を指定した。既存の BASIC 認証を含む `--declare-roles` は両形式で各 29 件が一致した。
 

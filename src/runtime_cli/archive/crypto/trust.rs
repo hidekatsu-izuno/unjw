@@ -850,6 +850,18 @@ pub(super) fn link<T: 'static>(
     keys::link(linker)
 }
 
+/// Convert verified DER chains only when an application asks for Java objects.
+pub(in crate::runtime_cli) fn der_certificate_array<T>(
+    caller: &mut Caller<'_, T>,
+    array: &GuestArray,
+    template: &Rooted<StructRef>,
+    certificates: &[impl AsRef<[u8]>],
+) -> Result<GuestArray> {
+    let values = certificates.iter().map(|der| X509::from_der(der.as_ref()))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    certificate_array(caller, array, template, values)
+}
+
 pub(in crate::runtime_cli) fn certificate_array<T, Cert: Send + Sync + 'static>(
     caller: &mut Caller<'_, T>,
     array: &GuestArray,

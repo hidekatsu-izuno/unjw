@@ -12,16 +12,19 @@ impl Tls {
     pub fn load(certificate: &Path, key: Option<&Path>, ca: Option<&Path>) -> Result<Self> {
         ensure!(
             key.is_none(),
-            "PEM private keys are not accepted by the OS listener"
-        );
-        ensure!(
-            ca.is_none(),
-            "--tls-client-ca is unavailable for native Servlet TLS"
+            "--tls-key is not accepted by the OS listener"
         );
         let der = std::fs::read(certificate)
             .with_context(|| format!("reading server certificate {}", certificate.display()))?;
         let server = Server::from_certificate(&der)
             .context("expected a DER certificate matching an OS server identity")?;
+        if let Some(path) = ca {
+            let pem = std::fs::read_to_string(path)
+                .with_context(|| format!("reading client CA {}", path.display()))?;
+            let anchors = unjw_crypto::pem::certificates(&pem)
+                .context("expected a nonempty PEM bundle of client CA certificates")?;
+            return Ok(Self(server.with_client_anchors(&anchors)?, true));
+        }
         Ok(Self(server, false))
     }
 
@@ -42,12 +45,18 @@ impl Tls {
             .map(|id| id.iter().map(|b| format!("{b:02x}")).collect::<String>());
         #[cfg(target_os = "macos")]
         let session_id = None;
+        let certificates = stream.engine().verified_client().unwrap_or_default();
+        let fingerprint = certificates
+            .first()
+            .map(|leaf| unjw_crypto::sha256(leaf))
+            .transpose()?;
         let attributes = Some(Arc::new(Attributes {
             protocol,
             cipher_suite,
             key_size,
             session_id,
-            fingerprint: None,
+            fingerprint,
+            certificates: certificates.to_vec(),
         }));
         #[cfg(windows)]
         let protocol = match stream.alpn()?.as_deref() {
