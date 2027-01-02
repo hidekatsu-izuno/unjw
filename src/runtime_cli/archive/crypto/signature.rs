@@ -1,4 +1,4 @@
-//! OpenSSL signing state for guest JCA objects.
+//! Signing state for guest JCA objects.
 
 use crate::runtime_cli::MutexExt;
 pub(super) mod keys;
@@ -311,7 +311,85 @@ impl Key {
     }
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+struct NativeRsa {
+    scheme: unjw_crypto::rsa::Scheme,
+    digest: Digest,
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+impl NativeRsa {
+    fn new(algorithm: &Algorithm, params: Option<Pss>) -> SignatureResult<Option<Self>> {
+        let (digest, salt) = match (algorithm.family, params) {
+            (Family::Rsa, _) => (algorithm.digest.ok_or(sig::ALGORITHM)?, None),
+            (Family::RsaPss, Some(p)) => {
+                if p.digest.type_() != p.mgf_digest.type_() {
+                    return Err(sig::PARAMETERS);
+                }
+                (p.digest, Some(p.salt as u32))
+            }
+            _ => return Ok(None),
+        };
+        let name = digest.type_().short_name().map_err(|_| sig::ALGORITHM)?;
+        let scheme = unjw_crypto::rsa::Scheme::new(name, salt).ok_or(sig::PARAMETERS)?;
+        let (_, digest) = Digest::open(jca::HASH, name, |_| None).ok_or(sig::ALGORITHM)?;
+        Ok(Some(Self { scheme, digest }))
+    }
+
+    // PKCS #1 represents key components only. Check the PSS restrictions
+    // in the original SubjectPublicKeyInfo before passing a key to the OS.
+    fn validate_key(key: &Key, params: Option<Pss>) -> SignatureResult<()> {
+        let Some(params) = params else { return Ok(()) };
+        let (bits, restricted) = match key {
+            Key::Private(k) => (k.bits(), k.id() == Id::RSA_PSS),
+            Key::Public(k) => (k.bits(), k.id() == Id::RSA_PSS),
+        };
+        if (bits as usize).saturating_sub(1).div_ceil(8)
+            < params.digest.size() + params.salt as usize + 2
+        {
+            return Err(sig::KEY);
+        }
+        if !restricted {
+            return Ok(());
+        }
+        let encoded = match key {
+            Key::Private(k) => k.public_key_to_der(),
+            Key::Public(k) => k.public_key_to_der(),
+        }
+        .map_err(|_| sig::KEY)?;
+        let mut input = encoded.as_slice();
+        let mut spki = unjw_crypto::read_element(&mut input, 0x30).ok_or(sig::KEY)?;
+        let mut alg = unjw_crypto::read_element(&mut spki, 0x30).ok_or(sig::KEY)?;
+        let oid = unjw_crypto::read_element(&mut alg, 6).ok_or(sig::KEY)?;
+        if oid != [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 10] {
+            return Err(sig::KEY);
+        }
+        if !alg.is_empty() {
+            let (digest, mask, min_salt) = unjw_crypto::pss(alg).ok_or(sig::KEY)?;
+            let limits = Pss::new(digest, "MGF1", mask, min_salt, 1).ok_or(sig::KEY)?;
+            if params.digest.type_() != limits.digest.type_()
+                || params.mgf_digest.type_() != limits.mgf_digest.type_()
+                || params.salt < min_salt
+            {
+                return Err(sig::KEY);
+            }
+        }
+        Ok(())
+    }
+
+    fn snapshot(&self) -> SignatureResult<Vec<u8>> {
+        self.digest
+            .try_clone_hash()
+            .ok_or(sig::FAILED)?
+            .finish()
+            .1
+            .ok_or(sig::FAILED)
+    }
+}
+
 struct Active {
+    #[cfg(any(windows, target_os = "macos"))]
+    native: Option<NativeRsa>,
     key: Key,
     context: Option<MdCtx>,
     message: Zeroizing<Vec<u8>>,
@@ -326,8 +404,27 @@ struct State {
 
 impl State {
     fn initialize(&mut self, key: Key) -> SignatureResult<()> {
+        #[cfg(any(windows, target_os = "macos"))]
+        let native = NativeRsa::new(&self.algorithm, self.pss)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        let context = if native.is_some() {
+            let id = match &key {
+                Key::Private(k) => k.id(),
+                Key::Public(k) => k.id(),
+            };
+            if !self.algorithm.accepts(id) {
+                return Err(sig::KEY);
+            }
+            NativeRsa::validate_key(&key, self.pss)?;
+            None
+        } else {
+            key.context(&self.algorithm, self.pss)?
+        };
+        #[cfg(not(any(windows, target_os = "macos")))]
         let context = key.context(&self.algorithm, self.pss)?;
         self.active = Some(Active {
+            #[cfg(any(windows, target_os = "macos"))]
+            native,
             key,
             context,
             message: Zeroizing::new(Vec::new()),
@@ -340,14 +437,24 @@ impl State {
         if self.algorithm.family != Family::RsaPss {
             return Err(sig::ALGORITHM);
         }
+        #[cfg(any(windows, target_os = "macos"))]
+        let native = NativeRsa::new(&self.algorithm, Some(params))?;
         if let Some(active) = &mut self.active {
             if active.started {
                 return Err(sig::STATE);
             }
-            active.context = active
-                .key
-                .context(&self.algorithm, Some(params))
-                .map_err(|_| sig::PARAMETERS)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            {
+                NativeRsa::validate_key(&active.key, Some(params)).map_err(|_| sig::PARAMETERS)?;
+                active.native = native;
+            }
+            #[cfg(not(any(windows, target_os = "macos")))]
+            {
+                active.context = active
+                    .key
+                    .context(&self.algorithm, Some(params))
+                    .map_err(|_| sig::PARAMETERS)?;
+            }
         }
         self.pss = Some(params);
         Ok(())
@@ -355,6 +462,14 @@ impl State {
 
     fn update(&mut self, data: &[u8]) -> SignatureResult<()> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(native) = &mut active.native {
+            if native.digest.update(data) != jca::OK {
+                return Err(sig::FAILED);
+            }
+            active.started = true;
+            return Ok(());
+        }
         let context = active.context.as_mut().ok_or(sig::FAILED)?;
         if self.algorithm.one_shot() {
             active
@@ -378,6 +493,20 @@ impl State {
         let Key::Private(key) = &active.key else {
             return Err(sig::STATE);
         };
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(native) = &active.native {
+            let rsa = key.rsa().map_err(|_| sig::KEY)?;
+            if capacity < rsa.size() as usize {
+                return Err(sig::FAILED);
+            }
+            let der = Zeroizing::new(rsa.private_key_to_der().map_err(|_| sig::KEY)?);
+            let signature = native
+                .scheme
+                .sign(&der, &native.snapshot()?)
+                .ok_or(sig::FAILED)?;
+            self.reset()?;
+            return Ok(signature);
+        }
         let mut output = Vec::new();
         if self.algorithm.one_shot() {
             let mut context = active
@@ -415,6 +544,19 @@ impl State {
             self.reset()?;
             return Ok(false);
         }
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(native) = &active.native {
+            let der = key
+                .rsa()
+                .and_then(|k| k.public_key_to_der_pkcs1())
+                .map_err(|_| sig::KEY)?;
+            let valid = native
+                .scheme
+                .verify(&der, &native.snapshot()?, data)
+                .ok_or(sig::FAILED)?;
+            self.reset()?;
+            return Ok(valid);
+        }
         let data = self.algorithm.verification_encoding(key, data)?;
         let context = active.context.as_mut().ok_or(sig::FAILED)?;
         // OpenSSL can queue errors for an invalid RSA signature. Its result
@@ -445,6 +587,14 @@ impl State {
 
     fn reset(&mut self) -> SignatureResult<()> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(native) = &mut active.native {
+            if native.digest.reset() != jca::OK {
+                return Err(sig::FAILED);
+            }
+            active.started = false;
+            return Ok(());
+        }
         active.context = active.key.context(&self.algorithm, self.pss)?;
         active.message.zeroize();
         active.started = false;
@@ -554,7 +704,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let algorithm = &state.algorithm;
             let available = match (algorithm.family, algorithm.digest.map(MdRef::type_)) {
                 (Family::Rsa, Some(Nid::MD5 | Nid::SHA1)) => release <= 11,
-                (Family::Rsa, Some(Nid::SHA3_224 | Nid::SHA3_256 | Nid::SHA3_384 | Nid::SHA3_512)) => false,
+                (
+                    Family::Rsa,
+                    Some(Nid::SHA3_224 | Nid::SHA3_256 | Nid::SHA3_384 | Nid::SHA3_512),
+                ) => false,
                 (Family::Rsa | Family::RsaPss, _) => release == 11,
                 _ => false,
             };
@@ -576,7 +729,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |caller: Caller<'_, T>, handle: Handle| {
             let state = state::<State, _>(&caller, &handle)?;
             let provider = state.lock_unpoisoned().algorithm.provider();
-            Ok(match provider { "SunRsaSign" => 1, "SunEC" => 2, _ => 0 })
+            Ok(match provider {
+                "SunRsaSign" => 1,
+                "SunEC" => 2,
+                _ => 0,
+            })
         },
     )?;
     linker.func_wrap(
@@ -667,6 +824,16 @@ mod tests {
         assert!(verify.verify(&bytes).unwrap());
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn pss_never_substitutes_a_different_mask_digest() {
+        let private = PKey::from_rsa(Rsa::generate(1024).unwrap()).unwrap();
+        let mut sign = operation("RSASSA-PSS", Key::Private(private));
+        let params = Pss::new("SHA-256", "MGF1", "SHA-384", 32, 1).unwrap();
+        assert_eq!(sign.set_pss(params), Err(sig::PARAMETERS));
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     #[test]
     fn pss_applies_independent_message_and_mask_digests() {
         let private = PKey::from_rsa(Rsa::generate(1024).unwrap()).unwrap();

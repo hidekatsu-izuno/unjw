@@ -1,4 +1,9 @@
 import java.security.MessageDigest;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.security.spec.MGF1ParameterSpec;
+import java.security.spec.PSSParameterSpec;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import javax.crypto.*;
@@ -14,6 +19,25 @@ public class NativeCryptoProbe {
             MessageDigest copy = (MessageDigest) hash.clone();
             copy.update(data, 17, 60);
             System.out.println(name + Arrays.toString(copy.digest()));
+        }
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair rsa = generator.generateKeyPair();
+        for (String name : new String[]{"SHA256withRSA", "RSASSA-PSS"}) {
+            Signature signer = Signature.getInstance(name);
+            if (name.equals("RSASSA-PSS")) {
+                signer.setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1));
+            }
+            signer.initSign(rsa.getPrivate());
+            signer.update(data);
+            byte[] signed = signer.sign();
+            signer.initVerify(rsa.getPublic());
+            signer.update(data);
+            if (!signer.verify(signed)) throw new AssertionError(name);
+            signed[10] ^= 1;
+            signer.update(data);
+            if (signer.verify(signed)) throw new AssertionError(name);
+            System.out.println(name + " verified");
         }
         SecureRandom rng = SecureRandom.getInstance("SHA1PRNG");
         rng.setSeed(data);

@@ -156,7 +156,14 @@ impl Algorithm {
             config
         };
         match self {
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Rsa => PKey::from_rsa(Rsa::generate(size)?),
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Rsa => {
+                let pair = unjw_crypto::rsa::generate(size)
+                    .ok_or_else(|| std::io::Error::other("RSA key generation unavailable"))?;
+                PKey::from_rsa(Rsa::private_key_from_der(&pair.private)?)
+            }
             Self::RsaPss => {
                 let mut ctx = PkeyCtx::new_id(Id::RSA_PSS)?;
                 ctx.keygen_init()?;
