@@ -212,6 +212,11 @@ mod tests {
     fn platform_certificate_policy_matches_java_constraints() {
         let cert = leaf();
         let der = cert.to_der().unwrap();
+        let mut tls_only = certificates::Checks::default();
+        assert!(tls_only.add_curve("P-256"));
+        let checks = certificates::Checks::default().with_tls(&tls_only);
+        assert!(checks.permits(&cert, 0, certificates::Usage::Generic, false));
+        assert!(!checks.permits(&cert, 0, certificates::Usage::Server, false));
         for (rule, expected) in [
             ("EC keySize < 256", true),
             ("EC keySize < 384", false),
@@ -224,7 +229,7 @@ mod tests {
                 for platform in [true, false] {
                     assert_eq!(
                         checks.permits_native(&der, 0, usage, platform),
-                        checks.permits(&cert, 0, usage, platform),
+                        checks.permits_openssl(&cert, 0, usage, platform),
                         "{rule}"
                     );
                 }

@@ -2,8 +2,6 @@
 use openssl::{
     error::ErrorStack,
     ex_data::Index,
-    nid::Nid,
-    pkey::Id,
     ssl::{Ssl, SslRef},
     x509::X509Ref,
 };
@@ -299,6 +297,20 @@ impl Checks {
     }
 
     pub fn permits(&self, cert: &X509Ref, millis: i64, usage: Usage, platform: bool) -> bool {
+        if !self.active() {
+            return true;
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            cert.to_der().is_ok_and(|der| self.permits_native(&der, millis, usage, platform))
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        self.permits_openssl(cert, millis, usage, platform)
+    }
+
+    #[cfg(any(test, not(any(windows, target_os = "macos"))))]
+    pub(super) fn permits_openssl(&self, cert: &X509Ref, millis: i64, usage: Usage, platform: bool) -> bool {
+        use openssl::{nid::Nid, pkey::Id};
         if self.invalid {
             return false;
         }
@@ -376,7 +388,9 @@ impl Checks {
                     _ => return false,
                 };
                 let Some(curve) = unjw::java::jar_signing::curve_id(name) else { return false };
-                if !self.permits_curve(Some(curve)) || self.tls_curves & (1u64 << curve) != 0 {
+                if !self.permits_curve(Some(curve))
+                    || (!matches!(usage, Usage::Generic) && self.tls_curves & (1u64 << curve) != 0)
+                {
                     return false;
                 }
                 ("EC", bits)
