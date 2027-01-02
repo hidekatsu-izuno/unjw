@@ -12,7 +12,9 @@ pub(in crate::runtime_cli::archive::crypto) struct RsaPublic {
 }
 
 impl RsaPublic {
-    pub(super) fn decode(encoded: &[u8]) -> Option<Self> {
+    pub(in crate::runtime_cli::archive::crypto::signature) fn decode(
+        encoded: &[u8],
+    ) -> Option<Self> {
         let (java_keys::Kind::Rsa, key) = java_keys::public(encoded)? else {
             return None;
         };
@@ -42,7 +44,8 @@ impl RsaPublic {
     }
 
     pub(super) fn component_bytes(&self, index: i32) -> Option<&[u8]> {
-        self.encoded.get(self.components.get(index as usize)?.clone())
+        self.encoded
+            .get(self.components.get(index as usize)?.clone())
     }
 
     pub(super) fn component(&self, index: i32) -> Option<num_bigint::BigInt> {
