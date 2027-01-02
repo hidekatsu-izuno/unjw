@@ -16,15 +16,25 @@ public class NativeSigningProbe {
         if (args.length == 0 || store.size() != 1 || store.getKey("other", null) != null)
             throw new AssertionError("unexpected key visibility");
         PrivateKey key = (PrivateKey) store.getKey("test", null);
-        if (!"RSA".equals(key.getAlgorithm()) || key.getEncoded() != null || key.getFormat() != null)
-            throw new AssertionError("expected opaque RSA key");
-        Signature sig = Signature.getInstance("SHA256withRSA");
+        boolean ec = "EC".equals(args[0]);
+        if (!(ec ? "EC" : "RSA").equals(key.getAlgorithm()) || key.getEncoded() != null || key.getFormat() != null)
+            throw new AssertionError("expected opaque signing key");
+        Signature sig = Signature.getInstance(ec ? "SHA256withECDSA" : "SHA256withRSA");
         sig.initSign(key);
         sig.update((byte) 42);
         byte[] signed = sig.sign();
+        sig.update((byte) 43);
+        byte[] second = sig.sign();
+        try {
+            sig.verify(signed);
+            throw new AssertionError("verify accepted in sign mode");
+        } catch (java.security.SignatureException expected) {
+        }
         sig.initVerify(store.getCertificate("test").getPublicKey());
         sig.update((byte) 42);
         if (!sig.verify(signed)) throw new AssertionError("verification failed");
+        sig.update((byte) 43);
+        if (!sig.verify(second)) throw new AssertionError("reuse failed");
         System.out.println("verified");
     }
 }

@@ -561,6 +561,10 @@ impl State {
 
     fn verify(&mut self, data: &[u8]) -> SignatureResult<bool> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        if active.signer.is_some() {
+            return Err(sig::STATE);
+        }
         let Key::Public(key) = &active.key else {
             return Err(sig::STATE);
         };

@@ -28,3 +28,25 @@ fn sign_with_test_identity() {
         assert_eq!(scheme.verify(public, &hash, &signature), Some(true));
     }
 }
+
+#[test]
+#[ignore = "requires a temporary OS EC identity"]
+fn sign_ec_with_test_identity() {
+    let cert = std::fs::read("../../identity-ec.cer").unwrap();
+    let identity = SigningIdentity::open(&cert).unwrap();
+    assert_eq!(identity.algorithm(), "EC");
+    let PublicKey::Ec(public, 256) = Certificate::parse(&cert).unwrap().key().unwrap() else {
+        panic!("expected EC P-256");
+    };
+    let hash = sha256(b"native EC identity").unwrap();
+    assert!(
+        identity
+            .sign(Some(Scheme::new("SHA256", None).unwrap()), &hash)
+            .is_none()
+    );
+    let signature = identity.sign(None, &hash).unwrap();
+    assert_eq!(
+        unjw_crypto::ec::verify(public, &hash, &signature),
+        Some(true)
+    );
+}
