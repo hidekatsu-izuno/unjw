@@ -487,6 +487,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::CertificatePublicKey.name(),
         |mut caller: Caller<'_, T>, handle: Handle| {
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(cert) = super::super::trust::certificate_fields(&caller, &handle)? {
+                let key = PKey::public_key_from_der(cert.subject_public_key_info).ok();
+                return key.map(|key| ExternRef::new(&mut caller, key)).transpose();
+            }
             let certificate = super::super::trust::decoded_certificate(&caller, &handle)?;
             let key = certificate.public_key().ok();
             key.map(|key| ExternRef::new(&mut caller, key)).transpose()

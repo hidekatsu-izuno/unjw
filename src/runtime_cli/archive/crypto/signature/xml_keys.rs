@@ -143,6 +143,9 @@ pub(in crate::runtime_cli::archive) fn codec<T: 'static>() -> KeyCodec<T> {
         decode,
         validate,
         validate_certificate: |value| match value {
+            #[cfg(any(windows, target_os = "macos"))]
+            XmlCertificate::Certificate(bytes) => super::super::trust::CertificateDer::accepts(bytes),
+            #[cfg(not(any(windows, target_os = "macos")))]
             XmlCertificate::Certificate(bytes) => X509::from_der(bytes).is_ok(),
             XmlCertificate::Crl(bytes) => X509Crl::from_der(bytes).is_ok(),
         },
@@ -150,6 +153,13 @@ pub(in crate::runtime_cli::archive) fn codec<T: 'static>() -> KeyCodec<T> {
             ExternRef::new(caller, public_key(key).context("invalid XML public key")?)
         },
         certificate: |caller, value| match value {
+            #[cfg(any(windows, target_os = "macos"))]
+            XmlCertificate::Certificate(bytes) => {
+                use super::super::trust::CertificateDer;
+                wasmtime::ensure!(CertificateDer::accepts(bytes), "invalid XML certificate");
+                ExternRef::new(caller, CertificateDer(bytes.clone()))
+            }
+            #[cfg(not(any(windows, target_os = "macos")))]
             XmlCertificate::Certificate(bytes) => ExternRef::new(caller, X509::from_der(bytes)?),
             XmlCertificate::Crl(bytes) => {
                 ExternRef::new(caller, Arc::new(X509Crl::from_der(bytes)?))

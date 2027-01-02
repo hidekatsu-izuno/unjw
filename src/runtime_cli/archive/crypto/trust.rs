@@ -894,10 +894,14 @@ pub(super) struct CertificateDer(pub(super) Arc<[u8]>);
 
 #[cfg(any(windows, target_os = "macos"))]
 impl CertificateDer {
+    pub(super) fn accepts(bytes: &[u8]) -> bool {
+        unjw_crypto::certificate::Certificate::parse(bytes)
+            .and_then(|cert| cert.java_version()).is_some()
+            && unjw_net::accepts_certificate_der(bytes)
+    }
+
     fn parse(bytes: &[u8]) -> Option<Self> {
-        let cert = unjw_crypto::certificate::Certificate::parse(bytes)?;
-        cert.java_version()?;
-        unjw_net::accepts_certificate_der(bytes).then(|| Self(bytes.into()))
+        Self::accepts(bytes).then(|| Self(bytes.into()))
     }
 }
 
@@ -907,7 +911,7 @@ type Encoding = Arc<[u8]>;
 type Encoding = Vec<u8>;
 
 #[cfg(any(windows, target_os = "macos"))]
-fn certificate_fields<'a, T>(
+pub(super) fn certificate_fields<'a, T>(
     caller: &'a Caller<'_, T>, handle: &Handle,
 ) -> Result<Option<unjw_crypto::certificate::Certificate<'a>>> {
     Ok(crate::runtime_cli::archive::host_ref_opt::<CertificateDer, _>(caller, handle)?

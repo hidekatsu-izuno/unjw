@@ -37,7 +37,8 @@ pub struct Certificate<'a> {
     pub validity: &'a [u8],
     version: Option<&'a [u8]>,
     extensions: &'a [u8],
-    spki: &'a [u8],
+    /// Complete SubjectPublicKeyInfo, including any RSA-PSS parameters.
+    pub subject_public_key_info: &'a [u8],
     tbs: &'a [u8],
     signature_algorithm: &'a [u8],
     signature: &'a [u8],
@@ -71,7 +72,7 @@ impl<'a> Certificate<'a> {
         let issuer = field(&mut attrs, 0x30)?;
         let validity = field(&mut attrs, 0x30)?;
         let subject = field(&mut attrs, 0x30)?;
-        let spki = field(&mut attrs, 0x30)?;
+        let subject_public_key_info = encoded(&mut attrs, 0x30)?;
         if field(&mut body, 0x30)? != signature_algorithm {
             return None;
         }
@@ -87,7 +88,7 @@ impl<'a> Certificate<'a> {
             validity,
             version,
             extensions: attrs,
-            spki,
+            subject_public_key_info,
             tbs,
             signature_algorithm,
             signature,
@@ -103,7 +104,7 @@ impl<'a> Certificate<'a> {
     }
 
     pub fn key(&self) -> Option<PublicKey<'a>> {
-        Self::decode_key(self.spki)
+        PublicKey::from_spki(self.subject_public_key_info)
     }
 
     fn decode_key(mut spki: &'a [u8]) -> Option<PublicKey<'a>> {
