@@ -35,7 +35,7 @@ See [API coverage and compatibility notes](docs/COMPATIBILITY.md#api-support) fo
 
 ## Installation
 
-Build from source with the latest stable Rust toolchain, Cargo, a C linker, and OpenSSL development files (`pkg-config` on Linux).
+Build from source with the latest stable Rust toolchain, Cargo, a C linker, and OpenSSL development files (`pkg-config` on Linux). macOS builds also require Xcode Command Line Tools with `xcrun`, `swiftc` and the macOS SDK for the CryptoKit AES-GCM bridge.
 
 ```sh
 git clone https://github.com/hidekatsu-izuno/unjw.git
