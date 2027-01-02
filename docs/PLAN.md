@@ -2454,7 +2454,11 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **macOS の接続方針**　CommonCrypto の公開 C API は Rust から直接呼ぶ。CryptoKit が必要な処理は、リポジトリ内の最小限の Swift コードを介して公開 API に接続する。`apple-cryptokit-rs` は採用しない。Java の引数検査、分割入力の管理、例外への変換は Rust 側に集約する。
 
-**公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。RSA-PSS 専用鍵の生成にも OS API を使う。macOS の Ed25519 署名と X25519 鍵共有は CryptoKit を使用する。Windows の EdDSA・XDH と両 OS の Ed448・X448・DSA 署名・SHA-3 署名は Java 例外を返す。鍵の形式変換には OpenSSL が残る。
+**公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。RSA-PSS 専用鍵の生成にも OS API を使う。macOS の Ed25519 署名と X25519 鍵共有は CryptoKit を使用する。Windows の EdDSA・XDH と両 OS の Ed448・X448・DSA 署名・SHA-3 署名は Java 例外を返す。RSA-PSS 専用鍵や楕円曲線鍵など、一部の鍵形式の変換には OpenSSL が残る。
+
+**通常の RSA 鍵**　Windows・macOS では証明書と `KeyFactory` から取得した [公開鍵](../src/runtime_cli/archive/crypto/signature/keys/rsa_public.rs) を SPKI で保持する。[一時秘密鍵](../src/runtime_cli/archive/crypto/signature/keys/rsa_private.rs) は OS が生成したものと PKCS#8 から読み込んだ完全な CRT 鍵に対応する。OS の取込検査で拒否された完全な CRT 鍵は再試行しない。署名処理は鍵データを共有し、最後の参照を解放するときに消去する。JKS・PKCS#12 に格納するときは PKCS#8 を直接保護する。OS に登録済みの署名用 ID はこの経路で書き出せない。
+
+**Windows の DH**　`KeyPairGenerator.initialize` の乱数源を省略した場合は CNG に任せる。アプリが `SecureRandom` を明示した場合は、指定を無視せず生成時に `ProviderException` を返す。
 
 **PKCS#12**　Windows・macOS では [PFX と MAC](../crates/unjw-crypto/src/pfx.rs)、[PBES2](../crates/unjw-crypto/src/pbes2.rs)、[鍵と証明書の属性](../src/runtime_cli/archive/crypto/trust/pkcs12/native.rs) を処理し、暗号処理は各 OS の機能に渡す。暗号化された内容は PBKDF2 と AES-CBC に対応し、旧形式の RC2・3DES は対象外とする。[OpenJDK との相互読み込み](../tests/native-pkcs12.py) で通常と空パスワードを区別する。鍵・証明書の Java オブジェクト化には OpenSSL が残る。
 
