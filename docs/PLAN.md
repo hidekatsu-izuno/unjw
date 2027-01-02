@@ -2450,7 +2450,9 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **ハッシュ・HMAC・乱数**　[unjw-crypto](../crates/unjw-crypto/src/lib.rs) は Windows で BCrypt、macOS で CommonCrypto、Linux で OpenSSL を使う。組み込みの `MessageDigest`・XML ダイジェスト・HMAC は OS が提供する方式だけを使い、利用できない方式は Java 側で例外にする。アプリ指定のプロバイダーは維持する。[手動試験](../.github/workflows/platform-crypto.yml) で各 OS の既知値・複製・再初期化と Windows・macOS のクレート依存を確認する。CLI 全体の依存解消とは別に判定する。
 
-**macOS の残作業**　共通鍵暗号・鍵導出には [CommonCrypto](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include)、公開鍵・鍵共有・Keychain・証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
+**共通鍵暗号と鍵導出**　[PBKDF2](../crates/unjw-crypto/src/pbkdf2.rs) は SecretKeyFactory と Kerberos で共有する。Windows は BCrypt、macOS は [CommonCrypto](https://github.com/apple-oss-distributions/CommonCrypto/tree/main/include) を使う。[AES の ECB・CBC](../crates/unjw-crypto/src/aes.rs) も両 OS で移行した。復号時は最終ブロックのパディングを共通処理で検査し、出力不足時は直前の状態から再試行できる。macOS の [CTR・CFB・CFB8・OFB](../crates/unjw-crypto/src/common_stream.rs) は CommonCryptor を使う。Windows の CTR・CFB・CFB8・OFB と両 OS の GCM は移行が残る。[AES 試験](../crates/unjw-crypto/tests/native_aes.rs) と [鍵導出試験](../crates/unjw-crypto/tests/native_pbkdf2.rs) はクレート単位で、Java からの通し試験は別に行う。
+
+**macOS の残作業**　公開鍵・鍵共有・Keychain・証明書・JAR/XML 署名には [Security](https://developer.apple.com/documentation/security)、TLS・HTTPS・JSSE には [Network](https://developer.apple.com/documentation/network) と Security を使う。下記の各段階で Windows と同じ入出力、失敗時の Java 例外、鍵の扱いを検査する。OS が提供しない機能を OpenSSL に委譲しない。
 
 | 用途 | Windows での担当と移行対象 |
 | --- | --- |
@@ -2460,7 +2462,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 | TLS | [Schannel と SSPI](https://learn.microsoft.com/en-us/windows/win32/secauthn/secure-channel) を [JSSE](../src/runtime_cli/tls.rs)、[HTTP](../src/runtime_cli/http_tls.rs)、[Servlet](../src/runtime_cli/servlet_tls.rs)、RMI で共有する。クライアント・サーバー、相互認証、SNI、ALPN、セッション再開、終了通知、`SSLEngine` の部分入出力と非同期 I/O を検査する。Java の制約と OS のポリシーをともに満たす場合だけ接続する。 |
 | 汎用多倍長演算 | [BigInteger](../src/runtime_cli/archive/big_integer.rs) と [BigDecimal](../src/runtime_cli/archive/big_decimal.rs) の係数は全 OS で Rust の `num_bigint::BigInt` を共有する。鍵・証明書を扱う OpenSSL プロバイダーとの境界で必要な場合だけ BIGNUM に変換する。速度・ピークメモリ・バイナリサイズの比較は別途行う。 |
 
-**乱数生成の移行状況**　[共通の乱数取得処理](../src/runtime_cli/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。macOS は `CCRandomGenerateBytes` を使い、Linux は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。Windows のビルドと実機検証、非 Windows の回帰確認は未完了。
+**乱数生成の移行状況**　[共通の乱数取得処理](../src/runtime_cli/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。macOS は `CCRandomGenerateBytes` を使い、Linux は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。乱数取得の単体試験は 3 OS で実施した。SHA1PRNG の内部ハッシュや追加シード処理などに OpenSSL 依存が残る。
 
 **実装順と受入条件**
 

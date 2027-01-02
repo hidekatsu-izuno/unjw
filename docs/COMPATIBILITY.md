@@ -1768,6 +1768,7 @@ memory or the combined size of all instances.
 ## Cryptography and TLS in binary archives
 
 - Built-in `MessageDigest`, XML digests, HMAC and random bytes use Windows BCrypt, macOS CommonCrypto or Linux OpenSSL. Available algorithms depend on the OS provider. For example, the macOS implementation supports SHA-224 and SHA-256 but does not expose SHA-512/224 or SHA-3. An unavailable built-in digest results in `NoSuchAlgorithmException`. Applications can still explicitly select a custom provider. The full CLI still needs OpenSSL for other operations.
+- PBKDF2 in SecretKeyFactory and Kerberos uses the same OS provider as HMAC. Windows and macOS use native AES ECB and CBC with shared Java padding checks. macOS also uses CommonCrypto for CTR, CFB, CFB8 and OFB. AES-GCM still uses OpenSSL.
 
 - Built-in `Sasl`: limited to `EXTERNAL`, `PLAIN`, and `CRAM-MD5` on clients and `CRAM-MD5` on servers; `jdk.sasl.disabledMechanisms` is read only on the first call to the built-in factories or factory enumeration and must be set beforehand.
 - JGSS input: only initial context token header framing is checked (`DEFECTIVE_TOKEN` / `BAD_MECH`); a recognized header does not establish a security context, and credential acquisition, authenticated exchange, and message protection remain unimplemented.
