@@ -1,6 +1,6 @@
 #![cfg(windows)]
 use schannel::{
-    cert_store::{CertStoreBuilder, Memory},
+    cert_store::Memory,
     schannel_cred::{Direction, Protocol, SchannelCred},
     tls_stream::Builder,
 };
@@ -12,15 +12,8 @@ use unjw_net::tls::Server;
 #[ignore = "requires a disposable localhost test certificate"]
 fn inbound_schannel() {
     let der = std::fs::read("../../server.cer").unwrap();
-    let store = CertStoreBuilder::new()
-        .read_only()
-        .open_current_user("My")
-        .unwrap();
-    let cert = store
-        .certs()
-        .find(|c| c.to_der() == der.as_slice())
-        .unwrap();
-    let server = Server::new(cert).unwrap();
+    assert!(Server::from_certificate(&[]).is_err());
+    let server = Server::from_certificate(&der).unwrap();
     for (protocol, version) in [(Protocol::Tls12, "TLSv1.2"), (Protocol::Tls13, "TLSv1.3")] {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()

@@ -282,3 +282,43 @@ impl AsyncWrite for Client {
         self.poll_flush(cx)
     }
 }
+
+/// Inbound TLS on a TCP stream already accepted by the Servlet listener.
+#[derive(Clone)]
+pub struct Server(security_framework::identity::SecIdentity);
+
+impl Server {
+    pub fn from_certificate(der: &[u8]) -> io::Result<Self> {
+        use security_framework::item::{
+            ItemClass, ItemSearchOptions, Limit, Reference, SearchResult,
+        };
+        let items = ItemSearchOptions::new()
+            .class(ItemClass::identity())
+            .load_refs(true)
+            .limit(Limit::All)
+            .search()
+            .map_err(io::Error::other)?;
+        let identity = items
+            .into_iter()
+            .find_map(|item| match item {
+                SearchResult::Ref(Reference::Identity(id))
+                    if id.certificate().ok()?.to_der().as_slice() == der =>
+                {
+                    Some(id)
+                }
+                _ => None,
+            })
+            .ok_or(io::ErrorKind::NotFound)?;
+        // Fail startup immediately when the selected identity cannot be used.
+        crate::records::Engine::apple_server(&identity, &[])?;
+        Ok(Self(identity))
+    }
+
+    pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        stream: S,
+    ) -> io::Result<crate::records::Tunnel<S>> {
+        let engine = crate::records::Engine::apple_server(&self.0, &[])?;
+        crate::records::handshake(stream, engine).await
+    }
+}

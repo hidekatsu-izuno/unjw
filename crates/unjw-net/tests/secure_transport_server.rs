@@ -1,34 +1,19 @@
 #![cfg(target_os = "macos")]
 use security_framework::{
-    item::{ItemClass, ItemSearchOptions, Limit, Reference, SearchResult},
+    certificate::SecCertificate,
     secure_transport::{ClientBuilder, SslProtocol},
 };
 use std::io::{Read, Write};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use unjw_net::records::{Engine, handshake};
+use unjw_net::tls::Server;
 
 #[test]
 #[ignore = "requires a disposable localhost Keychain identity"]
 fn inbound_secure_transport() {
     let der = std::fs::read("../../identity.cer").unwrap();
-    let identity = ItemSearchOptions::new()
-        .class(ItemClass::identity())
-        .load_refs(true)
-        .limit(Limit::All)
-        .search()
-        .unwrap()
-        .into_iter()
-        .find_map(|item| match item {
-            SearchResult::Ref(Reference::Identity(id))
-                if id.certificate().ok()?.to_der() == der =>
-            {
-                Some(id)
-            }
-            _ => None,
-        })
-        .unwrap();
-    let cert = identity.certificate().unwrap();
-    let engine = Engine::apple_server(&identity, &[]).unwrap();
+    let cert = SecCertificate::from_der(&der).unwrap();
+    assert!(Server::from_certificate(&[]).is_err());
+    let server = Server::from_certificate(&der).unwrap();
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -55,7 +40,7 @@ fn inbound_secure_transport() {
             });
             tokio::time::timeout(std::time::Duration::from_secs(15), async {
                 let (socket, _) = listener.accept().await.unwrap();
-                let mut stream = handshake(socket, engine).await.unwrap();
+                let mut stream = server.accept(socket).await.unwrap();
                 assert_eq!(stream.engine().protocol().unwrap(), "TLSv1.2");
                 assert!(
                     stream

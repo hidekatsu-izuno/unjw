@@ -306,6 +306,18 @@ impl Engine {
 #[derive(Clone)]
 pub struct Server(SchannelCred);
 impl Server {
+    /// Only the exact certificate in the caller's personal store is eligible.
+    pub fn from_certificate(der: &[u8]) -> io::Result<Self> {
+        let store = schannel::cert_store::CertStoreBuilder::new()
+            .read_only()
+            .open_current_user("My")?;
+        let certificate = store
+            .certs()
+            .find(|cert| cert.to_der() == der)
+            .ok_or(io::ErrorKind::NotFound)?;
+        Self::new(certificate)
+    }
+
     pub fn new(cert: schannel::cert_context::CertContext) -> io::Result<Self> {
         let creds = SchannelCred::builder()
             .enabled_protocols(&[Protocol::Tls12, Protocol::Tls13])
