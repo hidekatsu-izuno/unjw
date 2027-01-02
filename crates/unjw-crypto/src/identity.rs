@@ -6,6 +6,7 @@ use crate::rsa::Scheme;
 pub struct SigningIdentity {
     certificate: std::sync::Arc<[u8]>,
     rsa: bool,
+    bits: u32,
 }
 
 impl SigningIdentity {
@@ -14,20 +15,32 @@ impl SigningIdentity {
             return None;
         }
         use crate::certificate::{Certificate, PublicKey};
-        let rsa = match Certificate::parse(certificate)?.key()? {
-            PublicKey::Rsa(_, _, false) => true,
-            PublicKey::Ec(_, _) => false,
+        let (rsa, bits) = match Certificate::parse(certificate)?.key()? {
+            PublicKey::Rsa(_, bits, false) => (true, bits),
+            PublicKey::Ec(_, bits) => (false, bits),
             _ => return None,
         };
         platform::operate(certificate, None, &[])?;
         Some(Self {
             certificate: certificate.into(),
+            bits,
             rsa,
         })
     }
     pub fn certificate(&self) -> &[u8] {
         &self.certificate
     }
+    pub fn bits(&self) -> u32 {
+        self.bits
+    }
+
+    pub fn sign_p1363(&self, digest: &[u8]) -> Option<Vec<u8>> {
+        if self.rsa || !matches!(self.bits, 256 | 384 | 521) {
+            return None;
+        }
+        crate::ec::p1363(&self.sign(None, digest)?, (self.bits as usize).div_ceil(8))
+    }
+
     pub fn algorithm(&self) -> &'static str {
         if self.rsa { "RSA" } else { "EC" }
     }

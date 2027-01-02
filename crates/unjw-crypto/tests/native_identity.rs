@@ -13,6 +13,8 @@ fn sign_with_test_identity() {
     let cert = std::fs::read("../../identity.cer").unwrap();
     let identity = SigningIdentity::open(&cert).unwrap();
     assert_eq!(identity.algorithm(), "RSA");
+    assert_eq!(identity.bits(), 2048);
+    assert!(identity.sign_p1363(&[0; 32]).is_none());
     assert_eq!(identity.certificate(), cert);
     let PublicKey::Rsa(public, _, false) = Certificate::parse(&cert).unwrap().key().unwrap() else {
         panic!("expected RSA")
@@ -44,6 +46,8 @@ fn sign_ec_with_test_identity() {
             .sign(Some(Scheme::new("SHA256", None).unwrap()), &hash)
             .is_none()
     );
+    assert_eq!(identity.bits(), 256);
+    assert_eq!(identity.sign_p1363(&hash).unwrap().len(), 64);
     let signature = identity.sign(None, &hash).unwrap();
     assert_eq!(
         unjw_crypto::ec::verify(public, &hash, &signature),

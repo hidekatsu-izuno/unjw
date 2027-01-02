@@ -35,6 +35,16 @@ public class NativeSigningProbe {
         if (!sig.verify(signed)) throw new AssertionError("verification failed");
         sig.update((byte) 43);
         if (!sig.verify(second)) throw new AssertionError("reuse failed");
+        if (ec) {
+            sig = Signature.getInstance("SHA256withECDSAinP1363Format");
+            sig.initSign(key);
+            sig.update((byte) 44);
+            byte[] raw = sig.sign();
+            if (raw.length != 64) throw new AssertionError("P-256 signature length");
+            sig.initVerify(store.getCertificate("test").getPublicKey());
+            sig.update((byte) 44);
+            if (!sig.verify(raw)) throw new AssertionError("P1363 verification failed");
+        }
         System.out.println("verified");
     }
 }

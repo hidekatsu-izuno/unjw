@@ -266,6 +266,8 @@ impl Algorithm {
 }
 
 enum Key {
+    #[cfg(any(windows, target_os = "macos"))]
+    Identity(unjw_crypto::identity::SigningIdentity),
     Private(PKey<Private>),
     Public(PKey<Public>),
 }
@@ -273,6 +275,8 @@ enum Key {
 impl Key {
     fn context(&self, algorithm: &Algorithm, pss: Option<Pss>) -> SignatureResult<Option<MdCtx>> {
         let id = match self {
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Identity(_) => return Err(sig::KEY),
             Self::Private(key) => key.id(),
             Self::Public(key) => key.id(),
         };
@@ -285,6 +289,8 @@ impl Key {
         let digest = pss.map(|value| value.digest).or(algorithm.digest);
         let mut context = MdCtx::new().map_err(|_| sig::FAILED)?;
         match self {
+            #[cfg(any(windows, target_os = "macos"))]
+            Self::Identity(_) => return Err(sig::KEY),
             Self::Private(key) => {
                 if key.id() == Id::DSA
                     && let Some(digest) = digest
@@ -346,6 +352,7 @@ impl NativeSignature {
     fn validate_key(key: &Key, params: Option<Pss>) -> SignatureResult<()> {
         let Some(params) = params else { return Ok(()) };
         let (bits, restricted) = match key {
+            Key::Identity(identity) => (identity.bits(), false),
             Key::Private(k) => (k.bits(), k.id() == Id::RSA_PSS),
             Key::Public(k) => (k.bits(), k.id() == Id::RSA_PSS),
         };
@@ -358,6 +365,7 @@ impl NativeSignature {
             return Ok(());
         }
         let encoded = match key {
+            Key::Identity(_) => return Err(sig::KEY),
             Key::Private(k) => k.public_key_to_der(),
             Key::Public(k) => k.public_key_to_der(),
         }
@@ -394,8 +402,6 @@ impl NativeSignature {
 
 struct Active {
     #[cfg(any(windows, target_os = "macos"))]
-    signer: Option<unjw_crypto::identity::SigningIdentity>,
-    #[cfg(any(windows, target_os = "macos"))]
     native: Option<NativeSignature>,
     key: Key,
     context: Option<MdCtx>,
@@ -414,8 +420,9 @@ impl State {
         #[cfg(any(windows, target_os = "macos"))]
         let native = NativeSignature::new(&self.algorithm, self.pss)?;
         #[cfg(any(windows, target_os = "macos"))]
-        let context = if native.is_some() {
+        let context = if native.is_some() || matches!(&key, Key::Identity(_)) {
             let id = match &key {
+                Key::Identity(identity) => if identity.algorithm() == "RSA" { Id::RSA } else { Id::EC },
                 Key::Private(k) => k.id(),
                 Key::Public(k) => k.id(),
             };
@@ -430,8 +437,6 @@ impl State {
         #[cfg(not(any(windows, target_os = "macos")))]
         let context = key.context(&self.algorithm, self.pss)?;
         self.active = Some(Active {
-            #[cfg(any(windows, target_os = "macos"))]
-            signer: None,
             #[cfg(any(windows, target_os = "macos"))]
             native,
             key,
@@ -489,6 +494,8 @@ impl State {
             active.message.extend_from_slice(data);
         } else {
             match active.key {
+                #[cfg(any(windows, target_os = "macos"))]
+                Key::Identity(_) => return Err(sig::PARAMETERS),
                 Key::Private(_) => context.digest_sign_update(data),
                 Key::Public(_) => context.digest_verify_update(data),
             }
@@ -501,11 +508,14 @@ impl State {
     fn sign(&mut self, capacity: usize) -> SignatureResult<Vec<u8>> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
         #[cfg(any(windows, target_os = "macos"))]
-        if let Some(identity) = &active.signer {
-            let Key::Public(public) = &active.key else { return Err(sig::KEY) };
+        if let Key::Identity(identity) = &active.key {
             let native = active.native.as_ref().ok_or(sig::PARAMETERS)?;
-            let signature = identity.sign(native.rsa, &native.snapshot()?).ok_or(sig::FAILED)?;
-            let output = self.algorithm.sign_encoding(public, signature)?;
+            let digest = native.snapshot()?;
+            let output = if self.algorithm.p1363 {
+                identity.sign_p1363(&digest)
+            } else {
+                identity.sign(native.rsa, &digest)
+            }.ok_or(sig::FAILED)?;
             if output.len() > capacity { return Err(sig::FAILED); }
             self.reset()?;
             return Ok(output);
@@ -561,10 +571,6 @@ impl State {
 
     fn verify(&mut self, data: &[u8]) -> SignatureResult<bool> {
         let active = self.active.as_mut().ok_or(sig::STATE)?;
-        #[cfg(any(windows, target_os = "macos"))]
-        if active.signer.is_some() {
-            return Err(sig::STATE);
-        }
         let Key::Public(key) = &active.key else {
             return Err(sig::STATE);
         };
@@ -691,18 +697,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     && let Ok(identity) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key)
                 {
                     let mut state = state.lock_unpoisoned();
-                    let Ok(public) = openssl::x509::X509::from_der(identity.certificate()).and_then(|cert| cert.public_key()) else {
-                        return Ok(sig::KEY);
-                    };
-                    if !matches!(state.algorithm.family, Family::Rsa | Family::RsaPss | Family::Ec)
-                        || !state.algorithm.accepts(public.id()) {
+                    if !matches!(state.algorithm.family, Family::Rsa | Family::RsaPss | Family::Ec) {
                         return Ok(sig::KEY);
                     }
-                    if let Err(status) = state.initialize(Key::Public(public)) {
+                    if let Err(status) = state.initialize(Key::Identity(identity.clone())) {
                         return Ok(status);
                     }
-                    let Some(active) = state.active.as_mut() else { return Ok(sig::KEY) };
-                    active.signer = Some(identity.clone());
                     return Ok(OK);
                 }
                 Some(if direction == sig::SIGN {
