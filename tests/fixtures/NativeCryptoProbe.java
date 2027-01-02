@@ -41,6 +41,32 @@ public class NativeCryptoProbe {
             copy.update(data, 17, 60);
             System.out.println(name + Arrays.toString(copy.digest()));
         }
+        if (args.length == 1 && "macOS".equals(args[0])) {
+            KeyPair signing = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+            Signature ed = Signature.getInstance("Ed25519");
+            ed.initSign(signing.getPrivate());
+            ed.update(data, 0, 17);
+            ed.update(data, 17, 60);
+            byte[] signed = ed.sign();
+            byte[] empty = ed.sign();
+            ed.initVerify(signing.getPublic());
+            ed.update(data);
+            if (!ed.verify(signed) || !ed.verify(empty) || ed.verify(signed)) {
+                throw new AssertionError("Ed25519 verify/reset");
+            }
+            KeyPairGenerator x = KeyPairGenerator.getInstance("X25519");
+            KeyPair a = x.generateKeyPair();
+            KeyPair b = x.generateKeyPair();
+            KeyAgreement ka = KeyAgreement.getInstance("X25519");
+            ka.init(a.getPrivate());
+            ka.doPhase(b.getPublic(), true);
+            byte[] shared = ka.generateSecret();
+            ka.init(b.getPrivate());
+            ka.doPhase(a.getPublic(), true);
+            if (shared.length != 32 || !Arrays.equals(shared, ka.generateSecret())) {
+                throw new AssertionError("X25519 agreement");
+            }
+        }
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         KeyPair rsa = generator.generateKeyPair();

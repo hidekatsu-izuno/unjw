@@ -120,7 +120,7 @@ impl Algorithm {
             _ => None,
         };
         if let Some(family) = ed {
-            if cfg!(any(windows, target_os = "macos")) {
+            if cfg!(windows) || (cfg!(target_os = "macos") && family == Family::Ed448) {
                 return None;
             }
             return (release >= 17 && !p1363).then_some(Self {
@@ -214,13 +214,13 @@ impl Algorithm {
             Family::RsaPss => matches!(id, Id::RSA | Id::RSA_PSS),
             Family::Ec => id == Id::EC,
             Family::Dsa => id == Id::DSA,
-            Family::Ed => matches!(id, Id::ED25519 | Id::ED448),
+            Family::Ed => id == Id::ED25519 || (cfg!(not(target_os = "macos")) && id == Id::ED448),
             Family::Ed25519 => id == Id::ED25519,
             Family::Ed448 => id == Id::ED448,
         }
     }
 
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(windows))]
     fn one_shot(&self) -> bool {
         matches!(self.family, Family::Ed | Family::Ed25519 | Family::Ed448)
     }
@@ -451,7 +451,7 @@ struct Active {
     key: Key,
     #[cfg(not(any(windows, target_os = "macos")))]
     context: Option<MdCtx>,
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(windows))]
     message: Zeroizing<Vec<u8>>,
     started: bool,
 }
@@ -492,7 +492,7 @@ impl State {
             key,
             #[cfg(not(any(windows, target_os = "macos")))]
             context,
-            #[cfg(not(any(windows, target_os = "macos")))]
+            #[cfg(not(windows))]
             message: Zeroizing::new(Vec::new()),
             started: false,
         });
@@ -534,6 +534,13 @@ impl State {
             if native.digest.update(data) != jca::OK {
                 return Err(sig::FAILED);
             }
+            active.started = true;
+            return Ok(());
+        }
+        #[cfg(target_os = "macos")]
+        if self.algorithm.one_shot() {
+            active.message.try_reserve(data.len()).map_err(|_| sig::FAILED)?;
+            active.message.extend_from_slice(data);
             active.started = true;
             return Ok(());
         }
@@ -583,6 +590,16 @@ impl State {
         let Key::Private(key) = &active.key else {
             return Err(sig::STATE);
         };
+        #[cfg(target_os = "macos")]
+        if self.algorithm.one_shot() {
+            if capacity < 64 {
+                return Err(sig::FAILED);
+            }
+            let raw = Zeroizing::new(key.raw_private_key().map_err(|_| sig::KEY)?);
+            let signature = unjw_crypto::curve25519::sign(&raw, &active.message).ok_or(sig::FAILED)?;
+            self.reset()?;
+            return Ok(signature);
+        }
         #[cfg(any(windows, target_os = "macos"))]
         if let Some(native) = &active.native {
             let digest = native.snapshot()?;
@@ -643,6 +660,13 @@ impl State {
         let Key::Public(key) = &active.key else {
             return Err(sig::STATE);
         };
+        #[cfg(target_os = "macos")]
+        if self.algorithm.one_shot() {
+            let raw = key.raw_public_key().map_err(|_| sig::KEY)?;
+            let valid = unjw_crypto::curve25519::verify(&raw, &active.message, data).ok_or(sig::FAILED)?;
+            self.reset()?;
+            return Ok(valid);
+        }
         #[cfg(any(windows, target_os = "macos"))]
         {
             let native = active.native.as_ref().ok_or(sig::FAILED)?;
@@ -720,6 +744,12 @@ impl State {
             if native.digest.reset() != jca::OK {
                 return Err(sig::FAILED);
             }
+            active.started = false;
+            return Ok(());
+        }
+        #[cfg(target_os = "macos")]
+        if self.algorithm.one_shot() {
+            active.message.zeroize();
             active.started = false;
             return Ok(());
         }

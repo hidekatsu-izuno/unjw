@@ -2454,7 +2454,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **macOS の接続方針**　CommonCrypto の公開 C API は Rust から直接呼ぶ。CryptoKit が必要な処理は、リポジトリ内の最小限の Swift コードを介して公開 API に接続する。`apple-cryptokit-rs` は採用しない。Java の引数検査、分割入力の管理、例外への変換は Rust 側に集約する。
 
-**公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。RSA-PSS 専用鍵の生成にも OS API を使う。組み込みの DSA・EdDSA・SHA-3 署名は Windows・macOS では未対応として Java 例外を返す。鍵の形式変換には OpenSSL が残る。
+**公開鍵と署名**　Windows の CNG と macOS の Security に RSA・ECDSA・ECDH を接続した。RSA-PSS はハッシュと MGF1 の方式が同一のときに対応し、macOS の salt 長はハッシュ長と同じ場合に限る。RSA-PSS 専用鍵の生成にも OS API を使う。macOS の Ed25519 署名と X25519 鍵共有は CryptoKit を使用する。Windows の EdDSA・XDH と両 OS の Ed448・X448・DSA 署名・SHA-3 署名は Java 例外を返す。鍵の形式変換には OpenSSL が残る。
 
 **OS 保管鍵**　単独 Java コマンドで明示した公開証明書に限り [NCrypt と Keychain](../crates/unjw-crypto/src/identity.rs) に署名を依頼する。起動引数の別名と証明書を実行環境単位で保持し、秘密鍵は取り出さない。Java の読み取り専用ストアは `UNJW-Signing` とする。各 OS の一時証明書で署名を検査し、[Java 経由の試験](../tests/fixtures/NativeSigningProbe.java) では無指定時の拒否と鍵の非公開も確認する。
 

@@ -48,7 +48,15 @@ impl Algorithm {
     ];
 
     fn open(name: &str, release: i32) -> Option<Self> {
-        Some(match name.to_ascii_uppercase().as_str() {
+        let name = name.to_ascii_uppercase();
+        match name.as_str() {
+            #[cfg(any(windows, target_os = "macos"))]
+            "ED448" | "X448" => return None,
+            #[cfg(windows)]
+            "EDDSA" | "ED25519" | "XDH" | "X25519" => return None,
+            _ => {}
+        }
+        Some(match name.as_str() {
             "RSA" | "1.2.840.113549.1.1.1" | "OID.1.2.840.113549.1.1.1" => Self::Rsa,
             "RSASSA-PSS" | "1.2.840.113549.1.1.10" | "OID.1.2.840.113549.1.1.10"
                 if release >= 11 =>
@@ -93,10 +101,10 @@ impl Algorithm {
             Self::Ec => id == Id::EC,
             Self::Dsa => id == Id::DSA,
             Self::Dh => id == Id::DH,
-            Self::Ed => matches!(id, Id::ED25519 | Id::ED448),
+            Self::Ed => id == Id::ED25519 || (cfg!(not(any(windows, target_os = "macos"))) && id == Id::ED448),
             Self::Ed25519 => id == Id::ED25519,
             Self::Ed448 => id == Id::ED448,
-            Self::Xdh => matches!(id, Id::X25519 | Id::X448),
+            Self::Xdh => id == Id::X25519 || (cfg!(not(any(windows, target_os = "macos"))) && id == Id::X448),
             Self::X25519 => id == Id::X25519,
             Self::X448 => id == Id::X448,
         }
@@ -142,7 +150,7 @@ impl Algorithm {
                         || size == 3072 && release >= 11)
             }
             Self::Ec => matches!(size, 256 | 384 | 521),
-            Self::Ed | Self::Xdh => matches!(size, 255 | 448),
+            Self::Ed | Self::Xdh => size == 255 || (size == 448 && cfg!(not(any(windows, target_os = "macos")))),
             Self::Ed25519 | Self::X25519 => size == 255,
             Self::Ed448 | Self::X448 => size == 448,
         };
@@ -199,11 +207,30 @@ impl Algorithm {
                 };
                 PKey::from_ec_key(ec)
             }
+            #[cfg(target_os = "macos")]
+            Self::Ed | Self::Ed25519 | Self::Xdh | Self::X25519 if size == 255 => {
+                let signing = matches!(self, Self::Ed | Self::Ed25519);
+                let (secret, public) = unjw_crypto::curve25519::generate(signing);
+                let id = if signing { Id::ED25519 } else { Id::X25519 };
+                let key = PKey::private_key_from_raw_bytes(&secret[..], id)?;
+                if key.raw_public_key()? != public {
+                    return Err(std::io::Error::other("Curve25519 key encoding mismatch"));
+                }
+                Ok(key)
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            _ => return Err(std::io::Error::other("unsupported OS key algorithm")),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Ed25519 => PKey::generate_ed25519(),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Ed | Self::Ed448 if size == 448 => PKey::generate_ed448(),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Ed | Self::Ed448 => PKey::generate_ed25519(),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::X25519 => PKey::generate_x25519(),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Xdh | Self::X448 if size == 448 => PKey::generate_x448(),
+            #[cfg(not(any(windows, target_os = "macos")))]
             Self::Xdh | Self::X448 => PKey::generate_x25519(),
         }
         .map_err(Into::into)
@@ -280,6 +307,17 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let secret = ec_private(key).zip(ec_public(peer))
                     .and_then(|(sk, pk)| unjw_crypto::ec::agree(&sk, &pk));
                 return secret.map(|bytes| bytes_array(&mut caller, &template, &bytes)).transpose();
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            if matches!(key.id(), Id::X25519 | Id::X448) {
+                #[cfg(target_os = "macos")]
+                if key.id() == Id::X25519 {
+                    let secret = key.raw_private_key().ok().map(Zeroizing::new)
+                        .zip(peer.raw_public_key().ok())
+                        .and_then(|(sk, pk)| unjw_crypto::curve25519::agree(&sk, &pk));
+                    return secret.map(|bytes| bytes_array(&mut caller, &template, &bytes[..])).transpose();
+                }
+                return Ok(None);
             }
             let result = (|| {
                 let mut deriver = openssl::derive::Deriver::new(key)?;
