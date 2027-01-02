@@ -18,4 +18,8 @@ fn java_dh_secret() {
     let result = dh::agree(p, g, y, x, peer).unwrap();
     assert!(result.len() == 256 && result.as_slice() == input);
     assert!(dh::agree(p, g, y, x, &[0]).is_none());
+    let (other, secret) = dh::generate(p, g).unwrap();
+    let left = dh::agree(p, g, y, x, &other).unwrap();
+    let right = dh::agree(p, g, &other, &secret, y).unwrap();
+    assert!(left == right);
 }

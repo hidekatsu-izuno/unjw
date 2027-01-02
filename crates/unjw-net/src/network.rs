@@ -172,8 +172,16 @@ pub async fn connect_bound(
         eof: false,
         closed: false,
     };
-    if !ids.is_empty() && !ids.contains(&client.negotiated_cipher()?.1) {
-        return Err(io::ErrorKind::PermissionDenied.into());
+    if !ids.is_empty() {
+        // A TLS 1.3 handshake can select a different suite despite the
+        // protocol options. Never return that connection to the HTTP caller.
+        let chosen = client.negotiated_cipher()?.1;
+        if !ids.contains(&chosen) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("negotiated TLS cipher suite {chosen:#06x} outside the requested list"),
+            ));
+        }
     }
     Ok(client)
 }

@@ -217,15 +217,30 @@ fn pinned_address_keeps_hostname_verification() {
                 let route = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
                 route.connect(addr).unwrap();
                 let source = std::net::SocketAddr::new(route.local_addr().unwrap().ip(), 0);
-                let tls = tokio::time::timeout(stage, tls::connect_bound(name, Some(addr), addr.port(), false, true, Some(source), Some(&["TLS_AES_128_GCM_SHA256"])))
+                let suites = ["TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"];
+                let tls = tokio::time::timeout(stage, tls::connect_bound(
+                    name, Some(addr), addr.port(), false, true, Some(source), Some(&suites)))
                     .await
                     .expect("pinned TLS handshake timed out")
                     .unwrap();
-                assert_eq!(tls.negotiated_cipher().unwrap().1,0x1301);
+                let negotiated = tls.negotiated_cipher().unwrap();
+                assert_eq!(negotiated.0, "TLSv1.3");
+                assert!(suites.contains(&unjw_net::records::suite_name(negotiated.1).unwrap()));
                 assert!(!tls.peer_chain().unwrap().is_empty());
                 tokio::time::timeout(stage, check_http(tls))
                     .await
                     .expect("pinned HTTP response timed out");
+                let restricted = if negotiated.1 == 0x1301 { 0x1302 } else { 0x1301 };
+                let only = unjw_net::records::suite_name(restricted).unwrap();
+                match tokio::time::timeout(stage, tls::connect_bound(
+                    name, Some(addr), addr.port(), false, true, Some(source), Some(&[only])))
+                    .await.expect("restricted TLS handshake timed out") {
+                    Ok(stream) => assert_eq!(stream.negotiated_cipher().unwrap().1, restricted),
+                    Err(error) => {
+                        assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+                        assert!(error.to_string().contains("outside the requested list"));
+                    }
+                }
                 assert!(
                     tokio::time::timeout(
                         stage,

@@ -50,3 +50,55 @@ pub fn agree(p: &[u8], g: &[u8], y: &[u8], x: &[u8], peer: &[u8]) -> Option<Zero
     let public = import(p, g, peer, None)?;
     cng::agree(private, public, p.len())
 }
+
+/// CNG owns the choice of private exponent. Only use this when the caller
+/// did not supply an exponent length or a custom SecureRandom.
+pub fn generate(p: &[u8], g: &[u8]) -> Option<(Vec<u8>, Zeroizing<Vec<u8>>)> {
+    let n = p.len();
+    if !(64..=512).contains(&n) || n % 8 != 0 {
+        return None;
+    }
+    let size = (12 + 2 * n) as u32;
+    let mut params = Vec::with_capacity(size as usize);
+    params.extend(size.to_le_bytes());
+    params.extend(BCRYPT_DH_PARAMETERS_MAGIC.to_le_bytes());
+    params.extend((n as u32).to_le_bytes());
+    append(&mut params, p, n)?;
+    append(&mut params, g, n)?;
+    let mut raw = null_mut();
+    // SAFETY: Supported pseudo-handle and checked key width. The guard
+    // takes ownership immediately after successful generation.
+    if unsafe { BCryptGenerateKeyPair(BCRYPT_DH_ALG_HANDLE, &mut raw, (n * 8) as u32, 0) } < 0 {
+        return None;
+    }
+    let key = Key(raw);
+    let mut blob = Zeroizing::new(vec![0; 8 + 4 * n]);
+    let mut written = 0;
+    // SAFETY: The parameters contain the exact two fields following the
+    // header. The export buffer holds the header and all four components.
+    unsafe {
+        if BCryptSetProperty(key.0, BCRYPT_DH_PARAMETERS, params.as_ptr(), size, 0) < 0
+            || BCryptFinalizeKeyPair(key.0, 0) < 0
+            || BCryptExportKey(
+                key.0,
+                null_mut(),
+                BCRYPT_DH_PRIVATE_BLOB,
+                blob.as_mut_ptr(),
+                blob.len() as u32,
+                &mut written,
+                0,
+            ) < 0
+        {
+            return None;
+        }
+    }
+    if written as usize != blob.len()
+        || blob[..4] != BCRYPT_DH_PRIVATE_MAGIC.to_le_bytes()
+        || blob[4..8] != (n as u32).to_le_bytes()
+        || blob[8..8 + 2 * n] != params[12..]
+    {
+        return None;
+    }
+    let (y, x) = blob[8 + 2 * n..].split_at(n);
+    Some((y.to_vec(), Zeroizing::new(x.to_vec())))
+}
