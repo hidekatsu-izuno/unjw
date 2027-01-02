@@ -172,24 +172,29 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
             )
         ),
         service!(
+            [StreamBufferBytes, StreamWriterEncoding, StreamWriterFor],
+            |l, r, _, _| output::link_streams(l, r)
+        ),
+        service!(
+            [StreamWriterEncode, StreamWriterEncodeChecked],
+            |l, r, _, _| output::link_write(l, r)
+        ),
+        service!(
             [
                 CharsetAliases,
                 CharsetContains,
                 CharsetEntry,
                 JavaCharsetName,
-                StreamBufferBytes,
-                StreamWriterEncode,
-                StreamWriterEncodeChecked,
-                StreamWriterEncoding,
-                StreamWriterFor,
-                TextCharsetName,
-                TextDecode,
-                TextDecodeKnown,
-                TextEncodeFor,
-                TextEncodeKnown
+                TextCharsetName
             ],
-            |l, r, _, _| output::link(l, r)
+            |l, r, _, _| output::link_charsets(l, r)
         ),
+        service!([TextEncodeFor, TextEncodeKnown], |l, r, _, _| {
+            output::link_encode(l, r)
+        }),
+        service!([TextDecode, TextDecodeKnown], |l, r, _, _| {
+            output::link_decode(l, r)
+        }),
         service!(
             [
                 JsonBuilderBuild,

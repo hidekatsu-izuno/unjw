@@ -140,3 +140,11 @@ pub fn read_string<T>(caller: &mut Caller<'_, T>, field: Val) -> Result<Vec<u16>
         .context("locale component must contain a char array")?;
     units(caller, &chars)
 }
+
+pub fn zeroed(bytes: usize) -> Option<Vec<u8>> {
+    if bytes == 0 {
+        return None;
+    }
+    // Keep zeroed allocation fallible without eagerly writing every page.
+    bytemuck::try_zeroed_vec(bytes).ok()
+}

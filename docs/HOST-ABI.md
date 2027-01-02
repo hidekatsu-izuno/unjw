@@ -42,6 +42,12 @@ core image-icc-cmyk (array,i32,i32,array) -> (array?)
 - [MIDI ファイル](../src/runtime_cli/archive/midi_file.rs) のオフセットは元のバイト配列内の位置。範囲内に完全なメッセージがない場合は先頭の戻り値が -1、配列が null になる。
 - [音声変換](../src/runtime_cli/archive/sampled.rs) は出力の範囲を先に検査し、変換後に指定範囲へコピーする。再サンプリングに失敗したときは -1 と入力時の位置を返す。
 
+## ファイルと ZIP
+
+[パスの解決](../crates/unjw-fs/src/open.rs) では呼び出し元のマウントを参照する。ゲストの UTF-16 パスはファイル操作時に変換する。マウント範囲外のパスや不正な入力の失敗は、各 Java API に応じたステータスまたは null で返す。
+
+[リソース転送](../src/runtime_cli/archive/resource_data.rs) は新規配列を返す場合と既存配列にコピーする場合を区別し、ゲストの参照を保存しない。ZIP の [ストリーム](../crates/unjw-zip/src/streams.rs) は圧縮状態を所有する。入出力スライスのポインターは処理中だけ借用し、エラー時も切り離す。[ZIP ディレクトリ](../crates/unjw-zip/src/directory.rs) は同名のエントリーを物理順で列挙できる。ゲストのファイル記述子と Java オブジェクトの寿命はホストが管理する。
+
 ## 登録グループと native の選択
 
 [unjw-core](../crates/unjw-core/Cargo.toml) が Java の読み込みと Wasm の生成を担う。[unjw-host-runtime](../crates/unjw-host-runtime/Cargo.toml) はこの API と機能別 crate を使い、コマンドと Servlet のストアにホスト関数を登録する。実装ファイルは従来の [src/runtime_cli](../src/runtime_cli.rs) 以下で共有する。通常の CLI と AOT 専用の起動処理は同じ登録順を使う。ルートの `unjw` は従来の公開 API を再公開する。
@@ -67,6 +73,7 @@ tools/low-load cargo test --offline --locked -p unjw-host-abi
 tools/low-load cargo test --offline --locked --manifest-path crates/unjw-host-abi/Cargo.toml --target-dir target --all-features
 tools/low-load cargo test --offline --locked --lib discovery_host_abi
 tools/low-load cargo test --offline --locked -p unjw-host-wasmtime
+tools/low-load cargo test --offline --locked -p unjw-fs -p unjw-zip --lib
 tools/low-load cargo test --offline --locked -p unjw-host-runtime -- host_abi_tests command_host_dependencies
 tools/low-load cargo test --offline --locked -p unjw-image -p unjw-awt -p unjw-json -p unjw-xml -p unjw-jdbc -p unjw-audio
 tools/low-load cargo test --offline --locked --bin unjw -- host_abi_tests guest_array_tests http_io::tests cmyk_guest_results command_host_dependencies
@@ -80,7 +87,7 @@ tools/low-load bash tests/check-host-abi.sh native
 
 [グループ別テスト](../src/runtime_cli/archive/services.rs) は各組の登録名を宣言と比較し、全別名を一つずつ選択する。native でも組ごとに import だけを持つ Wasm のリンクを検証する。システム側では終了コードの処理を有効・無効にした両方で、各登録名を単独で要求する。
 
-容量を調査するときだけ、Linux で `tools/measure-native-size groups` を実行する。標準入力を使う一つのプログラムを、全組を有効にした対照と実際の選択結果でリンクする。[比較処理](../tests/native-group-size.py) はリンクマップに残る登録関数を組ごとに照合する。共通の下位関数は別の組から使われる場合がある。機能ごとの追加削減量は `awt`、`jdbc`、`icc`、`base64`、`midi`、`sampled` を個別に指定して測る。
+容量を調査するときだけ、Linux で `tools/measure-native-size groups` を実行する。標準入力を使う一つのプログラムを、全組を有効にした対照と実際の選択結果でリンクする。[比較処理](../tests/native-group-size.py) はリンクマップに残る登録関数を組ごとに照合する。共通の下位関数は別の組から使われる場合がある。機能ごとの追加削減量は `hello`、`resources`、`file`、`zip`、`awt`、`jdbc`、`icc`、`base64`、`midi`、`sampled` を個別に指定して測る。
 
 追加機能を含めた全登録の容量調査では、測定に使う CLI の機能を切り替え、最後に標準構成へ戻す。
 

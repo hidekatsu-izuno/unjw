@@ -18,7 +18,7 @@ use super::{
     object::PayloadAllocator,
 };
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) fn link_version<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::IsModuleVersion.name(),
@@ -50,6 +50,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             Ok(compare_recorded(left.as_deref(), right.as_deref()) as i32)
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_read<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ReadModuleDescriptor.name(),
@@ -103,6 +107,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 .transpose()
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_names<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ModuleDescriptorNames.name(),

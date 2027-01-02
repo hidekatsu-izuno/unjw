@@ -82,6 +82,7 @@ mod symbol;
 pub(super) use dynamic_classes::linkage as class_linkage;
 pub(super) use dynamic_classes::bind_module as bind_class_linkage;
 pub(super) mod filesystem;
+mod resource_data;
 mod floating_parse;
 mod form_url;
 mod formatter;
@@ -139,7 +140,7 @@ mod rmi;
 mod uri;
 mod url;
 mod uuid;
-mod zip_input;
+use unjw_zip::input as zip_input;
 mod zoned_date_time;
 
 pub(super) use compilation::compile_module;

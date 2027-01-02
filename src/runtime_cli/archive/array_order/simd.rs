@@ -13,12 +13,16 @@ const SEARCH_BACKWARDS: i32 = 1 << 0;
 const SEARCH_SUBSTRING: i32 = 1 << 1;
 const SEARCH_SURROGATE: i32 = 1 << 2;
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(in crate::runtime_cli::archive) fn link_compare<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ComparePrimitiveArrays.name(),
         compare_primitive_arrays::<T>,
     )?;
+    Ok(())
+}
+
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::HashPrimitiveArray.name(),

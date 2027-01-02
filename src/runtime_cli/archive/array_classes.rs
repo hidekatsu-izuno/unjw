@@ -816,36 +816,11 @@ pub(super) fn bind_synthetic_calls<'m, T: 'static>(
     Ok(())
 }
 
-pub(super) fn link<T: 'static>(
+pub(super) fn link_reflection<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut super::Runtime,
 ) -> Result<()> {
     reflective_methods::link(linker, runtime)?;
-    module_packages::link(linker, runtime)?;
-    // Use the existing weak object identity table. Different proxies can
-    // share a handler class and still belong to different Wasm images.
-    linker.func_wrap(
-        MODULE,
-        Import::RegisterHandleProxy.name(),
-        move |mut caller: Caller<'_, T>, object: Rooted<StructRef>, mirror: Rooted<StructRef>,
-              entry: Option<Func>, classifier: Option<Func>| {
-            let callback = (entry.context("missing proxy entry")?, classifier.context("missing proxy classifier")?);
-            with_classes(&mut caller, runtime, |classes, caller| {
-                let object = object.to_anyref();
-                classes.register(caller, object, mirror, None)?;
-                let hash = key(&*caller, &object)?;
-                for entry in classes.entries.get_mut(&hash).into_iter().flatten() {
-                    if let Some(candidate) = entry.object.upgrade(&mut *caller)?
-                        && Rooted::ref_eq(&*caller, &object, &candidate)?
-                    {
-                        entry.handle_proxy.get_or_insert(callback);
-                        return Ok(());
-                    }
-                }
-                wasmtime::bail!("missing handle proxy registration")
-            })
-        },
-    )?;
     linker.func_wrap(
         MODULE,
         Import::RegisterReflectionObject.name(),
@@ -885,173 +860,43 @@ pub(super) fn link<T: 'static>(
             })
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_packages<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    module_packages::link(linker, runtime)?;
+    Ok(())
+}
+
+pub(super) fn link_proxies<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    // Use the existing weak object identity table. Different proxies can
+    // share a handler class and still belong to different Wasm images.
     linker.func_wrap(
         MODULE,
-        Import::PublishSharedObject.name(),
-        move |mut caller: Caller<'_, T>, object: Option<Rooted<EqRef>>| {
-            let Some(object) = object else {
-                return Ok(());
-            };
-            let classify =
-                object_classifier(&mut caller).context("missing shared object classifier")?;
-            record_transfer(
-                &mut caller,
-                runtime,
-                classify,
-                &Val::AnyRef(Some(object.to_anyref().into())),
-            )
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::PublishStandardStream.name(),
-        move |mut caller: Caller<'_, T>, mut stream: Option<Rooted<EqRef>>| {
-            if stream.is_none() {
-                return Ok(());
-            }
-            let classify = object_classifier(&mut caller).context("missing stream classifier")?;
-            let delegate = caller
-                .get_export(STANDARD_STREAM_DELEGATE)
-                .and_then(Extern::into_func)
-                .context("missing standard stream delegate lookup")?
-                .typed::<Option<Rooted<EqRef>>, Option<Rooted<EqRef>>>(&caller)?;
-            let mut seen = Vec::new();
-            while let Some(current) = stream {
-                for parent in &seen {
-                    if Rooted::ref_eq(&caller, &current, parent)? {
+        Import::RegisterHandleProxy.name(),
+        move |mut caller: Caller<'_, T>, object: Rooted<StructRef>, mirror: Rooted<StructRef>,
+              entry: Option<Func>, classifier: Option<Func>| {
+            let callback = (entry.context("missing proxy entry")?, classifier.context("missing proxy classifier")?);
+            with_classes(&mut caller, runtime, |classes, caller| {
+                let object = object.to_anyref();
+                classes.register(caller, object, mirror, None)?;
+                let hash = key(&*caller, &object)?;
+                for entry in classes.entries.get_mut(&hash).into_iter().flatten() {
+                    if let Some(candidate) = entry.object.upgrade(&mut *caller)?
+                        && Rooted::ref_eq(&*caller, &object, &candidate)?
+                    {
+                        entry.handle_proxy.get_or_insert(callback);
                         return Ok(());
                     }
                 }
-                record_transfer(
-                    &mut caller,
-                    runtime,
-                    classify,
-                    &Val::AnyRef(Some(current.to_anyref().into())),
-                )?;
-                seen.push(current);
-                stream = delegate.call(&mut caller, Some(current))?;
-            }
-            Ok(())
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::RegisterArrayClass.name(),
-        move |mut caller: Caller<'_, T>,
-              array: Rooted<ArrayRef>,
-              mirror: Rooted<StructRef>|
-              -> Result<()> {
-            with_classes(&mut caller, runtime, |classes, caller| {
-                classes.register(caller, array.to_anyref(), mirror, None)
+                wasmtime::bail!("missing handle proxy registration")
             })
-        },
-    )?;
-    // Built-in AbstractMap subclasses have independent Wasm layouts. Intern the
-    // generic views by owner identity without rooting the owner/view cycle.
-    linker.func_wrap(
-        MODULE,
-        Import::AbstractMapView.name(),
-        move |mut caller: Caller<'_, T>,
-              map: Rooted<StructRef>,
-              values: i32,
-              new: Option<Rooted<StructRef>>|
-              -> Result<Option<Rooted<StructRef>>> {
-            with_classes(&mut caller, runtime, |classes, caller| {
-                let map = map.to_anyref();
-                let bucket = classes
-                    .map_views
-                    .entry((key(&*caller, &map)?, values != 0))
-                    .or_default();
-                for (owner, view) in bucket.iter() {
-                    if let Some(candidate) = owner.upgrade(&mut *caller)?
-                        && Rooted::ref_eq(&*caller, &map, &candidate)?
-                        && let Some(value) = view.upgrade(&mut *caller)?
-                    {
-                        return value.rooted_struct(&mut *caller);
-                    }
-                }
-                if let Some(view) = new {
-                    bucket.push((
-                        WeakGcRef::new(&mut *caller, map)?,
-                        WeakGcRef::new(&mut *caller, view.to_anyref())?,
-                    ));
-                }
-                Ok(new)
-            })
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::ArrayIdentityHash.name(),
-        move |mut caller: Caller<'_, T>, array: Rooted<ArrayRef>| {
-            with_classes(&mut caller, runtime, |classes, caller| {
-                classes.array_identity_hash(caller, array.to_anyref())
-            })
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::ReadArrayClass.name(),
-        move |mut caller: Caller<'_, T>, array: Rooted<ArrayRef>| {
-            with_classes(&mut caller, runtime, |classes, caller| {
-                classes
-                    .lookup(caller, array.to_anyref())?
-                    .context("missing runtime-defined array class")
-            })
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::RegisterDefinedObjectClass.name(),
-        move |mut caller: Caller<'_, T>, object: Rooted<StructRef>, id: i32| {
-            let mirror = runtime(caller.data_mut()).defined_classes.mirror(id)?;
-            let mirror = mirror
-                .upgrade(&mut caller)?
-                .context("missing defining class mirror")?;
-            let mirror = mirror
-                .rooted_struct(&mut caller)?
-                .context("invalid defining class mirror")?;
-            with_classes(&mut caller, runtime, |classes, caller| {
-                classes.register(caller, object.to_anyref(), mirror, None)
-            })
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::ReadDefinedObjectClass.name(),
-        move |mut caller: Caller<'_, T>, object: Rooted<StructRef>| {
-            defined_object_class(&mut caller, runtime, object)
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::ReadTransferredObjectClass.name(),
-        move |mut caller: Caller<'_, T>, object: Option<Rooted<EqRef>>| {
-            let Some(object) = object else {
-                return Ok(None);
-            };
-            with_classes(&mut caller, runtime, |classes, caller| {
-                classes.lookup(caller, object.to_anyref())
-            })
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
-        Import::RegisterClassHierarchy.name(),
-        move |mut caller: Caller<'_, T>,
-              class: Rooted<StructRef>,
-              interfaces: Rooted<ArrayRef>,
-              flags: i32| {
-            let interfaces = super::object::rooted_elems(&interfaces, &mut caller)?;
-            let mut parents = Vec::with_capacity(interfaces.len());
-            for interface in interfaces {
-                let interface = interface
-                    .unwrap_anyref()
-                    .context("missing class interface")?
-                    .to_rooted(&mut caller)?;
-                parents.push(WeakGcRef::new(&mut caller, interface)?);
-            }
-            register_hierarchy(&mut caller, runtime, class, parents, flags)
         },
     )?;
     for (import, specialized) in [(Import::InternProxyClass, false), (Import::InternLambdaProxyClass, true)] {
@@ -1150,15 +995,6 @@ pub(super) fn link<T: 'static>(
     )?;
     linker.func_wrap(
         MODULE,
-        Import::ReadLocalProxyIndex.name(),
-        move |mut caller: Caller<'_, T>, id: i32| {
-            with_classes(&mut caller, runtime, |classes, caller| {
-                Ok(classes.proxies.local_index(caller, id))
-            })
-        },
-    )?;
-    linker.func_wrap(
-        MODULE,
         Import::ReadProxyInterfaces.name(),
         move |mut caller: Caller<'_, T>, class: Rooted<StructRef>, template: Rooted<ArrayRef>| {
             let values = with_classes(&mut caller, runtime, |classes, caller| {
@@ -1167,6 +1003,102 @@ pub(super) fn link<T: 'static>(
             let ty = template.ty(&caller)?;
             let array = ArrayRefPre::new(&mut caller, ty);
             ArrayRef::new_fixed(&mut caller, &array, &values)
+        },
+    )?;
+    Ok(())
+}
+
+pub(super) fn link_classes<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    linker.func_wrap(
+        MODULE,
+        Import::PublishSharedObject.name(),
+        move |mut caller: Caller<'_, T>, object: Option<Rooted<EqRef>>| {
+            let Some(object) = object else {
+                return Ok(());
+            };
+            let classify =
+                object_classifier(&mut caller).context("missing shared object classifier")?;
+            record_transfer(
+                &mut caller,
+                runtime,
+                classify,
+                &Val::AnyRef(Some(object.to_anyref().into())),
+            )
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::RegisterArrayClass.name(),
+        move |mut caller: Caller<'_, T>,
+              array: Rooted<ArrayRef>,
+              mirror: Rooted<StructRef>|
+              -> Result<()> {
+            with_classes(&mut caller, runtime, |classes, caller| {
+                classes.register(caller, array.to_anyref(), mirror, None)
+            })
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ArrayIdentityHash.name(),
+        move |mut caller: Caller<'_, T>, array: Rooted<ArrayRef>| {
+            with_classes(&mut caller, runtime, |classes, caller| {
+                classes.array_identity_hash(caller, array.to_anyref())
+            })
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ReadArrayClass.name(),
+        move |mut caller: Caller<'_, T>, array: Rooted<ArrayRef>| {
+            with_classes(&mut caller, runtime, |classes, caller| {
+                classes
+                    .lookup(caller, array.to_anyref())?
+                    .context("missing runtime-defined array class")
+            })
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ReadTransferredObjectClass.name(),
+        move |mut caller: Caller<'_, T>, object: Option<Rooted<EqRef>>| {
+            let Some(object) = object else {
+                return Ok(None);
+            };
+            with_classes(&mut caller, runtime, |classes, caller| {
+                classes.lookup(caller, object.to_anyref())
+            })
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::RegisterClassHierarchy.name(),
+        move |mut caller: Caller<'_, T>,
+              class: Rooted<StructRef>,
+              interfaces: Rooted<ArrayRef>,
+              flags: i32| {
+            let interfaces = super::object::rooted_elems(&interfaces, &mut caller)?;
+            let mut parents = Vec::with_capacity(interfaces.len());
+            for interface in interfaces {
+                let interface = interface
+                    .unwrap_anyref()
+                    .context("missing class interface")?
+                    .to_rooted(&mut caller)?;
+                parents.push(WeakGcRef::new(&mut caller, interface)?);
+            }
+            register_hierarchy(&mut caller, runtime, class, parents, flags)
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ReadLocalProxyIndex.name(),
+        move |mut caller: Caller<'_, T>, id: i32| {
+            with_classes(&mut caller, runtime, |classes, caller| {
+                Ok(classes.proxies.local_index(caller, id))
+            })
         },
     )?;
     linker.func_wrap(
@@ -1221,6 +1153,102 @@ pub(super) fn link<T: 'static>(
             },
         )?;
     }
+    Ok(())
+}
+
+pub(super) fn link_views<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::Runtime,
+) -> Result<()> {
+    linker.func_wrap(
+        MODULE,
+        Import::PublishStandardStream.name(),
+        move |mut caller: Caller<'_, T>, mut stream: Option<Rooted<EqRef>>| {
+            if stream.is_none() {
+                return Ok(());
+            }
+            let classify = object_classifier(&mut caller).context("missing stream classifier")?;
+            let delegate = caller
+                .get_export(STANDARD_STREAM_DELEGATE)
+                .and_then(Extern::into_func)
+                .context("missing standard stream delegate lookup")?
+                .typed::<Option<Rooted<EqRef>>, Option<Rooted<EqRef>>>(&caller)?;
+            let mut seen = Vec::new();
+            while let Some(current) = stream {
+                for parent in &seen {
+                    if Rooted::ref_eq(&caller, &current, parent)? {
+                        return Ok(());
+                    }
+                }
+                record_transfer(
+                    &mut caller,
+                    runtime,
+                    classify,
+                    &Val::AnyRef(Some(current.to_anyref().into())),
+                )?;
+                seen.push(current);
+                stream = delegate.call(&mut caller, Some(current))?;
+            }
+            Ok(())
+        },
+    )?;
+    // Built-in AbstractMap subclasses have independent Wasm layouts. Intern the
+    // generic views by owner identity without rooting the owner/view cycle.
+    linker.func_wrap(
+        MODULE,
+        Import::AbstractMapView.name(),
+        move |mut caller: Caller<'_, T>,
+              map: Rooted<StructRef>,
+              values: i32,
+              new: Option<Rooted<StructRef>>|
+              -> Result<Option<Rooted<StructRef>>> {
+            with_classes(&mut caller, runtime, |classes, caller| {
+                let map = map.to_anyref();
+                let bucket = classes
+                    .map_views
+                    .entry((key(&*caller, &map)?, values != 0))
+                    .or_default();
+                for (owner, view) in bucket.iter() {
+                    if let Some(candidate) = owner.upgrade(&mut *caller)?
+                        && Rooted::ref_eq(&*caller, &map, &candidate)?
+                        && let Some(value) = view.upgrade(&mut *caller)?
+                    {
+                        return value.rooted_struct(&mut *caller);
+                    }
+                }
+                if let Some(view) = new {
+                    bucket.push((
+                        WeakGcRef::new(&mut *caller, map)?,
+                        WeakGcRef::new(&mut *caller, view.to_anyref())?,
+                    ));
+                }
+                Ok(new)
+            })
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::RegisterDefinedObjectClass.name(),
+        move |mut caller: Caller<'_, T>, object: Rooted<StructRef>, id: i32| {
+            let mirror = runtime(caller.data_mut()).defined_classes.mirror(id)?;
+            let mirror = mirror
+                .upgrade(&mut caller)?
+                .context("missing defining class mirror")?;
+            let mirror = mirror
+                .rooted_struct(&mut caller)?
+                .context("invalid defining class mirror")?;
+            with_classes(&mut caller, runtime, |classes, caller| {
+                classes.register(caller, object.to_anyref(), mirror, None)
+            })
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ReadDefinedObjectClass.name(),
+        move |mut caller: Caller<'_, T>, object: Rooted<StructRef>| {
+            defined_object_class(&mut caller, runtime, object)
+        },
+    )?;
     Ok(())
 }
 

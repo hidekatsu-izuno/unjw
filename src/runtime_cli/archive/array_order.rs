@@ -3,6 +3,7 @@
 mod kernel;
 mod parallel;
 mod simd;
+pub(super) use simd::link_compare;
 
 use std::{cmp::Ordering, ops::Range};
 

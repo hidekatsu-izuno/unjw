@@ -63,26 +63,22 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
             ],
             |l, r, _, e| request_context::link(l, r, e)
         ),
+        service!([ComparePrimitiveArrays], |l, _, _, _| {
+            array_order::link_compare(l)
+        }),
         service!(
             [
-                ComparePrimitiveArrays,
                 ComputeFinish,
                 FillByteStride,
                 FilterBytes,
                 HashPrimitiveArray,
-                TimedIntRange,
                 IntSetScan,
                 MaxIntFrequency,
                 ParallelIntArray,
-                TimedParallelIntArray,
                 ParallelIntDot,
-                TimedParallelIntDot,
                 ParallelIntMap,
-                TimedParallelIntMap,
                 ParallelIntSum,
-                TimedParallelIntSum,
                 ParallelMatrix,
-                TimedParallelMatrix,
                 ParallelSortPrimitiveArray,
                 SearchChars,
                 SortLongArray,
@@ -91,7 +87,13 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 StageArrayToMemory,
                 ThreadComputeJoin,
                 ThreadRangeSubmit,
-                ThreadReduce
+                ThreadReduce,
+                TimedIntRange,
+                TimedParallelIntArray,
+                TimedParallelIntDot,
+                TimedParallelIntMap,
+                TimedParallelIntSum,
+                TimedParallelMatrix
             ],
             |l, r, _, _| array_order::link(l, r)
         ),
@@ -341,7 +343,7 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 ZipLocalHeader,
                 ZipLocalSizes
             ],
-            |l, r, _, _| zip_input::link(l, r)
+            |l, r, _, _| zip_input::link(l, move |state| &r(state).zip_inflaters)
         ),
         service!(
             [
@@ -353,16 +355,16 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
             |l, _, _, _| jar_manifest::link(l)
         ),
         service!(
-            [
-                CompareModuleVersions,
-                HashModuleVersion,
-                IsModuleVersion,
-                ModuleDescriptorDirectives,
-                ModuleDescriptorNames,
-                ModuleDescriptorText,
-                ReadModuleDescriptor
-            ],
-            |l, _, _, _| module_descriptor::link(l)
+            [CompareModuleVersions, HashModuleVersion, IsModuleVersion],
+            |l, _, _, _| module_descriptor::link_version(l)
+        ),
+        service!(
+            [ModuleDescriptorText, ReadModuleDescriptor],
+            |l, _, _, _| module_descriptor::link_read(l)
+        ),
+        service!(
+            [ModuleDescriptorDirectives, ModuleDescriptorNames],
+            |l, _, _, _| module_descriptor::link_names(l)
         ),
         service!(
             [
@@ -375,46 +377,66 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         ),
         service!(
             [
-                AbstractMapView,
                 AccessLinkedBuiltinField,
-                ArrayIdentityHash,
                 CallProxyMethod,
-                InternBuiltinClass,
-                InternLambdaProxyClass,
-                InternPrimitiveClass,
-                InternProxyClass,
-                PublishSharedObject,
-                PublishStandardStream,
-                ReadArrayClass,
-                ReadDefinedObjectClass,
                 ReadLinkedMethodMetadata,
-                ReadLoaderPackageNames,
-                ReadLocalProxyIndex,
-                ReadOriginModuleDescriptor,
-                ReadProxyExecutables,
-                ReadProxyInterfaces,
-                ReadTransferredObjectClass,
-                RegisterArrayClass,
-                RegisterClassHierarchy,
-                RegisterDefinedObjectClass,
-                RegisterHandleProxy,
                 RegisterLinkedField,
-                RegisterLoaderPackageName,
-                RegisterOriginModuleDescriptor,
                 RegisterProxyExecutable,
-                RegisterProxyExecutables,
-                RegisterProxyFields,
                 RegisterProxyMethod,
                 RegisterReflectionMetadata,
                 RegisterReflectionObject,
                 RegisterSyntheticMethod,
-                RegisteredClassAssignable,
                 ResolveConstructorInvocation,
                 ResolveFieldStorage,
-                ResolveMethodInvocation,
+                ResolveMethodInvocation
+            ],
+            |l, r, _, _| array_classes::link_reflection(l, r)
+        ),
+        service!(
+            [
+                ReadLoaderPackageNames,
+                ReadOriginModuleDescriptor,
+                RegisterLoaderPackageName,
+                RegisterOriginModuleDescriptor
+            ],
+            |l, r, _, _| array_classes::link_packages(l, r)
+        ),
+        service!(
+            [
+                InternLambdaProxyClass,
+                InternProxyClass,
+                ReadProxyExecutables,
+                ReadProxyInterfaces,
+                RegisterHandleProxy,
+                RegisterProxyExecutables,
+                RegisterProxyFields
+            ],
+            |l, r, _, _| array_classes::link_proxies(l, r)
+        ),
+        service!(
+            [
+                ArrayIdentityHash,
+                InternBuiltinClass,
+                InternPrimitiveClass,
+                PublishSharedObject,
+                ReadArrayClass,
+                ReadLocalProxyIndex,
+                ReadTransferredObjectClass,
+                RegisterArrayClass,
+                RegisterClassHierarchy,
+                RegisteredClassAssignable,
                 TransferredObjectAssignable
             ],
-            |l, r, _, _| array_classes::link(l, r)
+            |l, r, _, _| array_classes::link_classes(l, r)
+        ),
+        service!(
+            [
+                AbstractMapView,
+                PublishStandardStream,
+                ReadDefinedObjectClass,
+                RegisterDefinedObjectClass
+            ],
+            |l, r, _, _| array_classes::link_views(l, r)
         ),
         service!([SystemInputClose, SystemInputRead] command [SystemInputRead], |l, r, w, _| stdin::link(l, r, w)),
         service!(
@@ -887,64 +909,48 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
             |l, _, _, _| stream_tokenizer::link(l)
         ),
         service!(
+            [ElConfiguration, LoggingConfiguration, RestConfiguration],
+            |l, r, _, _| filesystem::link_config(l, r)
+        ),
+        service!(
+            [PreferencesChange, PreferencesEpoch, PreferencesRead],
+            |l, r, _, _| filesystem::link_preferences(l, r)
+        ),
+        service!(
+            [WatchAction, WatchCreate, WatchNext, WatchRegister],
+            |l, r, _, _| filesystem::link_watch(l, r)
+        ),
+        service!(
             [
-                BootJarCacheClear,
-                CloseHttpFile,
                 CompareFilePaths,
-                DeleteFilesOnExit,
-                DirectoryClose,
-                DirectoryCreate,
-                DirectoryNext,
-                DirectoryOpen,
-                ElConfiguration,
-                FileAttribute,
-                FileAttributeValue,
-                FileBasicNumber,
-                FileBasicOpen,
-                FileBasicPrincipal,
-                FileBasicSetTimes,
-                FileBasicTime,
-                FileList,
-                FileMutation,
-                FileOwnerGet,
                 FilePathText,
                 FilePermissionActions,
                 FilePermissionContains,
                 FilePermissionPath,
-                FilePrincipalLookup,
-                FilePrincipalSet,
-                FileStoreNext,
-                FileStoreOpen,
-                FileStoreSpace,
-                FileStoreText,
-                FileStoreValue,
-                FileTemporaryCreate,
-                FileTimeCompare,
-                FileTimeConvert,
-                FileTimeInstant,
-                FileTimeString,
-                FileUserNext,
-                FileUserOpen,
-                FileUserValue,
-                FileUserWrite,
-                HttpFileLength,
-                JarFileInfo,
-                JarFileInfoModern,
-                JarFileLookup,
-                JarFileSignerChains,
-                JarFileVerifiedStream,
-                JarInputSignerChains,
-                JarInputSigningEntry,
-                JarInputSigningStart,
-                JarInputSigningUpdate,
-                JarNames,
-                JarNextName,
-                JarUrlCacheGet,
-                JarUrlCachePut,
-                JarUrlLength,
-                JarUrlLookup,
-                JarUrlModified,
-                LoggingConfiguration,
+                NioMatcherCreate,
+                NioMatcherMatches,
+                NioPathNew,
+                NioPathNumber,
+                NioPathText,
+                NioSchemeLowercase,
+                PathReal
+            ],
+            |l, r, _, _| filesystem::link_paths(l, r)
+        ),
+        service!(
+            [
+                NioCheckAccess,
+                NioOutputClose,
+                NioOutputOpen,
+                NioOutputWrite,
+                PathCopy,
+                PathLink,
+                PathMove
+            ],
+            |l, r, _, _| filesystem::link_io(l, r)
+        ),
+        service!(
+            [
                 NioAsyncFileCancel,
                 NioAsyncFilePollBuffer,
                 NioAsyncFileSubmitBuffer,
@@ -956,58 +962,84 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 NioChannelState,
                 NioChannelTransferBuffer,
                 NioChannelTransferRange,
-                NioCheckAccess,
-                NioCreateEntry,
-                NioFileTest,
                 NioMappedBits,
                 NioMappedControl,
                 NioMappedCopy,
-                NioMatcherCreate,
-                NioMatcherMatches,
-                NioOutputClose,
-                NioOutputOpen,
-                NioOutputWrite,
-                NioPathNew,
-                NioPathNumber,
-                NioPathText,
-                NioSchemeLowercase,
-                NioStandardChannel,
+                NioStandardChannel
+            ],
+            |l, r, w, _| filesystem::link_channel(l, r, w)
+        ),
+        service!(
+            [
+                DeleteFilesOnExit,
+                DirectoryClose,
+                DirectoryCreate,
+                DirectoryNext,
+                DirectoryOpen,
+                FileTemporaryCreate,
+                NioCreateEntry,
                 NioTemporaryDirectory,
                 NioTemporaryName,
-                OpenHttpFile,
-                PathCopy,
                 PathDelete,
-                PathLink,
-                PathMove,
-                PathReal,
-                PreferencesChange,
-                PreferencesEpoch,
-                PreferencesRead,
-                ReadHttpFileInto,
                 ReadSymbolicLink,
-                RegisterFileDeletion,
-                RequestHttpFile,
-                ResourceBytes,
-                ResourceCopy,
-                ResourceIndex,
-                ResourceWindow,
-                ResourceZipOpen,
-                ResourceZipOpenNested,
-                RestConfiguration,
-                WatchAction,
-                WatchCreate,
-                WatchNext,
-                WatchRegister,
-                ZipFileArchiveSize,
-                ZipFileClose,
-                ZipFileComment,
-                ZipFileEntryTimed,
-                ZipFileLookup,
-                ZipFileOpen,
-                ZipFileOpenCharset,
-                ZipFileRead,
-                ZipFileStream,
-                ZipFileStreamState,
+                RegisterFileDeletion
+            ],
+            |l, r, _, _| filesystem::link_directories(l, r)
+        ),
+        service!(
+            [
+                ZipOutputEndEntry,
+                ZipOutputEntryTimed,
+                ZipOutputFinishEntry,
+                ZipOutputOpen,
+                ZipPackTime,
+                ZipUnpackTime
+            ],
+            |l, r, _, _| filesystem::link_output(l, r)
+        ),
+        service!(
+            [
+                FileAttributeValue,
+                FileBasicNumber,
+                FileBasicOpen,
+                FileBasicPrincipal,
+                FileBasicSetTimes,
+                FileBasicTime,
+                FileOwnerGet,
+                FilePrincipalLookup,
+                FilePrincipalSet,
+                FileStoreNext,
+                FileStoreOpen,
+                FileStoreSpace,
+                FileStoreText,
+                FileStoreValue,
+                FileTimeCompare,
+                FileTimeConvert,
+                FileTimeInstant,
+                FileTimeString,
+                FileUserNext,
+                FileUserOpen,
+                FileUserValue,
+                FileUserWrite
+            ],
+            |l, r, _, _| filesystem::link_attributes(l, r)
+        ),
+        service!(
+            [
+                CloseHttpFile,
+                HttpFileLength,
+                OpenHttpFile,
+                ReadHttpFileInto,
+                RequestHttpFile
+            ],
+            |l, r, _, _| filesystem::link_http(l, r)
+        ),
+        service!(
+            [FileAttribute, FileList, FileMutation, NioFileTest],
+            |l, r, _, _| filesystem::link_files(l, r)
+        ),
+        service!(
+            [
                 ZipFsAliases,
                 ZipFsChange,
                 ZipFsCommit,
@@ -1020,15 +1052,63 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 ZipFsRelease,
                 ZipFsSet,
                 ZipFsTransfer,
-                ZipFsUriPath,
-                ZipOutputEndEntry,
-                ZipOutputEntryTimed,
-                ZipOutputFinishEntry,
-                ZipOutputOpen,
-                ZipPackTime,
-                ZipUnpackTime
+                ZipFsUriPath
             ],
-            |l, r, w, _| filesystem::link(l, r, w)
+            |l, r, _, _| filesystem::zip_file::link_edit(l, r)
+        ),
+        service!(
+            [
+                JarFileSignerChains,
+                JarFileVerifiedStream,
+                JarInputSignerChains,
+                JarInputSigningEntry,
+                JarInputSigningStart,
+                JarInputSigningUpdate
+            ],
+            |l, r, _, _| filesystem::zip_file::link_signed(l, r)
+        ),
+        service!(
+            [
+                BootJarCacheClear,
+                JarUrlCacheGet,
+                JarUrlCachePut,
+                JarUrlLength,
+                JarUrlLookup,
+                JarUrlModified
+            ],
+            |l, r, _, _| filesystem::zip_file::link_urls(l, r)
+        ),
+        service!(
+            [ResourceBytes, ResourceCopy, ResourceIndex, ResourceWindow],
+            |l, r, _, _| resource_data::link(l, r)
+        ),
+        service!([ResourceZipOpen, ResourceZipOpenNested], |l, r, _, _| {
+            filesystem::zip_file::link_packed(l, r)
+        }),
+        service!(
+            [
+                ZipFileArchiveSize,
+                ZipFileClose,
+                ZipFileComment,
+                ZipFileEntryTimed,
+                ZipFileLookup,
+                ZipFileOpen,
+                ZipFileOpenCharset,
+                ZipFileRead,
+                ZipFileStream,
+                ZipFileStreamState
+            ],
+            |l, r, _, _| filesystem::zip_file::link_read(l, r)
+        ),
+        service!(
+            [
+                JarFileInfo,
+                JarFileInfoModern,
+                JarFileLookup,
+                JarNames,
+                JarNextName
+            ],
+            |l, _, _, _| filesystem::zip_file::link_jar(l)
         ),
         service!(
             [
@@ -1705,6 +1785,31 @@ mod host_abi_tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn lightweight_imports_do_not_pull_in_unrelated_services() {
+        use Import::*;
+        for (needed, excluded) in [
+            (ComparePrimitiveArrays, ParallelSortPrimitiveArray),
+            (RegisterArrayClass, RegisterReflectionMetadata),
+            (ReadLocalProxyIndex, RegisterHandleProxy),
+            (ModuleDescriptorNames, ReadModuleDescriptor),
+            (StreamWriterEncode, CharsetAliases),
+            (ResourceIndex, FileAttribute),
+            (ResourceBytes, ZipFileOpen),
+            (ResourceCopy, JarFileSignerChains),
+            (FileAttribute, ZipFileOpen),
+            (ZipOutputOpen, DirectoryOpen),
+            (ZipFileOpen, JarFileSignerChains),
+            (ZipFileRead, ZipFsCommit),
+        ] {
+            let mut slots = [0; SERVICE_COUNT];
+            plan_services(&HashSet::from([(MODULE, needed.name())]), &mut slots);
+            assert!(registry().zip(slots).all(|(service, bit)| {
+                bit == 0 || !service.contract.provides.contains(&excluded)
+            }), "{} unexpectedly selects {}", needed.name(), excluded.name());
         }
     }
 

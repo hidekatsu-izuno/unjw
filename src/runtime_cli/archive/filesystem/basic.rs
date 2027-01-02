@@ -342,8 +342,9 @@ use portable as platform;
 
 #[cfg(any(not(target_os = "linux"), test))]
 mod portable {
+    use wasmtime_wasi::p2::bindings::filesystem::types::NewTimestamp;
     use super::super::{
-        DescriptorType, ErrorCode, Filesystem, HostDescriptor, NewTimestamp, PathFlags, copy,
+        DescriptorType, ErrorCode, Filesystem, HostDescriptor, PathFlags, copy,
         in_tokio, types,
     };
     use super::{FileTime, Location, Snapshot, abi, path_io};

@@ -4,13 +4,13 @@ use unjw::wasm::archive_runtime::{self as abi, Import, filesystem::path_io};
 use wasmtime::{Caller, Linker, Result};
 
 use super::{
-    ErrorCode, Filesystem, GuestArray, HostDescriptor, Location, PathFlags, Runtime, absolute,
+    Context, ErrorCode, Filesystem, GuestArray, HostDescriptor, Location, PathFlags, absolute,
     char_array, cwd, in_tokio, units,
 };
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static, R: Context>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    runtime: fn(&mut T) -> &mut R,
 ) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
@@ -53,7 +53,7 @@ pub(super) fn link<T: 'static>(
 }
 
 async fn create(
-    runtime: &Runtime,
+    runtime: &impl Context,
     link: &[u16],
     target: &[u16],
     symbolic: bool,
@@ -86,7 +86,7 @@ async fn create(
     result.map_err(|error| error.downcast_ref().copied().unwrap_or(ErrorCode::Io))
 }
 
-fn location(runtime: &Runtime, path: &[u16]) -> std::result::Result<Location, ErrorCode> {
+fn location(runtime: &impl Context, path: &[u16]) -> std::result::Result<Location, ErrorCode> {
     let name = String::from_utf16(&absolute(path, cwd(runtime))).map_err(|_| ErrorCode::Invalid)?;
     Location::absolute(runtime, &name).ok_or(ErrorCode::Access)
 }

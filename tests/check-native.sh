@@ -23,8 +23,8 @@ reject() {
 cd "$work"
 mode=${1:-all}
 case $mode in
-    all|jar|init|hello|input|reflect|war|awt|jdbc|icc|base64|midi|sampled) ;;
-    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|awt|jdbc|icc|base64|midi|sampled]" >&2; exit 2 ;;
+    all|jar|init|hello|input|reflect|war|awt|file|zip|jdbc|icc|base64|midi|sampled) ;;
+    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|awt|file|zip|jdbc|icc|base64|midi|sampled]" >&2; exit 2 ;;
 esac
 build_command() {
     local host=$1
@@ -37,7 +37,7 @@ build_command() {
 }
 
 case "$mode" in
-    awt|jdbc|icc|base64|sampled|midi)
+    awt|file|zip|jdbc|icc|base64|sampled|midi)
         probe=Native${mode^}
         javac --release 17 -d classes "$group_fixture"
         jar cfe probe.jar "$probe" -C classes "$probe.class"

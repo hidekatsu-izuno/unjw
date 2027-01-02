@@ -7,24 +7,18 @@ use wasmtime::{
 
 use unjw::wasm::archive_runtime::{Import, MODULE, zip_codec};
 
-use super::{
-    Runtime,
-    http::{GuestArray, char_array, units},
-    structured::Encoding,
-};
-use crate::runtime_cli::{
-    http_io::{GuestBytes, bytes_array},
-    native_memory,
-};
+use crate::Streams;
+use unjw::java::encoding::Encoding;
+use unjw_host_wasmtime::{GuestArray, GuestBytes, bytes_array, char_array, units, zeroed};
 
 const ZIP64_MARKER: i64 = u32::MAX as i64;
 const CRC_SIGNATURE: u32 = 0x0807_4b50;
 const INPUT_BUFFER: usize = 512;
 const MAX_BUFFERED_OUTPUT: usize = 1024 * 1024;
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    streams: impl Fn(&mut T) -> &Streams + Copy + Send + Sync + 'static,
 ) -> Result<()> {
     // ZIP metadata must round-trip without replacing malformed or unmappable
     // characters. A null result lets the guest throw the release-specific error.
@@ -131,14 +125,12 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         MODULE,
         Import::ZipInflateOpen.name(),
-        move |mut caller: Caller<'_, T>| runtime(caller.data_mut()).zip_inflaters.open(1, 0, 0, 1),
+        move |mut caller: Caller<'_, T>| streams(caller.data_mut()).open(1, 0, 0, 1),
     )?;
     linker.func_wrap(
         MODULE,
         Import::ZipInflateClose.name(),
-        move |mut caller: Caller<'_, T>, id: i64| {
-            runtime(caller.data_mut()).zip_inflaters.close(id, true)
-        },
+        move |mut caller: Caller<'_, T>, id: i64| streams(caller.data_mut()).close(id, true),
     )?;
     linker.func_wrap(
         MODULE,
@@ -158,9 +150,11 @@ pub(super) fn link<T: 'static>(
             ensure!(source.len() <= input.len(), "oversize ZIP inflater input");
             let input = &mut input[..source.len()];
             source.copy_to(&mut caller, 0, input)?;
-            let (read, finished, status, output) = runtime(caller.data_mut())
-                .zip_inflaters
-                .inflate_entry(id, input, target.len().min(MAX_BUFFERED_OUTPUT))?;
+            let (read, finished, status, output) = streams(caller.data_mut()).inflate_entry(
+                id,
+                input,
+                target.len().min(MAX_BUFFERED_OUTPUT),
+            )?;
             if status != 0 {
                 return Ok((0, 0, 0, crc, status));
             }
@@ -195,10 +189,10 @@ pub(super) fn link<T: 'static>(
             Ok((crc, size, compressed, (length - 4 + start) as i32))
         },
     )?;
-    link_codecs(linker, runtime)
+    link_codecs(linker, streams)
 }
 
-pub(super) fn dos_time(raw: u32, zone: &TimeZone, legacy: bool) -> i64 {
+pub fn dos_time(raw: u32, zone: &TimeZone, legacy: bool) -> i64 {
     let year = 1980 + ((raw >> 25) & 127) as i16;
     let month = ((raw >> 21) & 15) as i8;
     let day = ((raw >> 16) & 31) as i8;
@@ -259,12 +253,12 @@ fn local_sizes(mut extra: &[u8], size: i64, compressed: i64) -> (i64, i64, i32) 
     (size, compressed, 0)
 }
 
-pub(super) fn extra_time(extra: &[u8], legacy: bool) -> Option<i64> {
+pub fn extra_time(extra: &[u8], legacy: bool) -> Option<i64> {
     extra_times(extra, legacy)[0].map(|t| t / 1000)
 }
 
 // Times are in microseconds, matching the precision used by FileTime for NTFS.
-pub(super) fn extra_times(mut extra: &[u8], legacy: bool) -> [Option<i64>; 3] {
+pub fn extra_times(mut extra: &[u8], legacy: bool) -> [Option<i64>; 3] {
     const WINDOWS_EPOCH_MICROS: i64 = 11_644_473_600_000_000;
     let mut times = [None; 3];
     while let Some((tag, field)) = take_extra_field(&mut extra) {
@@ -308,7 +302,7 @@ pub(super) fn extra_times(mut extra: &[u8], legacy: bool) -> [Option<i64>; 3] {
 
 fn link_codecs<T: 'static>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    streams: impl Fn(&mut T) -> &Streams + Copy + Send + Sync + 'static,
 ) -> Result<()> {
     linker.func_wrap(
         MODULE,
@@ -316,16 +310,14 @@ fn link_codecs<T: 'static>(
         move |mut caller: Caller<'_, T>, owner: Rooted<StructRef>, inflate, level, nowrap| {
             let owner = WeakGcRef::new(&mut caller, owner.to_anyref())?;
             let epoch = caller.as_context().gc_weak_collection_epoch();
-            runtime(caller.data_mut())
-                .zip_inflaters
-                .open_owned(inflate, level, nowrap, owner, epoch)
+            streams(caller.data_mut()).open_owned(inflate, level, nowrap, owner, epoch)
         },
     )?;
     linker.func_wrap(
         MODULE,
         Import::ZipCodecControl.name(),
         move |mut caller: Caller<'_, T>, id: i64, inflate: i32, operation: i32| {
-            let streams = &runtime(caller.data_mut()).zip_inflaters;
+            let streams = streams(caller.data_mut());
             let inflate = inflate != 0;
             match operation {
                 zip_codec::ADLER => streams.adler(id, inflate),
@@ -352,9 +344,7 @@ fn link_codecs<T: 'static>(
                 return Ok(zlib_rs::ReturnCode::MemError as i32);
             };
             source.copy_to(&mut caller, 0, &mut input)?;
-            runtime(caller.data_mut())
-                .zip_inflaters
-                .dictionary(id, inflate != 0, &input)
+            streams(caller.data_mut()).dictionary(id, inflate != 0, &input)
         },
     )?;
     linker.func_wrap(
@@ -379,13 +369,13 @@ fn link_codecs<T: 'static>(
             if remaining != 0 {
                 let source = source.as_ref().context("missing Java ZIP codec input")?;
                 let source = GuestBytes::new(&caller, source, position, remaining)?;
-                let Some(buffer) = native_memory::zeroed(source.len()) else {
+                let Some(buffer) = zeroed(source.len()) else {
                     return Ok((0, zlib_rs::ReturnCode::MemError as i32));
                 };
                 input = buffer;
                 source.copy_to(&mut caller, 0, &mut input)?;
             }
-            let (packed, status, output) = runtime(caller.data_mut()).zip_inflaters.codec_step(
+            let (packed, status, output) = streams(caller.data_mut()).codec_step(
                 id,
                 inflate != 0,
                 &input,
@@ -401,9 +391,7 @@ fn link_codecs<T: 'static>(
         MODULE,
         Import::ZipCodecError.name(),
         move |mut caller: Caller<'_, T>, id: i64, inflate: i32, chars: GuestArray| {
-            let message = runtime(caller.data_mut())
-                .zip_inflaters
-                .message(id, inflate != 0)?;
+            let message = streams(caller.data_mut()).message(id, inflate != 0)?;
             message
                 .map(|value| char_array(&mut caller, &chars, value))
                 .transpose()
@@ -416,7 +404,7 @@ fn codec_buffer(length: usize) -> Option<Vec<u8>> {
     if length == 0 {
         Some(Vec::new())
     } else {
-        native_memory::zeroed(length)
+        zeroed(length)
     }
 }
 

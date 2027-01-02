@@ -6,7 +6,7 @@ use std::{
     borrow::Cow,
     io::{Cursor, Write},
 };
-use zip::write::FullFileOptions;
+use zip::{ZipArchive,write::FullFileOptions};
 
 pub(super) fn name(encoding: Encoding, text: &str) -> Result<Cow<'_, [u8]>> {
     let bytes = encoding

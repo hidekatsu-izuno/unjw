@@ -3,12 +3,12 @@
 use unjw::wasm::archive_runtime::{Import, MODULE, filesystem::path_io};
 use wasmtime::{Caller, Linker, Result};
 
-use super::{GuestArray, Location, Runtime, absolute, cwd, units};
-use crate::runtime_cli::unix_filesystem;
+use super::{Context, GuestArray, Location, absolute, cwd, units};
+use crate::platform as unix_filesystem;
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static, R: Context>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    runtime: fn(&mut T) -> &mut R,
 ) -> Result<()> {
     linker.func_wrap(
         MODULE,

@@ -1,9 +1,11 @@
 //! Snapshot-based WatchService for hosts without the Linux inotify backend.
 //! Read through WASI descriptors only. A service owns one lazy host worker,
 //! so changes can be queued even when Java is not calling poll().
+use wasmtime::component::Resource;
+use wasmtime_wasi::p2::bindings::filesystem::types::HostDirectoryEntryStream;
 use super::super::{
     Descriptor, DescriptorFlags, DescriptorType, ErrorCode, Filesystem, HostDescriptor,
-    HostDirectoryEntryStream, OpenFlags, PathFlags, Resource, copy, in_tokio,
+    OpenFlags, PathFlags, copy, in_tokio,
 };
 use super::{Event, Location, Queues, op, path_io};
 use crate::runtime_cli::MutexExt;

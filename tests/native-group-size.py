@@ -22,7 +22,27 @@ if flags != 5 or flags + len(system) != offset or len(groups) + offset != len(pl
 case = os.environ["UNJW_NATIVE_SIZE_CASE"]
 # Restore only the formerly inseparable group. All other service slots,
 # system overrides and class linkage masks must stay identical.
+# One representative per new group in the old 139-import filesystem group.
+filesystem = (
+    "rest-configuration", "preferences-change", "watch-create", "file-path-text",
+    "nio-check-access", "nio-standard-channel", "directory-close", "zip-output-open",
+    "file-basic-open", "close-http-file", "file-attribute", "zip-fs-aliases",
+    "jar-input-signing-start", "jar-url-cache-get", "resource-index",
+    "resource-zip-open", "zip-file-open", "jar-names",
+)
 controls = {
+    "file": filesystem,
+    "zip": filesystem,
+    "resources": filesystem,
+    # Restore just the four formerly indivisible groups selected by Hello.
+    "hello": (
+        "compare-primitive-arrays", "hash-primitive-array",
+        "compare-module-versions", "read-module-descriptor", "module-descriptor-names",
+        "register-reflection-metadata", "read-origin-module-descriptor", "intern-proxy-class",
+        "array-identity-hash", "abstract-map-view",
+        "stream-writer-for", "stream-writer-encode", "charset-aliases",
+        "text-encode-known", "text-decode-known",
+    ),
     "awt": ("color-from-hsb", "numeric-description", "affine", "area-operation",
             "gradient-raster", "graphics-image", "graphics-add-segment", "font-bounds-tracked"),
     "jdbc": ("sql-date-time-compose", "rowset-xml-load"),
@@ -44,6 +64,11 @@ if case == "groups":
 elif case in controls:
     indices = {name: slot for slot, (_, *names) in enumerate(groups, offset) for name in names}
     slots = {indices[name] for name in controls[case]}
+    if controls[case] == filesystem:
+        if len(slots) != len(filesystem) or sum(len(groups[i-offset])-1 for i in slots) != 139:
+            sys.exit("stale filesystem control group")
+        if case == "resources" and {i for i in slots if plan[i]} != {indices["resource-index"]}:
+            sys.exit("embedded resources unexpectedly require filesystem or ZIP services")
     if not any(plan[i] for i in slots) or all(plan[i] for i in slots):
         sys.exit(f"{case} fixture must select a proper subset of its control group")
     for i in sorted(slots):
@@ -51,7 +76,7 @@ elif case in controls:
             print("CONTROL ADDS", *groups[i-offset][1:], file=sys.stderr)
             plan[i] = 1
 else:
-    # Original full-registry comparison used by hello, input, reflect etc.
+    # Original full-registry comparison used by input, reflect etc.
     plan[4] = 0x7f
     if plan[1] and not plan[0]:
         plan[flags:offset] = bytes([1]) * (offset - flags)
@@ -67,7 +92,7 @@ def link(selection):
     # Inspect retained text sections on Linux without changing symbol stripping.
     args = cmd.copy()
     link_map = source.with_name("link.map")
-    trace = (case in controls or case in ("groups", "hello")) and sys.platform == "linux"
+    trace = (case in controls or case == "groups") and sys.platform == "linux"
     if trace:
         args.append(f"-Clink-arg=-Wl,-Map={link_map}")
     subprocess.run(args, close_fds=False, env=dict(os.environ, UNJW_NATIVE_SELECTION=str(selection)), check=True)
@@ -84,7 +109,7 @@ def link(selection):
 
 before, baseline = link(control)
 after, selected = link(source)
-if case == "groups" or (case == "hello" and selected):
+if case == "groups" or (case in ("hello", "file", "zip", "resources") and selected):
     # Each non-inlined registration wrapper has a unique name. Check both
     # reachability in the control and absence when its plan bit is cleared.
     def retained(sections):
@@ -107,7 +132,15 @@ if case == "groups" or (case == "hello" and selected):
     if case == "groups":
         for name, bit in zip(names, original[flags:]):
             print(f"GROUP {name} {'retained' if bit else 'removed'}", file=sys.stderr)
-    else:
+    elif case == "hello":
+        # Array comparison must not pull in the unrelated byte loop kernels.
+        for operation in ("filter_bytes", "fill_strided", "append_utf8", "encode_utf8"):
+            def present(sections):
+                return any("unjw_kernels" in name and operation in name for name in sections)
+            old, new = present(baseline), present(selected)
+            print(f"KERNEL {operation} control={old} selected={new}", file=sys.stderr)
+            if operation in ("filter_bytes", "fill_strided") and new:
+                sys.exit(f"unexpected Hello World kernel: {operation}")
         # Generic drop/error helpers can mention unrelated domain types.
         # Check the registration wrappers above and the compiler entry points.
         for symbol in selected:

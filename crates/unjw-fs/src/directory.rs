@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use unjw::wasm::archive_runtime::{self as abi, Import, filesystem::path_io};
-use wasmtime::{Caller, ExternRef, Linker, Result, error::Context};
+use wasmtime::{Caller, ExternRef, Linker, Result, error::Context as _};
 use wasmtime_wasi::p2::{FsError, bindings::filesystem::types::DirectoryEntryStream};
 
 use super::*;
@@ -13,12 +13,12 @@ struct Cursor {
     entries: Resource<DirectoryEntryStream>,
 }
 
-use crate::runtime_cli::archive::Handle;
+use unjw_host_wasmtime::Handle;
 type OpenDirectory = Arc<Mutex<Option<Cursor>>>;
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static, R: Context>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    runtime: fn(&mut T) -> &mut R,
 ) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
@@ -184,12 +184,12 @@ impl Cursor {
 }
 
 fn directory_handle<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<OpenDirectory> {
-    crate::runtime_cli::archive::host_ref_opt::<OpenDirectory, _>(caller, &handle)?
+    unjw_host_wasmtime::host_ref_opt::<OpenDirectory, _>(caller, &handle)?
         .cloned()
         .context("invalid directory handle")
 }
 
-fn location(runtime: &Runtime, path: &[u16]) -> Option<Location> {
+fn location(runtime: &impl Context, path: &[u16]) -> Option<Location> {
     let absolute = String::from_utf16(&absolute(path, cwd(runtime))).ok()?;
     Location::absolute(runtime, &absolute)
 }

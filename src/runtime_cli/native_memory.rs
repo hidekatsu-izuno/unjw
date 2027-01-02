@@ -407,13 +407,7 @@ fn swap_elements(bytes: &mut [u8], width: usize) {
     }
 }
 
-pub(super) fn zeroed(bytes: usize) -> Option<Vec<u8>> {
-    if bytes == 0 {
-        return None;
-    }
-    // Keep zeroed allocation fallible without eagerly writing every page.
-    bytemuck::try_zeroed_vec(bytes).ok()
-}
+pub(super) use unjw_host_wasmtime::zeroed;
 
 fn scalar_width(width: i32) -> Result<usize> {
     ensure!(

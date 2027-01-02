@@ -1,5 +1,13 @@
 //! ZipArchive indexes by raw name, whereas ZipFile enumerates physical records.
-use super::{BufReader, Source, ZipArchive};
+use std::{
+    fs::File,
+    io::{self, BufReader},
+    sync::{Arc, Mutex},
+};
+use unjw::wasm::archive_runtime::resources::ResourceFile;
+use unjw_host_wasmtime::MutexExt;
+use zip::ZipArchive;
+
 use std::io::{Read, Seek, SeekFrom};
 use unjw::java::binary_archive::BootMemberOrder;
 use zip::{
@@ -11,11 +19,11 @@ use zip::{
 
 type Reader = BufReader<Source>;
 
-pub(super) struct Directory {
-    pub(super) mount_options: i32,
-    pub(super) edits: Option<Box<super::edit::Changes>>,
-    pub(super) archive: ZipArchive<Reader>,
-    pub(super) view: Option<Box<super::release::View>>,
+pub struct Directory<Edits, View> {
+    pub mount_options: i32,
+    pub edits: Option<Box<Edits>>,
+    pub archive: ZipArchive<Reader>,
+    pub view: Option<Box<View>>,
     duplicates: Option<Box<PhysicalEntries>>,
 }
 
@@ -28,8 +36,8 @@ struct PhysicalEntries {
     recent: Option<usize>,
 }
 
-impl Directory {
-    pub(super) fn new(source: Source, boot_nested: bool) -> ZipResult<Self> {
+impl<Edits, View> Directory<Edits, View> {
+    pub fn new(source: Source, boot_nested: bool) -> ZipResult<Self> {
         let archive = ZipArchive::new(BufReader::new(source.clone()))?;
         let duplicates = if archive.has_duplicate_names() {
             let mut iter =
@@ -97,20 +105,27 @@ impl Directory {
             source.seek(SeekFrom::Current(36))?;
             let mut size = [0; 8];
             source.read_exact(&mut size)?;
-            if self.archive.central_directory_start().checked_add(u64::from_le_bytes(size)) != Some(end) {
-                return Err(ZipError::InvalidArchive("inconsistent ZIP64 directory size".into()));
+            if self
+                .archive
+                .central_directory_start()
+                .checked_add(u64::from_le_bytes(size))
+                != Some(end)
+            {
+                return Err(ZipError::InvalidArchive(
+                    "inconsistent ZIP64 directory size".into(),
+                ));
             }
         }
         Ok(())
     }
 
-    pub(super) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.duplicates
             .as_ref()
             .map_or_else(|| self.archive.len(), |d| d.records.len())
     }
 
-    pub(super) fn index_for_name_raw(&self, name: &[u8]) -> Option<usize> {
+    pub fn index_for_name_raw(&self, name: &[u8]) -> Option<usize> {
         let index = self.archive.index_for_name_raw(name)?;
         Some(
             self.duplicates
@@ -119,14 +134,14 @@ impl Directory {
         )
     }
 
-    pub(super) fn by_index_data(&self, index: usize) -> ZipResult<ZipFileEntry<'_>> {
+    pub fn by_index_data(&self, index: usize) -> ZipResult<ZipFileEntry<'_>> {
         match &self.duplicates {
             Some(d) => Ok(d.records.get(index).ok_or(ZipError::FileNotFound)?.as_ref()),
             None => self.archive.by_index_data(index),
         }
     }
 
-    pub(super) fn remember(&mut self, index: usize) {
+    pub fn remember(&mut self, index: usize) {
         if let Some(d) = &mut self.duplicates
             && !d.boot_nested
         {
@@ -136,7 +151,7 @@ impl Directory {
 
     // ZipFile reuses the position of the last returned entry if its name
     // matches. A delayed stream open otherwise performs a fresh name lookup.
-    pub(super) fn stream_index(&self, index: usize) -> usize {
+    pub fn stream_index(&self, index: usize) -> usize {
         if let Some(d) = &self.duplicates
             && let Some(recent) = d.recent
             && let Some(selected) = d.records.get(index)
@@ -149,7 +164,7 @@ impl Directory {
         index
     }
 
-    pub(super) fn by_index(&mut self, index: usize) -> ZipResult<ZipFile<'_, Reader>> {
+    pub fn by_index(&mut self, index: usize) -> ZipResult<ZipFile<'_, Reader>> {
         match &mut self.duplicates {
             Some(d) => d
                 .records
@@ -161,11 +176,68 @@ impl Directory {
         }
     }
 
-    pub(super) fn for_stream(&mut self, index: usize) -> ZipResult<ZipFile<'_, Reader>> {
+    pub fn for_stream(&mut self, index: usize) -> ZipResult<ZipFile<'_, Reader>> {
         if self.duplicates.is_some() {
             self.by_index(index)
         } else {
             self.archive.by_index_raw(index)
         }
+    }
+}
+
+pub type SharedFile = Arc<Mutex<Option<Backing>>>;
+pub enum Backing {
+    File(Arc<File>),
+    Bytes(Vec<u8>),
+    Packed(ResourceFile),
+}
+
+#[derive(Clone)]
+pub struct Source {
+    pub file: SharedFile,
+    pub length: u64,
+    pub position: u64,
+}
+
+impl Read for Source {
+    fn read(&mut self, target: &mut [u8]) -> io::Result<usize> {
+        let amount = target
+            .len()
+            .min(usize::try_from(self.length.saturating_sub(self.position)).unwrap_or(usize::MAX));
+        if amount == 0 {
+            return Ok(0);
+        }
+        let guard = self.file.lock_unpoisoned();
+        let count = match guard.as_ref().ok_or(io::ErrorKind::BrokenPipe)? {
+            Backing::File(file) => {
+                let mut file = file.as_ref();
+                file.seek(SeekFrom::Start(self.position))?;
+                file.read(&mut target[..amount])?
+            }
+            Backing::Packed(file) => {
+                file.read_at(self.position as usize, &mut target[..amount])
+                    .map_err(io::Error::other)?;
+                amount
+            }
+            Backing::Bytes(bytes) => {
+                let start = self.position as usize;
+                target[..amount].copy_from_slice(&bytes[start..start + amount]);
+                amount
+            }
+        };
+        self.position += count as u64;
+        Ok(count)
+    }
+}
+
+impl Seek for Source {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        let position = match position {
+            SeekFrom::Start(position) => Some(position),
+            SeekFrom::End(delta) => self.length.checked_add_signed(delta),
+            SeekFrom::Current(delta) => self.position.checked_add_signed(delta),
+        };
+        self.position = position.ok_or(io::ErrorKind::InvalidInput)?;
+        Ok(self.position)
     }
 }

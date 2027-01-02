@@ -78,7 +78,7 @@
 - Linux x86-64、`rustc -Copt-level=2` で出力領域の確保を含む変換関数単体を比較した。ASCII、日本語、ラテン文字、補助文字と混在する4種類の計8種類を、それぞれ UTF-16 約4,096・65,536単位まで反復し、各7回の中央値を採った。16条件すべてで符号化・復号ともに所要時間が短縮した。例えば「日本語」65,538単位の符号化は 138.6 µs から 76.7 µs、復号は 139.8 µs から 78.8 µs。アプリ全体の速度や不正入力の速度は測定していない。
 - Rust で全 Unicode スカラー値の往復と、不正入力時の出力復元を検証した。[Java の境界試験](../tests/fixtures/CharsetBulkUtf8Probe.java) は 4,095・4,096・4,097・65,536 要素の結果の長さとハッシュを OpenJDK 8・11・17・21・25 で各72件比較した。Java 25 では `tests/compare-runtime.sh --charset-strings` の4試験も通過した。
 
-**ZIP ストリームの借用期間**　[zlib-rs への受け渡し](../src/runtime_cli/zip_stream.rs) はストリーム、入力、出力を同じ期間だけ借用し、終了時にバッファーの参照と長さを消去する。ネイティブ互換のポインターは既存の z_stream のみに置く。破損ヘッダー後に別スレッドでリセットする単体試験と、[Java の Inflater でのエラー後の再利用](../tests/fixtures/ZipBulkProbe.java)を追加。Java 側は OpenJDK 25 と一致した。Linux で Rust 単体試験 4 件に合格した。破損ヘッダーの処理後に別スレッドでリセットして再利用するケースを含む。
+**ZIP ストリームの借用期間**　[zlib-rs への受け渡し](../crates/unjw-zip/src/streams.rs) はストリーム、入力、出力を同じ期間だけ借用し、終了時にバッファーの参照と長さを消去する。ネイティブ互換のポインターは既存の z_stream のみに置く。破損ヘッダー後に別スレッドでリセットする単体試験と、[Java の Inflater でのエラー後の再利用](../tests/fixtures/ZipBulkProbe.java)を追加。Java 側は OpenJDK 25 と一致した。Linux で Rust 単体試験 4 件に合格した。破損ヘッダーの処理後に別スレッドでリセットして再利用するケースを含む。
 
 **Unix のアドレス形式（Linux で比較済み）**　[名前解決とインターフェイス列挙の変換](../src/runtime_cli/network/unix_address.rs)では OS から得たアドレスのうち IP とスコープだけを読み取る。BSD 系のマスクは末尾のゼロが省略されるため、宣言された長さまでをコピーし残りはゼロで補う。生ポインターを扱う処理に呼び出し元の安全条件を明記した。Linux で [Java 25 のインターフェイス列挙](../tests/compare-native-metrics.sh)が一致した。macOS は未検証。
 
@@ -102,7 +102,7 @@
 
 **Linux の IPv6 マルチキャスト**　[送信元フィルター](../src/runtime_cli/datagrams/multicast/linux.rs) は `socket2::SockAddrStorage` をそのまま使い、ポインターの読み替えを削除した。Linux の `group_source_req` とサイズ、アラインメント、全フィールドの位置が一致することをコンパイル時に検査する。送信元を指定する IPv6 のグループ参加・離脱と送信元の遮断・解除は socket2 0.6.7 に対応する安全なメソッドがなく、OS の `setsockopt` 呼び出しだけに `unsafe` を残す。Linux のループバックで正常操作と二重解除時の失敗を確認した。[DatagramChannel の比較](../tests/fixtures/MulticastSourceProbe.java) は OpenJDK 8・11・17・21・25 と一致した。`tests/compare-runtime.sh --multicast-options` は IPv6 ループバックがある Linux でこの試験を実行する。
 
-**OS とライブラリの境界**　Linux の権限変更では、解決済みのファイル記述子に対する `fchmodat2(AT_EMPTY_PATH)` を [共通関数](../src/runtime_cli/unix_filesystem.rs) に集約した。rustix 1.1.7 の Linux raw バックエンドはこのフラグを受け付けない。名前を再解決せず、ファイルの置換後も元の対象を操作する。PKCS#12 の平文鍵は保存済みの DER から値だけを借用し、`PKey::private_key_from_pkcs8` に渡す。暗号化された鍵では空文字と null のパスワードを区別する。変更後のソース監査はブロック 217、関数 9、外部宣言 19、関数ポインター型 6、トレイト 0、トレイト実装 1。Linux の OpenJDK 25 と DSA・DH のパラメーター、PKCS#12 の相互読込（通常・空パスワード）、HTTP の TLS 制限、証明書制限を比較した。平文鍵の復元、DER の長さ境界、ファイル置換後の権限変更とロック、監視のポーリングは Rust 単体試験でも確認した。[継承 TCP](../tests/compare-defined-inherited-channel.sh) は接続済み・待ち受けの両方で動的クラスとアプリの共有を再確認した。Windows・macOS の実機確認は残る。
+**OS とライブラリの境界**　Linux の権限変更では、解決済みのファイル記述子に対する `fchmodat2(AT_EMPTY_PATH)` を [共通関数](../crates/unjw-fs/src/platform.rs) に集約した。rustix 1.1.7 の Linux raw バックエンドはこのフラグを受け付けない。名前を再解決せず、ファイルの置換後も元の対象を操作する。PKCS#12 の平文鍵は保存済みの DER から値だけを借用し、`PKey::private_key_from_pkcs8` に渡す。暗号化された鍵では空文字と null のパスワードを区別する。変更後のソース監査はブロック 217、関数 9、外部宣言 19、関数ポインター型 6、トレイト 0、トレイト実装 1。Linux の OpenJDK 25 と DSA・DH のパラメーター、PKCS#12 の相互読込（通常・空パスワード）、HTTP の TLS 制限、証明書制限を比較した。平文鍵の復元、DER の長さ境界、ファイル置換後の権限変更とロック、監視のポーリングは Rust 単体試験でも確認した。[継承 TCP](../tests/compare-defined-inherited-channel.sh) は接続済み・待ち受けの両方で動的クラスとアプリの共有を再確認した。Windows・macOS の実機確認は残る。
 
 **Unix シグナルの保存と復元**　[受信処理](../src/runtime_cli/signals/unix.rs) は `nix::sys::signal::SigAction` から初期化済みの出力先を作り、`MaybeUninit::assume_init` を削除した。既存ハンドラーを変更せず照会するため、`libc::sigaction` の第 2 引数には null を渡す。Linux で単体試験 2 件が通過した。子プロセス内で USR1・USR2 の登録、通知の取り出し、無視への切り替え、再登録、終了時の元の設定への復元を確認した。変更前後で `tools/audit-unsafe.py --check` のブロック数は 237 から 236 に減った。
 
@@ -5099,7 +5099,7 @@ enum には別の削減余地がある。現行の `E.values()` は毎回配列�
 |---|---|---|
 | `instanceof` の重複した型テスト | [インターフェース判定](../src/wasm/bytecode/arrays.rs)で WasmGC の親構造体に同じ判定があれば子を除く。配列の格納型、検証用型、別系統の実装は除去の根拠にしない。 | [子クラス 0・8・32 件](../tests/compare-interface-tests.sh)で `Mark` の判定は親、別系統、ラムダの 3 回、各 40 B。null、配列のマーカーも含め Java と実行結果が一致。[分割 JAR](../tests/compare-split-jar.sh)で親と子、判定元が別々のモジュールになる場合も一致。 |
 | 同一の Wasm 関数型を共有する | [型の登録](../src/wasm/bytecode/function_types.rs)で引数列・結果列、参照のヒープ型・null 許容性がすべて同じ関数型を共有する。GC 再帰型と継続型に続いて採番し、import、関数定義、間接呼び出し、例外タグが型番号を明示的に参照する。 | [同一の整数型のメソッド](../tests/compare-function-types.sh)を 1 件から 64 件に増やすと、変更前の Type は 9,405 → 9,720 B、変更後は両方 9,393 B。`--entry` から全件を呼び、64 件時のコア Wasm は 11,068 → 10,741 B。旧 SharedComponent 形式で同じコアをリンクし、整数の戻り値を確認した。テスト用の依存モジュールはパッケージ名登録だけを空実装にしている。WASI HTTP の JSP と OpenJDK 25 の `FindSpecialProbe` も比較済み。 |
-| WASI マウント一覧の再利用 | [コア Wasm](../src/runtime_cli/core_host.rs) は起動時に一度だけ取得する。[Component](../src/runtime_cli/http_host.rs) は最初の利用時に名前と所有権を持つディレクトリーを取得し、同一の WasiCtx 内でファイルの open、Unix ソケット、コンテナ情報から共用する。列挙時の一時ハンドルは解放する。ファイルの存在や権限の判定は毎回行う。 | [1・8・64 マウントのテスト](../src/runtime_cli/http_host/tests.rs)で同じ一覧の再利用、別コンテキストからのアクセス拒否、[最長一致と同順位の先勝ち](../src/runtime_cli/unix_filesystem/open.rs)を確認した。Linux で 32 個の小ファイルを計 1,024 回開く実測は、1 マウント 4.653 → 4.152 ms、8 マウント 6.341 → 4.556 ms、64 マウント 23.406 → 8.458 ms。初回を除く 5 回の中央値。ホストでの列挙・名前解決・open・close を含み、ゲストからの呼び出し時間は含まない。 |
+| WASI マウント一覧の再利用 | [コア Wasm](../src/runtime_cli/core_host.rs) は起動時に一度だけ取得する。[Component](../src/runtime_cli/http_host.rs) は最初の利用時に名前と所有権を持つディレクトリーを取得し、同一の WasiCtx 内でファイルの open、Unix ソケット、コンテナ情報から共用する。列挙時の一時ハンドルは解放する。ファイルの存在や権限の判定は毎回行う。 | [1・8・64 マウントのテスト](../src/runtime_cli/http_host/tests.rs)で同じ一覧の再利用、別コンテキストからのアクセス拒否、[最長一致と同順位の先勝ち](../crates/unjw-fs/src/open.rs)を確認した。Linux で 32 個の小ファイルを計 1,024 回開く実測は、1 マウント 4.653 → 4.152 ms、8 マウント 6.341 → 4.556 ms、64 マウント 23.406 → 8.458 ms。初回を除く 5 回の中央値。ホストでの列挙・名前解決・open・close を含み、ゲストからの呼び出し時間は含まない。 |
 
 ## 13. 寿命を証明できる Java オブジェクトの GC 割り当てをなくす
 
@@ -6454,7 +6454,7 @@ x86-64 Linux、Wasmtime 51。2個の core を個別にネイティブ AOT コン
 | --- | --- | --- |
 | **1. Servlet・HTTP クライアント・NIO の本文転送** | 転送中のチャンクの所有者、利用範囲、読み書きの再開を共通化する。対応する入力から出力への中継はチャンクのまま渡す。アプリが `byte[]` を要求したときは、その配列へまとめてコピーする。 | コンテナのハンドラーは HTTP を使う配備でリンクする。同期・非同期、遅い送信先、途中切断、トレーラー、`flush` による応答確定を試す。ラッパーやフィルターが読み書きを変更する場合はそれを通す。[Servlet 6.1](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1) |
 | **2. Web API の JSON 入出力** | Jackson を使う WAR では、既知の型・設定に限り、UTF-8 の本文からフィールド名を照合して Java の値を組み立てる。出力は同じバッファに直接 UTF-8 を書く。オブジェクトや各トークンをホストへ渡す呼び出しと、途中の全文字列を省ける。 | Jackson の API・版・登録モジュールはアプリが選ぶ。まずストリーム API の対応箇所を置き換え、型と設定が閉じる場合に型別コードを生成する。独自シリアライザー、setter の副作用、数値精度、エラー位置は元の実装と比較し、実行時の設定変更には通常の Jackson を使う。[Jackson Core](https://github.com/FasterXML/jackson-core) · [Jackson Databind](https://github.com/FasterXML/jackson-databind) |
-| **3. ZIP・gzip・チェックサム** | 入出力をブロック単位で渡し、ストリームが出力領域を再利用できるようにする。現行のホスト版 ZIP は、直接バッファへの出力でも各 `step` で作業用 `Vec` を確保してコピーしている。所有権が確定した経路からこの確保を減らす。 | 圧縮・展開は共通ランタイムで提供する。小さな配列のチェックサムはゲスト内、既にホストが所有する大きな本文はホスト側で連続処理する案を比較する。残り入力、辞書、途中 flush、重なるバッファ、異常終了後の解放を照合する。[ZIP のホスト実装](../src/runtime_cli/zip_stream.rs) |
+| **3. ZIP・gzip・チェックサム** | 入出力をブロック単位で渡し、ストリームが出力領域を再利用できるようにする。現行のホスト版 ZIP は、直接バッファへの出力でも各 `step` で作業用 `Vec` を確保してコピーしている。所有権が確定した経路からこの確保を減らす。 | 圧縮・展開は共通ランタイムで提供する。小さな配列のチェックサムはゲスト内、既にホストが所有する大きな本文はホスト側で連続処理する案を比較する。残り入力、辞書、途中 flush、重なるバッファ、異常終了後の解放を照合する。[ZIP のホスト実装](../crates/unjw-zip/src/streams.rs) |
 | **4. ヘッドレス画像・フォント** | `BufferedImage` の画素、合成、字形キャッシュを同じ所有元に置き、デコード → 描画 → エンコードの途中で全面コピーが繰り返されるのを防ぐ。公開した可変画素配列と部分画像の共有を保つ。 | 画像を使うアプリ向けに描画を追加し、PNG/JPEG、フォント、追加の ImageIO provider を個別に選ぶ。第20節の Pixman 比較を出発点に、小さい矩形から帳票1枚までを転送込みで測る。 |
 | **DB 集計が多いアプリの JDBC** | ドライバーが対応する場合は、カーソルと I/O 待機をランタイムにつなぎ、要求した行をバッチでゲストへ渡す。`ResultSet` の列読み取りはゲスト内で行い、セルごとのホスト呼び出しを省く。 | JDBC ドライバー、DB 固有型、プールは配備単位で選ぶ。前方読み取りのカーソルから始め、`wasNull()`、LOB のストリーム、キャンセル、トランザクション、先頭1行だけで close した場合の過剰読取を試す。[JDBC ResultSet](https://docs.oracle.com/en/java/javase/25/docs/api/java.sql/java/sql/ResultSet.html) |
 | **接続待ちが多いアプリの非同期 I/O** | HTTP と NIO の待機・期限・キャンセルをスケジューラーの待機に接続し、準備ができた操作をまとめて再開する。Future やユーザーの例外・コールバックは Java ヒープ上で扱う。 | イベントループを持つフレームワークはアプリ側に置く。選択された Executor、コールバック順序、再入、キャンセルと完了の競合を保てるアダプターだけを用いる。同時接続数を増やして起床回数と p95 を測る。スケジューラー · [バイナリ HTTP の非同期処理](../src/runtime_cli/archive/http/asynchronous.rs) |
@@ -7040,7 +7040,7 @@ unkernel の #277 は CRC32 と CRC32C を8バイトずつ処理する *slicing-
 | unjw の入口 | 確認できた現状 | 試す変更 |
 | --- | --- | --- |
 | **✅ 完了** `CRC32.update(int)` | 下位8ビットから計算した寄与を Wasm 側で XOR し、CRC の状態を更新する。 | 1要素の配列を確保してホストに渡す従来版と、スカラーをホストに渡す試作を比較し、共有のゲスト関数を採用した。生成された更新関数では配列の確保、ホスト呼び出し、CRC 表のいずれも不要になる。[公開 API のコード生成](../src/wasm/bytecode/zip_reader/checksum.rs) · [OpenJDK との比較用フィクスチャ](../tests/fixtures/Crc32ByteUpdateProbe.java) |
-| **✅ 完了** `update(byte[], off, len)`、ZIP エントリ | CRC32・Adler32・CRC32C は WasmGC の配列の型と範囲を検査し、ストアを排他的に借用している間だけ直接読む。16 KiB の作業配列と分割コピーを廃止した。 | CRC32 と Adler32 は `zlib-rs`、CRC32C は Castagnoli 多項式の8表版を使う。末尾の7バイト以下は1表で処理する。[ZIP のホスト実装](../src/runtime_cli/archive/zip_input.rs) |
+| **✅ 完了** `update(byte[], off, len)`、ZIP エントリ | CRC32・Adler32・CRC32C は WasmGC の配列の型と範囲を検査し、ストアを排他的に借用している間だけ直接読む。16 KiB の作業配列と分割コピーを廃止した。 | CRC32 と Adler32 は `zlib-rs`、CRC32C は Castagnoli 多項式の8表版を使う。末尾の7バイト以下は1表で処理する。[ZIP のホスト実装](../crates/unjw-zip/src/input.rs) |
 | **✅ 確認済み** 直接バッファ | 直接メモリのチャンクを `zlib-rs` に渡す CRC32 経路は維持する。 | `bash tests/compare-runtime.sh --checksums` でチェックサムを OpenJDK 8・11・17・21・25 と比較した。Java 11 以降ではヒープ・読み取り専用・直接バッファの値と position、limit も一致した。[直接バッファの実装](../src/runtime_cli/checksum.rs) |
 
 CRC32C の計算単体を `rustc -O` で比較した。先頭を1バイトずらした同一の 1 MiB を16回連続更新し、7組の中央値を1回あたりに換算すると、1表版は 1.82 ms、8表版は 0.40 ms だった。静的な表は 1 KiB から 8 KiB に増える。1バイトと7バイトの入力では差が 0.1 ns 未満だった。この測定には Wasm とホスト間の受け渡しや ZIP の展開を含まない。ZIP 全体の所要時間は別途測定する。
@@ -9631,6 +9631,27 @@ ICC、Base64 3 本、MIDI、サンプリング音声の 6 本では、保存済�
 
 標準構成で `unjw-host-runtime` の単体試験を分けて実行し、297 件成功、失敗なし。個別の測定や専用環境を必要とする 6 件は通常実行の対象外。ローカル通信を使う 7 件はソケット作成権限を付けて再実行した。AWT、画像、JSON、XML、JDBC、Wasmtime 共通層の単体試験 72 件と ICC の統合試験 5 件が通過した。Servlet の試験は CLI と同じスタック切替の判定を使い、URI の試験は [JDK-6920138 の方針](ISSUES_OpenJDK.md) に従ってクエリーだけの指定と空参照を確認する。
 
+### 57-9 Hello World が使う登録の分割
+
+[Java 17 の Hello](../tests/check-native.sh) が要求する関数を Wasm の import から調べた。[登録表](../src/runtime_cli/archive/services.rs) で表示する各組の先頭名と、実際にアプリケーションが呼ぶ関数名は異なる場合がある。
+
+| 旧グループ | 旧関数数 | 分割後の組数 | Hello が使う処理 |
+|---|---:|---:|---|
+| 配列演算 | 27 | 2 | プリミティブ配列の比較 |
+| クラス管理 | 38 | 5 | クラス登録・識別とモジュール・パッケージの登録 |
+| モジュール記述子 | 7 | 3 | バージョンの判定・比較・ハッシュ、名前とディレクティブ |
+| 文字コードとストリーム | 14 | 5 | `stream-writer-encode` |
+
+[比較用ラッパー](../tests/native-group-size.py) の `hello` はこの 4 組に含まれた処理を対照で有効にする。他の選択とクラスのリンク設定は固定する。57-8 以前の対照とは条件が異なる。
+
+### 57-10 ファイルシステムと ZIP・JAR
+
+[unjw-fs](../crates/unjw-fs/src/lib.rs) はゲストパスの解決、WASI ディレクトリ、ファイル操作、属性照会、アクセス検査、リンク、コピーと移動を担当する。ホストは作業ディレクトリと公開済みのマウントを渡す。[unjw-zip](../crates/unjw-zip/src/lib.rs) は圧縮と展開、ZIP 入出力、重複名を含むディレクトリの物理順序とシークを担当する。両 crate は互いに直接依存しない。NIO チャネル、監視、ZipFS の編集、JAR 署名検証など、ランタイムの他の機能と状態を共有する処理はホスト側に残した。
+
+従来の 139 関数を 18 組に分けた。[埋め込みリソース](../src/runtime_cli/archive/resource_data.rs) はクラスローダーのデータを直接読む。SQL 日時の例で必要な `resource-index`、`resource-bytes`、`resource-copy` は `resource-window` と同じ組で、ゲストのファイル操作や ZIP ファイルのオープンを要求しない。
+
+`tools/measure-native-size resources` は [NativeJdbc](../tests/fixtures/NativeGroups.java) の旧ファイルシステム登録だけを復元して比較する。同じ入力で RowSet の組だけを追加する `jdbc` とは対照が異なる。`file` と `zip` はそれぞれファイル属性とメモリ上の ZIP 往復を検査する。
+
 ### 機能ごとの完了条件
 
 - **互換性**　移行前に生成した Wasm を再生成せずに新ホストで動かし、新規生成分とともに通常の CLI と native で出力・例外を比較する。旧名・別名の成功と、未知の版・型不一致の診断も試す。
@@ -9873,7 +9894,7 @@ ICC、Base64 3 本、MIDI、サンプリング音声の 6 本では、保存済�
 | 狙い | unjw で試す変更 | 採用を判断する材料 |
 | --- | --- | --- |
 | 配布サイズを減らす | [Binaryen の ReorderFunctions](https://github.com/WebAssembly/binaryen/blob/main/src/passes/ReorderFunctions.cpp) と同様に、[関数の共有・集約](../src/wasm/bytecode/link/batches.rs)後に残る `call` と `ref.func` の静的出現数を数える。import を先頭に固定し、参照が多い定義に小さい番号を付ける。 | [符号なし LEB128](https://webassembly.github.io/spec/core/binary/values.html) の最短表現は番号127まで1 B、16,383まで2 B。境界を越えて短くなる参照と長くなる参照を差し引き、差が出る入力でだけ試す。同数なら元の順序を保ち、圧縮後のサイズ、再ビルド時のバイト一致も調べる。 |
-| 短いホスト呼び出しの費用を減らす | 単体 core の[チェックサム](../src/runtime_cli/checksum.rs)の `update-bytes` と [ZIP](../src/runtime_cli/zip_stream.rs) の `step` で、バッファー名をモジュールごとに一度だけ [`Module::get_export_index`](https://docs.wasmtime.dev/api/wasmtime/struct.Module.html#method.get_export_index) で解決し、毎回 [`Caller::get_module_export`](https://docs.wasmtime.dev/api/wasmtime/struct.Caller.html#method.get_module_export) で呼び出し元のメモリを取得する。 | 別モジュールからの呼び出しでは名前検索に戻す。メモリのポインターは保持せず、範囲検査を毎回行う。小刻みな更新と一括更新で、同じ総バイト数に対する CPU 時間、準備時間、圧縮・展開結果を比較する。 |
+| 短いホスト呼び出しの費用を減らす | 単体 core の[チェックサム](../src/runtime_cli/checksum.rs)の `update-bytes` と [ZIP](../crates/unjw-zip/src/streams.rs) の `step` で、バッファー名をモジュールごとに一度だけ [`Module::get_export_index`](https://docs.wasmtime.dev/api/wasmtime/struct.Module.html#method.get_export_index) で解決し、毎回 [`Caller::get_module_export`](https://docs.wasmtime.dev/api/wasmtime/struct.Caller.html#method.get_module_export) で呼び出し元のメモリを取得する。 | 別モジュールからの呼び出しでは名前検索に戻す。メモリのポインターは保持せず、範囲検査を毎回行う。小刻みな更新と一括更新で、同じ総バイト数に対する CPU 時間、準備時間、圧縮・展開結果を比較する。 |
 | 例外処理を通常経路から離す | 第10節の分岐頻度を使い、まれに例外を生成する `if`・`br_if` に [`metadata.code.branch_hint`](https://github.com/WebAssembly/branch-hinting/blob/main/proposals/branch-hinting/Overview.md) を付ける。最終的な関数番号とローカル宣言の先頭からのバイト位置を使い、Code セクションの前に出力する。 | [Wasmtime の分岐ヒント](https://docs.wasmtime.dev/api/wasmtime/struct.Config.html#method.wasm_branch_hinting)は同梱版で既定無効。実験時だけ有効化し、学習に使わなかった正常系と例外多発時の両方で、コード配置、実行時間、追加バイト数を比較する。 |
 | 小関数の呼び出しを減らす | [エンジン生成](../src/runtime_cli.rs)で Wasmtime 51.0.1 の [`compiler_inlining`](https://docs.wasmtime.dev/api/wasmtime/struct.Config.html#method.compiler_inlining) を既定の `Inlining::No` と `Inlining::Yes` で比較する。最初はスタック切り替えも Java フレームの記録も不要な単体 core に限る。 | [同梱版の設定検査](../third_party/wasmtime/src/config.rs)はスタック切り替えとの併用を拒否し、[インライン化したフレームは省略され得る](https://docs.wasmtime.dev/api/wasmtime/enum.Inlining.html)。AOT 生成時間、成果物の大きさ、定常時間を分け、設定変更時の[キャッシュ](../src/runtime_cli/aot_cache/linux.rs)の無効化も確認する。 |
 | AOT ファイルの位置情報を減らす | Linux の `.cwasm` で `.wasmtime.addrmap` の大きさを調べる。割合が大きく、Java のフレームも Wasm の障害位置も不要な配布物だけで [`generate_address_map(false)`](https://docs.wasmtime.dev/api/wasmtime/struct.Config.html#method.generate_address_map) を試す。 | [`func_offset()` が取得できなくなる](https://docs.wasmtime.dev/api/wasmtime/struct.FrameInfo.html#method.func_offset)と、行番号やクラス初期化中のフレームの識別に影響する。依存モジュールを含めて位置情報の利用が不明なら既定のままにする。 |

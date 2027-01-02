@@ -2,12 +2,13 @@
 # Explicit size experiment. Each selected launcher is linked twice.
 set -euo pipefail
 if (( $# != 1 )); then
-    echo "usage: $0 hello|input|reflect|war|init|jar|awt|jdbc|icc|base64|midi|sampled|groups|all" >&2
+    echo "usage: $0 hello|input|reflect|war|init|jar|awt|file|zip|resources|jdbc|icc|base64|midi|sampled|groups|all" >&2
     exit 2
 fi
 cd "$(dirname "$0")/.."
 export UNJW_NATIVE_SIZE_CASE="$1"
 export RUSTC_WRAPPER="$PWD/tests/native-group-size.py"
 mode=$1
+if [[ $mode == resources ]]; then mode=jdbc; fi
 if [[ $mode == groups ]]; then mode=input; fi
 exec tools/low-load bash tests/check-native.sh "$mode"

@@ -6,7 +6,7 @@ pub mod object;
 mod transfer;
 pub use transfer::{
     Handle, Input, InputData, MutexExt, Object, append_chars, char_range, host_ref, host_ref_opt,
-    read_string, take_bytes,
+    read_string, take_bytes, zeroed,
 };
 mod array;
 mod string;

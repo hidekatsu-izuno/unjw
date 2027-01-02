@@ -1,16 +1,16 @@
 //! ZIP framing. Compressed data and its CRC are produced by the guest's Deflater.
 
-use crate::runtime_cli::MutexExt;
 use std::{collections::HashSet, sync::Mutex};
+use unjw_host_wasmtime::MutexExt;
 
-use unjw::wasm::archive_runtime::{Import, MODULE, zip_file as abi};
 use jiff::{Timestamp, tz::TimeZone};
+use unjw::wasm::archive_runtime::{Import, MODULE, zip_file as abi};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
-use super::{GuestArray, Runtime, char_array, units};
-use crate::runtime_cli::http_io::{GuestBytes, bytes_array};
+use unjw_host_wasmtime::{GuestArray, char_array, units};
+use unjw_host_wasmtime::{GuestBytes, bytes_array};
 
-use crate::runtime_cli::archive::Handle;
+use unjw_host_wasmtime::Handle;
 type Frame = (Option<GuestArray>, Option<GuestArray>);
 const STORED: u16 = 0;
 const DESCRIPTOR: u16 = 8;
@@ -47,15 +47,15 @@ struct Entry {
     offset: u64,
 }
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    default_zone: impl Fn(&mut T) -> TimeZone + Copy + Send + Sync + 'static,
 ) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ZipPackTime.name(),
         move |mut caller: Caller<'_, T>, millis: i64| {
-            let zone = super::super::date_format::default_zone(runtime(caller.data_mut())).zone;
+            let zone = default_zone(caller.data_mut());
             let year = Timestamp::from_millisecond(millis)
                 .ok()
                 .map(|ts| ts.to_zoned_datetime(zone.clone()).year());
@@ -75,8 +75,8 @@ pub(super) fn link<T: 'static>(
         MODULE,
         Import::ZipUnpackTime.name(),
         move |mut caller: Caller<'_, T>, packed: i64, legacy: i32| {
-            let zone = super::super::date_format::default_zone(runtime(caller.data_mut())).zone;
-            let millis = super::super::zip_input::dos_time(packed as u32, &zone, legacy != 0);
+            let zone = default_zone(caller.data_mut());
+            let millis = crate::input::dos_time(packed as u32, &zone, legacy != 0);
             millis.saturating_add(packed >> 32)
         },
     )?;
@@ -106,7 +106,7 @@ pub(super) fn link<T: 'static>(
               template: GuestArray| {
             begin(
                 caller,
-                runtime,
+                default_zone,
                 handle,
                 display,
                 name,
@@ -163,7 +163,7 @@ pub(super) fn link<T: 'static>(
 }
 
 fn writer<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a Mutex<Writer>> {
-    crate::runtime_cli::archive::host_ref(caller, &handle, "invalid ZIP output stream")
+    unjw_host_wasmtime::host_ref(caller, &handle, "invalid ZIP output stream")
 }
 
 fn read_bytes<T>(caller: &mut Caller<'_, T>, array: Option<GuestArray>) -> Result<Vec<u8>> {
@@ -419,7 +419,7 @@ impl Entry {
     }
 }
 
-pub(super) fn dos_time(millis: i64, zone: &TimeZone) -> u32 {
+pub fn dos_time(millis: i64, zone: &TimeZone) -> u32 {
     let Ok(timestamp) = Timestamp::from_millisecond(millis) else {
         return if millis < 0 { 33 << 16 } else { 0xff9f_bf7d };
     };
@@ -451,7 +451,7 @@ fn u64le(bytes: &mut Vec<u8>, value: u64) {
 
 fn begin<T>(
     mut caller: Caller<'_, T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    default_zone: impl Fn(&mut T) -> TimeZone + Copy + Send + Sync + 'static,
     handle: Handle,
     display: GuestArray,
     name: GuestArray,
@@ -472,7 +472,7 @@ fn begin<T>(
     if let Some((values, _)) = times {
         timestamps = values.map(|v| (v != i64::MIN).then_some(v));
         if !raw {
-            let zone = super::super::date_format::default_zone(runtime(caller.data_mut())).zone;
+            let zone = default_zone(caller.data_mut());
             // setTime(long) normally uses DOS time alone. Preserve dates
             // outside its range in a timestamp extension as well.
             let year = Timestamp::from_millisecond(millis)
@@ -495,7 +495,7 @@ fn begin<T>(
         time: if raw {
             millis as u32
         } else {
-            let zone = super::super::date_format::default_zone(runtime(caller.data_mut())).zone;
+            let zone = default_zone(caller.data_mut());
             dos_time(millis, &zone)
         },
         size: size as u64,

@@ -6,13 +6,13 @@ use unjw::wasm::archive_runtime::{
 };
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
-use super::{GuestArray, Location, Runtime, absolute, char_array, cwd, units};
+use super::{Context, GuestArray, Location, absolute, char_array, cwd, units};
 
-use crate::runtime_cli::archive::Handle;
+use unjw_host_wasmtime::Handle;
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static, R: Context>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    runtime: fn(&mut T) -> &mut R,
 ) -> Result<()> {
     linker.func_wrap(
         MODULE,
@@ -39,7 +39,7 @@ pub(super) fn link<T: 'static>(
             let rt = runtime(caller.data_mut());
             // Resolve guest names exactly as Files.getFileStore does. Never
             // enumerate host mounts or expose a shadowed preopen.
-            for (i, (name, _)) in rt.mounts.iter().enumerate().skip(index as usize) {
+            for (i, (name, _)) in rt.mounts().iter().enumerate().skip(index as usize) {
                 let Some(location) = Location::absolute(rt, name) else {
                     continue;
                 };
@@ -81,7 +81,7 @@ pub(super) fn link<T: 'static>(
 }
 
 fn store<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a platform::Store> {
-    crate::runtime_cli::archive::host_ref(caller, &handle, "invalid file store handle")
+    unjw_host_wasmtime::host_ref(caller, &handle, "invalid file store handle")
 }
 
 #[cfg(target_os = "linux")]
@@ -96,7 +96,7 @@ mod platform {
     };
 
     use super::{Location, abi, path_io};
-    use crate::runtime_cli::unix_filesystem::open::pin_path;
+    use crate::open::pin_path;
 
     pub(super) struct Store {
         location: Location,

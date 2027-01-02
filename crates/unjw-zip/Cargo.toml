@@ -1,0 +1,14 @@
+[package]
+name = "unjw-zip"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zlib-rs = { version = "=0.6.9", default-features = false, features = ["std", "__internal-api"] }

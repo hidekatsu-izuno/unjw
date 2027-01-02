@@ -5,6 +5,7 @@ edition = "2024"
 license = "GPL-2.0-only WITH Classpath-exception-2.0"
 
 [dependencies]
+bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }
 encoding_rs = "0.8"
 unjw-host-abi = { path = "../unjw-host-abi" }
 wasmtime = { version = "=52.0.1", default-features = false, features = ["gc", "gc-copying", "gc-drc", "runtime", "std"] }

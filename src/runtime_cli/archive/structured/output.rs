@@ -512,7 +512,7 @@ fn containment(release: i32, name: &str) -> Option<&'static Containment> {
         .get(name)
 }
 
-pub(super) fn link<T: 'static>(
+pub(super) fn link_streams<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut super::super::Runtime,
 ) -> Result<()> {
@@ -533,6 +533,25 @@ pub(super) fn link<T: 'static>(
             char_array(&mut caller, &template, name.encode_utf16())
         },
     )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::StreamBufferBytes.name(),
+        |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
+            let buffer = data::<Input, _>(&caller, &handle)?.clone();
+            let lock = buffer.lock_unpoisoned();
+            let InputData::Bytes(bytes) = &*lock else {
+                wasmtime::bail!("expected a byte stream");
+            };
+            bytes_array(&mut caller, &template, bytes)
+        },
+    )?;
+    Ok(())
+}
+
+pub(super) fn link_write<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::super::Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::StreamWriterEncode.name(),
@@ -578,6 +597,13 @@ pub(super) fn link<T: 'static>(
             )
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_charsets<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::super::Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::CharsetContains.name(),
@@ -682,6 +708,13 @@ pub(super) fn link<T: 'static>(
                 .transpose()
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_encode<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::super::Runtime,
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::TextEncodeKnown.name(),
@@ -702,6 +735,13 @@ pub(super) fn link<T: 'static>(
             encode_for(caller, runtime, chars, charset, template, release)
         },
     )?;
+    Ok(())
+}
+
+pub(super) fn link_decode<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::super::Runtime,
+) -> Result<()> {
     for (name, legacy) in Import::TextDecodeKnown.utf16_bindings() {
         linker.func_wrap(
             abi::MODULE,
@@ -752,18 +792,6 @@ pub(super) fn link<T: 'static>(
             },
         )?;
     }
-    linker.func_wrap(
-        abi::MODULE,
-        Import::StreamBufferBytes.name(),
-        |mut caller: Caller<'_, T>, handle: Handle, template: GuestArray| {
-            let buffer = data::<Input, _>(&caller, &handle)?.clone();
-            let lock = buffer.lock_unpoisoned();
-            let InputData::Bytes(bytes) = &*lock else {
-                wasmtime::bail!("expected a byte stream");
-            };
-            bytes_array(&mut caller, &template, bytes)
-        },
-    )?;
     Ok(())
 }
 

@@ -4,7 +4,7 @@ use unjw::wasm::archive_runtime::{MODULE, filesystem::file_time::FileTime};
 
 use super::{Caller, GuestArray, Import, Linker, Result, char_array};
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::FileTimeConvert.name(),

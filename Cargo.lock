@@ -2637,6 +2637,7 @@ dependencies = [
  "unjw-audio",
  "unjw-awt",
  "unjw-core",
+ "unjw-fs",
  "unjw-host-abi",
  "unjw-host-runtime",
  "unjw-host-wasmtime",
@@ -2648,6 +2649,7 @@ dependencies = [
  "unjw-remote-rmi",
  "unjw-swing",
  "unjw-xml",
+ "unjw-zip",
  "url",
  "wasm-compose",
  "wasm-encoder",
@@ -2734,6 +2736,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "unjw-fs"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "libc",
+ "nix",
+ "rustix",
+ "tempfile",
+ "tokio",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+ "wasmtime-wasi",
+]
+
+[[package]]
 name = "unjw-host-abi"
 version = "0.1.0"
 dependencies = [
@@ -2787,6 +2805,7 @@ dependencies = [
  "unjw-audio",
  "unjw-awt",
  "unjw-core",
+ "unjw-fs",
  "unjw-host-abi",
  "unjw-host-wasmtime",
  "unjw-image",
@@ -2797,6 +2816,7 @@ dependencies = [
  "unjw-remote-rmi",
  "unjw-swing",
  "unjw-xml",
+ "unjw-zip",
  "url",
  "wasm-encoder",
  "wasmparser",
@@ -2815,6 +2835,7 @@ dependencies = [
 name = "unjw-host-wasmtime"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "encoding_rs",
  "unjw-host-abi",
  "wasmtime",
@@ -2903,6 +2924,18 @@ dependencies = [
  "url",
  "wasmtime",
  "zeroize",
+]
+
+[[package]]
+name = "unjw-zip"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "unjw-core",
+ "unjw-host-wasmtime",
+ "wasmtime",
+ "zip",
+ "zlib-rs",
 ]
 
 [[package]]

@@ -12,6 +12,29 @@ class NativeAwt {
     }
 }
 
+class NativeFile {
+    public static void main(String[] args) {
+        java.io.File file = new java.io.File("missing.txt");
+        System.out.println(file.getName());
+        System.out.println(file.exists());
+    }
+}
+
+class NativeZip {
+    public static void main(String[] args) throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("sample"));
+            zip.write(42);
+        }
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(
+                new ByteArrayInputStream(bytes.toByteArray()))) {
+            System.out.println(zip.getNextEntry().getName());
+            System.out.println(zip.read());
+        }
+    }
+}
+
 class NativeJdbc {
     public static void main(String[] args) {
         System.out.println(java.sql.Date.valueOf("2024-02-29"));

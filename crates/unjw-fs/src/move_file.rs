@@ -59,9 +59,9 @@ impl Failure {
     }
 }
 
-pub(super) fn link<T: 'static>(
+pub fn link<T: 'static, R: Context>(
     linker: &mut Linker<T>,
-    runtime: fn(&mut T) -> &mut Runtime,
+    runtime: fn(&mut T) -> &mut R,
 ) -> Result<()> {
     for import in [Import::PathMove, Import::PathCopy] {
         linker.func_wrap(
@@ -93,13 +93,13 @@ pub(super) fn link<T: 'static>(
     Ok(())
 }
 
-fn location(runtime: &Runtime, path: &[u16], file: i32) -> Outcome<Location> {
+fn location(runtime: &impl Context, path: &[u16], file: i32) -> Outcome<Location> {
     let denied = || Failure::at(file, ErrorCode::Access);
     let name = String::from_utf16(&absolute(path, cwd(runtime))).map_err(|_| denied())?;
     Location::absolute(runtime, &name).ok_or_else(denied)
 }
 
-async fn rename(runtime: &Runtime, from: &[u16], to: &[u16], options: i32) -> Outcome<()> {
+async fn rename(runtime: &impl Context, from: &[u16], to: &[u16], options: i32) -> Outcome<()> {
     let mut filesystem = Filesystem::default();
     let from = location(runtime, from, mv::SOURCE)?;
     let to = location(runtime, to, mv::TARGET)?;
@@ -187,7 +187,7 @@ async fn same_or_prepare_target(
     Ok(false)
 }
 
-async fn copy_path(runtime: &Runtime, from: &[u16], to: &[u16], options: i32) -> Outcome<()> {
+async fn copy_path(runtime: &impl Context, from: &[u16], to: &[u16], options: i32) -> Outcome<()> {
     let mut filesystem = Filesystem::default();
     let from = location(runtime, from, mv::SOURCE)?;
     let to = location(runtime, to, mv::TARGET)?;
@@ -320,8 +320,8 @@ async fn copy_entry(
 // confined descriptors and only expose the same namespace as the user view.
 #[cfg(target_os = "linux")]
 fn copy_user_attributes(input: &std::fs::File, output: &std::fs::File) {
-    use unjw::wasm::archive_runtime::filesystem::path_attributes::XATTR_MAX;
     use rustix::fs::{XattrFlags, fgetxattr, flistxattr, fsetxattr};
+    use unjw::wasm::archive_runtime::filesystem::path_attributes::XATTR_MAX;
     let mut names = vec![0; XATTR_MAX];
     let Ok(len) = flistxattr(input, &mut names[..]) else {
         return;
@@ -501,7 +501,7 @@ async fn move_on_host(
     to: &str,
     exclusive: bool,
 ) -> std::result::Result<(), ErrorCode> {
-    use crate::runtime_cli::unix_filesystem::open::pin_path;
+    use crate::open::pin_path;
     use rustix::{
         fs::{RenameFlags, renameat, renameat_with},
         io::Errno,

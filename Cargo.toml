@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/unjw-core", "crates/unjw-host-runtime", "crates/unjw-awt", "crates/unjw-xml", "crates/unjw-json", "crates/unjw-jdbc", "crates/unjw-image"]
+members = ["crates/unjw-core", "crates/unjw-host-runtime", "crates/unjw-awt", "crates/unjw-xml", "crates/unjw-json", "crates/unjw-jdbc", "crates/unjw-zip", "crates/unjw-fs", "crates/unjw-image"]
 default-members = ["."]
 exclude = ["third_party", "crates/unjw-host-abi", "crates/unjw-swing"]
 
@@ -144,6 +144,8 @@ unicode-bidi = "0.3.18"
 unicode-general-category = "1"
 unjw-awt = { path = "crates/unjw-awt" }
 unjw-image = { path = "crates/unjw-image" }
+unjw-fs = { path = "crates/unjw-fs" }
+unjw-zip = { path = "crates/unjw-zip" }
 unjw-jdbc = { path = "crates/unjw-jdbc" }
 unjw-json = { path = "crates/unjw-json" }
 unjw-xml = { path = "crates/unjw-xml" }
