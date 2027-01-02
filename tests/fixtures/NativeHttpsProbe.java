@@ -38,6 +38,11 @@ public class NativeHttpsProbe {
                 throw new AssertionError("TLS 1.3 required");
             if (!session.getProtocol().startsWith("TLSv1.") || session.getPeerCertificates().length == 0)
                 throw new AssertionError("Missing TLS metadata");
+            java.security.cert.X509Certificate leaf =
+                    (java.security.cert.X509Certificate) session.getPeerCertificates()[0];
+            if (!leaf.getSubjectX500Principal().equals(session.getPeerPrincipal())
+                    || session.getLocalCertificates() != null || session.getLocalPrincipal() != null)
+                throw new AssertionError("TLS session certificate identity");
             System.out.println(response.version() + " " + session.getProtocol() + " " + session.getCipherSuite());
             if (strict) {
                 java.security.KeyStore empty = java.security.KeyStore.getInstance("PKCS12");

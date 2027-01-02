@@ -334,8 +334,16 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let Some(session) = session.as_ref() else {
                 return Ok(None);
             };
-            let name = object::<Arc<tls::Session>, _>(&caller, session)?
-                .try_chain(peer != 0)?
+            let session = object::<Arc<tls::Session>, _>(&caller, session)?;
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(chain) = session.native_chain(peer != 0) {
+                let Some(leaf) = chain.first() else { return Ok(None) };
+                let cert = unjw_crypto::certificate::Certificate::parse(leaf)
+                    .context("invalid native TLS certificate")?;
+                let name = Name::decode(unjw_crypto::der::der(0x30, cert.subject))?;
+                return ExternRef::new(&mut caller, name).map(Some);
+            }
+            let name = session.try_chain(peer != 0)?
                 .first()
                 .map(|certificate| Name::new(certificate.subject_name()))
                 .transpose()?;

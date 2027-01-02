@@ -565,7 +565,7 @@ impl Session {
         session.port = port;
         session.application = alpn.unwrap_or_default();
         session.certificates = Arc::new(SessionCertificates::Native {
-            der: chain,
+            der: chain.into_iter().map(Arc::<[u8]>::from).collect(),
             objects: Default::default(),
         });
         session.valid.store(true, Ordering::Relaxed);
@@ -602,6 +602,11 @@ impl Session {
 
     pub fn last_access_ms(&self) -> i64 {
         self.origin().last_access_ms.load(Ordering::Relaxed)
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    pub fn native_chain(&self, peer: bool) -> Option<&[Arc<[u8]>]> {
+        self.certificates.native_chain(peer)
     }
 
     pub fn try_chain(&self, peer: bool) -> std::io::Result<&[X509]> {
@@ -708,7 +713,7 @@ enum SessionCertificates {
     },
     #[cfg(any(windows, target_os = "macos"))]
     Native {
-        der: Vec<Vec<u8>>,
+        der: Vec<Arc<[u8]>>,
         objects: std::sync::OnceLock<Option<Vec<X509>>>,
     },
 }
@@ -741,6 +746,14 @@ impl SessionCertificates {
         Self::Parsed { peer, local }
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
+    fn native_chain(&self, peer: bool) -> Option<&[Arc<[u8]>]> {
+        match self {
+            Self::Native { der, .. } => Some(if peer { der } else { &[] }),
+            _ => None,
+        }
+    }
+
     fn chain(&self, peer: bool) -> std::io::Result<&[X509]> {
         match self {
             Self::Empty => Ok(&[]),
@@ -751,7 +764,7 @@ impl SessionCertificates {
             #[cfg(any(windows, target_os = "macos"))]
             Self::Native { .. } if !peer => Ok(&[]),
             // OS trust and Java policy were checked before establishing the session.
-            // Only a Java certificate/Principal query needs the legacy object bridge.
+            // Java metadata uses native_chain. Only legacy X509 callers need this conversion.
             #[cfg(any(windows, target_os = "macos"))]
             Self::Native { der, objects } => objects
                 .get_or_init(|| der.iter().map(|bytes| X509::from_der(bytes).ok()).collect())
@@ -765,12 +778,14 @@ impl SessionCertificates {
 #[test]
 fn native_session_certificate_bridge_is_lazy_and_reports_conversion_errors() {
     let certs = SessionCertificates::Native {
-        der: vec![vec![0]],
+        der: vec![Arc::from([0])],
         objects: Default::default(),
     };
     let SessionCertificates::Native { objects, .. } = &certs else {
         unreachable!()
     };
+    assert!(certs.native_chain(false).unwrap().is_empty());
+    assert_eq!(&*certs.native_chain(true).unwrap()[0], &[0]);
     assert!(certs.chain(false).unwrap().is_empty());
     assert!(objects.get().is_none());
     assert_eq!(

@@ -340,9 +340,15 @@ pub(super) fn link<T: 'static>(
             let Some(session) = session.as_ref() else {
                 return Ok(None);
             };
-            let certificates = object::<Arc<tls::Session>, _>(&caller, session)?
-                .try_chain(peer != 0)?
-                .to_vec();
+            let session = object::<Arc<tls::Session>, _>(&caller, session)?.clone();
+            #[cfg(any(windows, target_os = "macos"))]
+            if let Some(chain) = session.native_chain(peer != 0) {
+                if chain.is_empty() {
+                    return Ok(None);
+                }
+                return der_certificate_array(&mut caller, &array, &template, chain).map(Some);
+            }
+            let certificates = session.try_chain(peer != 0)?.to_vec();
             if certificates.is_empty() {
                 return Ok(None);
             }
