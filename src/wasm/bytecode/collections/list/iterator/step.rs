@@ -26,7 +26,7 @@ pub fn compile_array_list_step(target: JavaVersion) -> anyhow::Result<Vec<u8>> {
     classes.load("[Ljava/lang/Object;")?;
     let data = classes.reference_array().unwrap();
     let mut types = TypeSection::new();
-    classes.emit(&mut types, true);
+    classes.emit(&mut types, true)?;
     types.ty().function([PAYLOAD], [PAYLOAD, ValType::I32]);
     let mut functions = FunctionSection::new();
     functions.function(classes.count());

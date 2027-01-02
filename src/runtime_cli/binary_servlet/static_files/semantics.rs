@@ -22,19 +22,19 @@ pub(in crate::runtime_cli::binary_servlet) struct Validators {
 }
 
 impl Validators {
-    pub fn new(file: &File) -> Self {
-        let hash = file.digest();
+    pub fn new(file: &File) -> std::io::Result<Self> {
+        let hash = file.digest()?;
         let mut etag = String::from("\"");
         for byte in hash {
             write!(etag, "{byte:02x}").unwrap();
         }
         etag.push('"');
-        Self {
+        Ok(Self {
             etag,
             modified: file
                 .modified
                 .and_then(|seconds| u64::try_from(seconds).ok()),
-        }
+        })
     }
 
     pub(super) fn etag(&self) -> &str {
@@ -383,7 +383,7 @@ mod tests {
     #[test]
     fn evaluates_preconditions_before_ranges() {
         let file = file();
-        let validators = Validators::new(&file);
+        let validators = Validators::new(&file).unwrap();
         let mut request = HeaderMap::new();
         request.insert(header::RANGE, "bytes=0-1".parse().unwrap());
         request.insert(header::IF_MATCH, "\"other\"".parse().unwrap());
@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn selects_bounded_ranges_and_preserves_multipart_order() {
         let file = file();
-        let validators = Validators::new(&file);
+        let validators = Validators::new(&file).unwrap();
         let mut request = HeaderMap::new();
         for (value, status, length) in [
             ("bytes=-3", Some(StatusCode::PARTIAL_CONTENT), 3),
@@ -453,7 +453,7 @@ mod tests {
     #[test]
     fn requires_a_strong_validator_to_resume_a_download() {
         let file = file();
-        let validators = Validators::new(&file);
+        let validators = Validators::new(&file).unwrap();
         let mut request = HeaderMap::new();
         request.insert(header::RANGE, "bytes=2-4".parse().unwrap());
         for (value, status) in [

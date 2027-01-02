@@ -18139,7 +18139,7 @@ fn emit_with_archive<R: Read + Seek>(
         || linker.classes.has_defined_types()
         || linker.classes.portable_builtins();
     let mut types = TypeSection::new();
-    linker.classes.emit(&mut types, identity_layout);
+    linker.classes.emit(&mut types, identity_layout)?;
     let thread_types = (linker.thread_scheduling || linker.compute.is_some()).then_some(linker.classes.count());
     if let Some(base) = thread_types {
         scheduler::emit_types(&mut types, base);

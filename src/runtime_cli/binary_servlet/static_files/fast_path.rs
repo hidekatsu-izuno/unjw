@@ -92,8 +92,8 @@ impl StaticFastPath {
                     .resources
                     .id(path)
                     .and_then(|id| host.resources.static_metadata(id))
-                    .map(|(_, v)| v.clone())
-                    .unwrap_or_else(|| Validators::new(file));
+                    .map(|(_, v)| Ok(v.clone()))
+                    .unwrap_or_else(|| Validators::new(file)).ok()?;
                 total_bytes += len;
                 candidates.push(Candidate {
                     path: path.clone(),

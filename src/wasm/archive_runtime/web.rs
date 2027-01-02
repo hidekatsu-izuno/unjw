@@ -133,11 +133,11 @@ impl File {
         self.len() == 0
     }
 
-    pub fn digest(&self) -> [u8; 32] {
-        self.packed
-            .as_ref()
-            .and_then(|f| f.digest)
-            .unwrap_or_else(|| openssl::sha::sha256(&self.bytes))
+    pub fn digest(&self) -> std::io::Result<[u8; 32]> {
+        match self.packed.as_ref().and_then(|f| f.digest) {
+            Some(hash) => Ok(hash),
+            None => unjw_crypto::sha256(&self.bytes),
+        }
     }
 
     pub fn range(
@@ -236,7 +236,7 @@ impl Resources {
                 output.extend(modified.to_le_bytes());
             }
             if segment == u32::MAX && file.static_file {
-                output.extend(openssl::sha::sha256(&file.bytes));
+                output.extend(unjw_crypto::sha256(&file.bytes)?);
             }
             store(&path, file.bytes)?;
         }
@@ -589,8 +589,8 @@ mod tests {
         assert_eq!(decoded.files["/file2.txt"].len(), 4096);
         assert!(!decoded.files["/file2.txt"].static_file);
         assert_eq!(
-            decoded.files["/file3.txt"].digest(),
-            openssl::sha::sha256(&[42; 4097])
+            decoded.files["/file3.txt"].digest()?,
+            unjw_crypto::sha256(&[42; 4097])?
         );
         Ok(())
     }

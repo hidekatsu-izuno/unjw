@@ -190,6 +190,7 @@ pub(super) struct Classes<R> {
     type_markers: HashSet<u32>,
     builtin_abi: BuiltinAbi,
     nominal_groups: HashSet<u32>,
+    marker_error: Option<std::io::Error>,
     proxies: HashMap<u32, ProxyMetadata>,
     reference_array: Option<u32>,
     dynamic_array: Option<u32>,
@@ -294,6 +295,7 @@ impl<R: Read + Seek> Classes<R> {
             type_markers: HashSet::new(),
             builtin_abi: BuiltinAbi::Legacy,
             nominal_groups: HashSet::new(),
+            marker_error: None,
             reference_array: None,
             dynamic_array: None,
         };
@@ -486,7 +488,7 @@ impl<R: Read + Seek> Classes<R> {
                 .context("archive class source missing")?;
             let bytes = self.archive.read_entry(unit, entry)?;
             if crate::wasm::split::enabled() {
-                crate::wasm::split::mark_unit(unit, openssl::sha::sha256(&bytes));
+                crate::wasm::split::mark_unit(unit, unjw_crypto::sha256(&bytes)?);
             }
             pack.link(key, &bytes, false)?;
         }
@@ -2712,16 +2714,16 @@ impl<R: Read + Seek> Classes<R> {
                 "unjw implementation does not match the virtual class declaration for {class}"
             );
             if let Some(namespace) = self.archive_namespace {
-                let mut digest = openssl::sha::Sha256::new();
-                digest.update(&namespace);
-                digest.update(&self.target.release().to_le_bytes());
+                let mut digest = unjw_crypto::Sha256::new()?;
+                digest.update(&namespace)?;
+                digest.update(&self.target.release().to_le_bytes())?;
                 digest.update(&[
                     u8::from(self.remap_servlet),
                     u8::from(self.preview),
                     u8::from(self.archive.opentelemetry),
-                ]);
-                digest.update(&bytes);
-                self.archive_keys.insert(class.to_owned(), digest.finish());
+                ])?;
+                digest.update(&bytes)?;
+                self.archive_keys.insert(class.to_owned(), digest.finish()?);
             }
             if self.origins.get(class) != Some(&(unit, index)) {
                 self.origins.insert(class.to_owned(), (unit, index));
@@ -2960,7 +2962,15 @@ impl<R> Classes<R> {
     }
 
     fn define_nominal_type_marker(&mut self, identity: &str) {
-        let digest = openssl::sha::sha256(identity.as_bytes());
+        // Builtin creation is infallible. Reject the entire type section
+        // before emission if its nominal identities could not be computed.
+        let digest = match unjw_crypto::sha256(identity.as_bytes()) {
+            Ok(value) => value,
+            Err(error) => {
+                self.marker_error = Some(error);
+                return;
+            }
+        };
         let marker = self.define_type_marker(digest.into_iter().take(16).flat_map(|byte| {
             (0..4).map(move |shift| match (byte >> (2 * shift)) & 3 {
                 0 => StorageType::I8,
@@ -3692,7 +3702,10 @@ impl<R> Classes<R> {
             })
     }
 
-    pub fn emit(&self, types: &mut TypeSection, identity: bool) {
+    pub fn emit(&self, types: &mut TypeSection, identity: bool) -> Result<()> {
+        if let Some(error) = &self.marker_error {
+            anyhow::bail!("could not compute nominal type identity: {error}");
+        }
         // Fixed positions in the bootstrap group preserve the identity of
         // shared JVM types across separately compiled Wasm modules. Classes
         // whose layout depends on the archive remain in a distinct group.
@@ -3791,6 +3804,7 @@ impl<R> Classes<R> {
                 types.ty().rec(pending);
             }
         }
+        Ok(())
     }
 }
 
@@ -3949,7 +3963,7 @@ mod tests {
             });
         }
         let mut types = TypeSection::new();
-        classes.emit(&mut types, false);
+        classes.emit(&mut types, false).unwrap();
         types.ty().function([], [ValType::I32; 3]);
         let mut functions = FunctionSection::new();
         functions.function(classes.count());

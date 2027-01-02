@@ -34,7 +34,7 @@ impl Catalogue {
         let mut offset = 0_i32;
         for (path, file) in &web.files {
             let length = i32::try_from(file.len())?;
-            let validators = file.static_file.then(|| Validators::new(file));
+            let validators = file.static_file.then(|| Validators::new(file)).transpose()?;
             catalogue.insert(Arc::from(path.as_str()), (offset, length), validators)?;
             offset = offset
                 .checked_add(length)

@@ -272,19 +272,15 @@ impl Operation {
                 Self::Period => {
                     // Compute the constant at compilation. An LXM cycle has length
                     // 2^lcg_bits * (2^xbg_bits - 1). SecureRandom has no fixed period.
-                    use openssl::bn::BigNum;
-                    let mut period = BigNum::new()?;
+                    use num_bigint::BigUint;
+                    let mut period = BigUint::default();
                     if !secure {
-                        period.set_bit(bits)?;
+                        period = BigUint::from(1u8) << usize::try_from(bits)?;
                         if is_lxm || jumpable {
-                            let mut adjustment = BigNum::new()?;
-                            adjustment.set_bit(lcg_bits)?;
-                            let mut result = BigNum::new()?;
-                            result.checked_sub(&period, &adjustment)?;
-                            period = result;
+                            period -= BigUint::from(1u8) << usize::try_from(lcg_bits)?;
                         }
                     }
-                    let decimal = period.to_dec_str()?;
+                    let decimal = period.to_string();
                     let text = word(&decimal, linker);
                     construct(
                         class,
