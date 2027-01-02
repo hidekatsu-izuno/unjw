@@ -472,7 +472,8 @@ impl Session {
         port: i32,
         rules: &super::policy::Rules,
     ) -> std::io::Result<Arc<Self>> {
-        if !rules.native_permitted(engine.protocol()?, engine.suite()?, engine.key_exchange()) {
+        let (protocol, cipher) = engine.negotiated()?;
+        if !rules.native_permitted(protocol, cipher, engine.key_exchange()) {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
         let mut chain = engine.chain()?;
@@ -485,9 +486,19 @@ impl Session {
             port,
             rules,
             chain,
-            engine.protocol()?,
-            engine.suite()?,
+            protocol,
+            cipher,
             engine.alpn()?,
+            {
+                #[cfg(windows)]
+                {
+                    engine.session_id().ok()
+                }
+                #[cfg(target_os = "macos")]
+                {
+                    None
+                }
+            },
         )
     }
 
@@ -499,7 +510,8 @@ impl Session {
         rules: &super::policy::Rules,
     ) -> std::io::Result<Arc<Self>> {
         let (protocol, id) = connection.negotiated_cipher()?;
-        if !rules.native_permitted(protocol, unjw_net::records::suite_name(id)?, None) {
+        let cipher = unjw_net::records::suite_name(id)?;
+        if !rules.native_permitted(protocol, cipher, None) {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
         // Network.framework exposes the peer's chain, not the local anchor.
@@ -509,8 +521,9 @@ impl Session {
             rules,
             connection.peer_chain()?,
             protocol,
-            unjw_net::records::suite_name(id)?,
+            cipher,
             connection.alpn()?,
+            None,
         )
     }
 
@@ -523,6 +536,7 @@ impl Session {
         protocol: &'static str,
         cipher: &'static str,
         alpn: Option<Vec<u8>>,
+        id: Option<Vec<u8>>,
     ) -> std::io::Result<Arc<Self>> {
         let peer = chain
             .iter()
@@ -541,7 +555,10 @@ impl Session {
         }
         let mut result = Self::empty();
         let session = Arc::get_mut(&mut result).ok_or(std::io::ErrorKind::InvalidData)?;
-        session.id = session_id()?;
+        session.id = match id.filter(|id| !id.is_empty()) {
+            Some(id) => id,
+            None => session_id()?,
+        };
         session.protocol = protocol;
         session.cipher = cipher;
         session.host = Some(host);

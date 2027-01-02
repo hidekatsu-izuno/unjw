@@ -273,6 +273,10 @@ impl Engine {
         };
         Ok(s)
     }
+    pub fn negotiated(&self) -> io::Result<(&'static str, &'static str)> {
+        let (version, id) = self.stream()?.negotiated_cipher()?;
+        Ok((version, crate::records::suite_name(id)?))
+    }
     pub fn protocol(&self) -> io::Result<&'static str> {
         Ok(self.stream()?.negotiated_cipher()?.0)
     }

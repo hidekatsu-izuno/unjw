@@ -27,6 +27,9 @@ const SUITES: &[(&str, CipherSuite)] = &[
 ];
 
 impl Engine {
+    pub fn negotiated(&self) -> io::Result<(&'static str, &'static str)> {
+        Ok((self.protocol()?, self.suite()?))
+    }
     pub fn protocol(&self) -> io::Result<&'static str> {
         if !self.ready() {
             return Err(io::ErrorKind::NotConnected.into());

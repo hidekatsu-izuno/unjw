@@ -490,15 +490,15 @@ impl Socket {
                                 }
                                 let result = async {
                                     let mut channel = unjw_net::records::handshake(wire, engine).await?;
-                                    if !suites.contains(&channel.engine().suite()?) {
-                                        return Err(std::io::ErrorKind::PermissionDenied.into());
-                                    }
                                     let session = tls::Session::from_native_records(
                                         channel.engine(),
                                         host,
                                         port,
                                         &rules,
                                     )?;
+                                    if !suites.contains(&session.cipher) {
+                                        return Err(std::io::ErrorKind::PermissionDenied.into());
+                                    }
                                     channel.track_pending(Arc::clone(
                                         self.tls_pending.get_or_init(Default::default),
                                     ));

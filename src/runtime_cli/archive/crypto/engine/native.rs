@@ -32,18 +32,14 @@ impl Client {
             let Some(host) = state.peer.clone() else {
                 return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
             };
-            if !self
-                .engine
-                .suite()
-                .is_ok_and(|suite| self.suites.contains(&suite))
-            {
-                return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
-            }
             let Ok(session) =
                 tls::Session::from_native_records(&self.engine, host, state.peer_port, &self.rules)
             else {
                 return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
             };
+            if !self.suites.contains(&session.cipher) {
+                return Transfer::status(jca::TLS_HANDSHAKE_FAILURE);
+            }
             state.session = session;
             state.handshaking = false;
             jca::FINISHED
