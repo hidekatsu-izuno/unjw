@@ -40,3 +40,21 @@ public func unjwAppleGCM(
         return 3
     }
 }
+
+@_cdecl("unjw_ec_public")
+public func ecPublic(_ scalar: UnsafeRawPointer, _ length: Int,
+                     _ output: UnsafeMutablePointer<UInt8>, _ size: Int) -> Int32 {
+    do {
+        let raw = Data(bytes: scalar, count: length)
+        let point: Data
+        switch length {
+        case 32: point = try P256.Signing.PrivateKey(rawRepresentation: raw).publicKey.x963Representation
+        case 48: point = try P384.Signing.PrivateKey(rawRepresentation: raw).publicKey.x963Representation
+        case 66: point = try P521.Signing.PrivateKey(rawRepresentation: raw).publicKey.x963Representation
+        default: return -1
+        }
+        guard point.count == size else { return -1 }
+        point.copyBytes(to: output, count: size)
+        return 0
+    } catch { return -1 }
+}

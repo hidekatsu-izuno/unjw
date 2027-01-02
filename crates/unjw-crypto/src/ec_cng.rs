@@ -1,5 +1,5 @@
+use super::{p1363, signature_der};
 use crate::cng::Key;
-use crate::der::{append, canonical_field, der};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::{Foundation::STATUS_INVALID_SIGNATURE, Security::Cryptography::*};
 use zeroize::Zeroizing;
@@ -155,37 +155,6 @@ pub(super) fn sign(private: &[u8], digest: &[u8], n: usize) -> Option<Vec<u8>> {
     signature_der(&raw)
 }
 
-pub(crate) fn signature_der(raw: &[u8]) -> Option<Vec<u8>> {
-    if !matches!(raw.len(), 64 | 96 | 132) {
-        return None;
-    }
-    let n = raw.len() / 2;
-    let mut seq = Vec::new();
-    for part in raw.chunks_exact(n) {
-        let part = &part[part.iter().position(|&v| v != 0)?..];
-        if part[0] & 128 == 0 {
-            append(2, part, &mut seq)
-        } else {
-            let mut pos = vec![0];
-            pos.extend_from_slice(part);
-            append(2, &pos, &mut seq)
-        }
-    }
-    Some(der(0x30, &seq))
-}
-fn p1363(mut sig: &[u8], n: usize) -> Option<Vec<u8>> {
-    let mut seq = canonical_field(&mut sig, 0x30)?;
-    let mut raw = vec![0; 2 * n];
-    for dest in raw.chunks_exact_mut(n) {
-        let value = match canonical_field(&mut seq, 2)? {
-            part @ [0, 128..=255, ..] => &part[1..],
-            part @ [1..=127, ..] => part,
-            _ => return None,
-        };
-        dest[n.checked_sub(value.len())?..].copy_from_slice(value);
-    }
-    (seq.is_empty() && sig.is_empty()).then_some(raw)
-}
 pub(super) fn verify(public: &[u8], digest: &[u8], sig: &[u8], n: usize) -> Option<bool> {
     let key = import(public, n, false, false)?;
     let Some(raw) = p1363(sig, n) else {
