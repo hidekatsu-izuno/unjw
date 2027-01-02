@@ -188,3 +188,33 @@ impl Drop for Key {
         }
     }
 }
+
+pub(super) fn agree(sk: Key, pk: Key, n: usize) -> Option<zeroize::Zeroizing<Vec<u8>>> {
+    use zeroize::Zeroizing;
+    let mut secret = null_mut();
+    let mut out = Zeroizing::new(vec![0; n]);
+    let mut used = 0;
+    // SAFETY: the caller supplies two owned keys for the same group. Release the temporary shared
+    // secret handle even if raw export fails.
+    let status = unsafe {
+        if BCryptSecretAgreement(sk.0, pk.0, &mut secret, 0) < 0 {
+            return None;
+        }
+        let rc = BCryptDeriveKey(
+            secret,
+            BCRYPT_KDF_RAW_SECRET,
+            std::ptr::null(),
+            out.as_mut_ptr(),
+            n as u32,
+            &mut used,
+            0,
+        );
+        BCryptDestroySecret(secret);
+        rc
+    };
+    if status < 0 || used as usize != n {
+        return None;
+    }
+    out.reverse(); // BCrypt RAW_SECRET is little endian, JCE uses big endian.
+    Some(out)
+}

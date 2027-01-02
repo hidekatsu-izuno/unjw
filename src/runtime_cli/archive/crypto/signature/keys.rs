@@ -319,6 +319,20 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 }
                 return Ok(None);
             }
+            #[cfg(windows)]
+            if key.id() == Id::DH {
+                let secret = key.dh().ok().zip(peer.dh().ok()).and_then(|(local,remote)| {
+                    if local.prime_p() != remote.prime_p() || local.generator() != remote.generator() {
+                        return None;
+                    }
+                    let x = Zeroizing::new(local.private_key().to_vec());
+                    unjw_crypto::dh::agree(
+                        &local.prime_p().to_vec(), &local.generator().to_vec(),
+                        &local.public_key().to_vec(), &x, &remote.public_key().to_vec(),
+                    )
+                });
+                return secret.map(|bytes| bytes_array(&mut caller, &template, &bytes)).transpose();
+            }
             let result = (|| {
                 let mut deriver = openssl::derive::Deriver::new(key)?;
                 deriver.set_peer(peer)?;

@@ -49,6 +49,8 @@ pub mod base64 {
 #[cfg(windows)]
 mod cng;
 #[cfg(windows)]
+pub mod dh;
+#[cfg(windows)]
 use cng::Mac;
 #[cfg(not(any(windows, target_os = "macos")))]
 mod openssl_mac;

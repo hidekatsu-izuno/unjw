@@ -105,32 +105,7 @@ pub(super) fn generate(bits: u32, n: usize) -> Option<Zeroizing<Vec<u8>>> {
 pub(super) fn agree(private: &[u8], peer: &[u8], n: usize) -> Option<Zeroizing<Vec<u8>>> {
     let sk = import(private, n, true, true)?;
     let pk = import(peer, n, true, false)?;
-    let mut secret = null_mut();
-    let mut out = Zeroizing::new(vec![0; n]);
-    let mut used = 0;
-    // SAFETY: both keys use the same curve. Release the temporary shared
-    // secret handle even if raw export fails.
-    let status = unsafe {
-        if BCryptSecretAgreement(sk.0, pk.0, &mut secret, 0) < 0 {
-            return None;
-        }
-        let rc = BCryptDeriveKey(
-            secret,
-            BCRYPT_KDF_RAW_SECRET,
-            null(),
-            out.as_mut_ptr(),
-            n as u32,
-            &mut used,
-            0,
-        );
-        BCryptDestroySecret(secret);
-        rc
-    };
-    if status < 0 || used as usize != n {
-        return None;
-    }
-    out.reverse(); // BCrypt RAW_SECRET is little endian, JCE uses big endian.
-    Some(out)
+    crate::cng::agree(sk, pk, n)
 }
 pub(super) fn sign(private: &[u8], digest: &[u8], n: usize) -> Option<Vec<u8>> {
     signature_der(&sign_raw(private, digest, n)?)

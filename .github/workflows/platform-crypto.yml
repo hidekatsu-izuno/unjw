@@ -44,6 +44,19 @@ jobs:
           java NativePbes2Probe write
           cargo test --locked -p unjw-crypto --test native_pbes2 -- --ignored
           java NativePbes2Probe read
+      - name: CNG DH agreement with OpenJDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:UNJW_DH_FIXTURE = Join-Path $env:RUNNER_TEMP 'java-dh.bin'
+          try {
+            java tests/fixtures/NativeDhProbe.java $env:UNJW_DH_FIXTURE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cargo test --locked -p unjw-crypto --test windows_dh -- --ignored
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item -ErrorAction SilentlyContinue $env:UNJW_DH_FIXTURE
+          }
       - name: Native AES modes
         if: runner.os != 'Linux'
         run: cargo test --locked -p unjw-crypto --test native_aes
