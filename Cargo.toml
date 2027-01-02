@@ -111,8 +111,6 @@ fastxml = { version = "0.13", default-features = false }
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
-openssl = "0.10"
-openssl-sys = "0.9"
 quick-xml = { version = "0.42", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -134,6 +132,8 @@ windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_Fi
 
 # Existing --lib and --bin unjw tests exercise private modules in place.
 [dev-dependencies]
+openssl = "0.10"
+openssl-sys = "0.9"
 num-bigint = "0.5"
 num-integer = "0.1"
 num-traits = "0.2"

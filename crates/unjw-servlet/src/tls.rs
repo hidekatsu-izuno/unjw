@@ -127,7 +127,7 @@ impl Tls {
             );
             let attrs = attributes.as_mut().context("missing TLS metadata")?;
             let leaf = peer.to_der()?;
-            attrs.fingerprint = Some(openssl::sha::sha256(&leaf));
+            attrs.fingerprint = Some(unjw_crypto::sha256(&leaf)?);
             attrs.certificates.push(peer);
             // Expose only verified intermediates actually sent by the peer.
             let chain = ssl
