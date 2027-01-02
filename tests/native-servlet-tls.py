@@ -79,6 +79,31 @@ basicConstraints=critical,CA:FALSE
     rejected = subprocess.run(command + ["--tls-key", "forbidden.pem", "probe.wasm"],
                               cwd=root, capture_output=True, timeout=30)
     assert rejected.returncode and b"--tls-key" in rejected.stderr, rejected.stderr
+    # A second, valid localhost certificate and matching PEM key exist only
+    # in the working directory. Neither the subject nor a local key may
+    # substitute for the requested OS identity, even after a failed launch.
+    (root / "server.cnf").write_text("""[req]
+prompt=no
+distinguished_name=dn
+x509_extensions=usage
+[dn]
+CN=localhost
+[usage]
+subjectAltName=DNS:localhost
+extendedKeyUsage=serverAuth
+keyUsage=critical,digitalSignature,keyEncipherment
+""")
+    subprocess.run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-x509",
+                    "-config", "server.cnf", "-days", "1", "-sha256",
+                    "-keyout", "unregistered.key", "-outform", "DER", "-out", "unregistered.der"],
+                   cwd=root, check=True)
+    unregistered = command.copy()
+    unregistered[unregistered.index(certificate)] = "unregistered.der"
+    for options, reason in [(["--tls-key", "unregistered.key"], b"--tls-key"),
+                            ([], b"OS server identity")]:
+        rejected = subprocess.run(unregistered + options + ["probe.wasm"],
+                                  cwd=root, capture_output=True, timeout=60)
+        assert rejected.returncode and reason in rejected.stderr, rejected.stderr
     log = root / "server.log"
     with log.open("wb") as output:
         proc = subprocess.Popen(command + ["probe.wasm"], cwd=root,

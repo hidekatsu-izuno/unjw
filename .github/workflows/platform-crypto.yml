@@ -89,6 +89,11 @@ jobs:
           } finally {
             Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
           }
+      - name: Generate an unregistered identity with the same localhost name
+        if: runner.os != 'Linux'
+        run: |
+          keytool -genkeypair -alias test -dname CN=localhost -ext SAN=dns:localhost -ext EKU=serverAuth -ext KU=digitalSignature,keyEncipherment -keyalg RSA -keysize 2048 -storetype PKCS12 -keystore unregistered.p12 -storepass test-only
+          keytool -exportcert -alias test -keystore unregistered.p12 -storepass test-only -file unregistered.cer
       - name: Schannel server with a disposable localhost certificate
         if: runner.os == 'Windows'
         shell: pwsh

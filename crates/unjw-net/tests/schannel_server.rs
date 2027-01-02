@@ -15,6 +15,9 @@ mod anchors;
 fn inbound_schannel() {
     let der = std::fs::read("../../server.cer").unwrap();
     assert!(Server::from_certificate(&[]).is_err());
+    let other = std::fs::read("../../unregistered.cer").unwrap();
+    assert_ne!(other, der);
+    assert!(Server::from_certificate(&other).is_err());
     let server = Server::from_certificate(&der).unwrap();
     let client_der = std::fs::read("../../client.cer").unwrap();
     for (request, present, trusted) in [
