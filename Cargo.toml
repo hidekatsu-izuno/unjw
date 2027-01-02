@@ -103,6 +103,7 @@ opt-level = 2
 encoding_rs = "0.8"
 
 [dependencies]
+unjw-crypto = { path = "crates/unjw-crypto" }
 unjw-core = { path = "crates/unjw-core", default-features = false }
 unjw-host-runtime = { path = "crates/unjw-host-runtime", default-features = false }
 anyhow = "1"
@@ -170,7 +171,6 @@ unjw-awt = { path = "crates/unjw-awt" }
 unjw-image = { path = "crates/unjw-image" }
 unjw-net = { path = "crates/unjw-net" }
 unjw-http = { path = "crates/unjw-http" }
-unjw-crypto = { path = "crates/unjw-crypto" }
 unjw-servlet = { path = "crates/unjw-servlet" }
 unjw-i18n = { path = "crates/unjw-i18n" }
 unjw-time = { path = "crates/unjw-time" }
