@@ -1,5 +1,12 @@
 //! Address resolution, interface discovery and socket access policy.
 pub mod access;
+pub mod interfaces;
+pub mod lookup;
+pub mod ports;
+pub mod reachability;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod records;
+pub mod reverse;
 #[cfg(target_os = "macos")]
 pub mod secure_transport;
 #[cfg(windows)]
@@ -8,11 +15,6 @@ pub mod tls;
 #[cfg(target_os = "macos")]
 #[path = "network.rs"]
 pub mod tls;
-pub mod interfaces;
-pub mod lookup;
-pub mod ports;
-pub mod reachability;
-pub mod reverse;
 #[cfg(unix)]
 mod unix_address;
 pub use reachability::probe;

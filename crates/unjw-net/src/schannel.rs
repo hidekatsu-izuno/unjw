@@ -72,16 +72,7 @@ pub async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
     host: &str,
     alpn: &[&[u8]],
 ) -> io::Result<Client<S>> {
-    if host.is_empty()
-        || host.contains('\0')
-        || alpn.iter().any(|p| p.is_empty() || p.len() > 255)
-        || alpn
-            .iter()
-            .try_fold(0usize, |n, p| n.checked_add(1 + p.len()))
-            .is_none_or(|n| n > 65535)
-    {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
+    validate(host, alpn)?;
     let credentials = SchannelCred::builder()
         .enabled_protocols(&[Protocol::Tls12, Protocol::Tls13])
         .acquire(Direction::Outbound)?;
@@ -207,5 +198,109 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Client<S> {
             }
         }
         self.poll_flush(cx)
+    }
+}
+
+fn validate(host: &str, alpn: &[&[u8]]) -> io::Result<()> {
+    if host.is_empty()
+        || host.contains('\0')
+        || alpn.iter().any(|p| p.is_empty() || p.len() > 255)
+        || alpn
+            .iter()
+            .try_fold(0usize, |n, p| n.checked_add(1 + p.len()))
+            .is_none_or(|n| n > 65535)
+    {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+
+    Ok(())
+}
+use crate::records::{Engine, Records, State};
+impl Engine {
+    pub fn windows_client(
+        host: &str,
+        alpn: &[&[u8]],
+        tls12: bool,
+        tls13: bool,
+    ) -> io::Result<Self> {
+        validate(host, alpn)?;
+        let mut versions = Vec::new();
+        if tls12 {
+            versions.push(Protocol::Tls12);
+        }
+        if tls13 {
+            versions.push(Protocol::Tls13);
+        }
+        if versions.is_empty() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        let creds = SchannelCred::builder()
+            .enabled_protocols(&versions)
+            .acquire(Direction::Outbound)?;
+        let mut builder = Builder::new();
+        builder.domain(host);
+        if !alpn.is_empty() {
+            builder.request_application_protocols(alpn);
+        }
+        let mut engine = Self {
+            state: State::Failed,
+            chain: Default::default(),
+        };
+        let verified = engine.chain.clone();
+        builder.verify_callback(move |validation| {
+            validation.result()?;
+            let chain = validation.chain().ok_or(io::ErrorKind::InvalidData)?;
+            let certs = chain
+                .certificates()
+                .map(|cert| cert.to_der().to_vec())
+                .collect::<Vec<_>>();
+            if certs.is_empty() {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            let original = verified.get_or_init(|| certs.clone());
+            if original != &certs {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            Ok(())
+        });
+        engine.transition(builder.connect(creds, Records::default()))?;
+        Ok(engine)
+    }
+    fn stream(&self) -> io::Result<&TlsStream<Records>> {
+        let State::Open(s) = &self.state else {
+            return Err(io::ErrorKind::NotConnected.into());
+        };
+        Ok(s)
+    }
+    pub fn protocol(&self) -> io::Result<&'static str> {
+        Ok(self.stream()?.negotiated_cipher()?.0)
+    }
+    pub fn suite(&self) -> io::Result<&'static str> {
+        Ok(match self.stream()?.negotiated_cipher()?.1 {
+            0x1301 => "TLS_AES_128_GCM_SHA256",
+            0x1302 => "TLS_AES_256_GCM_SHA384",
+            0x1303 => "TLS_CHACHA20_POLY1305_SHA256",
+            0xc02f => "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+            0xc030 => "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+            0xc02b => "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+            0xc02c => "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+            _ => return Err(io::ErrorKind::Unsupported.into()),
+        })
+    }
+    pub fn chain(&self) -> io::Result<Vec<Vec<u8>>> {
+        self.stream()?;
+        self.chain
+            .get()
+            .cloned()
+            .ok_or_else(|| io::ErrorKind::InvalidData.into())
+    }
+    pub fn alpn(&self) -> io::Result<Option<Vec<u8>>> {
+        self.stream()?.negotiated_application_protocol()
+    }
+    pub fn peer_certificate(&self) -> io::Result<Vec<u8>> {
+        Ok(self.stream()?.peer_certificate()?.to_der().to_vec())
+    }
+    pub fn close(&mut self) -> io::Result<()> {
+        self.open()?.shutdown()
     }
 }

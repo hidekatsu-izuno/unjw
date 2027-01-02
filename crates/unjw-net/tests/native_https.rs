@@ -78,27 +78,42 @@ fn tls13_only_rejected_before_creating_records() {
     assert_eq!(first[0], 22);
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 #[ignore = "manual platform workflow, requires HTTPS access to Maven Central"]
-fn secure_transport_record_exchange() {
+fn native_record_exchange() {
+    exchange(true, false);
+    #[cfg(windows)]
+    exchange(false, true);
+}
+fn exchange(tls12: bool, tls13: bool) {
     use std::io::{Read, Write};
     use std::net::TcpStream;
-    use unjw_net::secure_transport::Engine;
+    use unjw_net::records::Engine;
     let host = "repo.maven.apache.org";
     let mut conn = TcpStream::connect((host, 443)).unwrap();
     conn.set_read_timeout(Some(std::time::Duration::from_secs(15)))
         .unwrap();
     conn.set_write_timeout(Some(std::time::Duration::from_secs(15)))
         .unwrap();
+    #[cfg(target_os = "macos")]
     let names = [
         "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
         "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
     ];
-    let mut engine = Engine::with_ciphers(host, &[b"http/1.1"], true, Some(&names)).unwrap();
+    #[cfg(windows)]
+    let mut engine = Engine::windows_client(host, &[b"http/1.1"], tls12, tls13).unwrap();
+    #[cfg(target_os = "macos")]
+    let mut engine = Engine::with_ciphers(host, &[b"http/1.1"], tls12, Some(&names)).unwrap();
     let mut sent = false;
     for _ in 0..128 {
         if engine.ready() && !engine.has_output() && !sent {
+            assert_eq!(
+                engine.protocol().unwrap(),
+                if tls13 { "TLSv1.3" } else { "TLSv1.2" }
+            );
+            assert_eq!(engine.alpn().unwrap().as_deref(), Some(&b"http/1.1"[..]));
+            assert!(engine.suite().unwrap().starts_with("TLS_"));
+            #[cfg(target_os = "macos")]
             assert!(names.contains(&engine.suite().unwrap()));
             assert_eq!(
                 engine.chain().unwrap()[0],
