@@ -1,5 +1,6 @@
 //! PKCS#12 password integrity and SafeContents framing (RFC 7292).
 //! Only the authenticated octets are passed to the bag decoder.
+pub mod bags;
 use crate::{
     der::der,
     only,

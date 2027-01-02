@@ -45,6 +45,7 @@ impl Metadata {
         }
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub(super) fn from_bag(
         bag: &BagRef,
         alias: String,
@@ -113,11 +114,13 @@ fn attribute_der(name: &str, set: &[u8]) -> Result<Vec<u8>, ErrorStack> {
 
 // Both fields borrow the same bag. Do not serialize a complete attribute
 // just to discover its OID: encoding its SET would also sort its members.
+#[cfg(not(any(windows, target_os = "macos")))]
 struct Attribute<'a> {
     oid: &'a [u8],
     raw: *mut ffi::X509_ATTRIBUTE,
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn attributes(bag: &BagRef) -> impl Iterator<Item = Option<Attribute<'_>>> {
     // SAFETY: The immutable bag owns its optional attribute stack.
     let (attrs, count) = unsafe {
@@ -147,10 +150,12 @@ fn attributes(bag: &BagRef) -> impl Iterator<Item = Option<Attribute<'_>>> {
     })
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) fn trusted_certificate(bag: &BagRef, trusted: &[u8]) -> bool {
     attributes(bag).flatten().any(|a| a.oid == trusted)
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn attribute_fields(
     Attribute {
         oid,
@@ -194,6 +199,7 @@ fn usage_names(encoded: &[u8]) -> Result<String, ErrorStack> {
     Ok(format!("[{}]", usages.join(", ")))
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) fn der_output(encode: impl Fn(*mut *mut u8) -> c_int) -> Result<Vec<u8>, ErrorStack> {
     let length = encode(ptr::null_mut());
     if length <= 0 {
@@ -205,4 +211,59 @@ pub(super) fn der_output(encode: impl Fn(*mut *mut u8) -> c_int) -> Result<Vec<u
         return Err(ErrorStack::get());
     }
     Ok(std::mem::take(&mut *bytes))
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+impl Metadata {
+    pub(super) fn parse(mut attrs: &[u8]) -> Result<(Option<String>, Self), ErrorStack> {
+        use unjw_crypto::read_element as field;
+        let mut alias = None;
+        let mut result = Self {
+            alias: String::new(),
+            key_id: None,
+            usage: None,
+            extra: Vec::new(),
+        };
+        while !attrs.is_empty() {
+            let mut attr = field(&mut attrs, 0x30).ok_or_else(ErrorStack::get)?;
+            let oid = field(&mut attr, 6).ok_or_else(ErrorStack::get)?;
+            let name = oid_string(oid).map_err(|_| ErrorStack::get())?;
+            let encoded = attr;
+            let mut values = field(&mut attr, 0x31).ok_or_else(ErrorStack::get)?;
+            if !attr.is_empty() || values.is_empty() {
+                return Err(ErrorStack::get());
+            }
+            match name.as_str() {
+                FRIENDLY_NAME if alias.is_none() => {
+                    let bytes = field(&mut values, 0x1e).ok_or_else(ErrorStack::get)?;
+                    if !values.is_empty() || bytes.len() % 2 != 0 {
+                        return Err(ErrorStack::get());
+                    }
+                    let units = bytes
+                        .chunks_exact(2)
+                        .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+                        .collect::<Vec<_>>();
+                    result.alias = String::from_utf16(&units).map_err(|_| ErrorStack::get())?;
+                    alias = Some(result.alias.clone());
+                }
+                KEY_ID if result.key_id.is_none() => {
+                    result.key_id =
+                        Some(field(&mut values, 4).ok_or_else(ErrorStack::get)?.to_vec());
+                    if !values.is_empty() {
+                        return Err(ErrorStack::get());
+                    }
+                }
+                TRUSTED_USAGE if result.usage.is_none() => {
+                    result.usage = Some((usage_names(encoded)?, encoded.to_vec()));
+                }
+                FRIENDLY_NAME | KEY_ID | TRUSTED_USAGE => return Err(ErrorStack::get()),
+                _ => result.extra.push(attribute_der(&name, encoded)?),
+            }
+        }
+        Ok((alias, result))
+    }
+
+    pub(super) fn is_trusted(&self) -> bool {
+        self.usage.is_some()
+    }
 }

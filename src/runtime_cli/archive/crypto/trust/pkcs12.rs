@@ -1,4 +1,4 @@
-//! OpenSSL PKCS#12 bag access for the Java keystore.
+//! Java PKCS#12 key recovery and association of keys with certificate chains.
 
 use std::{
     collections::BTreeMap,
@@ -24,12 +24,20 @@ use super::{Entry, EntryContents, now_millis};
 #[cfg(all(unjw_openssl3, not(any(windows, target_os = "macos"))))]
 mod legacy;
 mod metadata;
+#[cfg(any(windows, target_os = "macos"))]
+mod native;
+#[cfg(not(any(windows, target_os = "macos")))]
 mod store;
 pub(super) use metadata::Metadata;
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) use native::{encode, protect};
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) use store::{encode, protect};
 
+#[cfg(not(any(windows, target_os = "macos")))]
 pub enum RawBag {}
 
+#[cfg(not(any(windows, target_os = "macos")))]
 unsafe extern "C" {
     fn PKCS12_mac_present(file: *const ffi::PKCS12) -> c_int;
     fn PKCS12_verify_mac(file: *mut ffi::PKCS12, pass: *const c_char, len: c_int) -> c_int;
@@ -63,6 +71,7 @@ unsafe extern "C" {
     ) -> *mut ffi::PKCS8_PRIV_KEY_INFO;
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 foreign_type! {
     type CType = RawBag;
     fn drop = PKCS12_SAFEBAG_free;
@@ -70,6 +79,7 @@ foreign_type! {
     pub struct BagRef;
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 impl BagRef {
     fn to_der(&self) -> Result<Vec<u8>, ErrorStack> {
         // SAFETY: The bag is borrowed unchanged for the size query and write.
@@ -82,10 +92,12 @@ impl BagRef {
     }
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Stackable for Bag {
     type StackType = ffi::OPENSSL_STACK;
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 foreign_type! {
     type CType = ffi::PKCS7;
     fn drop = ffi::PKCS7_free;
@@ -93,6 +105,7 @@ foreign_type! {
     pub struct SafeRef;
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Stackable for Safe {
     type StackType = ffi::OPENSSL_STACK;
 }
@@ -111,8 +124,21 @@ impl ProtectedKey {
         if tag != 0x30 || !input.is_empty() {
             return None;
         }
+        #[cfg(any(windows, target_os = "macos"))]
+        let original = encoded;
         let encoded = Self::shrouded_bag(encoded);
+        #[cfg(not(any(windows, target_os = "macos")))]
         Self::decode_bag(&encoded).ok()?;
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            let mut wrapper = original;
+            let mut info = unjw_crypto::read_element(&mut wrapper, 0x30)?;
+            unjw_crypto::read_element(&mut info, 0x30)?;
+            unjw_crypto::read_element(&mut info, 4)?;
+            if !info.is_empty() {
+                return None;
+            }
+        }
         Some(Self::Shrouded(encoded))
     }
 
@@ -124,6 +150,7 @@ impl ProtectedKey {
         Zeroizing::new(der(0x30, &body))
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn from_bag(bag: &BagRef) -> Result<Self, ErrorStack> {
         let encoded = Zeroizing::new(bag.to_der()?);
         match bag.nid() {
@@ -133,6 +160,7 @@ impl ProtectedKey {
         }
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn decode_bag(encoded: &[u8]) -> Result<Bag, ErrorStack> {
         let length = c_long::try_from(encoded.len()).map_err(|_| ErrorStack::get())?;
         let mut input = encoded.as_ptr();
@@ -270,95 +298,80 @@ fn read_bags(bytes: &[u8], password: Option<&str>) -> Result<Vec<Stack<Bag>>, Lo
     Ok(groups)
 }
 
-#[cfg(any(windows, target_os = "macos"))]
-fn read_bags(bytes: &[u8], password: Option<&str>) -> Result<Vec<Stack<Bag>>, LoadError> {
-    use unjw_crypto::{pfx, read_element};
-    let contents = pfx::read(bytes, password).map_err(|error| match error {
-        pfx::Error::Format => LoadError::Format,
-        pfx::Error::Password => LoadError::Password,
-    })?;
-    let mut groups = Vec::new();
-    for safe in contents {
-        let mut rest = read_element(&mut safe.as_slice(), 0x30).ok_or(LoadError::Format)?;
-        let mut bags = Stack::<Bag>::new()?;
-        while !rest.is_empty() {
-            let start = rest;
-            read_element(&mut rest, 0x30).ok_or(LoadError::Format)?;
-            bags.push(ProtectedKey::decode_bag(&start[..start.len() - rest.len()])?)?;
-        }
-        groups.push(bags);
-    }
-    Ok(groups)
-}
-
 pub(super) fn entries(
     bytes: &[u8],
     password: Option<&str>,
 ) -> Result<BTreeMap<String, Entry>, LoadError> {
-    let trusted = Asn1Object::from_str("2.16.840.1.113894.746875.1.1")?;
-    let mut certificates = Vec::new();
-    let mut keys = Vec::new();
-    for bags in read_bags(bytes, password)? {
-        let mut pending: Vec<_> = bags.iter().enumerate().rev().collect();
-        while let Some((index, bag)) = pending.pop() {
-            match bag.nid() {
-                ffi::NID_certBag => {
-                    // SAFETY: The matched certBag remains live during extraction.
-                    let pointer = unsafe { PKCS12_SAFEBAG_get1_cert(bag.as_ptr()) };
-                    if pointer.is_null() {
-                        return Err(ErrorStack::get().into());
+    #[cfg(any(windows, target_os = "macos"))]
+    let (certificates, keys) = native::decode(bytes, password)?;
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let (certificates, keys) = {
+        let trusted = Asn1Object::from_str("2.16.840.1.113894.746875.1.1")?;
+        let mut certificates = Vec::new();
+        let mut keys = Vec::new();
+        for bags in read_bags(bytes, password)? {
+            let mut pending: Vec<_> = bags.iter().enumerate().rev().collect();
+            while let Some((index, bag)) = pending.pop() {
+                match bag.nid() {
+                    ffi::NID_certBag => {
+                        // SAFETY: The matched certBag remains live during extraction.
+                        let pointer = unsafe { PKCS12_SAFEBAG_get1_cert(bag.as_ptr()) };
+                        if pointer.is_null() {
+                            return Err(ErrorStack::get().into());
+                        }
+                        // SAFETY: The checked get1 pointer transfers one certificate reference.
+                        let certificate = unsafe { X509::from_ptr(pointer) };
+                        let alias = alias(bag);
+                        let local_id = local_key_id(bag);
+                        let metadata = if metadata::trusted_certificate(bag, trusted.as_slice()) {
+                            let id = local_id.clone().or_else(|| {
+                                (index == 0 && keys.len() == 1).then(|| b"01".to_vec())
+                            });
+                            Some(Metadata::from_bag(
+                                bag,
+                                alias.clone().unwrap_or_default(),
+                                id,
+                            )?)
+                        } else {
+                            None
+                        };
+                        certificates.push(CertificateBag {
+                            local_id,
+                            alias,
+                            certificate,
+                            metadata,
+                        });
                     }
-                    // SAFETY: The checked get1 pointer transfers one certificate reference.
-                    let certificate = unsafe { X509::from_ptr(pointer) };
-                    let alias = alias(bag);
-                    let local_id = local_key_id(bag);
-                    let metadata = if metadata::trusted_certificate(bag, trusted.as_slice()) {
-                        let id = local_id
-                            .clone()
-                            .or_else(|| (index == 0 && keys.len() == 1).then(|| b"01".to_vec()));
-                        Some(Metadata::from_bag(
+                    ffi::NID_keyBag | ffi::NID_pkcs8ShroudedKeyBag => {
+                        let alias = alias(bag);
+                        let local_id = local_key_id(bag);
+                        let metadata = Metadata::from_bag(
                             bag,
                             alias.clone().unwrap_or_default(),
-                            id,
-                        )?)
-                    } else {
-                        None
-                    };
-                    certificates.push(CertificateBag {
-                        local_id,
-                        alias,
-                        certificate,
-                        metadata,
-                    });
-                }
-                ffi::NID_keyBag | ffi::NID_pkcs8ShroudedKeyBag => {
-                    let alias = alias(bag);
-                    let local_id = local_key_id(bag);
-                    let metadata = Metadata::from_bag(
-                        bag,
-                        alias.clone().unwrap_or_default(),
-                        local_id.clone(),
-                    )?;
-                    keys.push((alias, local_id, ProtectedKey::from_bag(bag)?, metadata));
-                }
-                ffi::NID_safeContentsBag => {
-                    // SAFETY: The safeContentsBag tag selects the nested stack.
-                    let nested = unsafe { PKCS12_SAFEBAG_get0_safes(bag.as_ptr()) };
-                    if !nested.is_null() {
-                        // Nested bags borrow their parent and are kept alive by the owned outer stack.
-                        pending.extend(
-                            // SAFETY: The parent stack outlives every pending borrowed bag.
-                            unsafe { StackRef::<Bag>::from_ptr(nested.cast_mut()) }
-                                .iter()
-                                .enumerate()
-                                .rev(),
-                        );
+                            local_id.clone(),
+                        )?;
+                        keys.push((alias, local_id, ProtectedKey::from_bag(bag)?, metadata));
                     }
+                    ffi::NID_safeContentsBag => {
+                        // SAFETY: The safeContentsBag tag selects the nested stack.
+                        let nested = unsafe { PKCS12_SAFEBAG_get0_safes(bag.as_ptr()) };
+                        if !nested.is_null() {
+                            // Nested bags borrow their parent and are kept alive by the owned outer stack.
+                            pending.extend(
+                                // SAFETY: The parent stack outlives every pending borrowed bag.
+                                unsafe { StackRef::<Bag>::from_ptr(nested.cast_mut()) }
+                                    .iter()
+                                    .enumerate()
+                                    .rev(),
+                            );
+                        }
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
         }
-    }
+        (certificates, keys)
+    };
     let mut entries = BTreeMap::new();
     let mut unnamed = 0;
     let mut entry_name = |alias: Option<String>| {
@@ -450,11 +463,13 @@ fn encrypted_bags(safe: &SafeRef, password: Password<'_>) -> *mut ffi::OPENSSL_S
 // Keep the source borrow through the FFI call, including the NULL vs empty
 // distinction. The outer Option<Password> means verification was not requested.
 #[derive(Clone, Copy)]
+#[cfg(not(any(windows, target_os = "macos")))]
 struct Password<'a> {
     value: Option<&'a str>,
     length: c_int,
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 impl<'a> Password<'a> {
     const NULL: Self = Self {
         value: None,
@@ -486,6 +501,7 @@ impl<'a> Password<'a> {
     }
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn local_key_id(bag: &BagRef) -> Option<Vec<u8>> {
     // SAFETY: The local ID attribute is borrowed from the live bag.
     let attribute = unsafe { PKCS12_SAFEBAG_get0_attr(bag.as_ptr(), ffi::NID_localKeyID) };
@@ -533,6 +549,7 @@ fn certificate_chain(leaf: &CertificateBag, certificates: &[CertificateBag]) -> 
     chain
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 fn alias(bag: &BagRef) -> Option<String> {
     // SAFETY: This call borrows a live bag and returns an owned string.
     let pointer = unsafe { PKCS12_get_friendlyname(bag.as_ptr()) };
@@ -573,13 +590,16 @@ mod tests {
                 .unwrap(),
         ));
         let encoded = Zeroizing::new(der(0x30, &body));
-        let bag = ProtectedKey::decode_bag(&encoded).unwrap();
-        let stored = ProtectedKey::from_bag(&bag).unwrap();
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let stored = ProtectedKey::from_bag(&ProtectedKey::decode_bag(&encoded).unwrap()).unwrap();
+        #[cfg(any(windows, target_os = "macos"))]
+        let stored = ProtectedKey::Plain(encoded);
         assert!(matches!(stored, ProtectedKey::Plain(_)));
         assert!(stored.recover(Some("unused")).unwrap().public_eq(key));
         assert!(stored.recover(None).unwrap().public_eq(key));
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     #[test]
     fn password_bytes_distinguish_absent_empty_and_embedded_nul() {
         assert_eq!(Password::NULL.parts(), (ptr::null(), 0));
