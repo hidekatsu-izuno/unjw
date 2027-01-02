@@ -466,6 +466,58 @@ impl Socket {
             let wire = Wire::new(tcp, consumed);
             if let Some(tls) = &configuration.tls {
                 self.handshake_started.store(true, Ordering::Relaxed);
+                #[cfg(any(windows, target_os = "macos"))]
+                if configuration.client
+                    && tls.default_client
+                    && (cfg!(windows) || tls.caller_records)
+                    && matches!(*self.peer_check.lock_unpoisoned(), PeerCheck::Off)
+                {
+                    let endpoint = self
+                        .endpoints
+                        .lock_unpoisoned()
+                        .as_ref()
+                        .map(|e| (e.host.clone(), i32::from(e.peer.port())));
+                    if let Some((host, port)) = endpoint {
+                        match tls.native_client(&host) {
+                            Err(_) => {
+                                self.abort_layer();
+                                return Err(op::HANDSHAKE);
+                            }
+                            Ok(None) => {}
+                            Ok(Some((engine, rules, suites))) => {
+                                if let Some(layer) = self.layer.lock_unpoisoned().as_mut() {
+                                    layer.dirty = true;
+                                }
+                                let result = async {
+                                    let mut channel = unjw_net::records::handshake(wire, engine).await?;
+                                    if !suites.contains(&channel.engine().suite()?) {
+                                        return Err(std::io::ErrorKind::PermissionDenied.into());
+                                    }
+                                    let session = tls::Session::from_native_records(
+                                        channel.engine(),
+                                        host,
+                                        port,
+                                        &rules,
+                                    )?;
+                                    channel.track_pending(Arc::clone(
+                                        self.tls_pending.get_or_init(Default::default),
+                                    ));
+                                    Ok::<_, std::io::Error>((channel, session))
+                                }
+                                .await;
+                                let Ok((channel, session)) = result else {
+                                    self.invalidate_handshake();
+                                    self.abort_layer();
+                                    return Err(op::HANDSHAKE);
+                                };
+                                *self.session.lock_unpoisoned() = Some(Arc::clone(&session));
+                                let streams = Streams::new(Box::new(channel), Some(session));
+                                *phase = Phase::Open(Arc::clone(&streams));
+                                return Ok(streams);
+                            }
+                        }
+                    }
+                }
                 let handshake = {
                     let endpoints = self.endpoints.lock_unpoisoned();
                     tls.ssl(

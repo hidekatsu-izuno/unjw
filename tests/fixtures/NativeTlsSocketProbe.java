@@ -1,0 +1,40 @@
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
+
+public class NativeTlsSocketProbe {
+    static void exchange(String protocol) throws Exception {
+        String host = "repo.maven.apache.org";
+        try (Socket tcp = new Socket(host, 443)) {
+            tcp.setSoTimeout(15000);
+            try (SSLSocket tls = (SSLSocket) SSLContext.getDefault().getSocketFactory()
+                    .createSocket(tcp, host, 443, false)) {
+                tls.setSoTimeout(15000);
+                SSLParameters options = tls.getSSLParameters();
+                options.setEndpointIdentificationAlgorithm("HTTPS");
+                options.setProtocols(new String[] { protocol });
+                tls.setSSLParameters(options);
+                tls.startHandshake();
+                SSLSession session = tls.getSession();
+                if (!protocol.equals(session.getProtocol()) ||
+                        !session.getCipherSuite().startsWith("TLS_") ||
+                        session.getPeerCertificates().length == 0)
+                    throw new AssertionError("TLS session metadata");
+                tls.getOutputStream().write(("HEAD / HTTP/1.1\r\nHost: " + host
+                        + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                tls.getOutputStream().flush();
+                for (byte b : "HTTP/".getBytes(StandardCharsets.US_ASCII))
+                    if (tls.getInputStream().read() != b) throw new AssertionError("HTTP response");
+            }
+            if (tcp.isClosed()) throw new AssertionError("autoClose=false");
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        exchange("TLSv1.2");
+        if (!"macOS".equals(args[0])) exchange("TLSv1.3");
+    }
+}

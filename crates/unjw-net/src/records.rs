@@ -127,6 +127,8 @@ pub struct Tunnel<S> {
     engine: Engine,
     closed: bool,
     partial: Vec<u8>,
+    plaintext: VecDeque<u8>,
+    pending: Option<std::sync::Arc<std::sync::atomic::AtomicI32>>,
 }
 pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
     socket: S,
@@ -136,6 +138,8 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
         socket,
         engine,
         partial: Vec::new(),
+        plaintext: VecDeque::new(),
+        pending: None,
         closed: false,
     };
     std::future::poll_fn(|cx| {
@@ -151,6 +155,9 @@ pub async fn handshake<S: AsyncRead + AsyncWrite + Unpin>(
     Ok(tunnel)
 }
 impl<S: AsyncRead + AsyncWrite + Unpin> Tunnel<S> {
+    pub fn track_pending(&mut self, count: std::sync::Arc<std::sync::atomic::AtomicI32>) {
+        self.pending = Some(count);
+    }
     pub fn engine(&self) -> &Engine {
         &self.engine
     }
@@ -210,9 +217,35 @@ impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for Tunnel<S> {
         }
         loop {
             ready!(self.send(cx))?;
-            match self.engine.decrypt(buf.initialize_unfilled()) {
+            if !self.plaintext.is_empty() {
+                let n = self.plaintext.read(buf.initialize_unfilled())?;
+                buf.advance(n);
+                if let Some(count) = &self.pending {
+                    count.store(
+                        self.plaintext.len() as i32,
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
+                }
+                return Poll::Ready(Ok(()));
+            }
+            let mut block = [0; 16384];
+            let small = self.pending.is_some() && buf.remaining() < block.len();
+            match self.engine.decrypt(if small {
+                &mut block
+            } else {
+                buf.initialize_unfilled()
+            }) {
                 Ok(n) => {
-                    buf.advance(n);
+                    if small {
+                        let copied = n.min(buf.remaining());
+                        buf.put_slice(&block[..copied]);
+                        self.plaintext.extend(&block[copied..n]);
+                        if let Some(count) = &self.pending {
+                            count.store((n - copied) as i32, std::sync::atomic::Ordering::Relaxed);
+                        }
+                    } else {
+                        buf.advance(n);
+                    }
                     return Poll::Ready(Ok(()));
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {

@@ -108,6 +108,13 @@ jobs:
           $RUNNER_PREFIX javac --release 8 -Xlint:-options -d tls-probe tests/fixtures/NativeTlsEngineProbe.java
           $RUNNER_PREFIX jar cfe tls-probe.jar NativeTlsEngineProbe -C tls-probe .
           $RUNNER_PREFIX target/debug/unjw run --java-version 25 tls-probe.jar -- "$RUNNER_OS"
+      - name: JSSE on an existing TCP connection
+        timeout-minutes: 5
+        run: |
+          mkdir tls-socket
+          $RUNNER_PREFIX javac --release 8 -Xlint:-options -d tls-socket tests/fixtures/NativeTlsSocketProbe.java
+          $RUNNER_PREFIX jar cfe tls-socket.jar NativeTlsSocketProbe -C tls-socket .
+          $RUNNER_PREFIX target/debug/unjw run --java-version 25 --allow-outgoing repo.maven.apache.org:443 tls-socket.jar -- "$RUNNER_OS"
       - name: Sign with a non-exportable NCrypt key
         if: runner.os == 'Windows'
         shell: pwsh

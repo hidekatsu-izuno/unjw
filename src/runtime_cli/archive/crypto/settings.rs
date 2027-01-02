@@ -26,6 +26,8 @@ pub(super) struct Settings {
     // Network.framework owns ordinary connections. Caller-supplied records
     // have a separate protocol ceiling on macOS.
     pub(super) caller_records: bool,
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(super) default_client: bool,
     pub(super) protocols: i32,
     pub(super) ciphers: Option<CipherSuites>,
     pub(super) application_protocols: ApplicationProtocols,
@@ -49,6 +51,8 @@ impl Settings {
             constrained: None,
             default_protocols: protocols,
             caller_records: false,
+            #[cfg(any(windows, target_os = "macos"))]
+            default_client: false,
             protocols,
             ciphers: None,
             application_protocols: ApplicationProtocols::default(),
@@ -126,7 +130,14 @@ impl Settings {
         let engine = {
             // Schannel cannot express an arbitrary per-connection suite list.
             // Preserve explicit JSSE lists on the configurable path.
-            if self.ciphers.is_some() {
+            if let Some(requested) = &self.ciphers
+                && !requested.names().eq(CipherSuites::available(
+                    &self.context,
+                    self.default_protocols,
+                    false,
+                )?
+                .names())
+            {
                 return Ok(None);
             }
             unjw_net::records::Engine::windows_client(

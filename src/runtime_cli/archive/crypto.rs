@@ -169,6 +169,10 @@ fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<set
         let mut settings = settings::Settings::new(context, tls.protocol.protocols());
         settings.policy = tls.policy.clone();
         settings.platform_trust = tls.platform_trust;
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            settings.default_client = matches!(tls.protocol, Protocol::Default) && tls.native_managers;
+        }
         settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
         settings
     }))
