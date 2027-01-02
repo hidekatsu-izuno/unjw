@@ -30,10 +30,9 @@ fn https_maven() {
     });
 }
 
-#[cfg(windows)]
 #[test]
 #[ignore = "manual platform workflow, requires HTTPS access to Maven Central"]
-fn schannel_existing_transport() {
+fn existing_transport() {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
         tokio::time::timeout(std::time::Duration::from_secs(45),async {
             let host="repo.maven.apache.org";
@@ -54,4 +53,18 @@ fn schannel_existing_transport() {
             worker.abort();
         }).await.unwrap();
     });
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn tls13_only_rejected_before_creating_records() {
+    use unjw_net::secure_transport::Engine;
+    assert!(
+        matches!(Engine::new("localhost",&[],false), Err(e) if e.kind()==std::io::ErrorKind::Unsupported)
+    );
+    let mut engine = Engine::new("localhost", &[], true).unwrap();
+    assert!(!engine.ready());
+    let mut first = [0; 5];
+    assert_eq!(engine.take_output(&mut first).unwrap(), 5);
+    assert_eq!(first[0], 22);
 }

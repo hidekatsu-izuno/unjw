@@ -1,5 +1,7 @@
 //! Address resolution, interface discovery and socket access policy.
 pub mod access;
+#[cfg(target_os = "macos")]
+pub mod secure_transport;
 #[cfg(windows)]
 #[path = "schannel.rs"]
 pub mod tls;

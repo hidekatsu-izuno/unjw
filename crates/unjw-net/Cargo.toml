@@ -19,3 +19,6 @@ tokio = { version = "1", features = ["rt", "time", "io-util"] }
 [target.'cfg(windows)'.dependencies]
 schannel = "0.1.31"
 windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_SystemServices", "Win32_System_Time"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"

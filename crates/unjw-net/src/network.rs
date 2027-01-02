@@ -10,6 +10,8 @@ use tokio::{
     sync::oneshot,
 };
 
+pub use crate::secure_transport::upgrade;
+
 type Callback = extern "C" fn(*mut c_void, i32, *const u8, usize);
 type Completion = oneshot::Receiver<io::Result<Vec<u8>>>;
 type Sender = oneshot::Sender<io::Result<Vec<u8>>>;
