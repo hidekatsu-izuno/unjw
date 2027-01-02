@@ -106,3 +106,46 @@ pub fn sha1(parts: &[&[u8]]) -> std::io::Result<[u8; 20]> {
         .try_into()
         .map_err(|_| std::io::Error::other("invalid SHA-1 output length"))
 }
+
+/// Fixed-size archive digests. Propagate provider errors before publishing an index.
+pub struct Sha256(Digest);
+
+impl Sha256 {
+    pub fn new() -> std::io::Result<Self> {
+        let (_, state) = Digest::open(jca::HASH, "SHA-256", |_| None)
+            .ok_or_else(|| std::io::Error::other("SHA-256 unavailable"))?;
+        Ok(Self(state))
+    }
+
+    pub fn update(&mut self, data: &[u8]) -> std::io::Result<()> {
+        match self.0.update(data) {
+            jca::OK => Ok(()),
+            _ => Err(std::io::Error::other("SHA-256 update failed")),
+        }
+    }
+
+    pub fn finish(mut self) -> std::io::Result<[u8; 32]> {
+        match self.0.finish() {
+            (jca::OK, Some(bytes)) => bytes
+                .try_into()
+                .map_err(|_| std::io::Error::other("invalid SHA-256 output length")),
+            _ => Err(std::io::Error::other("SHA-256 finalization failed")),
+        }
+    }
+}
+
+pub fn sha256(bytes: &[u8]) -> std::io::Result<[u8; 32]> {
+    let mut state = Sha256::new()?;
+    state.update(bytes)?;
+    state.finish()
+}
+
+#[test]
+fn archive_digest_matches_split_updates() -> std::io::Result<()> {
+    let mut digest = Sha256::new()?;
+    digest.update(b"a")?;
+    digest.update(b"")?;
+    digest.update(b"bc")?;
+    assert_eq!(digest.finish()?, sha256(b"abc")?);
+    Ok(())
+}

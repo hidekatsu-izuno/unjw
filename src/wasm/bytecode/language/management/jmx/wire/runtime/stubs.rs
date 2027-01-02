@@ -23,7 +23,7 @@ pub(super) fn forward<R: Read + Seek>(
     debug_assert!(signature.is_ascii());
     let mut encoded = (signature.len() as u16).to_be_bytes().to_vec();
     encoded.extend_from_slice(signature.as_bytes());
-    let digest = openssl::sha::sha1(&encoded);
+    let digest = unjw_crypto::sha1(&[&encoded])?;
     let hash = i64::from_le_bytes(digest[..8].try_into().unwrap());
     let (mut args, mut result) = desc[1..]
         .split_once(')')

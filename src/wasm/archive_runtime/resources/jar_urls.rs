@@ -66,7 +66,7 @@ impl Builder {
         for ((_, url), _) in entries {
             data.extend_from_slice(url.as_bytes());
         }
-        Ok(self.index(data, 0))
+        self.index(data, 0)
     }
 }
 
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn rejects_truncated_rows() -> Result<()> {
         let mut pack = Builder::default();
-        let index = pack.index(u32::MAX.to_le_bytes().to_vec(), 0);
+        let index = pack.index(u32::MAX.to_le_bytes().to_vec(), 0)?;
         pack.reference_index(index);
         let mut store = Store::default();
         store.register(&pack.finish()?.unwrap())?;

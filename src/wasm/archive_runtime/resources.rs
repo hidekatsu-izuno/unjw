@@ -19,7 +19,7 @@ use crate::java::{
 use anyhow::{Context, Result, bail, ensure};
 use bytes::Bytes;
 use lz4_flex::block;
-use openssl::sha::sha256;
+use unjw_crypto::sha256;
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -44,10 +44,8 @@ fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 // Stable across builds even if the order of builtins changes. The record's
 // length and CRC still validate the generated declaration on first access.
-fn platform_key(module: &str, name: &str) -> [u8; 8] {
-    sha256(format!("{module}\0{name}").as_bytes())[..8]
-        .try_into()
-        .unwrap()
+fn platform_key(module: &str, name: &str) -> Result<[u8; 8]> {
+    Ok(sha256(format!("{module}\0{name}").as_bytes())?[..8].try_into()?)
 }
 
 fn platform_entry(release: u16, key: [u8; 8]) -> Result<(&'static str, &'static str)> {
@@ -62,7 +60,7 @@ fn platform_entry(release: u16, key: [u8; 8]) -> Result<(&'static str, &'static 
             let pair = (module, name);
             ensure!(
                 catalog
-                    .insert(platform_key(module, name), pair)
+                    .insert(platform_key(module, name)?, pair)
                     .is_none_or(|old| old == pair),
                 "ambiguous platform resource"
             );
@@ -162,7 +160,7 @@ impl Payload {
     ) -> Result<()> {
         let mut id = release.to_le_bytes().to_vec();
         if name != "module-info" && (8..=25).contains(&release) {
-            id.extend(platform_key(module, name));
+            id.extend(platform_key(module, name)?);
             return self.push(pack.block(PLATFORM_KEY, bytes, &id)?, bytes.len());
         }
         id.extend(module.as_bytes());
@@ -181,7 +179,7 @@ impl Payload {
         name: &str,
         bytes: Cow<'_, [u8]>,
     ) -> Result<()> {
-        let owner = crate::wasm::split::resource_owner(name, &bytes);
+        let owner = crate::wasm::split::resource_owner(name, &bytes)?;
         let start = pack.hashes.len();
         let result = if name.ends_with(".class") && bytes.len() > 8 {
             let plan = image::encode(&bytes, false)?;
@@ -240,11 +238,11 @@ impl Payload {
         if !self.small.is_empty() {
             self.pack_small(pack)?;
         }
-        let mut digest = openssl::sha::Sha256::new();
+        let mut digest = unjw_crypto::Sha256::new()?;
         for &id in &self.refs {
-            digest.update(&pack.hashes[id as usize]);
+            digest.update(&pack.hashes[id as usize])?;
         }
-        self.finish_hash(pack, digest.finish())
+        self.finish_hash(pack, digest.finish()?)
     }
 
     fn finish_hash(self, pack: &mut Builder, hash: [u8; 32]) -> Result<i64> {
@@ -277,7 +275,7 @@ impl Builder {
         if !compressed {
             return self.block(RAW, bytes, bytes);
         }
-        let hash = sha256(bytes);
+        let hash = sha256(bytes)?;
         if let Some(&id) = self.ids.get(&(RAW, hash)) {
             return Ok(id);
         }
@@ -289,7 +287,7 @@ impl Builder {
             plan.len() <= MAX_CLASS && bytes.len() <= MAX_CLASS,
             "oversized resource record"
         );
-        let hash = sha256(bytes);
+        let hash = sha256(bytes)?;
         if let Some(&id) = self.ids.get(&(kind, hash)) {
             return Ok(id);
         }
@@ -330,7 +328,7 @@ impl Builder {
     }
 
     pub(crate) fn implementation(&mut self, bytes: &[u8]) -> Result<u32> {
-        if let Some(&id) = self.ids.get(&(LINK, sha256(bytes))) {
+        if let Some(&id) = self.ids.get(&(LINK, sha256(bytes)?)) {
             return Ok(id);
         }
         self.block(LINK, bytes, &image::encode(bytes, true)?)

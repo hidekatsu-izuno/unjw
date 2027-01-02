@@ -2758,6 +2758,7 @@ dependencies = [
  "tempfile",
  "unicode-bidi",
  "unicode-general-category",
+ "unjw-crypto",
  "unjw-host-abi",
  "unjw-native-access",
  "unjw-remote-rmi",

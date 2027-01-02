@@ -23,6 +23,7 @@ trace-imports = ["wasmtime/call-hook"]
 encoding_rs = "0.8"
 
 [dependencies]
+unjw-crypto = { path = "../unjw-crypto" }
 anyhow = "1"
 bitflags = "2"
 bytemuck = { version = "1.25", features = ["extern_crate_alloc"] }

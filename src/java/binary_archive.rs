@@ -1058,7 +1058,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
         if crate::wasm::split::enabled()
             && let Some(library) = entry.library
         {
-            crate::wasm::split::mark_unit(library + 1, openssl::sha::sha256(&bytes));
+            crate::wasm::split::mark_unit(library + 1, unjw_crypto::sha256(&bytes)?);
         }
         // Module readers and multi-release loaders expose the selected
         // member's real name even when the lookup omitted the trailing slash.
@@ -1166,14 +1166,14 @@ impl<R: Read + Seek> BinaryArchive<R> {
     pub(crate) fn linkage_namespace(&mut self) -> Result<[u8; 32]> {
         with_archive_reader(&mut self.root, |input| {
             input.rewind()?;
-            let mut digest = openssl::sha::Sha256::new();
+            let mut digest = unjw_crypto::Sha256::new()?;
             let mut buffer = [0; 16384];
             loop {
                 let count = input.read(&mut buffer)?;
                 if count == 0 {
-                    return Ok(digest.finish());
+                    return Ok(digest.finish()?);
                 }
-                digest.update(&buffer[..count]);
+                digest.update(&buffer[..count])?;
             }
         })
         .context("hashing the application archive for Wasm class linkage")
@@ -1783,7 +1783,7 @@ fn link_body(
     library: Option<usize>,
     body: &[u8],
 ) -> Result<()> {
-    let digest = openssl::sha::sha256(body);
+    let digest = unjw_crypto::sha256(body)?;
     if let Some(library) = library {
         crate::wasm::split::mark_unit(library + 1, digest);
     }

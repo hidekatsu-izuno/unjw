@@ -1428,7 +1428,7 @@ impl Segment {
         let length =
             i32::try_from(bytes.len()).context("resource index exceeds Wasm array limits")?;
         Ok(Self {
-            key: linker.resources.index(bytes, rows),
+            key: linker.resources.index(bytes, rows)?,
             read: linker.import(Import::ResourceIndex),
             length,
             global: linker.global(Value::Ref(class)),

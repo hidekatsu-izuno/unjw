@@ -1060,7 +1060,7 @@ impl Class {
                 .context("virtual class declaration has no implementation")?;
             let body = bind(&digest)?.context("virtual class declaration has no implementation")?;
             ensure!(
-                openssl::sha::sha256(&body) == digest,
+                unjw_crypto::sha256(&body)? == digest,
                 "virtual class implementation digest mismatch"
             );
             let implementation =

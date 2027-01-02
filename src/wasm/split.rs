@@ -2,7 +2,7 @@
 mod emit;
 use crate::java::binary_archive::BinaryArchive;
 use anyhow::{Context, Result, ensure};
-use openssl::sha::sha256;
+use unjw_crypto::sha256;
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
@@ -35,8 +35,8 @@ pub struct Manifest {
     pub modules: Vec<Part>,
 }
 
-pub fn digest(bytes: &[u8]) -> String {
-    hex_digest(&sha256(bytes))
+pub fn digest(bytes: &[u8]) -> Result<String> {
+    Ok(hex_digest(&sha256(bytes)?))
 }
 
 fn hex_digest(hash: &[u8; 32]) -> String {
@@ -160,7 +160,7 @@ impl Plan {
                 ] {
                     plan.paths.insert(key, owner);
                 }
-                let hash = sha256(&bytes);
+                let hash = sha256(&bytes)?;
                 plan.resources.insert(hash, owner);
                 part.sources.push(Source {
                     path,
@@ -231,11 +231,13 @@ impl Plan {
     }
 }
 
-pub(crate) fn resource_owner(name: &str, bytes: &[u8]) -> usize {
+pub(crate) fn resource_owner(name: &str, bytes: &[u8]) -> Result<usize> {
     ACTIVE.with_borrow(|slot| {
-        let Some(plan) = slot else { return 0 };
-        plan.path_owner(name)
-            .unwrap_or_else(|| plan.digest_owner(&sha256(bytes)))
+        let Some(plan) = slot else { return Ok(0) };
+        if let Some(owner) = plan.path_owner(name) {
+            return Ok(owner);
+        }
+        Ok(plan.digest_owner(&sha256(bytes)?))
     })
 }
 
@@ -247,17 +249,17 @@ pub(crate) fn archive_owner(name: &str, mut reader: impl Read) -> Result<usize> 
         if let Some(owner) = plan.path_owner(name) {
             return Ok(owner);
         }
-        let mut digest = openssl::sha::Sha256::new();
+        let mut digest = unjw_crypto::Sha256::new()?;
         let mut block = vec![0; 64 * 1024];
         loop {
             match reader.read(&mut block) {
                 Ok(0) => break,
-                Ok(n) => digest.update(&block[..n]),
+                Ok(n) => digest.update(&block[..n])?,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(e) => return Err(e.into()),
             }
         }
-        Ok(plan.digest_owner(&digest.finish()))
+        Ok(plan.digest_owner(&digest.finish()?))
     })
 }
 

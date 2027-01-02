@@ -73,7 +73,7 @@ impl Libraries {
                 })?,
             };
             ensure!(
-                split::digest(&content) == part.sha256,
+                split::digest(&content)? == part.sha256,
                 "split module {} SHA-256 mismatch: {}",
                 part.name,
                 file.display()

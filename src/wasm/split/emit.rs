@@ -407,7 +407,7 @@ pub(super) fn partition(bytes: &[u8], mut plan: Plan) -> Result<Output> {
             lib.section(&packs[id + 1]);
         }
         let lib = finish(lib).with_context(|| format!("split module {}", part.name))?;
-        part.sha256 = digest(&lib);
+        part.sha256 = digest(&lib)?;
         libraries.push(lib);
     }
     let mut code = e::CodeSection::new();

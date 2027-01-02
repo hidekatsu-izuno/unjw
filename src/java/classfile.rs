@@ -2195,7 +2195,7 @@ pub(crate) fn declaration_stub(bytes: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn bound_declaration_stub(bytes: &[u8]) -> Result<Vec<u8>> {
-    match declaration_stub_impl(bytes, &openssl::sha::sha256(bytes)) {
+    match declaration_stub_impl(bytes, &unjw_crypto::sha256(bytes)?) {
         // Resource indexing also visits unused dependencies. If no declaration
         // can be decoded, expose only an invalid header, never the method bodies.
         Err(error) if error.is::<ClassFormatFailure>() => Ok(bytes[..bytes.len().min(8)].to_vec()),

@@ -2,7 +2,7 @@
 
 use crate::java::append_write_utf as utf;
 use anyhow::Result;
-use openssl::sha::sha1;
+use unjw_crypto::sha1;
 
 use crate::java::classfile::{
     ABSTRACT, ClassFile, FINAL, INTERFACE, NATIVE, PRIVATE, PROTECTED, PUBLIC, STATIC,
@@ -35,7 +35,7 @@ pub(super) fn compute(name: &str, flags: u16, file: Option<&ClassFile>) -> Resul
     if let Some(file) = file {
         class_bytes(file, &mut bytes)?;
     }
-    let digest = sha1(&bytes);
+    let digest = sha1(&[&bytes])?;
     Ok(i64::from_le_bytes(digest[..8].try_into().unwrap()))
 }
 

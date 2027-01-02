@@ -18,21 +18,21 @@ impl Pending {
 }
 
 impl Builder {
-    pub(crate) fn index(&mut self, bytes: Vec<u8>, rows: usize) -> i64 {
+    pub(crate) fn index(&mut self, bytes: Vec<u8>, rows: usize) -> Result<i64> {
         // The generated code needs a stable key before the linker knows which
         // helper functions survive. Keep this domain separate from Payload.
-        let mut digest = openssl::sha::Sha256::new();
-        digest.update(b"unjw-resource-index-v1");
-        digest.update(&bytes);
+        let mut digest = unjw_crypto::Sha256::new()?;
+        digest.update(b"unjw-resource-index-v1")?;
+        digest.update(&bytes)?;
         let pending = Pending {
-            hash: digest.finish(),
+            hash: digest.finish()?,
             bytes,
             rows,
             referenced: false,
         };
         let key = pending.key();
         self.indexes.push(pending);
-        key
+        Ok(key)
     }
 
     pub(crate) fn reference_index(&mut self, key: i64) {
@@ -75,7 +75,7 @@ impl Builder {
         if bytes.len() < 64 {
             return self.block(RAW, bytes, bytes);
         }
-        let hash = sha256(bytes);
+        let hash = sha256(bytes)?;
         for kind in [RAW, INDEX_DELTA] {
             if let Some(&id) = self.ids.get(&(kind, hash)) {
                 return Ok(id);
@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn only_referenced_indexes_are_stored_and_restore_across_blocks() -> Result<()> {
         let mut builder = Builder::default();
-        let unused = builder.index(b"names".to_vec(), 0);
+        let unused = builder.index(b"names".to_vec(), 0)?;
         let rows = 9000;
         let mut bytes = Vec::new();
         for row in 0..rows as u32 {
@@ -168,7 +168,7 @@ mod tests {
         for value in 0..70000u32 {
             bytes.extend(value.wrapping_mul(93017).to_le_bytes());
         }
-        let key = builder.index(bytes.clone(), rows);
+        let key = builder.index(bytes.clone(), rows)?;
         builder.reference_index(key);
         let mut store = Store::default();
         store.register(&builder.finish()?.unwrap())?;
@@ -195,7 +195,7 @@ mod tests {
         assert!(restore(&plan, bytes.len()).is_err());
         assert!(restore(&[], 4).is_err());
         let mut builder = Builder::default();
-        let key = builder.index(bytes.to_vec(), 256);
+        let key = builder.index(bytes.to_vec(), 256)?;
         builder.reference_index(key);
         let mut store = Store::default();
         store.register(&builder.finish()?.unwrap())?;

@@ -317,7 +317,7 @@ impl Builder {
     // Only immutable dependency inputs share this cache. The root archive
     // and directory views have already been virtualized by their readers.
     pub(crate) fn dependency_jar(&mut self, bytes: &[u8], bundles: &BundleFilter) -> Result<i64> {
-        let digest = openssl::sha::sha256(bytes);
+        let digest = unjw_crypto::sha256(bytes)?;
         if let Some(&key) = self.jar_keys.get(&digest) {
             return Ok(key);
         }
@@ -329,7 +329,7 @@ impl Builder {
             None => self.virtual_jar(bytes)?,
         };
         crate::wasm::split::mark(
-            crate::wasm::split::resource_owner("", bytes),
+            crate::wasm::split::resource_owner("", bytes)?,
             &self.hashes[start..],
         );
         self.jar_keys.insert(digest, key);

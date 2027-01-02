@@ -17,7 +17,7 @@ mod common_mac;
 #[cfg(target_os = "macos")]
 use common_mac::Mac;
 mod digest;
-pub use digest::{Digest, hash, hmac, sha1};
+pub use digest::{Digest, Sha256, hash, hmac, sha1, sha256};
 pub use constant_time_eq::constant_time_eq as equal_bytes;
 pub mod base64 {
     use ::base64::{Engine, engine::general_purpose::STANDARD};
