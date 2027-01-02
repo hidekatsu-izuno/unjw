@@ -40,6 +40,7 @@ jobs:
         if: runner.os != 'Linux'
         run: |
           javac -d . tests/fixtures/NativePbes2Probe.java
+          keytool -genkeypair -alias probe -dname CN=fixture -keyalg EC -groupname secp256r1 -storetype PKCS12 -keystore java.p12 -storepass test-only
           java NativePbes2Probe write
           cargo test --locked -p unjw-crypto --test native_pbes2 -- --ignored
           java NativePbes2Probe read

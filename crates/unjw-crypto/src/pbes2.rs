@@ -8,7 +8,7 @@ const PBKDF2: &[u8] = b"\x2a\x86\x48\x86\xf7\x0d\x01\x05\x0c";
 const HMAC: &[u8] = b"\x2a\x86\x48\x86\xf7\x0d\x02";
 const AES: &[u8] = b"\x60\x86\x48\x01\x65\x03\x04\x01";
 
-fn number(data: &mut &[u8]) -> Option<u32> {
+pub(crate) fn number(data: &mut &[u8]) -> Option<u32> {
     let bytes = field(data, 2)?;
     if *bytes.first()? >= 128 || (bytes.len() > 1 && bytes[0] == 0 && bytes[1] < 128) {
         return None;
