@@ -549,7 +549,7 @@ impl Session {
         let now = unjw_host_wasmtime::current_time_millis();
         if chain
             .iter()
-            .any(|der| !rules.certificates.permits_native_server(der, now, platform))
+            .any(|der| !rules.certificates.permits_native(der, now, super::certificates::Usage::Server, platform))
         {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }

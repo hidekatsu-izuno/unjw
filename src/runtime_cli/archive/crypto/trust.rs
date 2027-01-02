@@ -30,8 +30,12 @@ use std::{
 use unjw::wasm::archive_runtime::{self as abi, Import, crypto as jca};
 use openssl::{
     pkey::{PKey, Private},
+    x509::{CrlStatus, X509, X509Crl},
+};
+#[cfg(not(any(windows, target_os = "macos")))]
+use openssl::{
     stack::Stack,
-    x509::{CrlStatus, X509, X509Crl, X509PurposeId, X509StoreContext},
+    x509::{X509PurposeId, X509StoreContext},
 };
 use wasmtime::{
     ArrayRef, ArrayRefPre, Caller, ExternRef, Linker, Result, Rooted, StructRef, Val,
@@ -147,6 +151,33 @@ impl Trust {
             .collect())
     }
 
+    #[cfg(any(windows, target_os = "macos"))]
+    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<X509>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
+        let encode = |certs: &[X509]| {
+            certs.iter().map(|cert| cert.to_der()).collect::<std::result::Result<Vec<_>, _>>()
+        };
+        let anchors = self.anchors().map(encode).transpose()?;
+        let Some(verified) = tls::platform::trusted_peer(&encode(&chain)?, anchors.as_deref(), client) else {
+            return Ok(false);
+        };
+        let usage = if client { tls::certificates::Usage::Client } else { tls::certificates::Usage::Server };
+        let now = jiff::Timestamp::now().as_millisecond();
+        if let Some(rules) = rules
+            && verified.iter().take(verified.len().saturating_sub(1)).any(|der| {
+                !rules.certificates.permits_native(der, now, usage, anchors.is_none())
+            })
+        {
+            return Ok(false);
+        }
+        if let Some(path) = path {
+            let output = verified.iter().map(|der| X509::from_der(der))
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            path.extend(output);
+        }
+        Ok(true)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<X509>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
         let mut certificates = chain.into_iter();
         let Some(leaf) = certificates.next() else {
@@ -165,13 +196,6 @@ impl Trust {
         store.set_purpose(purpose)?;
         let mut context = X509StoreContext::new()?;
         Ok(context.init(&store.build(), &leaf, &others, |verify| {
-            #[cfg(any(windows, target_os = "macos"))]
-            let valid = if matches!(self, Self::Platform) && tls::native_trust() {
-                tls::platform::check(verify, client)
-            } else {
-                verify.verify_cert()?
-            };
-            #[cfg(not(any(windows, target_os = "macos")))]
             let valid = verify.verify_cert()?;
             if valid && let Some(rules) = rules {
                 let Some(chain) = verify.chain() else { return Ok(false) };

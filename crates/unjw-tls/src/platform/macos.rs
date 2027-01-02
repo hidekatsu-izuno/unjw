@@ -90,7 +90,12 @@ pub(super) fn evaluate_at(
     client: bool,
     timestamp: Option<i64>,
 ) -> Option<Vec<Vec<u8>>> {
-    evaluate_with(input, client, timestamp, None)
+    evaluate_with(
+        input,
+        timestamp.is_none().then_some(client),
+        timestamp,
+        None,
+    )
 }
 
 pub(super) fn build_path(
@@ -101,12 +106,23 @@ pub(super) fn build_path(
     if roots.is_empty() {
         return None;
     }
-    evaluate_with(input, false, when, Some(roots))
+    evaluate_with(input, None, when, Some(roots))
+}
+
+pub(super) fn evaluate_peer(
+    input: &[Vec<u8>],
+    roots: &[Vec<u8>],
+    client: bool,
+) -> Option<Vec<Vec<u8>>> {
+    if roots.is_empty() {
+        return None;
+    }
+    evaluate_with(input, Some(client), None, Some(roots))
 }
 
 fn evaluate_with(
     input: &[Vec<u8>],
-    client: bool,
+    tls_client: Option<bool>,
     timestamp: Option<i64>,
     roots: Option<&[Vec<u8>]>,
 ) -> Option<Vec<Vec<u8>>> {
@@ -147,10 +163,9 @@ fn evaluate_with(
             None
         };
         // Endpoint identification remains subject to JSSE's SSLParameters.
-        let policy = Owned::new(if timestamp.is_some() || anchors.is_some() {
-            SecPolicyCreateBasicX509()
-        } else {
-            SecPolicyCreateSSL(u8::from(!client), ptr::null())
+        let policy = Owned::new(match tls_client {
+            Some(client) => SecPolicyCreateSSL(u8::from(!client), ptr::null()),
+            None => SecPolicyCreateBasicX509(),
         })?;
         let mut trust = ptr::null();
         if SecTrustCreateWithCertificates(array.0, policy.0, &mut trust) != 0 {

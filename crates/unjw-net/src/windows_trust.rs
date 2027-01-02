@@ -123,7 +123,7 @@ fn memory_store(rest: &[Vec<u8>]) -> Option<Store> {
 }
 
 pub(crate) fn verify_client(input: &[Vec<u8>], roots: &[Vec<u8>]) -> Option<Vec<Vec<u8>>> {
-    let mut chain = exclusive_path(input, roots, None, false)?;
+    let mut chain = exclusive_path(input, roots, None, Some(true), false)?;
     if chain.len() > 1 {
         chain.pop();
     }
@@ -133,14 +133,19 @@ pub(crate) fn verify_client(input: &[Vec<u8>], roots: &[Vec<u8>]) -> Option<Vec<
 
 /// Build an offline path with no TLS or timestamp EKU restriction.
 pub fn build_path(input: &[Vec<u8>], roots: &[Vec<u8>], when: Option<i64>) -> Option<Vec<Vec<u8>>> {
-    exclusive_path(input, roots, when, true)
+    exclusive_path(input, roots, when, None, true)
+}
+
+pub fn evaluate_peer(input: &[Vec<u8>], roots: &[Vec<u8>], client: bool) -> Option<Vec<Vec<u8>>> {
+    exclusive_path(input, roots, None, Some(client), true)
 }
 
 fn exclusive_path(
     input: &[Vec<u8>],
     roots: &[Vec<u8>],
     when: Option<i64>,
-    generic: bool,
+    tls_client: Option<bool>,
+    allow_intermediate: bool,
 ) -> Option<Vec<Vec<u8>>> {
     if roots.is_empty() {
         return None;
@@ -150,7 +155,7 @@ fn exclusive_path(
     let options = CERT_CHAIN_ENGINE_CONFIG {
         cbSize: size_of::<CERT_CHAIN_ENGINE_CONFIG>() as u32,
         hExclusiveRoot: anchors.0,
-        dwExclusiveFlags: if generic {
+        dwExclusiveFlags: if allow_intermediate {
             CERT_CHAIN_EXCLUSIVE_ENABLE_CA_FLAG
         } else {
             0
@@ -162,7 +167,13 @@ fn exclusive_path(
         return None;
     }
     let engine = Engine(handle);
-    let chain = evaluate_with(input, !generic, when, Some(&engine), generic)?;
+    let chain = evaluate_with(
+        input,
+        tls_client.unwrap_or(false),
+        when,
+        Some(&engine),
+        tls_client.is_none(),
+    )?;
     if chain.first()? != input.first()? || !roots.contains(chain.last()?) {
         return None;
     }

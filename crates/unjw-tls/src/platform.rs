@@ -109,14 +109,40 @@ fn verify_path(
     }
 }
 
+/// A stand-alone X509TrustManager has no SSL context. Validate the chain
+/// directly for its intended role, leaving hostname checks to JSSE.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn trusted_peer(
+    input: &[Vec<u8>],
+    anchors: Option<&[Vec<u8>]>,
+    client: bool,
+) -> Option<Vec<Vec<u8>>> {
+    let path = match anchors {
+        None => os::evaluate(input, client)?,
+        Some(roots) => {
+            let path = os::evaluate_peer(input, roots, client)?;
+            if !roots.contains(path.last()?) {
+                return None;
+            }
+            path
+        }
+    };
+    (path.first()? == input.first()?).then_some(path)
+}
+
 /// PKIX path discovery for an explicit Java CertStore. Disallow network
 /// fetching and any OS-cached intermediates absent from the Java inputs.
 #[cfg(any(windows, target_os = "macos"))]
 pub fn build_path(
-    input: &[Vec<u8>], anchors: &[Vec<u8>], depth: i32, when: Option<i64>,
+    input: &[Vec<u8>],
+    anchors: &[Vec<u8>],
+    depth: i32,
+    when: Option<i64>,
 ) -> Option<Vec<i32>> {
     let (target, candidates) = input.split_first()?;
-    if anchors.is_empty() { return None; }
+    if anchors.is_empty() {
+        return None;
+    }
     let chain = os::build_path(input, anchors, when)?;
     let (root, path) = chain.split_last()?;
     if chain.first()? != target || (depth >= 0 && path.len().saturating_sub(1) > depth as usize) {
@@ -125,11 +151,11 @@ pub fn build_path(
     let position = |list: &[Vec<u8>], cert: &[u8]| {
         i32::try_from(list.iter().position(|item| item == cert)?).ok()
     };
-    let mut indices = vec![position(anchors,root)?];
+    let mut indices = vec![position(anchors, root)?];
     if !path.is_empty() {
         indices.push(-1);
         for cert in &path[1..] {
-            indices.push(position(candidates,cert)?);
+            indices.push(position(candidates, cert)?);
         }
     }
     Some(indices)
@@ -171,9 +197,14 @@ mod tests {
     fn explicit_path_uses_only_supplied_anchors() {
         let target = leaf().to_der().unwrap();
         let input = [target.clone()];
-        assert_eq!(build_path(&input,&[],0,None),None);
-        assert_eq!(build_path(&input,&[leaf().to_der().unwrap()],0,None),None);
-        assert_eq!(build_path(&input,&[target],0,None),Some(vec![0]));
+        assert!(trusted_peer(&input, Some(&[]), false).is_none());
+        assert!(trusted_peer(&input, Some(&[leaf().to_der().unwrap()]), true).is_none());
+        assert_eq!(build_path(&input, &[], 0, None), None);
+        assert_eq!(
+            build_path(&input, &[leaf().to_der().unwrap()], 0, None),
+            None
+        );
+        assert_eq!(build_path(&input, &[target], 0, None), Some(vec![0]));
     }
 
     #[cfg(any(windows, target_os = "macos"))]
@@ -189,10 +220,20 @@ mod tests {
             ("SHA256 usage TLSClient", true),
         ] {
             let checks = certificates::Checks::parse(&rule.encode_utf16().collect::<Vec<_>>());
-            assert_eq!(checks.permits_native_server(&der, 0, true), expected, "{rule}");
-            assert_eq!(checks.permits_native_server(&der, 0, false),
-                checks.permits(&cert, 0, certificates::Usage::Server, false), "{rule}");
-            assert_eq!(checks.permits(&cert, 0, certificates::Usage::Server, true), expected, "{rule}");
+            for usage in [certificates::Usage::Client, certificates::Usage::Server] {
+                for platform in [true, false] {
+                    assert_eq!(
+                        checks.permits_native(&der, 0, usage, platform),
+                        checks.permits(&cert, 0, usage, platform),
+                        "{rule}"
+                    );
+                }
+            }
+            assert_eq!(
+                checks.permits(&cert, 0, certificates::Usage::Server, true),
+                expected,
+                "{rule}"
+            );
         }
     }
 

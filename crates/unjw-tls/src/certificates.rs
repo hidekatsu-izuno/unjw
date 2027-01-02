@@ -357,7 +357,7 @@ impl Checks {
     }
 
     #[cfg(any(windows, target_os = "macos"))]
-    pub(crate) fn permits_native_server(&self, der: &[u8], millis: i64, platform: bool) -> bool {
+    pub fn permits_native(&self, der: &[u8], millis: i64, usage: Usage, platform: bool) -> bool {
         use unjw_crypto::certificate::{Certificate, PublicKey, Signature};
         if self.invalid {
             return false;
@@ -393,11 +393,11 @@ impl Checks {
             Some(Signature::Ecdsa(name)) => ("ECDSA", Some(name), None),
             Some(Signature::Pss(hash, mask, _)) => {
                 return self.permits_metadata(kind, bits, "RSASSAPSS", None,
-                    Some((&canonical(hash), &canonical(mask))), millis, Usage::Server, true);
+                    Some((&canonical(hash), &canonical(mask))), millis, usage, platform);
             }
             None => return false,
         };
-        self.permits_metadata(kind, bits, family, digest, pss, millis, Usage::Server, platform)
+        self.permits_metadata(kind, bits, family, digest, pss, millis, usage, platform)
     }
 
     fn permits_metadata(
