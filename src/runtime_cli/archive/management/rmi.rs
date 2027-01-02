@@ -61,7 +61,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             unjw::java::append_write_utf(&mut bytes, &string(&mut caller, &signature)?)
                 .map_err(|e| wasmtime::format_err!("{e}"))?;
             Ok(i64::from_le_bytes(
-                openssl::sha::sha1(&bytes)[..8].try_into().unwrap(),
+                unjw_crypto::sha1(&[&bytes])?[..8].try_into().unwrap(),
             ))
         },
     )?;

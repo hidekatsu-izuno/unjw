@@ -5,7 +5,7 @@ use super::super::{
     structured::{read_map, write_map},
 };
 use super::*;
-use openssl::base64;
+use unjw_crypto::base64;
 use std::collections::BTreeMap;
 use std::sync::{
     Arc, Mutex,

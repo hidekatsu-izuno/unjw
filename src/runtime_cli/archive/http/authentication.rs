@@ -366,7 +366,7 @@ impl Password {
         } else {
             text.map(|ch| u8::try_from(ch).unwrap_or(b'?')).collect()
         };
-        let encoded = openssl::base64::encode_block(&bytes);
+        let encoded = unjw_crypto::base64::encode_block(&bytes);
         let mut header = HeaderValue::from_str(&format!("Basic {encoded}"))
             .map_err(|_| Error::HttpProtocolError)?;
         header.set_sensitive(true);

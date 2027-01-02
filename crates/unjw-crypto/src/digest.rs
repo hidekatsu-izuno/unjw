@@ -73,3 +73,36 @@ impl Digest {
         }
     }
 }
+
+/// A provider failure must never be represented by an all-zero digest.
+pub fn hash(name: &str, parts: &[&[u8]]) -> std::io::Result<Vec<u8>> {
+    compute(name, None, parts)
+}
+pub fn hmac(name: &str, key: &[u8], parts: &[&[u8]]) -> std::io::Result<Vec<u8>> {
+    compute(name, Some(key), parts)
+}
+fn compute(name: &str, key: Option<&[u8]>, parts: &[&[u8]]) -> std::io::Result<Vec<u8>> {
+    let failure = || std::io::Error::other(format!("native digest provider failed for {name}"));
+    let family = if key.is_some() { jca::HMAC } else { jca::HASH };
+    let (length, mut digest) = Digest::open(family, name, |_| None).ok_or_else(failure)?;
+    if let Some(bytes) = key
+        && digest.init(bytes) != jca::OK
+    {
+        return Err(failure());
+    }
+    for part in parts {
+        if digest.update(part) != jca::OK {
+            return Err(failure());
+        }
+    }
+    match digest.finish() {
+        (jca::OK, Some(out)) if out.len() == length as usize => Ok(out),
+        _ => Err(failure()),
+    }
+}
+pub fn sha1(parts: &[&[u8]]) -> std::io::Result<[u8; 20]> {
+    let data = zeroize::Zeroizing::new(hash("SHA-1", parts)?);
+    data.as_slice()
+        .try_into()
+        .map_err(|_| std::io::Error::other("invalid SHA-1 output length"))
+}

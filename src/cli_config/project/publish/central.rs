@@ -1,6 +1,5 @@
 //! Central Portal release bundles and explicit deployment operations.
 use super::*;
-use openssl::hash::{MessageDigest, hash};
 use std::{
     io::{Cursor, Write as _},
     process::Command,
@@ -45,15 +44,10 @@ impl Pom {
 }
 
 pub(super) fn checksums(data: &[u8]) -> Result<Vec<(&'static str, String)>> {
-    [
-        ("md5", MessageDigest::md5()),
-        ("sha1", MessageDigest::sha1()),
-        ("sha256", MessageDigest::sha256()),
-        ("sha512", MessageDigest::sha512()),
-    ]
+    ["md5", "sha1", "sha256", "sha512"]
     .into_iter()
-    .map(|(name, algorithm)| {
-        let digest = hash(algorithm, data)?;
+    .map(|name| {
+        let digest = unjw_crypto::hash(name, &[data])?;
         Ok((name, digest.iter().map(|b| format!("{b:02x}")).collect()))
     })
     .collect()
@@ -108,7 +102,7 @@ impl Publication {
             return Ok(());
         }
         let mut random = [0u8; 16];
-        openssl::rand::rand_bytes(&mut random)?;
+        unjw_crypto::entropy::rand_bytes(&mut random)?;
         let boundary = format!("unjw{:032x}", u128::from_be_bytes(random));
         let mut body=format!("--{boundary}\r\nContent-Disposition: form-data; name=\"bundle\"; filename=\"central-bundle.zip\"\r\nContent-Type: application/octet-stream\r\n\r\n").into_bytes();
         body.extend_from_slice(&bytes);

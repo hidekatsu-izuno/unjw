@@ -1,5 +1,4 @@
 use crate::runtime_cli::entropy::rand_bytes;
-use openssl::hash::{MessageDigest, hash};
 use unjw::wasm::archive_runtime::{self as abi, Import, uuid as op};
 use wasmtime::{Caller, Linker, Result};
 
@@ -17,7 +16,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let source = GuestBytes::new(&caller, &input, 0, input.len(&caller)? as i32)?;
                 let mut bytes = vec![0; source.len()];
                 source.copy_to(&mut caller, 0, &mut bytes)?;
-                let digest = hash(MessageDigest::md5(), &bytes)
+                let digest = unjw_crypto::hash("MD5", &[&bytes])
                     .map_err(|error| wasmtime::format_err!("MD5 for UUID: {error}"))?;
                 value.copy_from_slice(&digest);
                 3

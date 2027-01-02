@@ -17,7 +17,7 @@ use hyper::{
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
-use openssl::base64;
+use unjw_crypto::base64;
 use unjw::wasm::archive_runtime as abi;
 use std::{
     convert::Infallible,

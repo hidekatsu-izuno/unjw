@@ -1,7 +1,7 @@
 //! HTTP/1.1 upgrade syntax shared by servlet handlers and WebSocket endpoints.
 //! Endpoint routing, Origin policy and ownership of OnUpgrade stay with callers.
 use hyper::header::{HeaderMap, HeaderName};
-use openssl::{base64, sha};
+use unjw_crypto::base64;
 
 pub fn tokens(headers: &HeaderMap, name: HeaderName) -> impl Iterator<Item = &str> {
     headers
@@ -25,12 +25,10 @@ pub fn protocol(value: &str) -> bool {
     )
 }
 
-pub fn accept(key: &str) -> String {
+pub fn accept(key: &str) -> std::io::Result<String> {
     const GUID: &[u8] = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-    let mut digest = sha::Sha1::new();
-    digest.update(key.as_bytes());
-    digest.update(GUID);
-    base64::encode_block(&digest.finish())
+    let digest = unjw_crypto::sha1(&[key.as_bytes(), GUID])?;
+    Ok(base64::encode_block(&digest))
 }
 
 pub fn websocket<B>(
@@ -72,7 +70,7 @@ pub fn websocket<B>(
         .status(StatusCode::SWITCHING_PROTOCOLS)
         .header(header::CONNECTION, "Upgrade")
         .header(header::UPGRADE, "websocket")
-        .header("Sec-WebSocket-Accept", accept(key));
+        .header("Sec-WebSocket-Accept", accept(key).ok()?);
     if let Some(selected) = choose(&offered) {
         if !seen.contains(selected.as_str()) {
             return None;

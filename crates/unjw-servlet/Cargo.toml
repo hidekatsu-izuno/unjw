@@ -6,6 +6,7 @@ license = "GPL-2.0-only WITH Classpath-exception-2.0"
 publish = false
 
 [dependencies]
+unjw-crypto = { path = "../unjw-crypto" }
 anyhow = "1"
 hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 openssl = "0.10"

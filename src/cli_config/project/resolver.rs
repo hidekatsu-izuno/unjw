@@ -63,11 +63,11 @@ struct Resolver {
     metadata: HashMap<String, Vec<fastxml::XmlRoNode>>,
 }
 
-pub(super) fn digest(data: &[u8]) -> String {
-    openssl::sha::sha256(data)
+pub(super) fn digest(data: &[u8]) -> Result<String> {
+    Ok(unjw_crypto::hash("SHA256", &[data])?
         .iter()
         .map(|v| format!("{v:02x}"))
-        .collect()
+        .collect())
 }
 
 impl Dependency {
@@ -136,7 +136,7 @@ impl Resolver {
                         continue;
                     };
                     if let Some(p) = prior {
-                        ensure!(digest(&bytes) == p.sha256, "checksum mismatch for {path}");
+                        ensure!(digest(&bytes)? == p.sha256, "checksum mismatch for {path}");
                     }
                     cache::publish(&file, bytes)?
                 }
@@ -144,7 +144,7 @@ impl Resolver {
             };
             let record = Record {
                 source: source.clone(),
-                sha256: digest(&bytes),
+                sha256: digest(&bytes)?,
             };
             if let Some(p) = prior {
                 ensure!(record.sha256 == p.sha256, "checksum mismatch for {path}");

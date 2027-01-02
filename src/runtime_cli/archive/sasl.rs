@@ -3,15 +3,11 @@ use super::http::{GuestArray, char_array, string, units};
 use crate::runtime_cli::http_io::bytes_array;
 use unjw::wasm::archive_runtime::{self as abi, Import};
 use crate::runtime_cli::entropy::rand_bytes;
-use openssl::{hash::MessageDigest, memcmp, pkey::PKey, sign::Signer};
 use wasmtime::{Caller, Linker, Result};
 use zeroize::Zeroizing;
 
 fn response(user: &str, password: &[u8], challenge: &[u8]) -> Option<Vec<u8>> {
-    let key = PKey::hmac(password).ok()?;
-    let mut signer = Signer::new(MessageDigest::md5(), &key).ok()?;
-    signer.update(challenge).ok()?;
-    let mac = Zeroizing::new(signer.sign_to_vec().ok()?);
+    let mac = Zeroizing::new(unjw_crypto::hmac("HmacMD5", password, &[challenge]).ok()?);
     let mut reply = user.as_bytes().to_vec();
     reply.push(b' ');
     for &byte in mac.iter() {
@@ -107,7 +103,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                             let actual = read(&mut caller, &reply)?;
                             if password.is_empty()
                                 || actual.len() != expected.len()
-                                || !memcmp::eq(&actual, &expected)
+                                || !unjw_crypto::equal_bytes(&actual, &expected)
                             {
                                 return Ok(None);
                             }

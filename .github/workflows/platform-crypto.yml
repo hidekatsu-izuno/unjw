@@ -32,6 +32,8 @@ jobs:
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test message_digest -- --nocapture
       - name: Native HMAC and entropy
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --lib --test native_hmac
+      - name: WebSocket protocol and upgrade checks
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-http --lib
       - name: Native PBKDF2
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test native_pbkdf2
       - name: Native AES modes

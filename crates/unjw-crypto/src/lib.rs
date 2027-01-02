@@ -13,7 +13,19 @@ mod common_mac;
 #[cfg(target_os = "macos")]
 use common_mac::Mac;
 mod digest;
-pub use digest::Digest;
+pub use digest::{Digest, hash, hmac, sha1};
+pub use constant_time_eq::constant_time_eq as equal_bytes;
+pub mod base64 {
+    use ::base64::{Engine, engine::general_purpose::STANDARD};
+
+    pub fn encode_block(input: &[u8]) -> String {
+        STANDARD.encode(input)
+    }
+
+    pub fn decode_block(input: &str) -> Result<Vec<u8>, ::base64::DecodeError> {
+        STANDARD.decode(input)
+    }
+}
 #[cfg(windows)]
 mod cng;
 #[cfg(windows)]

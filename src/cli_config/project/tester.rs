@@ -634,9 +634,9 @@ fn test_wasm_key(
         .chain(extra_test_runtime.iter().map(PathBuf::as_path))
     {
         append_bytes(&mut data, path.as_os_str().as_encoded_bytes());
-        append_bytes(&mut data, resolver::digest(&fs::read(path)?).as_bytes());
+        append_bytes(&mut data, resolver::digest(&fs::read(path)?)?.as_bytes());
     }
-    Ok(resolver::digest(&data))
+    resolver::digest(&data)
 }
 
 fn reuse_test_wasm(stamp: &Path, wasm: &Path, key: &str) -> bool {
@@ -649,11 +649,11 @@ fn reuse_test_wasm(stamp: &Path, wasm: &Path, key: &str) -> bool {
     if inputs != key {
         return false;
     }
-    fs::read(wasm).is_ok_and(|bytes| resolver::digest(&bytes) == expected_wasm.trim_end())
+    fs::read(wasm).is_ok_and(|bytes| resolver::digest(&bytes).is_ok_and(|d| d == expected_wasm.trim_end()))
 }
 
 fn save_test_wasm_stamp(stamp: &Path, wasm: &Path, key: &str) -> Result<()> {
-    let wasm_digest = resolver::digest(&fs::read(wasm)?);
+    let wasm_digest = resolver::digest(&fs::read(wasm)?)?;
     let dir = stamp.parent().unwrap_or_else(|| Path::new("."));
     let mut temp = tempfile::NamedTempFile::new_in(dir)?;
     writeln!(temp, "{key}\n{wasm_digest}")?;

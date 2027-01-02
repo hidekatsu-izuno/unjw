@@ -241,7 +241,7 @@ fn send(mut request: Request<Vec<u8>>, central: bool) -> Result<Option<Vec<u8>>>
         };
         Some(format!(
             "{scheme} {}",
-            openssl::base64::encode_block(format!("{user}:{password}").as_bytes())
+            unjw_crypto::base64::encode_block(format!("{user}:{password}").as_bytes())
         ))
     } else {
         std::env::var("UNJW_PUBLISH_TOKEN")

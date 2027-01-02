@@ -15,7 +15,7 @@ fn append(data: &mut Vec<u8>, value: &[u8]) {
 
 fn hash_file(data: &mut Vec<u8>, path: &Path, name: &Path) -> Result<()> {
     append(data, name.as_os_str().as_encoded_bytes());
-    append(data, digest(&fs::read(path)?).as_bytes());
+    append(data, digest(&fs::read(path)?)?.as_bytes());
     Ok(())
 }
 
@@ -42,7 +42,7 @@ fn output(classes: &Path) -> Result<String> {
     );
     let mut data = Vec::new();
     tree(classes, classes, &mut data)?;
-    Ok(digest(&data))
+    digest(&data)
 }
 
 pub(super) fn key(
@@ -84,7 +84,7 @@ pub(super) fn key(
     for path in files.iter().chain(deps) {
         hash_file(&mut data, path, path)?;
     }
-    Ok(Some(digest(&data)))
+    Ok(Some(digest(&data)?))
 }
 
 pub(super) fn reuse(cache: &Path, key: &str) -> bool {

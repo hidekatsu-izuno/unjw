@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 hyper = "1"
-openssl = "0.10"
+unjw-crypto = { path = "../unjw-crypto" }
 
 [dev-dependencies]
 http-body-util = "0.1"

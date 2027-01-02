@@ -3,7 +3,6 @@
 use std::{collections::HashMap, num::NonZeroU32, path::Path};
 
 use anyhow::{Context, Result, ensure};
-use openssl::{hash::MessageDigest, memcmp, pkcs5};
 use serde_json::Value;
 use wasmtime::component::Linker;
 use zeroize::Zeroizing;
@@ -252,15 +251,10 @@ fn verified_identity<'a>(
         return &[];
     };
     let mut derived = Zeroizing::new([0; 32]);
-    let verified = pkcs5::pbkdf2_hmac(
-        password,
-        &user.salt,
-        user.iterations.get() as usize,
-        MessageDigest::sha256(),
-        &mut *derived,
-    )
-    .is_ok()
-        && memcmp::eq(&*derived, &user.hash);
+    let verified = unjw_crypto::pbkdf2::Prf::open("SHA256")
+        .and_then(|prf| prf.derive(password, &user.salt, user.iterations.get(), &mut *derived))
+        .is_some()
+        && unjw_crypto::equal_bytes(&*derived, &user.hash);
     if verified && candidate.is_some() {
         &user.identity
     } else {

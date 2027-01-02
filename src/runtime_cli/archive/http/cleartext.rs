@@ -163,7 +163,7 @@ async fn exchange(
                 bytes.extend_from_slice(&value.to_be_bytes());
             }
         }
-        let encoded = openssl::base64::encode_block(&bytes)
+        let encoded = unjw_crypto::base64::encode_block(&bytes)
             .replace('+', "-")
             .replace('/', "_");
         let settings = HeaderValue::from_str(&encoded).expect("base64url SETTINGS");

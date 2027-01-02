@@ -23,7 +23,7 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use unjw::wasm::archive_runtime::{self as abi, Import, http_proxy, websocket as status};
-use openssl::base64;
+use unjw_crypto::base64;
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::TcpStream,
@@ -789,7 +789,7 @@ fn prepare_handshake(options: &mut Options) -> Result<String> {
     let mut bytes = [0; 16];
     crate::runtime_cli::entropy::rand_bytes(&mut bytes)?;
     let nonce = base64::encode_block(&bytes);
-    let expected = crate::runtime_cli::http_upgrade::accept(&nonce);
+    let expected = crate::runtime_cli::http_upgrade::accept(&nonce)?;
     options.headers.try_insert(KEY, nonce.parse()?)?;
     options
         .headers

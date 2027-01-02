@@ -62,7 +62,7 @@ fn private_path(source: &str, path: &str) -> Option<PathBuf> {
     Some(
         cache
             .join("unjw/maven")
-            .join(digest(source.as_bytes()))
+            .join(digest(source.as_bytes()).ok()?)
             .join(path),
     )
 }
