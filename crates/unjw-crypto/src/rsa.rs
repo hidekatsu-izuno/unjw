@@ -21,8 +21,8 @@ pub fn generate(bits: u32) -> Option<Pair> {
 #[derive(Clone, Copy)]
 pub struct Scheme {
     hash: &'static str,
-    len: usize,
-    salt: Option<u32>,
+    pub(crate) len: usize,
+    pub(crate) salt: Option<u32>,
 }
 impl Scheme {
     pub fn new(hash: &str, salt: Option<u32>) -> Option<Self> {
@@ -57,3 +57,6 @@ impl Scheme {
         platform::verify(*self, public, digest, signature)
     }
 }
+
+#[cfg(windows)]
+pub(crate) use platform::with_padding;

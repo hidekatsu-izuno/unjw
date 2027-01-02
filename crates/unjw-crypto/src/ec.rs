@@ -51,3 +51,6 @@ pub fn verify(public: &[u8], digest: &[u8], sig: &[u8]) -> Option<bool> {
     }
     platform::verify(public, digest, sig, n)
 }
+
+#[cfg(windows)]
+pub(crate) use platform::signature_der;

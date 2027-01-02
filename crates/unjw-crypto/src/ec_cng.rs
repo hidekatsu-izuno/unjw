@@ -152,6 +152,14 @@ pub(super) fn sign(private: &[u8], digest: &[u8], n: usize) -> Option<Vec<u8>> {
     if rc < 0 || used as usize != raw.len() {
         return None;
     }
+    signature_der(&raw)
+}
+
+pub(crate) fn signature_der(raw: &[u8]) -> Option<Vec<u8>> {
+    if !matches!(raw.len(), 64 | 96 | 132) {
+        return None;
+    }
+    let n = raw.len() / 2;
     let mut seq = Vec::new();
     for part in raw.chunks_exact(n) {
         let part = &part[part.iter().position(|&v| v != 0)?..];

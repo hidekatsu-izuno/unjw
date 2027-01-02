@@ -28,15 +28,7 @@ public func unjwSecSignature(
     _ digest: UnsafeRawPointer, _ len: Int, _ sig: UnsafeMutablePointer<UInt8>,
     _ sigLen: Int
 ) -> Int32 {
-    let algorithm: SecKeyAlgorithm
-    switch len {
-    case 20: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA1 : .rsaSignatureDigestPKCS1v15SHA1
-    case 28: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA224 : .rsaSignatureDigestPKCS1v15SHA224
-    case 32: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA256 : .rsaSignatureDigestPKCS1v15SHA256
-    case 48: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA384 : .rsaSignatureDigestPKCS1v15SHA384
-    case 64: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA512 : .rsaSignatureDigestPKCS1v15SHA512
-    default: return -1
-    }
+    guard let algorithm = rsaAlgorithm(pss, len) else { return -1 }
     let attributes = [kSecAttrKeyType: kSecAttrKeyTypeRSA,
                       kSecAttrKeyClass: sign == 1 ? kSecAttrKeyClassPrivate : kSecAttrKeyClassPublic]
     guard let object = SecKeyCreateWithData(Data(bytes: key, count: keyLen) as CFData,
@@ -101,4 +93,43 @@ public func unjwEcSignature(
     }
     return SecKeyVerifySignature(object, .ecdsaSignatureDigestX962, hash,
         Data(bytes: sig, count: cap) as CFData, nil) ? 1 : 0
+}
+
+private func rsaAlgorithm(_ pss: Int32, _ len: Int) -> SecKeyAlgorithm? {
+    let algorithm: SecKeyAlgorithm
+    switch len {
+    case 20: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA1 : .rsaSignatureDigestPKCS1v15SHA1
+    case 28: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA224 : .rsaSignatureDigestPKCS1v15SHA224
+    case 32: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA256 : .rsaSignatureDigestPKCS1v15SHA256
+    case 48: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA384 : .rsaSignatureDigestPKCS1v15SHA384
+    case 64: algorithm = pss == 1 ? .rsaSignatureDigestPSSSHA512 : .rsaSignatureDigestPKCS1v15SHA512
+    default: return nil
+    }
+    return algorithm
+}
+
+@_cdecl("unjw_identity")
+public func unjwIdentity(
+    _ cert: UnsafeRawPointer, _ length: Int, _ mode: Int32, _ digest: UnsafeRawPointer,
+    _ size: Int, _ output: UnsafeMutablePointer<UInt8>, _ cap: Int
+) -> Int32 {
+    let der = Data(bytes: cert, count: length)
+    guard let certificate = SecCertificateCreateWithData(nil, der as CFData) else { return -1 }
+    var identity: SecIdentity?
+    var actual: SecCertificate?
+    var key: SecKey?
+    guard SecIdentityCreateWithCertificate(nil, certificate, &identity) == errSecSuccess,
+          let identity = identity,
+          SecIdentityCopyCertificate(identity, &actual) == errSecSuccess,
+          let actual = actual, SecCertificateCopyData(actual) as Data == der,
+          SecIdentityCopyPrivateKey(identity, &key) == errSecSuccess,
+          let key = key else { return -1 }
+    if size == 0 { return 0 }
+    let algorithm: SecKeyAlgorithm? = mode == 2 ? .ecdsaSignatureDigestX962 : rsaAlgorithm(mode, size)
+    let hash = Data(bytes: digest, count: size) as CFData
+    guard let algorithm = algorithm, SecKeyIsAlgorithmSupported(key, .sign, algorithm),
+          let signature = SecKeyCreateSignature(key, algorithm, hash, nil) as Data?,
+          signature.count <= cap else { return -1 }
+    signature.copyBytes(to: output, count: signature.count)
+    return Int32(signature.count)
 }

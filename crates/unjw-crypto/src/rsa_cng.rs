@@ -155,7 +155,10 @@ pub(super) fn generate(bits: u32) -> Option<Pair> {
     }
     decode(blob.get(..used as usize)?)
 }
-fn with_padding<T>(scheme: Scheme, call: impl FnOnce(*const std::ffi::c_void, u32) -> T) -> T {
+pub(crate) fn with_padding<T>(
+    scheme: Scheme,
+    call: impl FnOnce(*const std::ffi::c_void, u32) -> T,
+) -> T {
     let name: Vec<u16> = scheme.hash.encode_utf16().chain([0]).collect();
     if let Some(salt) = scheme.salt {
         let padding = BCRYPT_PSS_PADDING_INFO {

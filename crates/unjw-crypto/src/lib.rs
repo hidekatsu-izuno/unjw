@@ -3,12 +3,14 @@
 pub mod aes;
 pub mod cipher;
 pub mod der;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod ec;
 pub mod entropy;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod identity;
 pub mod pbkdf2;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod rsa;
-#[cfg(any(windows, target_os = "macos"))]
-pub mod ec;
 use der::next_element;
 use unjw_host_abi::crypto as jca;
 
@@ -17,8 +19,8 @@ mod common_mac;
 #[cfg(target_os = "macos")]
 use common_mac::Mac;
 mod digest;
-pub use digest::{Digest, Sha256, hash, hmac, sha1, sha256};
 pub use constant_time_eq::constant_time_eq as equal_bytes;
+pub use digest::{Digest, Sha256, hash, hmac, sha1, sha256};
 pub mod base64 {
     use ::base64::{Engine, engine::general_purpose::STANDARD};
 
