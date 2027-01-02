@@ -6,11 +6,11 @@ import javax.net.ssl.SSLSession;
 import javax.net.ssl.SSLSocket;
 
 public class NativeTlsSocketProbe {
-    static void exchange(String protocol) throws Exception {
+    static void exchange(SSLContext context, String protocol) throws Exception {
         String host = "repo.maven.apache.org";
         try (Socket tcp = new Socket(host, 443)) {
             tcp.setSoTimeout(15000);
-            try (SSLSocket tls = (SSLSocket) SSLContext.getDefault().getSocketFactory()
+            try (SSLSocket tls = (SSLSocket) context.getSocketFactory()
                     .createSocket(tcp, host, 443, false)) {
                 tls.setSoTimeout(15000);
                 SSLParameters options = tls.getSSLParameters();
@@ -34,7 +34,21 @@ public class NativeTlsSocketProbe {
     }
 
     public static void main(String[] args) throws Exception {
-        exchange("TLSv1.2");
-        if (!"macOS".equals(args[0])) exchange("TLSv1.3");
+        exchange(SSLContext.getDefault(), "TLSv1.2");
+        SSLContext initialized = SSLContext.getInstance("TLS");
+        initialized.init(null, null, null);
+        exchange(initialized, "TLSv1.2");
+        if (!"macOS".equals(args[0])) exchange(initialized, "TLSv1.3");
+        java.security.KeyStore empty = java.security.KeyStore.getInstance("PKCS12");
+        empty.load(null, null);
+        javax.net.ssl.TrustManagerFactory trust = javax.net.ssl.TrustManagerFactory.getInstance("PKIX");
+        trust.init(empty);
+        initialized.init(null, trust.getTrustManagers(), null);
+        try {
+            exchange(initialized, "TLSv1.2");
+            throw new AssertionError("reinitialized context retained platform trust");
+        } catch (javax.net.ssl.SSLException expected) {
+            // No trust anchors. The original OS context must no longer be used.
+        }
     }
 }

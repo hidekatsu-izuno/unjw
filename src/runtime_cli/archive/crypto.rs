@@ -115,6 +115,9 @@ impl Protocol {
 
 struct Tls {
     native_managers: bool,
+    // Set only for contexts with platform trust, no client identity and
+    // no guest callbacks. Recompute on each successful SSLContext.init.
+    platform_client: bool,
     // Built-in managers can also be used by the synchronous URL transport.
     // Keep its cache separate from contexts which delegate trust to Java.
     url_context: Option<(Arc<SslContext>, bool)>,
@@ -142,7 +145,7 @@ pub(super) fn ssl_context<T>(
         tls.context.clone().map(|context| (context, tls.protocol.protocols())),
         tls.policy.snapshot(),
         tls.platform_trust,
-        tls.native_managers && matches!(tls.protocol, Protocol::Default),
+        tls.platform_client,
     ))
 }
 
@@ -171,7 +174,7 @@ pub(super) fn url_tls<T>(
         context: ClientContext::Java(Some((context, tls.protocol.protocols()))),
         policy: Some(tls.policy.snapshot()),
         platform_trust,
-        default_client: matches!(tls.protocol, Protocol::Default) && tls.native_managers,
+        default_client: tls.platform_client,
         ..ClientTls::default()
     }))
 }
@@ -185,7 +188,7 @@ fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<set
         settings.platform_trust = tls.platform_trust;
         #[cfg(any(windows, target_os = "macos"))]
         {
-            settings.default_client = matches!(tls.protocol, Protocol::Default) && tls.native_managers;
+            settings.default_client = tls.platform_client;
         }
         settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
         settings
@@ -224,6 +227,7 @@ fn open_context<T>(
     };
     let state = Arc::new(Mutex::new(Tls {
         native_managers: !peer_trust,
+        platform_client: !peer_trust && matches!(protocol, Protocol::Default),
         url_context: None,
         platform_trust: !peer_trust,
         policy,
@@ -305,6 +309,8 @@ fn initialize_tls<T>(
     .map(|context| {
         ssl.context = Some(Arc::new(context));
         ssl.native_managers = native_managers;
+        ssl.platform_client = native_managers && platform_trust
+            && identities.as_ref().is_some_and(|keys| keys.is_empty());
         ssl.url_context = url_context;
         ssl.platform_trust = platform_trust;
     });

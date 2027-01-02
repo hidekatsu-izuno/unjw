@@ -916,8 +916,7 @@ fn open<T>(
     engine.settings.caller_records = true;
     #[cfg(any(windows, target_os = "macos"))]
     {
-        engine.default_client =
-            matches!(tls.protocol, super::Protocol::Default) && tls.native_managers;
+        engine.default_client = tls.platform_client;
     }
     engine.settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
     engine.peer_port = port;
