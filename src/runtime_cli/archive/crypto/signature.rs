@@ -312,16 +312,16 @@ impl Key {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-struct NativeRsa {
-    scheme: unjw_crypto::rsa::Scheme,
+struct NativeSignature {
+    rsa: Option<unjw_crypto::rsa::Scheme>,
     digest: Digest,
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-impl NativeRsa {
+impl NativeSignature {
     fn new(algorithm: &Algorithm, params: Option<Pss>) -> SignatureResult<Option<Self>> {
         let (digest, salt) = match (algorithm.family, params) {
-            (Family::Rsa, _) => (algorithm.digest.ok_or(sig::ALGORITHM)?, None),
+            (Family::Rsa | Family::Ec, _) => (algorithm.digest.ok_or(sig::ALGORITHM)?, None),
             (Family::RsaPss, Some(p)) => {
                 if p.digest.type_() != p.mgf_digest.type_() {
                     return Err(sig::PARAMETERS);
@@ -331,9 +331,13 @@ impl NativeRsa {
             _ => return Ok(None),
         };
         let name = digest.type_().short_name().map_err(|_| sig::ALGORITHM)?;
-        let scheme = unjw_crypto::rsa::Scheme::new(name, salt).ok_or(sig::PARAMETERS)?;
+        let rsa = if algorithm.family == Family::Ec {
+            None
+        } else {
+            Some(unjw_crypto::rsa::Scheme::new(name, salt).ok_or(sig::PARAMETERS)?)
+        };
         let (_, digest) = Digest::open(jca::HASH, name, |_| None).ok_or(sig::ALGORITHM)?;
-        Ok(Some(Self { scheme, digest }))
+        Ok(Some(Self { rsa, digest }))
     }
 
     // PKCS #1 represents key components only. Check the PSS restrictions
@@ -389,7 +393,7 @@ impl NativeRsa {
 
 struct Active {
     #[cfg(any(windows, target_os = "macos"))]
-    native: Option<NativeRsa>,
+    native: Option<NativeSignature>,
     key: Key,
     context: Option<MdCtx>,
     message: Zeroizing<Vec<u8>>,
@@ -405,7 +409,7 @@ struct State {
 impl State {
     fn initialize(&mut self, key: Key) -> SignatureResult<()> {
         #[cfg(any(windows, target_os = "macos"))]
-        let native = NativeRsa::new(&self.algorithm, self.pss)?;
+        let native = NativeSignature::new(&self.algorithm, self.pss)?;
         #[cfg(any(windows, target_os = "macos"))]
         let context = if native.is_some() {
             let id = match &key {
@@ -415,7 +419,7 @@ impl State {
             if !self.algorithm.accepts(id) {
                 return Err(sig::KEY);
             }
-            NativeRsa::validate_key(&key, self.pss)?;
+            NativeSignature::validate_key(&key, self.pss)?;
             None
         } else {
             key.context(&self.algorithm, self.pss)?
@@ -438,14 +442,15 @@ impl State {
             return Err(sig::ALGORITHM);
         }
         #[cfg(any(windows, target_os = "macos"))]
-        let native = NativeRsa::new(&self.algorithm, Some(params))?;
+        let native = NativeSignature::new(&self.algorithm, Some(params))?;
         if let Some(active) = &mut self.active {
             if active.started {
                 return Err(sig::STATE);
             }
             #[cfg(any(windows, target_os = "macos"))]
             {
-                NativeRsa::validate_key(&active.key, Some(params)).map_err(|_| sig::PARAMETERS)?;
+                NativeSignature::validate_key(&active.key, Some(params))
+                    .map_err(|_| sig::PARAMETERS)?;
                 active.native = native;
             }
             #[cfg(not(any(windows, target_os = "macos")))]
@@ -495,15 +500,22 @@ impl State {
         };
         #[cfg(any(windows, target_os = "macos"))]
         if let Some(native) = &active.native {
-            let rsa = key.rsa().map_err(|_| sig::KEY)?;
-            if capacity < rsa.size() as usize {
+            let digest = native.snapshot()?;
+            let signature = if let Some(scheme) = native.rsa {
+                let rsa = key.rsa().map_err(|_| sig::KEY)?;
+                if capacity < rsa.size() as usize {
+                    return Err(sig::FAILED);
+                }
+                let der = Zeroizing::new(rsa.private_key_to_der().map_err(|_| sig::KEY)?);
+                scheme.sign(&der, &digest).ok_or(sig::FAILED)?
+            } else {
+                let sk = keys::ec_private(key).ok_or(sig::KEY)?;
+                let der = unjw_crypto::ec::sign(&sk, &digest).ok_or(sig::FAILED)?;
+                self.algorithm.sign_encoding(key, der)?
+            };
+            if signature.len() > capacity {
                 return Err(sig::FAILED);
             }
-            let der = Zeroizing::new(rsa.private_key_to_der().map_err(|_| sig::KEY)?);
-            let signature = native
-                .scheme
-                .sign(&der, &native.snapshot()?)
-                .ok_or(sig::FAILED)?;
             self.reset()?;
             return Ok(signature);
         }
@@ -544,20 +556,24 @@ impl State {
             self.reset()?;
             return Ok(false);
         }
+        let data = self.algorithm.verification_encoding(key, data)?;
         #[cfg(any(windows, target_os = "macos"))]
         if let Some(native) = &active.native {
-            let der = key
-                .rsa()
-                .and_then(|k| k.public_key_to_der_pkcs1())
-                .map_err(|_| sig::KEY)?;
-            let valid = native
-                .scheme
-                .verify(&der, &native.snapshot()?, data)
-                .ok_or(sig::FAILED)?;
+            let digest = native.snapshot()?;
+            let valid = if let Some(scheme) = native.rsa {
+                let der = key
+                    .rsa()
+                    .and_then(|k| k.public_key_to_der_pkcs1())
+                    .map_err(|_| sig::KEY)?;
+                scheme.verify(&der, &digest, &data)
+            } else {
+                let pk = keys::ec_public(key).ok_or(sig::KEY)?;
+                unjw_crypto::ec::verify(&pk, &digest, &data)
+            }
+            .ok_or(sig::FAILED)?;
             self.reset()?;
             return Ok(valid);
         }
-        let data = self.algorithm.verification_encoding(key, data)?;
         let context = active.context.as_mut().ok_or(sig::FAILED)?;
         // OpenSSL can queue errors for an invalid RSA signature. Its result
         // code distinguishes an invalid signature from a failed operation.

@@ -179,7 +179,19 @@ impl Algorithm {
                     _ => Nid::X9_62_PRIME256V1,
                 };
                 let group = EcGroup::from_curve_name(curve)?;
-                PKey::from_ec_key(EcKey::generate(&group)?)
+                #[cfg(not(any(windows, target_os = "macos")))]
+                let ec = EcKey::generate(&group)?;
+                #[cfg(any(windows, target_os = "macos"))]
+                let ec = {
+                    let material = unjw_crypto::ec::generate(size)
+                        .ok_or_else(|| std::io::Error::other("EC key generation unavailable"))?;
+                    let mut ctx = openssl::bn::BigNumContext::new()?;
+                    let (point, scalar) = material.split_at(1 + 2 * (size as usize).div_ceil(8));
+                    let public = openssl::ec::EcPoint::from_bytes(&group, point, &mut ctx)?;
+                    let scalar = BigNum::from_slice(scalar)?;
+                    EcKey::from_private_components(&group, &scalar, &public)?
+                };
+                PKey::from_ec_key(ec)
             }
             Self::Ed25519 => PKey::generate_ed25519(),
             Self::Ed | Self::Ed448 if size == 448 => PKey::generate_ed448(),
@@ -203,6 +215,28 @@ pub(in crate::runtime_cli::archive::crypto) fn key_name(id: Id) -> &'static str 
         Id::DH => "DH",
         _ => "Unknown",
     }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) fn ec_public<T: HasPublic>(key: &PKeyRef<T>) -> Option<Vec<u8>> {
+    let key = key.ec_key().ok()?;
+    let group = key.group();
+    if !matches!(group.curve_name()?, Nid::X9_62_PRIME256V1 | Nid::SECP384R1 | Nid::SECP521R1) {
+        return None;
+    }
+    let mut ctx = openssl::bn::BigNumContext::new().ok()?;
+    key.public_key().to_bytes(group, openssl::ec::PointConversionForm::UNCOMPRESSED, &mut ctx).ok()
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) fn ec_private(key: &PKeyRef<Private>) -> Option<Zeroizing<Vec<u8>>> {
+    let public = ec_public(key)?;
+    let n = (public.len() - 1) / 2;
+    let scalar = Zeroizing::new(key.ec_key().ok()?.private_key().to_vec_padded(n as i32).ok()?);
+    let mut encoded = Zeroizing::new(Vec::with_capacity(public.len() + n));
+    encoded.extend_from_slice(&public);
+    encoded.extend_from_slice(&scalar);
+    Some(encoded)
 }
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
@@ -233,6 +267,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let peer = object::<PKey<Public>, _>(&caller, &public)?;
             if key.id() != peer.id() || !matches!(key.id(), Id::DH | Id::EC | Id::X25519 | Id::X448) {
                 return Ok(None);
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            if key.id() == Id::EC {
+                let secret = ec_private(key).zip(ec_public(peer))
+                    .and_then(|(sk, pk)| unjw_crypto::ec::agree(&sk, &pk));
+                return secret.map(|bytes| bytes_array(&mut caller, &template, &bytes)).transpose();
             }
             let result = (|| {
                 let mut deriver = openssl::derive::Deriver::new(key)?;

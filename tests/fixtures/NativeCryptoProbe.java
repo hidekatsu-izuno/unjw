@@ -39,6 +39,29 @@ public class NativeCryptoProbe {
             if (signer.verify(signed)) throw new AssertionError(name);
             System.out.println(name + " verified");
         }
+        generator = KeyPairGenerator.getInstance("EC");
+        for (int bits : new int[]{256, 384, 521}) {
+            generator.initialize(bits);
+            KeyPair a = generator.generateKeyPair();
+            KeyPair b = generator.generateKeyPair();
+            KeyAgreement agreement = KeyAgreement.getInstance("ECDH");
+            agreement.init(a.getPrivate());
+            agreement.doPhase(b.getPublic(), true);
+            byte[] shared = agreement.generateSecret();
+            agreement.init(b.getPrivate());
+            agreement.doPhase(a.getPublic(), true);
+            if (!Arrays.equals(shared, agreement.generateSecret())) throw new AssertionError(bits);
+            for (String name : new String[]{"SHA256withECDSA", "SHA256withECDSAinP1363Format"}) {
+                Signature signer = Signature.getInstance(name);
+                signer.initSign(a.getPrivate());
+                signer.update(data);
+                byte[] signed = signer.sign();
+                signer.initVerify(a.getPublic());
+                signer.update(data);
+                if (!signer.verify(signed)) throw new AssertionError(name);
+                System.out.println(name + " verified " + bits);
+            }
+        }
         SecureRandom rng = SecureRandom.getInstance("SHA1PRNG");
         rng.setSeed(data);
         byte[] random = new byte[51];
