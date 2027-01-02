@@ -85,6 +85,15 @@ class NativeTcp {
     }
 }
 
+class NativeListener {
+    public static void main(String[] args) throws Exception {
+        java.net.InetAddress local = java.net.InetAddress.getByName("127.0.0.1");
+        try (java.net.ServerSocket listener = new java.net.ServerSocket(0, 1, local)) {
+            System.out.println(listener.isBound());
+        }
+    }
+}
+
 class NativeDigest {
     public static void main(String[] args) throws Exception {
         java.security.MessageDigest hash = java.security.MessageDigest.getInstance("SHA-256");

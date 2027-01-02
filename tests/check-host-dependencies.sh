@@ -29,11 +29,11 @@ for feature in net http crypto i18n; do
     esac
 done
 # Optional specifications must be usable independently of each other.
-for feature in servlet rest json tools tls time regex; do
+for feature in servlet rest json tools classfile tls time regex; do
     package=unjw-$feature
     tree=$(dependencies "$package")
     exclude "$package" "$tree" unjw-host-runtime wit-component wasm-compose
-    for peer in servlet rest json tools; do
+    for peer in servlet rest json tools classfile; do
         if [[ $feature != "$peer" ]]; then
             exclude "$package" "$tree" "unjw-$peer"
         fi

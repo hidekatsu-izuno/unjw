@@ -15,22 +15,9 @@ use super::{
 };
 use crate::runtime_cli::archive::string_case::{CaseData, change, insensitive_order};
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
-    link_factory(linker)?;
-    linker.func_wrap(
-        MODULE,
-        Import::HttpHeaderFirstValue.name(),
-        |mut caller: Caller<'_, T>, pairs: GuestArray, name: GuestArray, release: i32| {
-            let wanted = units(&mut caller, &name)?;
-            let case = CaseData::load(release)?;
-            for (key, value) in pair_arrays(&mut caller, &pairs)? {
-                if insensitive_order(&units(&mut caller, &key)?, &wanted, &case, release).is_eq() {
-                    return Ok(Some(value));
-                }
-            }
-            Ok(None)
-        },
-    )?;
+pub(in crate::runtime_cli::archive) fn link_values<T: 'static>(
+    linker: &mut Linker<T>,
+) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::HttpHeadersEqual.name(),
@@ -61,6 +48,25 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         |mut caller: Caller<'_, T>, pairs: GuestArray, template: GuestArray, release: i32| {
             let text = text(&mut caller, &pairs, release)?;
             char_array(&mut caller, &template, text)
+        },
+    )?;
+    Ok(())
+}
+
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    link_factory(linker)?;
+    linker.func_wrap(
+        MODULE,
+        Import::HttpHeaderFirstValue.name(),
+        |mut caller: Caller<'_, T>, pairs: GuestArray, name: GuestArray, release: i32| {
+            let wanted = units(&mut caller, &name)?;
+            let case = CaseData::load(release)?;
+            for (key, value) in pair_arrays(&mut caller, &pairs)? {
+                if insensitive_order(&units(&mut caller, &key)?, &wanted, &case, release).is_eq() {
+                    return Ok(Some(value));
+                }
+            }
+            Ok(None)
         },
     )?;
     linker.func_wrap(

@@ -2,7 +2,7 @@
 # Explicit size experiment. Each selected launcher is linked twice.
 set -euo pipefail
 if (( $# != 1 )); then
-    echo "usage: $0 hello|tcp|digest|tools|input|reflect|war|init|jar|awt|file|zip|resources|jdbc|icc|base64|midi|sampled|groups|all" >&2
+    echo "usage: $0 hello|tcp|listener|classfile|digest|tools|input|reflect|war|init|jar|awt|file|zip|resources|jdbc|icc|base64|midi|sampled|groups|all" >&2
     exit 2
 fi
 cd "$(dirname "$0")/.."

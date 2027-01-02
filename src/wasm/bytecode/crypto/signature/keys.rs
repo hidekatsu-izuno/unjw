@@ -44,7 +44,7 @@ pub(in crate::wasm::bytecode::crypto) enum Op {
     PairInit,
     PairKey(bool),
     PublicKey(bool),
-    PublicKeyValue(bool),
+    KeyValue(bool),
     EncodedInit,
     Encoded,
     Format,
@@ -91,8 +91,8 @@ impl Op {
         (PublicKeyImpl, "getAlgorithm", "()Ljava/lang/String;") => Self::PublicKey(false),
         (PublicKeyImpl, "getEncoded", "()[B") => Self::PublicKey(true),
         (PublicKeyImpl, "getFormat", "()Ljava/lang/String;") => Self::Format,
-        (PublicKeyImpl, "equals", "(Ljava/lang/Object;)Z") => Self::PublicKeyValue(true),
-        (PublicKeyImpl, "hashCode", "()I") => Self::PublicKeyValue(false),
+        (PublicKeyImpl | PrivateKeyImpl, "equals", "(Ljava/lang/Object;)Z") => Self::KeyValue(true),
+        (PublicKeyImpl | PrivateKeyImpl, "hashCode", "()I") => Self::KeyValue(false),
         (Pkcs8KeySpec | X509KeySpec, "<init>", "([B)V") => Self::EncodedInit,
         (EncodedKeySpec, "getEncoded", "()[B") => Self::Encoded,
         (EncodedKeySpec, "getFormat", "()Ljava/lang/String;") => Self::Abstract,
@@ -256,7 +256,7 @@ impl Op {
                 field(class, u32::from(private), 0, code);
                 Ok(vec![])
             }
-            Self::PublicKeyValue(compare) => public_key_value(class, compare, linker, code),
+            Self::KeyValue(compare) => key_value(class, compare, linker, code),
             Self::PublicKey(encoded) => {
                 native(class, code);
                 let array = linker.classes.load(if encoded { "[B" } else { "[C" })?;
@@ -453,12 +453,13 @@ fn initialize_generator<R: Read + Seek>(
     })
 }
 
-fn public_key_value<R: Read + Seek>(
+fn key_value<R: Read + Seek>(
     class: u32,
     compare: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
+    let private = linker.classes.builtin(class) == Some(Builtin::Crypto(PrivateKeyImpl));
     let key = Builtin::Crypto(Key);
     let arrays = Builtin::Streams(streams::Class::Arrays);
     let encoded = virtual_call(key, "getEncoded", "()[B", linker)?;
@@ -486,10 +487,15 @@ fn public_key_value<R: Read + Seek>(
             W::LocalGet(1),
             W::Call(encoded),
         ]);
+        let (owner, name) = if private {
+            (Builtin::Crypto(MessageDigest), "isEqual")
+        } else {
+            (arrays, "equals")
+        };
         code.push(W::Call(static_call(
-            class, arrays, "equals", "([B[B)Z", linker,
+            class, owner, name, "([B[B)Z", linker,
         )?));
-    } else if linker.classes.target_release() < 25 {
+    } else if !private && linker.classes.target_release() < 25 {
         return legacy_public_key_hash(encoded, linker, code);
     } else {
         let hash = static_call(class, arrays, "hashCode", "([B)I", linker)?;

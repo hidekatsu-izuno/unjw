@@ -74,6 +74,7 @@ unjw-i18n = { path = "../unjw-i18n" }
 unjw-time = { path = "../unjw-time" }
 unjw-regex = { path = "../unjw-regex" }
 unjw-tools = { path = "../unjw-tools" }
+unjw-classfile = { path = "../unjw-classfile" }
 unjw-rest = { path = "../unjw-rest" }
 unjw-fs = { path = "../unjw-fs" }
 unjw-zip = { path = "../unjw-zip" }

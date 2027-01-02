@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Relink one native image with a controlled change to its registration plan."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -32,8 +33,13 @@ filesystem = (
 )
 crypto = ("digest-open", "crypto-random-bytes", "rest-request", "socket-open",
           "tls-engine", "tls-open")
+http = ("inet-address-create", "send-http-with-client", "poll-http", "abort-web-socket",
+        "http-headers-text", "rest-cache-parse", "rest-cookie-parse", "rest-events",
+        "rest-multipart")
 controls = {
-    "tcp": ("inet-address-create", "abort-web-socket", "rest-cache-parse", "rest-cookie-parse", "rest-events", "rest-multipart", *crypto),
+    "tcp": (*http, *crypto),
+    "listener": (*http, *crypto),
+    "classfile": ("class-file-parse-options", "class-file-frame-locals", "compose-descriptor"),
     "digest": crypto,
     "tools": ("java-compiler-option", "run-java-compiler", "javadoc-task",
               "java-compiler-file-at", "new-java-compiler-module-table"),
@@ -70,11 +76,21 @@ if case == "groups":
 elif case in controls:
     indices = {name: slot for slot, (_, *names) in enumerate(groups, offset) for name in names}
     slots = {indices[name] for name in controls[case]}
-    if case in ("tcp", "digest", "tools"):
+    if case in ("hello", "tcp", "listener", "classfile", "digest", "tools"):
         if len(slots) != len(controls[case]):
             sys.exit(f"stale {case} control group")
-        unwanted = {"tcp": ("abort-web-socket", "rest-request"), "digest": ("tls-open", "socket-open"),
-                    "tools": ("run-javadoc",)}[case]
+        # Classic sockets import future completion callbacks. They must
+        # not cause registration of HTTP requests or WebSocket creation.
+        unwanted = {
+            "hello": (*controls["classfile"], *controls["tools"], *http, *crypto,
+                      "rest-configuration", "el-configuration", "servlet-cookie-name",
+                      "rest-uri-transform"),
+            "tcp": ("send-http-with-client", "start-web-socket-with-cookies", "rest-request"),
+            "listener": (*http[1:], "rest-request", "tls-open", "tls-engine"),
+            "classfile": ("class-file-frame-locals", "compose-descriptor", "run-java-compiler"),
+            "digest": ("tls-open", "socket-open"),
+            "tools": ("run-javadoc",),
+        }[case]
         for name in unwanted:
             if plan[indices[name]]:
                 sys.exit(f"{case} unexpectedly selected {name}")
@@ -123,11 +139,16 @@ def link(selection):
 
 before, baseline = link(control)
 after, selected = link(source)
-if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "digest", "tools") and selected):
+if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "listener", "classfile", "digest", "tools") and selected):
     # Each non-inlined registration wrapper has a unique name. Check both
     # reachability in the control and absence when its plan bit is cleared.
     def retained(sections):
-        hosts = [s for s in sections if "register_host_group" in s]
+        # Rust v0 embeds the enclosing function in a closure's type. A
+        # Wasmtime trampoline shared by unrelated closures can therefore
+        # mention a discarded group. Match the impl method itself, whose
+        # local type is defined inside the registry function (Nv).
+        hosts = [s for s in sections if "register_host_group" in s
+                 and re.match(r"^_RINvM(?:s[0-9a-zA-Z]*_)?Nv", s)]
         systems = [s for s in sections if "system_group_" in s]
         return ([any(name in s for s in systems) for name in system] +
                 [any(f"{len(name)}{name}19register_host_group" in s for s in hosts)
@@ -140,7 +161,8 @@ if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "di
                       if bool(want) != found]
         print(f"AUDIT {label}: {sum(observed)}/{len(names)} callbacks retained", file=sys.stderr)
         if mismatches:
-            for symbol in sorted(s for s in sections if "register_host_group" in s)[:3]:
+            for symbol in sorted(s for s in sections if "register_host_group" in s
+                                 and any(name in s for name in mismatches))[:3]:
                 print(symbol, file=sys.stderr)
             sys.exit(f"incorrect {label} group linkage: {mismatches}")
     if case == "groups":

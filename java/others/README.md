@@ -202,11 +202,19 @@ and specify the same private cache directory for compilation and execution.
 
 | Test | Child main class |
 | --- | --- |
+| CertificateLifecycleTest | `others.CertificatePeer` |
 | TimeProviderTest | `others.TimeProviderTest$Rules` |
 | LocalResolverTest | `others.LocalResolverTest` |
 | LoggingConfigurationTest | `others.LoggingConfigurationTest` |
 | RowSetProviderLifecycleTest | `others.RowSetProviderLifecycleTest$Probe` |
 | JaasLifecycleTest | `others.JaasLifecycleTest` |
+
+CertificateLifecycleTest normally runs both endpoints in the same JVM. Set
+`-Dothers.unjw.image.others.CertificatePeer=/absolute/path/to/peer.wasm` to
+run only the loopback listener in a second unjw process. The parent still
+runs all client assertions. Allow loopback connections to 127.0.0.1, map
+the guest `java.home/bin/keytool` to the JDK tool, and pass
+`--add-opens java.base/javax.net.ssl=ALL-UNNAMED` as in the Maven test run.
 
 For LocalResolverTest, include `META-INF/services/java.net.spi.InetAddressResolverProvider`
 containing `others.LocalResolverTest$Provider` in the child JAR. The child

@@ -134,7 +134,7 @@ fn frame<T>(
     Ok((kind, tags_array(&mut c, &template, entries)?))
 }
 
-pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
+pub fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
     l.func_wrap(MODULE, Import::ClassFileLoadLocal.name(), load::<T>)?;
     l.func_wrap(MODULE, Import::ClassFileStoreLocal.name(), store::<T>)?;
     l.func_wrap(MODULE, Import::ClassFileFrameLocals.name(), frame::<T>)?;

@@ -2744,6 +2744,7 @@ fn declared_signatures(builtin: Builtin) -> Vec<(String, String)> {
         | Builtin::ArchiveJarUrlConnection
         | Builtin::HttpUrlConnection
         | Builtin::LiveHttpUrlConnection
+        | Builtin::LiveHttpsUrlConnection
         | Builtin::FileUrlConnection
         | Builtin::HttpUrlRequestOutputStream
         | Builtin::HttpRetryException => {

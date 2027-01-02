@@ -21,6 +21,7 @@ pub(super) fn link<T: 'static>(
 }
 
 pub(super) struct Received {
+    pub(super) session: Option<Session>,
     pub(super) status: i32,
     pub(super) headers: HeaderMap,
     pub(super) body: Arc<IncomingBody>,
@@ -308,6 +309,7 @@ pub(super) async fn fetch_async(
         0
     };
     Ok(Received {
+        session: hop.session,
         status: i32::from(hop.status),
         headers: hop.headers,
         body,

@@ -1162,9 +1162,6 @@ impl<R: Read + Seek> Classes<R> {
             if package(from) != package(target_name)
                 || !self.same_defining_loader(from, target_name)
             {
-                if std::env::var_os("UNJW_TRACE_OPTIMIZATIONS").is_some() && target_name == "unjw/internal/OpenSslCertificate" {
-                    eprintln!("{}", std::backtrace::Backtrace::force_capture());
-                }
                 let from_module = self
                     .archive_module_of(from)
                     .map(|unit| self.archive_modules()[&unit].name.as_str());
@@ -3220,13 +3217,7 @@ impl<R> Classes<R> {
             Builtin::JarUrlConnection => &[PAYLOAD, PAYLOAD, PAYLOAD],
             Builtin::ArchiveJarUrlConnection => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I64],
             Builtin::DefaultFileNameMap if self.target.release() == 8 => &[PAYLOAD, ValType::I32],
-            Builtin::LiveHttpUrlConnection => &[
-                ValType::Ref(wasm_encoder::RefType::EXTERNREF),
-                PAYLOAD,
-                PAYLOAD,
-                PAYLOAD,
-                PAYLOAD,
-            ],
+            Builtin::LiveHttpsUrlConnection => &[PAYLOAD],
             Builtin::HttpUrlRequestOutputStream => {
                 &[ValType::Ref(wasm_encoder::RefType::EXTERNREF)]
             }

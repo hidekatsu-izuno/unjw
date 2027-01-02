@@ -3,7 +3,7 @@
 use super::*;
 use crate::wasm::bytecode::http::authentication::{AUTHENTICATE, CACHE};
 
-const CONNECTION: Builtin = Builtin::LiveHttpUrlConnection;
+const CONNECTION: Builtin = Builtin::HttpUrlConnection;
 const AUTHENTICATOR: Builtin = Builtin::Http(http::Class::Authenticator);
 
 pub(super) fn set<R: Read + Seek>(

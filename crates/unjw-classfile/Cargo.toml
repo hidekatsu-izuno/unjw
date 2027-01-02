@@ -1,0 +1,11 @@
+[package]
+name = "unjw-classfile"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }

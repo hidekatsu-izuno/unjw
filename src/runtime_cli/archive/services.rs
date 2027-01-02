@@ -148,16 +148,43 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
         ),
         service!(
             [
-                AbortHttpResponse,
+                HttpHeadersEqual,
+                HttpHeadersHash,
+                HttpHeadersText
+            ],
+            |l, _, _, _| http::headers::link_values(l)
+        ),
+        service!(
+            [
+                HttpReceiving,
+                HttpTaskAborted,
+                InterruptHttp,
+                PollHttp,
+                ReleaseHttp
+            ],
+            |l, r, _, _| http::asynchronous::link_pending(l, r)
+        ),
+        service!(
+            [
                 AbortWebSocket,
+                ActivateWebSocketFrames,
+                PollWebSocketWithClient,
+                PollWebSocketWrite,
+                StopWebSocketOpening
+            ],
+            |l, r, _, _| http::websocket::link_pending(l, r)
+        ),
+        service!(
+            [
+                AbortHttpResponse,
                 AcceptHttpPush,
                 ActivateHttp,
-                ActivateWebSocketFrames,
                 AddHttpHeaderValues,
                 BuildHttpRequestHeaders,
                 CancelHttpResponse,
                 CheckHttpDownloadDirectory,
                 ConfigureHttpUrlOutput,
+                HttpUrlSession,
                 ConfigureHttpUrlTls,
                 CopyHttpRequestViews,
                 EncodeUtf8,
@@ -176,14 +203,9 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 HttpHeaderEntries,
                 HttpHeaderFirstValue,
                 HttpHeaderSnapshot,
-                HttpHeadersEqual,
-                HttpHeadersHash,
-                HttpHeadersText,
                 HttpMethodError,
-                HttpReceiving,
                 HttpResponseCharsetForRelease,
                 HttpResponseCharsetLabel,
-                HttpTaskAborted,
                 HttpUrlAuthRetry,
                 HttpUrlAuthWithCookieStreaming,
                 HttpUrlAuthenticatedProxy,
@@ -198,21 +220,16 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 HttpUrlTunnelChallenge,
                 IncludeHttpExceptionDetails,
                 InitializeHttpHeaders,
-                InterruptHttp,
                 NewHttpCookieStore,
                 NewHttpHeaders,
                 NewHttpUrlAuthCache,
                 NewHttpUrlConnection,
                 OpenHttpUrlCookieOutput,
-                PollHttp,
-                PollWebSocketWithClient,
-                PollWebSocketWrite,
                 PrepareHttp,
                 PrepareHttpPush,
                 PrepareHttpUrlAuth,
                 ReadHttpBody,
                 ReadHttpBodyArray,
-                ReleaseHttp,
                 ReplyWebSocketClose,
                 RequestHttpResponse,
                 RequestWebSocketFrames,
@@ -222,7 +239,6 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
                 SkipHttpBody,
                 StartWebSocketWithCookies,
                 StartWebSocketWrite,
-                StopWebSocketOpening,
                 SubscribeHttpResponse,
                 SubscribeManagedHttpResponse,
                 WebSocketFrameState,
@@ -761,20 +777,16 @@ const fn shared<T: 'static>() -> &'static [Service<T>] {
             |l, r, _, _| calendar::link(l, r)
         ),
         service!(
-            [
-                ClassFileFindEntry,
-                ClassFileFrameLocals,
-                ClassFileLoadLocal,
-                ClassFileNumber,
-                ClassFileParseOptions,
-                ClassFileStoreLocal,
-                ClassFileText,
-                ComposeDescriptor,
-                DeclarationPart,
-                ParseDeclaration,
-                SymbolicDescriptor
-            ],
-            |l, _, _, _| class_file::link(l)
+            [ClassFileFindEntry, ClassFileNumber, ClassFileParseOptions, ClassFileText],
+            |l, _, _, _| unjw_classfile::link_models(l)
+        ),
+        service!(
+            [ClassFileFrameLocals, ClassFileLoadLocal, ClassFileStoreLocal],
+            |l, _, _, _| unjw_classfile::link_frames(l)
+        ),
+        service!(
+            [ComposeDescriptor, DeclarationPart, ParseDeclaration, SymbolicDescriptor],
+            |l, _, _, _| unjw_classfile::link_descriptors(l)
         ),
         service!(
             [
@@ -1876,6 +1888,9 @@ mod host_abi_tests {
         use Import::*;
         for (needed, excluded) in [
             (InetAddressCreate, HttpClientTasks),
+            (PollHttp, SendHttpWithClient),
+            (PollWebSocketWithClient, StartWebSocketWithCookies),
+            (HttpHeadersText, HttpClientTasks),
             (LoggingConfiguration, ElConfiguration),
             (LoggingConfiguration, RestConfiguration),
             (HttpClientTasks, RestEvents),
@@ -1885,6 +1900,10 @@ mod host_abi_tests {
             (UriCheckVersioned, RestUriTransform),
             (SocketOpen, RestRequest),
             (SocketOpen, TlsEngine),
+            (ClassFileParseOptions, ClassFileFrameLocals),
+            (ClassFileParseOptions, RunJavaCompiler),
+            (SymbolicDescriptor, ClassFileParseOptions),
+            (ParseDeclaration, ClassFileStoreLocal),
             (JavaCompilerOption, RunJavaCompiler),
             (NewJavaCompilerModuleTable, RunJavadoc),
             (JavaCompilerFileAt, AnalyzeJavaTask),

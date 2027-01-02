@@ -27,7 +27,7 @@
 - ✅ [GridLayout のゼロ除算](../tests/fixtures/AwtLayoutSizeProbe.java)　負の行数と列数 0 の組み合わせでサイズ計算がホストエラーになり、配置時は処理を省略していた。Java 側で `ArithmeticException` を捕捉できるようにした。空のコンテナーの配置は何もせず、列数が負で計算結果の行数が 0 になる場合は配置時だけ例外を返す。[比較試験](../tests/compare-awt-layout-size.sh)で OpenJDK 8・11・17・21・25 と一致した。
 
 - ✅ [Formatter の日時フィールド](../tests/fixtures/FormatterFieldRangeProbe.java)　独自の `TemporalAccessor` が午前午後に `Long.MAX_VALUE` を返すと、`%tp` で 12 倍する際に Rust が停止していた。通常のフィールドは Java の `get` で取得し、午前午後は計算前にも検査する。`DateTimeException` は `IllegalFormatConversionException` に変換し、独自の `IllegalStateException` はそのまま伝える。例外を捕捉した後の再利用を OpenJDK 8・11・17・21・25 と照合した。
-- ✅ [HTTP ヘッダーの容量超過](../src/runtime_cli/http_fields.rs)　[Java からの回帰試験](../tests/compare-http-header-capacity.sh)で、異なる名前を大量に追加すると `HttpURLConnection.addRequestProperty` から Rust の `HeaderMap` が停止する現象を再現した。修正後は Java 25 設定で `IllegalArgumentException` を捕捉し、失敗した名前が追加されず、登録済みの値の取得・追加・更新ができることを確認した。HTTP クライアント・WebSocket・単独 REST・Servlet のヘッダー登録で容量検査を共有する。Servlet の取得値と送信値、既存の名前への追記、送信時に必要な項目の余地、プロキシ用の値の選別は Rust の単体試験で確認した。通常のヘッダー取得と WebSocket の Cookie（平文・TLS）は OpenJDK 25 と比較済み。WebSocket では復号済みのヘッダー文字列から UTF-16 配列への再変換を省き、[不正な値](../tests/fixtures/WebSocketValidationProbe.java)と [送信時の文字変換](../tests/fixtures/WebSocketTargetProbe.java)を OpenJDK 25 と照合した。
+- ✅ [HTTP ヘッダーの容量超過](../crates/unjw-http/src/fields.rs)　[Java からの回帰試験](../tests/compare-http-header-capacity.sh)で、異なる名前を大量に追加すると `HttpURLConnection.addRequestProperty` から Rust の `HeaderMap` が停止する現象を再現した。修正後は Java 25 設定で `IllegalArgumentException` を捕捉し、失敗した名前が追加されず、登録済みの値の取得・追加・更新ができることを確認した。HTTP クライアント・WebSocket・単独 REST・Servlet のヘッダー登録で容量検査を共有する。Servlet の取得値と送信値、既存の名前への追記、送信時に必要な項目の余地、プロキシ用の値の選別は Rust の単体試験で確認した。通常のヘッダー取得と WebSocket の Cookie（平文・TLS）は OpenJDK 25 と比較済み。WebSocket では復号済みのヘッダー文字列から UTF-16 配列への再変換を省き、[不正な値](../tests/fixtures/WebSocketValidationProbe.java)と [送信時の文字変換](../tests/fixtures/WebSocketTargetProbe.java)を OpenJDK 25 と照合した。
 - ✅ [JNI メソッドの記述子](../src/wasm/bytecode/native_access.rs)　スカラー呼び出しの変換時に戻り値の文字数を検査する。空の戻り値での添字アクセスをなくし、複数の戻り値と void 引数も変換候補から外す。境界条件を単体試験で確認した。
 - ✅ [URI の検査と復号](../src/runtime_cli/archive/uri.rs) はユーザー情報の角括弧を IPv6 ホストの一部と誤認しないよう検査し、% の後続 2 桁を検査と復号の両方で確認する。[例外と復号の回帰試験](../tests/fixtures/UriEscapeProbe.java)（`tests/compare-runtime.sh --uri-escapes`）で `URISyntaxException` の理由と UTF-16 上の位置、`URI.create` の `IllegalArgumentException` の原因、捕捉後の IPv6 スコープ付き URI の相対解決を OpenJDK 21・25 と比較した。角括弧内の復号と相対化に関する[既存の差異](ISSUES_OpenJDK.md)は維持する。
 - ✅ 数値書式の幅が 65,536 桁以上のときに Rust の動的な桁幅指定で発生する `panic` を防止した。[XSLT の採番](../crates/unjw-xml/src/dom/transform/stylesheet/numbering.rs) は `xsl:number` の桁埋めを直接出力し、桁区切りは埋めたゼロも含めて右から数える。[SimpleDateFormat](../src/runtime_cli/archive/date_format.rs) は数値フィールドの表示幅を `DecimalFormat` の整数と同じ最大 309 桁に制限する。パターンの解析や文字列フィールドの幅は変更しない。[採番の比較](../tests/fixtures/XmlNumberWidthProbe.java) と [日時の比較](../tests/fixtures/DateNumberWidthProbe.java) で 65,535・65,536・70,000 桁と後続の通常書式を同じインスタンスで実行し、OpenJDK 8・11・17・21・25 と照合した。最適化を有効にした採番の単体試験では、アラビア数字 65,536 桁の区切りあり・なしを全文照合した。
@@ -47,7 +47,7 @@
 - ✅ [時間帯名と時刻の解析](../tests/fixtures/ParsedDayPeriodRangeProbe.java) は、時間帯との照合では Java の `long` と同じ桁あふれを許し、午後の 12 時間加算と各フィールドのナノ秒換算では演算ごとに検査する。後者の桁あふれは `ArithmeticException` を原因とする `DateTimeParseException` にする。修正前は時間帯の照合中に乗算で Rust が停止した。時分秒とナノ秒がそろう場合と分が欠ける場合も含め、OpenJDK 21・25 と各版で一致した。
 - ✅ [小数秒の解析](../tests/fixtures/ParsedFractionRangeProbe.java) はナノ秒を時刻確定まで 64 ビットで保持する。ミリ秒・マイクロ秒だけを指定した場合はナノ秒に変換してから範囲を判定する。`LENIENT` では 30 億ナノ秒を 3 秒に繰り上げる場合と時刻がなく値をそのまま返す場合を分ける。全 3 種の解決スタイルで OpenJDK 21・25 と一致した。
 - ✅ [独自の暦が返す日付と時刻](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs) は、エポック日と一日のナノ秒の範囲を秒換算前に確認する。範囲外の値をフィールド解決エラーとして扱い、上下限ちょうどと未指定は受け付ける。Rust 単体試験で確認した。
-- ✅ [日時のホスト関数](../src/runtime_cli/archive/chrono.rs) は列挙番号を検査してから [共通処理](../src/wasm/archive_runtime/chrono.rs) を呼ぶ。日時書式からの直接呼び出しも `ChronoField` から番号を作る。`YEAR_LENGTH` は有効な日付について必ず成功する。[Validation の重複除去](../src/wasm/validation_xml/mappings.rs) は同じ列を変更せずに判定結果を 1 要素につき 1 件作成し、`retain` が同じ件数を消費する。以上の `expect`・`unwrap` には Java 入力による失敗経路がなく、追加の実行時検査は行わない。
+- ✅ [日時のホスト関数](../crates/unjw-time/src/chrono.rs) は列挙番号を検査してから [共通処理](../src/wasm/archive_runtime/chrono.rs) を呼ぶ。日時書式からの直接呼び出しも `ChronoField` から番号を作る。`YEAR_LENGTH` は有効な日付について必ず成功する。[Validation の重複除去](../src/wasm/validation_xml/mappings.rs) は同じ列を変更せずに判定結果を 1 要素につき 1 件作成し、`retain` が同じ件数を消費する。以上の `expect`・`unwrap` には Java 入力による失敗経路がなく、追加の実行時検査は行わない。
 - 呼び出し元の検査を確認した箇所。[`Bidi` の行方向判定](../src/runtime_cli/archive/string_text/bidi.rs)の先頭要素は、`createLineBidi` 経由では空範囲を除外し、[TextLayout 経由](../crates/unjw-awt/src/fonts/layout.rs)でも空の行を除外してから参照する。[日時解決](../src/wasm/archive_runtime/zoned_date_time/pattern/resolved.rs)の Instant と時差の加算は、先に Instant の上下限を検査する。いずれも同じ検査を重ねない。
 - 明示的な `panic!` に加え、配列添字、UTF-8 の途中でのスライス、長さやオフセット計算のオーバーフロー、ゼロ除算、範囲外のシフトも対象とする。失敗し得る処理を事前検査し、既存のエラー伝達経路から Java の例外型・原因・失敗位置や戻り値に変換する。一律の `catch_unwind` で内部不具合を隠さない。
 - 修正ごとに Java の最小再現例を追加し、対象の OpenJDK または Jakarta 仕様と比較する。例外捕捉後に同じ実行環境で次の正常操作が成功すること、失敗時の副作用、デバッグ・リリース間の差も確認する。
@@ -65,7 +65,7 @@
 
 **置き換えた処理**　[native_memory.rs](../src/runtime_cli/native_memory.rs) は既存の依存に含まれる `bytemuck::try_zeroed_vec` を使い、長さゼロと確保失敗では従来どおり `None` を返す。ゼロ初期化をアロケーターに任せ、大きな領域の全ページへの先行書き込みを避ける。Unix のプロセス情報、端末、ソケット受信、ファイルキャッシュの破棄などは `rustix` に移した。Linux の `mincore` と ZIP の入出力バッファーは、途中で失敗しても `Drop` でマッピングを解放し、借用したポインターを消去する。
 
-**正規表現の測定**　[前方検索](../src/runtime_cli/archive/regex/engine.rs) は `bytemuck::cast_slice` で UTF-16 のバイト列をコピーせずに参照する。4 種の接頭辞と長さ 0～512 の組み合わせ 2,052 件で変更前後と UTF-16 単位の逐次検索が一致した。Linux で検索関数を単独で最適化し、共有デバッグビルドの memchr を使用。約 64 KiB の入力で新旧を交互に各 5,000 回 × 18 組測定した。1 回当たりの中央値は先頭一致 78 → 78 ns、末尾一致 147.1 → 146.8 µs、不一致 146.5 → 146.7 µs。アプリ全体の速度を示す測定ではない。
+**正規表現の測定**　[前方検索](../crates/unjw-regex/src/engine.rs) は `bytemuck::cast_slice` で UTF-16 のバイト列をコピーせずに参照する。4 種の接頭辞と長さ 0～512 の組み合わせ 2,052 件で変更前後と UTF-16 単位の逐次検索が一致した。Linux で検索関数を単独で最適化し、共有デバッグビルドの memchr を使用。約 64 KiB の入力で新旧を交互に各 5,000 回 × 18 組測定した。1 回当たりの中央値は先頭一致 78 → 78 ns、末尾一致 147.1 → 146.8 µs、不一致 146.5 → 146.7 µs。アプリ全体の速度を示す測定ではない。
 
 **ネイティブ API の境界**　OpenSSL の PKCS#12 読み書きではパスワードの借用期間とバイト数をまとめ、空文字列と NULL を区別する。TLS のコールバックではスライス化の前に長さとポインターを確認する。OS のアドレス一覧は `Drop` で解放する。CLI とライブラリで `unsafe_op_in_unsafe_fn` を禁止し、移行した正規表現、直接ファイル転送などに `#![forbid(unsafe_code)]` を適用した。
 
@@ -80,9 +80,9 @@
 
 **ZIP ストリームの借用期間**　[zlib-rs への受け渡し](../crates/unjw-zip/src/streams.rs) はストリーム、入力、出力を同じ期間だけ借用し、終了時にバッファーの参照と長さを消去する。ネイティブ互換のポインターは既存の z_stream のみに置く。破損ヘッダー後に別スレッドでリセットする単体試験と、[Java の Inflater でのエラー後の再利用](../tests/fixtures/ZipBulkProbe.java)を追加。Java 側は OpenJDK 25 と一致した。Linux で Rust 単体試験 4 件に合格した。破損ヘッダーの処理後に別スレッドでリセットして再利用するケースを含む。
 
-**Unix のアドレス形式（Linux で比較済み）**　[名前解決とインターフェイス列挙の変換](../src/runtime_cli/network/unix_address.rs)では OS から得たアドレスのうち IP とスコープだけを読み取る。BSD 系のマスクは末尾のゼロが省略されるため、宣言された長さまでをコピーし残りはゼロで補う。生ポインターを扱う処理に呼び出し元の安全条件を明記した。Linux で [Java 25 のインターフェイス列挙](../tests/compare-native-metrics.sh)が一致した。macOS は未検証。
+**Unix のアドレス形式（Linux で比較済み）**　[名前解決とインターフェイス列挙の変換](../crates/unjw-net/src/unix_address.rs)では OS から得たアドレスのうち IP とスコープだけを読み取る。BSD 系のマスクは末尾のゼロが省略されるため、宣言された長さまでをコピーし残りはゼロで補う。生ポインターを扱う処理に呼び出し元の安全条件を明記した。Linux で [Java 25 のインターフェイス列挙](../tests/compare-native-metrics.sh)が一致した。macOS は未検証。
 
-**Unix のネットワークインターフェイス**　[一覧の所有者](../src/runtime_cli/network/interfaces.rs) から名前とエントリーを同じ生存期間で借用する。[プロパティー取得](../src/runtime_cli/network/interfaces/properties.rs) と Linux のリンク層走査も同じ処理を使う。IPv4 限定時は IPv6 を除外したインターフェイスの名前を記録し、アドレス未設定の機器と区別する。再集計した `unsafe` ブロックは 274 件。Linux では[通常と IPv4 限定の比較](../tests/compare-native-metrics.sh)で OpenJDK 25 と一致し、[アドレス未設定時の列挙](../tests/check-unconfigured-interface.sh)も通過した。
+**Unix のネットワークインターフェイス**　[一覧の所有者](../crates/unjw-net/src/interfaces.rs) から名前とエントリーを同じ生存期間で借用する。[プロパティー取得](../crates/unjw-net/src/interfaces/properties.rs) と Linux のリンク層走査も同じ処理を使う。IPv4 限定時は IPv6 を除外したインターフェイスの名前を記録し、アドレス未設定の機器と区別する。再集計した `unsafe` ブロックは 274 件。Linux では[通常と IPv4 限定の比較](../tests/compare-native-metrics.sh)で OpenJDK 25 と一致し、[アドレス未設定時の列挙](../tests/check-unconfigured-interface.sh)も通過した。
 
 **Linux のネイティブ処理**　証明書制限と HTTP 経由の TLS 接続は [証明書](../tests/compare-certificate-limits.sh)・[HTTP](../tests/compare-http-tls-constraints.sh) で OpenJDK 21・25 と比較した。スレッドの総 CPU 時間は失敗を返せる `rustix` の時計に変更した。ユーザー時間は `nix::sys::resource::getrusage` に `RUSAGE_THREAD` を指定する。ネットワークインターフェース名から番号を得る処理は NUL 終端を保証する `CStr` を引数にまとめた。[比較テスト](../tests/compare-native-metrics.sh) でスレッドの CPU 時間とネットワークインターフェースの一覧を OpenJDK 21・25 と照合した。ローカルのアドレスはログに表示しない。
 
@@ -94,11 +94,11 @@
 
 **安全な API への移行**　AVX2 の読み出しとレーン変換は固定長の配列と `bytemuck::cast` に統一し、CPU 判定後の呼び出しだけに `unsafe` を残す。Unix のホスト名取得とシグナル設定の構築には nix、Windows の標準入力ハンドルには標準ライブラリを使う。Linux・Android の `ifreq` は名前と共用体を直接初期化する。Tokio 1.55 の `AsyncFd::with_interest` は I/O 安全性の問題で非推奨のため、所有する記述子を `register_with_interest` に渡す。署名時刻の OpenSSL TS API は Rust の openssl クレートに対応する検証 API がなく、専用モジュールで所有権を管理する。
 
-**コンパイル時の確認**　ライブラリ、CLI、native 起動部、SIMD 用クレートでは `unused_unsafe` と `unsafe_op_in_unsafe_fn` をエラーとして扱う。[TLS の検証](../src/runtime_cli/tls/verification.rs) は `X509StoreContext::ssl_idx` と `ex_data` で接続を取得する。相手の証明書は検証コンテキストの生存中だけ借用する。鍵用途と拡張鍵用途は openssl の型付き API で取得する。鍵用途の拡張がない場合と解析に失敗した場合を区別する。
+**コンパイル時の確認**　ライブラリ、CLI、native 起動部、SIMD 用クレートでは `unused_unsafe` と `unsafe_op_in_unsafe_fn` をエラーとして扱う。[TLS の検証](../crates/unjw-tls/src/verification.rs) は `X509StoreContext::ssl_idx` と `ex_data` で接続を取得する。相手の証明書は検証コンテキストの生存中だけ借用する。鍵用途と拡張鍵用途は openssl の型付き API で取得する。鍵用途の拡張がない場合と解析に失敗した場合を区別する。
 
 **追加の移行結果**　署名時刻の検証を含めた前回の集計はブロック 257、関数 10、外部宣言 20、関数ポインター型 6、トレイト 0、トレイト実装 1。`python3 tools/audit-unsafe.py --check` と Linux の CLI ビルドに成功した。Java 25 の [シグナル処理](../tests/compare-signal-thread.sh) と [証明書の制限](../tests/compare-certificate-limits.sh) を比較した。Windows と macOS のコードはこのビルドで未検証。
 
-**追加の削減**　TLS 検証の結果設定には型付き API を使う。証明書・識別名・DSA のパラメーターは [DER の読み書き](../src/runtime_cli/archive/crypto/der.rs) を共用する。DSA は整数の符号用の 0、長さの最短表記、末尾の余りを検査する。パラメーターの生成と妥当性検査は引き続き OpenSSL に任せる。PKCS#12 の保存と鍵の保持はエンコードを共用し、出力失敗時にも作業領域を消去する。Linux の共有 CLI でビルドを確認した。さらに証明書拡張の参照、DH の長さ指定、ソケットの待機登録を共通化した。Windows の ICMP 応答は型付きのヘッダーで受け取り、エラー取得は Winsock 専用のものを除いて標準 API を使う。ファイルロックの初期化では非公開領域を持ち得る 32 ビット MIPS の一部にだけゼロ初期化を残す。Windows の IP Helper はテーブルごとに取得関数と行型を固定し、空の配列では先頭行を参照しない。[スレッド CPU 時間とネットワークインターフェース](../tests/compare-native-metrics.sh) は Linux の OpenJDK 21・25 と、[別プロセスと競合するファイルロック](../tests/compare-file-channel-lock.sh) は OpenJDK 25 と一致した。
+**追加の削減**　TLS 検証の結果設定には型付き API を使う。証明書・識別名・DSA のパラメーターは [DER の読み書き](../crates/unjw-crypto/src/der.rs) を共用する。DSA は整数の符号用の 0、長さの最短表記、末尾の余りを検査する。パラメーターの生成と妥当性検査は引き続き OpenSSL に任せる。PKCS#12 の保存と鍵の保持はエンコードを共用し、出力失敗時にも作業領域を消去する。Linux の共有 CLI でビルドを確認した。さらに証明書拡張の参照、DH の長さ指定、ソケットの待機登録を共通化した。Windows の ICMP 応答は型付きのヘッダーで受け取り、エラー取得は Winsock 専用のものを除いて標準 API を使う。ファイルロックの初期化では非公開領域を持ち得る 32 ビット MIPS の一部にだけゼロ初期化を残す。Windows の IP Helper はテーブルごとに取得関数と行型を固定し、空の配列では先頭行を参照しない。[スレッド CPU 時間とネットワークインターフェース](../tests/compare-native-metrics.sh) は Linux の OpenJDK 21・25 と、[別プロセスと競合するファイルロック](../tests/compare-file-channel-lock.sh) は OpenJDK 25 と一致した。
 
 **Linux の IPv6 マルチキャスト**　[送信元フィルター](../src/runtime_cli/datagrams/multicast/linux.rs) は `socket2::SockAddrStorage` をそのまま使い、ポインターの読み替えを削除した。Linux の `group_source_req` とサイズ、アラインメント、全フィールドの位置が一致することをコンパイル時に検査する。送信元を指定する IPv6 のグループ参加・離脱と送信元の遮断・解除は socket2 0.6.7 に対応する安全なメソッドがなく、OS の `setsockopt` 呼び出しだけに `unsafe` を残す。Linux のループバックで正常操作と二重解除時の失敗を確認した。[DatagramChannel の比較](../tests/fixtures/MulticastSourceProbe.java) は OpenJDK 8・11・17・21・25 と一致した。`tests/compare-runtime.sh --multicast-options` は IPv6 ループバックがある Linux でこの試験を実行する。
 
@@ -553,15 +553,15 @@ Linux で Java 8・11・17・21・25 の 5 版を検査した。ログ 15、プ�
 
 [Security.getProperty](../src/wasm/bytecode/security_domain/platform_provider/properties.rs) で参照できるファイルのキーにはアプリ独自のキーも含む。API が個別に扱う設定には上記の追加可否、`security.provider.N`、`ssl.KeyManagerFactory.algorithm`、`ssl.TrustManagerFactory.algorithm`、`keystore.type`、`keystore.type.compat`、`certstore.type`、`certpathbuilder.type`、`certpathvalidator.type`、`jdk.epkcs8.defaultAlgorithm`、`jdk.sasl.disabledMechanisms`、`jdk.serialFilter`、`jdk.serialFilterFactory` がある。読み込み結果は実行環境単位で保持し、`Security.setProperty` を優先する。全面置換でキーがない場合は API ごとに既定値を選ぶ。証明書関連の 3 キーは未設定なら `Security.getProperty` が `null`、各 `getDefaultType()` が順に `LDAP`、`PKIX`、`PKIX` を返す。`jdk.epkcs8.defaultAlgorithm` の同梱値は Java 25 のみで `PBEWithHmacSHA256AndAES_128`。キーは UTF-16 のまま保持し、エスケープされた孤立サロゲートと置換文字を区別する。プロパティの読出しと各 API での適用は個別に検査する。
 
-**アルゴリズム制限**　`jdk.tls.disabledAlgorithms`、`jdk.certpath.disabledAlgorithms`、`jdk.jar.disabledAlgorithms` の制限を Rust で適用する。[標準設定](../src/runtime_cli/archive/language/security/defaults.rs)は共通部分と版ごとの差分を保持する。Java 8・11 の `include jdk.disabled.namedCurves` は判定時に展開し、`Security.getProperty` では展開前の設定を返す。OS や暗号バックエンドの制限を緩めず、未解釈の条件は対象機能の利用時にエラーとする。無関係なアプリ独自のプロパティは拒否しない。[TLS 実装](../src/runtime_cli/tls/policy.rs)ではバージョン、暗号スイートとそのワイルドカードを明示的な有効化指定にも適用する。設定変更後の新しい接続には更新後の制限を使う。ワイルドカードは全対象版で OpenJDK 25.0.2 に統一する。[比較用プローブ](../tests/fixtures/TlsDisabledProbe.java) で `TLS_AES_*` を指定すると、OpenJDK 21.0.2 は TLS 1.3 の AES 2 種を提示でき、25.0.2 はいずれも提示前に拒否した。[回帰テスト](../tests/compare-tls-disabled.sh)で後者を期待値にし、複数の `*`、末尾の固定、大小文字の違いなど 7 パターンを 5 版で確認した。
+**アルゴリズム制限**　`jdk.tls.disabledAlgorithms`、`jdk.certpath.disabledAlgorithms`、`jdk.jar.disabledAlgorithms` の制限を Rust で適用する。[標準設定](../src/runtime_cli/archive/language/security/defaults.rs)は共通部分と版ごとの差分を保持する。Java 8・11 の `include jdk.disabled.namedCurves` は判定時に展開し、`Security.getProperty` では展開前の設定を返す。OS や暗号バックエンドの制限を緩めず、未解釈の条件は対象機能の利用時にエラーとする。無関係なアプリ独自のプロパティは拒否しない。[TLS 実装](../crates/unjw-tls/src/policy.rs)ではバージョン、暗号スイートとそのワイルドカードを明示的な有効化指定にも適用する。設定変更後の新しい接続には更新後の制限を使う。ワイルドカードは全対象版で OpenJDK 25.0.2 に統一する。[比較用プローブ](../tests/fixtures/TlsDisabledProbe.java) で `TLS_AES_*` を指定すると、OpenJDK 21.0.2 は TLS 1.3 の AES 2 種を提示でき、25.0.2 はいずれも提示前に拒否した。[回帰テスト](../tests/compare-tls-disabled.sh)で後者を期待値にし、複数の `*`、末尾の固定、大小文字の違いなど 7 パターンを 5 版で確認した。
 
-**証明書経路の制限**　[追加条件](../src/runtime_cli/tls/certificates.rs)は証明書の検証・経路構築・TLS の信頼判定で共有する。`jdkCA` は OS 既定ストアから選んだ信頼アンカーを起点にする場合に適用する。明示指定のアンカーは対象外。再開時に証明書検証を省略する TLS セッションは、制限と `denyAfter` の適用状態を再利用キーに含める。[比較](../tests/compare-certificate-limits.sh)では同じルートを明示指定と既定ストアの両方で使い、署名・鍵長・日付・用途を変える。
+**証明書経路の制限**　[追加条件](../crates/unjw-tls/src/certificates.rs)は証明書の検証・経路構築・TLS の信頼判定で共有する。`jdkCA` は OS 既定ストアから選んだ信頼アンカーを起点にする場合に適用する。明示指定のアンカーは対象外。再開時に証明書検証を省略する TLS セッションは、制限と `denyAfter` の適用状態を再利用キーに含める。[比較](../tests/compare-certificate-limits.sh)では同じルートを明示指定と既定ストアの両方で使い、署名・鍵長・日付・用途を変える。
 
 **署名済みクラスと JAR**　変換時に [署名を検証](../src/java/jar_signing.rs)し、証明書チェーンに加えて検証済みの署名方式・鍵長・識別できた EC 曲線・署名とマニフェストとエントリーのハッシュ方式を記録する。クラス本体は保持しない。変換済みクラスの保護ドメイン生成時と `JarFile`・`JarInputStream` の検証時に、禁止条件に該当する署名を除外する。独立した別の署名が許可されていれば残し、すべて除外された場合は未署名扱いとする。[署名の試験](../tests/compare-jar-limits.sh)では RSA 二重署名の片方だけを除外する場合、ECDSA の曲線を指定する場合、クラス取得後に設定を変更して新しい JAR を開く場合を確認する。既存の保護ドメインや検証済みのエントリーは変更しない。OpenJDK 21・25 で各 15 条件を比較し、Java 8・11・17・21・25 向けの既定設定でも ECDSA 署名を保持することを確認した。
 
-**署名時刻の扱い**　[OpenJDK 25 の設定](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/conf/security/java.security#L565-L576)では、期限前の有効な署名タイムスタンプがある場合に例外を認める。unjw は署名値と [RFC 3161](https://www.rfc-editor.org/rfc/rfc3161.html) のトークンを保持し、変換後も実行環境の OS 既定ストアで時刻認証局の経路と署名値への対応を検証する。メッセージインプリントは SHA-256・384・512 を対象とする。未検証・未来時刻・旧形式の証拠では検証時の UTC 日付を使う。[一時認証局を使う試験](../tests/check-jar-timestamp.sh) で単独トークンと署名 JAR を生成し、OpenSSL と JDK 25 の `jarsigner -verify -strict` で検証した。[署名方式・禁止日・鍵長](../tests/compare-jar-limits.sh) は Java 25 と比較し、5 版の既定値も確認した。Linux では試験プロセスの既定ストアだけを切り替え、[unjw の試験](../src/runtime_cli/tls/certificates.rs) で単独トークンと実際の署名 JAR の両方を確認した。禁止日前の署名時刻は信頼済みの時刻認証局に限って採用し、未信頼・署名値不一致・トークン改変では現在日で判定した。禁止日時ちょうどから制限が有効になる。ZIP 更新日時や未検証の署名日時は使わない。
+**署名時刻の扱い**　[OpenJDK 25 の設定](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/conf/security/java.security#L565-L576)では、期限前の有効な署名タイムスタンプがある場合に例外を認める。unjw は署名値と [RFC 3161](https://www.rfc-editor.org/rfc/rfc3161.html) のトークンを保持し、変換後も実行環境の OS 既定ストアで時刻認証局の経路と署名値への対応を検証する。メッセージインプリントは SHA-256・384・512 を対象とする。未検証・未来時刻・旧形式の証拠では検証時の UTC 日付を使う。[一時認証局を使う試験](../tests/check-jar-timestamp.sh) で単独トークンと署名 JAR を生成し、OpenSSL と JDK 25 の `jarsigner -verify -strict` で検証した。[署名方式・禁止日・鍵長](../tests/compare-jar-limits.sh) は Java 25 と比較し、5 版の既定値も確認した。Linux では試験プロセスの既定ストアだけを切り替え、[unjw の試験](../crates/unjw-tls/src/certificates.rs) で単独トークンと実際の署名 JAR の両方を確認した。禁止日前の署名時刻は信頼済みの時刻認証局に限って採用し、未信頼・署名値不一致・トークン改変では現在日で判定した。禁止日時ちょうどから制限が有効になる。ZIP 更新日時や未検証の署名日時は使わない。
 
-**プロバイダーの登録と選択**　`SUN`、`SunRsaSign`、`SunEC`、`SunJSSE`、`SunJCE` は unjw の組み込み実装を Java API から選択するための互換名である。OpenJDK のプロバイダー本体を同梱せず、全サービスの実装を意味しない。たとえば [SunJSSE の登録](../src/wasm/bytecode/security_domain/platform_provider/jsse.rs) と [JSSE の実装選択](../src/wasm/bytecode/crypto/jsse_provider.rs) は Java 側の互換性を扱い、[TLS 処理](../src/runtime_cli/tls.rs) は現在 Windows を含めて Rust から OpenSSL を呼ぶ。[Windows 版の移行](#scope-windows-cng) 後も Java のプロバイダー名とネイティブの実装名は分ける。
+**プロバイダーの登録と選択**　`SUN`、`SunRsaSign`、`SunEC`、`SunJSSE`、`SunJCE` は unjw の組み込み実装を Java API から選択するための互換名である。OpenJDK のプロバイダー本体を同梱せず、全サービスの実装を意味しない。たとえば [SunJSSE の登録](../src/wasm/bytecode/security_domain/platform_provider/jsse.rs) と [JSSE の実装選択](../src/wasm/bytecode/crypto/jsse_provider.rs) は Java 側の互換性を扱い、[TLS 処理](../crates/unjw-tls/src/lib.rs) は現在 Windows を含めて Rust から OpenSSL を呼ぶ。[Windows 版の移行](#scope-windows-cng) 後も Java のプロバイダー名とネイティブの実装名は分ける。
 
 [起動時の登録順](../src/runtime_cli/archive/language/security/providers.rs) は `security.provider.1` から連番で読み、欠番または空欄で終了する。上記 5 実装のクラス名を受け付け、Java 11 以降はプロバイダー名も受け付ける。未知の実装と重複は読み飛ばす。初期化後の `Security.setProperty` は一覧を再構築しない。[登録順と KeyStore の比較](../tests/compare-security-provider-order.sh) は Java 8・11・17・21・25 の各版で既定、順序変更、単独登録、対象なし、欠番、重複、未知の実装、空の一覧の計 40 件が OpenJDK と一致した。
 
@@ -596,7 +596,7 @@ Linux で Java 8・11・17・21・25 の 5 版を検査した。ログ 15、プ�
 | Kerberos の任意設定 | `lib/security/krb5.conf` | `conf/security/krb5.conf` |
 | TLS の信頼ストア | 自動探索なし。既定は OS 標準 | 同左 |
 
-**TLS の既定の信頼先**　[HTTPS と JSSE](../src/runtime_cli/tls.rs) および [TrustManager](../src/runtime_cli/archive/crypto/trust.rs) は、ランタイムにルート証明書を同梱しない。Windows では [Crypt32](../src/runtime_cli/tls/platform/windows.rs) の既定のチェーンエンジンと SSL ポリシー、macOS では [Security.framework](../src/runtime_cli/tls/platform/macos.rs) のキーチェーンと SSL 信頼設定、Linux などではシステムの OpenSSL の既定 CA ファイル・ディレクトリーを使う。Windows と macOS では証明書の自動取得を抑え、OS が承認したチェーンだけを [接続ごとの検証](../src/runtime_cli/tls/platform.rs) に渡す。OS に拒否された場合の別ストアへの再試行は行わない。接続先名の検査は引き続き HTTPS・JSSE の設定に従う。
+**TLS の既定の信頼先**　[HTTPS と JSSE](../crates/unjw-tls/src/lib.rs) および [TrustManager](../src/runtime_cli/archive/crypto/trust.rs) は、ランタイムにルート証明書を同梱しない。Windows では [Crypt32](../crates/unjw-tls/src/platform/windows.rs) の既定のチェーンエンジンと SSL ポリシー、macOS では [Security.framework](../crates/unjw-tls/src/platform/macos.rs) のキーチェーンと SSL 信頼設定、Linux などではシステムの OpenSSL の既定 CA ファイル・ディレクトリーを使う。Windows と macOS では証明書の自動取得を抑え、OS が承認したチェーンだけを [接続ごとの検証](../crates/unjw-tls/src/platform.rs) に渡す。OS に拒否された場合の別ストアへの再試行は行わない。接続先名の検査は引き続き HTTPS・JSSE の設定に従う。
 
 アプリが指定した信頼マネージャー・信頼アンカーを優先する。Windows・macOS は `SSL_CERT_FILE` と `SSL_CERT_DIR` による信頼先の切り替えを行わない。Linux はシステムの OpenSSL の設定を使う。`getAcceptedIssuers()` による発行者の列挙と OS の信頼判定は別に扱う。既定・明示指定のどちらの `java.home` でも `lib/security/jssecacerts` と `lib/security/cacerts` は自動探索しない。独自ストアのファイルは `javax.net.ssl.trustStore` などで明示されたときだけ、ゲストに許可された範囲で読む。プログラムからの信頼マネージャー指定は実装済み。システムプロパティからの読み込みは未実装。
 
@@ -1211,13 +1211,13 @@ Core Profile に加えて次の 8 仕様を対象とする。既存の `javax.*`
 
 **WebSocket のメッセージ結合**　[共通処理](../src/runtime_cli/archive/http/websocket/wire/whole.rs) は UTF-8 の復号後にテキストを結合し、Java の UTF-16 単位またはバイト単位で上限を判定する。バイナリはバイト単位で扱う。Ping と Pong は結合を中断せず配送し、Close は未完成の本文を破棄する。ブラウザー表示では従来の 384 KiB を維持し、超過時は 1009 を送って終了する。Jakarta の [Session](https://jakarta.ee/specifications/platform/11/apidocs/jakarta/websocket/session) では Java HTTP の分割通知を受け、[受信側](../src/wasm/bytecode/websocket/client/receive.rs) で Whole の場合のみ結合する。Java HTTP の公開 sendClose に許すコードは変えず、Jakarta の内部送信で 1009 を扱う。
 
-**WebSocket のパス照合**　[経路索引](../src/wasm/archive_runtime/websocket_routes.rs) は [Jakarta WebSocket 2.2 第3.1.1節](https://jakarta.ee/specifications/websocket/2.2/jakarta-websocket-spec-2.2) に従い、同じセグメント数のパスで左から固定部分を優先する。変数名だけが異なるパスや同一変数の重複は登録できない。末尾のスラッシュを区別し、変数は空のセグメントと照合しない。入力は [Servlet と共通の処理](../src/wasm/archive_runtime/servlet_path.rs) で一度だけ復号する。[WAR の試験](../tests/compare-websocket-war.sh)では、`WEB-INF/classes` とライブラリ JAR の公開具象クラスから `@ServerEndpoint` を収集し、絶対順序で除外した JAR を無視することを確認した。Wasm にクラス名とパスを格納し、読み込み時にも同じ規則で検査する。経路がない場合は追加データを出力しない。[クライアントと共通の注釈解析](../src/wasm/bytecode/websocket/client/annotated.rs)で、公開引数なしコンストラクターの欠落、コールバックの重複、未対応の引数型を検出する。パス引数はメッセージ本文と分けて検査し、同じメソッドに `@PathParam String` と本文の `String` がある場合も受け付ける。
+**WebSocket のパス照合**　[経路索引](../src/wasm/archive_runtime/websocket_routes.rs) は [Jakarta WebSocket 2.2 第3.1.1節](https://jakarta.ee/specifications/websocket/2.2/jakarta-websocket-spec-2.2) に従い、同じセグメント数のパスで左から固定部分を優先する。変数名だけが異なるパスや同一変数の重複は登録できない。末尾のスラッシュを区別し、変数は空のセグメントと照合しない。入力は [Servlet と共通の処理](../crates/unjw-host-abi/src/servlet_path.rs) で一度だけ復号する。[WAR の試験](../tests/compare-websocket-war.sh)では、`WEB-INF/classes` とライブラリ JAR の公開具象クラスから `@ServerEndpoint` を収集し、絶対順序で除外した JAR を無視することを確認した。Wasm にクラス名とパスを格納し、読み込み時にも同じ規則で検査する。経路がない場合は追加データを出力しない。[クライアントと共通の注釈解析](../src/wasm/bytecode/websocket/client/annotated.rs)で、公開引数なしコンストラクターの欠落、コールバックの重複、未対応の引数型を検出する。パス引数はメッセージ本文と分けて検査し、同じメソッドに `@PathParam String` と本文の `String` がある場合も受け付ける。
 
 **WebSocket の起動時選択**　[Jakarta WebSocket 2.2 第6.2節](https://jakarta.ee/specifications/websocket/2.2/jakarta-websocket-spec-2.2) に従い、`ServerApplicationConfig` の公開具象実装を継承経由でも検出する。実装があれば自動登録を抑止し、[生成コード](../src/wasm/bytecode/servlet/initializers/websocket.rs)が起動時に各実装の `getEndpointConfigs` と `getAnnotatedEndpointClasses` を呼ぶ。各メソッドにはその実装と同じ WAR 本体または同じ JAR に属する候補だけを新しい集合で渡す。戻り値を種類ごとに統合し、選ばれた経路だけを登録する。Java の設定オブジェクトはゲストに保持し、ホストにはクラス名とパスを渡す。異なる登録が同じ経路を要求した場合は起動を中止する。[起動試験](../tests/compare-websocket-selection.sh)では同じ Wasm を起動引数だけ変えて実行し、候補の分離、同じクラスの重複選択、呼び出し回数、注釈とプログラム指定の両方の経路衝突を確認した。
 
 **WebSocket の明示登録**　[第6.4節](https://jakarta.ee/specifications/websocket/2.2/jakarta-websocket-spec-2.2) に従い、Servlet の初期化前に `ServletContext` の `jakarta.websocket.server.ServerContainer` 属性を設定する。[登録処理](../src/wasm/bytecode/websocket_server/registration.rs)は起動中の `addEndpoint(Class<?>)` と `addEndpoint(ServerEndpointConfig)` を受け付ける。同じ注釈付きクラスとパスの再登録を無視する。経路索引に登録元を保持し、`ServerEndpointConfig` による登録はクラスとパスが同じでも注釈の再登録として扱わない。経路の衝突や不正な注釈付きクラスは `DeploymentException` で通知する。[登録順の試験](../tests/compare-websocket-registration.sh)で `ServletContainerInitializer`、`ServerApplicationConfig`、`ServletContextListener` が同じクラスを順に指定しても起動できること、例外を捕捉して後続の登録を続けられること、同じコンテナとバッファー設定が要求間で維持されることを確認した。起動後の登録は現時点では拒否する。2.2 の仕様本文で 2.1 以降は起動中に限定しないとされる一方、[API 文書](https://jakarta.ee/specifications/platform/11/apidocs/jakarta/websocket/server/servercontainer)には配備済みの場合の `IllegalStateException` が残るため方針確認中。`upgradeHttpToWebSocket` および接続の配送は未完了。
 
-**WebSocket の HTTP Upgrade 共通処理**　[HTTP/1.1 の切り替え](../src/runtime_cli/http_upgrade.rs) は [RFC 6455 第4節](https://www.rfc-editor.org/rfc/rfc6455#section-4) に沿って、複数の Connection ヘッダーと提示順のサブプロトコルを読み、キー・版の重複と未提示プロトコルの選択を拒否する。ブラウザー表示で使用し、Origin の許可判断は表示側に残す。Java HTTP クライアントと応答値の計算を共有し、Servlet の Upgrade とヘッダー解析を共有する。既知の応答値、提示順、無効な要求と未提示プロトコルの拒否を単体試験で確認した。Jakarta エンドポイントへの接続は未完了。
+**WebSocket の HTTP Upgrade 共通処理**　[HTTP/1.1 の切り替え](../crates/unjw-http/src/upgrade.rs) は [RFC 6455 第4節](https://www.rfc-editor.org/rfc/rfc6455#section-4) に沿って、複数の Connection ヘッダーと提示順のサブプロトコルを読み、キー・版の重複と未提示プロトコルの選択を拒否する。ブラウザー表示で使用し、Origin の許可判断は表示側に残す。Java HTTP クライアントと応答値の計算を共有し、Servlet の Upgrade とヘッダー解析を共有する。既知の応答値、提示順、無効な要求と未提示プロトコルの拒否を単体試験で確認した。Jakarta エンドポイントへの接続は未完了。
 
 **✅ Jakarta WebSocket のサーバー設定を比較済み。** [WebSocketServerProbe](../tests/fixtures/WebSocketServerProbe.java) で注釈、ヘッダー定数、設定ビルダーを比較し、unjw の既定設定で旧 `javax.websocket.server` 名、サブプロトコルと拡張の交渉、エンドポイント生成を確認した。再実行は `tools/low-load bash tests/compare-websocket-server.sh`。HTTP Upgrade とフレーム配送は未対応。
 
@@ -1323,7 +1323,7 @@ Jakarta Security（`jakarta.security.enterprise`）、Activation、Mail、Persis
 
 **Java SE の単独起動時の公開範囲**　[設定値の解決](../tests/fixtures/RestConfigurationProbe.java) は実装済み。[単独起動](../src/wasm/bytecode/rest/server.rs) はゲストの ServerSocket・SSLServerSocket で待ち受け、[Servlet の HTTP 接続処理](../src/runtime_cli/servlet_host/standalone.rs) に渡す。起動済みの Wasm 内で処理し、WAR の再配備は行わない。組み込み HTTP・HTTPS リスナーは Servlet と共通の上限で最大 256 件を並行受信する。受信済みで Java 呼び出し待ちの要求も件数に含め、Java 側では 1 件ずつ実行する。本文上限が既定の 2 MiB の場合、256 件の本文だけで最大 512 MiB になる。実通信で、本文送信途中の POST を別の GET が追い越すこと、257 件目は空きが出るまで待つこと、停止時に残りの受信待ちを取り消すことを確認した。組み込み HTTPS はゲストの JSSE でハンドシェイクを逐次実行し、確立済みの接続だけを [HTTP と共通の待ち行列](../src/runtime_cli/archive/crypto/socket/standalone.rs)に渡す。独自リスナーは従来の逐次受信を維持する。[HTTPS での並行受信試験](../tests/compare-rest-server.sh) は TLS 確立済みの POST を本文 1 バイトで止め、別接続の GET が先に完了し、残り 7 バイトを送ると元の POST も成功することを検査する。HTTPS でも並行受信と受信途中の停止を確認した。[実通信試験](../tests/compare-rest-server.sh) で HTTP・HTTPS のクラス登録、シングルトンの状態維持、未登録パスの 404、ポート競合、停止、受信拒否を確認した。ポート省略時と `-1` 指定時は HTTP 8080、HTTPS 8443 を使用する。既定ポートが使用中なら別の番号を探さず起動を失敗させる。`0` のときだけ OS に選択を任せ、実際に割り当てられた番号で受信許可を検査する。`SeBootstrap.start` では起動時に `Application.getClasses()` と `getSingletons()` から明示登録されたリソースだけを使う。[WAR と共通のパステンプレート解析](../src/wasm/archive_runtime/rest.rs) と Java 正規表現を使う。起動時にパス変数、クエリ、ヘッダー、Cookie、最終パス区間の行列パラメーター、既定値と引数型の対応を保存し、要求を逐次処理する。本文は String または byte[] として渡し、既定の上限は 2 MiB とする。`SeBootstrap.Configuration` の `unjw.rest.maxRequestBytes` でバイト数を指定し、上限超過時はリソースメソッドを呼ばず 413 を返す。明示登録した例外マッパーに加え、[MessageBodyReader と MessageBodyWriter](../tests/compare-rest-server-providers.sh) を検証済み。両方を実装するクラスはインスタンスを共有する。メソッドとクラスの `@Consumes`・`@Produces` は起動時に登録し、本文を読む前に Content-Type と Accept を照合する。406・415、文字コード指定、Writer の失敗時の 500 を確認した。フィルターとインターセプターの対応範囲は上記の単独サーバーの各項に記載した。登録クラスとシングルトンが両方とも空なら公開対象はゼロとし、アプリ本体や依存 JAR の注釈だけでエンドポイントを公開しない。変換時に収集した候補と起動時の登録を区別する。WAR では引き続き [Jakarta REST 4.0 の Servlet 配備規則](https://jakarta.ee/specifications/restful-ws/4.0/jakarta-restful-ws-spec-4.0.html) に従う。
 
-**SSE クライアント**　外部ビルダーが未指定なら[組み込み実装](../src/wasm/bytecode/rest/client/provider/sse.rs)で WebTarget を使う。[受信処理](../src/runtime_cli/archive/http/rest_events.rs) は UTF-8 の分割、複数行の data、id、event、コメント、retry を扱う。1 イベントの上限は既定 2 MiB で、`WebTarget.property("unjw.rest.maxEventBytes", バイト数)` で変更できる。上限超過時は処理済みのイベントを維持し、ProcessingException を onError に通知して切断する。[実通信試験](../tests/compare-rest-sse.sh) は通常終了、204、無効な応答、503 と Retry-After、コールバック内の停止を扱う。[再接続試験](../tests/compare-rest-sse-reconnect.sh) は応答本文の途中で通信を切り、受信済みの ID が次の要求の Last-Event-ID に入ることを検査する。Java 8・25 設定では、サーバーが次のイベントを送らず待機している間に別スレッドから close を呼ぶと、2 秒以内に受信が終了し、接続も閉じた。Java 8 の無期限読み取りでは 25 ミリ秒ごとに他のスレッドに実行機会を渡す。明示した読み取りタイムアウトは維持する。
+**SSE クライアント**　外部ビルダーが未指定なら[組み込み実装](../src/wasm/bytecode/rest/client/provider/sse.rs)で WebTarget を使う。[受信処理](../crates/unjw-rest/src/events.rs) は UTF-8 の分割、複数行の data、id、event、コメント、retry を扱う。1 イベントの上限は既定 2 MiB で、`WebTarget.property("unjw.rest.maxEventBytes", バイト数)` で変更できる。上限超過時は処理済みのイベントを維持し、ProcessingException を onError に通知して切断する。[実通信試験](../tests/compare-rest-sse.sh) は通常終了、204、無効な応答、503 と Retry-After、コールバック内の停止を扱う。[再接続試験](../tests/compare-rest-sse-reconnect.sh) は応答本文の途中で通信を切り、受信済みの ID が次の要求の Last-Event-ID に入ることを検査する。Java 8・25 設定では、サーバーが次のイベントを送らず待機している間に別スレッドから close を呼ぶと、2 秒以内に受信が終了し、接続も閉じた。Java 8 の無期限読み取りでは 25 ミリ秒ごとに他のスレッドに実行機会を渡す。明示した読み取りタイムアウトは維持する。
 
 **SSE 受信時のメモリ使用量**　同じ読み取り内に収まる行は受信バッファーから直接解析し、分割された行だけを一時保存する。行の完了後に保持する行バッファーは最大 8 KiB。イベント本文とメタデータは空行まで保持する。イベントが完成しない読み取りでは接続ごとの空配列を再利用し、次の読み取り待ちに入る前に前回の配列とコールバック引数への参照を解除する。[受信試験](../tests/compare-rest-sse.sh)と[再接続試験](../tests/compare-rest-sse-reconnect.sh)で分割受信、上限超過、停止、Last-Event-ID の引き継ぎを確認した。
 
@@ -2468,11 +2468,11 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 | --- | --- |
 | 暗号・乱数 | [CNG](https://learn.microsoft.com/en-us/windows/win32/seccng/cng-portal) の BCrypt で乱数、ダイジェスト、HMAC、共通鍵暗号、署名・検証、鍵共有を処理する。Java の鍵形式、パディング、例外、途中状態の複製、バッファー位置は共通層で扱う。 |
 | 秘密鍵 | 通常の Java の一時鍵は永続化しない。OS の鍵を明示的に指定した場合は [NCrypt と鍵ストレージプロバイダー](https://learn.microsoft.com/en-us/windows/win32/seccng/key-storage-and-retrieval) を使い、エクスポート不可の鍵はハンドルのまま操作する。 |
-| 証明書・信頼 | [既存の Crypt32 経路](../src/runtime_cli/tls/platform/windows.rs) と [証明書チェーン検証](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain) を利用する。OS の信頼ストアを既定とし、Java 側の明示指定を優先する。不要な外部取得、別ストアへの再試行、`SSL_CERT_FILE`・`SSL_CERT_DIR` の自動採用を行わない。 |
-| TLS | [Schannel と SSPI](https://learn.microsoft.com/en-us/windows/win32/secauthn/secure-channel) を [JSSE](../src/runtime_cli/tls.rs)、[HTTP](../src/runtime_cli/http_tls.rs)、[Servlet](../src/runtime_cli/servlet_tls.rs)、RMI で共有する。クライアント・サーバー、相互認証、SNI、ALPN、セッション再開、終了通知、`SSLEngine` の部分入出力と非同期 I/O を検査する。Java の制約と OS のポリシーをともに満たす場合だけ接続する。 |
+| 証明書・信頼 | [既存の Crypt32 経路](../crates/unjw-tls/src/platform/windows.rs) と [証明書チェーン検証](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain) を利用する。OS の信頼ストアを既定とし、Java 側の明示指定を優先する。不要な外部取得、別ストアへの再試行、`SSL_CERT_FILE`・`SSL_CERT_DIR` の自動採用を行わない。 |
+| TLS | [Schannel と SSPI](https://learn.microsoft.com/en-us/windows/win32/secauthn/secure-channel) を [JSSE](../crates/unjw-tls/src/lib.rs)、[HTTP](../src/runtime_cli/http_tls.rs)、[Servlet](../crates/unjw-servlet/src/tls.rs)、RMI で共有する。クライアント・サーバー、相互認証、SNI、ALPN、セッション再開、終了通知、`SSLEngine` の部分入出力と非同期 I/O を検査する。Java の制約と OS のポリシーをともに満たす場合だけ接続する。 |
 | 汎用多倍長演算 | [BigInteger](../src/runtime_cli/archive/big_integer.rs) と [BigDecimal](../src/runtime_cli/archive/big_decimal.rs) の係数は全 OS で Rust の `num_bigint::BigInt` を共有する。鍵・証明書を扱う OpenSSL プロバイダーとの境界で必要な場合だけ BIGNUM に変換する。速度・ピークメモリ・バイナリサイズの比較は別途行う。 |
 
-**乱数生成の移行状況**　[共通の乱数取得処理](../src/runtime_cli/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。macOS は `CCRandomGenerateBytes` を使い、Linux は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。乱数取得の単体試験は 3 OS で実施した。SHA1PRNG の内部ハッシュや追加シード処理などに OpenSSL 依存が残る。
+**乱数生成の移行状況**　[共通の乱数取得処理](../crates/unjw-crypto/src/entropy.rs) に、SecureRandom・SHA1PRNG の自動シード・UUID・一時ファイル・ZipFS・セッション ID・WebSocket・RMI・SASL・JCE の IV・JKS のソルト・OTLP の識別子・TLS のセッション ID と再開用コンテキスト・DH の秘密値用乱数など 20 ファイルの 23 か所を集約した。Windows は既存の `windows-sys` 経由で [BCryptGenRandom](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) に `BCRYPT_USE_SYSTEM_PREFERRED_RNG` を指定し、失敗時は NTSTATUS を含むエラーを返す。macOS は `CCRandomGenerateBytes` を使い、Linux は OpenSSL の一般用・秘密値用の区別を維持する。DH の呼び出し元が乱数を指定した経路は変更しない。TLS や鍵生成のライブラリ内部で行われる乱数取得は各処理の移行時に切り替える。乱数取得の単体試験は 3 OS で実施した。SHA1PRNG の内部ハッシュや追加シード処理などに OpenSSL 依存が残る。
 
 **実装順と受入条件**
 
@@ -2492,6 +2492,8 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **BigInteger のバイト列変換と演算**　[変換処理](../src/runtime_cli/archive/big_integer.rs) は WasmGC 配列の指定範囲を借用し、符号と絶対値を別々に受け取る場合は `from_bytes_be`、2 の補数は `from_signed_bytes_be` を用いる。ビット演算は整数上で行い、`toByteArray()` で符号付きバイト列に変換する。[比較試験](../tests/fixtures/BigIntegerArithmeticProbe.java) は `tests/compare-runtime.sh --big-integer-arithmetic` で実行する。
 
+**Rust 移行後の比較**　Linux x86_64 の Java 25 設定で OpenJDK 25 と 12 件の標準出力を照合し、全件一致した。対象は `BigIntegerArithmeticProbe`、`IntegerPrimeProbe`、`BigDecimalProbe`、`BigDecimalRoundingProbe`、`BigDecimalPowProbe`、`BigDecimalDivideProbe`、`DecimalExactProbe`、`DecimalSqrtProbe`、`DecimalContextProbe`、`SerializedBigNumbersProbe`、`DhParametersProbe`、`AsymmetricKeyProbe`。DH の試験は Wasm の生成と実行を分けて確認した。Windows・macOS の実機検証と移行前後の性能比較は未実施。
+
 `Cipher` は OpenSSL EVP で AES の ECB・CBC・CTR・CFB・CFB8・OFB・GCM を処理する。ECB と CBC は PKCS#5 パディングに対応する。バイト配列と NIO バッファーを使った分割処理、IV と GCM パラメーターの指定、秘密鍵のラップとアンラップを扱う。`AlgorithmParameters` で AES と GCM のパラメーターを ASN.1 DER に変換し、読み直したパラメーターを `Cipher.init` に渡せる。GCM の復号はタグの検証に成功してから出力を書き込み、同じインスタンスでの暗号化用の鍵と IV の再利用を拒否する。その他の暗号方式と JCE のプロバイダー API は実装途上。[Cipher ランタイム](../src/runtime_cli/archive/crypto/cipher.rs) · [Java Cipher](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/crypto/Cipher.html)
 
 **✅ 暗号処理の入力コピーと出力の再確保を削減。** [MessageDigest・HMAC](../src/runtime_cli/archive/crypto.rs) と [Signature](../src/runtime_cli/archive/crypto/signature.rs) の配列更新では 8 KiB の作業配列を廃止し、検査済みの WasmGC 配列の範囲をまとめて渡す。HMAC の鍵初期化、署名用の鍵の復元、署名検証でも入力を直接参照する。呼び出し後も必要な鍵や一括署名用のメッセージはランタイム側に保持する。
@@ -2508,31 +2510,31 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 `SSLContext` はプラットフォームの信頼ストアを読み込み、TLS 1.2 と 1.3 のクライアント・サーバー用 `SSLEngine` を作成する。NIO バッファーを通じてハンドシェイク、TLS レコードの暗号化と復号、終了通知を処理する。名前の照合は `SSLParameters` の `HTTPS` 設定で有効にする。暗号スイートと ALPN の設定を OpenSSL に渡し、ネゴシエーション結果を Java から参照できる。[TLS レコードの実装](../src/runtime_cli/archive/crypto/engine.rs) · [Java SSLEngine](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLEngine.html)
 
-`SSLEngine`、`SSLSocket`、`HttpClient` の `SSLSession` から、接続で交換した証明書チェーンと主体名を取得できる。チェーンは末端証明書を先頭にし、配列を呼び出しごとに作る。相手の証明書がなければ `SSLPeerUnverifiedException` を返し、自分の証明書を送っていなければ `null` を返す。`X509Certificate` の主体・発行者は、DER と RFC 2253・RFC 1779・正準形式で参照できる。[証明書チェーンの取得](../src/runtime_cli/tls/session.rs) · [Java SSLSession](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSession.html)
+`SSLEngine`、`SSLSocket`、`HttpClient` の `SSLSession` から、接続で交換した証明書チェーンと主体名を取得できる。チェーンは末端証明書を先頭にし、配列を呼び出しごとに作る。相手の証明書がなければ `SSLPeerUnverifiedException` を返し、自分の証明書を送っていなければ `null` を返す。`X509Certificate` の主体・発行者は、DER と RFC 2253・RFC 1779・正準形式で参照できる。[証明書チェーンの取得](../crates/unjw-tls/src/session.rs) · [Java SSLSession](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSession.html)
 
-`SSLSessionContext` は各 `SSLContext` のクライアント・サーバー別にセッションを管理する。Java から ID、作成時刻、最終利用時刻、検索、列挙、容量、期限を扱える。OpenSSL は同じネイティブコンテキストと互換性のある設定で TLS 1.2・1.3 を再開し、最終利用時刻を更新する。サーバーは TLS 1.2 のセッション ID と TLS 1.3 のステートフルなチケットを使う。無効化、期限切れ、容量超過でキャッシュから外れたセッションは再開されず、確立済みの接続は通信を続けられる。[セッション管理](../src/runtime_cli/tls/session.rs) · [TLS の再開](../src/runtime_cli/tls/resumption.rs) · [Java SSLSessionContext](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSessionContext.html)
+`SSLSessionContext` は各 `SSLContext` のクライアント・サーバー別にセッションを管理する。Java から ID、作成時刻、最終利用時刻、検索、列挙、容量、期限を扱える。OpenSSL は同じネイティブコンテキストと互換性のある設定で TLS 1.2・1.3 を再開し、最終利用時刻を更新する。サーバーは TLS 1.2 のセッション ID と TLS 1.3 のステートフルなチケットを使う。無効化、期限切れ、容量超過でキャッシュから外れたセッションは再開されず、確立済みの接続は通信を続けられる。[セッション管理](../crates/unjw-tls/src/session.rs) · [TLS の再開](../crates/unjw-tls/src/resumption.rs) · [Java SSLSessionContext](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSessionContext.html)
 
 `SSLSession` は `putValue`・`getValue`・`getValueNames`・`removeValue` で Java オブジェクトを保持する。キャッシュからの取得や TLS 再開後のセッションで値を共有する。値の追加・置換・削除は `SSLSessionBindingListener` に通知する。HTTPS 応答からも同じ値を読み取れる。すでに取得したセッションは無効化後も値を保持する。[値の保持](../src/runtime_cli/archive/crypto/session/values.rs) · [Java SSLSessionBindingListener](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSessionBindingListener.html)
 
-`ExtendedSSLSession` は OpenSSL のハンドシェイクで交換した署名方式、SNI のサーバー名、添付された OCSP 応答を公開する。クライアント証明書を要求しないサーバーは OpenSSL が求めた双方共通の署名方式をローカル側の候補として返す。HTTPS 応答も読み取り専用の拡張セッションを公開する。[TLS メタデータ](../src/runtime_cli/tls/metadata.rs) · [Java ExtendedSSLSession](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/ExtendedSSLSession.html)
+`ExtendedSSLSession` は OpenSSL のハンドシェイクで交換した署名方式、SNI のサーバー名、添付された OCSP 応答を公開する。クライアント証明書を要求しないサーバーは OpenSSL が求めた双方共通の署名方式をローカル側の候補として返す。HTTPS 応答も読み取り専用の拡張セッションを公開する。[TLS メタデータ](../crates/unjw-tls/src/metadata.rs) · [Java ExtendedSSLSession](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/ExtendedSSLSession.html)
 
-Java 25 の `SSLEngine` と `SSLSocket` は TLS 1.2・1.3 の鍵素材をバイト配列または `SecretKey` として取得できる。導出に OpenSSL の HMAC と HKDF を使う。再開した接続は接続固有の鍵素材を保持し、同じセッション ID の検索結果は最新の接続を指す。HTTPS 応答経由のエクスポートは OpenJDK と同様に `UnsupportedOperationException` を返す。[TLS エクスポーター](../src/runtime_cli/tls/exporter.rs)
+Java 25 の `SSLEngine` と `SSLSocket` は TLS 1.2・1.3 の鍵素材をバイト配列または `SecretKey` として取得できる。導出に OpenSSL の HMAC と HKDF を使う。再開した接続は接続固有の鍵素材を保持し、同じセッション ID の検索結果は最新の接続を指す。HTTPS 応答経由のエクスポートは OpenJDK と同様に `UnsupportedOperationException` を返す。[TLS エクスポーター](../crates/unjw-tls/src/exporter.rs)
 
-`SSLParameters.setServerNames` はリストをコピーする。クライアントのエンジンやソケットで `host_name` を明示したり、空リストで SNI を無効にしたりできる。`HttpClient` は URI の DNS 名を優先し、IP リテラルでは設定した名前を使う。セッション再開時は実際に送る名前も照合する。SNI の独自タイプの送信は実装途上。[OpenSSL の設定](../src/runtime_cli/tls.rs) · [Java SSLParameters](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLParameters.html)
+`SSLParameters.setServerNames` はリストをコピーする。クライアントのエンジンやソケットで `host_name` を明示したり、空リストで SNI を無効にしたりできる。`HttpClient` は URI の DNS 名を優先し、IP リテラルでは設定した名前を使う。セッション再開時は実際に送る名前も照合する。SNI の独自タイプの送信は実装途上。[OpenSSL の設定](../crates/unjw-tls/src/lib.rs) · [Java SSLParameters](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLParameters.html)
 
-サーバー側の `SSLParameters.setSNIMatchers` は Java のマッチャーを保持する。OpenSSL は ClientHello の処理を中断し、`SSLEngine` の委譲タスクまたは `SSLSocket` の接続処理で判定を実行してから再開する。再開接続も判定する。`SNIHostName.createSNIMatcher` は `Pattern` と NIO の `PathMatcher` が使うエンジンで、ASCII 名と国際化ドメイン名の全体を照合する。新しい Wasm は対象 JDK を渡し、構文エラーの理由と位置を受け取る。旧形式は Java 25 の規則を使う。[Java 25 との比較](../tests/fixtures/SniPatternProbe.java)で先読み、後方参照、大文字小文字、構文エラーを確認した。[SNI コールバック](../src/runtime_cli/tls/matcher.rs) · [Java SNIMatcher](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SNIMatcher.html)
+サーバー側の `SSLParameters.setSNIMatchers` は Java のマッチャーを保持する。OpenSSL は ClientHello の処理を中断し、`SSLEngine` の委譲タスクまたは `SSLSocket` の接続処理で判定を実行してから再開する。再開接続も判定する。`SNIHostName.createSNIMatcher` は `Pattern` と NIO の `PathMatcher` が使うエンジンで、ASCII 名と国際化ドメイン名の全体を照合する。新しい Wasm は対象 JDK を渡し、構文エラーの理由と位置を受け取る。旧形式は Java 25 の規則を使う。[Java 25 との比較](../tests/fixtures/SniPatternProbe.java)で先読み、後方参照、大文字小文字、構文エラーを確認した。[SNI コールバック](../crates/unjw-tls/src/matcher.rs) · [Java SNIMatcher](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SNIMatcher.html)
 
-サーバー側の `SSLEngine` と `SSLSocket` は `setHandshakeApplicationProtocolSelector` で Java の ALPN セレクターを登録できる。接続オブジェクトとクライアントの提示順を保った変更不可リストを渡す。提示された名前を返すと選択し、空文字列を返すと ALPN を省略する。`null` または未提示の名前を返すと `no_application_protocol` で接続を拒否する。エンジンでは委譲タスク、ソケットではハンドシェイクを開始した操作が呼び出す。選択結果はサーバー側のセッション再開条件に含める。[ALPN コールバック](../src/runtime_cli/tls/alpn.rs) · [Java SSLEngine](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLEngine.html) · [Java SSLSocket](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSocket.html)
+サーバー側の `SSLEngine` と `SSLSocket` は `setHandshakeApplicationProtocolSelector` で Java の ALPN セレクターを登録できる。接続オブジェクトとクライアントの提示順を保った変更不可リストを渡す。提示された名前を返すと選択し、空文字列を返すと ALPN を省略する。`null` または未提示の名前を返すと `no_application_protocol` で接続を拒否する。エンジンでは委譲タスク、ソケットではハンドシェイクを開始した操作が呼び出す。選択結果はサーバー側のセッション再開条件に含める。[ALPN コールバック](../crates/unjw-tls/src/alpn.rs) · [Java SSLEngine](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLEngine.html) · [Java SSLSocket](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/SSLSocket.html)
 
-エンジンとソケットで `getHandshakeSession()` を実装した。OpenSSL の交渉が進むにつれてプロトコル、暗号スイート、SNI、署名方式、証明書チェーンを Java 側のセッションへ反映する。完了時には同じ Java オブジェクトを `getSession()` から返し、登録済みの値を引き継ぐ。TLS 1.2 の ALPN コールバックは OpenJDK より早い段階で動作する。この時点で複数の暗号スイートが候補にある場合、OpenSSL が選択するまで暗号スイートは未確定となる。[交渉中のセッション](../src/runtime_cli/tls/session.rs) · [OpenSSL の暗号スイート取得](https://docs.openssl.org/master/man3/SSL_get_current_cipher/)
+エンジンとソケットで `getHandshakeSession()` を実装した。OpenSSL の交渉が進むにつれてプロトコル、暗号スイート、SNI、署名方式、証明書チェーンを Java 側のセッションへ反映する。完了時には同じ Java オブジェクトを `getSession()` から返し、登録済みの値を引き継ぐ。TLS 1.2 の ALPN コールバックは OpenJDK より早い段階で動作する。この時点で複数の暗号スイートが候補にある場合、OpenSSL が選択するまで暗号スイートは未確定となる。[交渉中のセッション](../crates/unjw-tls/src/session.rs) · [OpenSSL の暗号スイート取得](https://docs.openssl.org/master/man3/SSL_get_current_cipher/)
 
 `KeyStore` は PKCS#12 の信頼済み証明書を読み込む。`CertificateFactory` で単一の DER・PEM 証明書を読み込み、初期化したストアへ登録することもできる。`TrustManagerFactory` の `PKIX` と `SunX509` は初期化時点の証明書を保持する。`SSLContext.init()` にそのマネージャーを渡すと、`SSLEngine` と `HttpClient` が指定したアンカーで検証する。空の信頼ストアは接続相手を拒否する。[信頼ストアの実装](../src/runtime_cli/archive/crypto/trust.rs) · [Java TrustManagerFactory](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/TrustManagerFactory.html)
 
-PKCS#12 の秘密鍵はエントリー単位で保持し、`KeyStore.getKey()` または `KeyManagerFactory.init()` でパスワードを検証して復号する。`SSLContext.init()` に組み込みの鍵マネージャーを渡すと、`SSLEngine` と `HttpClient` が相互 TLS に使える。OpenSSL は相手が要求した認証局と署名方式に合う証明書チェーンを選ぶ。サーバー側 `SSLEngine` はクライアント証明書を要求または必須にできる。[鍵ストアの実装](../src/runtime_cli/archive/crypto/trust/keys.rs) · [TLS 証明書の選択](../src/runtime_cli/tls/identity.rs)
+PKCS#12 の秘密鍵はエントリー単位で保持し、`KeyStore.getKey()` または `KeyManagerFactory.init()` でパスワードを検証して復号する。`SSLContext.init()` に組み込みの鍵マネージャーを渡すと、`SSLEngine` と `HttpClient` が相互 TLS に使える。OpenSSL は相手が要求した認証局と署名方式に合う証明書チェーンを選ぶ。サーバー側 `SSLEngine` はクライアント証明書を要求または必須にできる。[鍵ストアの実装](../src/runtime_cli/archive/crypto/trust/keys.rs) · [TLS 証明書の選択](../crates/unjw-tls/src/identity.rs)
 
-`SSLContext.init()` で Java 定義の `X509ExtendedKeyManager` を登録し、`SSLEngine` と `SSLSocket` のサーバー認証やクライアント認証に使える。ソケットは `X509KeyManager` も受け付ける。OpenSSL の証明書選択を中断し、接続、鍵種別、認証局を Java に渡す。Java が選んだエイリアスの鍵と証明書チェーンを OpenSSL に設定して再開する。OpenSSL にある鍵を再利用し、他の Java プロバイダーからは DER の証明書と PKCS#8 の鍵を取得する。エクスポートできない鍵は実装途上。[Java 鍵選択の実装](../src/runtime_cli/tls/identity/selection.rs) · [Java X509ExtendedKeyManager](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/X509ExtendedKeyManager.html)
+`SSLContext.init()` で Java 定義の `X509ExtendedKeyManager` を登録し、`SSLEngine` と `SSLSocket` のサーバー認証やクライアント認証に使える。ソケットは `X509KeyManager` も受け付ける。OpenSSL の証明書選択を中断し、接続、鍵種別、認証局を Java に渡す。Java が選んだエイリアスの鍵と証明書チェーンを OpenSSL に設定して再開する。OpenSSL にある鍵を再利用し、他の Java プロバイダーからは DER の証明書と PKCS#8 の鍵を取得する。エクスポートできない鍵は実装途上。[Java 鍵選択の実装](../crates/unjw-tls/src/identity/selection.rs) · [Java X509ExtendedKeyManager](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/javax/net/ssl/X509ExtendedKeyManager.html)
 
-クライアント・サーバー双方の `SSLEngine` と `SSLSocket` は、Java 定義の `X509TrustManager` と `X509ExtendedTrustManager` で接続相手の証明書を検証できる。OpenSSL の検証を一時停止し、チェーンと認証方式を Java に渡す。拡張マネージャーには接続も渡すため、交渉中のセッションを参照できる。エンジンでは委譲タスク、ソケットではハンドシェイクを開始する操作で検証し、拒否時には元の Java 例外を原因として保持する。通常の信頼マネージャーには、JSSE がコールバック後に `SSLParameters` で指定された HTTPS の接続先照合を適用する。独自の拡張マネージャーは照合を担当し、接続を受け取る組み込みの検証メソッドにも委譲できる。サーバーはクライアント証明書を要求するとき、`getAcceptedIssuers()` が返した証明書のサブジェクトを認証局一覧として提示する。[Java 証明書検証の実装](../src/runtime_cli/tls/verification.rs) · [OpenSSL 3.0 の検証再試行](https://docs.openssl.org/3.0/man3/SSL_set_retry_verify/)
+クライアント・サーバー双方の `SSLEngine` と `SSLSocket` は、Java 定義の `X509TrustManager` と `X509ExtendedTrustManager` で接続相手の証明書を検証できる。OpenSSL の検証を一時停止し、チェーンと認証方式を Java に渡す。拡張マネージャーには接続も渡すため、交渉中のセッションを参照できる。エンジンでは委譲タスク、ソケットではハンドシェイクを開始する操作で検証し、拒否時には元の Java 例外を原因として保持する。通常の信頼マネージャーには、JSSE がコールバック後に `SSLParameters` で指定された HTTPS の接続先照合を適用する。独自の拡張マネージャーは照合を担当し、接続を受け取る組み込みの検証メソッドにも委譲できる。サーバーはクライアント証明書を要求するとき、`getAcceptedIssuers()` が返した証明書のサブジェクトを認証局一覧として提示する。[Java 証明書検証の実装](../crates/unjw-tls/src/verification.rs) · [OpenSSL 3.0 の検証再試行](https://docs.openssl.org/3.0/man3/SSL_set_retry_verify/)
 
 バイナリアーカイブで TCP の `Socket` と `ServerSocket` を開き、ストリームから読み書きできる。`SSLContext` のファクトリは `SSLSocket` と `SSLServerSocket` を作成し、鍵・信頼ストア、暗号スイート、ALPN、クライアント認証を TCP 上の TLS に反映する。接続、読み取り、受け付けにタイムアウトを適用する。接続済みの TCP ソケットにはクライアントとサーバーの両方で TLS を重ねられる。サーバーはファクトリ呼び出し時に先読み済みの有限ストリームを読み切って閉じ、TCP の続きと合わせて TLS に渡す。読み取りタイムアウトは元のソケットと共有し、`autoClose=false` で TLS が正常に終了すれば元の接続を平文で再利用できる。TLS の多重化と独自ソケットへの対応は実装途上。[ソケットの実装](../src/runtime_cli/archive/crypto/socket.rs)
 
@@ -4416,7 +4418,7 @@ Java 21 以降の `List.reversed()` は添字と走査方向を反転したラ�
 
 <a id="scope-servlet-auth"></a>
 
-**Servlet の CLIENT-CERT 認証**　[記述子](../src/wasm/http/servlet/descriptor.rs) に `CLIENT-CERT` を指定して WAR を再変換する。起動時は [TLS リスナー](../src/runtime_cli/servlet_tls.rs) の `--tls-cert` と `--tls-key` に加えて `--tls-client-ca` に専用 CA を指定し、[realm](../src/runtime_cli/servlet_realm.rs) の `certificates` に検証済みリーフ証明書の DER の SHA-256 指紋、ユーザー名、ロールを登録する。証明書未提示では公開 URL を許可し、保護 URL への未提示、未登録、ロール不足は 403 とする。提示された証明書の検証失敗は TLS 接続を拒否する。接続ごとに再検証するため、このモードだけ TLS セッション再開を無効にする。HTTP ヘッダーやセッションの認証情報は代用しない。
+**Servlet の CLIENT-CERT 認証**　[記述子](../src/wasm/http/servlet/descriptor.rs) に `CLIENT-CERT` を指定して WAR を再変換する。起動時は [TLS リスナー](../crates/unjw-servlet/src/tls.rs) の `--tls-cert` と `--tls-key` に加えて `--tls-client-ca` に専用 CA を指定し、[realm](../crates/unjw-servlet/src/realm.rs) の `certificates` に検証済みリーフ証明書の DER の SHA-256 指紋、ユーザー名、ロールを登録する。証明書未提示では公開 URL を許可し、保護 URL への未提示、未登録、ロール不足は 403 とする。提示された証明書の検証失敗は TLS 接続を拒否する。接続ごとに再検証するため、このモードだけ TLS セッション再開を無効にする。HTTP ヘッダーやセッションの認証情報は代用しない。
 
 [Servlet 6.1 第3章](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1) のリクエスト属性 `jakarta.servlet.request.X509Certificate` にはリーフとクライアントが送った検証済みの中間証明書を順に格納する。旧名前空間では `javax.servlet.request.X509Certificate` を使う。[ループバック試験](../tests/compare-servlet-client-cert.py) で通常の Wasm、WASI HTTP コンポーネント、旧名前空間の WAR について、未提示、未信頼、期限切れ、未登録、ロール不足、登録済みユーザーの認証方式・主体・ロール・証明書、HTTP/2 の接続再利用を確認した。専用 CA と realm の指定漏れ、指紋の重複は起動時に拒否した。旧名前空間では `unjw.config.json` の `run` から専用 CA を指定した。既存の BASIC 認証を含む `--declare-roles` は両形式で各 29 件が一致した。
 
@@ -4655,7 +4657,7 @@ Java ソースをビルドするときに、**どのクラスが生成され、�
 | 現在の unjw | 計画に生かす点 |
 |---|---|
 | JAR・WAR・Spring Boot fat JAR 内のクラスファイルを読み、バイトコードを WasmGC 命令へ変換する。 | クラス階層と配備物全体を解析し、到達する実装とリソースをリンクする。[コンパイラ](../src/wasm/bytecode.rs) |
-| Rust ランタイムが標準クラスと `java.compiler` の API を提供する。`JavaCompiler.run` と `getTask` は Wasmtime ホスト内で、OpenJDK のコンパイラクラスを参照して Rust で再実装したコンパイラを使う。 | CLI と Servlet の双方から使える標準 API の実装を拡張し、OpenJDK を使った差分試験で API ごとの動作を確認する。OpenJDK と Tomcat の参照用ファイルは Cargo のパッケージ対象から外す。[Rust のコンパイラ呼び出し](../src/runtime_cli/archive/compiler.rs) |
+| Rust ランタイムが標準クラスと `java.compiler` の API を提供する。`JavaCompiler.run` と `getTask` は Wasmtime ホスト内で、OpenJDK のコンパイラクラスを参照して Rust で再実装したコンパイラを使う。 | CLI と Servlet の双方から使える標準 API の実装を拡張し、OpenJDK を使った差分試験で API ごとの動作を確認する。OpenJDK と Tomcat の参照用ファイルは Cargo のパッケージ対象から外す。[Rust のコンパイラ呼び出し](../crates/unjw-tools/src/lib.rs) |
 | オブジェクトは GC 構造体。プリミティブ配列と文字列はデータ配列を包む構造体を持つ。ホスト引数と canonical ABI のための一時リニアメモリもある。 | GC が追跡すべき参照、Rust が所有する数値・バイト列、WASI に渡す一時領域にそれぞれ寿命を与える。型と配列 · [一時メモリ](../src/wasm/memory.rs) |
 | 別々にコンパイルした JAR は明示的な native binding でリンクできる。共有ヒープ上では互換な core 関数シグネチャを通して Java 参照を渡す。 | 単一 JAR 内の専用表現と JAR 間の公開表現を区別する。既存の明示 binding の優先順位を保つ。native binding · [共有リンク](../src/wasm/shared.rs) |
 | 仮想呼び出しはクラス階層から型テストを生成する。例外、クラス初期化、モニター、リフレクションに実装と試験がある。 | 高速経路にも Java の副作用、失敗時の状態、オブジェクト同一性を引き継ぐ。既存の試験を一般経路と最適化経路の両方で再利用する。dispatch · リンク試験 · コンパイラ試験 |
@@ -4861,9 +4863,9 @@ SDK と一緒に配布する実装は、アプリごとに必要な部分をリ�
 
 `unjw compile` は、Servlet API を参照する JAR・WAR を読み、同梱ランタイムをアプリの Java クラスと同じ WasmGC ヒープにリンクする。`--servlet` を指定すると Java 側のデプロイメント入口を生成する。`unjw run` は起動時に同梱ランタイムの WASI HTTP ハンドラーとリクエスト・レスポンス変換をリンクし、セッションの時計と乱数、HTTP バージョン、TCP 接続の両端のアドレスとポートを供給する。接続情報は要求ごとに失効する識別子で参照し、IP アドレスの文字列化は Servlet が読み取る時点まで遅延する。外部の WASI HTTP ホスト用には `--standalone-servlet` でハンドラーと通信、時計、乱数のアダプターをコンポーネントへ同梱する。
 
-受信 URI の Servlet・フィルターマッピング用の正規化は `unjw run` の Rust ランタイムが行う。正規化済みのパスは、リクエストから取り出した Java 文字列を再利用する。変換が必要な場合は正規化後のパスを UTF-8 で渡す。`getRequestURI()` と `getQueryString()` は元の URI の各部分を返す。外部 WASI ホスト向けの成果物はゲスト側で同じ処理を行う。[Rust のパス処理](../src/runtime_cli/servlet_path.rs) · [Jakarta Servlet 6.1 §3.5](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1#request-uri-path-processing)
+受信 URI の Servlet・フィルターマッピング用の正規化は `unjw run` の Rust ランタイムが行う。正規化済みのパスは、リクエストから取り出した Java 文字列を再利用する。変換が必要な場合は正規化後のパスを UTF-8 で渡す。`getRequestURI()` と `getQueryString()` は元の URI の各部分を返す。外部 WASI ホスト向けの成果物はゲスト側で同じ処理を行う。[Rust のパス処理](../crates/unjw-servlet/src/path.rs) · [Jakarta Servlet 6.1 §3.5](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1#request-uri-path-processing)
 
-Servlet の URL マッピングは、コンテキスト初期化後に Rust ランタイムがデプロイメント単位で索引化する。索引は実際に登録されたマッピングを Java の UTF-16 コード単位で照合する。Java 側は選ばれた登録番号から `HttpServletMapping` と `pathInfo` を構築する。コンテキスト初期化中に取得するディスパッチャーと、外部ホスト向けの配備は Java のマッピング処理を使う。[Rust の索引](../src/runtime_cli/servlet_routing.rs) · [Jakarta Servlet 6.1 §12](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1#mapping-requests-to-servlets)
+Servlet の URL マッピングは、コンテキスト初期化後に Rust ランタイムがデプロイメント単位で索引化する。索引は実際に登録されたマッピングを Java の UTF-16 コード単位で照合する。Java 側は選ばれた登録番号から `HttpServletMapping` と `pathInfo` を構築する。コンテキスト初期化中に取得するディスパッチャーと、外部ホスト向けの配備は Java のマッピング処理を使う。[Rust の索引](../crates/unjw-servlet/src/routing.rs) · [Jakarta Servlet 6.1 §12](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1#mapping-requests-to-servlets)
 
 名前付きアプリは `--source-module` でコンパイルするとき、`requires jakarta.servlet;` で同梱 Servlet API を参照できる。Java 25 の `import module jakarta.servlet;` と、リフレクションでのモジュール名も同じモジュール定義を使う。`ServletContext` はコンテナとアプリの Servlet バージョンをそれぞれ公開し、起動処理で宣言されたロールをデプロイメントのロール一覧に加える。`HttpSession.Accessor` のコールバックはデプロイメントの WasmGC ヒープにあるセッションを操作し、ホストの単調時計を使う既存の有効期限管理に参加する。無効化、期限切れ、セッション ID の変更後には、以前取得したアクセサーでコールバックを実行できない。
 
@@ -4926,7 +4928,7 @@ CLI と `unjw.config.json` の実行引数で `--allow-incoming` と `--allow-ou
 
 - `--listen` は組み込みサーバーのバインド先。独自の Java サーバーはアプリ内でバインドする。受信許可は接続元 IP とローカルの待ち受けポートを組で検査し、HTTP・TLS 処理や Java への引き渡しより前に拒否する。接続元の一時ポートや転送ヘッダーは使わない。
 - 送信許可は接続先 IP と宛先ポートで照合する。確立済み TCP 接続の応答には逆方向の許可を要求しない。両方向とも起動時にドメイン名を解決し、アドレスを固定する。IP を共有する名前の識別や接続元の本人確認には使えない。
-- [共通処理](../src/runtime_cli/network/access.rs) を [Java ソケットの方向別試験](../tests/compare-network-directions.sh) と [HTTP 待ち受け試験](../tests/compare-network-listener.sh) で検証した。片方向のみ指定した場合、両方向の許可・拒否、同一ポートに対する接続元の違い、転送ヘッダーを信用しないことを確認した。生の WASI の受信コールバックにはローカルポートが渡らないため、複数ポートで異なる送信元を指定すると全許可ポートに共通の送信元だけが通る。Java のソケットはポートを取得して個々の組を検査する。
+- [共通処理](../crates/unjw-net/src/access.rs) を [Java ソケットの方向別試験](../tests/compare-network-directions.sh) と [HTTP 待ち受け試験](../tests/compare-network-listener.sh) で検証した。片方向のみ指定した場合、両方向の許可・拒否、同一ポートに対する接続元の違い、転送ヘッダーを信用しないことを確認した。生の WASI の受信コールバックにはローカルポートが渡らないため、複数ポートで異なる送信元を指定すると全許可ポートに共通の送信元だけが通る。Java のソケットはポートを取得して個々の組を検査する。
 
 ### I/O と起動処理の最適化
 
@@ -5658,7 +5660,7 @@ channel.sink.accept(new Event(payload(i)));
 
 `JavaCompiler.run` と `getTask` は `-parameters` を受け付ける。クラスファイルの `MethodParameters` 属性に仮引数名と修飾子を記録する。内部クラスと列挙型のコンストラクター、ブリッジメソッドの暗黙・合成引数も含む。レコードの正規コンストラクターの仮引数名は既定で記録する。Java 21・25 のコンパイラでは、名前の出力を指定しない場合も暗黙・合成引数のフラグを記録する。Wasmtime 上で実行した両 API の出力を、Java 8・11・17・21・25 の OpenJDK と比較した。[クラスファイル生成](../src/java/compiler/emit.rs) · [JVM MethodParameters 属性](https://docs.oracle.com/javase/specs/jvms/se25/html/jvms-4.html#jvms-4.7.24)
 
-`ToolProvider.getSystemJavaCompiler().run(...)` から Rust のクラスファイル生成器を実行できる。WASI の事前オープンを通して UTF-8 ソースとクラスパスの依存 JAR を読み、`-d` の出力先またはソースと同じディレクトリに `.class` を生成する。Java 11 以降では `--release` で対象を選べる。[コンパイラの実行エントリーポイント](../src/runtime_cli/archive/compiler.rs)
+`ToolProvider.getSystemJavaCompiler().run(...)` から Rust のクラスファイル生成器を実行できる。WASI の事前オープンを通して UTF-8 ソースとクラスパスの依存 JAR を読み、`-d` の出力先またはソースと同じディレクトリに `.class` を生成する。Java 11 以降では `--release` で対象を選べる。[コンパイラの実行エントリーポイント](../crates/unjw-tools/src/lib.rs)
 
 Java 25 の `run` と `getTask` はコンパクトソースをコンパイルできる。ファイル名から暗黙クラスの名前を決め、既定コンストラクター、フィールド、メンバークラスを出力する。`java.base` の暗黙インポートと起動可能な `main` の検査を行う。ファイルとメモリ上のソースから生成したクラスを OpenJDK と Wasmtime の双方で実行した。[Rust のクラスファイル生成](../src/java/compiler/emit.rs) · [OpenJDK の Check](https://github.com/openjdk/jdk/blob/jdk-25%2B36/src/jdk.compiler/share/classes/com/sun/tools/javac/comp/Check.java) · [JLS の暗黙クラス](https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.1.8)
 
@@ -5666,9 +5668,9 @@ Java 25 の `run` と `getTask` はコンパクトソースをコンパイルで
 
 `getTask` は `call()` で Java ファイルオブジェクトのソースを読み、生成したクラスを WASI の出力先またはカスタムファイルマネージャーの出力ストリームに渡す。診断は `DiagnosticListener` または `Writer` に渡し、ソース範囲があるエラーでは元のファイルオブジェクトと UTF-16 の位置を保持する。カスタムファイルマネージャーからの依存型の検索は実装途上。[コンパイルタスク](../src/wasm/bytecode/compiler/task.rs)
 
-`getStandardFileManager` は、WASI で事前オープンしたディレクトリ上のファイルを、ファイル名、`File`、`Path` から Java ファイルオブジェクトとして扱う。指定された文字コードでソースを読み、`CLASS_PATH` の JAR とクラスファイルディレクトリを依存型の解決に使う。クラスファイルは指定した `CLASS_OUTPUT` またはファイルソースと同じディレクトリに生成する。設定済みの場所ではパッケージと種別による列挙、検索パス順でのクラス・ソース・リソースの取得、JAR のメンバーの読み出しを扱う。マルチリリース JAR を初めて開く際はタスクの対象リリースを反映し、開いたビューは同じファイルマネージャーで再利用する。ZIP 内を表す `Path` と追加のファイルシステムプロバイダーは実装途上。[標準ファイルマネージャー](../src/wasm/bytecode/compiler/manager.rs) · [入力検索](../src/runtime_cli/archive/compiler/file_manager.rs)
+`getStandardFileManager` は、WASI で事前オープンしたディレクトリ上のファイルを、ファイル名、`File`、`Path` から Java ファイルオブジェクトとして扱う。指定された文字コードでソースを読み、`CLASS_PATH` の JAR とクラスファイルディレクトリを依存型の解決に使う。クラスファイルは指定した `CLASS_OUTPUT` またはファイルソースと同じディレクトリに生成する。設定済みの場所ではパッケージと種別による列挙、検索パス順でのクラス・ソース・リソースの取得、JAR のメンバーの読み出しを扱う。マルチリリース JAR を初めて開く際はタスクの対象リリースを反映し、開いたビューは同じファイルマネージャーで再利用する。ZIP 内を表す `Path` と追加のファイルシステムプロバイダーは実装途上。[標準ファイルマネージャー](../src/wasm/bytecode/compiler/manager.rs) · [入力検索](../crates/unjw-tools/src/file_manager.rs)
 
-Java 11 以降では、設定したモジュールパスからモジュール JAR、自動モジュール、展開済みモジュールの配置先を取得できる。モジュールソースパス上の `module-info.java` からもモジュール名を読み、取得した配置先をクラスやリソースの検索とモジュール別の出力に使える。`SYSTEM_MODULES` は対象リリースのモジュールを列挙し、各モジュールの記述子と登録済みランタイム型を `jrt:` の仮想クラスファイルとして返す。クラスファイルの内容は Rust 側の宣言から生成する。JRT の `Path` とファイルシステムプロバイダーは実装途上。[モジュールの探索](../src/runtime_cli/archive/compiler/modules.rs) · [仮想クラスファイル](../src/java/compiler/platform.rs)
+Java 11 以降では、設定したモジュールパスからモジュール JAR、自動モジュール、展開済みモジュールの配置先を取得できる。モジュールソースパス上の `module-info.java` からもモジュール名を読み、取得した配置先をクラスやリソースの検索とモジュール別の出力に使える。`SYSTEM_MODULES` は対象リリースのモジュールを列挙し、各モジュールの記述子と登録済みランタイム型を `jrt:` の仮想クラスファイルとして返す。クラスファイルの内容は Rust 側の宣言から生成する。JRT の `Path` とファイルシステムプロバイダーは実装途上。[モジュールの探索](../crates/unjw-tools/src/modules.rs) · [仮想クラスファイル](../src/java/compiler/platform.rs)
 
 Java 11 以降の Rust コンパイラは、複数の名前付きモジュールの `module-info.java` とソースを同じタスクでコンパイルできる。モジュール記述子には依存、公開、開放、サービス利用、サービス提供を出力する。ネストしたサービスプロバイダーはバイナリ名で記録する。公開静的な `provider()` があれば戻り値の型を、コンストラクターを使う場合は公開引数なしコンストラクターと生成可能性を検査する。`--module-path` または標準ファイルマネージャーの `MODULE_PATH` からモジュール JAR、自動モジュール、展開済みモジュールの依存を解決する。標準ライブラリの完全な型情報は実装途上。[モジュール記述子の生成](../src/java/compiler/emit/module_class.rs) · [OpenJDK の Modules](https://github.com/openjdk/jdk/blob/jdk-25%2B36/src/jdk.compiler/share/classes/com/sun/tools/javac/comp/Modules.java#L1007-L1063)
 
@@ -7528,7 +7530,7 @@ Java 8・11・17・21・25 の埋め込みデータ全627,000件で、登録キ�
 
 **✅ 入力再利用と必須の ASCII 接頭辞による検索を実装済み** [RegexStep](../src/runtime_cli/archive/regex.rs) の変更前は `find()` ごとに全文をコピーしていた。表の例では終端の失敗を含めて129回、合計1,056,768 Bを読む。[入力が String と分かる経路](../src/wasm/bytecode/text/regular.rs) では最初の検索時に8,192 Bを一度だけコピーし、同じ Matcher で再利用する。一括転送にこれだけを加えると141〜148 µsだった。入力の長さを N、一致数を M とすると、転送量は `2N × (M + 1)` Bから `2N` Bになる。正規表現自体の計算量は別に評価する。
 
-[正規表現の命令列](../src/runtime_cli/archive/regex/engine.rs) から一致の先頭に必ず現れる文字列を特定できれば、その位置だけで既存の照合処理を実行する。別の試作ではパターンのコンパイル時に `id=([0-9]+)` の先頭3文字を取り出し、既存の依存ライブラリの `memchr::memmem::Finder` に登録した。Rust に取り込んだ UTF-16 列と同じバイト順で探し、コード単位の途中から始まる候補を除く。候補が不一致なら、重なる次の候補も残す。
+[正規表現の命令列](../crates/unjw-regex/src/engine.rs) から一致の先頭に必ず現れる文字列を特定できれば、その位置だけで既存の照合処理を実行する。別の試作ではパターンのコンパイル時に `id=([0-9]+)` の先頭3文字を取り出し、既存の依存ライブラリの `memchr::memmem::Finder` に登録した。Rust に取り込んだ UTF-16 列と同じバイト順で探し、コード単位の途中から始まる候補を除く。候補が不一致なら、重なる次の候補も残す。
 
 | 4,096コード単位、32ごとに `id=17 ` が1件、入力再利用あり | 全位置で評価 | `i` だけを探す | `id=` を探す |
 | --- | ---: | ---: | ---: |
@@ -7696,10 +7698,10 @@ MIME 復号は区切りをまとめて読み飛ばし、4文字のまとまり�
 
 ## 47. Java の正規表現のうち、同じ結果を返せる処理を Rust の regex に切り替える
 
-**✅ ASCII に限定できる式の全体一致、検索、分割を Java 8・11・17・21・25 で比較済み。** [変換処理](../src/runtime_cli/archive/regex/ascii.rs) は Java の構文木から正の ASCII 文字クラス、連結、選択、捕捉、1 回以上の貪欲な反復を変換する。UTF-16 の各コード単位を 1 バイトに投影し、非 ASCII は 0x80 にする。ただし [Latin-1 の入力キャッシュ](#scope-regex-width)は上位128種類もそのまま使う。全体一致は式を両端に固定し、部分検索の捕捉位置は Matcher ごとに再利用する。対象は `PathMatcher`、`Pattern.split`、および 65,536 コード単位以下の不変の String を使う `Matcher.matches` と `find`。`String.matches` と `Pattern.matches` もこの経路を使う。可変入力、部分領域、反復内の捕捉、ゼロ幅や先読み等は既存エンジンを使う。
+**✅ ASCII に限定できる式の全体一致、検索、分割を Java 8・11・17・21・25 で比較済み。** [変換処理](../crates/unjw-regex/src/ascii.rs) は Java の構文木から正の ASCII 文字クラス、連結、選択、捕捉、1 回以上の貪欲な反復を変換する。UTF-16 の各コード単位を 1 バイトに投影し、非 ASCII は 0x80 にする。ただし [Latin-1 の入力キャッシュ](#scope-regex-width)は上位128種類もそのまま使う。全体一致は式を両端に固定し、部分検索の捕捉位置は Matcher ごとに再利用する。対象は `PathMatcher`、`Pattern.split`、および 65,536 コード単位以下の不変の String を使う `Matcher.matches` と `find`。`String.matches` と `Pattern.matches` もこの経路を使う。可変入力、部分領域、反復内の捕捉、ゼロ幅や先読み等は既存エンジンを使う。
 
 - 実行時キャッシュは Java バージョン、元の式、フラグ、全体一致か部分検索かで区別し、変換不可の結果も含め 32 件まで保持する。式は 256 コード単位以下、正規表現のコンパイル上限は 128 KiB、DFA キャッシュの設定は 64 KiB。入力 1,024 コード単位以上または同じ条件で 3 回目の使用時に変換を試みる。これらは暫定値で、プロセス全体のメモリ上限ではない。
-- `hitEnd()` と `requireEnd()` の初回参照時に、保持した入力と式、検索開始位置を使って [既存エンジン](../src/runtime_cli/archive/regex/engine.rs) で直前の処理を再実行する。これによりリセット後の参照も扱う。状態を毎回調べる場合は両経路の費用がかかる。
+- `hitEnd()` と `requireEnd()` の初回参照時に、保持した入力と式、検索開始位置を使って [既存エンジン](../crates/unjw-regex/src/engine.rs) で直前の処理を再実行する。これによりリセット後の参照も扱う。状態を毎回調べる場合は両経路の費用がかかる。
 - <a id="scope-patterns"></a>`bash tests/compare-runtime.sh --regex-ascii` でグループ位置、部分検索と全体一致の違い、分割、終了状態、NIO、絵文字、単独サロゲート、可変入力を照合した。`cargo test --bin unjw -- ascii_regex_` で変換可否とキャッシュの切り替えを確認した。以下の速度表は試作時の結果。[同一 WAR の実測](#pattern-measurement)を参照。
 
 **✅ Pattern の述語を実装し、対象バージョンで比較済み。** `bash tests/compare-runtime.sh --regex-predicates` で `asPredicate()` の部分一致（Java 8 以降）と `asMatchPredicate()` の全体一致（Java 11 以降）を OpenJDK と照合した。`Stream.filter`、論理演算、null や型違いの引数、リフレクションでの公開範囲と `Predicate<String>` の型情報を検査した。
@@ -7732,7 +7734,7 @@ MIME 復号は区切りをまとめて読み飛ばし、4文字のまとまり�
 
 - [文字クラス](../src/java/regex/classes.rs)は ASCII の POSIX クラスを文字範囲に展開し、Unicode の `Space` と `Blank` は対象版の文字属性と制御文字で、非文字はコードポイントの範囲で判定する。1文字ごとの UTF-8 変換と Rust 正規表現の呼び出しを省く。Java の `javaWhitespace`、`(?U)\s`、`\h` は異なる集合を維持する。
 - [RegexCharacterProbe](../tests/fixtures/RegexCharacterProbe.java) に15種類の文字クラスを通常と Unicode モードで比較する検査を追加した。Latin-1 全256値と境界19例の判定結果をクラス別に集計し、OpenJDK 8・11・17・21・25 と一致した。[UTF-16 の分割試験](../tests/fixtures/RegexSplitUtf16Probe.java)（`--regex-split-utf16`）では、`String.split` と `Pattern.split` の先読み、孤立した上位・下位サロゲートと U+FFFD の区別、ペア、構文エラーの位置を検査し、OpenJDK 21・25 と一致した。
-- [Scanner](../src/runtime_cli/archive/regex/scanner.rs)、[PathMatcher](../src/runtime_cli/archive/filesystem/matcher.rs)、[SNI](../src/runtime_cli/archive/crypto/session/sni.rs)、[Bean Validation](../src/wasm/bytecode/bean_validation/rules.rs) は Java 用照合処理を使う。glob の変換、[第51節の専用判定](../src/wasm/archive_runtime/regex/compact.rs)、[ASCII 用の変換](../src/runtime_cli/archive/regex/ascii.rs) は用途を限定して残す。XML の日付・期間、バージョン番号、複数形規則、書式指定子、ネイティブ実装の選択は内部の固定文法なので Rust の regex を使う。
+- [Scanner](../src/runtime_cli/archive/regex/scanner.rs)、[PathMatcher](../src/runtime_cli/archive/filesystem/matcher.rs)、[SNI](../src/runtime_cli/archive/crypto/session/sni.rs)、[Bean Validation](../src/wasm/bytecode/bean_validation/rules.rs) は Java 用照合処理を使う。glob の変換、[第51節の専用判定](../src/wasm/archive_runtime/regex/compact.rs)、[ASCII 用の変換](../crates/unjw-regex/src/ascii.rs) は用途を限定して残す。XML の日付・期間、バージョン番号、複数形規則、書式指定子、ネイティブ実装の選択は内部の固定文法なので Rust の regex を使う。
 - [REST のパス変数](../src/wasm/http/servlet/binary_annotations/rest/template.rs) は各変数の明示式とパス全体を、WAR の対象 Java 版で [Pattern と共通の構文解析器](../src/java/regex/parse.rs) に通す。実行時の Pattern 生成は引き続きクラス初期化時に行う。変数の外側に1組ずつ捕捉を置き、式内の捕捉数も加算して次の変数の番号を決める。番号付き後方参照は結合後の番号を参照する。アプリの名前付きグループに予約名を課さない。
 
 #### 正規表現の処理時間と互換性
@@ -7744,8 +7746,8 @@ MIME 復号は区切りをまとめて読み飛ばし、4文字のまとまり�
 | 分類 | Java 用 VM の処理 |
 | --- | --- |
 | Straight | 再試行する分岐のない式。既存の命令列を使う。 |
-| Ordered | 文字集合、ドット、一部の境界、捕捉、選択、貪欲・消極的反復を [優先順位付き Thompson NFA](../src/runtime_cli/archive/regex/engine/pike.rs) に変換する。同じ入力位置の同じ命令は最初の一度だけ処理する。検索の開始候補も同じ走査に加える。固定の接頭辞と末尾の貪欲な BMP 範囲反復だけなら既存の一括走査を使う。 |
-| General | 後方参照、先読み・後読み、アトミックグループ、空に一致し得る本体の複数回反復などは [従来の VM](../src/runtime_cli/archive/regex/engine.rs) を使う。反復展開の見積もりが 4096 を超える場合も同様。先読み・後読み・アトミックグループの失敗は、一回の検索内で部分プログラム、開始位置、要求終端、全捕捉が同じ場合だけ終了フラグとともに再利用する。キャッシュが空でも照合を継続できる。 |
+| Ordered | 文字集合、ドット、一部の境界、捕捉、選択、貪欲・消極的反復を [優先順位付き Thompson NFA](../crates/unjw-regex/src/engine/pike.rs) に変換する。同じ入力位置の同じ命令は最初の一度だけ処理する。検索の開始候補も同じ走査に加える。固定の接頭辞と末尾の貪欲な BMP 範囲反復だけなら既存の一括走査を使う。 |
+| General | 後方参照、先読み・後読み、アトミックグループ、空に一致し得る本体の複数回反復などは [従来の VM](../crates/unjw-regex/src/engine.rs) を使う。反復展開の見積もりが 4096 を超える場合も同様。先読み・後読み・アトミックグループの失敗は、一回の検索内で部分プログラム、開始位置、要求終端、全捕捉が同じ場合だけ終了フラグとともに再利用する。キャッシュが空でも照合を継続できる。 |
 
 Ordered は UTF-16 の位置を保持し、消費命令を一度に 1 コードポイント進める。先に成功した候補よりも [Java の選択順](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Pattern.html) が上の候補を残し、捕捉と終了フラグを確定する。入力長 N、命令数 M に対し命令の処理回数は単発で O(MN)。捕捉配列のコピーや文字集合の判定費用は式に依存する。固定した式では単発で O(N)。反復する find、置換、分割全体は二次時間になり得る。General は失敗の再利用後も指数時間になる場合があり、外部入力に対する一律の時間保証はない。
 
@@ -7819,8 +7821,8 @@ tools/low-load cargo test --offline --locked --bin unjw guest_full_match_cost --
 `reset()` による再利用と対象外の 65,537 単位では速度低下が見えた組も測定範囲が重なった。[比較テスト](../tests/compare-runtime.sh) の `--regex-ascii` と `--regex-matcher-text` は Java 8・11・17・21・25 の計 15 件が通過した。NUL、0x7f・0x80・0xff・0x100、結合文字、孤立サロゲートを含む入力で、通常照合と ASCII 照合の両方向の切り替え、入力変更後の捕捉の参照を確認した。
 
 
-- [入力キャッシュ](../src/runtime_cli/archive/regex.rs)で一度 Latin-1 に圧縮した入力は、[共通の読み取り処理](../src/runtime_cli/archive/regex/engine/text.rs)を通じて通常の Java 用命令列と優先順位付き NFA でも直接参照する。`usePattern`、部分領域、終了状態の再評価で入力全体を UTF-16 に戻さない。固定接頭辞のバイト検索表は Latin-1 用に初めて必要になったときだけ生成する。接頭辞に U+0100 以上があれば Latin-1 入力には一致しない。正準等価の照合で連続した UTF-16 が必要な場合のみ検索内で一時変換する。初回の幅判定ではゲストの UTF-16 全体を読む。最初から一般式だけを使う場合と、可変入力や上限を超えた場合は UTF-16 を使う。
-- [Java 用エンジン](../src/runtime_cli/archive/regex/engine.rs)はサロゲートと大小文字の変換を含まない固定リテラルの肯定・否定後読みを直前の範囲との比較に変換する。続く必須文字列も検索候補の絞り込みに使う。単一の BMP 範囲の貪欲な反復は、途中の各位置で分岐を積む代わりに戻り先を1区間で保持する。検索開始位置を移すときに捕捉・反復・分岐の作業配列を再利用する。一般の後読みや複雑な繰り返しには従来の探索が残る。
+- [入力キャッシュ](../src/runtime_cli/archive/regex.rs)で一度 Latin-1 に圧縮した入力は、[共通の読み取り処理](../crates/unjw-regex/src/engine/text.rs)を通じて通常の Java 用命令列と優先順位付き NFA でも直接参照する。`usePattern`、部分領域、終了状態の再評価で入力全体を UTF-16 に戻さない。固定接頭辞のバイト検索表は Latin-1 用に初めて必要になったときだけ生成する。接頭辞に U+0100 以上があれば Latin-1 入力には一致しない。正準等価の照合で連続した UTF-16 が必要な場合のみ検索内で一時変換する。初回の幅判定ではゲストの UTF-16 全体を読む。最初から一般式だけを使う場合と、可変入力や上限を超えた場合は UTF-16 を使う。
+- [Java 用エンジン](../crates/unjw-regex/src/engine.rs)はサロゲートと大小文字の変換を含まない固定リテラルの肯定・否定後読みを直前の範囲との比較に変換する。続く必須文字列も検索候補の絞り込みに使う。単一の BMP 範囲の貪欲な反復は、途中の各位置で分岐を積む代わりに戻り先を1区間で保持する。検索開始位置を移すときに捕捉・反復・分岐の作業配列を再利用する。一般の後読みや複雑な繰り返しには従来の探索が残る。
 
 [RegexSearchProbe](../tests/fixtures/RegexSearchProbe.java) と [RegexAsciiProbe](../tests/fixtures/RegexAsciiProbe.java) は OpenJDK 8・11・17・21・25 と一致した。入力長65,535〜65,537、Latin-1 と広い文字の混在、式の変更、後読みの透明境界、反復から戻った後の捕捉を含む。Java 25 では文字クラス、正規等価性とその構文、Matcher の入力に関する比較も通過した。
 
@@ -7848,9 +7850,9 @@ Java 25 設定、Linux、dev ビルドで変更前後に同じ Wasm を実行し
 
 65,536 単位では、一般式への切り替え後に保持する Latin-1 入力の要素領域は 128 KiB から 64 KiB になる。これは格納型からの計算であり、プロセスのピークメモリではない。65,537 単位はキャッシュ対象外で、今回の変更による短縮を見込まない。
 
-**✅ 固定長・上限付き後読みと作業配列の再利用。** [後読みの長さ解析](../src/runtime_cli/archive/regex/engine/behind.rs) は文字集合、ドット、境界、連接、選択、捕捉、上限付きの反復から候補の最小・最大距離を求め、近い位置から照合する。OpenJDK と同様、後読みの本体から式の末尾までに補助文字か単独サロゲートがあればコードポイント単位で戻る。後方参照、入れ子の断言、正準等価の専用命令、書記素、上限のない反復、長さ計算の桁あふれでは従来の探索を使う。式の先頭にある断言は同じ条件で再試行しないため、失敗キャッシュへの登録を省く。
+**✅ 固定長・上限付き後読みと作業配列の再利用。** [後読みの長さ解析](../crates/unjw-regex/src/engine/behind.rs) は文字集合、ドット、境界、連接、選択、捕捉、上限付きの反復から候補の最小・最大距離を求め、近い位置から照合する。OpenJDK と同様、後読みの本体から式の末尾までに補助文字か単独サロゲートがあればコードポイント単位で戻る。後方参照、入れ子の断言、正準等価の専用命令、書記素、上限のない反復、長さ計算の桁あふれでは従来の探索を使う。式の先頭にある断言は同じ条件で再試行しないため、失敗キャッシュへの登録を省く。
 
-[通常の VM](../src/runtime_cli/archive/regex/engine.rs) は Matcher ごとに外側と断言用の作業配列を各 1 組保持する。入れ子の実行中は使用中の配列を貸し出さない。配列の確保容量の合計が 1 組あたり 16 KiB を超えた場合は使用後に破棄する。照合結果の捕捉位置は別に保持し、MatchResult の複製時には作業配列を複製しない。照合時間・試行回数の強制制限はない。
+[通常の VM](../crates/unjw-regex/src/engine.rs) は Matcher ごとに外側と断言用の作業配列を各 1 組保持する。入れ子の実行中は使用中の配列を貸し出さない。配列の確保容量の合計が 1 組あたり 16 KiB を超えた場合は使用後に破棄する。照合結果の捕捉位置は別に保持し、MatchResult の複製時には作業配列を複製しない。照合時間・試行回数の強制制限はない。
 
 [RegexBehindProbe](../tests/fixtures/RegexBehindProbe.java) を `tools/low-load bash tests/compare-runtime.sh --regex-behind` で OpenJDK 8・11・17・21・25 と比較した。肯定・否定の後読み、空一致、補助文字、透明境界、捕捉の位置、終了フラグ、式の差し替え後に保持したスナップショットが一致した。下表は [RegexEngineBench](../tests/fixtures/RegexEngineBench.java) の同一 Wasm を Java 25 設定の共有 debug CLI で測った中央値。探索と配列再利用を含む変更全体の参考値であり、各最適化の寄与は分離していない。
 
@@ -7863,13 +7865,13 @@ Java 25 設定、Linux、dev ビルドで変更前後に同じ Wasm を実行し
 
 #### 後読みの探索と作業配列を分けて測る
 
-[テスト専用の計測](../src/runtime_cli/archive/regex/engine/measure.rs) では後読みの開始位置を試した回数と、作業用の各 `Vec` が容量を拡張する回数を分ける。前者は同じ命令列で候補範囲だけを切り替えて比較する。後者は初回と同じ入力での 3 回目を比較する。カウントには初回の確保と再確保を含む。結果の配列、プログラムの構築、失敗キャッシュ、アロケーター内部での確保は対象外。通常ビルドにはカウンターを含めない。
+[テスト専用の計測](../crates/unjw-regex/src/engine/measure.rs) では後読みの開始位置を試した回数と、作業用の各 `Vec` が容量を拡張する回数を分ける。前者は同じ命令列で候補範囲だけを切り替えて比較する。後者は初回と同じ入力での 3 回目を比較する。カウントには初回の確保と再確保を含む。結果の配列、プログラムの構築、失敗キャッシュ、アロケーター内部での確保は対象外。通常ビルドにはカウンターを含めない。
 
 ```sh
 tools/low-load cargo test --offline --locked --bin unjw 'regex::engine::measure::' -- --nocapture
 ```
 
-[優先順位付き NFA](../src/runtime_cli/archive/regex/engine/pike.rs) は、検索の開始位置を各候補に持たせ、最初の部分捕捉が発生した時点で [捕捉位置の配列](../src/runtime_cli/archive/regex/engine/pike/captures.rs) に行を割り当てる。分岐した候補は書き込むまで行を共有し、参照する候補がなくなった行は同じ検索で再利用する。訪問済み命令、現在と次の候補列、捕捉に必要な配列の確保容量の合計が 16 KiB 以下なら Matcher で再利用する。上回った場合もその照合は最後まで続け、終了後に破棄する。
+[優先順位付き NFA](../crates/unjw-regex/src/engine/pike.rs) は、検索の開始位置を各候補に持たせ、最初の部分捕捉が発生した時点で [捕捉位置の配列](../crates/unjw-regex/src/engine/pike/captures.rs) に行を割り当てる。分岐した候補は書き込むまで行を共有し、参照する候補がなくなった行は同じ検索で再利用する。訪問済み命令、現在と次の候補列、捕捉に必要な配列の確保容量の合計が 16 KiB 以下なら Matcher で再利用する。上回った場合もその照合は最後まで続け、終了後に破棄する。
 
 **✅ 後読み候補数と作業配列の拡張回数を分離して計測。** `(?<=([A-Z]{2,4}))X` で `a` の列に `ABCX` を付けた場合、132 単位で全探索 8,521 回から 383 回、260 単位で 33,417 回から 767 回になった。通常の VM の作業配列は全探索と範囲限定の両方で初回に 6 回拡張された。
 
@@ -7923,9 +7925,9 @@ Latin-1 と UTF-16 の 132・260・4,100 単位で、範囲限定の後読みの
 
 **✅ キャッシュ上限を超える 1 文字検索**　不変の String が 65,536 単位を超え、命令列がサロゲートを除く BMP の単一文字と受理命令だけの場合、検査済みスライス上で通常の Java 用照合を行う。大文字小文字を区別しない式、バックトラックや Java 呼び出しが必要な式、可変入力は対象外。整列済みリトルエンディアン環境では検索ごとの全文コピーを省く。非整列時の変換は Wasmtime に任せる。ゲストの配列を呼び出し後まで保持しない。[時間測定](../tests/measure-regex-transfer.sh) に作業ディレクトリと `literal` を渡し、32 回連続で検索する。変更前の Linux 開発用 CLI で同一 Wasm（255,300 バイト）を使い、予熱 3 回後の 9 回の中央値を 3 プロセスで比較した。32 回の検索時間の中央値は 65,536、65,537、262,144 単位の順にカンマが 0.039、7.865、30.837 ミリ秒、猫が 0.038、7.767、31.504 ミリ秒。変更後は同じ Wasm と測定手順でカンマが 0.040、0.048、0.059 ミリ秒、猫が 0.040、0.049、0.058 ミリ秒。対象外の 65,536 単位では両者とも約 0.04 ミリ秒。変更前後とも [境界と終了状態の比較](../tests/fixtures/RegexSearchProbe.java) が Java 25 と一致したため採用した。これは先頭近くで繰り返し一致する入力の結果で、末尾の不一致検索は計測外。
 
-**✅ 長い入力に対する連続置換を実装・比較済み**　[照合命令](../src/runtime_cli/archive/regex/engine.rs)を生成した時点で、固定長の BMP 範囲と捕捉からなる短い命令列、またはその末尾に貪欲な範囲が 1 個あるものを識別する。最小反復数が 0・1 の場合は全照合操作、2 以上の場合は開始位置が固定される `matches()` と `lookingAt()` で入力コピーを省く。後者の `find()` は開始位置ごとに長い範囲を再走査する場合があるため、一時参照の対象外とする。65,536 単位を超える不変入力で、該当する検索は検査済みの配列を一時参照する。`appendReplacement` は式や長さによらず、照合済みの範囲を読み取る間だけ入力配列を参照する。128 命令を超える式、分岐・後方参照・先読み等がある式も従来の照合経路で実行する。正規表現の使用や入力長は制限しない。
+**✅ 長い入力に対する連続置換を実装・比較済み**　[照合命令](../crates/unjw-regex/src/engine.rs)を生成した時点で、固定長の BMP 範囲と捕捉からなる短い命令列、またはその末尾に貪欲な範囲が 1 個あるものを識別する。最小反復数が 0・1 の場合は全照合操作、2 以上の場合は開始位置が固定される `matches()` と `lookingAt()` で入力コピーを省く。後者の `find()` は開始位置ごとに長い範囲を再走査する場合があるため、一時参照の対象外とする。65,536 単位を超える不変入力で、該当する検索は検査済みの配列を一時参照する。`appendReplacement` は式や長さによらず、照合済みの範囲を読み取る間だけ入力配列を参照する。128 命令を超える式、分岐・後方参照・先読み等がある式も従来の照合経路で実行する。正規表現の使用や入力長は制限しない。
 
-✅ [末尾の反復](../src/runtime_cli/archive/regex/engine.rs)の後に捕捉の終了と受理しか残っていなければ、短い候補に戻っても、より右側にある必須の終了位置には届かない。例えば `id=([0-9]+)` で数字列の末尾に英字があるとき、全文一致では数字を 1 文字ずつ減らす再試行を省く。後読みで必要な終了位置が現在位置より前にあるときは、短い候補を残す。この判定は入力の格納幅によらず共通とする。 [Rust の試験](../src/runtime_cli/archive/regex/engine/measure.rs)では 65,537 桁の数字列で成功時・末尾に英字を付けた失敗時とも Latin-1 と UTF-16 の再試行用配列の確保容量が 0 だった。[OpenJDK との比較](../tests/fixtures/RegexSearchProbe.java)は 21・25 で上限付き反復、領域指定、単独サロゲート、捕捉位置、終了フラグ、後読みを照合した。入力全体のコピーを省くのはホスト側で、ゲストの String は引き続き i16 配列を使う。
+✅ [末尾の反復](../crates/unjw-regex/src/engine.rs)の後に捕捉の終了と受理しか残っていなければ、短い候補に戻っても、より右側にある必須の終了位置には届かない。例えば `id=([0-9]+)` で数字列の末尾に英字があるとき、全文一致では数字を 1 文字ずつ減らす再試行を省く。後読みで必要な終了位置が現在位置より前にあるときは、短い候補を残す。この判定は入力の格納幅によらず共通とする。 [Rust の試験](../crates/unjw-regex/src/engine/measure.rs)では 65,537 桁の数字列で成功時・末尾に英字を付けた失敗時とも Latin-1 と UTF-16 の再試行用配列の確保容量が 0 だった。[OpenJDK との比較](../tests/fixtures/RegexSearchProbe.java)は 21・25 で上限付き反復、領域指定、単独サロゲート、捕捉位置、終了フラグ、後読みを照合した。入力全体のコピーを省くのはホスト側で、ゲストの String は引き続き i16 配列を使う。
 
 [末尾の追加](../src/wasm/bytecode/text/regular.rs) はホストから位置だけを取得し、未変更の範囲を `StringBuffer`・`StringBuilder` の `append(char[], int, int)` に渡す。生成済み Wasm の配列返却も維持する。[検索](../tests/fixtures/RegexSearchProbe.java) と [置換](../tests/fixtures/RegexAppendProbe.java) に範囲指定、名前付き捕捉、同じ末尾の再追加、可変入力の縮小を追加した。変更前後とも Java 21・25 で検索・置換を含む 5 種の比較に合格した。
 
@@ -7962,7 +7964,7 @@ Latin-1 と UTF-16 の 132・260・4,100 単位で、範囲限定の後読みの
 
 1. **第1段階は既存の Wasm で入力を共有する。** 分割転送案で必要だった既読部分の再拡張は、Wasmtime のスライス上で先に幅を判定して省いた。一般の式だけを使う入力には追加の幅判定を課さない。初回の入力用配列の個数・容量と再利用を確認した。
 2. **第2段階で第5節の Compact Strings と接続した。** 呼び出し時に配列の型と範囲を検査し、幅に応じて借用または一括転送する。WasmGC 配列への生ポインターを呼び出し後に保持しない。
-3. **照合命令と Java の規則を共有する。** [構文解析](../src/java/regex/parse.rs)、[命令列とバックトラック](../src/runtime_cli/archive/regex/engine.rs)、対象 JDK の Unicode 表を共用し、入力の読み出しを幅別に特殊化する。照合開始時に分岐し、Latin-1 は符号なしで読み、UTF-16 は現在のコードポイント読出しと領域境界の処理を使う。捕捉は両方とも開始・終了位置で保持する。式と入力の幅は独立に選ぶ。例えば `(?iu)K` は Latin-1 の `k` に一致し得るため、式の字面だけで不一致にしない。一般の式を UTF-8 に変換せず、`fancy-regex` の追加や `regex` の独自改変は行わない。
+3. **照合命令と Java の規則を共有する。** [構文解析](../src/java/regex/parse.rs)、[命令列とバックトラック](../crates/unjw-regex/src/engine.rs)、対象 JDK の Unicode 表を共用し、入力の読み出しを幅別に特殊化する。照合開始時に分岐し、Latin-1 は符号なしで読み、UTF-16 は現在のコードポイント読出しと領域境界の処理を使う。捕捉は両方とも開始・終了位置で保持する。式と入力の幅は独立に選ぶ。例えば `(?iu)K` は Latin-1 の `k` に一致し得るため、式の字面だけで不一致にしない。一般の式を UTF-8 に変換せず、`fancy-regex` の追加や `regex` の独自改変は行わない。
 
 | 対象 | Latin-1 入力 | UTF-16 入力 |
 | --- | --- | --- |
@@ -8990,7 +8992,7 @@ Wasm は196,801 → 196,991 B、AOT は1,408,944 → 1,409,232 B。ピーク RSS
 
 ### 2. 正規表現は用途と表の大きさで選ぶ
 
-現行の [Pattern の生成](../src/wasm/bytecode/text/regular.rs) は `RegexCompile` を呼び、[Java 用の命令列](../src/runtime_cli/archive/regex/engine.rs) を作る。第47節の Java の構文・フラグ判定を先に行い、次の順で変換する。[Pattern.matches の仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Pattern.html) · [Matcher の状態](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Matcher.html)
+現行の [Pattern の生成](../src/wasm/bytecode/text/regular.rs) は `RegexCompile` を呼び、[Java 用の命令列](../crates/unjw-regex/src/engine.rs) を作る。第47節の Java の構文・フラグ判定を先に行い、次の順で変換する。[Pattern.matches の仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Pattern.html) · [Matcher の状態](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Matcher.html)
 
 - **固定長の検証。** `[A-Z]{2}-[0-9]{4}` の全体一致は、長さ7の確認と「A〜Z が2個、ハイフンが1個、0〜9が4個」の範囲検査にする。各区間を下限・上限・回数の3 Bで表せる。入力が String で結果が真偽だけなら、Matcher、捕捉配列、文字コード変換を省く。
 - **選択や反復を含む検証。** ASCII の全体一致は両端を固定し、`regex-automata` で決定性有限オートマトン（DFA）を事前生成する。最終入力の遷移も実行する。表が小さければ [dense](https://github.com/rust-lang/regex/blob/master/regex-automata/src/dfa/dense.rs)、容量を優先するときは [sparse](https://github.com/rust-lang/regex/blob/master/regex-automata/src/dfa/sparse.rs) と第47節の遅延コンパイルを比較する。
@@ -9153,7 +9155,7 @@ URL 表の配布形式と検索方式を別々に評価した。1個の Servlet 
 | URL だけを整列済みのバイナリ表に変換 | 30.0 µs | 69.0 ns | 19,928 B |
 | 同じ表に事前生成したハッシュ索引を追加 | 46.4 µs | 26.4 ns | 24,024 B |
 
-**✅ バイナリ WAR の URL 検索で毎回の UTF-16 変換を削除。** [静的な登録と検索](../src/runtime_cli/binary_servlet/dispatch.rs)・[動的登録](../src/runtime_cli/binary_servlet/dispatch/registration.rs) は UTF-8 を使用する。[マッピングの優先順位判定](../src/runtime_cli/servlet_routing.rs) は UTF-16 のコンポーネントと共通化し、Java の孤立サロゲートを保持する。`tests/compare-servlet.sh` の `--default-mapping`・`--dynamic-servlets`・`--dynamic-filters` は両形式で各計11リクエストが Tomcat と一致した。
+**✅ バイナリ WAR の URL 検索で毎回の UTF-16 変換を削除。** [静的な登録と検索](../src/runtime_cli/binary_servlet/dispatch.rs)・[動的登録](../src/runtime_cli/binary_servlet/dispatch/registration.rs) は UTF-8 を使用する。[マッピングの優先順位判定](../crates/unjw-servlet/src/routing.rs) は UTF-16 のコンポーネントと共通化し、Java の孤立サロゲートを保持する。`tests/compare-servlet.sh` の `--default-mapping`・`--dynamic-servlets`・`--dynamic-filters` は両形式で各計11リクエストが Tomcat と一致した。
 
 検索部分だけを Rust の最適化ビルドで比較した。ASCII の完全一致と不一致を半数ずつ、各回131,072回検索し、順序を交替して予熱4回、計測15回の中央値を取った。8件の登録で UTF-16 変換込み58.18 ns、UTF-8 ハッシュ検索13.80 ns、整列済み文字列の二分探索12.65 ns。1,024件ではそれぞれ57.97 ns、13.04 ns、62.87 ns。大きな表の検索が遅くなるため、整列済み表の二分探索は採用しない。上の表は変更前の試作値。
 
@@ -9711,6 +9713,23 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 
 - コンポーネントの生成、WIT の解析と合成、WAT の読み込みをコンパイラ構成に限定した。[依存関係の検査](../tests/check-host-dependencies.sh) で native 実行用の通常依存に Cranelift のコード生成や WIT の合成が入らないことを確認する。
 - 実行時に Java アプリケーションが呼ぶ javax.tools と Javadoc は [unjw-tools](../crates/unjw-tools) に移した。ファイル管理、モジュール、オプション照会、コンパイル、文書生成を個別に登録する。Java ソースの解析・コンパイル本体は共用する。ファイルアクセスと起動モジュールの情報はホストが提供する。
+- [unjw-classfile](../crates/unjw-classfile) は `java.lang.classfile` のホスト関数と関連するシグネチャ・記述子を扱う。クラスモデルの読み取り、ローカル変数のフレーム操作、記述子とシグネチャを 3 組に分けた。クラスファイルの形式検査・デコードと Wasm 生成処理は [unjw-core](../crates/unjw-core) に置く。`unjw-classfile` と `unjw-tools` は互いに依存しない。
+
+#### 57-11〜57-15 の最終リンク
+
+Linux x86-64 の release ビルドで、各入力について同じ AOT とライブラリを使い、登録だけを変えて 2 回リンクした。標準構成の登録はアーカイブ 208 組、システム 28 組。各行の組数をリンクマップ上の登録関数と照合した。
+
+| 測定入力 | 対照 → 選択後の組数 | 対照（バイト） | 選択後（バイト） | 削減（バイト） |
+|---|---:|---:|---:|---:|
+| `hello` | 22 → 13 | 15,492,712 | 13,389,824 | 2,102,888 |
+| `tcp` | 40 → 32 | 45,499,208 | 37,782,936 | 7,716,272 |
+| `digest` | 25 → 20 | 38,023,032 | 32,169,704 | 5,853,328 |
+| `tools` | 20 → 16 | 30,134,304 | 24,268,560 | 5,865,744 |
+| `groups`（標準入力） | 236 → 15 | 73,286,168 | 13,930,568 | 59,355,600 |
+
+`groups` の対照だけが全登録を有効にする。`hello` は 57-9 と同じ対照、`tcp` は旧 HTTP と暗号・ソケットの組、`digest` は旧暗号・ソケットの組、`tools` は旧コンパイラの組を有効にした。対照ごとの削減量は合算できない。57-10 の Hello World と今回の選択後との差は 229,264 バイト。途中の変更も含むため、crate 分割だけの効果とは切り分けていない。
+
+`Socket` と `ServerSocket` で 1 バイトを送受信すると、生成した Wasm は HTTP ヘッダーの値操作、HTTP と WebSocket の完了待ち、TLS 関連の関数も参照する。これらを独立に登録し、HTTP 送信、WebSocket 接続開始、REST サーバーの登録が外れることを検査する。共有型の解放処理などは残る。
 
 ### 機能ごとの完了条件
 
@@ -9737,8 +9756,8 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 
 ### 外部 JDK を使わないソースビルド
 
-- `unjw compile` の直接入力と、プロジェクトの `compile`・`build`・`test` は、第27節の [組み込みの `javax.tools.JavaCompiler`](../src/runtime_cli/archive/compiler.rs) と同じ [Rust コンパイラー](../src/java/compiler.rs) を使う。未対応の構文・オプションは診断を返す。外部の `javac` への切り替えは行わない。
-- 本番用・テスト用・配布用の [JAR 作成](../src/cli_config/project/builder/archive.rs) は Rust で行う。エントリーの順序と日時を固定し、マニフェストに実行時クラスパスを記録する。`--with-javadoc` は [組み込みの文書生成処理](../src/runtime_cli/archive/compiler/documentation.rs) で型の一覧と各型の HTML を作る。
+- `unjw compile` の直接入力と、プロジェクトの `compile`・`build`・`test` は、第27節の [組み込みの `javax.tools.JavaCompiler`](../crates/unjw-tools/src/lib.rs) と同じ [Rust コンパイラー](../src/java/compiler.rs) を使う。未対応の構文・オプションは診断を返す。外部の `javac` への切り替えは行わない。
+- 本番用・テスト用・配布用の [JAR 作成](../src/cli_config/project/builder/archive.rs) は Rust で行う。エントリーの順序と日時を固定し、マニフェストに実行時クラスパスを記録する。`--with-javadoc` は [組み込みの文書生成処理](../crates/unjw-tools/src/documentation.rs) で型の一覧と各型の HTML を作る。
 - [外部 JDK なしの検査](../tests/check-project-no-jdk.sh) は `PATH` と `JAVA_HOME` を空のディレクトリに向け、直接コンパイル、JAR・Wasm の生成、配布用ソースと文書、再ビルド、テスト実行を確認する。OpenJDK を使う比較試験では、参照用の入力や期待値を別途用意する。
 
 [Linux の AOT キャッシュ](../src/runtime_cli/aot_cache/project.rs) は生成・再利用した入力名に続き、実際に開いた `.cwasm` のパスを `AOT cache` 行に表示する。[比較試験](../tests/compare-aot-cache.sh) で指定ディレクトリと既定のディレクトリが読み取り専用の場合の保存先を確認する。表示用パスはファイルを再度開くためには使わない。
@@ -9825,7 +9844,7 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 
 [ビルド専用の実行処理](../src/cli_config/project/builder/processing.rs) は[Rust で起動クラスと処理ラウンドを生成](../src/java/compiler/emit/processing/driver.rs)し、プロセッサーを独立した unjw プロセスの Wasm で実行する。書き込み先は生成ソースとクラスの出力ディレクトリ、および `-h` で明示したヘッダー出力ディレクトリに限る。`Filer.getResource(CLASS_PATH, ...)` はコンパイル用 JAR の作業用コピーから読み出し、依存キャッシュに書き込まない。プロセッサー用の依存はアプリの JAR に含めない。
 
-**処理ラウンドと要素の参照**　[Rust コンパイラー](../src/runtime_cli/archive/compiler/processing.rs) がソースの宣言を登録し、[クラスパスの宣言情報](../src/java/compiler/classpath/processing.rs) から型階層、型引数、メンバー、注釈の既定値と定数を取得する。[Rust で生成する言語モデル](../src/java/compiler/emit/processing/model.rs) が [宣言要素](../src/java/compiler/emit/processing/elements.rs) と [型の関係](../src/java/compiler/emit/processing/relations.rs) を管理し、`Elements`・`Types` を提供する。初回のソースと新しく生成したソースで同じ構文解析・名前解決を使う。各ラウンドのルート要素と注釈付き要素を入れ替え、前のラウンドで登録した型は引き続き名前で参照できる。
+**処理ラウンドと要素の参照**　[Rust コンパイラー](../crates/unjw-tools/src/processing.rs) がソースの宣言を登録し、[クラスパスの宣言情報](../src/java/compiler/classpath/processing.rs) から型階層、型引数、メンバー、注釈の既定値と定数を取得する。[Rust で生成する言語モデル](../src/java/compiler/emit/processing/model.rs) が [宣言要素](../src/java/compiler/emit/processing/elements.rs) と [型の関係](../src/java/compiler/emit/processing/relations.rs) を管理し、`Elements`・`Types` を提供する。初回のソースと新しく生成したソースで同じ構文解析・名前解決を使う。各ラウンドのルート要素と注釈付き要素を入れ替え、前のラウンドで登録した型は引き続き名前で参照できる。
 
 - プロセッサーの対応する注釈名、モジュールを指定した注釈名、パッケージの `.*`、全体の `*` を照合する。処理対象が残っている間だけ後続のプロセッサーを順に生成し、初回の照会時に初期化する。先に処理を引き受けた注釈は後続のプロセッサーに割り当てない。処理を開始したプロセッサーには、生成物を処理するラウンドと最後の `processingOver()` のラウンドも通知する。
 - [OpenJDK との比較](../tests/compare-project-rounds.sh) では、ソース保持の注釈の文字列値を `getAnnotation` と `getAnnotationMirrors` の両方で読み取る。生成ソースに新しい注釈が現れたラウンドで `sample.*` のプロセッサーが起動し、処理済みの注釈が渡らないことも確認する。比較対象はネスト型・フィールド・メソッド・引数、型とパッケージの検索、継承・代入関係、型消去、ボックス化を含む。unjw 側は `PATH` と `JAVA_HOME` に JDK を置かずに実行する。

@@ -188,6 +188,21 @@ impl Op {
                 if default {
                     c.extend([LocalGet(arg), GlobalSet(l.https_default(factory))]);
                 } else {
+                    if factory {
+                        let live = l.classes.load_builtin(Builtin::LiveHttpsUrlConnection);
+                        c.extend([LocalGet(0), RefTestNonNull(HeapType::Concrete(live)), If(E)]);
+                        let implementation = instance(SslSocketFactoryImpl, l);
+                        c.extend([LocalGet(arg), RefTestNonNull(HeapType::Concrete(implementation)), I32Eqz]);
+                        fail_if(Builtin::UnsupportedOperationException, l, c);
+                        field(live, crate::wasm::bytecode::resource::HTTP_URL_STATE, 0, c);
+                        c.push(RefAsNonNull);
+                        field(implementation, 0, arg, c);
+                        let context = instance(SslContext, l);
+                        c.extend([cast(context), StructGet { struct_type_index: context, field_index: 0 },
+                            Call(l.import(Import::ConfigureHttpUrlTls)), I32Eqz]);
+                        fail_if(Builtin::IllegalStateException, l, c);
+                        c.push(End);
+                    }
                     set_field(
                         id,
                         if factory { FACTORY } else { VERIFIER },

@@ -92,6 +92,11 @@ fn legacy_tls<R: Read + Seek>(client: u32, l: &mut Linker<R>, c: &mut Code) -> R
     field(client, 1, CLIENT_REF, c);
     c.extend([LocalTee(TMP), RefIsNull, I32Eqz, If(EMPTY), LocalGet(CONN)]);
     l.type_test(live, c);
+    c.push(LocalGet(CONN));
+    let https = l.classes.load_builtin(Builtin::LiveHttpsUrlConnection);
+    l.type_test(https, c);
+    c.push(I32Or);
+    let live = l.classes.load_builtin(Builtin::HttpUrlConnection);
     c.extend([I32Eqz, If(EMPTY)]);
     throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
     c.push(End);

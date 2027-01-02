@@ -23,24 +23,31 @@ reject() {
 cd "$work"
 mode=${1:-all}
 case $mode in
-    all|jar|init|hello|input|reflect|war|tcp|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled) ;;
-    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|tcp|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled]" >&2; exit 2 ;;
+    all|jar|init|hello|input|reflect|war|tcp|listener|classfile|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled) ;;
+    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|tcp|listener|classfile|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled]" >&2; exit 2 ;;
 esac
 build_command() {
     local host=$1
     local source=$2
     shift 2
-    "$cli" wasm --java-version 17 "$source"
+    "$cli" wasm --java-version "${java_release:-17}" "$source"
     "$cli" native "${source%.jar}.wasm" "$@" 2>build.log || { cat build.log >&2; exit 1; }
     cat build.log >&2
     grep -Fq ", $host host" build.log
 }
 
 case "$mode" in
-    tcp|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|sampled|midi)
+    tcp|listener|classfile|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|sampled|midi)
         probe=Native${mode^}
-        javac --release 17 -d classes "$group_fixture"
-        jar cfe probe.jar "$probe" -C classes "$probe.class"
+        if [[ $mode == classfile ]]; then
+            java_release=25
+            javac --release 25 -d classes "$(dirname "$group_fixture")/NativeClassfile.java"
+            cp classes/NativeClassfile.class classes/sample.bin
+            jar cfe probe.jar "$probe" -C classes "$probe.class" -C classes sample.bin
+        else
+            javac --release 17 -d classes "$group_fixture"
+            jar cfe probe.jar "$probe" -C classes "$probe.class"
+        fi
         java -Djava.awt.headless=true -jar probe.jar >expected
         build_command archive probe.jar
         "$cli" run probe.wasm >actual

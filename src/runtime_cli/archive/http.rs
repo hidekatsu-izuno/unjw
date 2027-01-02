@@ -15,7 +15,7 @@ pub(super) mod cookies;
 mod download;
 pub(in crate::runtime_cli) mod h2_exchange;
 pub(in crate::runtime_cli) mod handshake;
-mod headers;
+pub(super) mod headers;
 mod incoming;
 pub(super) mod inet_address;
 mod interim;

@@ -4,6 +4,7 @@ mod auth;
 mod cache_defaults;
 mod cookies;
 mod headers;
+mod https;
 mod output;
 mod properties;
 mod subclass;
@@ -101,8 +102,14 @@ pub(in crate::wasm::bytecode) const HTTP_FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     ValType::I32,
+    // Both live transports share these slots. Application subclasses leave them null.
+    ValType::Ref(RefType::EXTERNREF),
+    PAYLOAD,
+    PAYLOAD,
+    PAYLOAD,
+    PAYLOAD,
 ];
-pub(in crate::wasm::bytecode) const STATE: u32 = FIELDS.len() as u32 + HTTP_FIELDS.len() as u32;
+pub(in crate::wasm::bytecode) const STATE: u32 = STATUS + 1;
 const STREAM: u32 = STATE + 1;
 const OUTPUT_STREAM: u32 = STREAM + 1;
 const AUTH: u32 = OUTPUT_STREAM + 1;
@@ -120,6 +127,7 @@ const OUTPUT: &str = "()Ljava/io/OutputStream;";
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {
+    Tls(https::Info),
     Constructor,
     Abstract,
     Property(u32, bool),
@@ -632,21 +640,26 @@ impl Method {
                 Self::Permission,
             )],
             Builtin::HttpUrlConnection => Self::HTTP,
-            Builtin::LiveHttpUrlConnection => Self::LIVE_HTTP,
+            Builtin::LiveHttpUrlConnection | Builtin::LiveHttpsUrlConnection => Self::LIVE_HTTP,
             Builtin::FileUrlConnection => Self::FILE,
             Builtin::HttpUrlRequestOutputStream => Self::WRITE,
             _ => &[],
         };
-        primary.iter().chain(Self::HTTP.iter().filter(move |entry| {
-            owner == Builtin::LiveHttpUrlConnection
-                && !matches!(
+        primary
+            .iter()
+            .chain(https::methods(owner))
+            .chain(Self::HTTP.iter().filter(move |entry| {
+                matches!(
+                    owner,
+                    Builtin::LiveHttpUrlConnection | Builtin::LiveHttpsUrlConnection
+                ) && !matches!(
                     entry.2,
                     Self::Abstract
                         | Self::NoResponseHeader
                         | Self::Authenticator(_)
                         | Self::DefaultFollow(_)
                 )
-        }))
+            }))
     }
 
     pub(super) fn find(owner: Builtin, name: &str, descriptor: &str) -> Option<Self> {
@@ -685,6 +698,9 @@ impl Method {
     }
 
     pub(in crate::wasm::bytecode) fn since(self) -> u16 {
+        if matches!(self, Self::Tls(https::Info::Session)) {
+            return 12;
+        }
         if matches!(
             self,
             Self::Authenticator(_) | Self::DefaultCaches { protocol: true, .. }
@@ -722,6 +738,7 @@ impl Method {
         }
         let start = code.len();
         let mut locals = match self {
+            Self::Tls(info) => info.emit(class, linker, &mut code)?,
             Self::HandlerConstructor => Vec::new(),
             Self::GetMap => return content::get_map(linker, code),
             Self::SetMap => return content::set_map(linker, code),
@@ -780,6 +797,11 @@ impl Method {
                     code.extend([
                         W::LocalGet(0),
                         W::RefTestNonNull(HeapType::Concrete(live)),
+                        W::LocalGet(0),
+                        W::RefTestNonNull(HeapType::Concrete(
+                            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+                        )),
+                        W::I32Or,
                         W::If(BlockType::Empty),
                     ]);
                     native(linker, &mut code);
@@ -957,9 +979,12 @@ impl Method {
                 locals
             }
             Self::Disconnect => {
+                if linker.classes.builtin(class) == Some(Builtin::LiveHttpsUrlConnection) {
+                    store(class, https::SESSION, W::RefNull(NULL_REF), &mut code);
+                }
                 number(op::DISCONNECT, W::I32Const(0), linker, &mut code);
                 code.push(W::Drop);
-                let implementation = linker.classes.load_builtin(Builtin::LiveHttpUrlConnection);
+                let implementation = linker.classes.load_builtin(Builtin::HttpUrlConnection);
                 store(implementation, STREAM, W::RefNull(NULL_REF), &mut code);
                 store(
                     implementation,
@@ -1117,6 +1142,11 @@ fn timeout<R: Read + Seek>(
     code.extend([
         W::LocalGet(0),
         W::RefTestNonNull(HeapType::Concrete(live)),
+        W::LocalGet(0),
+        W::RefTestNonNull(HeapType::Concrete(
+            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+        )),
+        W::I32Or,
         W::If(BlockType::Empty),
     ]);
     let detail = concat::word("timeouts can't be negative", linker);
@@ -1137,6 +1167,11 @@ fn timeout<R: Read + Seek>(
     code.extend([
         W::LocalGet(0),
         W::RefTestNonNull(HeapType::Concrete(live)),
+        W::LocalGet(0),
+        W::RefTestNonNull(HeapType::Concrete(
+            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+        )),
+        W::I32Or,
         W::If(BlockType::Empty),
     ]);
     number(
@@ -1164,6 +1199,11 @@ fn disconnected<R: Read + Seek>(
     code.extend([
         W::LocalGet(0),
         W::RefTestNonNull(HeapType::Concrete(live)),
+        W::LocalGet(0),
+        W::RefTestNonNull(HeapType::Concrete(
+            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+        )),
+        W::I32Or,
         W::If(BlockType::Result(ValType::I32)),
     ]);
     number(op::CONNECTED, W::I32Const(0), linker, code);
@@ -1262,7 +1302,7 @@ fn current_url<R: Read + Seek>(
 }
 
 fn native<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
-    let implementation = linker.classes.load_builtin(Builtin::LiveHttpUrlConnection);
+    let implementation = linker.classes.load_builtin(Builtin::HttpUrlConnection);
     field(implementation, STATE, 0, code);
     code.push(W::RefAsNonNull);
 }
@@ -1362,6 +1402,11 @@ pub(super) fn open_proxy<R: Read + Seek>(
     ]);
     let live = linker.classes.load_builtin(Builtin::LiveHttpUrlConnection);
     linker.type_test(live, &mut code);
+    code.push(W::LocalGet(2));
+    let https = linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection);
+    linker.type_test(https, &mut code);
+    code.push(W::I32Or);
+    let live = linker.classes.load_builtin(Builtin::HttpUrlConnection);
     code.extend([
         W::If(BlockType::Empty),
         W::Call(linker.initialize(http_type.owner)),
@@ -1400,39 +1445,73 @@ pub(super) fn open<R: Read + Seek>(
     ]);
     ordinary::protocol(url, "http", linker, code)?;
     ordinary::protocol(url, "https", linker, code)?;
-    code.extend([W::I32Or, W::If(BlockType::Empty), W::LocalGet(0)]);
-    initial_fields(linker, code)?;
-    code.extend([W::I32Const(-1), W::I64Const(-1), W::I32Const(-1)]);
+    code.extend([W::I32Or, W::If(BlockType::Empty)]);
     let disabled = linker.http_redirects_disabled();
-    code.extend([
-        W::GlobalGet(disabled),
-        W::I32Eqz,
-        W::Call(concat::word("GET", linker)),
-        W::RefNull(NULL_REF),
-        W::I32Const(-1),
-    ]);
-    ordinary::source_chars(url, 0, linker, code)?;
-    code.extend([
-        W::I32Const(i32::from(linker.classes.target_release())),
-        W::Call(linker.import(Import::NewHttpUrlConnection)),
-        W::RefNull(NULL_REF),
-        W::RefNull(NULL_REF),
-        W::RefNull(NULL_REF),
-        W::Call(linker.call(
-            url,
-            &MethodRef {
-                class: http::Class::CookieHandler.name().into(),
-                name: "getDefault".into(),
-                descriptor: "()Ljava/net/CookieHandler;".into(),
-            },
-            false,
-        )?),
-        W::StructNew(linker.builtin_instance(Builtin::LiveHttpUrlConnection)),
-        W::LocalSet(1),
-        W::GlobalGet(disabled),
-        W::If(BlockType::Empty),
-    ]);
-    let live = linker.classes.load_builtin(Builtin::LiveHttpUrlConnection);
+    ordinary::protocol(url, "https", linker, code)?;
+    code.push(W::If(BlockType::Empty));
+    for secure in [true, false] {
+        code.push(W::LocalGet(0));
+        initial_fields(linker, code)?;
+        code.extend([W::I32Const(-1), W::I64Const(-1), W::I32Const(-1)]);
+        code.extend([
+            W::GlobalGet(disabled),
+            W::I32Eqz,
+            W::Call(concat::word("GET", linker)),
+            W::RefNull(NULL_REF),
+            W::I32Const(-1),
+        ]);
+        ordinary::source_chars(url, 0, linker, code)?;
+        code.extend([
+            W::I32Const(i32::from(linker.classes.target_release())),
+            W::Call(linker.import(Import::NewHttpUrlConnection)),
+            W::RefNull(NULL_REF),
+            W::RefNull(NULL_REF),
+            W::RefNull(NULL_REF),
+            W::Call(linker.call(
+                url,
+                &MethodRef {
+                    class: http::Class::CookieHandler.name().into(),
+                    name: "getDefault".into(),
+                    descriptor: "()Ljava/net/CookieHandler;".into(),
+                },
+                false,
+            )?),
+        ]);
+        if secure {
+            https::defaults(url, linker, code)?;
+            code.extend([
+                W::RefNull(NULL_REF),
+                W::StructNew(linker.builtin_instance(Builtin::LiveHttpsUrlConnection)),
+                W::LocalSet(1),
+                W::LocalGet(1),
+                W::LocalGet(1),
+            ]);
+            let owner = Builtin::Crypto(crate::wasm::bytecode::crypto::Class::HttpsConnection);
+            code.extend([
+                W::Call(virtual_call(
+                    owner,
+                    "getSSLSocketFactory",
+                    "()Ljavax/net/ssl/SSLSocketFactory;",
+                    linker,
+                )?),
+                W::Call(virtual_call(
+                    owner,
+                    "setSSLSocketFactory",
+                    "(Ljavax/net/ssl/SSLSocketFactory;)V",
+                    linker,
+                )?),
+                W::Else,
+            ]);
+        } else {
+            code.extend([
+                W::StructNew(linker.builtin_instance(Builtin::LiveHttpUrlConnection)),
+                W::LocalSet(1),
+                W::End,
+            ]);
+        }
+    }
+    code.extend([W::GlobalGet(disabled), W::If(BlockType::Empty)]);
+    let live = linker.classes.load_builtin(Builtin::HttpUrlConnection);
     field(live, STATE, 1, code);
     code.extend([
         W::RefAsNonNull,
@@ -1670,7 +1749,12 @@ fn file_header<R: Read + Seek>(
         W::Return,
         W::End,
         W::LocalGet(0),
-        W::Call(virtual_call(Builtin::UrlConnection, "getLastModified", "()J", linker)?),
+        W::Call(virtual_call(
+            Builtin::UrlConnection,
+            "getLastModified",
+            "()J",
+            linker,
+        )?),
     ]);
     modified_date(linker, code)?;
     code.push(W::End);
@@ -1846,7 +1930,7 @@ fn http_stream<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let class = linker.classes.load_builtin(Builtin::LiveHttpUrlConnection);
+    let class = linker.classes.load_builtin(Builtin::HttpUrlConnection);
     if !error {
         field(class, DO_INPUT, 0, code);
         code.extend([W::I32Eqz, W::If(BlockType::Empty)]);

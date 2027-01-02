@@ -156,41 +156,11 @@ impl Task {
     }
 }
 
-pub(super) fn link<T: 'static>(
+pub(in crate::runtime_cli::archive) fn link_pending<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut Runtime,
 ) -> Result<()> {
-    frames::link(linker, runtime)?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::StartWebSocketWithCookies.name(),
-        move |mut caller: Caller<'_, T>,
-              address: GuestArray,
-              headers: GuestArray,
-              protocols: GuestArray,
-              timeout: i64,
-              connect_timeout: i64,
-              direct: i32,
-              release: i32,
-              client: Rooted<StructRef>,
-              fields: GuestArray| {
-            start(
-                &mut caller,
-                OpeningInput {
-                    address,
-                    fields,
-                    headers,
-                    protocols,
-                    timeout,
-                    direct,
-                    release,
-                },
-                client,
-                connect_timeout,
-                runtime,
-            )
-        },
-    )?;
+    frames::link_pending(linker, runtime)?;
     linker.func_wrap(
         abi::MODULE,
         Import::PollWebSocketWithClient.name(),
@@ -238,6 +208,44 @@ pub(super) fn link<T: 'static>(
             socket.abort();
             runtime(caller.data_mut()).stages.websockets.remove(&socket);
             Ok(())
+        },
+    )?;
+    Ok(())
+}
+
+pub(super) fn link<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut Runtime,
+) -> Result<()> {
+    frames::link(linker)?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::StartWebSocketWithCookies.name(),
+        move |mut caller: Caller<'_, T>,
+              address: GuestArray,
+              headers: GuestArray,
+              protocols: GuestArray,
+              timeout: i64,
+              connect_timeout: i64,
+              direct: i32,
+              release: i32,
+              client: Rooted<StructRef>,
+              fields: GuestArray| {
+            start(
+                &mut caller,
+                OpeningInput {
+                    address,
+                    fields,
+                    headers,
+                    protocols,
+                    timeout,
+                    direct,
+                    release,
+                },
+                client,
+                connect_timeout,
+                runtime,
+            )
         },
     )?;
     Ok(())

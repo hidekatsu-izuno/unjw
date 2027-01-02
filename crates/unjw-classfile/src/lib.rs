@@ -4,20 +4,23 @@ use unjw::wasm::archive_runtime::{Import, MODULE, class_file::ReadModel};
 use wasmtime::{Caller, ExternRef, Linker, Result, StorageType, ensure, error::Context};
 
 mod frame_locals;
-use super::http::{GuestArray, char_array};
+mod symbol;
 
-use crate::runtime_cli::archive::Handle;
+use unjw_host_wasmtime::{GuestArray, Handle, bytes_array, char_array, host_ref, units};
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
-    super::symbol::link(linker)?;
-    frame_locals::link(linker)?;
+pub use frame_locals::link as link_frames;
+pub use symbol::link as link_descriptors;
+
+pub fn link_models<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(MODULE, Import::ClassFileParseOptions.name(), parse::<T>)?;
     linker.func_wrap(
         MODULE,
         Import::ClassFileFindEntry.name(),
         |mut caller: Caller<'_, T>, handle: Handle, table: i32, key: GuestArray| -> Result<i32> {
-            let units = super::http::units(&mut caller, &key)?;
-            Ok(model(&caller, &handle)?.find_builder_entry(table, &units).unwrap_or(-1))
+            let units = units(&mut caller, &key)?;
+            Ok(model(&caller, &handle)?
+                .find_builder_entry(table, &units)
+                .unwrap_or(-1))
         },
     )?;
     linker.func_wrap(
@@ -46,8 +49,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     source.attribute_bytes(property, index)
                 } else {
                     source.module_hash(index)
-                }.context("invalid class file byte payload")?.to_vec();
-                return crate::runtime_cli::http_io::bytes_array(&mut caller, &template, &bytes).map(Some);
+                }
+                .context("invalid class file byte payload")?
+                .to_vec();
+                return bytes_array(&mut caller, &template, &bytes).map(Some);
             }
             if category == unjw::wasm::archive_runtime::class_file::PARAMETER_NAME {
                 return model(&caller, &handle)?
@@ -56,16 +61,20 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                     .transpose();
             }
             if category == unjw::wasm::archive_runtime::class_file::BUILDER_KEY {
-                return model(&caller, &handle)?.builder_key(property, index)
+                return model(&caller, &handle)?
+                    .builder_key(property, index)
                     .map(|units| char_array(&mut caller, &template, units))
                     .transpose();
             }
             if category == unjw::wasm::archive_runtime::class_file::DEBUG_STRING {
                 let text = model(&caller, &handle)?.debug_string(property, index);
-                return text.map(|s| char_array(&mut caller, &template, s.encode_utf16())).transpose();
+                return text
+                    .map(|s| char_array(&mut caller, &template, s.encode_utf16()))
+                    .transpose();
             }
             if category == unjw::wasm::archive_runtime::class_file::POOL_RECORD {
-                return model(&caller, &handle)?.pool_utf8(index)
+                return model(&caller, &handle)?
+                    .pool_utf8(index)
                     .map(|units| char_array(&mut caller, &template, units))
                     .transpose();
             }
@@ -117,5 +126,5 @@ fn parse<T: 'static>(
 }
 
 fn model<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a ReadModel> {
-    crate::runtime_cli::archive::host_ref(caller, &handle, "invalid classfile model handle")
+    host_ref(caller, handle, "invalid classfile model handle")
 }

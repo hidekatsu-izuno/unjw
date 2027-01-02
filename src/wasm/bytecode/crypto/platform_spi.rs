@@ -91,7 +91,20 @@ pub(super) fn init_builder<R: Read + Seek>(
         LocalGet(2),
         I32Const(0),
         Call(virtual_call(list, "get", "(I)Ljava/lang/Object;", l)?),
+        // Only the platform builders guarantee alias-independent protection.
         LocalTee(2),
+        RefTestNonNull(HeapType::Concrete(instance(LoadedStoreBuilder, l))),
+        LocalGet(2),
+        RefTestNonNull(HeapType::Concrete(instance(FileStoreBuilder, l))),
+        I32Or,
+        LocalGet(2),
+        RefTestNonNull(HeapType::Concrete(instance(TypedStoreBuilder, l))),
+        I32Or,
+        I32Eqz,
+    ]);
+    fail_if(error, l, c);
+    c.extend([
+        LocalGet(2),
         Call(virtual_call(
             builder,
             "getKeyStore",

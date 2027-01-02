@@ -459,6 +459,66 @@ impl Drop for HttpTask {
     }
 }
 
+pub(in crate::runtime_cli::archive) fn link_pending<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut Runtime,
+) -> Result<()> {
+    linker.func_wrap(
+        abi::MODULE,
+        Import::PollHttp.name(),
+        move |caller: Caller<'_, T>, task, original, response, bytes, wait| {
+            poll(caller, task, original, response, bytes, wait, runtime)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::HttpReceiving.name(),
+        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>| -> Result<i32> {
+            let Some(task) = task else { return Ok(0) };
+            let task = host_data::<HttpTask, T>(&caller, &task)?;
+            Ok(i32::from(
+                task.exchange
+                    .as_ref()
+                    .is_some_and(expect::Exchange::started)
+                    && !task.completed.load(Ordering::Acquire),
+            ))
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::InterruptHttp.name(),
+        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>| -> Result<()> {
+            if let Some(task) = task {
+                host_data::<HttpTask, T>(&caller, &task)?.interrupt();
+            }
+            Ok(())
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::ReleaseHttp.name(),
+        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>, interrupt: i32| -> Result<()> {
+            if let Some(task) = task {
+                host_data::<HttpTask, T>(&caller, &task)?.release(interrupt != 0);
+            }
+            Ok(())
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::HttpTaskAborted.name(),
+        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>| -> Result<i32> {
+            let Some(task) = task else {
+                return Ok(0);
+            };
+            Ok(i32::from(
+                host_data::<HttpTask, T>(&caller, &task)?.client.cancelled(),
+            ))
+        },
+    )?;
+    Ok(())
+}
+
 pub(super) fn link<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut Runtime,
@@ -527,59 +587,6 @@ pub(super) fn link<T: 'static>(
         |caller: Caller<'_, T>, task: Rooted<ExternRef>| -> Result<()> {
             host_data::<HttpTask, T>(&caller, &task)?.activate();
             Ok(())
-        },
-    )?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::PollHttp.name(),
-        move |caller: Caller<'_, T>, task, original, response, bytes, wait| {
-            poll(caller, task, original, response, bytes, wait, runtime)
-        },
-    )?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::HttpReceiving.name(),
-        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>| -> Result<i32> {
-            let Some(task) = task else { return Ok(0) };
-            let task = host_data::<HttpTask, T>(&caller, &task)?;
-            Ok(i32::from(
-                task.exchange
-                    .as_ref()
-                    .is_some_and(expect::Exchange::started)
-                    && !task.completed.load(Ordering::Acquire),
-            ))
-        },
-    )?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::InterruptHttp.name(),
-        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>| -> Result<()> {
-            if let Some(task) = task {
-                host_data::<HttpTask, T>(&caller, &task)?.interrupt();
-            }
-            Ok(())
-        },
-    )?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::ReleaseHttp.name(),
-        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>, interrupt: i32| -> Result<()> {
-            if let Some(task) = task {
-                host_data::<HttpTask, T>(&caller, &task)?.release(interrupt != 0);
-            }
-            Ok(())
-        },
-    )?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::HttpTaskAborted.name(),
-        |caller: Caller<'_, T>, task: Option<Rooted<ExternRef>>| -> Result<i32> {
-            let Some(task) = task else {
-                return Ok(0);
-            };
-            Ok(i32::from(
-                host_data::<HttpTask, T>(&caller, &task)?.client.cancelled(),
-            ))
         },
     )?;
     linker.func_wrap(

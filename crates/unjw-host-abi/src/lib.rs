@@ -1492,6 +1492,7 @@ mod import_table {
         UrlText => "url-text" : [ARRAY_REF, I32, I32] -> [NULLABLE_ARRAY],
         UrlPort => "url-port" : [ARRAY_REF, I32, I32] -> [I32],
         HttpUrlRedirectLimit => "http-url-redirect-limit" : [] -> [I32],
+        HttpUrlSession => "http-url-session" : [EXTERN_REF, STRUCT_REF, STRUCT_REF, ARRAY_REF] -> [NULLABLE_STRUCT],
         ConfigureHttpUrlTls => "configure-http-url-tls" : [EXTERN_REF, EXTERN] -> [I32],
         NewHttpUrlConnection => "new-http-url-connection" : [ARRAY_REF, I32] -> [EXTERN_REF],
         HttpUrlAuthenticatedProxy => "http-url-authenticated-proxy" : [EXTERN_REF, Ref(RefType::EQREF)] -> [],

@@ -27,7 +27,7 @@ import static others.ProviderEngine.types;
 class CertificateLifecycleTest {
     @TempDir static Path directory;
     private static final String ALIAS = "fixture";
-    private static final String PASSWORD = "ephemeral-test";
+    static final String PASSWORD = "ephemeral-test";
     private static final X500Principal OWNER = new X500Principal("CN=localhost");
     private static KeyStore store;
     private static X509Certificate cert;
@@ -184,7 +184,12 @@ class CertificateLifecycleTest {
         assertEquals(ALIAS, key.chooseEngineClientAlias(types, issuers, null));
         assertEquals(ALIAS, key.chooseEngineServerAlias("EC", issuers, null));
         assertArrayEquals(new X509Certificate[]{cert}, manager.getCertificateChain(ALIAS));
-        assertEquals(store.getKey(ALIAS, PASSWORD.toCharArray()), manager.getPrivateKey(ALIAS));
+        var stored = store.getKey(ALIAS, PASSWORD.toCharArray());
+        var selected = manager.getPrivateKey(ALIAS);
+        assertEquals(stored, selected);
+        assertEquals(selected, stored);
+        assertEquals(stored.hashCode(), selected.hashCode());
+        assertNotEquals(stored, cert.getPublicKey());
         assertNull(manager.getPrivateKey("missing"));
     }
 
@@ -257,6 +262,10 @@ class CertificateLifecycleTest {
 
     @Test void httpsValidatesTheLoopbackAddressAndReportsThePresentedChain() throws Exception {
         var tls = context();
+        if (withPeer("https", port -> {
+            checkHttps(tls, port);
+            return null;
+        })) return;
         var server = HttpsServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setHttpsConfigurator(new HttpsConfigurator(tls));
         server.createContext("/health", exchange -> {
@@ -267,24 +276,56 @@ class CertificateLifecycleTest {
         });
         server.start();
         try {
-            var url = URI.create("https://127.0.0.1:" + server.getAddress().getPort() + "/health").toURL();
-            var connection = (HttpsURLConnection) url.openConnection(Proxy.NO_PROXY);
-            connection.setSSLSocketFactory(tls.getSocketFactory());
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(5000);
-            try {
-                assertEquals(200, connection.getResponseCode());
-                assertArrayEquals(new Certificate[]{cert}, connection.getServerCertificates());
-                assertNull(connection.getLocalCertificates());
-                assertEquals(connection.getSSLSession().orElseThrow().getCipherSuite(), connection.getCipherSuite());
-                try (var input = connection.getInputStream()) {
-                    assertArrayEquals(new byte[]{79, 75}, input.readAllBytes());
-                }
-            } finally {
-                connection.disconnect();
-            }
+            checkHttps(tls, server.getAddress().getPort());
         } finally {
             server.stop(0);
+        }
+    }
+
+    private static void checkHttps(SSLContext tls, int port) throws Exception {
+        var url = URI.create("https://127.0.0.1:" + port + "/health").toURL();
+        var connection = (HttpsURLConnection) url.openConnection(Proxy.NO_PROXY);
+        connection.setSSLSocketFactory(tls.getSocketFactory());
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(5000);
+        try {
+            assertEquals(200, connection.getResponseCode());
+            assertArrayEquals(new Certificate[]{cert}, connection.getServerCertificates());
+            assertNull(connection.getLocalCertificates());
+            assertEquals(connection.getSSLSession().orElseThrow().getCipherSuite(), connection.getCipherSuite());
+            try (var input = connection.getInputStream()) {
+                assertArrayEquals(new byte[]{79, 75}, input.readAllBytes());
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private interface Client {
+        String run(int port) throws Exception;
+    }
+
+    private static boolean withPeer(String mode, Client client) throws Exception {
+        var builder = IsolatedProbe.image(CertificatePeer.class, directory, true);
+        if (builder == null) return false;
+        builder.command().add(mode);
+        var port = directory.resolve(mode + ".port");
+        var log = directory.resolve(mode + ".log");
+        var process = builder.redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            for (int i = 0; i < 1800 && process.isAlive(); i++) {
+                if (Files.exists(port) && Files.readString(port).endsWith("\n")) {
+                    String protocol = client.run(Integer.parseInt(Files.readString(port).trim()));
+                    assertTrue(process.waitFor(15, TimeUnit.SECONDS));
+                    assertEquals(0, process.exitValue(), Files.readString(log));
+                    if (protocol != null) assertEquals(protocol, Files.readString(directory.resolve(mode + ".protocol")));
+                    return true;
+                }
+                Thread.sleep(100);
+            }
+            throw new AssertionError("TLS peer failed to start " + Files.readString(log));
+        } finally {
+            if (process.isAlive()) process.destroyForcibly();
         }
     }
 
@@ -322,6 +363,7 @@ class CertificateLifecycleTest {
         var loopback = InetAddress.getByName("127.0.0.1");
         var sockets = tls.getSocketFactory();
         assertInstanceOf(SSLServerSocketFactory.class, SSLServerSocketFactory.getDefault());
+        if (withPeer("tls", port -> checkSocket(sockets, loopback, port))) return;
         try (var listener = tls.getServerSocketFactory().createServerSocket(0, 1, loopback);
              var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             listener.setSoTimeout(5000);
@@ -333,40 +375,43 @@ class CertificateLifecycleTest {
                     return accepted.getSession().getProtocol();
                 }
             });
-            String protocol;
-            try (var tcp = new Socket(loopback, listener.getLocalPort());
-                 var client = (SSLSocket) sockets.createSocket(tcp, "localhost", listener.getLocalPort(), true)) {
-                client.setSoTimeout(5000);
-                var parameters = client.getSSLParameters();
-                parameters.setEndpointIdentificationAlgorithm("HTTPS");
-                parameters.setServerNames(List.of(new SNIHostName("localhost")));
-                client.setSSLParameters(parameters);
-                var handshake = new CompletableFuture<HandshakeCompletedEvent>();
-                HandshakeCompletedListener receiver = handshake::complete;
-                HandshakeCompletedListener capture = event -> receiver.handshakeCompleted(event);
-                client.addHandshakeCompletedListener(capture);
-                client.startHandshake();
-                var event = handshake.get(5, TimeUnit.SECONDS);
-                assertSame(client, event.getSocket());
-                var session = (ExtendedSSLSession) event.getSession();
-                assertEquals(OWNER, session.getPeerPrincipal());
-                assertThrows(IllegalArgumentException.class,
-                        () -> session.exportKeyingMaterialData("fixture", null, 0));
-                assertThrows(IllegalArgumentException.class,
-                        () -> session.exportKeyingMaterialKey("", "fixture", null, 32));
-                assertEquals(List.of(new SNIHostName("localhost")), session.getRequestedServerNames());
-                assertTrue(session.getLocalSupportedSignatureAlgorithms().length > 0);
-                assertNotNull(session.getPeerSupportedSignatureAlgorithms());
-                assertTrue(session.getStatusResponses().isEmpty());
-                assertThrows(UnsupportedOperationException.class, event::getPeerCertificateChain);
-                SSLSession legacy = session;
-                assertThrows(UnsupportedOperationException.class, legacy::getPeerCertificateChain);
-                client.getOutputStream().write(18);
-                assertEquals(19, client.getInputStream().read());
-                protocol = session.getProtocol();
-            }
-            // Closing the layered client lets the server complete its TLS close exchange.
+            String protocol = checkSocket(sockets, loopback, listener.getLocalPort());
             assertEquals(protocol, reply.get(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @SuppressWarnings("removal")
+    private static String checkSocket(SSLSocketFactory sockets, InetAddress loopback, int port) throws Exception {
+        try (var tcp = new Socket(loopback, port);
+             var client = (SSLSocket) sockets.createSocket(tcp, "localhost", port, true)) {
+            client.setSoTimeout(5000);
+            var parameters = client.getSSLParameters();
+            parameters.setEndpointIdentificationAlgorithm("HTTPS");
+            parameters.setServerNames(List.of(new SNIHostName("localhost")));
+            client.setSSLParameters(parameters);
+            var handshake = new CompletableFuture<HandshakeCompletedEvent>();
+            HandshakeCompletedListener receiver = handshake::complete;
+            HandshakeCompletedListener capture = event -> receiver.handshakeCompleted(event);
+            client.addHandshakeCompletedListener(capture);
+            client.startHandshake();
+            var event = handshake.get(5, TimeUnit.SECONDS);
+            assertSame(client, event.getSocket());
+            var session = (ExtendedSSLSession) event.getSession();
+            assertEquals(OWNER, session.getPeerPrincipal());
+            assertThrows(IllegalArgumentException.class,
+                    () -> session.exportKeyingMaterialData("fixture", null, 0));
+            assertThrows(IllegalArgumentException.class,
+                    () -> session.exportKeyingMaterialKey("", "fixture", null, 32));
+            assertEquals(List.of(new SNIHostName("localhost")), session.getRequestedServerNames());
+            assertTrue(session.getLocalSupportedSignatureAlgorithms().length > 0);
+            assertNotNull(session.getPeerSupportedSignatureAlgorithms());
+            assertTrue(session.getStatusResponses().isEmpty());
+            assertThrows(UnsupportedOperationException.class, event::getPeerCertificateChain);
+            SSLSession legacy = session;
+            assertThrows(UnsupportedOperationException.class, legacy::getPeerCertificateChain);
+            client.getOutputStream().write(18);
+            assertEquals(19, client.getInputStream().read());
+            return session.getProtocol();
         }
     }
 

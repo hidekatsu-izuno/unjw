@@ -44,6 +44,15 @@ pub struct KeyCodec<T: 'static> {
     pub certificate: fn(&mut Caller<'_, T>, &XmlCertificate) -> Result<Handle>,
     pub from_handle: fn(&Caller<'_, T>, &Handle) -> Result<Option<XmlCertificate>>,
 }
+// Only the function pointers are copied. The Wasmtime store state T need
+// not be Clone or Copy when sharing the codec between DOM registrars.
+impl<T> Copy for KeyCodec<T> {}
+impl<T> Clone for KeyCodec<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
 pub struct DomServices<T: 'static> {
     pub decimal_locale: fn(&mut Caller<'_, T>, &unjw_host_wasmtime::Object) -> Result<[String; 4]>,
     pub collator: Collator,

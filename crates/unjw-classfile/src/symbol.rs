@@ -1,10 +1,10 @@
 //! Java nominal descriptors. No class loader or runtime mirrors are involved.
-use crate::runtime_cli::archive::object::RootedGcExt as _;
-use super::http::{GuestArray, char_array, units};
 use unjw::wasm::archive_runtime::{Import, MODULE, symbol::*};
+use unjw_host_wasmtime::object::RootedGcExt as _;
+use unjw_host_wasmtime::{GuestArray, Handle, char_array, host_ref, units};
 use wasmtime::{Caller, Linker, Result};
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::ParseDeclaration.name(),
@@ -19,13 +19,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         MODULE,
         Import::DeclarationPart.name(),
         |mut caller: Caller<'_, T>,
-         h: super::Handle,
+         h: Handle,
          group: i32,
          index: i32,
          template: GuestArray|
          -> Result<(i32, Option<GuestArray>)> {
-            let parts =
-                super::host_ref::<SignatureParts, _>(&caller, &h, "invalid signature handle")?;
+            let parts = host_ref::<SignatureParts, _>(&caller, &h, "invalid signature handle")?;
             let Some(items) = parts.group(group) else {
                 return Ok((0, None));
             };

@@ -36,6 +36,11 @@ impl Method {
                     code.extend([
                         W::LocalGet(0),
                         W::RefTestNonNull(HeapType::Concrete(live)),
+                        W::LocalGet(0),
+                        W::RefTestNonNull(HeapType::Concrete(
+                            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+                        )),
+                        W::I32Or,
                         W::If(BlockType::Empty),
                     ]);
                     number(op::SET_DO_OUTPUT, W::LocalGet(1), linker, code);
@@ -234,6 +239,11 @@ fn configure<R: Read + Seek>(operation: i32, linker: &mut Linker<R>, code: &mut 
     code.extend([
         W::LocalGet(0),
         W::RefTestNonNull(HeapType::Concrete(live)),
+        W::LocalGet(0),
+        W::RefTestNonNull(HeapType::Concrete(
+            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+        )),
+        W::I32Or,
         W::If(BlockType::Empty),
     ]);
     number(op::CONNECTED, W::I32Const(0), linker, code);
@@ -303,6 +313,11 @@ fn configure<R: Read + Seek>(operation: i32, linker: &mut Linker<R>, code: &mut 
     code.extend([
         W::LocalGet(0),
         W::RefTestNonNull(HeapType::Concrete(live)),
+        W::LocalGet(0),
+        W::RefTestNonNull(HeapType::Concrete(
+            linker.classes.load_builtin(Builtin::LiveHttpsUrlConnection),
+        )),
+        W::I32Or,
         W::If(BlockType::Empty),
     ]);
     native(linker, code);

@@ -72,7 +72,7 @@ pub(in crate::wasm::bytecode::resource) fn connection<R: Read + Seek>(
             c.push(W::LocalSet(1));
             create(class, FILE, 2, 1, "read", l, c)?;
         }
-        Some(Builtin::HttpUrlConnection | Builtin::LiveHttpUrlConnection) => {
+        Some(Builtin::HttpUrlConnection | Builtin::LiveHttpUrlConnection | Builtin::LiveHttpsUrlConnection) => {
             field(base, 0, 0, c);
             c.extend([
                 W::LocalTee(1),

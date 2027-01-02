@@ -711,6 +711,18 @@ pub(super) fn link<T: 'static>(
     output::link(linker)?;
     linker.func_wrap(
         abi::MODULE,
+        Import::HttpUrlSession.name(),
+        move |mut caller: Caller<'_, T>, reference: Rooted<ExternRef>, template: Rooted<StructRef>,
+         text: Rooted<StructRef>, chars: GuestArray| -> Result<Option<Rooted<StructRef>>> {
+            let session = connection(&caller, &reference)?.lock_unpoisoned()
+                .response.as_ref().and_then(|r| r.as_ref().ok()).and_then(|r| r.session.clone());
+            session.map(|session| super::super::crypto::session::guest(
+                &mut caller, session, &template, &text, &chars, Some(runtime), false,
+            )).transpose()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::ConfigureHttpUrlTls.name(),
         |caller: Caller<'_, T>, reference: Rooted<ExternRef>, handle: Option<Rooted<ExternRef>>| -> Result<i32> {
             let Some(handle) = handle else { return Ok(0) };

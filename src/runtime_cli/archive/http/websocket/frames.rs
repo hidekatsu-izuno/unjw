@@ -670,7 +670,7 @@ impl Subscriptions {
     }
 }
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Result<()> {
+pub(super) fn link_pending<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::ActivateWebSocketFrames.name(),
@@ -702,6 +702,26 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
             Ok(())
         },
     )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::PollWebSocketWrite.name(),
+        |mut caller: Caller<'_, T>, handle: Handle, chars: GuestArray| {
+            let task = object::<Arc<SendTask>, _>(&caller, &handle)?;
+            let result = task.result.lock_unpoisoned().take();
+            match result {
+                None => Ok((status::PENDING, None)),
+                Some(Ok(())) => Ok((status::OPEN, None)),
+                Some(Err((code, message))) => {
+                    char_array(&mut caller, &chars, message.encode_utf16())
+                        .map(|text| (code, Some(text)))
+                }
+            }
+        },
+    )?;
+    Ok(())
+}
+
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::SetWebSocketIdle.name(),
@@ -768,22 +788,6 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: Access<T>) -> Re
                 }
             }
             ExternRef::new(&mut caller, task)
-        },
-    )?;
-    linker.func_wrap(
-        abi::MODULE,
-        Import::PollWebSocketWrite.name(),
-        |mut caller: Caller<'_, T>, handle: Handle, chars: GuestArray| {
-            let task = object::<Arc<SendTask>, _>(&caller, &handle)?;
-            let result = task.result.lock_unpoisoned().take();
-            match result {
-                None => Ok((status::PENDING, None)),
-                Some(Ok(())) => Ok((status::OPEN, None)),
-                Some(Err((code, message))) => {
-                    char_array(&mut caller, &chars, message.encode_utf16())
-                        .map(|text| (code, Some(text)))
-                }
-            }
         },
     )?;
     linker.func_wrap(

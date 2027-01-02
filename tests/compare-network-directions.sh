@@ -25,8 +25,8 @@ with socket.socket() as sink:
             flags += ['--allow-outgoing', value.format(port=port, dest=dest)]
         if config:
             path = root/'unjw.config.json'
-            path.write_text(json.dumps({'run': flags}))
-            flags = ['--config', str(path)]
+            path.write_text(json.dumps({'run': {'args': flags}}))
+            flags = ['--', '--config', str(path)]
         log = root/'stdout'
         with log.open('w') as out:
             proc = subprocess.Popen(['target/debug/unjw','run',*flags,root/'app.wasm','--',mode,str(port),str(dest)],stdout=out)

@@ -177,6 +177,7 @@ pub(super) enum Builtin {
     ArchiveJarUrlConnection,
     HttpUrlConnection,
     LiveHttpUrlConnection,
+    LiveHttpsUrlConnection,
     HttpUrlRequestOutputStream,
     FileUrlConnection,
     Thread,
@@ -615,6 +616,7 @@ impl Builtin {
             Self::ArchiveJarUrlConnection => "unjw/internal/ArchiveJarURLConnection",
             Self::HttpUrlConnection => "java/net/HttpURLConnection",
             Self::LiveHttpUrlConnection => "sun/net/www/protocol/http/HttpURLConnection",
+            Self::LiveHttpsUrlConnection => "sun/net/www/protocol/https/HttpsURLConnectionImpl",
             Self::HttpUrlRequestOutputStream => "unjw/internal/HttpUrlRequestOutputStream",
             Self::FileUrlConnection => "sun/net/www/protocol/file/FileURLConnection",
             Self::Thread => "java/lang/Thread",
@@ -858,6 +860,7 @@ impl Builtin {
         Self::ArchiveJarUrlConnection,
         Self::HttpUrlConnection,
         Self::LiveHttpUrlConnection,
+        Self::LiveHttpsUrlConnection,
         Self::HttpUrlRequestOutputStream,
         Self::FileUrlConnection,
         Self::Thread,
@@ -1586,6 +1589,7 @@ impl Builtin {
             | Self::JarUrlConnection => Some(Self::UrlConnection),
             Self::ArchiveJarUrlConnection => Some(Self::JarUrlConnection),
             Self::LiveHttpUrlConnection => Some(Self::HttpUrlConnection),
+            Self::LiveHttpsUrlConnection => Some(Self::Crypto(super::crypto::Class::HttpsConnection)),
             Self::HttpUrlRequestOutputStream | Self::NullOutputStream => Some(Self::OutputStream),
             Self::StringBuilder | Self::StringBuffer => Some(Self::AbstractStringBuilder),
             Self::Executable => Some(Self::AccessibleObject),
@@ -2274,6 +2278,7 @@ impl Builtin {
             | Self::ArchiveJarUrlConnection
             | Self::HttpUrlConnection
             | Self::LiveHttpUrlConnection
+            | Self::LiveHttpsUrlConnection
             | Self::FileUrlConnection
             | Self::HttpUrlRequestOutputStream
             | Self::HttpRetryException => {

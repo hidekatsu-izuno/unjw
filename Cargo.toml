@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/unjw-awt",
+    "crates/unjw-classfile",
     "crates/unjw-core",
     "crates/unjw-crypto",
     "crates/unjw-fs",
@@ -176,6 +177,7 @@ unjw-i18n = { path = "crates/unjw-i18n" }
 unjw-time = { path = "crates/unjw-time" }
 unjw-regex = { path = "crates/unjw-regex" }
 unjw-tools = { path = "crates/unjw-tools", features = ["cli"] }
+unjw-classfile = { path = "crates/unjw-classfile" }
 unjw-rest = { path = "crates/unjw-rest" }
 unjw-fs = { path = "crates/unjw-fs" }
 unjw-zip = { path = "crates/unjw-zip" }
