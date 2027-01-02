@@ -34,7 +34,7 @@ jobs:
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --lib --test native_hmac
       - name: Native PBKDF2
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test native_pbkdf2
-      - name: Native AES ECB and CBC
+      - name: Native AES modes
         if: runner.os != 'Linux'
         run: cargo test --locked -p unjw-crypto --test native_aes
       - name: Windows BCrypt HMAC

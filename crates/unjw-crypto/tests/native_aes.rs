@@ -90,3 +90,63 @@ fn invalid_padding_is_distinct_from_provider_failure() {
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn common_crypto_streams() {
+    use unjw_crypto::aes::stream::{Mode, Stream};
+    fn bytes(hex: &str) -> Vec<u8> {
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect()
+    }
+    let key = bytes("2b7e151628aed2a6abf7158809cf4f3c");
+    let plain = bytes("6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51");
+    let iv = "000102030405060708090a0b0c0d0e0f";
+    for (mode, initial, ciphertext) in [
+        (
+            Mode::Ctr,
+            "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+            "874d6191b620e3261bef6864990db6ce9806f66b7970fdff8617187bb9fffdff",
+        ),
+        (
+            Mode::Cfb,
+            iv,
+            "3b3fd92eb72dad20333449f8e83cfb4ac8a64537a0b3a93fcde3cdad9f1ce58b",
+        ),
+        (
+            Mode::Cfb8,
+            iv,
+            "3b79424c9c0dd436bace9e0ed4586a4f32b9ded50ae3ba69d472e88267fb5052",
+        ),
+        (
+            Mode::Ofb,
+            iv,
+            "3b3fd92eb72dad20333449f8e83cfb4a7789508d16918f03f53c52dac54ed825",
+        ),
+    ] {
+        let encrypted = bytes(ciphertext);
+        for (encrypt, source, expected) in [(true, &plain, &encrypted), (false, &encrypted, &plain)]
+        {
+            let mut state = Stream::new(mode, encrypt, bytes(initial).try_into().unwrap());
+            for len in [32, 31, 0, 1, 16, 17] {
+                let mut result = Vec::new();
+                for chunk in source[..len].chunks(5) {
+                    assert_eq!(
+                        state.transfer(&key, chunk, false, 0, true).unwrap_err(),
+                        jce::BUFFER
+                    );
+                    result
+                        .extend_from_slice(&state.transfer(&key, chunk, false, 32, false).unwrap());
+                }
+                result.extend_from_slice(&state.transfer(&key, &[], true, 32, false).unwrap());
+                assert_eq!(
+                    result,
+                    &expected[..len],
+                    "{ciphertext} encrypt={encrypt} len={len}"
+                );
+            }
+        }
+    }
+}

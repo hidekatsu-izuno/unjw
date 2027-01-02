@@ -1,5 +1,8 @@
 //! JCE AES/ECB and AES/CBC. Apply padding only on final, and commit
 //! chaining state only after the caller's output capacity has been checked.
+#[cfg(target_os = "macos")]
+#[path = "common_stream.rs"]
+pub mod stream;
 use unjw_host_abi::crypto::cipher as jce;
 use zeroize::{Zeroize, Zeroizing};
 const BLOCK: usize = 16;

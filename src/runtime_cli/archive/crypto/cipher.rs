@@ -162,6 +162,8 @@ struct Configuration {
     implementation: Option<&'static CipherRef>,
     #[cfg(any(windows, target_os = "macos"))]
     blocks: Option<unjw_crypto::aes::Blocks>,
+    #[cfg(target_os = "macos")]
+    stream: Option<unjw_crypto::aes::stream::Stream>,
 }
 
 impl Configuration {
@@ -335,6 +337,19 @@ impl State {
         let native = matches!(transformation.mode, Mode::Ecb | Mode::Cbc);
         #[cfg(not(any(windows, target_os = "macos")))]
         let native = false;
+        #[cfg(target_os = "macos")]
+        let stream_mode = {
+            use unjw_crypto::aes::stream::Mode as Native;
+            match transformation.mode {
+                Mode::Ctr => Some(Native::Ctr),
+                Mode::Cfb => Some(Native::Cfb),
+                Mode::Cfb8 => Some(Native::Cfb8),
+                Mode::Ofb => Some(Native::Ofb),
+                _ => None,
+            }
+        };
+        #[cfg(target_os = "macos")]
+        let native = native || stream_mode.is_some();
         let implementation = if native {
             if !matches!(key.len(), 16 | 24 | 32)
                 || transformation.key_size.is_some_and(|size| size != key.len())
@@ -385,7 +400,7 @@ impl State {
             return Err(jce::PARAMETERS);
         }
         #[cfg(any(windows, target_os = "macos"))]
-        let blocks = if native {
+        let blocks = if matches!(transformation.mode, Mode::Ecb | Mode::Cbc) {
             let initial = if transformation.mode == Mode::Cbc {
                 Some(iv.as_slice().try_into().map_err(|_| jce::PARAMETERS)?)
             } else {
@@ -395,7 +410,16 @@ impl State {
         } else {
             None
         };
+        #[cfg(target_os = "macos")]
+        let stream = if let Some(mode) = stream_mode {
+            let initial = iv.as_slice().try_into().map_err(|_| jce::PARAMETERS)?;
+            Some(unjw_crypto::aes::stream::Stream::new(mode, encrypt, initial))
+        } else {
+            None
+        };
         let config = Configuration {
+            #[cfg(target_os = "macos")]
+            stream,
             #[cfg(any(windows, target_os = "macos"))]
             blocks,
             operation,
@@ -438,6 +462,8 @@ impl State {
                 let buffered = self.active.as_ref().map_or(0, |active| active.buffered);
                 #[cfg(any(windows, target_os = "macos"))]
                 let buffered = config.blocks.as_ref().map_or(buffered, |blocks| blocks.buffered());
+                #[cfg(target_os = "macos")]
+                let buffered = config.stream.as_ref().map_or(buffered, |stream| stream.buffered());
                 self.transformation
                     .output_size(config, buffered + input as usize)
             }
@@ -464,6 +490,13 @@ impl State {
                 return Err(jce::ALGORITHM);
             }
             return blocks.transfer(&config.key, input, action != jce::UPDATE, capacity, nio);
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(stream) = &mut config.stream {
+            if action == jce::AAD {
+                return Err(jce::ALGORITHM);
+            }
+            return stream.transfer(&config.key, input, action != jce::UPDATE, capacity, nio);
         }
         let unit = self.transformation.unit();
         let active = self.active.as_mut().ok_or(jce::STATE)?;
