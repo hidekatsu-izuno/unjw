@@ -2458,13 +2458,17 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 **PKCS#12**　Windows・macOS では [PFX と MAC](../crates/unjw-crypto/src/pfx.rs)、[PBES2](../crates/unjw-crypto/src/pbes2.rs)、[鍵と証明書の属性](../src/runtime_cli/archive/crypto/trust/pkcs12/native.rs) を処理し、暗号処理は各 OS の機能に渡す。暗号化された内容は PBKDF2 と AES-CBC に対応し、旧形式の RC2・3DES は対象外とする。[OpenJDK との相互読み込み](../tests/native-pkcs12.py) で通常と空パスワードを区別する。鍵・証明書の Java オブジェクト化には OpenSSL が残る。
 
+**鍵生成と鍵共有**　実行先で組み込みの利用可否を判定する。Windows・macOS の DSA 鍵生成と DH・DSA のパラメーター生成、macOS の有限体 DH は組み込みで提供しない。鍵形式の読み取りは維持する。
+
 **Windows の DH**　[BCrypt](../crates/unjw-crypto/src/dh.rs) で通常の一時鍵を生成し、[OpenJDK の共有値](../tests/fixtures/NativeDhProbe.java) と照合する。指数長と乱数の明示指定は OS に渡せないため拒否する。
 
 **OS 保管鍵**　単独 Java コマンドで明示した公開証明書に限り [NCrypt と Keychain](../crates/unjw-crypto/src/identity.rs) に署名を依頼する。起動引数の別名と証明書を実行環境単位で保持し、秘密鍵は取り出さない。Java の読み取り専用ストアは `UNJW-Signing` とする。各 OS の一時証明書で署名を検査し、[Java 経由の試験](../tests/fixtures/NativeSigningProbe.java) では無指定時の拒否と鍵の非公開も確認する。
 
 **JAR・XML 署名**　署名付き JAR の [CMS 検証](../crates/unjw-crypto/src/cms.rs) は Crypt32 と Security の両方で、署名対象の内包・分離を検査する。XML 署名の RSA と ECDSA は Java の [PKCS #8・SPKI](../crates/unjw-crypto/src/java_keys.rs) を OS API に渡す。`unjw-core`・`unjw-crypto`・`unjw-xml`・`unjw-xml-crypto`・TLS 有効時の `unjw-servlet` を対象に、Windows・macOS で OpenSSL 依存がないことを検査する。時刻認証は [署名・証明書の対応](../crates/unjw-crypto/src/cms/timestamp.rs) と [OS の信頼経路](../crates/unjw-tls/src/timestamp_native.rs) を別々に検査する。ホスト側の JCA 鍵変換、証明書オブジェクト、DSA には依存が残る。
 
-**HTTPS**　Maven と既定の HTTP クライアントでは、Windows は [Schannel](../crates/unjw-net/src/schannel.rs)、macOS は [Network.framework](../crates/unjw-net/src/network.swift) を使う。送信先の制限時は許可済み IP に接続し、元のホスト名で証明書を検証する。Java の [SSLEngine](../src/runtime_cli/archive/crypto/engine/native.rs) と既存ソケットへの TLS 追加は [レコード処理](../crates/unjw-net/src/records.rs) を共有する。macOS の [Secure Transport](../crates/unjw-net/src/secure_transport.rs) は TLS 1.2 のみで、TLS 1.3 専用指定は例外にする。既定の鍵・信頼設定とホスト名検証を使える経路から移行し、禁止条件の検査に必要な情報が取得できない場合は接続を拒否する。既定の HttpsURLConnection・WebSocket と CONNECT トンネルにも同じ選択を適用する。通常の macOS の SSLSocket と独自の鍵・信頼設定には OpenSSL 経路が残る。
+**HTTPS**　Maven と既定の HTTP クライアントでは、Windows は [Schannel](../crates/unjw-net/src/schannel.rs)、macOS は [Network.framework](../crates/unjw-net/src/network.swift) を使う。送信先の制限時は許可済み IP に接続し、元のホスト名で証明書を検証する。Java の [SSLEngine](../src/runtime_cli/archive/crypto/engine/native.rs) と既存ソケットへの TLS 追加は [レコード処理](../crates/unjw-net/src/records.rs) を共有する。macOS の [Secure Transport](../crates/unjw-net/src/secure_transport.rs) は TLS 1.2 のみで、TLS 1.3 専用指定は例外にする。既定の鍵・信頼設定とホスト名検証を使える経路から移行し、禁止条件の検査に必要な情報が取得できない場合は接続を拒否する。既定の HttpsURLConnection・WebSocket と CONNECT トンネルにも同じ選択を適用する。組み込みの信頼マネージャーが明示した証明書は初期化時に保持し、既定のルートを追加しない。macOS の直接接続の SSLSocket も TLS 1.2 のみを指定した場合は Secure Transport を使う。TLS 1.3 を許可する直接接続の SSLSocket、Java 独自のコールバックやクライアント鍵を使う接続、JSSE サーバーには OpenSSL 経路が残る。
+
+**証明書の検証**　Windows・macOS で Java が指定した証明書から [PKIX の候補経路](../src/runtime_cli/archive/crypto/trust/path_builder.rs) を作る際は Crypt32・Security を使い、外部取得を無効にする。候補にない中間証明書や指定外の信頼先が返された場合は採用しない。[鍵用途と TLS の拡張鍵用途](../crates/unjw-crypto/src/usage.rs)、CRL の拡張の読み取りは Rust で共通化した。証明書オブジェクト、順序付き経路の最終検証、ポリシーツリーには引き続き OpenSSL を使う。
 
 **Servlet の受信**　Windows・macOS では `--tls-cert` に指定した DER 証明書と完全一致するユーザーの OS 登録済み ID だけを使う。PEM 秘密鍵の自動登録は行わない。Windows は TLS 1.2/1.3、macOS は受け付け済みソケットで TLS 1.2 と HTTP/1.1 に対応する。[実配備試験](../tests/native-servlet-tls.py) では証明書の一致と WAR の HTTPS 応答を検査する。`--tls-client-ca` で明示した PEM の信頼先だけでクライアント証明書を検証する。未提示時は公開 URL に限り匿名で許可し、提示した証明書の検証失敗時は接続を拒否する。Linux は従来の PEM 指定と OpenSSL のクライアント認証を維持する。
 

@@ -12,24 +12,35 @@ public class NativeTlsSocketProbe {
             tcp.setSoTimeout(15000);
             try (SSLSocket tls = (SSLSocket) context.getSocketFactory()
                     .createSocket(tcp, host, 443, false)) {
-                tls.setSoTimeout(15000);
-                SSLParameters options = tls.getSSLParameters();
-                options.setEndpointIdentificationAlgorithm("HTTPS");
-                options.setProtocols(new String[] { protocol });
-                tls.setSSLParameters(options);
-                tls.startHandshake();
-                SSLSession session = tls.getSession();
-                if (!protocol.equals(session.getProtocol()) ||
-                        !session.getCipherSuite().startsWith("TLS_") ||
-                        session.getPeerCertificates().length == 0)
-                    throw new AssertionError("TLS session metadata");
-                tls.getOutputStream().write(("HEAD / HTTP/1.1\r\nHost: " + host
-                        + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-                tls.getOutputStream().flush();
-                for (byte b : "HTTP/".getBytes(StandardCharsets.US_ASCII))
-                    if (tls.getInputStream().read() != b) throw new AssertionError("HTTP response");
+                check(tls, host, protocol);
             }
             if (tcp.isClosed()) throw new AssertionError("autoClose=false");
+        }
+    }
+
+    static void check(SSLSocket tls, String host, String protocol) throws Exception {
+        tls.setSoTimeout(15000);
+        SSLParameters options = tls.getSSLParameters();
+        options.setEndpointIdentificationAlgorithm("HTTPS");
+        options.setProtocols(new String[] { protocol });
+        tls.setSSLParameters(options);
+        tls.startHandshake();
+        SSLSession session = tls.getSession();
+        if (!protocol.equals(session.getProtocol()) ||
+                !session.getCipherSuite().startsWith("TLS_") ||
+                session.getPeerCertificates().length == 0)
+            throw new AssertionError("TLS session metadata");
+        tls.getOutputStream().write(("HEAD / HTTP/1.1\r\nHost: " + host
+                + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        tls.getOutputStream().flush();
+        for (byte b : "HTTP/".getBytes(StandardCharsets.US_ASCII))
+            if (tls.getInputStream().read() != b) throw new AssertionError("HTTP response");
+    }
+
+    static void direct(SSLContext context) throws Exception {
+        String host = "repo.maven.apache.org";
+        try (SSLSocket tls = (SSLSocket) context.getSocketFactory().createSocket(host, 443)) {
+            check(tls, host, "TLSv1.2");
         }
     }
 
@@ -38,6 +49,7 @@ public class NativeTlsSocketProbe {
         SSLContext initialized = SSLContext.getInstance("TLS");
         initialized.init(null, null, null);
         exchange(initialized, "TLSv1.2");
+        direct(initialized);
         if (!"macOS".equals(args[0])) exchange(initialized, "TLSv1.3");
         java.security.KeyStore empty = java.security.KeyStore.getInstance("PKCS12");
         empty.load(null, null);

@@ -469,7 +469,9 @@ impl Socket {
                 #[cfg(any(windows, target_os = "macos"))]
                 if configuration.client
                     && tls.default_client
-                    && (cfg!(windows) || tls.caller_records)
+                    // A Java socket explicitly restricted to TLS 1.2 can also use
+                    // Secure Transport without lowering its protocol ceiling.
+                    && (cfg!(windows) || tls.caller_records || tls.protocols == jca::TLS_1_2)
                     && matches!(*self.peer_check.lock_unpoisoned(), PeerCheck::Off)
                 {
                     let endpoint = self
