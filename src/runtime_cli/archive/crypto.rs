@@ -362,9 +362,8 @@ pub(super) fn link_digest<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::DigestClone.name(),
         |mut caller: Caller<'_, T>, handle: Handle| {
             let state = state::<Digest, _>(&caller, &handle)?;
-            let copy = match &*state.lock_unpoisoned() {
-                Digest::Hash(md, hash) => Digest::Hash(*md, hash.clone()),
-                Digest::Mac(..) => return Ok(None),
+            let Some(copy) = state.lock_unpoisoned().try_clone_hash() else {
+                return Ok(None);
             };
             Ok(Some(ExternRef::new(&mut caller, Arc::new(Mutex::new(copy)))?))
         },

@@ -1,0 +1,38 @@
+name: Platform crypto tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crypto:
+    name: Crypto / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      RUNNER_PREFIX: ${{ matrix.os == 'ubuntu-latest' && 'tools/low-load' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: macOS provider for HMAC and entropy
+        if: runner.os == 'macOS'
+        run: echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - name: Windows crypto crate must build without OpenSSL
+        if: runner.os == 'Windows'
+        run: |
+          cargo tree --locked -p unjw-crypto -e normal,build --prefix none > dependencies.txt
+          if grep -E '^(openssl|openssl-sys|tokio-openssl) ' dependencies.txt; then exit 1; fi
+      - name: Pure Rust MessageDigest
+        run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test message_digest
+      - name: Windows BCrypt HMAC
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p unjw-crypto --test windows_hmac

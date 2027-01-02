@@ -3,112 +3,17 @@ pub mod der;
 pub mod entropy;
 use der::next_element;
 use unjw_host_abi::crypto as jca;
-use openssl::{
-    error::ErrorStack,
-    hash::{Hasher, MessageDigest},
-    md::{Md, MdRef},
-    md_ctx::MdCtx,
-    pkey::{PKey, Private},
-};
 
-pub enum Digest {
-    Hash(MessageDigest, Hasher),
-    Mac(&'static MdRef, Option<Hmac>),
-}
-
-pub struct Hmac {
-    key: PKey<Private>,
-    context: MdCtx,
-}
-
-impl Digest {
-    pub fn open(family: i32, algorithm: &str, xml_hash_name: fn(&str) -> Option<&'static str>) -> Option<(i32, Self)> {
-        let name = match family {
-            jca::HASH => hash_name(&algorithm.to_ascii_uppercase())?,
-            jca::HMAC => {
-                let algorithm = algorithm.to_ascii_uppercase();
-                hash_name(algorithm.strip_prefix("HMAC")?)?
-            }
-            jca::XML_DIGEST => xml_hash_name(algorithm)?,
-            _ => return None,
-        };
-        let md = MessageDigest::from_name(name)?;
-        // Probe the actual platform provider, which may disable individual algorithms.
-        let hash = Hasher::new(md).ok()?;
-        let digest = if family == jca::HMAC {
-            let md = Md::from_nid(md.type_())?;
-            Hmac::new(md, PKey::hmac(&[0]).ok()?).ok()?;
-            Self::Mac(md, None)
-        } else {
-            Self::Hash(md, hash)
-        };
-        Some((md.size() as i32, digest))
-    }
-
-    pub fn init(&mut self, key: &[u8]) -> i32 {
-        let Self::Mac(md, state) = self else {
-            return jca::FAILED;
-        };
-        // HMAC zero-pads short keys to a full block. Use one zero byte for
-        // the empty key so providers that require a key buffer can accept it.
-        let key = if key.is_empty() { &[0] } else { key };
-        match PKey::hmac(key).and_then(|key| Hmac::new(md, key)) {
-            Ok(mac) => {
-                *state = Some(mac);
-                jca::OK
-            }
-            Err(_) => jca::INVALID_KEY,
-        }
-    }
-
-    pub fn update(&mut self, input: &[u8]) -> i32 {
-        match self {
-            Self::Hash(_, hash) => status(hash.update(input)),
-            Self::Mac(_, Some(mac)) => status(mac.context.digest_sign_update(input)),
-            Self::Mac(_, None) => jca::UNINITIALIZED,
-        }
-    }
-
-    pub fn finish(&mut self) -> (i32, Option<Vec<u8>>) {
-        let result = match self {
-            Self::Hash(_, hash) => hash.finish().map(|bytes| bytes.to_vec()),
-            Self::Mac(md, Some(mac)) => mac.finish(md),
-            Self::Mac(_, None) => return (jca::UNINITIALIZED, None),
-        };
-        match result {
-            Ok(data) => (jca::OK, Some(data)),
-            Err(_) => (jca::FAILED, None),
-        }
-    }
-
-    pub fn reset(&mut self) -> i32 {
-        match self {
-            Self::Hash(md, hash) => status(Hasher::new(*md).map(|fresh| *hash = fresh)),
-            Self::Mac(md, Some(mac)) => status(mac.reset(md)),
-            Self::Mac(_, None) => jca::OK,
-        }
-    }
-}
-
-impl Hmac {
-    fn new(md: &MdRef, key: PKey<Private>) -> std::result::Result<Self, ErrorStack> {
-        let mut context = MdCtx::new()?;
-        context.digest_sign_init(Some(md), &key)?;
-        Ok(Self { key, context })
-    }
-
-    pub fn finish(&mut self, md: &MdRef) -> std::result::Result<Vec<u8>, ErrorStack> {
-        let mut output = Vec::with_capacity(md.size());
-        self.context.digest_sign_final_to_vec(&mut output)?;
-        self.reset(md)?;
-        Ok(output)
-    }
-
-    pub fn reset(&mut self, md: &MdRef) -> std::result::Result<(), ErrorStack> {
-        *self = Self::new(md, self.key.clone())?;
-        Ok(())
-    }
-}
+mod digest;
+pub use digest::Digest;
+#[cfg(windows)]
+mod cng;
+#[cfg(windows)]
+use cng::Mac;
+#[cfg(not(windows))]
+mod openssl_mac;
+#[cfg(not(windows))]
+use openssl_mac::Mac;
 
 pub fn hash_name(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -237,9 +142,8 @@ pub fn algorithm(mut encoded: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((oid, signature))
 }
 
-pub fn pss_hashes(cert: &openssl::x509::X509Ref) -> Option<(&'static str, &'static str)> {
-    let der = cert.to_der().ok()?;
-    let (_, parameters) = algorithm(&der)?;
+pub fn pss_hashes(der: &[u8]) -> Option<(&'static str, &'static str)> {
+    let (_, parameters) = algorithm(der)?;
     let (digest, mask, _) = pss(parameters)?;
     Some((digest, mask))
 }
@@ -249,6 +153,16 @@ fn digest_can_restart_after_finish() {
     assert_eq!(len, 32);
     for _ in 0..2 {
         assert_eq!(digest.update(b"abc"), jca::OK);
-        assert_eq!(digest.finish(), (jca::OK, Some(openssl::sha::sha256(b"abc").to_vec())));
+        assert_eq!(
+            digest.finish(),
+            (
+                jca::OK,
+                Some(vec![
+                    0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d,
+                    0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10,
+                    0xff, 0x61, 0xf2, 0x00, 0x15, 0xad
+                ])
+            )
+        );
     }
 }

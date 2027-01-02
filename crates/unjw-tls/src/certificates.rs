@@ -329,7 +329,7 @@ impl Checks {
         };
         let signature = cert.signature_algorithm().object().nid();
         let pss = if signature == Nid::RSASSAPSS {
-            let Some((hash, mask)) = unjw_crypto::pss_hashes(cert) else {
+            let Some((hash, mask)) = cert.to_der().ok().and_then(|der| unjw_crypto::pss_hashes(&der)) else {
                 return false;
             };
             Some((canonical(hash), canonical(mask)))

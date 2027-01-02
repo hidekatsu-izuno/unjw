@@ -1,0 +1,146 @@
+//! Windows BCrypt streaming HMAC. Keep a pristine hash so reset does
+//! not retain an extra copy of the key or replay the input.
+use super::jca;
+use std::ptr::{null, null_mut};
+use windows_sys::Win32::Security::Cryptography::*;
+
+struct Algorithm(BCRYPT_ALG_HANDLE);
+impl Drop for Algorithm {
+    fn drop(&mut self) {
+        // SAFETY: exclusively owned real provider handle, never a pseudo-handle.
+        unsafe {
+            BCryptCloseAlgorithmProvider(self.0, 0);
+        }
+    }
+}
+
+struct Hash(BCRYPT_HASH_HANDLE);
+impl Drop for Hash {
+    fn drop(&mut self) {
+        // SAFETY: only successful creates and duplicates construct Hash.
+        unsafe {
+            BCryptDestroyHash(self.0);
+        }
+    }
+}
+impl Hash {
+    fn duplicate(&self) -> Option<Self> {
+        let mut handle = null_mut();
+        // SAFETY: self is live, output is writable, CNG owns the object buffer.
+        let status = unsafe { BCryptDuplicateHash(self.0, &mut handle, null_mut(), 0, 0) };
+        (status >= 0).then(|| Self(handle))
+    }
+}
+impl Algorithm {
+    fn open(name: &str) -> Option<Self> {
+        let mut handle = null_mut();
+        let wide: Vec<_> = name.encode_utf16().chain([0]).collect();
+        let flags = BCRYPT_ALG_HANDLE_HMAC_FLAG;
+        // SAFETY: name is a terminated string and output lives through this call.
+        let status =
+            unsafe { BCryptOpenAlgorithmProvider(&mut handle, wide.as_ptr(), null(), flags) };
+        (status >= 0).then(|| Self(handle))
+    }
+    fn create(&self, key: &[u8]) -> Option<Hash> {
+        let mut handle = null_mut();
+        let size = u32::try_from(key.len()).ok()?;
+        let secret = if key.is_empty() { null() } else { key.as_ptr() };
+        // SAFETY: CNG allocates its own storage and consumes the key synchronously.
+        let status =
+            unsafe { BCryptCreateHash(self.0, &mut handle, null_mut(), 0, secret, size, 0) };
+        (status >= 0).then(|| Hash(handle))
+    }
+    fn size(&self) -> Option<u32> {
+        let mut bytes = [0u8; 4];
+        let mut written = 0;
+        // SAFETY: the output buffer covers exactly one DWORD.
+        let status = unsafe {
+            BCryptGetProperty(
+                self.0,
+                BCRYPT_HASH_LENGTH,
+                bytes.as_mut_ptr(),
+                4,
+                &mut written,
+                0,
+            )
+        };
+        let n = u32::from_ne_bytes(bytes);
+        (status >= 0 && written == 4 && (1..=64).contains(&n)).then_some(n)
+    }
+}
+
+pub(super) struct Mac {
+    // Destroy hashes before closing their algorithm provider.
+    current: Option<Hash>,
+    initial: Option<Hash>,
+    provider: Algorithm,
+    length: u32,
+}
+
+// SAFETY: BCrypt handles have no thread affinity. All three handles are
+// owned by this non-Sync object and mutated only with exclusive access.
+unsafe impl Send for Mac {}
+
+impl Mac {
+    pub fn open(name: &str) -> Option<(i32, Self)> {
+        let provider = Algorithm::open(name)?;
+        let length = provider.size()?;
+        provider.create(&[0])?.duplicate()?;
+        Some((
+            length as i32,
+            Self {
+                current: None,
+                initial: None,
+                provider,
+                length,
+            },
+        ))
+    }
+    pub fn init(&mut self, key: &[u8]) -> i32 {
+        let Some(h) = self.provider.create(key) else {
+            return jca::INVALID_KEY;
+        };
+        let Some(copy) = h.duplicate() else {
+            return jca::FAILED;
+        };
+        self.initial = Some(h);
+        self.current = Some(copy);
+        jca::OK
+    }
+    pub fn update(&mut self, input: &[u8]) -> i32 {
+        let Some(h) = &mut self.current else {
+            return jca::UNINITIALIZED;
+        };
+        for part in input.chunks(u32::MAX as usize) {
+            // SAFETY: each slice covers the given length and the hash is exclusive.
+            if unsafe { BCryptHashData(h.0, part.as_ptr(), part.len() as u32, 0) } < 0 {
+                return jca::FAILED;
+            }
+        }
+        jca::OK
+    }
+    pub fn finish(&mut self) -> (i32, Option<Vec<u8>>) {
+        let Some(h) = self.current.take() else {
+            return (jca::UNINITIALIZED, None);
+        };
+        if self.reset() != jca::OK {
+            return (jca::FAILED, None);
+        }
+        let mut output = vec![0; self.length as usize];
+        // SAFETY: length came from BCRYPT_HASH_LENGTH and h is consumed once.
+        if unsafe { BCryptFinishHash(h.0, output.as_mut_ptr(), self.length, 0) } < 0 {
+            return (jca::FAILED, None);
+        }
+        (jca::OK, Some(output))
+    }
+    pub fn reset(&mut self) -> i32 {
+        let Some(h) = &self.initial else {
+            return jca::OK;
+        };
+        let Some(copy) = h.duplicate() else {
+            return jca::FAILED;
+        };
+        self.current = Some(copy);
+        jca::OK
+    }
+}
