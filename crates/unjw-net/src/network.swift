@@ -5,11 +5,12 @@ import Security
 public typealias Completion = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeRawPointer?, Int) -> Void
 
 @_cdecl("unjw_nw_connect")
-public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ context: UnsafeMutableRawPointer,
+public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ tls13Only: Int32, _ context: UnsafeMutableRawPointer,
                        _ done: @escaping Completion) -> UnsafeMutableRawPointer? {
     guard let number = NWEndpoint.Port(rawValue: port) else { return nil }
     let tls = NWProtocolTLS.Options()
-    sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+    sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, tls13Only != 0 ? .TLSv13 : .TLSv12)
+    sec_protocol_options_set_max_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
     if preferH2 != 0 {
         sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "h2")
     }

@@ -21,6 +21,7 @@ unsafe extern "C" {
         address: *const c_char,
         port: u16,
         prefer_h2: i32,
+        tls13_only: i32,
         context: *mut c_void,
         callback: Callback,
     ) -> *mut c_void;
@@ -78,24 +79,30 @@ pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
     connect_http(host, port, false).await
 }
 pub async fn connect_http(host: &str, port: u16, prefer_h2: bool) -> io::Result<Client> {
-    connect_to(host, None, port, prefer_h2).await
+    connect_to(host, None, port, prefer_h2, false).await
 }
 pub async fn connect_address(
     host: &str,
     address: std::net::SocketAddr,
     prefer_h2: bool,
 ) -> io::Result<Client> {
-    if matches!(address,std::net::SocketAddr::V6(a) if a.scope_id()!=0) {
-        return Err(io::ErrorKind::Unsupported.into());
-    }
-    connect_to(host, Some(address.ip()), address.port(), prefer_h2).await
+    connect_to(host, Some(address), address.port(), prefer_h2, false).await
 }
-async fn connect_to(
+/// Keep the original DNS name for SNI and trust when connecting to a pinned address.
+pub async fn connect_to(
     host: &str,
-    ip: Option<std::net::IpAddr>,
+    endpoint: Option<std::net::SocketAddr>,
     port: u16,
     prefer_h2: bool,
+    tls13_only: bool,
 ) -> io::Result<Client> {
+    if matches!(endpoint, Some(std::net::SocketAddr::V6(a)) if a.scope_id()!=0) {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    if endpoint.is_some_and(|a| a.port() != port) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let ip = endpoint.map(|a| a.ip());
     let address = ip.map(|ip| CString::new(ip.to_string())).transpose()?;
     if host.is_empty() || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -109,6 +116,7 @@ async fn connect_to(
             address.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
             port,
             i32::from(prefer_h2),
+            i32::from(tls13_only),
             ctx,
             complete,
         )

@@ -20,26 +20,15 @@ pub(super) async fn direct(
     if host.is_empty() || host.contains('\0') {
         return Err(Error::HttpRequestUriInvalid);
     }
-    #[cfg(windows)]
-    {
-        let socket = local_address::connect(host, port, None).await?;
-        let peer = if require_peer {
-            socket.peer_addr().ok().map(|a| a.ip())
-        } else {
-            None
-        };
-        let (connection, session) = upgrade(socket, host, port, prefer_http2, &rules).await?;
-        Ok(Some((Box::new(connection), session, peer)))
-    }
     #[cfg(target_os = "macos")]
-    {
+    if rules.tls13 {
         use crate::runtime_cli::network;
         if !network::allowed() {
             return Err(Error::HttpRequestDenied);
         }
         let mut peer = None;
         let connection = if !require_peer && unjw_net::access::outgoing_unrestricted() {
-            unjw_net::tls::connect_http(host, port, prefer_http2)
+            unjw_net::tls::connect_to(host, None, port, prefer_http2, !rules.tls12)
                 .await
                 .map_err(tls_error)?
         } else {
@@ -53,7 +42,9 @@ pub(super) async fn direct(
             let mut last = None;
             let mut connected = None;
             for addr in addresses {
-                match unjw_net::tls::connect_address(host, addr, prefer_http2).await {
+                match unjw_net::tls::connect_to(host, Some(addr), port, prefer_http2, !rules.tls12)
+                    .await
+                {
                     Ok(stream) => {
                         peer = Some(addr.ip());
                         connected = Some(stream);
@@ -64,30 +55,46 @@ pub(super) async fn direct(
             }
             connected.ok_or_else(|| last.map(tls_error).unwrap_or(Error::HttpRequestDenied))?
         };
-        let session = tls::Session::from_network(&connection, host.to_owned(), port.into(), &rules)
-            .map_err(tls_error)?;
-        Ok(Some((Box::new(connection), session, peer)))
+        let session =
+            tls::Session::from_network(&connection, host.to_owned(), port.into(), &rules.rules)
+                .map_err(tls_error)?;
+        return Ok(Some((Box::new(connection), session, peer)));
     }
+    // For a TLS 1.2-only connection use the record API so Java policy
+    // can inspect the signed key exchange before sending application data.
+    let socket = local_address::connect(host, port, None).await?;
+    let peer = if require_peer {
+        socket.peer_addr().ok().map(|a| a.ip())
+    } else {
+        None
+    };
+    let (connection, session) = upgrade(socket, host, port, prefer_http2, &rules).await?;
+    Ok(Some((Box::new(connection), session, peer)))
+}
+
+pub(super) struct NativeConfig {
+    rules: Arc<tls::policy::Rules>,
+    tls12: bool,
+    tls13: bool,
 }
 
 pub(super) fn eligible(
     config: &ClientTls,
     callbacks: Option<&HandshakeCallbacks>,
-) -> Result<Option<Arc<tls::policy::Rules>>, Error> {
+) -> Result<Option<NativeConfig>, Error> {
     if callbacks.is_some() || config.server_names.is_some() || config.packet_size != 0 {
         return Ok(None);
     }
     let both = jca::TLS_1_2 | jca::TLS_1_3;
-    if config.protocols.is_some_and(|p| p != both) {
-        return Ok(None);
-    }
     let rules = config.policy.clone().unwrap_or_default();
+    let mut protocols = config.protocols.unwrap_or(both) & both;
     match &config.context {
         ClientContext::Platform if config.policy.is_none() && config.ciphers.is_none() => {}
         ClientContext::Java(Some((context, enabled)))
-            if config.default_client && config.platform_trust && *enabled == both =>
+            if config.default_client && config.platform_trust =>
         {
-            if !rules.supports_native_handshake() || rules.native_protocols(both) != both {
+            protocols &= *enabled;
+            if !rules.supports_native_handshake() {
                 return Ok(None);
             }
             if let Some(requested) = &config.ciphers
@@ -102,7 +109,15 @@ pub(super) fn eligible(
         }
         _ => return Ok(None),
     }
-    Ok(Some(rules))
+    protocols = rules.native_protocols(protocols);
+    if protocols == 0 {
+        return Err(tls_error(io::Error::other("No enabled TLS protocol")));
+    }
+    Ok(Some(NativeConfig {
+        rules,
+        tls12: protocols & jca::TLS_1_2 != 0,
+        tls13: protocols & jca::TLS_1_3 != 0,
+    }))
 }
 
 pub(super) async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
@@ -110,7 +125,7 @@ pub(super) async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
     host: &str,
     port: u16,
     prefer_http2: bool,
-    rules: &tls::policy::Rules,
+    config: &NativeConfig,
 ) -> Result<(unjw_net::records::Tunnel<S>, Session), Error> {
     let alpn: &[&[u8]] = if prefer_http2 {
         &[b"h2", b"http/1.1"]
@@ -118,15 +133,19 @@ pub(super) async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
         &[b"http/1.1"]
     };
     #[cfg(windows)]
-    let engine =
-        unjw_net::records::Engine::windows_client(host, alpn, true, true).map_err(tls_error)?;
+    let engine = unjw_net::records::Engine::windows_client(host, alpn, config.tls12, config.tls13)
+        .map_err(tls_error)?;
     #[cfg(target_os = "macos")]
-    let engine = unjw_net::records::Engine::new(host, alpn, true).map_err(tls_error)?;
+    let engine = unjw_net::records::Engine::new(host, alpn, config.tls12).map_err(tls_error)?;
     let connection = unjw_net::records::handshake(socket, engine)
         .await
         .map_err(tls_error)?;
-    let session =
-        tls::Session::from_native_records(connection.engine(), host.to_owned(), port.into(), rules)
-            .map_err(tls_error)?;
+    let session = tls::Session::from_native_records(
+        connection.engine(),
+        host.to_owned(),
+        port.into(),
+        &config.rules,
+    )
+    .map_err(tls_error)?;
     Ok((connection, session))
 }
