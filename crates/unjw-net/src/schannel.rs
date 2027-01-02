@@ -13,37 +13,38 @@ use tokio::{
     net::TcpStream,
 };
 
-struct Socket {
-    stream: TcpStream,
-    writing: bool,
+// Schannel's synchronous adapter signals WouldBlock. Poll the supplied
+// transport with the current task's waker so CONNECT tunnels and existing
+// sockets need neither a worker thread nor another DNS lookup.
+struct Socket<S> {
+    stream: S,
+    waker: std::task::Waker,
 }
-impl Read for Socket {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.writing = false;
-        self.stream.try_read(buf)
+fn sync<T>(result: Poll<io::Result<T>>) -> io::Result<T> {
+    match result {
+        Poll::Pending => Err(io::ErrorKind::WouldBlock.into()),
+        Poll::Ready(value) => value,
     }
 }
-impl Write for Socket {
+impl<S: AsyncRead + Unpin> Read for Socket<S> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let mut buf = ReadBuf::new(buf);
+        sync(
+            Pin::new(&mut self.stream).poll_read(&mut Context::from_waker(&self.waker), &mut buf),
+        )?;
+        Ok(buf.filled().len())
+    }
+}
+impl<S: AsyncWrite + Unpin> Write for Socket<S> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.writing = true;
-        self.stream.try_write(buf)
+        sync(Pin::new(&mut self.stream).poll_write(&mut Context::from_waker(&self.waker), buf))
     }
     fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+        sync(Pin::new(&mut self.stream).poll_flush(&mut Context::from_waker(&self.waker)))
     }
 }
-impl Socket {
-    fn poll_ready(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        if self.writing {
-            self.stream.poll_write_ready(cx)
-        } else {
-            self.stream.poll_read_ready(cx)
-        }
-    }
-}
-
-pub struct Client {
-    stream: TlsStream<Socket>,
+pub struct Client<S = TcpStream> {
+    stream: TlsStream<Socket<S>>,
     // The binding requires retries of interrupted writes with identical bytes.
     pending: Vec<u8>,
     sent: usize,
@@ -54,41 +55,84 @@ pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
     if host.is_empty() || host.contains('\0') || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
+    upgrade(TcpStream::connect((host, port)).await?, host, &[]).await
+}
+
+pub async fn upgrade<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: S,
+    host: &str,
+    alpn: &[&[u8]],
+) -> io::Result<Client<S>> {
+    if host.is_empty()
+        || host.contains('\0')
+        || alpn.iter().any(|p| p.is_empty() || p.len() > 255)
+        || alpn
+            .iter()
+            .try_fold(0usize, |n, p| n.checked_add(1 + p.len()))
+            .is_none_or(|n| n > 65535)
+    {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let credentials = SchannelCred::builder()
         .enabled_protocols(&[Protocol::Tls12, Protocol::Tls13])
         .acquire(Direction::Outbound)?;
-    let socket = Socket {
-        stream: TcpStream::connect((host, port)).await?,
-        writing: false,
-    };
-    let mut result = Builder::new().domain(host).connect(credentials, socket);
-    loop {
+    let mut builder = Builder::new();
+    builder.domain(host);
+    if !alpn.is_empty() {
+        builder.request_application_protocols(alpn);
+    }
+    let mut initial = Some((credentials, stream));
+    let mut pending: Option<schannel::tls_stream::MidHandshakeTlsStream<Socket<S>>> = None;
+    std::future::poll_fn(move |cx| {
+        let result = if let Some(mut mid) = pending.take() {
+            mid.get_mut().waker.clone_from(cx.waker());
+            mid.handshake()
+        } else if let Some((credentials, stream)) = initial.take() {
+            builder.connect(
+                credentials,
+                Socket {
+                    stream,
+                    waker: cx.waker().clone(),
+                },
+            )
+        } else {
+            return Poll::Ready(Err(io::ErrorKind::InvalidData.into()));
+        };
         match result {
-            Ok(stream) => {
-                return Ok(Client {
+            Ok(mut stream) => {
+                stream.get_mut().waker = std::task::Waker::noop().clone();
+                Poll::Ready(Ok(Client {
                     stream,
                     pending: Vec::new(),
                     sent: 0,
                     closed: false,
-                });
+                }))
             }
-            Err(HandshakeError::Failure(e)) => return Err(e),
-            Err(HandshakeError::Interrupted(mid)) => {
-                std::future::poll_fn(|cx| mid.get_ref().poll_ready(cx)).await?;
-                result = mid.handshake();
+            Err(HandshakeError::Failure(e)) => Poll::Ready(Err(e)),
+            Err(HandshakeError::Interrupted(mut mid)) => {
+                mid.get_mut().waker = std::task::Waker::noop().clone();
+                pending = Some(mid);
+                Poll::Pending
             }
         }
-    }
+    })
+    .await
 }
-impl Client {
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
+    pub fn alpn(&self) -> io::Result<Option<Vec<u8>>> {
+        self.stream.negotiated_application_protocol()
+    }
+    pub fn peer_certificate(&self) -> io::Result<Vec<u8>> {
+        Ok(self.stream.peer_certificate()?.to_der().to_vec())
+    }
     fn drain(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.stream.get_mut().waker.clone_from(cx.waker());
         while self.sent < self.pending.len() {
             match self.stream.write(&self.pending[self.sent..]) {
                 Ok(0) => return Poll::Ready(Err(io::ErrorKind::WriteZero.into())),
                 Ok(n) => self.sent += n,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    ready!(self.stream.get_ref().poll_ready(cx))?
-                }
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Poll::Pending,
                 Err(e) => return Poll::Ready(Err(e)),
             }
         }
@@ -97,7 +141,7 @@ impl Client {
         Poll::Ready(Ok(()))
     }
 }
-impl AsyncRead for Client {
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for Client<S> {
     fn poll_read(
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
@@ -107,21 +151,17 @@ impl AsyncRead for Client {
             return Poll::Ready(Ok(()));
         }
         ready!(self.drain(cx))?;
-        loop {
-            match self.stream.read(buf.initialize_unfilled()) {
-                Ok(n) => {
-                    buf.advance(n);
-                    return Poll::Ready(Ok(()));
-                }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    ready!(self.stream.get_ref().poll_ready(cx))?
-                }
-                Err(e) => return Poll::Ready(Err(e)),
+        match self.stream.read(buf.initialize_unfilled()) {
+            Ok(n) => {
+                buf.advance(n);
+                return Poll::Ready(Ok(()));
             }
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Poll::Pending,
+            Err(e) => return Poll::Ready(Err(e)),
         }
     }
 }
-impl AsyncWrite for Client {
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for Client<S> {
     fn poll_write(
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
@@ -140,13 +180,9 @@ impl AsyncWrite for Client {
     }
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         ready!(self.drain(cx))?;
-        loop {
-            match self.stream.flush() {
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    ready!(self.stream.get_ref().poll_ready(cx))?
-                }
-                result => return Poll::Ready(result),
-            }
+        match self.stream.flush() {
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Poll::Pending,
+            result => return Poll::Ready(result),
         }
     }
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {

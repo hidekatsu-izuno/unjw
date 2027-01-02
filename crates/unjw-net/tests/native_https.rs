@@ -27,3 +27,29 @@ fn https_maven() {
         }).await.unwrap();
     });
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "manual platform workflow, requires HTTPS access to Maven Central"]
+fn schannel_existing_transport() {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+        tokio::time::timeout(std::time::Duration::from_secs(45),async {
+            let host="repo.maven.apache.org";
+            let socket=tokio::net::TcpStream::connect((host,443)).await.unwrap();
+            let (tunnel,mut bridge)=tokio::io::duplex(512);
+            let worker=tokio::spawn(async move {
+                let mut socket=socket;
+                tokio::io::copy_bidirectional(&mut bridge,&mut socket).await
+            });
+            let mut client=tls::upgrade(tunnel,host,&[b"http/1.1"]).await.unwrap();
+            assert_eq!(client.alpn().unwrap().as_deref(),Some(b"http/1.1".as_slice()));
+            assert!(!client.peer_certificate().unwrap().is_empty());
+            client.write_all(b"HEAD / HTTP/1.1\r\nHost: repo.maven.apache.org\r\nConnection: close\r\n\r\n").await.unwrap();
+            client.flush().await.unwrap();
+            let mut prefix=[0;5];
+            client.read_exact(&mut prefix).await.unwrap();
+            assert_eq!(&prefix,b"HTTP/");
+            worker.abort();
+        }).await.unwrap();
+    });
+}
