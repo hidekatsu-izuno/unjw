@@ -31,6 +31,9 @@ pub fn transfer(request: Request<Vec<u8>>) -> Result<Option<Vec<u8>>> {
                 "user-agent",
                 hyper::header::HeaderValue::from_static("unjw"),
             );
+            #[cfg(any(windows, target_os = "macos"))]
+            let response = native_request(request, RequestOptions::default()).await?;
+            #[cfg(not(any(windows, target_os = "macos")))]
             let (response, driver, _) = http_tls::send(
                 request,
                 RequestOptions::default(),
@@ -41,6 +44,7 @@ pub fn transfer(request: Request<Vec<u8>>) -> Result<Option<Vec<u8>>> {
             )
             .await
             .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+            #[cfg(not(any(windows, target_os = "macos")))]
             if let Some(driver) = driver {
                 tokio::spawn(driver);
             }
@@ -69,6 +73,36 @@ pub fn transfer(request: Request<Vec<u8>>) -> Result<Option<Vec<u8>>> {
         })
         .await?
     })
+}
+
+// Repository traffic always uses platform trust and a fresh HTTP/1.1 connection.
+// Keep the original authority for TLS and render only the path in the request line.
+#[cfg(any(windows, target_os = "macos"))]
+async fn native_request(
+    mut request: Request<wasmtime_wasi_http::WasiBody>,
+    options: RequestOptions,
+) -> Result<hyper::Response<wasmtime_wasi_http::WasiBody>> {
+    let authority = request
+        .uri()
+        .authority()
+        .ok_or_else(|| anyhow::anyhow!("missing repository host"))?;
+    let host = unjw_net::host_name(authority.host());
+    let port = authority.port_u16().unwrap_or(443);
+    let stream = http_tls::until(
+        http_tls::deadline_after(options.connect_timeout),
+        unjw_net::tls::connect(host, port),
+    )
+    .await??;
+    http_tls::prepare_http1(&mut request, false).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let (mut sender, connection) =
+        hyper::client::conn::http1::handshake(hyper_util::rt::TokioIo::new(stream)).await?;
+    tokio::spawn(connection);
+    let response = http_tls::until(
+        http_tls::deadline_after(options.first_byte_timeout),
+        sender.send_request(request),
+    )
+    .await??;
+    Ok(http_tls::response_body(response, options))
 }
 
 pub use super::aot_cache::project::{precompile, precompile_to_stderr};

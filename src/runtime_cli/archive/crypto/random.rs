@@ -130,7 +130,11 @@ fn state<'a, T>(
 fn add_seed<T>(caller: &Caller<'_, T>, handle: Option<&Handle>, seed: &[u8]) -> Result<()> {
     if let Some(handle) = handle {
         state(caller, handle)?.lock_unpoisoned().seed(seed)?;
-    } else {
+        return Ok(());
+    }
+    // BCryptGenRandom and SecRandomCopyBytes manage their own entropy.
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
         // Credit entropy only to the operating system, even for a predictable Java seed.
         let length = i32::try_from(seed.len())?;
         // SAFETY: RAND_add reads only the checked length during this call.

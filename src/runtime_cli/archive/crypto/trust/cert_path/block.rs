@@ -1,6 +1,6 @@
 //! Determines the extent of one certificate block without reading past it.
 
-use openssl::base64;
+use unjw_crypto::base64;
 
 use unjw::wasm::archive_runtime::crypto::certificate_block as status;
 

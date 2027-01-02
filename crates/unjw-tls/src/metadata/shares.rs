@@ -13,7 +13,6 @@ use openssl::{
     error::ErrorStack,
     ex_data::Index,
     pkey::{PKey, Public},
-    sha::sha256,
     ssl::{ClientHelloResponse, Ssl, SslAlert, SslRef},
 };
 
@@ -101,7 +100,10 @@ pub fn inspect(
         return Ok(ClientHelloResponse::SUCCESS);
     };
     let mut state = state.lock_unpoisoned();
-    let fingerprint = sha256(bytes);
+    let fingerprint = unjw_crypto::sha256(bytes).map_err(|_| {
+        *alert = SslAlert::INTERNAL_ERROR;
+        ErrorStack::get()
+    })?;
     if state.hello != Some(fingerprint) {
         let Some(shares) = decode(bytes, &state.groups) else {
             *alert = SslAlert::DECODE_ERROR;

@@ -916,7 +916,7 @@ async fn send_request(
     Ok((response, driver))
 }
 
-fn response_body(response: Response<Incoming>, options: RequestOptions) -> Response<WasiBody> {
+pub(super) fn response_body(response: Response<Incoming>, options: RequestOptions) -> Response<WasiBody> {
     timed_response(
         ConnectionLabel::new()
             .attach(response)

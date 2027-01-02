@@ -10,7 +10,6 @@ use foreign_types::ForeignTypeRef;
 use openssl::{
     error::ErrorStack,
     ex_data::Index,
-    sha::sha256,
     ssl::{ClientHelloResponse, Ssl, SslAlert, SslContextBuilder, SslRef},
 };
 use openssl_sys as ffi;
@@ -64,7 +63,10 @@ pub(super) fn install(context: &mut SslContextBuilder) -> Result<(), ErrorStack>
         }
         let decision = alpn::inspect(ssl, alert)?;
         if decision == ClientHelloResponse::SUCCESS {
-            resumption::record_client_hello(ssl, alpn::selected(ssl));
+            resumption::record_client_hello(ssl, alpn::selected(ssl)).map_err(|_| {
+                *alert = SslAlert::INTERNAL_ERROR;
+                ErrorStack::get()
+            })?;
         }
         Ok(decision)
     });
@@ -89,7 +91,10 @@ fn inspect(
     let Some(extension) = extension(ssl, 0) else {
         return Ok(ClientHelloResponse::SUCCESS);
     };
-    let fingerprint = sha256(extension);
+    let fingerprint = unjw_crypto::sha256(extension).map_err(|_| {
+        *alert = SslAlert::INTERNAL_ERROR;
+        ErrorStack::get()
+    })?;
     let mut current = gate.0.lock_unpoisoned();
     if let Some(hello) = current
         .as_mut()

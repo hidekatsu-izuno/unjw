@@ -12,7 +12,6 @@ use foreign_types::ForeignTypeRef;
 use openssl::{
     error::ErrorStack,
     ex_data::Index,
-    sha::sha256,
     ssl::{
         Ssl, SslContext, SslContextBuilder, SslOptions, SslRef, SslSession, SslSessionCacheMode,
         SslSessionRef,
@@ -218,7 +217,7 @@ fn prepare(
     );
 }
 
-pub(super) fn record_client_hello(ssl: &SslRef, selection: Option<Vec<u8>>) {
+pub(super) fn record_client_hello(ssl: &SslRef, selection: Option<Vec<u8>>) -> std::io::Result<()> {
     if let Some(mut connection) = connection(ssl).and_then(|state| state.lock().ok())
         && let Endpoint::Server {
             name,
@@ -229,14 +228,17 @@ pub(super) fn record_client_hello(ssl: &SslRef, selection: Option<Vec<u8>>) {
     {
         const SERVER_NAME: c_uint = 0;
         const APPLICATION_PROTOCOL: c_uint = 16;
-        *name = extension_hash(ssl, SERVER_NAME);
-        *offered_alpn = extension_hash(ssl, APPLICATION_PROTOCOL);
+        let host = extension_hash(ssl, SERVER_NAME)?;
+        let protocols = extension_hash(ssl, APPLICATION_PROTOCOL)?;
+        *name = host;
+        *offered_alpn = protocols;
         *selected_alpn = selection;
     }
+    Ok(())
 }
 
-fn extension_hash(ssl: &SslRef, extension: c_uint) -> Option<[u8; 32]> {
-    super::matcher::extension(ssl, extension).map(sha256)
+fn extension_hash(ssl: &SslRef, extension: c_uint) -> std::io::Result<Option<[u8; 32]>> {
+    super::matcher::extension(ssl, extension).map(unjw_crypto::sha256).transpose()
 }
 
 fn native_context(ssl: &SslRef) -> Option<&NativeContext> {

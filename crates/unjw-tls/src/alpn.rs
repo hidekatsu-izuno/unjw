@@ -6,7 +6,6 @@ use std::sync::{Arc, LazyLock, Mutex};
 use openssl::{
     error::ErrorStack,
     ex_data::Index,
-    sha::sha256,
     ssl::{AlpnError, ClientHelloResponse, Ssl, SslAlert, SslRef},
 };
 
@@ -64,7 +63,10 @@ pub(super) fn inspect(
     let Some(extension) = matcher::extension(ssl, APPLICATION_PROTOCOL) else {
         return Ok(ClientHelloResponse::SUCCESS);
     };
-    let fingerprint = sha256(extension);
+    let fingerprint = unjw_crypto::sha256(extension).map_err(|_| {
+        *alert = SslAlert::INTERNAL_ERROR;
+        ErrorStack::get()
+    })?;
     let mut offer = gate.0.lock_unpoisoned();
     if let Some(offer) = offer
         .as_mut()
