@@ -22,10 +22,21 @@ impl ClientAuth {
         if self.verified.is_some() {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        let mut trust = context
-            .peer_trust2()
-            .map_err(io::Error::other)?
-            .ok_or(io::ErrorKind::PermissionDenied)?;
+        let Some(mut trust) = context.peer_trust2().map_err(io::Error::other)? else {
+            // With optional client authentication, the break can also
+            // report an empty Certificate message.
+            if context
+                .client_certificate_state()
+                .map_err(io::Error::other)?
+                == SslClientCertificateState::REQUESTED
+            {
+                return Ok(());
+            }
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "missing client trust",
+            ));
+        };
         trust
             .set_network_fetch_allowed(false)
             .map_err(io::Error::other)?;
@@ -38,9 +49,12 @@ impl ClientAuth {
         trust
             .set_trust_anchor_certificates_only(true)
             .map_err(io::Error::other)?;
-        trust
-            .evaluate_with_error()
-            .map_err(|_| io::ErrorKind::PermissionDenied)?;
+        trust.evaluate_with_error().map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("client trust evaluation: {error}"),
+            )
+        })?;
         let mut chain = (0..trust.certificate_count())
             .map(|i| {
                 trust
@@ -296,7 +310,13 @@ impl Engine {
                     if status == SslClientCertificateState::REJECTED
                         || (status == SslClientCertificateState::SENT) != auth.verified.is_some()
                     {
-                        return Err(io::ErrorKind::PermissionDenied.into());
+                        return Err(io::Error::new(
+                            io::ErrorKind::PermissionDenied,
+                            format!(
+                                "client certificate state {status:?}, verified={}",
+                                auth.verified.is_some()
+                            ),
+                        ));
                     }
                 }
                 State::Open(stream)

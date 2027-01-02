@@ -21,6 +21,7 @@ fn inbound_secure_transport() {
 }
 
 fn run(request: bool, present: bool, trusted: bool) {
+    eprintln!("request={request}, present={present}, trusted={trusted}");
     let der = std::fs::read("../../identity.cer").unwrap();
     let cert = SecCertificate::from_der(&der).unwrap();
     assert!(Server::from_certificate(&[]).is_err());
