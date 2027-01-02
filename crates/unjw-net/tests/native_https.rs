@@ -191,3 +191,33 @@ fn exchange(tls12: bool, tls13: bool) {
     }
     panic!("TLS record exchange did not finish");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "manual workflow, connects to Maven Central at a resolved IP"]
+fn pinned_address_keeps_hostname_verification() {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            tokio::time::timeout(std::time::Duration::from_secs(45), async {
+                let name = "repo.maven.apache.org";
+                let addr = tokio::net::lookup_host((name, 443))
+                    .await
+                    .unwrap()
+                    .find(|a| a.is_ipv4())
+                    .unwrap();
+                let tls = tls::connect_address(name, addr, false).await.unwrap();
+                assert!(!tls.peer_chain().unwrap().is_empty());
+                check_http(tls).await;
+                assert!(
+                    tls::connect_address("invalid.invalid", addr, false)
+                        .await
+                        .is_err()
+                );
+            })
+            .await
+            .unwrap();
+        });
+}

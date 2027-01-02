@@ -18,6 +18,7 @@ type Sender = oneshot::Sender<io::Result<Vec<u8>>>;
 unsafe extern "C" {
     fn unjw_nw_connect(
         host: *const c_char,
+        address: *const c_char,
         port: u16,
         prefer_h2: i32,
         context: *mut c_void,
@@ -77,14 +78,41 @@ pub async fn connect(host: &str, port: u16) -> io::Result<Client> {
     connect_http(host, port, false).await
 }
 pub async fn connect_http(host: &str, port: u16, prefer_h2: bool) -> io::Result<Client> {
+    connect_to(host, None, port, prefer_h2).await
+}
+pub async fn connect_address(
+    host: &str,
+    address: std::net::SocketAddr,
+    prefer_h2: bool,
+) -> io::Result<Client> {
+    if matches!(address,std::net::SocketAddr::V6(a) if a.scope_id()!=0) {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    connect_to(host, Some(address.ip()), address.port(), prefer_h2).await
+}
+async fn connect_to(
+    host: &str,
+    ip: Option<std::net::IpAddr>,
+    port: u16,
+    prefer_h2: bool,
+) -> io::Result<Client> {
+    let address = ip.map(|ip| CString::new(ip.to_string())).transpose()?;
     if host.is_empty() || port == 0 {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     let name = CString::new(host)?;
     let (ctx, rx) = channel();
     // SAFETY: Swift copies name before returning. On failure it takes no context.
-    let handle =
-        unsafe { unjw_nw_connect(name.as_ptr(), port, i32::from(prefer_h2), ctx, complete) };
+    let handle = unsafe {
+        unjw_nw_connect(
+            name.as_ptr(),
+            address.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
+            port,
+            i32::from(prefer_h2),
+            ctx,
+            complete,
+        )
+    };
     if handle.is_null() {
         complete(ctx, -1, std::ptr::null(), 0);
         return Err(io::ErrorKind::InvalidInput.into());

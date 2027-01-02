@@ -5,7 +5,7 @@ import Security
 public typealias Completion = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeRawPointer?, Int) -> Void
 
 @_cdecl("unjw_nw_connect")
-public func connectTLS(_ host: UnsafePointer<CChar>, _ port: UInt16, _ preferH2: Int32, _ context: UnsafeMutableRawPointer,
+public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CChar>?, _ port: UInt16, _ preferH2: Int32, _ context: UnsafeMutableRawPointer,
                        _ done: @escaping Completion) -> UnsafeMutableRawPointer? {
     guard let number = NWEndpoint.Port(rawValue: port) else { return nil }
     let tls = NWProtocolTLS.Options()
@@ -14,7 +14,22 @@ public func connectTLS(_ host: UnsafePointer<CChar>, _ port: UInt16, _ preferH2:
         sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "h2")
     }
     sec_protocol_options_add_tls_application_protocol(tls.securityProtocolOptions, "http/1.1")
-    let connection = NWConnection(host: NWEndpoint.Host(String(cString: host)), port: number,
+    let destination: NWEndpoint.Host
+    if let address = address {
+        // Never resolve a name again after the guest policy has selected an IP.
+        let literal = String(cString: address)
+        if let ip = IPv4Address(literal) {
+            destination = .ipv4(ip)
+        } else if let ip = IPv6Address(literal) {
+            destination = .ipv6(ip)
+        } else {
+            return nil
+        }
+        sec_protocol_options_set_tls_server_name(tls.securityProtocolOptions, host)
+    } else {
+        destination = NWEndpoint.Host(String(cString: host))
+    }
+    let connection = NWConnection(host: destination, port: number,
                                   using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
     // All state changes are serialized on this queue. Report the first terminal
     // handshake event once, including cancellation while the Rust future waits.
