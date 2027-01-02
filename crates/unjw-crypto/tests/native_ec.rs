@@ -8,6 +8,9 @@ fn ec_uses_x963_and_fixed_width_shared_secrets() {
         let two = ec::generate(bits).unwrap();
         let a = &one[..1 + 2 * n];
         let b = &two[..1 + 2 * n];
+        assert!(ec::accepts_public(a));
+        assert!(!ec::accepts_public(&a[1..]));
+        assert!(!ec::accepts_public(&one));
         let shared = ec::agree(&one, b).unwrap();
         assert_eq!(shared.len(), n);
         assert_eq!(shared, ec::agree(&two, a).unwrap());

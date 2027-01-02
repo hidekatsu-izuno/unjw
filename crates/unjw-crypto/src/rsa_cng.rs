@@ -1,22 +1,11 @@
 use super::{Pair, Scheme};
-use crate::der::{append, canonical_field, der};
+use crate::der::{canonical_field, der};
 use std::ptr::null_mut;
 use windows_sys::Win32::{Foundation::STATUS_INVALID_SIGNATURE, Security::Cryptography::*};
 use zeroize::Zeroizing;
 
+use super::{integer, positive};
 use crate::cng::Key;
-fn integer(out: &mut Vec<u8>, value: &[u8]) -> Option<()> {
-    let value = &value[value.iter().position(|&v| v != 0)?..];
-    if value[0] & 128 == 0 {
-        append(2, value, out)
-    } else {
-        let mut positive = Zeroizing::new(Vec::with_capacity(value.len() + 1));
-        positive.push(0);
-        positive.extend_from_slice(value);
-        append(2, &positive, out)
-    }
-    Some(())
-}
 fn word(bytes: &[u8], n: usize) -> Option<usize> {
     Some(u32::from_le_bytes(bytes.get(n..n + 4)?.try_into().ok()?) as usize)
 }
@@ -51,13 +40,8 @@ fn decode(blob: &[u8]) -> Option<Pair> {
         public,
     })
 }
-fn positive<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
-    let bytes = canonical_field(rest, 2)?;
-    match bytes {
-        [0, first, ..] if first & 128 != 0 => Some(&bytes[1..]),
-        [first, ..] if (1..=127).contains(first) => Some(bytes),
-        _ => None,
-    }
+pub(super) fn accepts_public(der: &[u8]) -> bool {
+    import(der, false).is_some()
 }
 fn import(mut bytes: &[u8], private: bool) -> Option<(Key, usize)> {
     let mut seq = canonical_field(&mut bytes, 0x30)?;

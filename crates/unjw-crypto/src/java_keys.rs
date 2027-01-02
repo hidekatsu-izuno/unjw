@@ -277,3 +277,13 @@ mod tests {
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+pub(crate) fn accepts_public(bytes: &[u8], ec: bool) -> bool {
+    unsafe extern "C" {
+        fn unjw_sec_accepts_public(data: *const u8, len: usize, ec: i32) -> i32;
+    }
+    // SAFETY: Swift copies only this borrowed range during the synchronous call.
+    !bytes.is_empty()
+        && unsafe { unjw_sec_accepts_public(bytes.as_ptr(), bytes.len(), i32::from(ec)) == 1 }
+}

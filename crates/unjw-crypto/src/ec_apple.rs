@@ -82,3 +82,7 @@ pub(super) fn verify(public: &[u8], digest: &[u8], sig: &[u8], _: usize) -> Opti
         _ => None,
     }
 }
+
+pub(super) fn accepts_public(bytes: &[u8], _: usize) -> bool {
+    crate::java_keys::accepts_public(bytes, true)
+}

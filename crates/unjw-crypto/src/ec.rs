@@ -22,6 +22,10 @@ fn check(key: &[u8], private: bool) -> Option<usize> {
     let width = size / count;
     (key[0] == 4 && size == count * width && matches!(width, 32 | 48 | 66)).then_some(width)
 }
+pub fn accepts_public(key: &[u8]) -> bool {
+    check(key, false).is_some_and(|n| platform::accepts_public(key, n))
+}
+
 pub fn generate(bits: u32) -> Option<Zeroizing<Vec<u8>>> {
     let n = width(bits)?;
     let key = platform::generate(bits, n)?;

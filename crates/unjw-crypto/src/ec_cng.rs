@@ -39,6 +39,9 @@ fn params(n: usize, dh: bool) -> Option<(BCRYPT_ALG_HANDLE, u32, u32)> {
         _ => return None,
     })
 }
+pub(super) fn accepts_public(key: &[u8], n: usize) -> bool {
+    import(key, n, false, false).is_some()
+}
 fn import(data: &[u8], n: usize, dh: bool, private: bool) -> Option<Key> {
     let (alg, sk, pk) = params(n, dh)?;
     let (kind, magic) = if private {

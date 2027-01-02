@@ -172,3 +172,13 @@ public func unjwVerifyCMS(
     }
     return 1
 }
+
+@_cdecl("unjw_sec_accepts_public")
+public func unjwSecAcceptsPublic(_ bytes: UnsafeRawPointer, _ count: Int, _ ec: Int32) -> Int32 {
+    let attributes = [kSecAttrKeyType: ec != 0 ? kSecAttrKeyTypeECSECPrimeRandom : kSecAttrKeyTypeRSA,
+                      kSecAttrKeyClass: kSecAttrKeyClassPublic]
+    let data = Data(bytes: bytes, count: count)
+    guard let key = SecKeyCreateWithData(data as CFData, attributes as CFDictionary, nil),
+          let exported = SecKeyCopyExternalRepresentation(key, nil) as Data? else { return 0 }
+    return data == exported ? 1 : 0
+}

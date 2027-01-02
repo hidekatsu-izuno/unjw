@@ -6,6 +6,10 @@ use unjw_crypto::{
 #[test]
 fn rsa_pkcs1_and_pss() {
     let pair = generate(2048).unwrap();
+    let (n, e) = unjw_crypto::rsa::public_components(&pair.public).unwrap();
+    assert_eq!(unjw_crypto::rsa::public_der(n, e).unwrap(), pair.public);
+    assert!(unjw_crypto::rsa::public_components(&pair.private).is_none());
+    assert!(unjw_crypto::rsa::public_der(&[], e).is_none());
     for (name, size) in [("SHA256", 32), ("SHA384", 48), ("SHA512", 64)] {
         let digest = hash(name, &[b"native signature"]).unwrap();
         for salt in [None, Some(size)] {

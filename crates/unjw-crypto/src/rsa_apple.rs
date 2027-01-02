@@ -91,3 +91,7 @@ pub(super) fn verify(s: Scheme, key: &[u8], digest: &[u8], signature: &[u8]) -> 
         _ => None,
     }
 }
+
+pub(super) fn accepts_public(bytes: &[u8]) -> bool {
+    crate::java_keys::accepts_public(bytes, false)
+}
