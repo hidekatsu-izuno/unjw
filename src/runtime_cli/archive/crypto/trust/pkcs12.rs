@@ -55,6 +55,7 @@ unsafe extern "C" {
     fn i2d_PKCS12_SAFEBAG(bag: *const RawBag, out: *mut *mut u8) -> c_int;
     fn d2i_PKCS12_SAFEBAG(bag: *mut *mut RawBag, input: *mut *const u8, len: c_long)
     -> *mut RawBag;
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn PKCS12_decrypt_skey(
         bag: *const RawBag,
         pass: *const c_char,
@@ -104,18 +105,23 @@ pub(super) enum ProtectedKey {
 impl ProtectedKey {
     // Preserve the caller's encrypted PKCS#8 bytes inside a shrouded key bag.
     pub(super) fn from_encrypted(mut input: &[u8]) -> Option<Self> {
-        use super::cert_path::{der, next_element};
+        use super::cert_path::next_element;
         let encoded = input;
         let (tag, _) = next_element(&mut input)?;
         if tag != 0x30 || !input.is_empty() {
             return None;
         }
+        let encoded = Self::shrouded_bag(encoded);
+        Self::decode_bag(&encoded).ok()?;
+        Some(Self::Shrouded(encoded))
+    }
+
+    fn shrouded_bag(encoded: &[u8]) -> Zeroizing<Vec<u8>> {
+        use super::cert_path::der;
         // pkcs8ShroudedKeyBag, 1.2.840.113549.1.12.10.1.2
         let mut body = der(6, &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 12, 10, 1, 2]);
         body.extend(der(0xa0, encoded));
-        let encoded = Zeroizing::new(der(0x30, &body));
-        Self::decode_bag(&encoded).ok()?;
-        Some(Self::Shrouded(encoded))
+        Zeroizing::new(der(0x30, &body))
     }
 
     fn from_bag(bag: &BagRef) -> Result<Self, ErrorStack> {
@@ -140,24 +146,31 @@ impl ProtectedKey {
     }
 
     pub(super) fn recover(&self, password: Option<&str>) -> Result<PKey<Private>, ErrorStack> {
-        let bag = match self {
-            Self::Plain(encoded) => {
-                // OpenSSL encoded this keyBag. Borrow the explicit bagValue
-                // directly, without decoding the attributes or copying the key.
-                use super::cert_path::next_element;
-                let Some((0x30, mut body)) = next_element(&mut encoded.as_slice()) else {
-                    return Err(ErrorStack::get());
-                };
-                let Some((0x06, _)) = next_element(&mut body) else {
-                    return Err(ErrorStack::get());
-                };
-                let Some((0xa0, pkcs8)) = next_element(&mut body) else {
-                    return Err(ErrorStack::get());
-                };
-                return PKey::private_key_from_pkcs8(pkcs8);
-            }
-            Self::Shrouded(encoded) => Self::decode_bag(encoded)?,
+        let (encoded, encrypted) = match self {
+            Self::Plain(encoded) => (encoded, false),
+            Self::Shrouded(encoded) => (encoded, true),
         };
+        // The explicit bagValue precedes optional bag attributes.
+        let mut body = encoded.as_slice();
+        let mut body = unjw_crypto::read_element(&mut body, 0x30).ok_or_else(ErrorStack::get)?;
+        unjw_crypto::read_element(&mut body, 6).ok_or_else(ErrorStack::get)?;
+        let pkcs8 = unjw_crypto::read_element(&mut body, 0xa0).ok_or_else(ErrorStack::get)?;
+        if !encrypted {
+            return PKey::private_key_from_pkcs8(pkcs8);
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            let pass = password.unwrap_or_default().as_bytes();
+            let clear = unjw_crypto::pbes2::decrypt(pkcs8, pass).ok_or_else(ErrorStack::get)?;
+            PKey::private_key_from_pkcs8(&clear)
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        Self::decrypt_bag(encoded, password)
+    }
+
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn decrypt_bag(encoded: &[u8], password: Option<&str>) -> Result<PKey<Private>, ErrorStack> {
+        let bag = Self::decode_bag(encoded)?;
         let key = {
             let (pass, len) = Password::new(password.unwrap_or_default())?.parts();
             // SAFETY: The live bag and checked password cover the entire call.

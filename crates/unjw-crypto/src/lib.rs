@@ -18,6 +18,8 @@ pub mod identity;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod java_keys;
 pub mod pbkdf2;
+#[cfg(any(windows, target_os = "macos"))]
+pub mod pbes2;
 pub mod pem;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod rsa;

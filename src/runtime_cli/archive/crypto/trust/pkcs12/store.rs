@@ -12,6 +12,7 @@ const TRUSTED_KEY_USAGE: &CStr = c"2.16.840.1.113894.746875.1.1";
 
 unsafe extern "C" {
     fn PKCS12_SAFEBAG_create_cert(certificate: *mut ffi::X509) -> *mut RawBag;
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn PKCS12_SAFEBAG_create_pkcs8_encrypt(
         cipher: c_int,
         password: *const c_char,
@@ -182,6 +183,15 @@ fn ordered_bag(
     Ok(der(0x30, &updated))
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn encrypted_key(key: &PKey<Private>, password: &str) -> Result<Bag, ErrorStack> {
+    let clear = Zeroizing::new(key.private_key_to_pkcs8()?);
+    let encrypted = unjw_crypto::pbes2::encrypt(&clear, password.as_bytes())
+        .ok_or_else(ErrorStack::get)?;
+    ProtectedKey::decode_bag(&ProtectedKey::shrouded_bag(&encrypted))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn encrypted_key(key: &PKey<Private>, password: &str) -> Result<Bag, ErrorStack> {
     let (pass, len) = Password::new(password)?.parts();
     // SAFETY: The conversion borrows key and returns independently owned data.

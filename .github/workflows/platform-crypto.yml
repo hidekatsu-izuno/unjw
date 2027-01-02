@@ -36,6 +36,13 @@ jobs:
         run: $RUNNER_PREFIX cargo test --locked -p unjw-http --lib
       - name: Native PBKDF2
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test native_pbkdf2
+      - name: PBES2 interoperability with OpenJDK
+        if: runner.os != 'Linux'
+        run: |
+          javac -d . tests/fixtures/NativePbes2Probe.java
+          java NativePbes2Probe write
+          cargo test --locked -p unjw-crypto --test native_pbes2 -- --ignored
+          java NativePbes2Probe read
       - name: Native AES modes
         if: runner.os != 'Linux'
         run: cargo test --locked -p unjw-crypto --test native_aes
