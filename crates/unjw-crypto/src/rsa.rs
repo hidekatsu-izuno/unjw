@@ -44,6 +44,10 @@ impl Scheme {
         }
         Some(Self { hash, len, salt })
     }
+    pub fn digest_len(&self) -> usize {
+        self.len
+    }
+
     pub fn sign(&self, private: &[u8], digest: &[u8]) -> Option<Vec<u8>> {
         if digest.len() != self.len {
             return None;

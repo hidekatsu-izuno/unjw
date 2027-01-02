@@ -33,9 +33,14 @@ enum Family {
     Ed448,
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+type SignatureDigest = &'static str;
+#[cfg(not(any(windows, target_os = "macos")))]
+type SignatureDigest = &'static MdRef;
+
 struct Algorithm {
     family: Family,
-    digest: Option<&'static MdRef>,
+    digest: Option<SignatureDigest>,
     p1363: bool,
 }
 
@@ -43,8 +48,8 @@ type SignatureResult<T> = std::result::Result<T, i32>;
 
 #[derive(Clone, Copy)]
 struct Pss {
-    digest: &'static MdRef,
-    mgf_digest: &'static MdRef,
+    digest: SignatureDigest,
+    mgf_digest: SignatureDigest,
     salt: i32,
 }
 
@@ -61,6 +66,9 @@ impl Pss {
             if !normalized.starts_with("SHA") {
                 return None;
             }
+            #[cfg(any(windows, target_os = "macos"))]
+            return Some(normalized);
+            #[cfg(not(any(windows, target_os = "macos")))]
             Md::from_nid(MessageDigest::from_name(normalized)?.type_())
         };
         Some(Self {
@@ -70,6 +78,7 @@ impl Pss {
         })
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn configure<T: HasPublic>(
         &self,
         context: &mut PkeyCtxRef<T>,
@@ -111,6 +120,9 @@ impl Algorithm {
             _ => None,
         };
         if let Some(family) = ed {
+            if cfg!(any(windows, target_os = "macos")) {
+                return None;
+            }
             return (release >= 17 && !p1363).then_some(Self {
                 family,
                 digest: None,
@@ -142,6 +154,26 @@ impl Algorithm {
             "DSA" => Family::Dsa,
             _ => return None,
         };
+        #[cfg(any(windows, target_os = "macos"))]
+        let digest = {
+            if family == Family::Dsa {
+                return None;
+            }
+            let name = match digest {
+                "MD5" if family == Family::Rsa => "MD5",
+                "SHA" | "SHA1" | "SHA224" | "SHA256" | "SHA384" | "SHA512" => hash_name(digest)?,
+                _ => return None,
+            };
+            if family == Family::Rsa {
+                unjw_crypto::rsa::Scheme::new(name, None)?;
+            }
+            #[cfg(windows)]
+            if name == "SHA224" {
+                return None;
+            }
+            name
+        };
+        #[cfg(not(any(windows, target_os = "macos")))]
         let digest = match digest {
             "MD5" if family == Family::Rsa => Md::md5(),
             "SHA" | "SHA1" => Md::sha1(),
@@ -188,10 +220,12 @@ impl Algorithm {
         }
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn one_shot(&self) -> bool {
         matches!(self.family, Family::Ed | Family::Ed25519 | Family::Ed448)
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn parts_width<T: HasPublic>(&self, key: &PKeyRef<T>) -> SignatureResult<usize> {
         let bits = match self.family {
             Family::Ec => key.ec_key().map_err(|_| sig::KEY)?.group().order_bits() as usize,
@@ -201,7 +235,12 @@ impl Algorithm {
         Ok(bits.div_ceil(8))
     }
 
-    fn sign_encoding<T: HasPublic>(&self, key: &PKeyRef<T>, data: Vec<u8>) -> SignatureResult<Vec<u8>> {
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fn sign_encoding<T: HasPublic>(
+        &self,
+        key: &PKeyRef<T>,
+        data: Vec<u8>,
+    ) -> SignatureResult<Vec<u8>> {
         if !self.p1363 {
             return Ok(data);
         }
@@ -225,6 +264,7 @@ impl Algorithm {
         }
     }
 
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn verification_encoding<'a>(
         &self,
         key: &PKeyRef<Public>,
@@ -272,6 +312,7 @@ enum Key {
     Public(PKey<Public>),
 }
 
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Key {
     fn context(&self, algorithm: &Algorithm, pss: Option<Pss>) -> SignatureResult<Option<MdCtx>> {
         let id = match self {
@@ -330,14 +371,14 @@ impl NativeSignature {
         let (digest, salt) = match (algorithm.family, params) {
             (Family::Rsa | Family::Ec, _) => (algorithm.digest.ok_or(sig::ALGORITHM)?, None),
             (Family::RsaPss, Some(p)) => {
-                if p.digest.type_() != p.mgf_digest.type_() {
+                if p.digest != p.mgf_digest {
                     return Err(sig::PARAMETERS);
                 }
                 (p.digest, Some(p.salt as u32))
             }
             _ => return Ok(None),
         };
-        let name = digest.type_().short_name().map_err(|_| sig::ALGORITHM)?;
+        let name = digest;
         let rsa = if algorithm.family == Family::Ec {
             None
         } else {
@@ -357,7 +398,11 @@ impl NativeSignature {
             Key::Public(k) => (k.bits(), k.id() == Id::RSA_PSS),
         };
         if (bits as usize).saturating_sub(1).div_ceil(8)
-            < params.digest.size() + params.salt as usize + 2
+            < unjw_crypto::rsa::Scheme::new(params.digest, Some(params.salt as u32))
+                .ok_or(sig::PARAMETERS)?
+                .digest_len()
+                + params.salt as usize
+                + 2
         {
             return Err(sig::KEY);
         }
@@ -380,8 +425,8 @@ impl NativeSignature {
         if !alg.is_empty() {
             let (digest, mask, min_salt) = unjw_crypto::pss(alg).ok_or(sig::KEY)?;
             let limits = Pss::new(digest, "MGF1", mask, min_salt, 1).ok_or(sig::KEY)?;
-            if params.digest.type_() != limits.digest.type_()
-                || params.mgf_digest.type_() != limits.mgf_digest.type_()
+            if params.digest != limits.digest
+                || params.mgf_digest != limits.mgf_digest
                 || params.salt < min_salt
             {
                 return Err(sig::KEY);
@@ -404,7 +449,9 @@ struct Active {
     #[cfg(any(windows, target_os = "macos"))]
     native: Option<NativeSignature>,
     key: Key,
+    #[cfg(not(any(windows, target_os = "macos")))]
     context: Option<MdCtx>,
+    #[cfg(not(any(windows, target_os = "macos")))]
     message: Zeroizing<Vec<u8>>,
     started: bool,
 }
@@ -420,9 +467,15 @@ impl State {
         #[cfg(any(windows, target_os = "macos"))]
         let native = NativeSignature::new(&self.algorithm, self.pss)?;
         #[cfg(any(windows, target_os = "macos"))]
-        let context = if native.is_some() || matches!(&key, Key::Identity(_)) {
+        {
             let id = match &key {
-                Key::Identity(identity) => if identity.algorithm() == "RSA" { Id::RSA } else { Id::EC },
+                Key::Identity(identity) => {
+                    if identity.algorithm() == "RSA" {
+                        Id::RSA
+                    } else {
+                        Id::EC
+                    }
+                }
                 Key::Private(k) => k.id(),
                 Key::Public(k) => k.id(),
             };
@@ -430,17 +483,16 @@ impl State {
                 return Err(sig::KEY);
             }
             NativeSignature::validate_key(&key, self.pss)?;
-            None
-        } else {
-            key.context(&self.algorithm, self.pss)?
-        };
+        }
         #[cfg(not(any(windows, target_os = "macos")))]
         let context = key.context(&self.algorithm, self.pss)?;
         self.active = Some(Active {
             #[cfg(any(windows, target_os = "macos"))]
             native,
             key,
+            #[cfg(not(any(windows, target_os = "macos")))]
             context,
+            #[cfg(not(any(windows, target_os = "macos")))]
             message: Zeroizing::new(Vec::new()),
             started: false,
         });
@@ -485,24 +537,29 @@ impl State {
             active.started = true;
             return Ok(());
         }
-        let context = active.context.as_mut().ok_or(sig::FAILED)?;
-        if self.algorithm.one_shot() {
-            active
-                .message
-                .try_reserve(data.len())
+        #[cfg(any(windows, target_os = "macos"))]
+        return Err(sig::FAILED);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let context = active.context.as_mut().ok_or(sig::FAILED)?;
+            if self.algorithm.one_shot() {
+                active
+                    .message
+                    .try_reserve(data.len())
+                    .map_err(|_| sig::FAILED)?;
+                active.message.extend_from_slice(data);
+            } else {
+                match active.key {
+                    #[cfg(any(windows, target_os = "macos"))]
+                    Key::Identity(_) => return Err(sig::PARAMETERS),
+                    Key::Private(_) => context.digest_sign_update(data),
+                    Key::Public(_) => context.digest_verify_update(data),
+                }
                 .map_err(|_| sig::FAILED)?;
-            active.message.extend_from_slice(data);
-        } else {
-            match active.key {
-                #[cfg(any(windows, target_os = "macos"))]
-                Key::Identity(_) => return Err(sig::PARAMETERS),
-                Key::Private(_) => context.digest_sign_update(data),
-                Key::Public(_) => context.digest_verify_update(data),
             }
-            .map_err(|_| sig::FAILED)?;
+            active.started = true;
+            Ok(())
         }
-        active.started = true;
-        Ok(())
     }
 
     fn sign(&mut self, capacity: usize) -> SignatureResult<Vec<u8>> {
@@ -515,8 +572,11 @@ impl State {
                 identity.sign_p1363(&digest)
             } else {
                 identity.sign(native.rsa, &digest)
-            }.ok_or(sig::FAILED)?;
-            if output.len() > capacity { return Err(sig::FAILED); }
+            }
+            .ok_or(sig::FAILED)?;
+            if output.len() > capacity {
+                return Err(sig::FAILED);
+            }
             self.reset()?;
             return Ok(output);
         }
@@ -539,7 +599,8 @@ impl State {
                     unjw_crypto::ec::sign_p1363(&sk, &digest)
                 } else {
                     unjw_crypto::ec::sign(&sk, &digest)
-                }.ok_or(sig::FAILED)?
+                }
+                .ok_or(sig::FAILED)?
             };
             if signature.len() > capacity {
                 return Err(sig::FAILED);
@@ -547,29 +608,34 @@ impl State {
             self.reset()?;
             return Ok(signature);
         }
-        let mut output = Vec::new();
-        if self.algorithm.one_shot() {
-            let mut context = active
-                .key
-                .context(&self.algorithm, self.pss)?
-                .ok_or(sig::FAILED)?;
-            context
-                .digest_sign_to_vec(&active.message, &mut output)
-                .map_err(|_| sig::FAILED)?;
-        } else {
-            active
-                .context
-                .as_mut()
-                .ok_or(sig::FAILED)?
-                .digest_sign_final_to_vec(&mut output)
-                .map_err(|_| sig::FAILED)?;
+        #[cfg(any(windows, target_os = "macos"))]
+        return Err(sig::FAILED);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            let mut output = Vec::new();
+            if self.algorithm.one_shot() {
+                let mut context = active
+                    .key
+                    .context(&self.algorithm, self.pss)?
+                    .ok_or(sig::FAILED)?;
+                context
+                    .digest_sign_to_vec(&active.message, &mut output)
+                    .map_err(|_| sig::FAILED)?;
+            } else {
+                active
+                    .context
+                    .as_mut()
+                    .ok_or(sig::FAILED)?
+                    .digest_sign_final_to_vec(&mut output)
+                    .map_err(|_| sig::FAILED)?;
+            }
+            let output = self.algorithm.sign_encoding(key, output)?;
+            if output.len() > capacity {
+                return Err(sig::FAILED);
+            }
+            self.reset()?;
+            Ok(output)
         }
-        let output = self.algorithm.sign_encoding(key, output)?;
-        if output.len() > capacity {
-            return Err(sig::FAILED);
-        }
-        self.reset()?;
-        Ok(output)
     }
 
     fn verify(&mut self, data: &[u8]) -> SignatureResult<bool> {
@@ -578,63 +644,73 @@ impl State {
             return Err(sig::STATE);
         };
         #[cfg(any(windows, target_os = "macos"))]
-        if self.algorithm.p1363 && let Some(native) = &active.native {
-            let public = keys::ec_public(key).ok_or(sig::KEY)?;
-            let valid = unjw_crypto::ec::verify_p1363(&public, &native.snapshot()?, data)
-                .ok_or(sig::FAILED)?;
-            self.reset()?;
-            return Ok(valid);
-        }
-        if self.algorithm.family == Family::Ec
-            && self.algorithm.p1363
-            && data.len() != self.algorithm.parts_width(key)? * 2
         {
-            self.reset()?;
-            return Ok(false);
-        }
-        let data = self.algorithm.verification_encoding(key, data)?;
-        #[cfg(any(windows, target_os = "macos"))]
-        if let Some(native) = &active.native {
+            let native = active.native.as_ref().ok_or(sig::FAILED)?;
             let digest = native.snapshot()?;
             let valid = if let Some(scheme) = native.rsa {
+                if data.len() != key.size() {
+                    return Err(sig::FAILED);
+                }
                 let der = key
                     .rsa()
                     .and_then(|k| k.public_key_to_der_pkcs1())
                     .map_err(|_| sig::KEY)?;
-                scheme.verify(&der, &digest, &data)
+                scheme.verify(&der, &digest, data)
             } else {
-                let pk = keys::ec_public(key).ok_or(sig::KEY)?;
-                unjw_crypto::ec::verify(&pk, &digest, &data)
+                let public = keys::ec_public(key).ok_or(sig::KEY)?;
+                if self.algorithm.p1363 {
+                    unjw_crypto::ec::verify_p1363(&public, &digest, data)
+                } else {
+                    if !unjw_crypto::ec::canonical_signature(data) {
+                        return Err(sig::FAILED);
+                    }
+                    unjw_crypto::ec::verify(&public, &digest, data)
+                }
             }
             .ok_or(sig::FAILED)?;
             self.reset()?;
             return Ok(valid);
         }
-        let context = active.context.as_mut().ok_or(sig::FAILED)?;
-        // OpenSSL can queue errors for an invalid RSA signature. Its result
-        // code distinguishes an invalid signature from a failed operation.
-        // SAFETY: The verification context and both counted byte slices are live.
-        let result = unsafe {
-            if self.algorithm.one_shot() {
-                ffi::EVP_DigestVerify(
-                    context.as_ptr(),
-                    data.as_ptr(),
-                    data.len(),
-                    active.message.as_ptr(),
-                    active.message.len(),
-                )
-            } else {
-                ffi::EVP_DigestVerifyFinal(context.as_ptr(), data.as_ptr().cast_mut(), data.len())
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            if self.algorithm.family == Family::Ec
+                && self.algorithm.p1363
+                && data.len() != self.algorithm.parts_width(key)? * 2
+            {
+                self.reset()?;
+                return Ok(false);
             }
-        };
-        if result != 1 {
-            ErrorStack::get();
+            let data = self.algorithm.verification_encoding(key, data)?;
+            let context = active.context.as_mut().ok_or(sig::FAILED)?;
+            // OpenSSL can queue errors for an invalid RSA signature. Its result
+            // code distinguishes an invalid signature from a failed operation.
+            // SAFETY: The verification context and both counted byte slices are live.
+            let result = unsafe {
+                if self.algorithm.one_shot() {
+                    ffi::EVP_DigestVerify(
+                        context.as_ptr(),
+                        data.as_ptr(),
+                        data.len(),
+                        active.message.as_ptr(),
+                        active.message.len(),
+                    )
+                } else {
+                    ffi::EVP_DigestVerifyFinal(
+                        context.as_ptr(),
+                        data.as_ptr().cast_mut(),
+                        data.len(),
+                    )
+                }
+            };
+            if result != 1 {
+                ErrorStack::get();
+            }
+            if result < 0 {
+                return Err(sig::FAILED);
+            }
+            self.reset()?;
+            Ok(result == 1)
         }
-        if result < 0 {
-            return Err(sig::FAILED);
-        }
-        self.reset()?;
-        Ok(result == 1)
     }
 
     fn reset(&mut self) -> SignatureResult<()> {
@@ -647,10 +723,15 @@ impl State {
             active.started = false;
             return Ok(());
         }
-        active.context = active.key.context(&self.algorithm, self.pss)?;
-        active.message.zeroize();
-        active.started = false;
-        Ok(())
+        #[cfg(any(windows, target_os = "macos"))]
+        return Err(sig::FAILED);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            active.context = active.key.context(&self.algorithm, self.pss)?;
+            active.message.zeroize();
+            active.started = false;
+            Ok(())
+        }
     }
 }
 
@@ -705,10 +786,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let key = if let Some(key) = key {
                 #[cfg(any(windows, target_os = "macos"))]
                 if direction == sig::SIGN
-                    && let Ok(identity) = object::<crate::runtime_cli::signing::Identity, _>(&caller, &key)
+                    && let Ok(identity) =
+                        object::<crate::runtime_cli::signing::Identity, _>(&caller, &key)
                 {
                     let mut state = state.lock_unpoisoned();
-                    if !matches!(state.algorithm.family, Family::Rsa | Family::RsaPss | Family::Ec) {
+                    if !matches!(
+                        state.algorithm.family,
+                        Family::Rsa | Family::RsaPss | Family::Ec
+                    ) {
                         return Ok(sig::KEY);
                     }
                     if let Err(status) = state.initialize(Key::Identity(identity.clone())) {
@@ -763,10 +848,18 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         abi::MODULE,
         Import::SignatureLegacyJsse.name(),
         |caller: Caller<'_, T>, handle: Handle, release: i32| {
+            #[cfg(not(any(windows, target_os = "macos")))]
             use openssl::nid::Nid;
             let state = state::<State, _>(&caller, &handle)?;
             let state = state.lock_unpoisoned();
             let algorithm = &state.algorithm;
+            #[cfg(any(windows, target_os = "macos"))]
+            let available = match (algorithm.family, algorithm.digest) {
+                (Family::Rsa, Some("MD5" | "SHA1")) => release <= 11,
+                (Family::Rsa | Family::RsaPss, _) => release == 11,
+                _ => false,
+            };
+            #[cfg(not(any(windows, target_os = "macos")))]
             let available = match (algorithm.family, algorithm.digest.map(MdRef::type_)) {
                 (Family::Rsa, Some(Nid::MD5 | Nid::SHA1)) => release <= 11,
                 (
@@ -923,19 +1016,20 @@ pub(in crate::runtime_cli::archive) fn sign_xml(
     data: &[u8],
 ) -> Option<Vec<u8>> {
     #[cfg(any(windows, target_os = "macos"))]
-    if name != "SHA256withDSAinP1363Format" {
-        return unjw_crypto::java_keys::sign(name, encoded, data);
+    return unjw_crypto::java_keys::sign(name, encoded, data);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let algorithm = Algorithm::open(name, 25)?;
+        let key = PKey::private_key_from_pkcs8(encoded).ok()?;
+        let mut state = State {
+            algorithm,
+            active: None,
+            pss: None,
+        };
+        state.initialize(Key::Private(key)).ok()?;
+        state.update(data).ok()?;
+        state.sign(usize::MAX).ok()
     }
-    let algorithm = Algorithm::open(name, 25)?;
-    let key = PKey::private_key_from_pkcs8(encoded).ok()?;
-    let mut state = State {
-        algorithm,
-        active: None,
-        pss: None,
-    };
-    state.initialize(Key::Private(key)).ok()?;
-    state.update(data).ok()?;
-    state.sign(usize::MAX).ok()
 }
 
 pub(in crate::runtime_cli::archive) fn verify_xml(
@@ -945,17 +1039,18 @@ pub(in crate::runtime_cli::archive) fn verify_xml(
     signature: &[u8],
 ) -> Option<bool> {
     #[cfg(any(windows, target_os = "macos"))]
-    if name != "SHA256withDSAinP1363Format" {
-        return unjw_crypto::java_keys::verify(name, encoded, data, signature);
+    return unjw_crypto::java_keys::verify(name, encoded, data, signature);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let algorithm = Algorithm::open(name, 25)?;
+        let key = PKey::public_key_from_der(encoded).ok()?;
+        let mut state = State {
+            algorithm,
+            active: None,
+            pss: None,
+        };
+        state.initialize(Key::Public(key)).ok()?;
+        state.update(data).ok()?;
+        state.verify(signature).ok()
     }
-    let algorithm = Algorithm::open(name, 25)?;
-    let key = PKey::public_key_from_der(encoded).ok()?;
-    let mut state = State {
-        algorithm,
-        active: None,
-        pss: None,
-    };
-    state.initialize(Key::Public(key)).ok()?;
-    state.update(data).ok()?;
-    state.verify(signature).ok()
 }

@@ -22,6 +22,16 @@ public class NativeCryptoProbe {
             throw new AssertionError("X500Principal round trip");
         }
         System.out.println("X.500 and PKCS12Attribute verified");
+        if (args.length == 1 && ("Windows".equals(args[0]) || "macOS".equals(args[0]))) {
+            for (String unavailable : new String[]{"SHA256withDSA", "Ed448"}) {
+                try {
+                    Signature.getInstance(unavailable);
+                    throw new AssertionError("unexpected built-in signature " + unavailable);
+                } catch (java.security.NoSuchAlgorithmException expected) {
+                    // A missing OS algorithm must not select a legacy backend.
+                }
+            }
+        }
         byte[] data = new byte[77];
         for (int i = 0; i < data.length; i++) data[i] = (byte) (13 * i);
         for (String name : new String[]{"SHA-1", "SHA-256", "SHA-384", "SHA-512"}) {

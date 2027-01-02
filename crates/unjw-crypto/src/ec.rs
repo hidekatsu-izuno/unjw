@@ -53,6 +53,31 @@ pub fn verify(public: &[u8], digest: &[u8], sig: &[u8]) -> Option<bool> {
 }
 
 use crate::der::{append, canonical_field, der};
+/// Reject malformed DER separately from a well-formed, invalid signature.
+pub fn canonical_signature(mut sig: &[u8]) -> bool {
+    let Some(mut seq) = canonical_field(&mut sig, 0x30) else {
+        return false;
+    };
+    for _ in 0..2 {
+        let Some(integer) = canonical_field(&mut seq, 2) else {
+            return false;
+        };
+        if matches!(integer, [] | [0, 0..=127, ..] | [255, 128..=255, ..]) {
+            return false;
+        }
+    }
+    seq.is_empty() && sig.is_empty()
+}
+
+#[cfg(test)]
+#[test]
+fn canonical_signature_requires_two_minimal_integers() {
+    assert!(canonical_signature(&[48, 7, 2, 2, 0, 128, 2, 1, 1]));
+    assert!(!canonical_signature(&[48, 7, 2, 2, 0, 127, 2, 1, 1]));
+    assert!(!canonical_signature(&[48, 3, 2, 1, 1]));
+    assert!(!canonical_signature(&[48, 6, 2, 1, 1, 2, 1, 1, 0]));
+}
+
 pub(crate) fn signature_der(raw: &[u8]) -> Option<Vec<u8>> {
     if !matches!(raw.len(), 64 | 96 | 132) {
         return None;
