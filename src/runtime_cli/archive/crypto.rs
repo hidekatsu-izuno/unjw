@@ -159,6 +159,7 @@ pub(super) fn url_tls<T>(
         context: ClientContext::Java(Some((Arc::clone(context), tls.protocol.protocols()))),
         policy: Some(tls.policy.snapshot()),
         platform_trust: tls.platform_trust,
+        default_client: matches!(tls.protocol, Protocol::Default) && tls.native_managers,
         ..ClientTls::default()
     }))
 }

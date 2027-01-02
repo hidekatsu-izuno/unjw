@@ -7,6 +7,19 @@ import javax.net.ssl.SSLSession;
 
 public class NativeHttpsProbe {
     public static void main(String[] args) throws Exception {
+        javax.net.ssl.HttpsURLConnection url = (javax.net.ssl.HttpsURLConnection)
+                URI.create("https://repo.maven.apache.org/maven2/junit/junit/4.13.2/junit-4.13.2.pom")
+                    .toURL().openConnection();
+        try {
+            if (url.getResponseCode() != 200 || !url.getCipherSuite().startsWith("TLS_") ||
+                    url.getServerCertificates().length == 0)
+                throw new AssertionError("HTTPS URL connection");
+            try (java.io.InputStream input = url.getInputStream()) {
+                if (input.read() < 0) throw new AssertionError("empty response");
+            }
+        } finally {
+            url.disconnect();
+        }
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
         for (HttpClient.Version version : HttpClient.Version.values()) {
             HttpRequest request = HttpRequest.newBuilder(URI.create(

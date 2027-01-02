@@ -34,6 +34,8 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> TunnelIo for T {}
 
 enum Transport {
     Plain(TcpStream, bool),
+    #[cfg(any(windows, target_os = "macos"))]
+    Native(DirectStream, Session),
     Tls(SslStream<RecordIo<Box<dyn TunnelIo>>>, Session),
 }
 
@@ -56,6 +58,29 @@ impl Connection {
         let tls = uri.scheme_str() == Some("https");
         let host = tls::host_name(authority.host());
         let port = authority.port_u16().unwrap_or(if tls { 443 } else { 80 });
+        // Network.framework establishes TCP and TLS in one operation.
+        // Keep split deadlines on the transport with independent timers.
+        #[cfg(any(windows, target_os = "macos"))]
+        if tls && proxy.is_none() && timeouts.read.is_none() && timeouts.connect.is_none() {
+            let defaults = ClientTls::default();
+            if let Some((stream, session, peer)) = native_tls::direct(
+                host,
+                port,
+                tls_config.unwrap_or(&defaults),
+                false,
+                None,
+                None,
+                true,
+            )
+            .await?
+            {
+                return Ok(Attempt::Connected(Self {
+                    transport: std::sync::Mutex::new(Transport::Native(stream, session)),
+                    read_timeout: timeouts.read,
+                    peer,
+                }));
+            }
+        }
         let socks = proxy.is_some_and(|endpoint| endpoint.socks.is_some());
         let http_proxy = proxy.is_some() && !socks;
         let socket = if let Some(endpoint) = proxy
@@ -159,6 +184,11 @@ impl Connection {
             Transport::Plain(socket, _) => {
                 let (response, driver) = send(socket, request, self.read_timeout, gate).await?;
                 Ok((response, driver, None))
+            }
+            #[cfg(any(windows, target_os = "macos"))]
+            Transport::Native(socket, session) => {
+                let (response, driver) = send(socket, request, self.read_timeout, gate).await?;
+                Ok((response, driver, Some(session)))
             }
             Transport::Tls(socket, session) => {
                 let (response, driver) = send(socket, request, self.read_timeout, gate).await?;

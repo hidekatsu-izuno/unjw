@@ -714,10 +714,10 @@ async fn connect_stream(
     let host = tls::host_name(authority.host());
     let port = authority.port_u16().unwrap_or(443);
     #[cfg(any(windows, target_os = "macos"))]
-    if let Some(connection) =
-        native_tls::direct(host, port, config, prefer_http2, callbacks, local).await?
+    if let Some((stream, session, _)) =
+        native_tls::direct(host, port, config, prefer_http2, callbacks, local, false).await?
     {
-        return Ok(connection);
+        return Ok((stream, session));
     }
     let tcp = local_address::connect(host, port, local).await?;
     let (stream, session) = secure_stream(tcp, host, port, config, prefer_http2, callbacks).await?;

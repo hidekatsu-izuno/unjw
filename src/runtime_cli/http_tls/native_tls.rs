@@ -9,7 +9,8 @@ pub(super) async fn direct(
     prefer_http2: bool,
     callbacks: Option<&HandshakeCallbacks>,
     local: Option<SocketOptions>,
-) -> Result<Option<(DirectStream, Session)>, Error> {
+    require_peer: bool,
+) -> Result<Option<(DirectStream, Session, Option<std::net::IpAddr>)>, Error> {
     if local.is_some()
         || callbacks.is_some()
         || config.server_names.is_some()
@@ -48,6 +49,11 @@ pub(super) async fn direct(
     #[cfg(windows)]
     {
         let socket = local_address::connect(host, port, None).await?;
+        let peer = if require_peer {
+            socket.peer_addr().ok().map(|a| a.ip())
+        } else {
+            None
+        };
         let alpn: &[&[u8]] = if prefer_http2 {
             &[b"h2", b"http/1.1"]
         } else {
@@ -65,7 +71,7 @@ pub(super) async fn direct(
             &rules,
         )
         .map_err(tls_error)?;
-        Ok(Some((Box::new(connection), session)))
+        Ok(Some((Box::new(connection), session, peer)))
     }
     #[cfg(target_os = "macos")]
     {
@@ -73,7 +79,8 @@ pub(super) async fn direct(
         if !network::allowed() {
             return Err(Error::HttpRequestDenied);
         }
-        let connection = if unjw_net::access::outgoing_unrestricted() {
+        let mut peer = None;
+        let connection = if !require_peer && unjw_net::access::outgoing_unrestricted() {
             unjw_net::tls::connect_http(host, port, prefer_http2)
                 .await
                 .map_err(tls_error)?
@@ -90,6 +97,7 @@ pub(super) async fn direct(
             for addr in addresses {
                 match unjw_net::tls::connect_address(host, addr, prefer_http2).await {
                     Ok(stream) => {
+                        peer = Some(addr.ip());
                         connected = Some(stream);
                         break;
                     }
@@ -100,6 +108,6 @@ pub(super) async fn direct(
         };
         let session = tls::Session::from_network(&connection, host.to_owned(), port.into(), &rules)
             .map_err(tls_error)?;
-        Ok(Some((Box::new(connection), session)))
+        Ok(Some((Box::new(connection), session, peer)))
     }
 }
