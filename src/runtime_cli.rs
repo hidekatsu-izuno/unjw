@@ -48,7 +48,10 @@ mod servlet_host;
 use unjw_servlet::path as servlet_path;
 use unjw_servlet::realm as servlet_realm;
 use unjw_servlet::routing as servlet_routing;
+#[cfg(not(any(windows, target_os = "macos")))]
 use unjw_servlet::tls as servlet_tls;
+#[cfg(any(windows, target_os = "macos"))]
+mod servlet_tls;
 use unjw_servlet::transport as servlet_transport;
 mod signals;
 mod split;
@@ -548,16 +551,20 @@ pub fn run_with_launch_path(
             environment.push((LAUNCH_VM_ARGUMENTS_ENV.into(), vm_arguments.join(" ")));
         }
     };
+    #[cfg(any(windows, target_os = "macos"))]
+    if tls_key.is_some() {
+        return Err("Use --tls-cert with a DER certificate matching an OS identity. --tls-key is unavailable on this platform".into());
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     if tls_cert.is_some() != tls_key.is_some() {
         return Err("--tls-cert and --tls-key must be specified together".into());
     }
     if tls_client_ca.is_some() && tls_cert.is_none() {
-        return Err("--tls-client-ca requires --tls-cert and --tls-key".into());
+        return Err("--tls-client-ca requires --tls-cert".into());
     }
     let tls_paths = tls_cert
         .as_deref()
-        .zip(tls_key.as_deref())
-        .map(|(cert, key)| (cert, key, tls_client_ca.as_deref()));
+        .map(|cert| (cert, tls_key.as_deref(), tls_client_ca.as_deref()));
     let mut app = match compiled {
         Some(bytes) => bytes,
         None => read(&module)?,
@@ -634,7 +641,7 @@ pub fn run_with_launch_path(
             return Err("--context-path requires a binary Servlet deployment".into());
         }
         if !binary && tls_paths.is_some() {
-            return Err("--tls-cert and --tls-key require a binary Servlet deployment".into());
+            return Err("--tls-cert requires a binary Servlet deployment".into());
         }
         if !binary && https_redirect.is_some() {
             return Err("--https-redirect-origin requires a binary Servlet deployment".into());
@@ -879,7 +886,7 @@ fn serve_embedded(
     environment: &[(String, String)],
     realm: Option<&Path>,
     https_redirect: Option<servlet_transport::HttpsRedirect>,
-    tls_paths: Option<(&Path, &Path, Option<&Path>)>,
+    tls_paths: Option<(&Path, Option<&Path>, Option<&Path>)>,
     otlp: Option<otlp::Endpoint>,
     cache: Option<&aot_cache::Cache>,
 ) -> Result<(), String> {
@@ -891,7 +898,12 @@ fn serve_embedded(
         .map_err(|error| format!("{error:#}"))?
         .unwrap_or_default();
     let tls = tls_paths
-        .map(|(certificate, key, ca)| servlet_tls::Tls::load(certificate, key, ca))
+        .map(|(certificate, key, ca)| {
+            #[cfg(any(windows, target_os = "macos"))]
+            return servlet_tls::Tls::load(certificate, key, ca);
+            #[cfg(not(any(windows, target_os = "macos")))]
+            servlet_tls::Tls::load(certificate, key.ok_or_else(|| anyhow::anyhow!("missing --tls-key"))?, ca)
+        })
         .transpose()
         .map_err(|error| format!("{error:#}"))?;
     servlet_host::serve(

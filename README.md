@@ -155,7 +155,9 @@ unjw run --listen 127.0.0.1:8080 --context-path /demo web.wasm
 
 For a Java SE application that calls `SeBootstrap.start(...)`, use `unjw run app.jar`. The application selects the listener through `SeBootstrap.Configuration` (HTTP 8080 or HTTPS 8443 by default). Register resources explicitly through `Application.getClasses()` or `getSingletons()`. For small applications with statically resolvable resources, the compiler prelinks calls while preserving registration at startup. Standalone routes support literal paths, path templates, query and header parameters, and String or byte[] bodies. Path, query and header parameters can also use `List<T>`, `Set<T>` or `SortedSet<T>`. The default request body limit is 2 MiB. Set `.property("unjw.rest.maxRequestBytes", 4194304)` on the configuration builder for a 4 MiB limit. See [dispatch and security limitations](docs/COMPATIBILITY.md#rest-resource-dispatch).
 
-For WAR deployments, enable HTTPS with PEM certificate and key files, or load users/roles from a JSON realm file:
+For WAR deployments on Windows and macOS, use `unjw run --listen 0.0.0.0:8443 --tls-cert server.der web.wasm`. The DER leaf certificate selects an exact match in the current user's Windows personal certificate store or macOS Keychain. Install the server identity there before startup. unjw never imports a PEM key into the store. Windows supports TLS 1.2 and 1.3. On macOS the listener accepts TCP sockets before adding TLS, so it currently supports TLS 1.2 and HTTP/1.1 only. These listeners reject `--tls-key` and `--tls-client-ca` at startup.
+
+On Linux, enable HTTPS with PEM certificate and key files. All platforms can load users and roles from a JSON realm file.
 
 ```sh
 unjw run --listen 0.0.0.0:8443 \
@@ -647,9 +649,10 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--ipp-uri URI` | Expose an IPP/IPPS printer to `javax.print` |
 | `--listen HOST:PORT` | HTTP server bind address (default `0.0.0.0:8080` for WARs, `127.0.0.1:8080` for `--web`) |
 | `--context-path PATH` | Mount a Servlet app at a context path such as `/demo` (default `/`) |
-| `--tls-cert PEM_CHAIN --tls-key PEM_KEY` | Enable HTTPS on the Servlet server |
+| `--tls-cert DER` | Select a registered Servlet server identity on Windows or macOS |
+| `--tls-cert PEM_CHAIN --tls-key PEM_KEY` | Enable Servlet HTTPS with a PEM key on Linux |
 | `--https-redirect-origin ORIGIN` | For Servlet transport constraints, use `https://HOST[:PORT]` or `""` for a path and query only. Omit to return 403. |
-| `--tls-client-ca PEM_CA` | Request client certificates for a CLIENT-CERT deployment |
+| `--tls-client-ca PEM_CA` | Request client certificates for a CLIENT-CERT deployment on Linux |
 | `--realm FILE` | Load Servlet users, certificate fingerprints and roles from a JSON file |
 | `--max-accept-languages COUNT` | Limit the number of Accept-Language entries per request (default 10; `-1` for unlimited) |
 
