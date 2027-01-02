@@ -40,7 +40,9 @@ public func connectTLS(_ host: UnsafePointer<CChar>, _ address: UnsafePointer<CC
         case .ready:
             sent = true
             done(context, 0, nil, 0)
-        case .failed(_), .cancelled:
+        // A Java connect is one attempt. Let the caller try the next
+        // authorized endpoint when this route is currently unavailable.
+        case .waiting(_), .failed(_), .cancelled:
             sent = true
             done(context, -1, nil, 0)
         default: break

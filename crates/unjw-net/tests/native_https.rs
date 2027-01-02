@@ -213,13 +213,23 @@ fn pinned_address_keeps_hostname_verification() {
                     .unwrap()
                     .find(|a| a.is_ipv4())
                     .unwrap();
-                let tls = tls::connect_address(name, addr, false).await.unwrap();
+                let stage = std::time::Duration::from_secs(12);
+                let tls = tokio::time::timeout(stage, tls::connect_address(name, addr, false))
+                    .await
+                    .expect("pinned TLS handshake timed out")
+                    .unwrap();
                 assert!(!tls.peer_chain().unwrap().is_empty());
-                check_http(tls).await;
+                tokio::time::timeout(stage, check_http(tls))
+                    .await
+                    .expect("pinned HTTP response timed out");
                 assert!(
-                    tls::connect_address("invalid.invalid", addr, false)
-                        .await
-                        .is_err()
+                    tokio::time::timeout(
+                        stage,
+                        tls::connect_address("invalid.invalid", addr, false)
+                    )
+                    .await
+                    .expect("mismatched hostname handshake timed out")
+                    .is_err()
                 );
             })
             .await
