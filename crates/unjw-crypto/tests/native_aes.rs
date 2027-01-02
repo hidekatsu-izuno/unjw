@@ -151,13 +151,13 @@ fn common_crypto_streams() {
     }
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn authenticated_gcm() {
     use unjw_crypto::aes::gcm::Gcm;
     let key = [0; 16];
     let iv = [0; 12];
     assert!(matches!(Gcm::new(true, 11, 16), Err(jce::PARAMETERS)));
+    #[cfg(target_os = "macos")]
     assert!(matches!(Gcm::new(true, 12, 12), Err(jce::PARAMETERS)));
     let mut enc = Gcm::new(true, 12, 16).unwrap();
     assert!(
@@ -214,4 +214,35 @@ fn authenticated_gcm() {
             .unwrap()
             .is_empty()
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn cng_gcm_tag_sizes_and_aad() {
+    use unjw_crypto::aes::gcm::Gcm;
+    let iv = [1; 12];
+    let key = [2; 32];
+    assert!(matches!(Gcm::new(true, 13, 16), Err(jce::PARAMETERS)));
+    assert!(matches!(Gcm::new(true, 12, 11), Err(jce::PARAMETERS)));
+    for size in 12..=16 {
+        let mut enc = Gcm::new(true, 12, size).unwrap();
+        enc.transfer(&key, &iv, jce::AAD, b"header", 0).unwrap();
+        let mut sealed = enc
+            .transfer(&key, &iv, jce::FINAL, b"abc", size + 3)
+            .unwrap();
+        let mut dec = Gcm::new(false, 12, size).unwrap();
+        dec.transfer(&key, &iv, jce::AAD, b"header", 0).unwrap();
+        assert_eq!(
+            dec.transfer(&key, &iv, jce::FINAL, &sealed, 3)
+                .unwrap()
+                .as_slice(),
+            b"abc"
+        );
+        sealed[3] ^= 1;
+        dec.transfer(&key, &iv, jce::AAD, b"header", 0).unwrap();
+        assert_eq!(
+            dec.transfer(&key, &iv, jce::FINAL, &sealed, 3).unwrap_err(),
+            jce::BAD_TAG
+        );
+    }
 }

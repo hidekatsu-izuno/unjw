@@ -1,7 +1,6 @@
 //! JCE AES/ECB and AES/CBC. Apply padding only on final, and commit
 //! chaining state only after the caller's output capacity has been checked.
-#[cfg(target_os = "macos")]
-#[path = "apple_gcm.rs"]
+#[path = "gcm.rs"]
 pub mod gcm;
 #[cfg(target_os = "macos")]
 #[path = "common_stream.rs"]
@@ -200,22 +199,7 @@ fn crypt(
     } else {
         BCRYPT_AES_ECB_ALG_HANDLE
     };
-    let mut handle = null_mut();
-    // SAFETY: system pseudo-handle, validated key, provider-owned key object.
-    if unsafe {
-        BCryptGenerateSymmetricKey(
-            algorithm,
-            &mut handle,
-            null_mut(),
-            0,
-            key.as_ptr(),
-            key.len() as u32,
-            0,
-        )
-    } < 0
-    {
-        return Err(jce::PROVIDER);
-    }
+    let handle = WindowsKey::new(algorithm, key)?;
     let (ptr, len) = iv
         .as_mut()
         .map_or((null_mut(), 0), |b| (b.as_mut_ptr(), 16));
@@ -226,10 +210,10 @@ fn crypt(
         BCryptDecrypt
     };
     // SAFETY: the temporary IV is writable. Both lengths fit ULONG and
-    // the output is disjoint. Destroy the sole owned handle on every status.
+    // the output is disjoint. The key is released by Drop.
     let status = unsafe {
         let result = op(
-            handle,
+            handle.0,
             input.as_ptr(),
             input.len() as u32,
             null(),
@@ -240,12 +224,54 @@ fn crypt(
             &mut written,
             if padding { BCRYPT_BLOCK_PADDING } else { 0 },
         );
-        BCryptDestroyKey(handle);
         result
     };
     if status >= 0 {
         Ok(written as usize)
     } else {
         Err(jce::PROVIDER)
+    }
+}
+
+#[cfg(windows)]
+struct WindowsKey(windows_sys::Win32::Security::Cryptography::BCRYPT_KEY_HANDLE);
+#[cfg(windows)]
+impl WindowsKey {
+    fn new(
+        algorithm: windows_sys::Win32::Security::Cryptography::BCRYPT_ALG_HANDLE,
+        key: &[u8],
+    ) -> Result<Self, i32> {
+        use std::ptr::null_mut;
+        use windows_sys::Win32::Security::Cryptography::BCryptGenerateSymmetricKey;
+        if !matches!(key.len(), 16 | 24 | 32) {
+            return Err(jce::KEY);
+        }
+        let mut handle = null_mut();
+        // SAFETY: system pseudo-handle, validated key, provider-owned key object.
+        if unsafe {
+            BCryptGenerateSymmetricKey(
+                algorithm,
+                &mut handle,
+                null_mut(),
+                0,
+                key.as_ptr(),
+                key.len() as u32,
+                0,
+            )
+        } < 0
+        {
+            return Err(jce::PROVIDER);
+        }
+
+        Ok(Self(handle))
+    }
+}
+#[cfg(windows)]
+impl Drop for WindowsKey {
+    fn drop(&mut self) {
+        // SAFETY: only successful creation constructs this unique key owner.
+        unsafe {
+            windows_sys::Win32::Security::Cryptography::BCryptDestroyKey(self.0);
+        }
     }
 }

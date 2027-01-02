@@ -163,7 +163,7 @@ struct Configuration {
     blocks: Option<unjw_crypto::aes::Blocks>,
     #[cfg(target_os = "macos")]
     stream: Option<unjw_crypto::aes::stream::Stream>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     gcm: Option<unjw_crypto::aes::gcm::Gcm>,
 }
 
@@ -335,7 +335,7 @@ impl State {
         }
         let transformation = &self.transformation;
         #[cfg(any(windows, target_os = "macos"))]
-        let native = matches!(transformation.mode, Mode::Ecb | Mode::Cbc);
+        let native = matches!(transformation.mode, Mode::Ecb | Mode::Cbc | Mode::Gcm);
         #[cfg(not(any(windows, target_os = "macos")))]
         let native = false;
         #[cfg(target_os = "macos")]
@@ -350,7 +350,7 @@ impl State {
             }
         };
         #[cfg(target_os = "macos")]
-        let native = native || stream_mode.is_some() || transformation.mode == Mode::Gcm;
+        let native = native || stream_mode.is_some();
         let implementation = if native {
             if !matches!(key.len(), 16 | 24 | 32)
                 || transformation.key_size.is_some_and(|size| size != key.len())
@@ -428,14 +428,14 @@ impl State {
         } else {
             None
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         let gcm = if auth {
             Some(unjw_crypto::aes::gcm::Gcm::new(encrypt, iv.len(), tag_size)?)
         } else {
             None
         };
         let config = Configuration {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             gcm,
             #[cfg(target_os = "macos")]
             stream,
@@ -483,7 +483,7 @@ impl State {
                 let buffered = config.blocks.as_ref().map_or(buffered, |blocks| blocks.buffered());
                 #[cfg(target_os = "macos")]
                 let buffered = config.stream.as_ref().map_or(buffered, |stream| stream.buffered());
-                #[cfg(target_os = "macos")]
+                #[cfg(any(windows, target_os = "macos"))]
                 let buffered = config.gcm.as_ref().map_or(buffered, |gcm| gcm.buffered());
                 self.transformation
                     .output_size(config, buffered + input as usize)
@@ -519,7 +519,7 @@ impl State {
             }
             return stream.transfer(&config.key, input, action != jce::UPDATE, capacity, nio);
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(gcm) = &mut config.gcm {
             return gcm.transfer(&config.key, &config.iv, action, input, capacity);
         }
@@ -713,8 +713,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             // including when the Java input and output ranges overlap.
             let transfer = |bytes: &[u8]| {
                 let mut state = state.lock_unpoisoned();
-                #[cfg(target_os = "macos")]
-                let apple_clear = state.config.as_ref().and_then(|config| {
+                #[cfg(any(windows, target_os = "macos"))]
+                let native_clear = state.config.as_ref().and_then(|config| {
                     let buffered = config.gcm.as_ref()?.buffered();
                     (buffered + bytes.len()).checked_sub(config.tag_size)
                 });
@@ -722,8 +722,8 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 // On a failed final, buffered still counts only prior updates.
                 // The tail may already include this input, so do not count it twice.
                 let clear = match (&result, &state.active, &state.config) {
-                    #[cfg(target_os = "macos")]
-                    (Err(jce::BAD_TAG), None, Some(_)) if action == jce::FINAL => apple_clear,
+                    #[cfg(any(windows, target_os = "macos"))]
+                    (Err(jce::BAD_TAG), None, Some(_)) if action == jce::FINAL => native_clear,
                     (Err(jce::BAD_TAG), Some(active), Some(config)) if action == jce::FINAL => {
                         (active.buffered + bytes.len()).checked_sub(config.tag_size)
                     }
