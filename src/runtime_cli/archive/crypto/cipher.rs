@@ -1,4 +1,4 @@
-//! Stateful JCE ciphers backed by the platform EVP implementation.
+//! Stateful JCE ciphers backed by OS providers.
 
 use crate::runtime_cli::MutexExt;
 mod parameters;
@@ -159,7 +159,9 @@ struct Configuration {
     key: Bytes,
     iv: Vec<u8>,
     tag_size: usize,
-    implementation: &'static CipherRef,
+    implementation: Option<&'static CipherRef>,
+    #[cfg(any(windows, target_os = "macos"))]
+    blocks: Option<unjw_crypto::aes::Blocks>,
 }
 
 impl Configuration {
@@ -174,7 +176,7 @@ impl Configuration {
         } else {
             CipherCtxRef::decrypt_init
         };
-        init(&mut ctx, Some(self.implementation), None, None).map_err(|_| jce::PROVIDER)?;
+        init(&mut ctx, Some(self.implementation.ok_or(jce::PROVIDER)?), None, None).map_err(|_| jce::PROVIDER)?;
         if transformation.mode == Mode::Gcm {
             ctx.set_iv_length(self.iv.len())
                 .map_err(|_| jce::PARAMETERS)?;
@@ -329,7 +331,20 @@ impl State {
             return Err(jce::KEY);
         }
         let transformation = &self.transformation;
-        let implementation = transformation.implementation(key.len())?;
+        #[cfg(any(windows, target_os = "macos"))]
+        let native = matches!(transformation.mode, Mode::Ecb | Mode::Cbc);
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let native = false;
+        let implementation = if native {
+            if !matches!(key.len(), 16 | 24 | 32)
+                || transformation.key_size.is_some_and(|size| size != key.len())
+            {
+                return Err(jce::KEY);
+            }
+            None
+        } else {
+            Some(transformation.implementation(key.len())?)
+        };
         let auth = transformation.mode == Mode::Gcm;
         let encrypt = matches!(operation, 1 | 3);
         let iv_size = transformation.iv_size();
@@ -369,19 +384,36 @@ impl State {
         {
             return Err(jce::PARAMETERS);
         }
+        #[cfg(any(windows, target_os = "macos"))]
+        let blocks = if native {
+            let initial = if transformation.mode == Mode::Cbc {
+                Some(iv.as_slice().try_into().map_err(|_| jce::PARAMETERS)?)
+            } else {
+                None
+            };
+            Some(unjw_crypto::aes::Blocks::new(initial, encrypt, transformation.padding))
+        } else {
+            None
+        };
         let config = Configuration {
+            #[cfg(any(windows, target_os = "macos"))]
+            blocks,
             operation,
             key,
             iv,
             tag_size,
             implementation,
         };
-        let active = Operation::new(config.context(transformation)?);
+        let active = if native {
+            None
+        } else {
+            Some(Operation::new(config.context(transformation)?))
+        };
         if let Some(fingerprint) = fingerprint {
             self.last_gcm_encryption = Some((fingerprint, config.iv.clone()));
         }
         self.config = Some(config);
-        self.active = Some(active);
+        self.active = active;
         Ok(())
     }
 
@@ -404,6 +436,8 @@ impl State {
             _ => {
                 let config = self.config.as_ref().ok_or(jce::STATE)?;
                 let buffered = self.active.as_ref().map_or(0, |active| active.buffered);
+                #[cfg(any(windows, target_os = "macos"))]
+                let buffered = config.blocks.as_ref().map_or(buffered, |blocks| blocks.buffered());
                 self.transformation
                     .output_size(config, buffered + input as usize)
             }
@@ -418,12 +452,19 @@ impl State {
         capacity: usize,
         nio: bool,
     ) -> CipherResult<Bytes> {
-        let config = self.config.as_ref().ok_or(jce::STATE)?;
+        let config = self.config.as_mut().ok_or(jce::STATE)?;
         match (action, config.operation) {
             (jce::UPDATE | jce::FINAL | jce::AAD, 1 | 2) | (jce::WRAP, 3) | (jce::UNWRAP, 4) => (),
             _ => return Err(jce::STATE),
         }
         let auth = self.transformation.mode == Mode::Gcm;
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(blocks) = &mut config.blocks {
+            if action == jce::AAD {
+                return Err(jce::ALGORITHM);
+            }
+            return blocks.transfer(&config.key, input, action != jce::UPDATE, capacity, nio);
+        }
         let unit = self.transformation.unit();
         let active = self.active.as_mut().ok_or(jce::STATE)?;
         if action == jce::AAD {

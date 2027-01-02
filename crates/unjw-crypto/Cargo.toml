@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 unjw-host-abi = { path = "../unjw-host-abi" }
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 zeroize = "1"
 
 [target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]

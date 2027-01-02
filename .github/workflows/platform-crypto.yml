@@ -32,6 +32,9 @@ jobs:
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --test message_digest -- --nocapture
       - name: Native HMAC and entropy
         run: $RUNNER_PREFIX cargo test --locked -p unjw-crypto --lib --test native_hmac
+      - name: Native AES ECB and CBC
+        if: runner.os != 'Linux'
+        run: cargo test --locked -p unjw-crypto --test native_aes
       - name: Windows BCrypt HMAC
         if: runner.os == 'Windows'
         run: cargo test --locked -p unjw-crypto --test windows_hmac

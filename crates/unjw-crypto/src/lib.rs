@@ -1,4 +1,6 @@
 //! Provider-backed digests, MAC state, entropy and DER operations.
+#[cfg(any(windows, target_os = "macos"))]
+pub mod aes;
 pub mod der;
 pub mod entropy;
 use der::next_element;
