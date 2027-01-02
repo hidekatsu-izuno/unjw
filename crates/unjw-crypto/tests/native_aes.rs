@@ -74,13 +74,19 @@ fn aes_split_padding_retry_and_reuse() {
 #[test]
 fn invalid_padding_is_distinct_from_provider_failure() {
     let key = [0; 16];
-    let invalid = Blocks::new(Some([0; 16]), true, false)
-        .transfer(&key, &[0; 16], true, 16, false)
-        .unwrap();
-    assert_eq!(
-        Blocks::new(Some([0; 16]), false, true)
-            .transfer(&key, &invalid, true, 16, false)
-            .unwrap_err(),
-        jce::BAD_PADDING
-    );
+    for iv in [None, Some([0; 16])] {
+        for count in [0, 2, 15, 16, 17, 127, 255] {
+            let mut input = [0; 16];
+            input[15] = count;
+            let invalid = Blocks::new(iv, true, false)
+                .transfer(&key, &input, true, 16, false)
+                .unwrap();
+            assert_eq!(
+                Blocks::new(iv, false, true)
+                    .transfer(&key, &invalid, true, 16, false)
+                    .unwrap_err(),
+                jce::BAD_PADDING
+            );
+        }
+    }
 }

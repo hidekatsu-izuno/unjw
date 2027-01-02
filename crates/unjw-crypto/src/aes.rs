@@ -1,7 +1,7 @@
 //! JCE AES/ECB and AES/CBC. Apply padding only on final, and commit
 //! chaining state only after the caller's output capacity has been checked.
 use unjw_host_abi::crypto::cipher as jce;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 const BLOCK: usize = 16;
 type Bytes = Zeroizing<Vec<u8>>;
 
@@ -80,16 +80,24 @@ impl Blocks {
             &joined[..]
         };
         let (blocks, rest) = data.split_at(process);
-        let pad = last && self.padding;
+        let pad = last && self.padding && self.encrypt;
         let mut out = Bytes::new(vec![0; process + if pad { BLOCK } else { 0 }]);
-        if process != 0 || pad && self.encrypt {
+        if process != 0 || pad {
             let n = crypt(key, self.iv, self.encrypt, pad, blocks, &mut out)?;
             if n > out.len() || (!pad && n != process) {
                 return Err(jce::PROVIDER);
             }
+            // Native providers differ on malformed padding. Always decrypt
+            // raw blocks and validate before releasing the last plaintext.
+            let n = if last && unpad {
+                unpadded_len(&out[..n])?
+            } else {
+                n
+            };
             if n > capacity {
                 return Err(jce::BUFFER);
             }
+            out[n..].zeroize();
             out.truncate(n);
         } else {
             out.clear()
@@ -103,6 +111,21 @@ impl Blocks {
         self.tail = Bytes::new(rest.to_vec());
         Ok(out)
     }
+}
+
+fn unpadded_len(bytes: &[u8]) -> Result<usize, i32> {
+    let block = bytes.last_chunk::<BLOCK>().ok_or(jce::BLOCK)?;
+    let count = block[BLOCK - 1];
+    // Check all 16 positions without a data-dependent loop bound or index.
+    let mut bad = count.wrapping_sub(1) >> 4;
+    for (i, &byte) in block.iter().rev().enumerate() {
+        let mask = 0u8.wrapping_sub(u8::from((i as u8) < count));
+        bad |= (byte ^ count) & mask;
+    }
+    if bad != 0 {
+        return Err(jce::BAD_PADDING);
+    }
+    Ok(bytes.len() - usize::from(count))
 }
 
 #[cfg(target_os = "macos")]
@@ -151,7 +174,6 @@ fn crypt(
     };
     match result {
         0 => Ok(written),
-        -4304 if !encrypt && padding => Err(jce::BAD_PADDING), // kCCDecodeError
         _ => Err(jce::PROVIDER),
     }
 }
@@ -217,8 +239,6 @@ fn crypt(
     };
     if status >= 0 {
         Ok(written as usize)
-    } else if !encrypt && padding && status == windows_sys::Win32::Foundation::STATUS_UNSUCCESSFUL {
-        Err(jce::BAD_PADDING)
     } else {
         Err(jce::PROVIDER)
     }
