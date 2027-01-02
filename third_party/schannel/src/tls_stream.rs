@@ -413,6 +413,13 @@ where
         Ok((name, u16::try_from(suite).map_err(|_| io::ErrorKind::InvalidData)?))
     }
 
+    /// Return the negotiated session identifier when provided by Schannel.
+    pub fn session_id(&self) -> io::Result<Vec<u8>> {
+        let info = self.context.session_info()?;
+        info.rgbSessionId.get(..info.cbSessionId as usize)
+            .map(<[u8]>::to_vec).ok_or_else(|| io::ErrorKind::InvalidData.into())
+    }
+
     /// Returns whether or not the session was resumed.
     pub fn session_resumed(&self) -> io::Result<bool> {
         let session_info = self.context.session_info()?;

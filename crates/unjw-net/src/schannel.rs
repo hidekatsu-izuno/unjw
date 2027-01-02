@@ -296,3 +296,36 @@ impl Engine {
         self.open()?.shutdown()
     }
 }
+
+/// An inbound credential for exactly one caller-selected TLS identity.
+/// No implicit credentials or client authentication are requested.
+#[derive(Clone)]
+pub struct Server(SchannelCred);
+impl Server {
+    pub fn new(cert: schannel::cert_context::CertContext) -> io::Result<Self> {
+        let creds = SchannelCred::builder()
+            .enabled_protocols(&[Protocol::Tls12, Protocol::Tls13])
+            .cert(cert)
+            .acquire(Direction::Inbound)?;
+        Ok(Self(creds))
+    }
+    pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        stream: S,
+    ) -> io::Result<crate::records::Tunnel<S>> {
+        let mut builder = Builder::new();
+        builder.request_application_protocols(&[b"h2", b"http/1.1"]);
+        let mut engine = Engine {
+            state: State::Failed,
+            metadata: Default::default(),
+            chain: Default::default(),
+        };
+        engine.transition(builder.accept(self.0.clone(), Records::default()))?;
+        crate::records::handshake(stream, engine).await
+    }
+}
+impl Engine {
+    pub fn session_id(&self) -> io::Result<Vec<u8>> {
+        self.stream()?.session_id()
+    }
+}

@@ -68,6 +68,18 @@ jobs:
           } finally {
             Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
           }
+      - name: Schannel server with a disposable localhost certificate
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -DnsName localhost -KeyAlgorithm RSA -KeyLength 2048 -Provider "Microsoft Software Key Storage Provider" -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
+          try {
+            Export-Certificate -Cert $cert -FilePath server.cer | Out-Null
+            cargo test --locked -p unjw-net --test schannel_server -- --ignored
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
+          }
       - name: Sign with a disposable Keychain identity
         if: runner.os == 'macOS'
         run: |
