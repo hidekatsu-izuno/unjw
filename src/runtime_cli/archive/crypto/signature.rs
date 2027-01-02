@@ -535,8 +535,11 @@ impl State {
                 scheme.sign(&der, &digest).ok_or(sig::FAILED)?
             } else {
                 let sk = keys::ec_private(key).ok_or(sig::KEY)?;
-                let der = unjw_crypto::ec::sign(&sk, &digest).ok_or(sig::FAILED)?;
-                self.algorithm.sign_encoding(key, der)?
+                if self.algorithm.p1363 {
+                    unjw_crypto::ec::sign_p1363(&sk, &digest)
+                } else {
+                    unjw_crypto::ec::sign(&sk, &digest)
+                }.ok_or(sig::FAILED)?
             };
             if signature.len() > capacity {
                 return Err(sig::FAILED);
@@ -574,6 +577,14 @@ impl State {
         let Key::Public(key) = &active.key else {
             return Err(sig::STATE);
         };
+        #[cfg(any(windows, target_os = "macos"))]
+        if self.algorithm.p1363 && let Some(native) = &active.native {
+            let public = keys::ec_public(key).ok_or(sig::KEY)?;
+            let valid = unjw_crypto::ec::verify_p1363(&public, &native.snapshot()?, data)
+                .ok_or(sig::FAILED)?;
+            self.reset()?;
+            return Ok(valid);
+        }
         if self.algorithm.family == Family::Ec
             && self.algorithm.p1363
             && data.len() != self.algorithm.parts_width(key)? * 2

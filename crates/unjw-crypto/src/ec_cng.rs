@@ -133,6 +133,10 @@ pub(super) fn agree(private: &[u8], peer: &[u8], n: usize) -> Option<Zeroizing<V
     Some(out)
 }
 pub(super) fn sign(private: &[u8], digest: &[u8], n: usize) -> Option<Vec<u8>> {
+    signature_der(&sign_raw(private, digest, n)?)
+}
+
+pub(super) fn sign_raw(private: &[u8], digest: &[u8], n: usize) -> Option<Vec<u8>> {
     let key = import(private, n, false, true)?;
     let mut raw = vec![0; 2 * n];
     let mut used = 0;
@@ -152,14 +156,18 @@ pub(super) fn sign(private: &[u8], digest: &[u8], n: usize) -> Option<Vec<u8>> {
     if rc < 0 || used as usize != raw.len() {
         return None;
     }
-    signature_der(&raw)
+    Some(raw)
 }
 
 pub(super) fn verify(public: &[u8], digest: &[u8], sig: &[u8], n: usize) -> Option<bool> {
-    let key = import(public, n, false, false)?;
     let Some(raw) = p1363(sig, n) else {
         return Some(false);
     };
+    verify_raw(public, digest, &raw, n)
+}
+
+pub(super) fn verify_raw(public: &[u8], digest: &[u8], raw: &[u8], n: usize) -> Option<bool> {
+    let key = import(public, n, false, false)?;
     // SAFETY: live public key and bounded hash and signature slices.
     let rc = unsafe {
         BCryptVerifySignature(

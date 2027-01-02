@@ -84,3 +84,28 @@ pub(crate) fn p1363(mut sig: &[u8], n: usize) -> Option<Vec<u8>> {
     }
     (seq.is_empty() && sig.is_empty()).then_some(raw)
 }
+
+/// Java P1363 signatures have two unsigned components of the curve width.
+pub fn sign_p1363(private: &[u8], digest: &[u8]) -> Option<Vec<u8>> {
+    let n = check(private, true)?;
+    if !(16..=64).contains(&digest.len()) {
+        return None;
+    }
+    #[cfg(windows)]
+    return platform::sign_raw(private, digest, n);
+    #[cfg(target_os = "macos")]
+    p1363(&platform::sign(private, digest, n)?, n)
+}
+pub fn verify_p1363(public: &[u8], digest: &[u8], raw: &[u8]) -> Option<bool> {
+    let n = check(public, false)?;
+    if !(16..=64).contains(&digest.len()) {
+        return None;
+    }
+    if raw.len() != 2 * n || raw.chunks_exact(n).any(|v| v.iter().all(|&b| b == 0)) {
+        return Some(false);
+    }
+    #[cfg(windows)]
+    return platform::verify_raw(public, digest, raw, n);
+    #[cfg(target_os = "macos")]
+    platform::verify(public, digest, &signature_der(raw)?, n)
+}

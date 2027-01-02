@@ -153,7 +153,7 @@ pub fn sign(name: &str, pkcs8: &[u8], message: &[u8]) -> Option<Vec<u8>> {
     let (kind, key) = private(pkcs8)?;
     match (kind, method) {
         (Kind::Rsa, "RSA") => rsa::Scheme::new(hash_name, None)?.sign(&key, &digest),
-        (Kind::Ec(n), "ECDSAinP1363Format") => ec::p1363(&ec::sign(&key, &digest)?, n),
+        (Kind::Ec(_), "ECDSAinP1363Format") => ec::sign_p1363(&key, &digest),
         _ => None,
     }
 }
@@ -163,15 +163,7 @@ pub fn verify(name: &str, spki: &[u8], message: &[u8], sig: &[u8]) -> Option<boo
     let (kind, key) = public(spki)?;
     match (kind, method) {
         (Kind::Rsa, "RSA") => rsa::Scheme::new(hash_name, None)?.verify(key, &digest, sig),
-        (Kind::Ec(n), "ECDSAinP1363Format") => {
-            if sig.len() != 2 * n {
-                return Some(false);
-            }
-            let Some(der) = ec::signature_der(sig) else {
-                return Some(false);
-            };
-            ec::verify(key, &digest, &der)
-        }
+        (Kind::Ec(_), "ECDSAinP1363Format") => ec::verify_p1363(key, &digest, sig),
         _ => None,
     }
 }

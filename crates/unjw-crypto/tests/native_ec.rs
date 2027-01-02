@@ -12,6 +12,12 @@ fn ec_uses_x963_and_fixed_width_shared_secrets() {
         assert_eq!(shared.len(), n);
         assert_eq!(shared, ec::agree(&two, a).unwrap());
         let digest = hash(hash_name, &[b"native EC"]).unwrap();
+        let raw = ec::sign_p1363(&one, &digest).unwrap();
+        assert_eq!(raw.len(), 2 * n);
+        assert_eq!(ec::verify_p1363(a, &digest, &raw), Some(true));
+        assert_eq!(ec::verify_p1363(b, &digest, &raw), Some(false));
+        assert_eq!(ec::verify_p1363(a, &digest, &raw[1..]), Some(false));
+        assert_eq!(ec::verify_p1363(a, &digest, &vec![0; n * 2]), Some(false));
         let signature = ec::sign(&one, &digest).unwrap();
         assert_eq!(ec::verify(a, &digest, &signature), Some(true));
         assert_eq!(ec::verify(b, &digest, &signature), Some(false));
