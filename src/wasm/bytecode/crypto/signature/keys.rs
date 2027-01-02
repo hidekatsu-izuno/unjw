@@ -229,6 +229,14 @@ impl Op {
                             linker,
                         )?),
                     ]);
+                    // Preserve virtual dispatch above. Only the default supplied by
+                    // this overload can be replaced by the native DH provider RNG.
+                    field(class, KIND, 0, code);
+                    code.extend([W::I32Const(sig::DH), W::I32Eq, W::If(BlockType::Empty)]);
+                    field(class, DH_RANDOM, 0, code);
+                    code.extend([W::LocalGet(2), W::RefEq, W::If(BlockType::Empty)]);
+                    set_field(class, DH_RANDOM, [NULL], code);
+                    code.extend([W::End, W::End]);
                     return Ok(vec![PAYLOAD]);
                 }
                 provider::forward_generator(

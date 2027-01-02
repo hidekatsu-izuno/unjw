@@ -99,6 +99,8 @@ public class NativeCryptoProbe {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("DH");
             generator.initialize(2048);
             KeyPair a = generator.generateKeyPair();
+            DHParameterSpec params = ((javax.crypto.interfaces.DHPublicKey) a.getPublic()).getParams();
+            generator.initialize(new DHParameterSpec(params.getP(), params.getG()));
             KeyPair b = generator.generateKeyPair();
             KeyAgreement agreement = KeyAgreement.getInstance("DH");
             agreement.init(a.getPrivate());
@@ -108,6 +110,13 @@ public class NativeCryptoProbe {
             agreement.doPhase(a.getPublic(), true);
             if (left.length != 256 || !Arrays.equals(left, agreement.generateSecret())) {
                 throw new AssertionError("CNG DH agreement");
+            }
+            generator.initialize(2048, new SecureRandom());
+            try {
+                generator.generateKeyPair();
+                throw new AssertionError("CNG silently ignored explicit DH random");
+            } catch (java.security.ProviderException expected) {
+                // CNG cannot use an application-provided random source.
             }
         }
         if (args.length == 1 && "macOS".equals(args[0])) {
