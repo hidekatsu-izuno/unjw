@@ -5,7 +5,7 @@ mod retained;
 use std::sync::Arc;
 
 use indexmap::{IndexMap, map::IntoIter};
-use unjw::wasm::archive_runtime::{Import, MODULE, document as doc};
+use unjw_host_abi::{Import, MODULE, document as doc};
 use sonic_rs::Value;
 use wasmtime::{Caller, ExternRef, Linker, Result};
 

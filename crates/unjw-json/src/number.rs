@@ -1,6 +1,6 @@
 //! Primitive conversions for JSON numbers with a Java BigDecimal scale.
 
-use unjw::wasm::archive_runtime::document as doc;
+use unjw_host_abi::document as doc;
 
 pub(super) fn convert(text: &str, operation: i32) -> Option<i64> {
     if operation == doc::DOUBLE_VALUE {

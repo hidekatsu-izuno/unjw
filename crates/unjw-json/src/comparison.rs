@@ -2,7 +2,7 @@
 
 pub(crate) mod retained;
 
-use unjw::wasm::archive_runtime::document as doc;
+use unjw_host_abi::document as doc;
 
 use super::{Json, number};
 

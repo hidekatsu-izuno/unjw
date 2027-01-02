@@ -11,7 +11,7 @@ use std::{
 };
 
 use indexmap::{IndexMap, IndexSet};
-use unjw::wasm::archive_runtime::{self as abi, Import, document as doc};
+use unjw_host_abi::{self as abi, Import, document as doc};
 use wasmtime::{
     Caller, EqRef, ExternRef, Linker, Result, Rooted, StructRef, Val, ensure, error::Context,
 };

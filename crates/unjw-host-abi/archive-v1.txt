@@ -1469,6 +1469,7 @@ core tls-engine-trust-task (extern,array,struct,struct) -> (extern?,array?,struc
 core tls-engine-with-peer (extern,array?,i32) -> (i32,extern?)
 core tls-export-keying-material (extern?,array,array?,i32,array) -> (i32,array?)
 core tls-init (extern) -> (i32)
+core tls-init-builtin-peer-trust (extern,extern?,extern) -> (i32)
 core tls-init-java-keys (extern,extern?,i32) -> (i32)
 core tls-init-java-peer-trust (extern,extern?,i32) -> (i32)
 core tls-init-managers (extern,extern?,i32,extern?) -> (i32)

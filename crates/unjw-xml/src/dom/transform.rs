@@ -5,7 +5,7 @@ mod serializer;
 mod stylesheet;
 
 use std::collections::HashMap;
-use unjw::wasm::archive_runtime::transform as tr;
+use unjw_host_abi::transform as tr;
 
 use super::*;
 use unjw_host_wasmtime::{bytes_array, string};

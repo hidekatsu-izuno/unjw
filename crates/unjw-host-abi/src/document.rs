@@ -1,0 +1,210 @@
+pub const RANGE_CLONE: i32 = 0;
+pub const RANGE_DELETE: i32 = 1;
+pub const RANGE_EXTRACT: i32 = 2;
+pub const RANGE_INSERT: i32 = 3;
+pub const RANGE_SURROUND: i32 = 4;
+pub const JSON: i32 = 0;
+pub const XML: i32 = 1;
+pub const XML_NAMESPACE_AWARE: i32 = 2;
+
+// XmlParseInput flags. The builder snapshots them at newDocumentBuilder().
+pub const PARSE_NAMESPACES: i32 = 1;
+pub const PARSE_COALESCE: i32 = 2;
+pub const PARSE_SKIP_COMMENTS: i32 = 4;
+pub const PARSE_LS: i32 = 8;
+pub const PARSE_LS_FILTERED: i32 = 16;
+pub const PARSE_SCHEMA_LOCATIONS: i32 = 32;
+pub const PARSE_VALIDATING: i32 = 64;
+pub const PARSE_SKIP_ELEMENT_SPACE: i32 = 128;
+// Private XSLT stream input, never exposed as a DOM NamedNodeMap.
+pub const PARSE_XSLT_STREAM: i32 = 256;
+pub const PARSE_XINCLUDE: i32 = 512;
+pub const PARSE_PRESERVE_ENTITIES: i32 = 1024;
+pub const WRITE_LS_NEWLINE: i32 = 4;
+pub const WRITE_LS: i32 = 8;
+pub const WRITE_VALIDATOR: i32 = 16;
+
+pub const OBJECT: i32 = 1;
+pub const ARRAY: i32 = 2;
+pub const STRING: i32 = 3;
+pub const NUMBER: i32 = 4;
+pub const TRUE: i32 = 5;
+pub const FALSE: i32 = 6;
+pub const NULL: i32 = 7;
+pub const DOCUMENT: i32 = 8;
+pub const ELEMENT: i32 = 9;
+pub const NODE: i32 = 10;
+pub const NODE_LIST: i32 = 11;
+pub const XML_TEXT_NODE: i32 = 12;
+pub const XML_CDATA: i32 = 13;
+pub const XML_COMMENT: i32 = 14;
+pub const XML_INSTRUCTION: i32 = 15;
+pub const XML_FRAGMENT: i32 = 16;
+pub const XML_ATTRIBUTE: i32 = 18;
+pub const XML_DOCTYPE: i32 = 80;
+pub const XML_ENTITY: i32 = 81;
+pub const XML_NOTATION: i32 = 82;
+pub const XML_ENTITY_REFERENCE: i32 = 83;
+pub const DTD_PUBLIC: i32 = 84;
+pub const DTD_SYSTEM: i32 = 85;
+pub const DTD_SUBSET: i32 = 86;
+pub const DTD_NOTATION: i32 = 87;
+pub const DTD_ATTACHED: i32 = 88;
+pub const DTD_ENCODING: i32 = 89;
+pub const DTD_VERSION: i32 = 90;
+pub const DTD_INPUT: i32 = 91;
+
+pub const DOM_HANDLE_FIELD: usize = 0;
+pub const DOM_OWNER_FIELD: usize = 1;
+pub const DOM_CACHE_FIELD: usize = 2;
+pub const DOM_COPY_OWNERS_FIELD: usize = 11;
+
+pub const MEMBER: i32 = 0;
+pub const ITEM: i32 = 1;
+pub const ROOT: i32 = 2;
+pub const CHILDREN: i32 = 3;
+pub const FIRST_CHILD: i32 = 4;
+pub const LAST_CHILD: i32 = 5;
+pub const PARENT: i32 = 6;
+pub const ELEMENTS: i32 = 7;
+pub const PREVIOUS_SIBLING: i32 = 8;
+pub const NEXT_SIBLING: i32 = 9;
+pub const ELEMENTS_NS: i32 = 10;
+pub const ATTRIBUTE_NODE: i32 = 11;
+pub const ATTRIBUTE_NODE_NS: i32 = 12;
+pub const ATTRIBUTE_ITEM: i32 = 13;
+pub const ATTRIBUTE_OWNER: i32 = 14;
+pub const ELEMENT_BY_ID: i32 = 15;
+pub const ATTRIBUTE_CHILD_ITEM: i32 = 16;
+pub const FIRST_ELEMENT_CHILD: i32 = 17;
+pub const LAST_ELEMENT_CHILD: i32 = 18;
+pub const PREVIOUS_ELEMENT_SIBLING: i32 = 19;
+pub const NEXT_ELEMENT_SIBLING: i32 = 20;
+pub const LS_FILTER_BEGIN: i32 = 21;
+pub const LS_FILTER_NEXT: i32 = 22;
+pub const OBJECT_ENTRIES: i32 = 23;
+// LS_FILTER_NEXT returns this instead of a node kind at the first XML error.
+pub const LS_FILTER_ERROR: i32 = -1;
+
+pub const STRING_VALUE: i32 = 0;
+pub const SERIALIZE: i32 = 1;
+pub const NAME: i32 = 2;
+pub const LOCAL_NAME: i32 = 3;
+pub const PREFIX: i32 = 4;
+pub const NAMESPACE: i32 = 5;
+pub const ATTRIBUTE: i32 = 6;
+pub const TEXT: i32 = 7;
+pub const NODE_VALUE: i32 = 8;
+pub const ATTRIBUTE_NS: i32 = 9;
+pub const WHOLE_TEXT: i32 = 10;
+pub const LOOKUP_NAMESPACE: i32 = 11;
+pub const LOOKUP_PREFIX: i32 = 12;
+pub const DOM_INPUT_ENCODING: i32 = 80;
+pub const DOM_XML_ENCODING: i32 = 81;
+pub const DOM_VERSION: i32 = 82;
+pub const DOM_URI: i32 = 83;
+pub const DOM_STANDALONE: i32 = 84;
+pub const DOM_STANDALONE_ON: i32 = 85;
+pub const DOM_STANDALONE_OFF: i32 = 86;
+pub const DOM_RENAME: i32 = 87;
+pub const DOM_NORMALIZE_DOCUMENT: i32 = 88;
+pub const DOM_BASE_URI: i32 = 92;
+pub const DOM_TYPE_NAME: i32 = 93;
+pub const DOM_TYPE_NAMESPACE: i32 = 94;
+
+pub const SIZE: i32 = 0;
+pub const INT_VALUE: i32 = 1;
+pub const NODE_TYPE: i32 = 2;
+pub const INTEGRAL: i32 = 3;
+pub const HAS_CHILDREN: i32 = 4;
+pub const CHARACTER_LENGTH: i32 = 5;
+pub const HAS_ATTRIBUTES: i32 = 6;
+pub const ATTRIBUTE_COUNT: i32 = 7;
+pub const ATTRIBUTE_SPECIFIED: i32 = 8;
+pub const ATTRIBUTE_IS_ID: i32 = 9;
+pub const ATTRIBUTE_CHILD_COUNT: i32 = 10;
+pub const ATTRIBUTE_MAP_ALLOCATED: i32 = 11;
+pub const CHILD_ELEMENT_COUNT: i32 = 12;
+pub const STRICT_ERROR_CHECKING: i32 = 13;
+pub const COPY_OWNER_SLOT: i32 = 14;
+pub const ELEMENT_CONTENT_WHITESPACE: i32 = 15;
+
+pub const DOM_APPEND: i32 = 0;
+pub const DOM_INSERT: i32 = 1;
+pub const DOM_REPLACE: i32 = 2;
+pub const DOM_REMOVE: i32 = 3;
+// First phase of replaceChild when Java listeners can observe both nodes.
+pub const DOM_REPLACE_INSERT: i32 = 4;
+// Check a child edit before guest callbacks without changing the tree.
+pub const DOM_CHECK_ONLY: i32 = 0x100;
+
+pub const DOM_CREATE_ELEMENT_NS: i32 = 17;
+pub const DOM_CREATE_ATTRIBUTE_NS: i32 = 19;
+pub const DOM_SET_TEXT: i32 = 0;
+pub const DOM_SET_NODE_VALUE: i32 = 1;
+pub const DOM_SET_ATTRIBUTE: i32 = 2;
+pub const DOM_REMOVE_ATTRIBUTE: i32 = 3;
+pub const DOM_SET_ATTRIBUTE_NS: i32 = 4;
+pub const DOM_REMOVE_ATTRIBUTE_NS: i32 = 5;
+pub const DOM_HAS_ATTRIBUTE: i32 = 6;
+pub const DOM_HAS_ATTRIBUTE_NS: i32 = 7;
+pub const DOM_NORMALIZE: i32 = 8;
+pub const DOM_SET_PREFIX: i32 = 9;
+pub const DOM_IS_DEFAULT_NAMESPACE: i32 = 10;
+pub const DOM_STRICT_ON: i32 = 11;
+pub const DOM_STRICT_OFF: i32 = 12;
+pub const DOM_REPLACE_WHOLE: i32 = 13;
+pub const DOM_COPY_HANDLER: i32 = 14;
+
+pub const DOM_ATTACH_ATTRIBUTE: i32 = 0;
+pub const DOM_ATTACH_ATTRIBUTE_NS: i32 = 1;
+pub const DOM_DETACH_ATTRIBUTE: i32 = 2;
+pub const DOM_REMOVE_NAMED_ITEM: i32 = 3;
+pub const DOM_REMOVE_NAMED_ITEM_NS: i32 = 4;
+pub const DOM_MARK_ID: i32 = 5;
+pub const DOM_MARK_ID_NS: i32 = 6;
+pub const DOM_MARK_ID_NODE: i32 = 7;
+
+pub const DOM_SUBSTRING: i32 = 0;
+pub const DOM_APPEND_DATA: i32 = 1;
+pub const DOM_INSERT_DATA: i32 = 2;
+pub const DOM_DELETE_DATA: i32 = 3;
+pub const DOM_REPLACE_DATA: i32 = 4;
+pub const DOM_SPLIT_TEXT: i32 = 5;
+
+pub const DOM_INDEX_SIZE_ERR: i32 = 1;
+pub const DOM_HIERARCHY_ERR: i32 = 3;
+pub const DOM_WRONG_DOCUMENT_ERR: i32 = 4;
+pub const DOM_INVALID_CHARACTER_ERR: i32 = 5;
+pub const DOM_NOT_FOUND_ERR: i32 = 8;
+pub const DOM_NOT_SUPPORTED_ERR: i32 = 9;
+pub const DOM_INUSE_ATTRIBUTE_ERR: i32 = 10;
+pub const DOM_NAMESPACE_ERR: i32 = 14;
+
+pub const LONG_VALUE: i32 = 0;
+pub const LONG_EXACT: i32 = 1;
+pub const INT_EXACT: i32 = 2;
+pub const DOUBLE_VALUE: i32 = 3;
+
+pub const JSON_REFERENCE: i32 = 0;
+pub const JSON_INTEGER: i32 = 1;
+pub const JSON_DOUBLE: i32 = 2;
+pub const JSON_BOOLEAN: i32 = 3;
+pub const JSON_STRING: i32 = 4;
+pub const JSON_NULL: i32 = 5;
+pub const JSON_EMPTY_OBJECT: i32 = 6;
+pub const JSON_EMPTY_ARRAY: i32 = 7;
+pub const JSON_LEGACY_DOUBLE: i32 = 8;
+pub const JSON_ARBITRARY_PRECISION: i32 = 9;
+pub const JSON_RETAINED: i32 = 10;
+
+pub const JSON_ADD: i32 = 0;
+pub const JSON_INSERT: i32 = 1;
+pub const JSON_SET: i32 = 2;
+pub const JSON_REMOVE: i32 = 3;
+pub const JSON_MERGE: i32 = 4;
+
+pub const JSON_BAD_INDEX: i32 = 1;
+pub const JSON_BAD_NUMBER: i32 = 2;
+pub const JSON_DUPLICATE_KEY: i32 = 3;
+pub const BUILDER_STRATEGY_SHIFT: i32 = 8;

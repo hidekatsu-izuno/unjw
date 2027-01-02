@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use sonic_rs::Value;
-use unjw::wasm::archive_runtime::json_parser as abi;
+use unjw_host_abi::json_parser as abi;
 
 use super::{Json, Parser};
 

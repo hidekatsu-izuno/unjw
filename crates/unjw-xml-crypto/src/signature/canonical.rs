@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::super::*;
+use super::*;
 
 pub(super) const INCLUSIVE: &str = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
 const INCLUSIVE_COMMENTS: &str = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments";
@@ -47,7 +47,7 @@ impl Canonical {
         let mut output = String::new();
         let mut inherited = Context::default();
         let mut ancestors: Vec<_> =
-            std::iter::successors(tree.nodes[root].parent, |id| tree.nodes[*id].parent).collect();
+            std::iter::successors(tree.entries()[root].parent, |id| tree.entries()[*id].parent).collect();
         for ancestor in ancestors.drain(..).rev() {
             inherited.read_bindings(tree, ancestor)?;
         }
@@ -56,7 +56,7 @@ impl Canonical {
         let mut current = root;
         let mut descending = true;
         while let Some(id) = next {
-            let node = &tree.nodes[id];
+            let node = &tree.entries()[id];
             if descending {
                 if Some(id) == skip {
                     // Skip only the Signature that owns this enveloped transform.
@@ -101,7 +101,7 @@ impl Canonical {
                 }
                 current = id;
             }
-            if let Kind::Element(name, _) = &tree.nodes[current].kind
+            if let Kind::Element(name, _) = &tree.entries()[current].kind
                 && Some(current) != skip
             {
                 output.push_str("</");
@@ -112,11 +112,11 @@ impl Canonical {
             if current == root {
                 break;
             }
-            if let Some(sibling) = tree.nodes[current].next {
+            if let Some(sibling) = tree.entries()[current].next {
                 next = Some(sibling);
                 descending = true;
             } else {
-                current = tree.nodes[current].parent?;
+                current = tree.entries()[current].parent?;
                 next = Some(current);
                 descending = false;
             }
@@ -145,7 +145,7 @@ impl Canonical {
                 used.insert(own.to_owned(), binding.clone());
             }
         }
-        for attr in tree.nodes[id].attributes().iter().copied() {
+        for attr in tree.entries()[id].attributes().iter().copied() {
             let attribute = tree.attribute(attr);
             let name = &attribute.name;
             if namespace_decl(name).is_some() {
@@ -230,7 +230,7 @@ struct Context {
 
 impl Context {
     fn read_bindings(&mut self, tree: &Tree, element: Id) -> Option<()> {
-        for &id in tree.nodes[element].attributes() {
+        for &id in tree.entries()[element].attributes() {
             let name = &tree.attribute(id).name;
             if let Some(prefix) = namespace_decl(name) {
                 let value = String::from_utf16(&tree.attribute_value(id)).ok()?;
@@ -254,11 +254,11 @@ fn namespace_decl(name: &Name) -> Option<&str> {
 }
 
 fn outside_root(tree: &Tree, id: Id, before: bool, output: &mut String) {
-    if tree.nodes[id].parent == Some(0) {
-        let element_before = std::iter::successors(tree.nodes[id].previous, |previous| {
-            tree.nodes[*previous].previous
+    if tree.entries()[id].parent == Some(0) {
+        let element_before = std::iter::successors(tree.entries()[id].previous, |previous| {
+            tree.entries()[*previous].previous
         })
-        .any(|previous| tree.nodes[previous].code() == doc::ELEMENT);
+        .any(|previous| tree.entries()[previous].code() == doc::ELEMENT);
         if before == element_before {
             output.push('\n');
         }
@@ -305,7 +305,7 @@ mod tests {
                 "<?head start?>\n<r:one xmlns:a=\"urn:a\" xmlns:r=\"urn:r\" z=\"z\" xml:lang=\"jp\" a:b=\"b\"><r:two n=\"a&amp;b\">&lt;text&gt;</r:two></r:one>\n<?tail end?>",
             );
             let root = tree.root(0).unwrap();
-            let subtree = tree.nodes[root].last.unwrap();
+            let subtree = tree.entries()[root].last.unwrap();
             let canonical = Canonical::open(EXCLUSIVE).unwrap().write(tree, subtree, None, false).unwrap();
             assert_eq!(
                 String::from_utf8(canonical).unwrap(),

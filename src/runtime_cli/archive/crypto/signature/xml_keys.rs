@@ -10,7 +10,7 @@ use openssl::{
 };
 use std::sync::Arc;
 use unjw_host_wasmtime::host_ref_opt;
-use unjw_xml::{KeyCodec, XmlCertificate, XmlKey};
+use unjw_xml_crypto::{KeyCodec, XmlCertificate, XmlKey};
 use wasmtime::{ExternRef, error::Context};
 
 const CURVES: [(Nid, &str); 3] = [

@@ -1,7 +1,7 @@
 //! Apply patch operations to native views with GC-traced reference carriers.
 
 use unjw_host_wasmtime::object::RootedGcExt as _;
-use unjw::wasm::archive_runtime::{Import, MODULE, json_patch as abi, json_pointer};
+use unjw_host_abi::{Import, MODULE, json_patch as abi, json_pointer};
 use wasmtime::{
     Caller, EqRef, ExternRef, Func, Linker, Result, Rooted, TypedFunc, Val, error::Context,
 };

@@ -281,7 +281,7 @@ impl X509Data {
 }
 
 fn is_dsig11(tree: &Tree, node: Id, local: &str) -> bool {
-    matches!(&tree.nodes[node].kind, Kind::Element(name, _)
+    matches!(&tree.entries()[node].kind, Kind::Element(name, _)
         if name.namespace.as_deref() == Some(NS11) && name.local() == Some(local))
 }
 

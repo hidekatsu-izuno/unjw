@@ -108,7 +108,7 @@ pub(in super::super) fn normalize(kind: &str, mut text: String) -> String {
 }
 
 #[derive(Default, Clone)]
-pub(super) struct Declaration {
+pub struct Declaration {
     pub(super) kind: i32,
     pub(super) name: String,
     pub(super) public: Option<String>,
@@ -172,7 +172,7 @@ impl Declaration {
         mut input: &str,
         mut send: impl FnMut(i32, &[String]) -> io::Result<()>,
     ) -> io::Result<()> {
-        use unjw::wasm::archive_runtime::sax as abi;
+        use unjw_host_abi::sax as abi;
         let mut entities = Entities::default();
         while !input.is_empty() {
             input = input.trim_start();

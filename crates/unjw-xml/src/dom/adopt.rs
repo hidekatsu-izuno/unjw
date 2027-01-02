@@ -9,7 +9,7 @@ use wasmtime::{
 };
 
 use super::{Entry, Id, Kind, Location, Tree, Xml, abi, doc, xml};
-use unjw::wasm::archive_runtime::Import;
+use unjw_host_abi::Import;
 
 impl Xml {
     fn adopt(

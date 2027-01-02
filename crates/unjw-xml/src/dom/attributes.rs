@@ -1,13 +1,13 @@
 use super::{DomResult, Id, Kind, Name, Tree, doc, dtd};
 
-pub(super) struct Attribute {
-    pub(super) name: Name,
+pub struct Attribute {
+    pub name: Name,
     pub(super) owner: Option<Id>,
     pub(super) is_id: bool,
     pub(super) specified: bool,
     pub(super) type_name: Option<&'static str>,
     // The ID type stays on adopted attributes. Registration belongs to the document.
-    pub(super) id_registered: bool,
+    pub id_registered: bool,
     value: Value,
 }
 
@@ -57,7 +57,7 @@ impl Attribute {
 }
 
 impl Tree {
-    pub(super) fn attribute(&self, id: Id) -> &Attribute {
+    pub fn attribute(&self, id: Id) -> &Attribute {
         self.nodes[id].attribute().expect("DOM attribute")
     }
 
@@ -68,7 +68,7 @@ impl Tree {
         attribute
     }
 
-    pub(super) fn attribute_value(&self, id: Id) -> Vec<u16> {
+    pub fn attribute_value(&self, id: Id) -> Vec<u16> {
         match &self.attribute(id).value {
             Value::Unset => Vec::new(),
             Value::Inline(value) => value.clone(),
@@ -108,7 +108,7 @@ impl Tree {
         self.attribute_mut(id).value = Value::Children;
     }
 
-    pub(super) fn find_attribute(
+    pub fn find_attribute(
         &self,
         element: Id,
         query: &str,
@@ -135,7 +135,7 @@ impl Tree {
         })
     }
 
-    pub(super) fn set_named_attribute(
+    pub fn set_named_attribute(
         &mut self,
         element: Id,
         name: Name,

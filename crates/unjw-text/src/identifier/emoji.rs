@@ -4,9 +4,9 @@ pub(super) fn flags(point: i32, release: i32) -> i32 {
         return 0;
     }
     let data: &[u8] = if release == 21 {
-        include_bytes!("../../runtime_data/regex-emoji-21.bin")
+        include_bytes!("../../../../src/runtime_data/regex-emoji-21.bin")
     } else {
-        include_bytes!("../../runtime_data/regex-emoji-25.bin")
+        include_bytes!("../../../../src/runtime_data/regex-emoji-25.bin")
     };
     super::lookup_property(data, point as u32) as i32
 }

@@ -10,7 +10,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use unjw::wasm::archive_runtime::{Import, MODULE, stax as abi};
+use unjw_host_abi::{Import, MODULE, stax as abi};
 use wasmtime::{
     ArrayRef, ArrayRefPre, Caller, ExternRef, Func, Linker, Result, Rooted, StructRef, Val,
     error::Context,

@@ -1,5 +1,6 @@
 //! Compare parsed declarations, allowing documents to be split or combined.
 use super::*;
+use unjw_host_wasmtime::units;
 use unjw_host_wasmtime::object::RootedGcExt as _;
 use unjw_host_wasmtime::GuestBytes;
 use wasmtime::{ArrayRef, ArrayRefPre, Val};

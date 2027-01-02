@@ -94,6 +94,17 @@ class NativeListener {
     }
 }
 
+class NativeXml {
+    public static void main(String[] args) throws Exception {
+        var builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        var doc = builder.newDocument();
+        var root = doc.createElement("order");
+        doc.appendChild(root);
+        root.setAttribute("id", "42");
+        System.out.println(doc.getDocumentElement().getAttribute("id"));
+    }
+}
+
 class NativeDigest {
     public static void main(String[] args) throws Exception {
         java.security.MessageDigest hash = java.security.MessageDigest.getInstance("SHA-256");

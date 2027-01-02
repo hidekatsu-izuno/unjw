@@ -1,7 +1,7 @@
 //! Jakarta REST Cookie and NewCookie default header delegates.
 use std::time::Duration;
 use std::time::UNIX_EPOCH;
-use unjw::wasm::archive_runtime::{self as abi, Import};
+use unjw_host_abi::{self as abi, Import};
 use unjw_host_wasmtime::object::Payload as _;
 use unjw_host_wasmtime::{
     Object,

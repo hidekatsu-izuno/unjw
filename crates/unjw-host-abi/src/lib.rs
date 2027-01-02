@@ -1454,6 +1454,7 @@ mod import_table {
         PrivateKeyEncode => "private-key-encode" : [EXTERN_REF, ARRAY_REF] -> [ARRAY_REF],
         TlsInitManagers => "tls-init-managers" : [EXTERN_REF, EXTERN, I32, EXTERN] -> [I32],
         TlsInitJavaKeys => "tls-init-java-keys" : [EXTERN_REF, EXTERN, I32] -> [I32],
+        TlsInitBuiltinPeerTrust => "tls-init-builtin-peer-trust" : [EXTERN_REF, EXTERN, EXTERN_REF] -> [I32],
         TlsInitJavaPeerTrust => "tls-init-java-peer-trust" : [EXTERN_REF, EXTERN, I32] -> [I32],
         TlsEngineTrustTask => "tls-engine-trust-task" : [EXTERN_REF, ARRAY_REF, STRUCT_REF, STRUCT_REF] -> [EXTERN, NULLABLE_ARRAY, NULLABLE_STRUCT],
         SocketTrustTask => "socket-trust-task" : [EXTERN_REF, ARRAY_REF, STRUCT_REF, STRUCT_REF] -> [EXTERN, NULLABLE_ARRAY, NULLABLE_STRUCT],
@@ -2507,3 +2508,18 @@ mod tests;
 pub const SERVLET_COOKIE_OK: i32 = 0;
 pub const SERVLET_COOKIE_INVALID: i32 = 1;
 pub const SERVLET_COOKIE_NULL: i32 = 2;
+
+pub mod document;
+
+pub mod transform;
+
+pub mod sax;
+
+pub mod stax;
+
+pub mod xml_signature;
+pub mod json_pointer;
+pub mod json_patch;
+pub mod json_generator;
+pub mod json_parser;
+pub mod rest_media;

@@ -202,7 +202,7 @@ fn native_items<T, V: Clone + 'static>(
     Ok(Some(items))
 }
 
-pub(in crate::dom) fn link<T: 'static>(
+pub fn link<T: 'static>(
     linker: &mut Linker<T>,
     validate_dn: fn(&str) -> bool,
     sign: crate::Sign,
@@ -760,7 +760,7 @@ pub(in crate::dom) fn link<T: 'static>(
                         .map(|doc| {
                             ExternRef::new(
                                 &mut caller,
-                                unjw_host_wasmtime::document(Node::Xml(doc)),
+                                doc.into_document(),
                             )
                         })
                         .transpose()?

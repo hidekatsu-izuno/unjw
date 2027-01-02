@@ -7,7 +7,7 @@ use std::{
 };
 
 mod rules;
-use crate::java::JavaVersion;
+use crate::JavaVersion;
 use anyhow::{Context, Result};
 use zip::ZipArchive;
 
@@ -431,7 +431,7 @@ fn read_bundle(bytes: &'static [u8]) -> Result<[Data; JavaVersion::ALL.len()]> {
 #[cfg(feature = "compiler")]
 pub fn select_profiles(
     bytes: &[u8],
-    set: &crate::java::binary_archive::LocaleSelection,
+    retains: impl Fn([&str; 4]) -> bool,
 ) -> Result<Vec<u8>> {
     use std::io::Write;
     use zip::{ZipWriter, write::SimpleFileOptions};
@@ -445,7 +445,7 @@ pub fn select_profiles(
     for Release { ids, profiles } in &mut releases {
         profiles.retain(|key, _| {
             let mut fields = key.splitn(4, '_');
-            set.retains(std::array::from_fn(|_| fields.next().unwrap_or("")))
+            retains(std::array::from_fn(|_| fields.next().unwrap_or("")))
         });
         for p in profiles.values() {
             kept.insert(ids[p.table as usize], 0u32);
@@ -533,9 +533,7 @@ mod tests {
     #[cfg(feature = "compiler")]
     #[test]
     fn selected_profiles_keep_local_ids_and_only_reachable_tables() -> Result<()> {
-        let mut set = crate::java::binary_archive::LocaleSelection::default();
-        set.add("ro,ja").unwrap();
-        let bytes = select_profiles(ARCHIVE, &set)?;
+        let bytes = select_profiles(ARCHIVE, |[language, ..]| matches!(language, "" | "ro" | "ja"))?;
         let selected = read_bundle(bytes.leak())?;
         for version in JavaVersion::ALL {
             let old = for_release(version);

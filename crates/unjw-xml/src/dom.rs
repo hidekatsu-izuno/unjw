@@ -8,7 +8,7 @@ use unjw_host_wasmtime::MutexExt;
 use wasmtime::error::Context as _;
 
 use fastxml::{Parser, event::XmlEvent};
-use unjw::wasm::archive_runtime::{self as abi, Import, document as doc};
+use unjw_host_abi::{self as abi, Import, document as doc};
 use wasmtime::{Caller, ExternRef, Linker, Result, ensure};
 
 use super::{GuestArray, Handle, Node, char_array, data, units};
@@ -26,26 +26,25 @@ mod navigation;
 mod range;
 mod schema;
 pub(super) mod schema_event;
-mod signature;
 mod transform;
 mod xpath;
 use attributes::Attribute;
 
-type Id = usize;
+pub type Id = usize;
 type DomResult<T> = std::result::Result<T, i32>;
 
-const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
-const XMLNS_NS: &str = "http://www.w3.org/2000/xmlns/";
+pub const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
+pub const XMLNS_NS: &str = "http://www.w3.org/2000/xmlns/";
 
 #[derive(Clone)]
-pub(super) struct Xml {
+pub struct Xml {
     location: Arc<Mutex<Location>>,
 }
 
 #[derive(Clone)]
-struct Location {
-    tree: Arc<Mutex<Tree>>,
-    id: Id,
+pub struct Location {
+    pub tree: Arc<Mutex<Tree>>,
+    pub id: Id,
 }
 
 pub(super) struct List {
@@ -67,7 +66,7 @@ enum Selector {
     Namespace(Option<String>, String),
 }
 
-struct Tree {
+pub struct Tree {
     schema_locations: Vec<super::validation::locations::Span>,
     nodes: Vec<Entry>,
     copy_views: HashMap<Id, Weak<Mutex<Location>>>,
@@ -81,23 +80,23 @@ struct Tree {
     ls_incomplete: Box<[Id]>,
 }
 
-struct Entry {
+pub struct Entry {
     // A live handle owns the arena through its location. The slot keeps a
     // weak reference so that unreferenced documents can be collected.
     handle: Weak<Mutex<Location>>,
     schema_type: Option<Arc<schema::Info>>,
     copy_handler: bool,
     ignorable_space: bool,
-    kind: Kind,
-    parent: Option<Id>,
-    previous: Option<Id>,
-    next: Option<Id>,
-    first: Option<Id>,
-    last: Option<Id>,
+    pub kind: Kind,
+    pub parent: Option<Id>,
+    pub previous: Option<Id>,
+    pub next: Option<Id>,
+    pub first: Option<Id>,
+    pub last: Option<Id>,
     count: usize,
 }
 
-enum Kind {
+pub enum Kind {
     Vacant,
     Document,
     Element(Name, Vec<Id>),
@@ -109,10 +108,10 @@ enum Kind {
 }
 
 #[derive(Clone)]
-struct Name {
-    qualified: Arc<str>,
+pub struct Name {
+    pub qualified: Arc<str>,
     local_start: Option<usize>,
-    namespace: Option<Arc<str>>,
+    pub namespace: Option<Arc<str>>,
 }
 
 enum CharacterResult {
@@ -130,7 +129,7 @@ impl Name {
         }
     }
 
-    fn namespaced(qualified: Arc<str>, namespace: Option<Arc<str>>) -> Self {
+    pub fn namespaced(qualified: Arc<str>, namespace: Option<Arc<str>>) -> Self {
         let local_start = Some(qualified.find(':').map_or(0, |separator| separator + 1));
         Self {
             qualified,
@@ -159,11 +158,11 @@ impl Name {
         Ok(Self::namespaced(name.into(), namespace.map(Arc::from)))
     }
 
-    fn local(&self) -> Option<&str> {
+    pub fn local(&self) -> Option<&str> {
         self.local_start.map(|start| &self.qualified[start..])
     }
 
-    fn prefix(&self) -> Option<&str> {
+    pub fn prefix(&self) -> Option<&str> {
         self.local_start
             .filter(|&start| start > 0)
             .map(|start| &self.qualified[..start - 1])
@@ -188,7 +187,7 @@ fn name_start(c: char) -> bool {
     )
 }
 
-pub(super) fn valid_name(name: &str) -> bool {
+pub fn valid_name(name: &str) -> bool {
     name.chars().next().is_some_and(name_start) && valid_token(name)
 }
 
@@ -215,7 +214,7 @@ impl Entry {
         }
     }
 
-    fn code(&self) -> i32 {
+    pub fn code(&self) -> i32 {
         match &self.kind {
             Kind::Vacant => unreachable!("vacant DOM node"),
             Kind::Document => doc::DOCUMENT,
@@ -268,7 +267,7 @@ impl Entry {
         }
     }
 
-    fn name(&self) -> Option<&Name> {
+    pub fn name(&self) -> Option<&Name> {
         match &self.kind {
             Kind::Element(name, _) => Some(name),
             Kind::Attribute(attribute) => Some(&attribute.name),
@@ -283,7 +282,7 @@ impl Entry {
         }
     }
 
-    fn attributes(&self) -> &[Id] {
+    pub fn attributes(&self) -> &[Id] {
         match &self.kind {
             Kind::Element(_, attributes) => attributes,
             _ => &[],
@@ -292,6 +291,11 @@ impl Entry {
 }
 
 impl Tree {
+    pub fn entries(&self) -> &[Entry] {
+        &self.nodes
+    }
+
+
     fn new() -> Self {
         Self {
             schema_locations: Vec::new(),
@@ -307,7 +311,7 @@ impl Tree {
         }
     }
 
-    fn add(&mut self, kind: Kind) -> Id {
+    pub fn add(&mut self, kind: Kind) -> Id {
         self.insert_entry(Entry::new(kind))
     }
 
@@ -321,7 +325,7 @@ impl Tree {
         id
     }
 
-    fn handle(&mut self, tree: &Arc<Mutex<Self>>, id: Id) -> Xml {
+    pub fn handle(&mut self, tree: &Arc<Mutex<Self>>, id: Id) -> Xml {
         let entry = &mut self.nodes[id];
         assert!(!matches!(entry.kind, Kind::Vacant));
         let location = entry.handle.upgrade().unwrap_or_else(|| {
@@ -335,11 +339,11 @@ impl Tree {
         Xml { location }
     }
 
-    fn children(&self, parent: Id) -> impl Iterator<Item = Id> + '_ {
+    pub fn children(&self, parent: Id) -> impl Iterator<Item = Id> + '_ {
         std::iter::successors(self.nodes[parent].first, |child| self.nodes[*child].next)
     }
 
-    fn descendants(&self, parent: Id) -> impl Iterator<Item = Id> + '_ {
+    pub fn descendants(&self, parent: Id) -> impl Iterator<Item = Id> + '_ {
         std::iter::successors(self.nodes[parent].first, move |&child| {
             if let Some(first) = self.nodes[child].first {
                 return Some(first);
@@ -355,12 +359,12 @@ impl Tree {
         })
     }
 
-    fn root(&self, document: Id) -> Option<Id> {
+    pub fn root(&self, document: Id) -> Option<Id> {
         self.children(document)
             .find(|&id| self.nodes[id].code() == doc::ELEMENT)
     }
 
-    fn insert(&mut self, parent: Id, child: Id, before: Option<Id>) {
+    pub fn insert(&mut self, parent: Id, child: Id, before: Option<Id>) {
         if let Kind::Dtd(info) = &mut self.nodes[child].kind {
             info.attached = true;
         }
@@ -501,7 +505,7 @@ impl Tree {
         Ok(())
     }
 
-    fn mutate(&mut self, parent: Id, op: i32, child: Id, reference: Option<Id>) -> DomResult<()> {
+    pub fn mutate(&mut self, parent: Id, op: i32, child: Id, reference: Option<Id>) -> DomResult<()> {
         self.validate_child_edit(parent, op, child, reference)?;
         if op == doc::DOM_REMOVE {
             self.unlink(child);
@@ -581,7 +585,7 @@ impl Tree {
         Some(base)
     }
 
-    fn text(&self, id: Id) -> Option<Vec<u16>> {
+    pub fn text(&self, id: Id) -> Option<Vec<u16>> {
         let entry = &self.nodes[id];
         match entry.code() {
             doc::DOCUMENT => None,
@@ -601,7 +605,7 @@ impl Tree {
         }
     }
 
-    fn set_text(&mut self, id: Id, value: Option<Vec<u16>>, content: bool) {
+    pub fn set_text(&mut self, id: Id, value: Option<Vec<u16>>, content: bool) {
         match &mut self.nodes[id].kind {
             Kind::Characters(_, old) | Kind::Instruction(_, old) => {
                 *old = value.unwrap_or_default();
@@ -833,7 +837,7 @@ fn parse(bytes: &[u8], aware: bool) -> Option<Xml> {
     parse_bytes(bytes.to_vec(), i32::from(aware))
 }
 
-pub(super) fn parse_bytes(bytes: Vec<u8>, flags: i32) -> Option<Xml> {
+pub fn parse_bytes(bytes: Vec<u8>, flags: i32) -> Option<Xml> {
     let (decoded, initial) = super::xml_input::document_bytes(bytes)?;
     parse_xml_with_subset(&decoded, flags, Some(initial), None)
 }
@@ -1170,6 +1174,15 @@ fn parse_xml_with_subset(
 }
 
 impl Xml {
+    pub fn same_node(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.location, &other.location)
+    }
+
+    pub fn into_document(self) -> unjw_host_wasmtime::DocumentHandle {
+        unjw_host_wasmtime::document(Node::Xml(self))
+    }
+
+
     pub(super) fn set_document_uri(&self, uri: Option<String>) {
         self.with_tree(|_, tree| tree.metadata.uri = uri);
     }
@@ -1189,15 +1202,15 @@ impl Xml {
         self.with_tree(|at, tree| tree.handle(&at.tree, id))
     }
 
-    fn location(&self) -> Location {
+    pub fn location(&self) -> Location {
         self.location.lock_unpoisoned().clone()
     }
 
-    fn at_location(&self, at: &Location, tree: &Tree) -> bool {
+    pub fn at_location(&self, at: &Location, tree: &Tree) -> bool {
         tree.nodes[at.id].handle.as_ptr() == Arc::as_ptr(&self.location)
     }
 
-    fn with_tree<R>(&self, access: impl FnOnce(&Location, &mut Tree) -> R) -> R {
+    pub fn with_tree<R>(&self, access: impl FnOnce(&Location, &mut Tree) -> R) -> R {
         loop {
             let at = self.location();
             let mut tree = at.tree.lock_unpoisoned();
@@ -1207,7 +1220,7 @@ impl Xml {
         }
     }
 
-    fn tag_and_id(&self) -> (i32, Id) {
+    pub fn tag_and_id(&self) -> (i32, Id) {
         self.with_tree(|at, tree| (tree.nodes[at.id].code(), at.id))
     }
 
@@ -1742,7 +1755,7 @@ impl List {
     }
 }
 
-fn xml<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a Xml> {
+pub fn xml<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a Xml> {
     match unjw_host_wasmtime::document_ref::<Node, _>(caller, handle)?
         .context("invalid document reference")?
     {
@@ -1781,13 +1794,6 @@ pub fn link<T: 'static>(linker: &mut Linker<T>, services: crate::DomServices<T>)
     iterator::link(linker)?;
     range::link(linker)?;
     adopt::link(linker)?;
-    signature::link(
-        linker,
-        services.validate_dn,
-        services.sign,
-        services.verify,
-        services.keys,
-    )?;
     transform::link(linker, services)?;
     linker.func_wrap(
         abi::MODULE,

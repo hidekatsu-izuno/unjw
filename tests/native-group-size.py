@@ -40,6 +40,7 @@ controls = {
     "tcp": (*http, *crypto),
     "listener": (*http, *crypto),
     "classfile": ("class-file-parse-options", "class-file-frame-locals", "compose-descriptor"),
+    "xml": ("dom-adopt", "xml-dsig-run"),
     "digest": crypto,
     "tools": ("java-compiler-option", "run-java-compiler", "javadoc-task",
               "java-compiler-file-at", "new-java-compiler-module-table"),
@@ -76,7 +77,7 @@ if case == "groups":
 elif case in controls:
     indices = {name: slot for slot, (_, *names) in enumerate(groups, offset) for name in names}
     slots = {indices[name] for name in controls[case]}
-    if case in ("hello", "tcp", "listener", "classfile", "digest", "tools"):
+    if case in ("hello", "tcp", "listener", "classfile", "xml", "digest", "tools"):
         if len(slots) != len(controls[case]):
             sys.exit(f"stale {case} control group")
         # Classic sockets import future completion callbacks. They must
@@ -84,10 +85,11 @@ elif case in controls:
         unwanted = {
             "hello": (*controls["classfile"], *controls["tools"], *http, *crypto,
                       "rest-configuration", "el-configuration", "servlet-cookie-name",
-                      "rest-uri-transform"),
+                      "rest-uri-transform", *controls["xml"]),
             "tcp": ("send-http-with-client", "start-web-socket-with-cookies", "rest-request"),
             "listener": (*http[1:], "rest-request", "tls-open", "tls-engine"),
             "classfile": ("class-file-frame-locals", "compose-descriptor", "run-java-compiler"),
+            "xml": ("xml-dsig-run", "digest-open", "tls-open"),
             "digest": ("tls-open", "socket-open"),
             "tools": ("run-javadoc",),
         }[case]
@@ -139,7 +141,7 @@ def link(selection):
 
 before, baseline = link(control)
 after, selected = link(source)
-if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "listener", "classfile", "digest", "tools") and selected):
+if case == "groups" or (case in ("hello", "file", "zip", "resources", "tcp", "listener", "classfile", "xml", "digest", "tools") and selected):
     # Each non-inlined registration wrapper has a unique name. Check both
     # reachability in the control and absence when its plan bit is cleared.
     def retained(sections):

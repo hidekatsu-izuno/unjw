@@ -801,7 +801,7 @@ unjw のコンパイラは JAR・WAR 内のクラスファイルを入力とす�
 
 **✅ 比較済み** マニフェストの `Class-Path` で参照したディレクトリを、ルートと空ディレクトリも含めてリソースとして登録する。[ディレクトリの比較](../tests/fixtures/ManifestDirectoryResourcesProbe.java) は `bash tests/compare-runtime.sh --manifest-directory` で Java 8・11・17・21・25 と照合した。依存 JAR とディレクトリを混在させ、重複・循環参照も加えた。コンパイル後に元の依存先を移動しても、末尾のスラッシュの有無、一覧、同名ファイルの列挙順、依存クラスの実行結果が一致した。
 
-**✅ 比較済み** ディレクトリのストリームを開くたびに `Locale.getDefault()` を読み、対象リリースの [Rust の照合処理](../src/java/collation.rs) で一覧を並べる。Java 8・11・17・21・25 で米国英語からスウェーデン語に切り替え、同一 URL の再オープン、`ClassLoader` と `Class` 経由の読み取り、開いたままのストリームを確認した。改行を含むファイル名も一つの名前として扱う。一覧の文字コードは UTF-8 としている。
+**✅ 比較済み** ディレクトリのストリームを開くたびに `Locale.getDefault()` を読み、対象リリースの [Rust の照合処理](../crates/unjw-text/src/collation.rs) で一覧を並べる。Java 8・11・17・21・25 で米国英語からスウェーデン語に切り替え、同一 URL の再オープン、`ClassLoader` と `Class` 経由の読み取り、開いたままのストリームを確認した。改行を含むファイル名も一つの名前として扱う。一覧の文字コードは UTF-8 としている。
 
 **✅ 実装・計測済み** 同一の子要素一覧は Wasm 内の格納領域を共有し、各 URL と開いたストリームは独立させた。120 個の連番ファイルを含むディレクトリを使った Java 25 の比較では、Wasm は 2,192,588 B から 2,188,964 B に縮小した。末尾のスラッシュの有無にかかわらず出力は OpenJDK と一致した。
 
@@ -1327,7 +1327,7 @@ Jakarta Security（`jakarta.security.enterprise`）、Activation、Mail、Persis
 
 **SSE 受信時のメモリ使用量**　同じ読み取り内に収まる行は受信バッファーから直接解析し、分割された行だけを一時保存する。行の完了後に保持する行バッファーは最大 8 KiB。イベント本文とメタデータは空行まで保持する。イベントが完成しない読み取りでは接続ごとの空配列を再利用し、次の読み取り待ちに入る前に前回の配列とコールバック引数への参照を解除する。[受信試験](../tests/compare-rest-sse.sh)と[再接続試験](../tests/compare-rest-sse-reconnect.sh)で分割受信、上限超過、停止、Last-Event-ID の引き継ぎを確認した。
 
-**REST の引数変換とメディア選択**　[単独サーバーと WAR の比較試験](../tests/compare-rest-server-providers.sh) は同じ[リソース](../tests/fixtures/RestParameterResource.java)を使う。単独サーバーは Application の明示登録、WAR は `@Provider` から ParamConverterProvider を選ぶ。リソースメソッドの引数とコレクションの各要素に独自変換器を優先し、未選択時に組み込み変換を使う。既定値は起動時に変換し、`@ParamConverter.Lazy` の場合だけ必要時に変換する。[単独サーバーと WAR の注入試験](../tests/fixtures/RestInjectionResource.java) でリソースと Bean のコンストラクター、継承フィールド、セッター、入れ子の `@BeanParam` にも変換器を適用することを確認した。[単独サーバーの注入処理](../src/wasm/bytecode/rest/server/injection.rs) は同じ構築手順を共有し、登録時に決めた番号で呼び分ける。クラス登録では要求ごとにリソースを生成する。既存のシングルトンには要求値を書き込まず、メソッド引数の Bean を要求ごとに生成する。HTTP・HTTPS と反射経路で確認した。同じサーブレット内では宣言クラス、メンバー名、記述子、引数位置ごとに変換器と事前変換した既定値を共有する。同じ HTTP メソッド・パスを持つ候補は [共通の選択処理](../src/wasm/archive_runtime/rest_media.rs) で Content-Type と Accept により絞り込む。単独サーバーと WAR の両方で、Cookie の変換失敗時の 400、パス・クエリの変換失敗時の 404、独自応答の 409、未指定の int 引数の 0、既定値の変換回数を確認した。URL エンコード形式のフォームは Servlet の解析処理を共有し、本文を一度だけ解析する。クエリと同名の引数、複数値、ISO-8859-1 指定、不正なエスケープ、独自変換器の失敗と独自応答を両方のサーバーで確認した。[WAR の回帰試験](../tests/compare-rest.sh) は通常版・コンポーネント版・旧 API 版で各 205 件が通った。
+**REST の引数変換とメディア選択**　[単独サーバーと WAR の比較試験](../tests/compare-rest-server-providers.sh) は同じ[リソース](../tests/fixtures/RestParameterResource.java)を使う。単独サーバーは Application の明示登録、WAR は `@Provider` から ParamConverterProvider を選ぶ。リソースメソッドの引数とコレクションの各要素に独自変換器を優先し、未選択時に組み込み変換を使う。既定値は起動時に変換し、`@ParamConverter.Lazy` の場合だけ必要時に変換する。[単独サーバーと WAR の注入試験](../tests/fixtures/RestInjectionResource.java) でリソースと Bean のコンストラクター、継承フィールド、セッター、入れ子の `@BeanParam` にも変換器を適用することを確認した。[単独サーバーの注入処理](../src/wasm/bytecode/rest/server/injection.rs) は同じ構築手順を共有し、登録時に決めた番号で呼び分ける。クラス登録では要求ごとにリソースを生成する。既存のシングルトンには要求値を書き込まず、メソッド引数の Bean を要求ごとに生成する。HTTP・HTTPS と反射経路で確認した。同じサーブレット内では宣言クラス、メンバー名、記述子、引数位置ごとに変換器と事前変換した既定値を共有する。同じ HTTP メソッド・パスを持つ候補は [共通の選択処理](../crates/unjw-host-abi/src/rest_media.rs) で Content-Type と Accept により絞り込む。単独サーバーと WAR の両方で、Cookie の変換失敗時の 400、パス・クエリの変換失敗時の 404、独自応答の 409、未指定の int 引数の 0、既定値の変換回数を確認した。URL エンコード形式のフォームは Servlet の解析処理を共有し、本文を一度だけ解析する。クエリと同名の引数、複数値、ISO-8859-1 指定、不正なエスケープ、独自変換器の失敗と独自応答を両方のサーバーで確認した。[WAR の回帰試験](../tests/compare-rest.sh) は通常版・コンポーネント版・旧 API 版で各 205 件が通った。
 
 **単独サーバーの SSE 送信**　[送信処理](../src/wasm/bytecode/rest/server/events.rs) は `@Context` の Sse と SseEventSink を注入し、別の要求からの送信と SseBroadcaster による一斉配信を扱う。独自型には EntityPart と共通の `@Provider` 選択処理を使う。送信開始前の例外は HTTP エラーに変換し、開始後は配信を閉じる。[接続ごとの送信待ち](../src/runtime_cli/servlet_host/standalone/events.rs) はキュー 64 件、送信中を含めて符号化後 2 MiB まで。上限を超えるか、未完了の送信が 10 秒間進まなければ、その接続だけを切断して未完了の CompletionStage を例外で完了する。送信待ちがなければこの制限で切断しない。[実通信試験](../tests/compare-rest-sse-server.sh) の `--broadcast` で複数接続、`--tls` で JSSE 経由の配信を検査する。HTTP・HTTPS ともに 256 KiB のイベントの全バイト、10 秒間送信が進まない接続だけの切断、待機していた別の接続での送信継続を確認した。
 
@@ -1369,7 +1369,7 @@ REST の互換性は [Jakarta REST 4.0 仕様](https://jakarta.ee/specifications
 
 **✅ REST の本文と JSON-P を比較済み。** `tools/low-load bash tests/compare-rest.sh` で既存の経路を含む 22 ケースを Jakarta 版と旧 javax 版の Wasm、Jakarta 版 WASI HTTP コンポーネントで実行し、OpenJDK 25 上の Jersey と照合した。UTF-8 と ISO-8859-1、空の本文、32 KiB のバイナリ、`@Consumes` の複数指定・ワイルドカード・415 応答、`JsonObject`・`JsonArray`・`JsonStructure`・`JsonValue` の入出力を確認。本文引数の重複と未対応のプロバイダーは変換時に検出する。文字列とバイト配列はリクエスト本文全体をメモリに読み込む。
 
-**✅ REST の応答メディア型の選択を比較済み。** [Rust の選択処理](../src/wasm/archive_runtime/rest_media.rs) は、複数の `Accept` ヘッダー、`@Produces` の候補、`q` と `qs`、ワイルドカードを評価する。選択できない場合はリソースを呼び出す前に 406 を返す。`tools/low-load bash tests/compare-rest.sh` で既存の経路を含む 44 ケースを 3 形式で照合した。`q=0` で拒否された表現は選択しない。メディア型のパラメーターを使う候補の絞り込みは未実装。
+**✅ REST の応答メディア型の選択を比較済み。** [Rust の選択処理](../crates/unjw-host-abi/src/rest_media.rs) は、複数の `Accept` ヘッダー、`@Produces` の候補、`q` と `qs`、ワイルドカードを評価する。選択できない場合はリソースを呼び出す前に 406 を返す。`tools/low-load bash tests/compare-rest.sh` で既存の経路を含む 44 ケースを 3 形式で照合した。`q=0` で拒否された表現は選択しない。メディア型のパラメーターを使う候補の絞り込みは未実装。
 
 **✅ REST の同一パス・HTTP 動詞でのメソッド選択を比較済み。** `@Consumes` と `@Produces` が異なるメソッドをまとめてコンパイルする。リクエストの入力形式に合う候補がなければ 415、候補があっても応答形式が合わなければ 406 を返す。本文は選択したメソッドでのみ読み込む。[比較テスト](../tests/compare-rest.sh) で既存の経路を含む 56 ケースを OpenJDK 25 上の Jersey 4.0.0 と 3 形式で照合した。入力・出力の形式が同じで指定順や大文字・小文字だけが異なる重複登録を変換時に検出する。
 
@@ -2486,7 +2486,7 @@ JAXP の恒等変換は `DOMSource` とストリーム付きの `StreamSource` �
 
 共通鍵暗号、署名、TLS などに OpenSSL 依存が残っている。JAR 経路の `MessageDigest` と HMAC は各 OS のプロバイダーに状態を保持し、バイト配列の範囲や NIO バッファーから順次読み込めるようにした。[暗号ランタイム](../src/runtime_cli/archive/crypto.rs) · [Java XML 暗号 API](https://docs.oracle.com/en/java/javase/25/docs/api/java.xml.crypto/module-summary.html)
 
-`XMLSignatureFactory` は fastxml ベースの DOM に XML 署名を追加し、既存の署名を検証する。埋め込み署名の変換、同一文書内の参照、包括的・排他的正規化を扱い、参照のダイジェストと署名値は OpenSSL で処理する。`KeyInfo` は RSA・EC・DSA の公開鍵のほか、`X509Data` の証明書チェーン、CRL、サブジェクト名、SKI、発行者名とシリアル番号を元の順序で読み書きする。検証鍵は Java が渡した鍵または `KeySelector` で選ぶ。外部 URI、`KeyInfo` の拡張要素、追加の変換は実装途上。[DOM 署名ランタイム](../crates/unjw-xml/src/dom/signature.rs) · [XML Signature Syntax and Processing](https://www.w3.org/TR/xmldsig-core/)
+`XMLSignatureFactory` は fastxml ベースの DOM に XML 署名を追加し、既存の署名を検証する。埋め込み署名の変換、同一文書内の参照、包括的・排他的正規化を扱い、参照のダイジェストと署名値は OpenSSL で処理する。`KeyInfo` は RSA・EC・DSA の公開鍵のほか、`X509Data` の証明書チェーン、CRL、サブジェクト名、SKI、発行者名とシリアル番号を元の順序で読み書きする。検証鍵は Java が渡した鍵または `KeySelector` で選ぶ。外部 URI、`KeyInfo` の拡張要素、追加の変換は実装途上。[DOM 署名ランタイム](../crates/unjw-xml-crypto/src/signature.rs) · [XML Signature Syntax and Processing](https://www.w3.org/TR/xmldsig-core/)
 
 証明書のシリアル番号は Java 側に渡す時点で Rust の `BigInt` に変換する。`BigInteger` は文字列・符号付きバイト列との変換、整数演算、剰余演算、ビット演算、整数平方根を扱う。`X500Principal` は文字列の識別名と DER を読み込み、CRL は DER と PEM から読み込み、発行者と失効の有無を照会できる。[BigInteger ランタイム](../src/runtime_cli/archive/big_integer.rs) · [CRL ランタイム](../src/runtime_cli/archive/crypto/trust.rs)
 
@@ -7409,7 +7409,7 @@ Java のオブジェクト直列化は修正 UTF-8 を使う。U+0000 は2バイ
 
 ### 1. Character の範囲検索を置き換える
 
-**✅ 実装・比較済み** [ビルド時の生成処理](../build/character_data.rs) は Java 8・11・17・21・25 の範囲表から属性ビットと数値の組を545種類にまとめ、16コードポイント単位のブロックと1,024コードポイント単位のページを作る。同じ内容のブロックやページはリリース間でも共有する。[実行時の検索](../src/java/identifier.rs) はリリースごとの索引からページ、ブロック、属性の順に配列を引く。追加のライブラリや実行時の索引構築は不要。
+**✅ 実装・比較済み** [ビルド時の生成処理](../build/character_data.rs) は Java 8・11・17・21・25 の範囲表から属性ビットと数値の組を545種類にまとめ、16コードポイント単位のブロックと1,024コードポイント単位のページを作る。同じ内容のブロックやページはリリース間でも共有する。[実行時の検索](../crates/unjw-text/src/identifier.rs) はリリースごとの索引からページ、ブロック、属性の順に配列を引く。追加のライブラリや実行時の索引構築は不要。
 
 5リリース合計で範囲表332,748 Bを索引と属性辞書72,808 Bに置き換えた。全コードポイントで元の属性ビットと数値に一致した。OpenJDK 21・25 では識別子判定、文字種、方向性、数値、36進の数字など19属性を全コードポイントで直接比較し、一致を確認した。[比較用アプリ](../tests/fixtures/CharacterPropertiesProbe.java) の Wasm も両リリースで変更前とバイト単位で一致した。
 
@@ -7437,17 +7437,17 @@ Java のオブジェクト直列化は修正 UTF-8 を使う。U+0000 は2バイ
 
 **反復回数が多いループに限定して実装。** [ループの判定](../src/wasm/bytecode/lower/character_loop.rs) は定数で初期化した int を定数の上限未満まで1ずつ進め、推定反復回数が65,536以上で途中に分岐やカウンターの上書きがない場合を選ぶ。Java の検証・リンク後に組み込みの `Character` へ直接解決できた呼び出しだけを変換する。回数は費用の見積もりにだけ使い、引数の評価、クラス初期化、例外、ループの制御は維持する。短いループ、動的な上限、ループ外は従来の Rust 経路。ASCII 判定付きの `isDigit` と基数付きの `digit` は対象外。
 
-[専用ランタイム Wasm](../src/java/identifier/loop_table.rs) は対象 Java 版の索引と既存の共有データを使い、文字種、方向性、数値、文字属性の計15種類を処理する。該当する import があるときだけロードし、同じリンカーと Java 版で共有する。追加の Wasm は64,311 B、リニアメモリは1ページ（64 KiB）。アプリの Wasm に索引は入らない。Java 8・11・17・21・25 の各版で全コードポイントと範囲外の値を元の範囲表と照合し、15属性が一致した。`bash tests/compare-runtime.sh --character-loop` は[長いループ](../tests/fixtures/CharacterLoopProbe.java)と[適用外の例](../tests/fixtures/CharacterShortLoopProbe.java)を含む計15件で OpenJDK と出力が一致し、import の有無も確認した。
+[専用ランタイム Wasm](../crates/unjw-text/src/identifier/loop_table.rs) は対象 Java 版の索引と既存の共有データを使い、文字種、方向性、数値、文字属性の計15種類を処理する。該当する import があるときだけロードし、同じリンカーと Java 版で共有する。追加の Wasm は64,311 B、リニアメモリは1ページ（64 KiB）。アプリの Wasm に索引は入らない。Java 8・11・17・21・25 の各版で全コードポイントと範囲外の値を元の範囲表と照合し、15属性が一致した。`bash tests/compare-runtime.sh --character-loop` は[長いループ](../tests/fixtures/CharacterLoopProbe.java)と[適用外の例](../tests/fixtures/CharacterShortLoopProbe.java)を含む計15件で OpenJDK と出力が一致し、import の有無も確認した。
 
 `tests/measure-lowering.sh` の `character-loop` は U+4E00 から128文字を繰り返す。Java 25 向けのアプリを同じ開発版ランタイムで実行し、実行順を交替した3組の中央値で `getType` 65,536回が23.31 msから0.33 msになった。別途、0～65,535の走査を1回行う CLI の起動から終了までを比較した。AOT キャッシュ使用時は14回の中央値が138.7 msから128.2 ms、`--no-aot-cache` は6回の中央値が808.3 msから830.1 ms。AOT を再利用する配備を前提に採用する。キャッシュなしの単発起動、Rust の release ビルドでは同じ改善を保証しない。比較用コンパイラには他の SDK の差分もあるため、専用処理だけの起動費用は切り分けていない。
 
 ### 3. BreakIterator と Collator の内部処理に適用する
 
-**✅ 実装・比較済み** [照合表の読み込みと検索](../src/java/collation/data.rs) は ZIP の展開結果をバッファー経由で順に読み、全体の一時コピーを省く。Latin-1 は引き続き直接参照する。それ以外は64コードポイントごとに登録位置をビットで記録し、対象より前のビット数から照合値の格納位置を求める。Java 8・11・17・21・25 の全表で登録数と各照合値が変更前と一致した。
+**✅ 実装・比較済み** [照合表の読み込みと検索](../crates/unjw-text/src/collation/data.rs) は ZIP の展開結果をバッファー経由で順に読み、全体の一時コピーを省く。Latin-1 は引き続き直接参照する。それ以外は64コードポイントごとに登録位置をビットで記録し、対象より前のビット数から照合値の格納位置を求める。Java 8・11・17・21・25 の全表で登録数と各照合値が変更前と一致した。
 
 Java 25 の Latin-1 以外の照合値341,930件について、旧ハッシュ表の格納容量にキーと値の合計サイズを掛けた値は4,300,800 B、新しい索引・ビットマップ・照合値の配列容量の合計は2,663,188 Bだった。64ビット環境での比較で、ハッシュ表の制御情報やアロケーターの管理領域は含まない。
 
-**✅ 実装・比較済み** [Collator.compare](../src/java/collation.rs) は正規化後の照合要素を順に生成し、一次ウェイトで順序が確定した時点で打ち切る。照合キーの生成にも同じ処理を使い、照合要素全体を保持する中間配列を省いた。[ランタイム](../src/runtime_cli/archive/collator.rs) は `CollationKey.toByteArray()` の結果をビッグエンディアンで一括転送し、ディレクトリ一覧のソートではファイル名の UTF-16 変換バッファーを再利用する。[11ロケールの照合](../tests/fixtures/CollatorProbe.java) と[ディレクトリ一覧](../tests/fixtures/ManifestDirectoryResourcesProbe.java) の出力が OpenJDK 21・25 と一致した。
+**✅ 実装・比較済み** [Collator.compare](../crates/unjw-text/src/collation.rs) は正規化後の照合要素を順に生成し、一次ウェイトで順序が確定した時点で打ち切る。照合キーの生成にも同じ処理を使い、照合要素全体を保持する中間配列を省いた。[ランタイム](../src/runtime_cli/archive/collator.rs) は `CollationKey.toByteArray()` の結果をビッグエンディアンで一括転送し、ディレクトリ一覧のソートではファイル名の UTF-16 変換バッファーを再利用する。[11ロケールの照合](../tests/fixtures/CollatorProbe.java) と[ディレクトリ一覧](../tests/fixtures/ManifestDirectoryResourcesProbe.java) の出力が OpenJDK 21・25 と一致した。
 
 | Rust 側で測定した処理 | 現行 | 試作 |
 | --- | ---: | ---: |
@@ -8797,7 +8797,7 @@ OpenJDK 25.0.2、ループバック HTTP で各方式を5回ずつ別プロセ�
 | `ED A0 80`、UTF-8 | 1 | 3 | 1 |
 | `D8 00 00 41`、UTF-16BE | 1 | 2 | 1 |
 
-UTF-8 の例では Java は3バイトまとめて U+FFFD に置換する。UTF-16BE の例では上位サロゲートと後続の非下位サロゲートを合わせて4バイト消費する。`TextDecode` と `ByteArrayOutputStream.toString` の該当経路を [decode_replacing](../src/runtime_cli/archive/decoder.rs) と [Java 用の不正入力処理](../src/java/encoding/charset.rs) に揃えた。正常な区間を一括変換し、検査に失敗したら未確定の入力から同じ規則で再開する。[String の置換規則](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html)
+UTF-8 の例では Java は3バイトまとめて U+FFFD に置換する。UTF-16BE の例では上位サロゲートと後続の非下位サロゲートを合わせて4バイト消費する。`TextDecode` と `ByteArrayOutputStream.toString` の該当経路を [decode_replacing](../src/runtime_cli/archive/decoder.rs) と [Java 用の不正入力処理](../crates/unjw-text/src/encoding/charset.rs) に揃えた。正常な区間を一括変換し、検査に失敗したら未確定の入力から同じ規則で再開する。[String の置換規則](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html)
 
 **✅ String と Charset の変換を Java 8・11・17・21・25 で比較済み** `bash tests/compare-runtime.sh --charset-conversion` の出力は各 OpenJDK と一致した。上表の2例は `new String` と `ByteArrayOutputStream.toString` のどちらも U+FFFD 1個になった。[比較アプリ](../tests/fixtures/CharsetConversionProbe.java) では、標準6種類と Windows-1252 について、全バイト値、全 UTF-16 コード単位、単独サロゲート、BOM、不正な末尾、各512件の疑似乱数列を比較する。UTF-16 の文字として現れる U+FFFE は OpenJDK 8・11 では不正入力となり、17・21・25 ではそのまま残る。先頭の BOM によるバイト順の選択とは区別し、コンパイル対象に応じて復号用の Wasm インポートを選択する。
 
@@ -8822,7 +8822,7 @@ UTF-8 の例では Java は3バイトまとめて U+FFFD に置換する。UTF-1
 
 **効果の内訳。** 日本語4,096文字の `getBytes(UTF_8)` は現行の419 µsから配列の一括転送だけで9.08 µs、変換処理の変更で6.73 µsになった。`getBytes(UTF_16)` は同じ順で421 µs、12.77 µs、2.05 µs。まず転送を改善し、次に中間文字列を省く。一方、絵文字と漢字と ASCII が混ざる UTF-8 の復号は一括転送だけの6.91 µsから試作で7.97 µsに悪化した。混在入力では正常な UTF-8 を検証して直接 UTF-16 に展開する経路も残し、入力の偏りで方式を切り替える。
 
-**✅ UTF-8 復号の自動選択** [復号器](../src/java/encoding/charset.rs) は UTF-8 検証後、先頭の3バイト文字が32文字以上続く場合にその区間を1文字1単位で UTF-16 に展開する。残りは `encoding_rs` に渡す。最初の2文字のいずれかが3バイトでない場合は連続長を調べない。純粋な3バイト列の出力用バッファは入力バイト数の3分の1の要素数で済む。不正入力のエラー長と分割入力の未確定部分は従来どおり処理する。OpenJDK 8・11・17・21・25 で3バイトに符号化される全61,440文字の往復、閾値の前後、異なる文字幅の末尾、不正入力後の再開を比較した。
+**✅ UTF-8 復号の自動選択** [復号器](../crates/unjw-text/src/encoding/charset.rs) は UTF-8 検証後、先頭の3バイト文字が32文字以上続く場合にその区間を1文字1単位で UTF-16 に展開する。残りは `encoding_rs` に渡す。最初の2文字のいずれかが3バイトでない場合は連続長を調べない。純粋な3バイト列の出力用バッファは入力バイト数の3分の1の要素数で済む。不正入力のエラー長と分割入力の未確定部分は従来どおり処理する。OpenJDK 8・11・17・21・25 で3バイトに符号化される全61,440文字の往復、閾値の前後、異なる文字幅の末尾、不正入力後の再開を比較した。
 
 x86-64 Linux で現行の `encoding_rs` と変換関数を `rustc -O` でコンパイルし、入力の検証と出力確保を含む Rust の処理時間を交互に11回ずつ測り、3組の中央値を比較した。日本語4,096文字は 6.96 µs から 6.56 µs、日本語4,095文字の後に絵文字と ASCII が続く場合は 6.88 µs から 6.52 µs、`日🙂a` の1,536回繰り返しは 10.20 µs から 10.12 µs だった。短い入力や混在入力全般の高速化は見込まない。[アプリでの再測定](../tests/measure-utf16-transfer.sh) は文字列生成と結果の一部の読み出しを含む。
 
@@ -9697,6 +9697,8 @@ Linux x86-64 の release ビルドで、各入力を同じ AOT、クラスのリ
 
 - [unjw-crypto](../crates/unjw-crypto) にダイジェスト、HMAC、乱数源、DER の処理を移した。XML 固有のアルゴリズム名は呼び出し元で解決する。[unjw-tls](../crates/unjw-tls) が通信と暗号の両方を使い、証明書の検証やセッションの管理を行う。
 - MessageDigest と乱数を個別に登録する。ダイジェストだけの入力で TLS とソケットが選ばれないことを検査する。
+- [unjw-xml](../crates/unjw-xml) は DOM、SAX、StAX、変換、検証を扱い、[unjw-xml-crypto](../crates/unjw-xml-crypto) が同じ DOM に対する XML 署名と検証を扱う。署名専用の 24 個の import を独立に登録する。文字コード、文字属性、照合表を [unjw-text](../crates/unjw-text) で共有し、通常の XML から署名付き JAR を扱う unjw-core への依存を外した。
+- HTTP の WebSocket ハンドシェイクは `websocket`、Servlet の認証と TLS は `realm` と `tls` で有効にする。これらの feature は各 crate では既定で無効で、CLI とホストが明示的に有効にする。
 
 ### 57-13 Servlet と Jakarta の任意仕様
 
@@ -10024,7 +10026,7 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 <a id="jdk-resource-layout"></a>
 ## 61. JDK 由来の固定データの生成を Rust と Wasm で共通化する
 
-**実装状況**　照合表を [JCOL 第2版](../tools/collator-bundle.py) に移行した。版別のロケール情報と規則のハッシュは最初に読み、照合表本体は共有 ID ごとに [初回のみ復号](../src/java/collation/data.rs)する。クラス定数は [Cargo ビルド時に索引を生成](../build/constants.rs)し、Java アプリの変換時にクラス単位で読み出す。表示名はロケール別の圧縮ブロックを版間で共有する。数値書式は版とロケールから共有行を引き、記号と書式パターンを初回の利用時に読み出す。
+**実装状況**　照合表を [JCOL 第2版](../tools/collator-bundle.py) に移行した。版別のロケール情報と規則のハッシュは最初に読み、照合表本体は共有 ID ごとに [初回のみ復号](../crates/unjw-text/src/collation/data.rs)する。クラス定数は [Cargo ビルド時に索引を生成](../build/constants.rs)し、Java アプリの変換時にクラス単位で読み出す。表示名はロケール別の圧縮ブロックを版間で共有する。数値書式は版とロケールから共有行を引き、記号と書式パターンを初回の利用時に読み出す。
 
 **設計案**　データ更新時または Cargo ビルド時に、Java 版の選択、重複排除、索引生成、復元検査を共通の手順で行う。検索頻度と容量に応じて、Rust ランタイム、専用ランタイム Wasm、アプリの Wasm のどこから参照するかを決める。アプリごとに JDK の表全体を複製しない。
 
@@ -10042,7 +10044,7 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 | [クラス定数](../src/wasm/bytecode/declarations/literal.rs) | 文字属性と[版一覧・辞書生成](../build/index.rs)を共有。定数は版マスク付きの固定長レコードで格納 | ソートしたクラス名を二分探索し、対象版のフィールドだけを初回に復元 |
 | [数値書式](../src/runtime_cli/archive/message_format/number.rs) | [JDEC 第1版](../tools/decimal_formats.py) を初回に展開し、共有行ごとに遅延構築 | ロケールごとに 5 個の行 ID を持ち、書式と記号を共有 |
 | [表示名](../src/runtime_cli/archive/locale/display.rs) | [ロケール別の索引](../src/runtime_cli/archive/locale/packed.rs)から版別の親と格納位置を引く | 必要なロケールだけを展開し、別の版でも再利用 |
-| [照合順序](../src/java/collation/data.rs) | 版・ロケールの対応表と、共有する照合表の本体を別々に圧縮 | 版内の表番号を保ち、使用した表だけを版間で再利用 |
+| [照合順序](../crates/unjw-text/src/collation/data.rs) | 版・ロケールの対応表と、共有する照合表の本体を別々に圧縮 | 版内の表番号を保ち、使用した表だけを版間で再利用 |
 
 ### 索引と版の表し方
 
@@ -10063,7 +10065,7 @@ Wasm 生成側では、検証・到達可能性解析・命令出力の時間を
 | 配置先 | 対象と方針 |
 | --- | --- |
 | Rust ランタイム | 表示名、日時・数値書式、タイムゾーン、照合表などを版間で共有する。必要な部分を遅延展開し、同じブロックを再利用する。 |
-| 専用ランタイム Wasm | [文字属性のループ処理](../src/java/identifier/loop_table.rs)のように、繰り返しのホスト呼び出しが高くつく処理で、対象版の索引から直接参照する。 |
+| 専用ランタイム Wasm | [文字属性のループ処理](../crates/unjw-text/src/identifier/loop_table.rs)のように、繰り返しのホスト呼び出しが高くつく処理で、対象版の索引から直接参照する。 |
 | アプリの Wasm | 変換時に値が確定し、クラス初期化などの動作を保てる定数は命令に埋め込む。アプリ固有の JAR・WAR の資源は第54〜56節の格納処理を使う。 |
 
 ### 形式変更前の同梱データでの比較

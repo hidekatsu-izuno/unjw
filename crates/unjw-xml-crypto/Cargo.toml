@@ -1,0 +1,17 @@
+[package]
+name = "unjw-xml-crypto"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+
+[dependencies]
+unjw-xml = { path = "../unjw-xml" }
+unjw-crypto = { path = "../unjw-crypto" }
+unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
+wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
+zeroize = "1"
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dev-dependencies]
+openssl = "0.10"

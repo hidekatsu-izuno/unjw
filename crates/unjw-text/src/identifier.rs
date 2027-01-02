@@ -107,23 +107,23 @@ mod tests {
         for (release, bytes) in [
             (
                 8,
-                include_bytes!("../runtime_data/identifier-8.bin").as_slice(),
+                include_bytes!("../../../src/runtime_data/identifier-8.bin").as_slice(),
             ),
             (
                 11,
-                include_bytes!("../runtime_data/identifier-11.bin").as_slice(),
+                include_bytes!("../../../src/runtime_data/identifier-11.bin").as_slice(),
             ),
             (
                 17,
-                include_bytes!("../runtime_data/identifier-17.bin").as_slice(),
+                include_bytes!("../../../src/runtime_data/identifier-17.bin").as_slice(),
             ),
             (
                 21,
-                include_bytes!("../runtime_data/identifier-21.bin").as_slice(),
+                include_bytes!("../../../src/runtime_data/identifier-21.bin").as_slice(),
             ),
             (
                 25,
-                include_bytes!("../runtime_data/identifier-25.bin").as_slice(),
+                include_bytes!("../../../src/runtime_data/identifier-25.bin").as_slice(),
             ),
         ] {
             let mut ranges = bytes.chunks_exact(12).peekable();

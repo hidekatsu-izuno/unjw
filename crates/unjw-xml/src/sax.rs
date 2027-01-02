@@ -13,7 +13,7 @@ mod validation;
 use std::{cell::RefCell, io};
 
 use fastxml::Parser;
-use unjw::wasm::archive_runtime::{Import, MODULE, sax as abi};
+use unjw_host_abi::{Import, MODULE, sax as abi};
 use wasmtime::{
     ArrayRef, ArrayRefPre, Caller, EqRef, Func, Linker, OwnedRooted, Result, RootScope, Rooted,
     StructRef, TypedFunc, Val, error::Context,

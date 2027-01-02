@@ -39,6 +39,18 @@ for feature in servlet rest json tools classfile tls time regex; do
         fi
     done
 done
+for spec in unjw-http/websocket unjw-servlet/realm unjw-servlet/tls; do
+    tree=$(dependencies "${spec%/*}" --features "${spec#*/}")
+    grep -Fxq unjw-crypto <<<"$tree" || { echo "missing crypto dependency for $spec" >&2; exit 1; }
+done
+for package in unjw-xml unjw-text unjw-rest unjw-json unjw-http unjw-servlet unjw-net; do
+    tree=$(dependencies "$package")
+    exclude "$package" "$tree" unjw-core unjw-crypto unjw-xml-crypto unjw-tls openssl openssl-sys
+done
+signed=$(dependencies unjw-xml-crypto)
+for dep in unjw-crypto unjw-xml; do
+    grep -Fxq "$dep" <<<"$signed" || { echo "missing XML signature dependency $dep" >&2; exit 1; }
+done
 native=$(dependencies unjw --features native-runtime)
 exclude native "$native" wasmtime-internal-cranelift cranelift-codegen wasm-compose wit-component wat
 compiler=$(dependencies unjw --features compiler)

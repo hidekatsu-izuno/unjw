@@ -13,7 +13,7 @@ fn main() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let root = match env!("CARGO_PKG_NAME") {
         "unjw" => manifest,
-        "unjw-core" | "unjw-host-runtime" => manifest.parent().unwrap().parent().unwrap(),
+        "unjw-text" | "unjw-core" | "unjw-host-runtime" => manifest.parent().unwrap().parent().unwrap(),
         _ => unreachable!(),
     };
     std::env::set_current_dir(root).expect("opening the project root");

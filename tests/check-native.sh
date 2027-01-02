@@ -23,8 +23,8 @@ reject() {
 cd "$work"
 mode=${1:-all}
 case $mode in
-    all|jar|init|hello|input|reflect|war|tcp|listener|classfile|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled) ;;
-    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|tcp|listener|classfile|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled]" >&2; exit 2 ;;
+    all|jar|init|hello|input|reflect|war|tcp|listener|classfile|xml|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled) ;;
+    *) echo "usage: $0 [all|jar|init|hello|input|reflect|war|tcp|listener|classfile|xml|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|midi|sampled]" >&2; exit 2 ;;
 esac
 build_command() {
     local host=$1
@@ -37,7 +37,7 @@ build_command() {
 }
 
 case "$mode" in
-    tcp|listener|classfile|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|sampled|midi)
+    tcp|listener|classfile|xml|digest|time|locale|regex|tools|awt|file|zip|jdbc|icc|base64|sampled|midi)
         probe=Native${mode^}
         if [[ $mode == classfile ]]; then
             java_release=25

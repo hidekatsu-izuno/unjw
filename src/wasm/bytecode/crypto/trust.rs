@@ -1173,6 +1173,25 @@ pub(super) fn initialize_context<R: Read + Seek>(
         W::End,
         W::Else,
     ]);
+    // Sockets still use the JSSE callbacks for per-socket constraints.
+    // URL connections can use a native snapshot only for two built-in managers.
+    let builtin = instance(TrustManagerImpl, linker);
+    code.extend([
+        W::LocalGet(TRUST),
+        W::RefTestNonNull(HeapType::Concrete(builtin)),
+        W::LocalGet(KEYS),
+        W::RefIsNull,
+        W::I32And,
+        W::If(BlockType::Result(ValType::I32)),
+    ]);
+    native(class, code);
+    code.push(W::LocalGet(IDENTITIES));
+    field(builtin, 0, TRUST, code);
+    code.extend([
+        W::RefAsNonNull,
+        W::Call(linker.import(Import::TlsInitBuiltinPeerTrust)),
+        W::Else,
+    ]);
     native(class, code);
     code.extend([
         W::LocalGet(IDENTITIES),
@@ -1180,6 +1199,7 @@ pub(super) fn initialize_context<R: Read + Seek>(
         W::RefIsNull,
         W::I32Eqz,
         W::Call(linker.import(Import::TlsInitJavaPeerTrust)),
+        W::End,
         W::End,
     ]);
     fail_if(unsupported, linker, code);

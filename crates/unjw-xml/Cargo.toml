@@ -6,8 +6,8 @@ license = "GPL-2.0-only WITH Classpath-exception-2.0"
 publish = false
 
 [dependencies]
-unjw-crypto = { path = "../unjw-crypto" }
-unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-abi = { path = "../unjw-host-abi" }
+unjw-text = { path = "../unjw-text" }
 encoding_rs = "0.8"
 fastxml = { version = "0.13", default-features = false }
 indexmap = { version = "2", features = ["serde"] }
@@ -15,7 +15,3 @@ memchr = "2"
 unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
 url = "2.5"
 wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }
-zeroize = "1"
-
-[target.'cfg(not(any(windows, target_os = "macos")))'.dev-dependencies]
-openssl = "0.10"

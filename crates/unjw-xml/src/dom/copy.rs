@@ -161,7 +161,7 @@ impl Tree {
     }
 
     // Temporary subtrees have no published handles, so their slots can be reused.
-    pub(super) fn discard(&mut self, root: Id) {
+    pub fn discard(&mut self, root: Id) {
         self.unlink(root);
         let mut pending = vec![root];
         while let Some(node) = pending.pop() {

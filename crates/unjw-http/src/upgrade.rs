@@ -1,6 +1,7 @@
 //! HTTP/1.1 upgrade syntax shared by servlet handlers and WebSocket endpoints.
 //! Endpoint routing, Origin policy and ownership of OnUpgrade stay with callers.
 use hyper::header::{HeaderMap, HeaderName};
+#[cfg(feature = "websocket")]
 use unjw_crypto::base64;
 
 pub fn tokens(headers: &HeaderMap, name: HeaderName) -> impl Iterator<Item = &str> {
@@ -25,12 +26,14 @@ pub fn protocol(value: &str) -> bool {
     )
 }
 
+#[cfg(feature = "websocket")]
 pub fn accept(key: &str) -> std::io::Result<String> {
     const GUID: &[u8] = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     let digest = unjw_crypto::sha1(&[key.as_bytes(), GUID])?;
     Ok(base64::encode_block(&digest))
 }
 
+#[cfg(feature = "websocket")]
 pub fn websocket<B>(
     request: &hyper::Request<B>,
     choose: impl FnOnce(&[&str]) -> Option<String>,
@@ -80,7 +83,7 @@ pub fn websocket<B>(
     Some(response)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "websocket"))]
 mod tests {
     use super::*;
     use hyper::{Request, StatusCode, header::HeaderValue};

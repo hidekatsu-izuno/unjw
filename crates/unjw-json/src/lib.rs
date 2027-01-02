@@ -18,7 +18,7 @@ use std::{
 use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
 use sonic_rs::{JsonContainerTrait, JsonType, JsonValueTrait, RawNumber, Value};
-use unjw::wasm::archive_runtime::{self as abi, Import, document as doc};
+use unjw_host_abi::{self as abi, Import, document as doc};
 use wasmtime::{Caller, ExternRef, Linker, Result, bail, error::Context};
 
 use unjw_host_wasmtime::Handle;
@@ -299,7 +299,10 @@ fn stored<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a Json>
     unjw_host_wasmtime::document_ref::<Json, _>(caller, handle)?.context("expected a JSON value")
 }
 
+type FormatDouble = fn(i64, bool) -> String;
+
 fn scalar<T>(
+    format_double: FormatDouble,
     caller: &mut Caller<'_, T>,
     kind: i32,
     bits: i64,
@@ -314,10 +317,8 @@ fn scalar<T>(
             }
             let text = if number == 0.0 {
                 "0.0".to_owned()
-            } else if kind == doc::JSON_LEGACY_DOUBLE {
-                abi::legacy_floating_text(bits, true)
             } else {
-                abi::floating_text(bits, true)
+                format_double(bits, kind == doc::JSON_LEGACY_DOUBLE)
             };
             let text = if let Some((significand, exponent)) = text.split_once('E')
                 && !exponent.starts_with(['-', '+'])
@@ -349,18 +350,19 @@ fn scalar<T>(
 pub fn link<T: 'static>(
     linker: &mut Linker<T>,
     normalize: fn(&[u16]) -> Option<String>,
+    format_double: FormatDouble,
 ) -> Result<()> {
     pointer::link(linker)?;
     merge_patch::link(linker)?;
     patch::link(linker)?;
-    generator::link(linker)?;
+    generator::link(linker, format_double)?;
     parser::link(linker, normalize)?;
     retained::link(linker)?;
     linker.func_wrap(
         abi::MODULE,
         Import::JsonValueNew.name(),
-        |mut caller: Caller<'_, T>, kind: i32, bits: i64, chars: Option<GuestArray>| {
-            scalar(&mut caller, kind, bits, chars)?
+        move |mut caller: Caller<'_, T>, kind: i32, bits: i64, chars: Option<GuestArray>| {
+            scalar(format_double, &mut caller, kind, bits, chars)?
                 .map(|value| ExternRef::new(&mut caller, unjw_host_wasmtime::document(value)))
                 .transpose()
         },
@@ -368,7 +370,7 @@ pub fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::JsonBuilderNew.name(),
-        |mut caller: Caller<'_, T>, kind: i32, source: Option<Handle>| {
+        move |mut caller: Caller<'_, T>, kind: i32, source: Option<Handle>| {
             let mut builder = Builder::new(kind)?;
             if let Some(source) = source {
                 builder.merge(stored(&caller, &source)?)?;
@@ -379,7 +381,7 @@ pub fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::JsonBuilderUpdate.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          receiver: Handle,
          op: i32,
          name: Option<GuestArray>,
@@ -394,7 +396,7 @@ pub fn link<T: 'static>(
             } else if kind == doc::JSON_REFERENCE {
                 Some(stored(&caller, &value.context("missing JSON value")?)?.clone())
             } else {
-                let Some(payload) = scalar(&mut caller, kind, bits, chars)? else {
+                let Some(payload) = scalar(format_double, &mut caller, kind, bits, chars)? else {
                     return Ok(doc::JSON_BAD_NUMBER);
                 };
                 Some(payload)
@@ -407,7 +409,7 @@ pub fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::JsonBuilderBuild.name(),
-        |mut caller: Caller<'_, T>, handle: Handle| {
+        move |mut caller: Caller<'_, T>, handle: Handle| {
             let value = data::<Mutex<Builder>, _>(&caller, &handle)?
                 .lock_unpoisoned()
                 .build();

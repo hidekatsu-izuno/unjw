@@ -1,0 +1,31 @@
+pub const NONE: i32 = 0;
+pub const READY: i32 = 1;
+pub const NEED_INPUT: i32 = -1;
+pub const BAD_JSON: i32 = -2;
+pub const WRONG_STATE: i32 = -3;
+pub const BAD_NUMBER: i32 = -4;
+pub const ANY_VALUE: i32 = 0;
+
+pub const START_ARRAY: i32 = 1;
+pub const START_OBJECT: i32 = 2;
+pub const KEY_NAME: i32 = 3;
+pub const VALUE_STRING: i32 = 4;
+pub const VALUE_NUMBER: i32 = 5;
+pub const VALUE_TRUE: i32 = 6;
+pub const VALUE_FALSE: i32 = 7;
+pub const VALUE_NULL: i32 = 8;
+pub const END_OBJECT: i32 = 9;
+pub const END_ARRAY: i32 = 10;
+
+pub const HAS_NEXT: i32 = 0;
+pub const NEXT: i32 = 1;
+pub const CURRENT: i32 = 2;
+pub const SKIP_ARRAY: i32 = 3;
+pub const SKIP_OBJECT: i32 = 4;
+pub const CLOSE: i32 = 5;
+pub const NEXT_ROOT: i32 = 6;
+pub const LAST_LOCATION: i32 = 2;
+pub const ERROR_TEXT: i32 = 2;
+pub const KEY_LAST: i32 = 0;
+pub const KEY_FIRST: i32 = 1;
+pub const KEY_NONE: i32 = 2;

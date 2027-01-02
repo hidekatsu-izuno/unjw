@@ -6,7 +6,7 @@ use std::{
 };
 
 use fastxml::{event::XmlEvent, namespace::Namespace};
-use unjw::wasm::archive_runtime::stax as abi;
+use unjw_host_abi::stax as abi;
 
 use super::position::Position;
 use super::worker::{Document, Message, Worker};

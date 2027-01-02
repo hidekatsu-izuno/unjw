@@ -2734,6 +2734,7 @@ dependencies = [
  "unjw-tls",
  "unjw-tools",
  "unjw-xml",
+ "unjw-xml-crypto",
  "unjw-zip",
  "url",
  "wasm-compose",
@@ -2819,6 +2820,7 @@ dependencies = [
  "unjw-native-access",
  "unjw-remote-rmi",
  "unjw-swing",
+ "unjw-text",
  "url",
  "wasm-compose",
  "wasm-encoder",
@@ -2940,6 +2942,7 @@ dependencies = [
  "unjw-tls",
  "unjw-tools",
  "unjw-xml",
+ "unjw-xml-crypto",
  "unjw-zip",
  "url",
  "wasm-encoder",
@@ -3018,7 +3021,7 @@ dependencies = [
  "indexmap",
  "serde",
  "sonic-rs",
- "unjw-core",
+ "unjw-host-abi",
  "unjw-host-wasmtime",
  "wasmtime",
 ]
@@ -3074,7 +3077,7 @@ version = "0.1.0"
 dependencies = [
  "httpdate",
  "memchr",
- "unjw-core",
+ "unjw-host-abi",
  "unjw-host-wasmtime",
  "wasmtime",
 ]
@@ -3099,6 +3102,19 @@ dependencies = [
 [[package]]
 name = "unjw-swing"
 version = "0.1.0"
+
+[[package]]
+name = "unjw-text"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "encoding_rs",
+ "fastxml",
+ "icu_normalizer",
+ "unicode-general-category",
+ "wasm-encoder",
+ "zip",
+]
 
 [[package]]
 name = "unjw-time"
@@ -3153,11 +3169,22 @@ dependencies = [
  "fastxml",
  "indexmap",
  "memchr",
+ "unjw-host-abi",
+ "unjw-host-wasmtime",
+ "unjw-text",
+ "url",
+ "wasmtime",
+]
+
+[[package]]
+name = "unjw-xml-crypto"
+version = "0.1.0"
+dependencies = [
  "openssl",
  "unjw-core",
  "unjw-crypto",
  "unjw-host-wasmtime",
- "url",
+ "unjw-xml",
  "wasmtime",
  "zeroize",
 ]

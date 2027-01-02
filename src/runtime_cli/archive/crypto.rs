@@ -86,7 +86,7 @@ pub(super) fn strings<T>(
         .collect()
 }
 
-use unjw_xml::xml_hash_name;
+use unjw_host_abi::xml_signature::xml_hash_name;
 
 #[derive(Clone, Copy)]
 enum Protocol {
@@ -115,6 +115,9 @@ impl Protocol {
 
 struct Tls {
     native_managers: bool,
+    // Built-in managers can also be used by the synchronous URL transport.
+    // Keep its cache separate from contexts which delegate trust to Java.
+    url_context: Option<(Arc<SslContext>, bool)>,
     platform_trust: bool,
     policy: tls::policy::Policy,
     protocol: Protocol,
@@ -152,13 +155,22 @@ pub(super) fn url_tls<T>(
     use crate::runtime_cli::http_tls::{ClientContext, ClientTls};
     let state = state::<Tls, _>(caller, handle)?;
     let tls = state.lock_unpoisoned();
-    if !tls.native_managers {
+    let (context, platform_trust) = if tls.native_managers {
+        let Some(context) = tls.context.clone() else { return Ok(None) };
+        (context, tls.platform_trust)
+    } else if let Some(snapshot) = tls.url_context.clone() {
+        snapshot
+    } else if matches!(tls.protocol, Protocol::Default) {
+        // Default is initialized at creation and always uses platform trust.
+        let context = tls::context_with_sessions(tls.protocol.protocols(), None, &[], None)?;
+        (Arc::new(context), true)
+    } else {
         return Ok(None);
-    }
-    Ok(tls.context.as_ref().map(|context| ClientTls {
-        context: ClientContext::Java(Some((Arc::clone(context), tls.protocol.protocols()))),
+    };
+    Ok(Some(ClientTls {
+        context: ClientContext::Java(Some((context, tls.protocol.protocols()))),
         policy: Some(tls.policy.snapshot()),
-        platform_trust: tls.platform_trust,
+        platform_trust,
         default_client: matches!(tls.protocol, Protocol::Default) && tls.native_managers,
         ..ClientTls::default()
     }))
@@ -212,6 +224,7 @@ fn open_context<T>(
     };
     let state = Arc::new(Mutex::new(Tls {
         native_managers: !peer_trust,
+        url_context: None,
         platform_trust: !peer_trust,
         policy,
         protocol,
@@ -228,6 +241,7 @@ enum Keys {
 }
 
 enum Trust {
+    Builtin(Handle),
     Native {
         manager: Option<Handle>,
         explicit: bool,
@@ -258,7 +272,17 @@ fn initialize_tls<T>(
         Keys::Java => None,
     };
     let mut platform_trust = false;
+    let mut url_context = None;
     let result = match trust {
+        Trust::Builtin(manager) => {
+            let anchors = trust::manager(caller, &manager)?.anchors();
+            let Some(keys) = identities.as_deref() else { return Ok(jca::FAILED) };
+            let Ok(native) = tls::context_with_sessions(protocols, anchors, keys, None) else {
+                return Ok(jca::FAILED);
+            };
+            url_context = Some((Arc::new(native), anchors.is_none()));
+            tls::context_with_java_trust(protocols, Some(keys), &ssl.sessions, tls::verification::Roles::Both)
+        }
         Trust::Java(roles) => {
             tls::context_with_java_trust(protocols, identities.as_deref(), &ssl.sessions, roles)
         }
@@ -281,6 +305,7 @@ fn initialize_tls<T>(
     .map(|context| {
         ssl.context = Some(Arc::new(context));
         ssl.native_managers = native_managers;
+        ssl.url_context = url_context;
         ssl.platform_trust = platform_trust;
     });
     Ok(status(result))
@@ -473,6 +498,13 @@ pub(super) fn link<T: 'static>(
                 },
                 Keys::Java,
             )
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::TlsInitBuiltinPeerTrust.name(),
+        |caller: Caller<'_, T>, handle: Handle, identities: Option<Handle>, manager: Handle| {
+            initialize_tls(&caller, handle, Trust::Builtin(manager), Keys::Native(identities))
         },
     )?;
     linker.func_wrap(

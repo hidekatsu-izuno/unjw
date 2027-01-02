@@ -66,10 +66,10 @@ unicode-general-category = "1"
 unjw-awt = { path = "../unjw-awt" }
 unjw-image = { path = "../unjw-image" }
 unjw-net = { path = "../unjw-net" }
-unjw-http = { path = "../unjw-http" }
+unjw-http = { path = "../unjw-http", features = ["websocket"] }
 unjw-crypto = { path = "../unjw-crypto" }
 unjw-tls = { path = "../unjw-tls" }
-unjw-servlet = { path = "../unjw-servlet" }
+unjw-servlet = { path = "../unjw-servlet", features = ["realm", "tls"] }
 unjw-i18n = { path = "../unjw-i18n" }
 unjw-time = { path = "../unjw-time" }
 unjw-regex = { path = "../unjw-regex" }
@@ -81,6 +81,7 @@ unjw-zip = { path = "../unjw-zip" }
 unjw-jdbc = { path = "../unjw-jdbc" }
 unjw-json = { path = "../unjw-json" }
 unjw-xml = { path = "../unjw-xml" }
+unjw-xml-crypto = { path = "../unjw-xml-crypto" }
 unjw-audio = { path = "../unjw-audio" }
 unjw-host-abi = { path = "../unjw-host-abi" }
 unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }

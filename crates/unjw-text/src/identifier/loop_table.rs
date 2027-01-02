@@ -2,7 +2,7 @@
 //! Reuse the generated Java data, with just one release root. Neither the
 //! memory nor the data segment is exported to the application.
 use super::{BLOCKS, CharacterProperty as Query, PAGES, PROPERTIES, root};
-use crate::java::JavaVersion;
+use crate::JavaVersion;
 use wasm_encoder::{
     BlockType, CodeSection, ConstExpr, DataSection, ExportKind, ExportSection, Function,
     FunctionSection, Instruction as W, MemArg, MemorySection, MemoryType, Module, TypeSection,

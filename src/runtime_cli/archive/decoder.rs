@@ -250,7 +250,7 @@ pub(super) fn decode_replacing(
         decode_known(kind, bytes, legacy, out);
         Ok(())
     } else {
-        charset::Decoder::new(encoding).decode(bytes, true, out)
+        Ok(charset::Decoder::new(encoding).decode(bytes, true, out)?)
     }
 }
 

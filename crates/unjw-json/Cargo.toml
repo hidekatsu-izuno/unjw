@@ -6,7 +6,7 @@ license = "GPL-2.0-only WITH Classpath-exception-2.0"
 publish = false
 
 [dependencies]
-unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-abi = { path = "../unjw-host-abi" }
 encoding_rs = "0.8"
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

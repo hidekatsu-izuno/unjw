@@ -1,6 +1,6 @@
 //! Java charset names, encoding and decoding.
 pub mod charset;
-use crate::wasm::archive_runtime::{self as abi, charset_decoder::Utf32};
+use encoding_rs::java::{self as abi, charset_decoder::Utf32};
 use std::borrow::Cow;
 #[derive(Clone, Copy)]
 pub enum Encoding {

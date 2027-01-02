@@ -2,7 +2,7 @@
 
 use std::{cmp::Ordering, sync::Arc};
 
-use unjw::wasm::archive_runtime::{Import, MODULE, document as doc};
+use unjw_host_abi::{Import, MODULE, document as doc};
 use wasmtime::{
     Caller, ExternRef, Func, Linker, Result, Rooted, StructRef, TypedFunc, error::Context,
 };

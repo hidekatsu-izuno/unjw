@@ -1,6 +1,6 @@
 //! Number siblings in source order even when xsl:sort changes processing order.
 use super::*;
-use unjw::java::identifier::{CharacterProperty, character_property, digit_value};
+use unjw_text::identifier::{CharacterProperty, character_property, digit_value};
 use std::collections::HashSet;
 
 // Simple unions can be tested while counting. Only paths and predicates

@@ -7,7 +7,7 @@ mod tree;
 
 use std::sync::{Arc, Mutex};
 
-use unjw::wasm::archive_runtime::{Import, MODULE, document as doc, json_parser as abi};
+use unjw_host_abi::{Import, MODULE, document as doc, json_parser as abi};
 use wasmtime::{Caller, ExternRef, Linker, Result, bail, ensure};
 
 use super::{GuestArray, Handle, Json, data, number, stored, string};

@@ -615,8 +615,8 @@ impl Sheet {
             supplied,
             &sort::Locale {
                 collator: |r| {
-                    Ok(unjw::java::collation::for_release(
-                        unjw::java::JavaVersion::from_release_i32(r).unwrap(),
+                    Ok(unjw_text::collation::for_release(
+                        unjw_text::JavaVersion::from_release_i32(r).unwrap(),
                     ))
                 },
                 release: 25,
@@ -1380,8 +1380,8 @@ mod tests {
                     &Parameters::new(),
                     &sort::Locale {
                         collator: |r| {
-                            Ok(unjw::java::collation::for_release(
-                                unjw::java::JavaVersion::from_release_i32(r).unwrap(),
+                            Ok(unjw_text::collation::for_release(
+                                unjw_text::JavaVersion::from_release_i32(r).unwrap(),
                             ))
                         },
                         parts,

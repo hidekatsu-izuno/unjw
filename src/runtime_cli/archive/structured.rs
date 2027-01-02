@@ -1,5 +1,6 @@
 //! Common document imports and stream buffers.
 mod output;
+mod validation_mappings;
 pub(in crate::runtime_cli) use output::Encoding;
 pub(super) use output::{StreamEncoder, decode_chars, encode_array, encode_string};
 use std::sync::{Arc, Mutex};
@@ -67,7 +68,42 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
         ),
         service!(
             [ValidationLiteral, ValidationMappings, ValidationQuote],
-            |l, _, _, _| unjw_xml::link_validation_mappings(l)
+            |l, _, _, _| validation_mappings::link(l)
+        ),
+        service!(
+            [
+                XmlDsigAlgorithm,
+                XmlDsigApply,
+                XmlDsigCachedNode,
+                XmlDsigCount,
+                XmlDsigId,
+                XmlDsigInfo,
+                XmlDsigIssuerSerial,
+                XmlDsigKeyInfo,
+                XmlDsigKeyItem,
+                XmlDsigKeyName,
+                XmlDsigKeyValue,
+                XmlDsigMarshalKey,
+                XmlDsigNew,
+                XmlDsigPart,
+                XmlDsigPgp,
+                XmlDsigPublicKey,
+                XmlDsigRead,
+                XmlDsigReadKeyInfo,
+                XmlDsigReference,
+                XmlDsigRetrieval,
+                XmlDsigRun,
+                XmlDsigText,
+                XmlDsigValue,
+                XmlDsigX509Data
+            ],
+            |l, _, _, _| unjw_xml_crypto::link(
+                l,
+                super::crypto::validate_dn,
+                super::crypto::signature::sign_xml,
+                super::crypto::signature::verify_xml,
+                super::crypto::signature::xml_keys::codec(),
+            )
         ),
         service!(
             [
@@ -100,30 +136,6 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
                 DomText,
                 XmlAssociatedStylesheet,
                 XmlCopy,
-                XmlDsigAlgorithm,
-                XmlDsigApply,
-                XmlDsigCachedNode,
-                XmlDsigCount,
-                XmlDsigId,
-                XmlDsigInfo,
-                XmlDsigIssuerSerial,
-                XmlDsigKeyInfo,
-                XmlDsigKeyItem,
-                XmlDsigKeyName,
-                XmlDsigKeyValue,
-                XmlDsigMarshalKey,
-                XmlDsigNew,
-                XmlDsigPart,
-                XmlDsigPgp,
-                XmlDsigPublicKey,
-                XmlDsigRead,
-                XmlDsigReadKeyInfo,
-                XmlDsigReference,
-                XmlDsigRetrieval,
-                XmlDsigRun,
-                XmlDsigText,
-                XmlDsigValue,
-                XmlDsigX509Data,
                 XmlFilterOmit,
                 XmlMetadataGet,
                 XmlMetadataSet,
@@ -165,10 +177,6 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
                 unjw_xml::DomServices {
                     decimal_locale: super::locale::decimal_locale,
                     collator: super::collator::data,
-                    validate_dn: super::crypto::validate_dn,
-                    keys: super::crypto::signature::xml_keys::codec(),
-                    sign: super::crypto::signature::sign_xml,
-                    verify: super::crypto::signature::verify_xml
                 }
             )
         ),
@@ -230,9 +238,15 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
                 JsonRetainedResolve,
                 JsonValueNew
             ],
-            |l, _, _, _| unjw_json::link(l, super::big_decimal::json_number)
+            |l, _, _, _| unjw_json::link(l, super::big_decimal::json_number, |bits, legacy| {
+                if legacy {
+                    abi::legacy_floating_text(bits, true)
+                } else {
+                    abi::floating_text(bits, true)
+                }
+            })
         ),
-        service!([XmlDatatype], |l, _, _, _| unjw_xml::datatype(l)),
+        service!([XmlDatatype], |l, _, _, _| unjw_xml::datatype(l, unjw::wasm::xml_datatype_host)),
         service!([DocumentAppend, DocumentBuffer], |l, _, _, _| buffers(l)),
         service!([InputBufferTake], |l, _, _, _| take_buffer(l)),
         service!([XmlParseInput], |l, _, _, _| unjw_xml::parse_xml(l)),

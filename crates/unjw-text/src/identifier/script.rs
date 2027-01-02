@@ -24,7 +24,7 @@ pub fn names(release: u16) -> &'static [&'static str] {
 }
 
 static SCRIPTS: LazyLock<Vec<(i32, &'static str, &'static str)>> = LazyLock::new(|| {
-    include_str!("../../runtime_data/regex-scripts.tsv")
+    include_str!("../../../../src/runtime_data/regex-scripts.tsv")
         .lines()
         .map(|row| {
             let mut fields = row.split('\t');
@@ -58,11 +58,11 @@ pub(super) fn of(point: i32, release: i32) -> i32 {
         return unknown;
     }
     let table: &[u8] = match release {
-        8 => include_bytes!("../../runtime_data/regex-scripts-8.bin"),
-        11 => include_bytes!("../../runtime_data/regex-scripts-11.bin"),
-        17 => include_bytes!("../../runtime_data/regex-scripts-17.bin"),
-        21 => include_bytes!("../../runtime_data/regex-scripts-21.bin"),
-        _ => include_bytes!("../../runtime_data/regex-scripts-25.bin"),
+        8 => include_bytes!("../../../../src/runtime_data/regex-scripts-8.bin"),
+        11 => include_bytes!("../../../../src/runtime_data/regex-scripts-11.bin"),
+        17 => include_bytes!("../../../../src/runtime_data/regex-scripts-17.bin"),
+        21 => include_bytes!("../../../../src/runtime_data/regex-scripts-21.bin"),
+        _ => include_bytes!("../../../../src/runtime_data/regex-scripts-25.bin"),
     };
     SCRIPTS[super::lookup_property(table, point as u32) as usize]
         .0

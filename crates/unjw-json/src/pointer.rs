@@ -2,7 +2,7 @@
 
 pub(crate) mod retained;
 
-use unjw::wasm::archive_runtime::{Import, MODULE, document as doc, json_pointer as abi};
+use unjw_host_abi::{Import, MODULE, document as doc, json_pointer as abi};
 use wasmtime::{Caller, ExternRef, Linker, Result};
 
 use super::{Builder, GuestArray, Json, string};

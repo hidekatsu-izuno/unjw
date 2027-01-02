@@ -6,7 +6,7 @@ license = "GPL-2.0-only WITH Classpath-exception-2.0"
 publish = false
 
 [dependencies]
-unjw = { package = "unjw-core", path = "../unjw-core", default-features = false }
+unjw-host-abi = { path = "../unjw-host-abi" }
 unjw-host-wasmtime = { path = "../unjw-host-wasmtime" }
 httpdate = "1"
 wasmtime = { version = "=52.0.1", default-features = false, features = ["anyhow", "async", "component-model", "gc", "gc-copying", "gc-drc", "runtime", "stack-switching", "std"] }

@@ -11,8 +11,8 @@ path = "../../src/engine.rs"
 
 [features]
 default = ["compiler"]
-compiler = ["wasmtime/cranelift", "dep:wasm-compose", "dep:wit-parser", "dep:wit-component"]
-native-runtime = []
+compiler = ["unjw-text/compiler", "wasmtime/cranelift", "dep:wasm-compose", "dep:wit-parser", "dep:wit-component"]
+native-runtime = ["unjw-text/native-runtime"]
 portable-scheduler = []
 native-access = ["dep:unjw-native-access", "unjw-host-abi/native-access"]
 remote-rmi = ["dep:unjw-remote-rmi", "unjw-host-abi/remote-rmi"]
@@ -48,6 +48,7 @@ sonic-rs = { version = "0.5", features = ["arbitrary_precision"] }
 tempfile = "3"
 unicode-bidi = "0.3.18"
 unicode-general-category = "1"
+unjw-text = { path = "../unjw-text" }
 unjw-host-abi = { path = "../unjw-host-abi" }
 unjw-native-access = { path = "../unjw-native-access", optional = true }
 unjw-remote-rmi = { path = "../unjw-remote-rmi", optional = true }

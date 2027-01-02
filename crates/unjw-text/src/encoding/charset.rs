@@ -1,9 +1,9 @@
 use encoding_rs::java::{host, iso2022 as iso};
-use crate::wasm::archive_runtime::double_byte;
+use encoding_rs::java::double_byte;
 use std::borrow::Cow;
 
-use crate::wasm::archive_runtime::charset_decoder as abi;
-use wasmtime::{Result, ensure, error::Context};
+use encoding_rs::java::charset_decoder as abi;
+use std::io;
 
 use super::Encoding;
 
@@ -21,7 +21,7 @@ pub enum Decoder {
     },
     Ascii,
     Latin1,
-    Single(&'static crate::wasm::archive_runtime::single_byte::Mapping),
+    Single(&'static encoding_rs::java::single_byte::Mapping),
     Double(double_byte::View<'static>, Vec<u8>),
     Other(encoding_rs::Decoder),
 }
@@ -229,7 +229,7 @@ pub fn decode_complete(
     unmappable: i32,
     out: &mut Vec<u16>,
 ) -> std::result::Result<(), Invalid> {
-    let table = crate::wasm::archive_runtime::single_byte::codec(kind).map(|c| c.mapping());
+    let table = encoding_rs::java::single_byte::codec(kind).map(|c| c.mapping());
     if kind == abi::LATIN1
         || (kind >= abi::DOUBLE_BYTE && !double_byte::non_ascii(kind) && input.is_ascii())
         || (table.is_some_and(|t| t.ascii) && input.is_ascii())
@@ -381,7 +381,7 @@ impl Decoder {
         }
     }
 
-    pub fn decode(&mut self, input: &[u8], end: bool, out: &mut Vec<u16>) -> Result<()> {
+    pub fn decode(&mut self, input: &[u8], end: bool, out: &mut Vec<u16>) -> io::Result<()> {
         match self {
             Self::Utf32 {
                 kind,
@@ -432,15 +432,14 @@ impl Decoder {
             Self::Other(decoder) => {
                 let capacity = decoder
                     .max_utf16_buffer_length(input.len())
-                    .context("input is too large to decode")?;
+                    .ok_or_else(|| io::Error::other("input is too large to decode"))?;
                 let start = out.len();
                 out.resize(start + capacity, 0);
                 let (result, consumed, written, _) =
                     decoder.decode_to_utf16(input, &mut out[start..], end);
-                ensure!(
-                    result == encoding_rs::CoderResult::InputEmpty && consumed == input.len(),
-                    "input buffer exceeded its decoded length"
-                );
+                if result != encoding_rs::CoderResult::InputEmpty || consumed != input.len() {
+                    return Err(io::Error::other("input buffer exceeded its decoded length"));
+                }
                 out.truncate(start + written);
             }
         }

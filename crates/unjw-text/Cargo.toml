@@ -1,0 +1,23 @@
+[package]
+name = "unjw-text"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only WITH Classpath-exception-2.0"
+publish = false
+build = "../../build.rs"
+
+[features]
+compiler = []
+native-runtime = []
+
+[build-dependencies]
+encoding_rs = "0.8"
+
+[dependencies]
+anyhow = "1"
+encoding_rs = "0.8"
+fastxml = { version = "0.13", default-features = false }
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+wasm-encoder = { version = "0.264", features = ["wasmparser"] }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+unicode-general-category = "1"

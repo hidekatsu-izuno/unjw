@@ -1,7 +1,7 @@
 //! Parse the SSE wire format incrementally. Keep partial UTF-8 sequences
 //! until a line break, including CRLF pairs split across transport reads.
 use std::sync::{Arc, Mutex};
-use unjw::wasm::archive_runtime::{self as abi, Import};
+use unjw_host_abi::{self as abi, Import};
 use unjw_host_wasmtime::{
     GuestArray, Object, array,
     fields::{array_field, new_string, structure},

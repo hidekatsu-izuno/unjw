@@ -10,10 +10,23 @@ use unjw::wasm::archive_runtime::crypto as jca;
 use unjw::wasm::archive_runtime::xml_signature as ds;
 use unjw_crypto::{Digest, base64, equal_bytes};
 
-use super::*;
+use std::{collections::HashMap, sync::{Arc, Mutex}};
+use unjw::wasm::archive_runtime::{self as abi, Import, document as doc};
+use unjw_host_wasmtime::{GuestArray, Handle, char_array};
+use wasmtime::{Caller, ExternRef, Linker, Result};
+use unjw_xml::dom::{Id, Kind, Location, Name, Tree, Xml, XML_NS, XMLNS_NS, valid_name, xml};
 use crate::xml_hash_name;
 
-pub(super) use imports::link;
+fn data<'a, V: 'static, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a V> {
+    unjw_host_wasmtime::host_ref(caller, handle, "invalid XML signature handle")
+}
+
+#[cfg(test)]
+fn parse(bytes: &[u8], aware: bool) -> Option<Xml> {
+    unjw_xml::dom::parse_bytes(bytes.to_vec(), i32::from(aware))
+}
+
+pub use imports::link;
 
 const NS: &str = "http://www.w3.org/2000/09/xmldsig#";
 const ENVELOPED: &str = "http://www.w3.org/2000/09/xmldsig#enveloped-signature";
@@ -141,7 +154,7 @@ fn dereference(
             let location = node.location();
             if Arc::ptr_eq(&at.tree, &location.tree)
                 && node.at_location(&location, tree)
-                && std::iter::successors(Some(location.id), |id| tree.nodes[*id].parent)
+                && std::iter::successors(Some(location.id), |id| tree.entries()[*id].parent)
                     .any(|id| id == 0)
             {
                 Some(location.id)
@@ -151,7 +164,7 @@ fn dereference(
         });
     let value: Vec<u16> = value.encode_utf16().collect();
     let marked = tree.descendants(0).filter(|&element| {
-        tree.nodes[element].attributes().iter().any(|&id| {
+        tree.entries()[element].attributes().iter().any(|&id| {
             let attr = tree.attribute(id);
             (attr.id_registered
                 || attr.name.namespace.as_deref() == Some(XML_NS)
@@ -195,7 +208,7 @@ fn reference_digest(
         // alive, including attributes, separately from the digest octets.
         let mut selected = Vec::new();
         for id in std::iter::once(target).chain(tree.descendants(target)) {
-            let node = &tree.nodes[id];
+            let node = &tree.entries()[id];
             match node.kind {
                 Kind::Document | Kind::Dtd(_) => continue,
                 Kind::Characters(doc::XML_COMMENT, _) if !comments => continue,
@@ -376,7 +389,7 @@ impl Signature {
         check: keys::Validate,
     ) -> Option<bool> {
         let (bound, _) = self.location.lock().ok()?.clone()?;
-        if !Arc::ptr_eq(&bound.location, &node.location) {
+        if !bound.same_node(node) {
             return None;
         }
         node.with_tree(|at, tree| {
@@ -419,7 +432,7 @@ fn compare(expected: &[u8], data: &[u8]) -> bool {
 }
 
 fn is_dsig(tree: &Tree, id: Id, local: &str) -> bool {
-    matches!(&tree.nodes[id].kind, Kind::Element(name, _)
+    matches!(&tree.entries()[id].kind, Kind::Element(name, _)
         if name.namespace.as_deref() == Some(NS) && name.local() == Some(local))
 }
 
@@ -430,7 +443,7 @@ fn find_attribute(tree: &Tree, id: Id, name: &str) -> Option<String> {
 
 fn elements(tree: &Tree, parent: Id) -> impl Iterator<Item = Id> + '_ {
     tree.children(parent)
-        .filter(|&id| matches!(tree.nodes[id].kind, Kind::Element(..)))
+        .filter(|&id| matches!(tree.entries()[id].kind, Kind::Element(..)))
 }
 
 fn method(tree: &Tree, id: Id, local: &str, kind: i32) -> Option<String> {
@@ -624,7 +637,7 @@ mod tests {
         let document = parse(b"<root><target>original</target></root>", true).unwrap();
         let (root, target) = document.with_tree(|at, tree| {
             let root = tree.root(0).unwrap();
-            (tree.handle(&at.tree, root), tree.nodes[root].first.unwrap())
+            (tree.handle(&at.tree, root), tree.entries()[root].first.unwrap())
         });
         let signature = signature("");
         #[cfg(not(any(windows, target_os = "macos")))]

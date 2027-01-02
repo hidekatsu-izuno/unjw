@@ -5,9 +5,12 @@ edition = "2024"
 license = "GPL-2.0-only WITH Classpath-exception-2.0"
 publish = false
 
+[features]
+websocket = ["dep:unjw-crypto"]
+
 [dependencies]
 hyper = "1"
-unjw-crypto = { path = "../unjw-crypto" }
+unjw-crypto = { path = "../unjw-crypto", optional = true }
 
 [dev-dependencies]
 http-body-util = "0.1"

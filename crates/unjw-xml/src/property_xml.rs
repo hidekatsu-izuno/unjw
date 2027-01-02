@@ -8,7 +8,7 @@ use std::{
 };
 
 use fastxml::{Parser, event::XmlEvent};
-use unjw::wasm::archive_runtime::{Import, MODULE};
+use unjw_host_abi::{Import, MODULE};
 use wasmtime::{Caller, EqRef, Func, Linker, OwnedRooted, Result, Rooted, StructRef};
 
 use super::{

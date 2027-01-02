@@ -1,9 +1,9 @@
 //! JAXP, DOM, SAX, StAX and XML properties host operations.
 use dom::Xml;
-use unjw::java::encoding::Encoding;
+use unjw_text::encoding::Encoding;
 use unjw_host_wasmtime::{
     Document, DocumentHandle, GuestArray, Handle, Input, InputData, char_array, char_range,
-    document, string, take_bytes, take_input, units,
+    document, string, take_input, units,
 };
 mod property_xml;
 pub use property_xml::link as link_property_xml;
@@ -13,53 +13,18 @@ mod stax;
 pub use stax::link as link_stax;
 mod validation;
 pub use validation::link as link_validation;
-mod validation_mappings;
-pub use validation_mappings::link as link_validation_mappings;
-mod dom;
+#[doc(hidden)]
+pub mod dom;
 pub use dom::link as link_dom;
 mod dtd_values;
 mod external;
 mod xml_input;
 pub use property_xml::preferences::{read_map, write_map};
 
-pub type Sign = fn(&str, &[u8], &[u8]) -> Option<Vec<u8>>;
-pub type Verify = fn(&str, &[u8], &[u8], &[u8]) -> Option<bool>;
-pub type Collator = fn(i32) -> wasmtime::Result<&'static unjw::java::collation::Data>;
-#[derive(Clone)]
-pub enum XmlKey {
-    Rsa(Vec<u8>, Vec<u8>),
-    Ec(&'static str, Vec<u8>),
-    Dsa([Vec<u8>; 4]),
-}
-#[derive(Clone)]
-pub enum XmlCertificate {
-    Certificate(Arc<[u8]>),
-    Crl(Arc<[u8]>),
-}
-pub struct KeyCodec<T: 'static> {
-    pub decode: fn(&[u8]) -> Option<XmlKey>,
-    pub validate: fn(&XmlKey) -> bool,
-    pub validate_certificate: fn(&XmlCertificate) -> bool,
-    pub public_key: fn(&mut Caller<'_, T>, &XmlKey) -> Result<Handle>,
-    pub certificate: fn(&mut Caller<'_, T>, &XmlCertificate) -> Result<Handle>,
-    pub from_handle: fn(&Caller<'_, T>, &Handle) -> Result<Option<XmlCertificate>>,
-}
-// Only the function pointers are copied. The Wasmtime store state T need
-// not be Clone or Copy when sharing the codec between DOM registrars.
-impl<T> Copy for KeyCodec<T> {}
-impl<T> Clone for KeyCodec<T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
+pub type Collator = fn(i32) -> wasmtime::Result<&'static unjw_text::collation::Data>;
 pub struct DomServices<T: 'static> {
     pub decimal_locale: fn(&mut Caller<'_, T>, &unjw_host_wasmtime::Object) -> Result<[String; 4]>,
     pub collator: Collator,
-    pub validate_dn: fn(&str) -> bool,
-    pub keys: KeyCodec<T>,
-    pub sign: Sign,
-    pub verify: Verify,
 }
 // Catalog input is borrowed from guest memory. Keep the Java decoder
 // streaming instead of allocating a second copy of the entire document.
@@ -74,7 +39,7 @@ pub fn xml_reader(bytes: &[u8]) -> Option<impl std::io::BufRead + '_> {
 
 use std::sync::{Arc, Mutex};
 
-use unjw::wasm::archive_runtime::{self as abi, Import, document as doc};
+use unjw_host_abi::{self as abi, Import, document as doc};
 use wasmtime::{Caller, ExternRef, Linker, Result, error::Context};
 
 enum Node {
@@ -82,11 +47,14 @@ enum Node {
     XmlChildren(dom::List),
 }
 
-pub fn datatype<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub fn datatype<T: 'static>(
+    linker: &mut Linker<T>,
+    evaluate: fn(i32, &str, &str, i64) -> (Option<String>, i32),
+) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::XmlDatatype.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          template: GuestArray,
          op: i32,
          a: GuestArray,
@@ -94,7 +62,7 @@ pub fn datatype<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          arg: i64| {
             let a = string(&mut caller, &a)?;
             let b = string(&mut caller, &b)?;
-            let (value, status) = unjw::wasm::xml_datatype_host(op, &a, &b, arg);
+            let (value, status) = evaluate(op, &a, &b, arg);
             Ok((
                 value
                     .map(|s| char_array(&mut caller, &template, s.encode_utf16()))
@@ -241,20 +209,4 @@ mod tests {
         );
         assert!(parse(b"<root></other>", doc::XML).is_none());
     }
-}
-
-pub fn xml_hash_name(uri: &str) -> Option<&'static str> {
-    Some(match uri {
-        "http://www.w3.org/2000/09/xmldsig#sha1" => "SHA1",
-        "http://www.w3.org/2001/04/xmldsig-more#sha224" => "SHA224",
-        "http://www.w3.org/2001/04/xmlenc#sha256" => "SHA256",
-        "http://www.w3.org/2001/04/xmldsig-more#sha384" => "SHA384",
-        "http://www.w3.org/2001/04/xmlenc#sha512" => "SHA512",
-        "http://www.w3.org/2001/04/xmlenc#ripemd160" => "RIPEMD160",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-224" => "SHA3-224",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-256" => "SHA3-256",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-384" => "SHA3-384",
-        "http://www.w3.org/2007/05/xmldsig-more#sha3-512" => "SHA3-512",
-        _ => return None,
-    })
 }

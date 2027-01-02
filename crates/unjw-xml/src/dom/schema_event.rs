@@ -5,7 +5,7 @@ use super::super::{
     validation::locations::{Ids, Span},
 };
 use super::*;
-use unjw::wasm::archive_runtime::stax::*;
+use unjw_host_abi::stax::*;
 
 mod content;
 mod handler;

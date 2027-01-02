@@ -3,8 +3,9 @@
 use std::io::{self, Read};
 
 use encoding_rs::{DecoderResult, UTF_8, UTF_16BE, UTF_16LE};
-use unjw::wasm::archive_runtime::declaration_label;
-use unjw::wasm::archive_runtime::{charset_decoder::Utf32, sax as abi};
+use unjw_text::declaration_label;
+use encoding_rs::java::charset_decoder::Utf32;
+use unjw_host_abi::sax as abi;
 use wasmtime::{AsContextMut, EqRef, OwnedRooted, Result, RootScope, Rooted, StructRef, TypedFunc};
 
 use super::{Encoding, GuestArray};
@@ -316,7 +317,7 @@ enum Decoder {
     Ebcdic(ebcdic::Table),
     SingleByte(Encoding),
     Double(
-        unjw::wasm::archive_runtime::double_byte::View<'static>,
+        encoding_rs::java::double_byte::View<'static>,
         Vec<u8>,
     ),
     Multibyte(encoding_rs::Decoder),

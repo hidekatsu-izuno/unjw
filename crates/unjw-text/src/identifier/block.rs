@@ -21,7 +21,7 @@ struct Range {
 
 // The regex table sorts the newest definitions first when a range changed.
 static BLOCKS: std::sync::LazyLock<Vec<Range>> = std::sync::LazyLock::new(|| {
-    include_str!("../../runtime_data/regex-blocks.tsv")
+    include_str!("../../../../src/runtime_data/regex-blocks.tsv")
         .lines()
         .map(|row| {
             let mut fields = row.splitn(4, '\t');

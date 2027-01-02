@@ -1,5 +1,5 @@
 //! Cache-Control header conversion for Jakarta REST.
-use unjw::wasm::archive_runtime::{self as abi, Import};
+use unjw_host_abi::{self as abi, Import};
 use unjw_host_wasmtime::object::Payload as _;
 use unjw_host_wasmtime::object::RootedGcExt as _;
 use unjw_host_wasmtime::{

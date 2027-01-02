@@ -2,7 +2,7 @@
 //! document element uses these markers. Escape matching source targets,
 //! including those from expanded entities, before the parser sees them.
 use fastxml::event::XmlEvent;
-use unjw::wasm::archive_runtime::sax as abi;
+use unjw_host_abi::sax as abi;
 use std::io;
 
 const TARGET: &str = "unjw-sax";

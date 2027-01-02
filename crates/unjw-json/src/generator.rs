@@ -3,7 +3,7 @@
 use unjw_host_wasmtime::MutexExt;
 use std::sync::Mutex;
 
-use unjw::wasm::archive_runtime::{self, Import, MODULE, document as doc, json_generator as abi};
+use unjw_host_abi::{Import, MODULE, document as doc, json_generator as abi};
 use wasmtime::{Caller, ExternRef, Linker, Result, bail, error::Context};
 
 use super::{GuestArray, Handle, Json, data, stored, string};
@@ -278,11 +278,11 @@ fn quote_into(input: &[u16], target: &mut Vec<u16>) {
     target.push(u16::from(b'"'));
 }
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>, format_double: super::FormatDouble) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::JsonQuote.name(),
-        |mut caller: Caller<'_, T>, text: GuestArray| -> Result<GuestArray> {
+        move |mut caller: Caller<'_, T>, text: GuestArray| -> Result<GuestArray> {
             let len = text.len(&caller)? as usize;
             let output = text.with_i16_range(&mut caller, 0, len, |input| {
                 let mut output = Vec::with_capacity(input.len() + 2);
@@ -295,12 +295,12 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::JsonGeneratorNew.name(),
-        |mut caller: Caller<'_, T>| ExternRef::new(&mut caller, Mutex::new(Generator::default())),
+        move |mut caller: Caller<'_, T>| ExternRef::new(&mut caller, Mutex::new(Generator::default())),
     )?;
     linker.func_wrap(
         MODULE,
         Import::JsonGeneratorPretty.name(),
-        |mut caller: Caller<'_, T>| {
+        move |mut caller: Caller<'_, T>| {
             ExternRef::new(
                 &mut caller,
                 Mutex::new(Generator {
@@ -313,7 +313,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::JsonGeneratorStep.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          state: Handle,
          operation: i32,
          name: Option<GuestArray>,
@@ -367,11 +367,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                             abi::BAD_NUMBER
                         });
                     }
-                    let rendered = if kind == doc::JSON_LEGACY_DOUBLE {
-                        archive_runtime::legacy_floating_text(bits, true)
-                    } else {
-                        archive_runtime::floating_text(bits, true)
-                    };
+                    let rendered = format_double(bits, kind == doc::JSON_LEGACY_DOUBLE);
                     Ok(data::<Mutex<Generator>, _>(&caller, &state)?
                         .lock_unpoisoned()
                         .step_value_with(name_slice, |out| {
@@ -441,7 +437,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
         Import::JsonGeneratorDrain.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          state: Handle,
          consumed: i32,
          flush: i32,
