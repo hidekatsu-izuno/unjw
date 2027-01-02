@@ -41,6 +41,8 @@ pub(crate) enum State {
     Failed,
 }
 pub struct Engine {
+    #[cfg(target_os = "macos")]
+    pub(crate) client_auth: Option<crate::secure_transport::ClientAuth>,
     pub(crate) metadata: crate::handshake_metadata::Metadata,
     pub(crate) state: State,
     #[cfg(windows)]

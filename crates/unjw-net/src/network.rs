@@ -285,7 +285,10 @@ impl AsyncWrite for Client {
 
 /// Inbound TLS on a TCP stream already accepted by the Servlet listener.
 #[derive(Clone)]
-pub struct Server(security_framework::identity::SecIdentity);
+pub struct Server(
+    security_framework::identity::SecIdentity,
+    Option<std::sync::Arc<[security_framework::certificate::SecCertificate]>>,
+);
 
 impl Server {
     pub fn from_certificate(der: &[u8]) -> io::Result<Self> {
@@ -311,14 +314,33 @@ impl Server {
             .ok_or(io::ErrorKind::NotFound)?;
         // Fail startup immediately when the selected identity cannot be used.
         crate::records::Engine::apple_server(&identity, &[])?;
-        Ok(Self(identity))
+        Ok(Self(identity, None))
+    }
+
+    pub fn with_client_anchors(mut self, roots: &[Vec<u8>]) -> io::Result<Self> {
+        use security_framework::certificate::SecCertificate;
+        if roots.is_empty() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let anchors = roots
+            .iter()
+            .map(|der| {
+                let cert = SecCertificate::from_der(der).map_err(io::Error::other)?;
+                if cert.to_der() != *der {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                Ok(cert)
+            })
+            .collect::<io::Result<Vec<_>>>()?;
+        self.1 = Some(anchors.into());
+        Ok(self)
     }
 
     pub async fn accept<S: AsyncRead + AsyncWrite + Unpin>(
         &self,
         stream: S,
     ) -> io::Result<crate::records::Tunnel<S>> {
-        let engine = crate::records::Engine::apple_server(&self.0, &[])?;
+        let engine = crate::records::Engine::server_with_anchors(&self.0, &[], self.1.clone())?;
         crate::records::handshake(stream, engine).await
     }
 }

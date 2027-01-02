@@ -5,7 +5,62 @@ pub use crate::records::Tunnel;
 use crate::records::{Records, State};
 use security_framework::cipher_suite::CipherSuite;
 use security_framework::secure_transport::{ClientBuilder, SslProtocol};
-use std::io;
+use security_framework::{
+    certificate::SecCertificate,
+    policy::SecPolicy,
+    secure_transport::{SslAuthenticate, SslClientCertificateState, SslContext, SslProtocolSide},
+};
+use std::{io, sync::Arc};
+
+pub(crate) struct ClientAuth {
+    anchors: Arc<[SecCertificate]>,
+    verified: Option<Vec<Vec<u8>>>,
+}
+
+impl ClientAuth {
+    fn verify(&mut self, context: &SslContext) -> io::Result<()> {
+        if self.verified.is_some() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let mut trust = context
+            .peer_trust2()
+            .map_err(io::Error::other)?
+            .ok_or(io::ErrorKind::PermissionDenied)?;
+        trust
+            .set_network_fetch_allowed(false)
+            .map_err(io::Error::other)?;
+        trust
+            .set_policy(&SecPolicy::create_ssl(SslProtocolSide::CLIENT, None))
+            .map_err(io::Error::other)?;
+        trust
+            .set_anchor_certificates(&self.anchors)
+            .map_err(io::Error::other)?;
+        trust
+            .set_trust_anchor_certificates_only(true)
+            .map_err(io::Error::other)?;
+        trust
+            .evaluate_with_error()
+            .map_err(|_| io::ErrorKind::PermissionDenied)?;
+        let mut chain = (0..trust.certificate_count())
+            .map(|i| {
+                trust
+                    .certificate_at_index(i)
+                    .map(|c| c.to_der())
+                    .ok_or(io::ErrorKind::InvalidData)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let root = chain.last().ok_or(io::ErrorKind::PermissionDenied)?;
+        if !self.anchors.iter().any(|anchor| anchor.to_der() == *root) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        if chain.len() > 1 {
+            chain.pop();
+        }
+        self.verified = Some(chain);
+        Ok(())
+    }
+}
+
 use tokio::io::{AsyncRead, AsyncWrite};
 const SUITES: &[(&str, CipherSuite)] = &[
     (
@@ -86,6 +141,7 @@ impl Engine {
             builder.whitelist_ciphers(&suites);
         }
         let mut engine = Self {
+            client_auth: None,
             state: State::Failed,
             metadata: Default::default(),
         };
@@ -164,6 +220,18 @@ impl Engine {
         identity: &security_framework::identity::SecIdentity,
         chain: &[security_framework::certificate::SecCertificate],
     ) -> io::Result<Self> {
+        Self::server_with_anchors(identity, chain, None)
+    }
+
+    pub fn verified_client(&self) -> Option<&[Vec<u8>]> {
+        self.client_auth.as_ref()?.verified.as_deref()
+    }
+
+    pub(crate) fn server_with_anchors(
+        identity: &security_framework::identity::SecIdentity,
+        chain: &[SecCertificate],
+        anchors: Option<Arc<[SecCertificate]>>,
+    ) -> io::Result<Self> {
         use security_framework::secure_transport::ServerBuilder;
         let mut context = ServerBuilder::new(identity, chain)
             .new_ssl_context()
@@ -177,7 +245,19 @@ impl Engine {
         context
             .set_enabled_ciphers(&SUITES.iter().map(|(_, s)| *s).collect::<Vec<_>>())
             .map_err(io::Error::other)?;
+        if anchors.is_some() {
+            context
+                .set_client_side_authenticate(SslAuthenticate::TRY)
+                .map_err(io::Error::other)?;
+            context
+                .set_break_on_client_auth(true)
+                .map_err(io::Error::other)?;
+        }
         let mut engine = Self {
+            client_auth: anchors.map(|anchors| ClientAuth {
+                anchors,
+                verified: None,
+            }),
             metadata: Default::default(),
             state: State::Failed,
         };
@@ -193,8 +273,34 @@ impl Engine {
         >,
     ) -> io::Result<()> {
         use security_framework::secure_transport::HandshakeError;
+        // Secure Transport suspends automatic verification at the peer-auth
+        // break. Resume only after checking against the configured anchors.
+        let result = match result {
+            Err(HandshakeError::Interrupted(mid)) if mid.server_auth_completed() => {
+                let auth = self
+                    .client_auth
+                    .as_mut()
+                    .ok_or(io::ErrorKind::PermissionDenied)?;
+                auth.verify(mid.context())?;
+                mid.handshake()
+            }
+            other => other,
+        };
         self.state = match result {
-            Ok(stream) => State::Open(stream),
+            Ok(stream) => {
+                if let Some(auth) = &self.client_auth {
+                    let status = stream
+                        .context()
+                        .client_certificate_state()
+                        .map_err(io::Error::other)?;
+                    if status == SslClientCertificateState::REJECTED
+                        || (status == SslClientCertificateState::SENT) != auth.verified.is_some()
+                    {
+                        return Err(io::ErrorKind::PermissionDenied.into());
+                    }
+                }
+                State::Open(stream)
+            }
             Err(HandshakeError::Interrupted(mid)) if mid.would_block() => State::Accept(mid),
             Err(HandshakeError::Interrupted(mid)) => return Err(io::Error::other(*mid.error())),
             Err(HandshakeError::Failure(e)) => return Err(io::Error::other(e)),
